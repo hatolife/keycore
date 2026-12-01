@@ -38,6 +38,9 @@ jobs:
             cp "build/pico-$mode/pico_fido.uf2" "artifacts/keycore-pico-$mode.uf2"
             cp "build/pico-$mode/source-revisions.txt" "artifacts/source-revisions-$mode.txt"
           done
+          cmake -S examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/pico-split
+          cp build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 artifacts/
           cp scripts/upstream-lock.sh artifacts/
           git rev-parse HEAD > artifacts/keycore-commit.txt
           (cd artifacts && sha256sum ./*.uf2 > SHA256SUMS && cat SHA256SUMS)

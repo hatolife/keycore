@@ -47,6 +47,7 @@ template<std::size_t N> class SplitMasterPort {
 public:
 	SplitMasterPort(std::size_t offset,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0):master_(offset,replyTimeout,linkTimeout,initialSequence),txTimeout_(txTimeout){}
 	bool transmitting() const{ return tx_.active(); }
+	void reset(){ tx_.abort(); reader_.reset(); master_.cancelPoll(); }
 	bool poll(std::uint32_t now){
 		if(tx_.active()){ return false; }
 		Frame req; if(!master_.poll(now,req)){ return false; }
