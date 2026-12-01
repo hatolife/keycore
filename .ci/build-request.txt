@@ -1,0 +1,2 @@
+KeyCore a66088eaedf22b3c1dd99e8e40cdd2b9610afb45
+Generate baseline, minimal and integrated UF2; no tests or artifact upload.
