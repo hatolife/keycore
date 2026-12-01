@@ -7,6 +7,19 @@ case "$mode" in
 	minimal|integrated) set -- -DENABLE_OATH_APP=OFF -DENABLE_OTP_APP=OFF -DFORCE_BUTTON_WAIT=ON -DDEBUG_APDU=0 ;;
 	*) printf 'Usage: %s [baseline|minimal|integrated]\n' "$0" >&2; exit 2 ;;
 esac
+board=pico
+name="pico-$mode"
+# 外部ボードは通常のPico試作版とは別の出力先にする。
+if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
+	[ "$mode" = integrated ] || { printf 'External board requires integrated mode\n' >&2; exit 2; }
+	: "${KEYCORE_PICO_BOARD:?Set KEYCORE_PICO_BOARD for the external board}"
+	board=$KEYCORE_PICO_BOARD
+	case "$board" in *[!a-zA-Z0-9_-]*) printf 'Invalid board name\n' >&2; exit 2 ;; esac
+	KEYCORE_BOARD_DIR=$(CDPATH= cd -- "$KEYCORE_BOARD_DIR" && pwd)
+	[ -f "$KEYCORE_BOARD_DIR/keycore-board.cmake" ] || { printf 'External board CMake file not found\n' >&2; exit 2; }
+	set -- "$@" "-DKEYCORE_BOARD_DIR=$KEYCORE_BOARD_DIR"
+	name="external-$board-$mode"
+fi
 : "${PICO_FIDO_DIR:?Set PICO_FIDO_DIR to the Pico Fido checkout}"
 : "${PICO_SDK_PATH:?Set PICO_SDK_PATH to the Pico SDK checkout}"
 for cmd in git cmake ninja arm-none-eabi-gcc python3; do
@@ -28,17 +41,17 @@ verify "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$MBEDTLS_REV"
 verify "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor" "$TINYCBOR_REV"
 # 前回のCMakeキャッシュや生成物を再利用しない。
 mkdir -p "$root/build"
-run=$(mktemp -d "$root/build/pico-$mode.XXXXXX")
+run=$(mktemp -d "$root/build/$name.XXXXXX")
 build="$run/output"
 source="$PICO_FIDO_DIR"
 if [ "$mode" != baseline ]; then
 	source="$run/source"
 	python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode"
 fi
-cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD=pico -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root" "$@"
+cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root" "$@"
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
-out="$root/build/pico-$mode"
+out="$root/build/$name"
 mkdir -p "$out"
 {
 	for repo in "$PICO_FIDO_DIR" "$PICO_FIDO_DIR/pico-keys-sdk" "$PICO_SDK_PATH" "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor"; do
