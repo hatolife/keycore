@@ -50,3 +50,5 @@ GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/bu
 ローカル回帰試験をまとめて実行: `sh scripts/test-local.sh all` (Linux GCC/Clang・ASan/UBSan・Python・Chromium/Playwright)。`host` は通常ホスト試験、`sanitized` はブラウザ以外をサニタイザ付きで試験する。上流認証エミュレーションは別途。
 
 上流ソース取得後のローカル単体試験: `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-auth-host.sh unit` または `sanitized`。TPM2-TSSがない環境でも独立した5試験を実行できる。`full` は完全エミュレーターもビルドする（TPM2-TSS開発用ライブラリ必要）。どのモードもCTAP E2Eは別工程。
+
+実機不要作業の進捗: [0014](issue/0014-prehardware-a-g.md)。上流基本CTAP2のホスト試験手順: [docs/ctap-host.md](docs/ctap-host.md)。設定HIDのPC側CLIは tools/config_client.py (hidapi必要、RAM編集のみ)。SS44側のホスト試作は [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore)。
