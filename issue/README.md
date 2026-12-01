@@ -7,7 +7,7 @@
 | [0001](0001-initialize.md) | 初期化とローカルビルド準備 | 完了 | — |
 | [0002](0002-auth-upstream.md) | 上流認証実装の調査と版固定 | 一部完了 | — |
 | [0003](0003-uf2-build.md) | 認証単体 UF2 の生成 | 生成確認完了 | — |
-| [0004](0004-auth-host-test.md) | 上流認証エミュレーション試験 | 単体試験完了、CTAPプロトコル試験残り | — |
+| [0004](0004-auth-host-test.md) | 上流認証エミュレーション試験 | 上流単体・CTAP2/U2F試験成功、製品版試験残り | — |
 | [0005](0005-pico-hardware-test.md) | Pico 1 実機認証試験 | 最終実機確認へ延期（A〜Cを先行） | — |
 | [0006](0006-keyboard-core.md) | モジュール基盤・キーボードエンジン (B) | ホスト側の基礎実装完了・実機未検証 | — |
 | [0007](0007-composite.md) | 認証・キーボード統合 (C) | 試作実装・ホスト検証完了、ARMビルド成功 | — |
@@ -22,7 +22,7 @@
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | PIO・上位通信・Pico左右UF2生成成功 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 独立モジュール実装・ホスト試験済み | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | CTAP2/U2F・PIN変更・管理試験成功 | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 左右実機向け試作・GPIOホスト試験済み | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 左右UF2生成・GPIOホスト試験成功 | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | オンライン設定ツール (D) | PCクライアント・モック試験済み | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 上流調査・設計、実装未着手 | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 第1回回帰完了、継続 | [0014](0014-prehardware-a-g.md) |

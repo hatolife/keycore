@@ -1,15 +1,23 @@
 # 0019 SS44外部プロジェクト導入 (E)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: 左右実機向け試作・GPIOホスト試験済み
+状態: 左右UF2生成・GPIOホスト試験成功
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
 - [x] GCC C++14 ASan/UBSan CTest 1/1 PASS。Vial行優先キー順、Layer-Tapの左右連動、通信断、欠損セルを検証。
 - [x] RP2040 GPIO/PIOと実機向けmaster/slaveソース、外部ボードCMake接続を追加。
 - [x] GPIO・公開既定配列のGCC/Clang C++14 ASan/UBSanモック各1/1 PASS。
-- [ ] 実ARM生成確認、設定許可/永続化、実機試験。
+- [x] 固定版Pico SDKによるRP2040-Zero左右ARMビルドとUF2生成。
+- [ ] 設定許可/永続化、実機試験。
 
 SS44側コミット ac2f23517388a1c956cb021071dba2289124de56。従来のmain・Vialファームウェア・基板は変更なし。実際の個人設定はコミットしていない。GP5は既存マトリクス列でありPico試作版の設定許可スイッチを流用不可。ボードIDと物理設定許可方式は暫定/未確定。
 
 SS44 keycore-preview 311a95f376caab25d0e0b8c65944f08978874744。左masterはFIDO/Keyboard/Config HID（設定読み取り専用）、右slaveは走査・単線通信のみ。RP2040-Zeroの既存GP29を使用、LEDと競合しないPIO1。UART/CDC標準出力は無効化。公開既定配列を変換し、マウス・QK_BOOTは無効化。個人設定は含まない。KeyCoreに外部ボード接続機能を追加し、生成専用workflowを作成した。実機は未試験。
+
+[run 46710025169](https://github.com/hatolife/keycore/actions/runs/46710025169): KeyCore bb2ae6f760235b92d3e17d8d152ec928dc754533 と SS44 311a95f376caab25d0e0b8c65944f08978874744 の組み合わせで両UF2生成成功。
+
+- ss44-master.uf2 SHA256: `c0a0c8c45458113e0fca8b625105190463449130bcc939416f5018401f634a39`
+- ss44-slave.uf2 SHA256: `e4a0f88ad81ba6f057099c06aa365b2d69423faac50ad4c80e5a35a3181a6e05`
+
+生成確認専用。バイナリ保存・公開配布・実機書き込み・Actions上のテストは行っていない。
