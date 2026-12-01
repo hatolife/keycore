@@ -19,7 +19,7 @@
 | [0013](0013-local-regression.md) | ローカル回帰試験の一括実行 | 完了 | — |
 | [0014](0014-prehardware-a-g.md) | A〜G の実機不要作業を先行完了する | 進行中 | — |
 | [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 二重スロット・Flash境界検査のホスト試験済み | [0014](0014-prehardware-a-g.md) |
-| [0016](0016-split-protocol.md) | 左右分割通信 (E) | フレーム・非ブロッキング送受信のホスト試験済み | [0014](0014-prehardware-a-g.md) |
+| [0016](0016-split-protocol.md) | 左右分割通信 (E) | PIO試作・送受信モック試験済み | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 独立モジュール実装・ホスト試験済み | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | 基本CTAP2 E2E成功、追加試験残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 外部プロジェクトのホスト試作完了 | [0014](0014-prehardware-a-g.md) |

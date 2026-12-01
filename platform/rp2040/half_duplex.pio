@@ -1,0 +1,31 @@
+.program keycore_split_tx
+.side_set 1 opt pindirs
+.wrap_target
+	pull block side 0
+	set x, 7 side 1 [7]
+bitloop:
+	out pindirs, 1
+	jmp x-- bitloop [6]
+	nop side 0 [7]
+	out x, 1
+	jmp !x next_byte
+	irq wait 0 rel
+next_byte:
+	nop
+.wrap
+
+.program keycore_split_rx
+.wrap_target
+start:
+	wait 1 pin 0
+	wait 0 pin 0
+	set x, 7 [10]
+bitloop:
+	in pins, 1
+	jmp x-- bitloop [6]
+	jmp pin good_stop
+	irq 4 rel
+	jmp start
+good_stop:
+	push block
+.wrap
