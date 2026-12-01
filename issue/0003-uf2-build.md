@@ -30,3 +30,7 @@ Actions の Build Pico 1 UF2 を手動実行し、成功ログと artifact を�
 ## 追加作業
 
 minimal に物理承認強制とFIDO HID限定を追加。integrated でKeyboard HIDを追加。固定版・作業ツリー検証後に別ディレクトリでビルドする。スクリプト構文・不正モード・環境変数検査成功。3種類のUF2生成は未実行。baseline は上流比較専用。
+
+## GitHub連携からの明示的生成要求
+
+workflow_dispatch APIが提供されないため、artifact-build ブランチかつ .ci/build-request.txt 変更時だけ生成を起動できるようにした。通常 main push・PR・定期起動はなし。生成確認では公開 artifact を保存しない。テストはローカルのみ。YAML構造・全runのbash -n検査 PASS。

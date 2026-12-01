@@ -12,3 +12,5 @@
 ## 結果
 
 v8.0 を候補として固定。docs/upstream.md と scripts/upstream-lock.sh を参照。ローカルの GitHub DNS 解決不可のため取得自体は未実行。シェル構文検査 PASS。次は 0003 の生成物ビルドで取得を検証する。
+
+依存ライセンスのトップレベル確認を追加 (docs/upstream.md)。Pico SDK、picotool、Mbed TLS、TinyCBOR、TinyUSB。固定版 TinyUSB の実際の HID API 宣言も確認しモックと一致した。実ソース取得と全ファイル監査は残る。

@@ -40,3 +40,5 @@ python3 tests/test_prepare_firmware.py
 - [設計方針](docs/architecture.md)
 - [ロードマップ](docs/roadmap.md)
 - [初回作業記録](issue/0001-initialize.md)
+
+GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/build-request.txt の変更で起動する。通常の main push/PR では起動しない。この生成確認では配布ライセンスの決定前のため artifact をアップロードせず、ビルドとSHA256をログに残す。

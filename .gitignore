@@ -1,3 +1,6 @@
 /build/
 /.cache/
 /third_party/local/
+
+__pycache__/
+*.pyc

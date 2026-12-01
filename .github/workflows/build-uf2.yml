@@ -1,6 +1,9 @@
 name: Build Pico 1 UF2
 on:
   workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/build-request.txt]
 permissions:
   contents: read
 jobs:
@@ -37,8 +40,9 @@ jobs:
           done
           cp scripts/upstream-lock.sh artifacts/
           git rev-parse HEAD > artifacts/keycore-commit.txt
-          (cd artifacts && sha256sum ./*.uf2 > SHA256SUMS)
+          (cd artifacts && sha256sum ./*.uf2 > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: keycore-pico-${{ github.sha }}
           path: artifacts/

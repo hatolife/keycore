@@ -23,3 +23,7 @@ Pico Fido と Pico Keys SDK の LICENSE は AGPL-3.0。ソースのヘッダー�
 ## KeyCore試作の変更
 
 minimal/integrated はステージングした上流ソースへ KeyCore の物理承認・USB構成変更を適用する。baseline は無変更比較版。FORCE_BUTTON_WAIT=ON、DEBUG_APDU=0 を指定。ホスト試験では独自処理のみ検証済み。上流全体の認証試験・ARMビルドは未実施。
+
+## 依存ライセンスの追加確認
+
+固定コミットの LICENSE / LICENSE.TXT を GitHub 連携で確認した。Pico SDK と picotool は BSD-3-Clause、Mbed TLS は Apache-2.0 OR GPL-2.0-or-later、TinyCBOR と Pico SDK gitlink の TinyUSB (86ad6e56c1700e85f1c5678607a762cfe3aa2f47) は MIT。実際にリンクされる全ファイルと上流 AGPL/GPL 表記差の確認は配布前に行う。専用ブランチ生成要求ではバイナリを公開保存しない。ツールチェーン・ランナーの版は完全固定していないためビット単位の再現性は未保証。
