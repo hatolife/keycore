@@ -54,7 +54,6 @@ uint8_t const desc_hid_report_kb[] = {''')
     }''')
 
 
-
 def prepare(source, stage, integrated):
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))

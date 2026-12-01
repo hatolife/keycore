@@ -7,6 +7,7 @@
 - [x] 書き込み許可と入力停止状態をボード側から注入。既定拒否。認証領域は操作対象外。
 - [x] CRC32付きキーマップ保存形式、ボード/サイズ/アクションの検証。
 - [x] GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan CTest 各4/4 PASS。不正要求1万件、破損・誤ボード・一部適用防止も試験。
-- [ ] 独立USB HID transport、物理設定許可、Flash書き込み排他と電源断対策、GUI/CLI。
+- [x] 独立USB HID transport、物理設定許可の試作とホスト試験 (0010)。
+- [ ] Flash書き込み排他と電源断対策、GUI/CLI。
 
 仕様は docs/configuration.md。保存形式はバイト列の生成と検証までで、Flash永続化は未実装。

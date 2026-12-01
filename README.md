@@ -42,3 +42,5 @@ python3 tests/test_prepare_firmware.py
 - [初回作業記録](issue/0001-initialize.md)
 
 GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/build-request.txt の変更で起動する。通常の main push/PR では起動しない。この生成確認では配布ライセンスの決定前のため artifact をアップロードせず、ビルドとSHA256をログに残す。
+
+設定HID試作: integrated は通常キー GP2/3/4、設定許可 GP5、認証承認 BOOTSEL。設定はRAMのみ。詳細は [設定プロトコル](docs/configuration.md)、[Vial移行](docs/vial-import.md)。最終実機試験までUSB実機接続は不要。
