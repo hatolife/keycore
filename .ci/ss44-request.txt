@@ -1,0 +1,2 @@
+KeyCore bb2ae6f760235b92d3e17d8d152ec928dc754533; SS44 311a95f376caab25d0e0b8c65944f08978874744
+Generate SS44 master/slave UF2 only, no tests.

@@ -95,9 +95,14 @@ def prepare(source, stage, integrated):
         f.write('\n# KeyCore integration\n')
         f.write('target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/auth")\n')
         if integrated:
-            f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/keyboard.cpp")\n')
             f.write('add_subdirectory("${KEYCORE_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/keycore")\n')
-            f.write('target_link_libraries(pico_fido PRIVATE keycore::debounce keycore::keyboard_hid keycore::mod_tap keycore::layer_tap keycore::configuration)\n')
+            f.write('if(KEYCORE_BOARD_DIR)\n')
+            f.write('    include("${KEYCORE_BOARD_DIR}/keycore-board.cmake")\n')
+            f.write('    keycore_board_attach(pico_fido)\n')
+            f.write('else()\n')
+            f.write('    target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/keyboard.cpp")\n')
+            f.write('    target_link_libraries(pico_fido PRIVATE keycore::debounce keycore::keyboard_hid keycore::mod_tap keycore::layer_tap keycore::configuration)\n')
+            f.write('endif()\n')
     if integrated:
         add_configuration_hid(sdk)
         main = sdk / 'src/main.c'

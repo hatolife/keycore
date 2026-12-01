@@ -48,3 +48,5 @@ edeaf91d2e994e41e4c4e8b22aaad6e8afc0ce0e35a7372800e290cd572022a1  keycore-pico-b
 実機未確認、認証試験未実施。上記はログに記録されたハッシュであり、バイナリ自体を取得したわけではない。
 
 2回目の生成確認 [46597534416](https://github.com/hatolife/keycore/actions/runs/46597534416): baseline/minimal/integrated 全成功。設定HID追加版の統合SHA256は0010に記録。バイナリ保存なし。
+
+[run 46707665830](https://github.com/hatolife/keycore/actions/runs/46707665830): baseline/minimal/integrated、および独立Pico split master/slaveの全5UF2生成成功。バイナリ公開保存なし。試験は実行しない。
