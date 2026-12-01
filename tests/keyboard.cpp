@@ -16,6 +16,7 @@ int main(){
 	engine.event({0,true,10}); engine.event({0,false,20}); CHECK(q.front() && q.front()->keys[0]==4); q.pop(); CHECK(q.front() && q.front()->keys[0]==0); q.pop();
 	engine.event({0,true,30}); engine.event({2,true,40}); CHECK(hid.report().mods==2 && hid.report().keys[0]==6); engine.event({0,false,50}); CHECK(hid.report().mods==0 && hid.report().keys[0]==6); engine.event({2,false,60});
 	engine.event({1,true,70}); engine.event({2,true,80}); CHECK(hid.report().keys[0]==7); engine.event({1,false,90}); CHECK(hid.report().keys[0]==7); engine.event({2,false,100}); CHECK(hid.report()==Report{});
+	engine.event({0,true,110}); engine.event({0,false,400,true}); CHECK(hid.report()==Report{});
 	engine.event({0,true,0xffffffF0u}); engine.tick(200); CHECK(hid.report().mods==2); engine.event({0,false,201}); CHECK(hid.report()==Report{});
 	hid.apply(key(4),true); hid.apply(key(4),true); hid.apply(key(4),false); CHECK(hid.report().keys[0]==4); hid.apply(key(4),false);
 	for(unsigned i=4;i<11;++i){ hid.apply(key(i),true); } CHECK(hid.report().keys[0]==1); for(unsigned i=4;i<11;++i){ hid.apply(key(i),false); } CHECK(hid.report()==Report{});

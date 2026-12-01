@@ -15,7 +15,7 @@ public:
 	void tick(std::uint32_t now){ for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(s.down && !s.held && now-s.since>=term_){ hold(s); } } }
 	void event(Event e){
 		if(e.key>=count_){ return; }
-		tick(e.ms);
+		if(!e.cancel){ tick(e.ms); }
 		auto& s=states_[e.key];
 		if(s.down==e.down){ return; }
 		if(e.down){
@@ -24,7 +24,7 @@ public:
 			if(!s.action.dual){ hold(s); }
 		}else{
 			if(s.held){ auto a=s.action; if(a.dual){ a.usage=0; } emit_(a,false); }
-			else{ auto a=key(s.action.usage); emit_(a,true); emit_(a,false); }
+			else if(!e.cancel){ auto a=key(s.action.usage); emit_(a,true); emit_(a,false); }
 			s=TapState{};
 		}
 	}
