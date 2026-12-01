@@ -1,13 +1,13 @@
 # 0003 認証単体 UF2 の生成
 
-状態: 準備済み・未実行
+状態: 生成確認完了
 対象: A03/A04
 
 ## 完了条件
 - [x] 手動実行専用の生成物ビルドを用意する。
-- [ ] Pico 1 の標準版・FIDO 中心版を生成し、取得版とチェックサムを添付する。
+- [x] Pico 1 の標準版・FIDO 中心版・統合版を生成し、チェックサムを記録する。
 - [x] ローカルでスクリプトの事前検査を行う。
-- [ ] 実際のビルドログ・成果物を確認する。
+- [x] ビルドログの成功・UF2生成とハッシュを確認（バイナリ保存なし）。
 
 ## 実施内容
 
@@ -34,3 +34,15 @@ minimal に物理承認強制とFIDO HID限定を追加。integrated でKeyboard
 ## GitHub連携からの明示的生成要求
 
 workflow_dispatch APIが提供されないため、artifact-build ブランチかつ .ci/build-request.txt 変更時だけ生成を起動できるようにした。通常 main push・PR・定期起動はなし。生成確認では公開 artifact を保存しない。テストはローカルのみ。YAML構造・全runのbash -n検査 PASS。
+
+## 2026-12-01 ビルド結果
+
+[run 46595154279](https://github.com/hatolife/keycore/actions/runs/46595154279) / a6043f35396bdfb38483aed403ab0a93ee8be3ba。全3版の ARM リンク・UF2生成に成功。artifact upload は予定通り skipped。
+
+```
+edeaf91d2e994e41e4c4e8b22aaad6e8afc0ce0e35a7372800e290cd572022a1  keycore-pico-baseline.uf2
+58f6ebb60344d4578f693c83bd0c607e129904ae66e062ea6d19299676c9f629  keycore-pico-integrated.uf2
+0dee1d3a5bd2038027a10b26c41144a7ef716600207885517c7248f6ae026ea3  keycore-pico-minimal.uf2
+```
+
+実機未確認、認証試験未実施。上記はログに記録されたハッシュであり、バイナリ自体を取得したわけではない。

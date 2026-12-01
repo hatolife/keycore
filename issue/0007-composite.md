@@ -1,6 +1,6 @@
 # 0007 認証・キーボード統合 (C)
 
-状態: 試作実装・ホスト検証完了、ARMビルド未確認
+状態: 試作実装・ホスト検証完了、ARMビルド成功
 
 - [x] 固定版 Pico Keys SDK の main.c、usb.c、hid.c、usb_descriptors.c、button.c を確認。
 - [x] FIDO HID と Keyboard HID の別インターフェースを利用。execute_tasks の tud_task 後に処理（物理承認待ち中も呼ばれる）。
@@ -9,6 +9,7 @@
 - [x] GCC/Clang C++14、ASan/UBSan、CTest 各3/3 PASS。presence.h のC11コンパイル PASS。
 - [x] ステージング処理の合成fixture試験 PASS。実上流コードの置換アンカー10箇所が各1件であることをGitHub連携で確認。
 - [x] 統合版UF2生成手順。Actionsは生成のみ、手動起動。
-- [ ] 固定版全ソースのARMビルド、CTAPプロトコル試験、実機試験。
+- [x] 固定版全ソースのARMビルド ([run 46595154279](https://github.com/hatolife/keycore/actions/runs/46595154279))。
+- [ ] CTAPプロトコル試験、実機試験。
 
 BOOTSEL検出は上流を維持し、通常キーと認証承認を分離。上流の認証全経路、乱数、Flash安全性、物理承認キャッシュは未監査。試験専用。実アカウントへの登録不可。実機確認は最後に0005で行う。
