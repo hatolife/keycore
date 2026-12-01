@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>KeyCore Configurator</title>
+<style>
+:root{color-scheme:light dark;font:15px system-ui;--line:#8885}body{max-width:1000px;margin:24px auto;padding:0 16px}h1{font-size:24px}h2{font-size:18px}section{border:1px solid var(--line);border-radius:8px;padding:16px;margin:16px 0}button,input,select{font:inherit;padding:6px}button{cursor:pointer}button:disabled{cursor:default}#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin:12px 0}#keys button{min-height:52px;overflow-wrap:anywhere}#keys button[aria-pressed=true]{outline:2px solid #438bed}#editor{display:flex;flex-wrap:wrap;align-items:end;gap:10px}[hidden]{display:none!important}label{display:grid;gap:4px}input[type=number]{width:90px}#status{min-height:1.5em;white-space:pre-wrap}small{opacity:.8}button:focus-visible{outline:2px solid #438bed}
+</style>
+</head>
+<body>
+<h1>KeyCore Configurator</h1>
+<p>オフライン設定編集。デバイスへの書き込みや外部通信は行いません。</p>
+<section>
+<label>キーマップファイル (.kckm)<input id="file" type="file" accept=".kckm,application/octet-stream"></label>
+<p id="meta">ファイルを選択してください。</p>
+<button id="download" disabled>編集済みファイルを保存</button>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<section id="panel" hidden>
+<label>レイヤー<select id="layer"></select></label>
+<div id="keys" aria-label="キー一覧"></div>
+<h2 id="selected">キーを選択してください。</h2>
+<div id="editor" hidden>
+<label>動作<select id="kind"><option value="normal">通常キー / 修飾キー</option><option value="none">無効</option><option value="transparent">透過</option><option value="mo">Momentary Layer</option><option value="modtap">Mod-Tap</option><option value="layertap">Layer-Tap</option></select></label>
+<label>HID Usage (10進)<input id="usage" type="number" min="0" max="223" step="1"></label>
+<label>修飾ビット (10進)<input id="mods" type="number" min="0" max="255" step="1"></label>
+<label>Hold Layer<input id="hold" type="number" min="1" max="31" step="1"></label>
+<button id="apply">このキーに適用</button>
+</div>
+<p><small>修飾ビット: 左Ctrl=1 / 左Shift=2 / 左Alt=4 / 左GUI=8 / 右Ctrl=16 / 右Shift=32 / 右Alt=64 / 右GUI=128。キーはボード定義上のID順で表示します。</small></p>
+</section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let model=null, selected=-1;
+function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
+function validate(a,layers){const [u,m,l,f]=a;return a.length===4&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)&&l<layers&&f<=2&&!(f===2&&(u||m||l))&&(!u||(u>=4&&u<224))&&!(l&&(m||(u&&f!==1)))&&!(f===1&&(!u||(!m&&!l)));}
+function decode(bytes){
+ if(bytes.length<20)throw Error('ファイルが短すぎます。');
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),layers=bytes[5],keys=v.getUint16(6,true),board=v.getUint32(8,true);
+ if(String.fromCharCode(...bytes.slice(0,4))!=='KCKM'||bytes[4]!==1||layers<1||layers>32||keys<1||bytes.length!==16+4*keys*layers)throw Error('未対応の形式またはサイズです。');
+ if(v.getUint32(bytes.length-4,true)!==crc32(bytes.subarray(0,-4)))throw Error('CRCが一致しません。');
+ const actions=[];for(let p=12;p<bytes.length-4;p+=4){const a=Array.from(bytes.subarray(p,p+4));if(!validate(a,layers))throw Error('不正なアクションがあります。');actions.push(a);}
+ return {keys,layers,board,actions};
+}
+function encode(m){
+ if(!Number.isInteger(m.keys)||m.keys<1||m.keys>65535||!Number.isInteger(m.layers)||m.layers<1||m.layers>32||m.actions.length!==m.keys*m.layers||!Number.isInteger(m.board)||m.board<0||m.board>0xffffffff)throw Error('不正な設定です。');
+ const b=new Uint8Array(16+4*m.actions.length),v=new DataView(b.buffer);b.set([75,67,75,77,1,m.layers]);v.setUint16(6,m.keys,true);v.setUint32(8,m.board,true);
+ m.actions.forEach((a,i)=>{if(!validate(a,m.layers))throw Error('不正なアクションです。');b.set(a,12+4*i);});v.setUint32(b.length-4,crc32(b.subarray(0,-4)),true);return b;
+}
+function name(a){const [u,m,l,f]=a;if(f===2)return '透過';if(f===1)return l?'LT '+l+' / '+u:'MT '+m+' / '+u;if(l)return 'MO '+l;if(!u&&!m)return '無効';return (m?'M'+m+' + ':'')+(u>=4&&u<=29?String.fromCharCode(61+u):'HID '+u);}
+function render(){
+ $('keys').replaceChildren();const offset=Number($('layer').value)*model.keys;
+ for(let k=0;k<model.keys;k++){const b=document.createElement('button');b.type='button';b.textContent=k+' · '+name(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));b.addEventListener('click',()=>{selected=k;render();edit();});$('keys').append(b);}
+}
+function edit(){
+ const a=model.actions[Number($('layer').value)*model.keys+selected],[u,m,l,f]=a;$('selected').textContent='キー '+selected;$('editor').hidden=false;
+ $('kind').value=f===2?'transparent':f===1?(l?'layertap':'modtap'):l?'mo':(u||m)?'normal':'none';$('usage').value=u;$('mods').value=m;$('hold').value=l||1;syncFields();
+}
+function syncFields(){const k=$('kind').value;$('usage').disabled=!['normal','modtap','layertap'].includes(k);$('mods').disabled=!['normal','modtap'].includes(k);$('hold').disabled=!['mo','layertap'].includes(k);}
+$('kind').addEventListener('change',syncFields);
+$('file').addEventListener('change',async()=>{
+ try{const file=$('file').files[0];if(!file)return;const next=decode(new Uint8Array(await file.arrayBuffer()));model=next;selected=-1;$('meta').textContent=model.keys+' キー / '+model.layers+' レイヤー / Board 0x'+model.board.toString(16);$('layer').replaceChildren();for(let i=0;i<model.layers;i++){const o=document.createElement('option');o.value=i;o.textContent='Layer '+i;$('layer').append(o);}$('panel').hidden=false;$('editor').hidden=true;$('selected').textContent='キーを選択してください。';$('hold').max=model.layers-1;$('download').disabled=false;render();$('status').textContent='読み込み完了。';}
+ catch(e){model=null;$('panel').hidden=true;$('download').disabled=true;$('meta').textContent='読み込み失敗。';$('status').textContent=e.message;}
+});
+$('layer').addEventListener('change',()=>{render();if(selected>=0)edit();});
+$('apply').addEventListener('click',()=>{
+ const k=$('kind').value,u=$('usage').valueAsNumber,m=$('mods').valueAsNumber,l=$('hold').valueAsNumber;
+ const a=({normal:[u,m,0,0],none:[0,0,0,0],transparent:[0,0,0,2],mo:[0,0,l,0],modtap:[u,m,0,1],layertap:[u,0,l,1]})[k];
+ if(!validate(a,model.layers)||(['mo','layertap'].includes(k)&&l===0)||k==='modtap'&&!m){$('status').textContent='入力値を確認してください。';return;}
+ model.actions[Number($('layer').value)*model.keys+selected]=a;render();$('status').textContent='キー '+selected+' を変更しました。';
+});
+$('download').addEventListener('click',()=>{try{const url=URL.createObjectURL(new Blob([encode(model)],{type:'application/octet-stream'})),a=document.createElement('a');a.href=url;a.download='keycore-edited.kckm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='保存用ファイルを生成しました。';}catch(e){$('status').textContent=e.message;}});
+</script>
+</body>
+</html>
