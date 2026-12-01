@@ -48,3 +48,5 @@ GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/bu
 オフライン編集: [configurator/index.html](configurator/index.html) をローカルブラウザで開く。Vialインポート済みKCKMを編集可能。USB送信は未実装。
 
 ローカル回帰試験をまとめて実行: `sh scripts/test-local.sh all` (Linux GCC/Clang・ASan/UBSan・Python・Chromium/Playwright)。`host` は通常ホスト試験、`sanitized` はブラウザ以外をサニタイザ付きで試験する。上流認証エミュレーションは別途。
+
+上流ソース取得後のローカル単体試験: `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-auth-host.sh unit` または `sanitized`。TPM2-TSSがない環境でも独立した5試験を実行できる。`full` は完全エミュレーターもビルドする（TPM2-TSS開発用ライブラリ必要）。どのモードもCTAP E2Eは別工程。
