@@ -1,0 +1,74 @@
+#pragma once
+#include <split.hpp>
+#include <array>
+namespace keycore {
+enum class SplitKind:std::uint8_t { Poll=1, State=2 };
+inline std::uint16_t splitCrc(const std::uint8_t* bytes,std::size_t size){
+	std::uint16_t crc=0xffff;
+	for(std::size_t i=0;i<size;++i){ crc^=static_cast<std::uint16_t>(bytes[i])<<8; for(unsigned n=0;n<8;++n){ if(crc&0x8000){ crc=static_cast<std::uint16_t>((crc<<1)^0x1021); }else{ crc=static_cast<std::uint16_t>(crc<<1); } } }
+	return crc;
+}
+// 通信内容を全キーのビット列に限定する。認証イベントは含めない。
+template<std::size_t N> struct SplitFrame {
+	static_assert(N>0 && N<=65535,"invalid split key count");
+	static constexpr std::size_t Size=12+(N+7)/8;
+	using Wire=std::array<std::uint8_t,Size>;
+	using Keys=std::array<bool,N>;
+	SplitKind kind=SplitKind::Poll;
+	std::uint32_t sequence=0;
+	Keys keys{};
+	Wire encode() const{
+		Wire w{}; w[0]='K'; w[1]='S'; w[2]=1; w[3]=static_cast<std::uint8_t>(kind);
+		for(unsigned i=0;i<4;++i){ w[4+i]=static_cast<std::uint8_t>(sequence>>(8*i)); }
+		w[8]=static_cast<std::uint8_t>(N); w[9]=static_cast<std::uint8_t>(N>>8);
+		if(kind==SplitKind::State){ for(std::size_t i=0;i<N;++i){ if(keys[i]){ w[10+i/8]|=static_cast<std::uint8_t>(1u<<(i%8)); } } }
+		const auto crc=splitCrc(w.data(),Size-2); w[Size-2]=static_cast<std::uint8_t>(crc); w[Size-1]=static_cast<std::uint8_t>(crc>>8); return w;
+	}
+	static bool decode(const Wire& w,SplitFrame& out){
+		if(w[0]!='K' || w[1]!='S' || w[2]!=1 || (w[3]!=1 && w[3]!=2) || (static_cast<unsigned>(w[8])|(static_cast<unsigned>(w[9])<<8))!=N){ return false; }
+		const auto crc=splitCrc(w.data(),Size-2); if(w[Size-2]!=(crc&0xffu) || w[Size-1]!=(crc>>8)){ return false; }
+		for(std::size_t i=N;i<((N+7)/8)*8;++i){ if(w[10+i/8]&(1u<<(i%8))){ return false; } }
+		SplitFrame candidate; candidate.kind=static_cast<SplitKind>(w[3]);
+		for(unsigned i=0;i<4;++i){ candidate.sequence|=static_cast<std::uint32_t>(w[4+i])<<(8*i); }
+		for(std::size_t i=0;i<N;++i){ candidate.keys[i]=(w[10+i/8]&(1u<<(i%8)))!=0; if(candidate.kind==SplitKind::Poll && candidate.keys[i]){ return false; } }
+		out=candidate; return true;
+	}
+};
+// 固定長フレームをストリームから抽出し、破損後も次の正常フレームへ復帰する。
+template<std::size_t N> class SplitReader {
+	using Frame=SplitFrame<N>;
+	typename Frame::Wire bytes_{};
+	std::size_t used_=0;
+public:
+	void reset(){ used_=0; }
+	bool push(std::uint8_t byte,Frame& out){
+		if(!used_ && byte!='K'){ return false; }
+		bytes_[used_++]=byte;
+		if(used_<bytes_.size()){ return false; }
+		if(Frame::decode(bytes_,out)){ reset(); return true; }
+		std::size_t start=1; while(start<used_ && bytes_[start]!='K'){ ++start; }
+		for(std::size_t i=start;i<used_;++i){ bytes_[i-start]=bytes_[i]; } used_-=start; return false;
+	}
+};
+// マスターが発行した未完了の要求と一致する応答だけを採用する。
+template<std::size_t N> class SplitMaster {
+	using Frame=SplitFrame<N>;
+	typename Frame::Keys state_{};
+	RemoteKeys remote_;
+	std::uint32_t sequence_, since_=0, replyTimeout_, linkTimeout_;
+	bool pending_=false;
+public:
+	SplitMaster(std::size_t offset,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0):remote_(state_.data(),N,offset),sequence_(initialSequence),replyTimeout_(replyTimeout),linkTimeout_(linkTimeout){}
+	SplitMaster(const SplitMaster&)=delete;
+	SplitMaster& operator=(const SplitMaster&)=delete;
+	bool poll(std::uint32_t now,Frame& out){
+		if(pending_ && now-since_<replyTimeout_){ return false; }
+		pending_=true; since_=now; out=Frame{}; out.sequence=++sequence_; return true;
+	}
+	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ pending_=false; } remote_.tick(now,linkTimeout_,emit); }
+	template<class Emit> bool receive(const Frame& f,std::uint32_t now,Emit emit){
+		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_){ return false; }
+		pending_=false; return remote_.snapshot(f.keys.data(),N,now,emit);
+	}
+};
+}
