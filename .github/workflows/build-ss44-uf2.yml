@@ -1,0 +1,50 @@
+name: Build SS44 KeyCore preview UF2
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/ss44-request.txt]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: hatolife/ss44
+          ref: 311a95f376caab25d0e0b8c65944f08978874744
+          path: third_party/local/ss44
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Fetch pinned upstream sources
+        run: sh scripts/fetch-upstream.sh
+      - name: Build picotool
+        run: |
+          cmake -S third_party/local/picotool -B build/picotool -G Ninja -DPICO_SDK_PATH="$PWD/third_party/local/pico-sdk" -DPICOTOOL_NO_LIBUSB=ON -DCMAKE_INSTALL_PREFIX="$PWD/build/picotool-install"
+          cmake --build build/picotool
+          cmake --install build/picotool
+      - name: Generate SS44 master and slave UF2
+        run: |
+          export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
+          export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
+          export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
+          export KEYCORE_BOARD_DIR="$PWD/third_party/local/ss44/firmware/keycore"
+          export KEYCORE_PICO_BOARD=waveshare_rp2040_zero
+          sh scripts/build-auth.sh integrated
+          cmake -S "$KEYCORE_BOARD_DIR/slave" -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$PWD" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ss44-slave
+          mkdir -p artifacts
+          cp build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 artifacts/ss44-master.uf2
+          cp build/ss44-slave/ss44_slave.uf2 artifacts/ss44-slave.uf2
+          cp build/external-waveshare_rp2040_zero-integrated/source-revisions.txt artifacts/
+          git rev-parse HEAD > artifacts/keycore-commit.txt
+          git -C third_party/local/ss44 rev-parse HEAD > artifacts/ss44-commit.txt
+          (cd artifacts && sha256sum ./*.uf2 > SHA256SUMS && cat SHA256SUMS)

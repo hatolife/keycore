@@ -22,7 +22,7 @@
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | PIO・上位通信・Pico左右UF2生成成功 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 独立モジュール実装・ホスト試験済み | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | CTAP2/U2F・PIN変更・管理試験成功 | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 外部プロジェクトのホスト試作完了 | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 左右実機向け試作・GPIOホスト試験済み | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | オンライン設定ツール (D) | PCクライアント・モック試験済み | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 上流調査・設計、実装未着手 | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 第1回回帰完了、継続 | [0014](0014-prehardware-a-g.md) |
