@@ -13,7 +13,8 @@ from contextlib import contextmanager
 from cryptography.hazmat.primitives.asymmetric import ec
 from fido2.cose import CoseKey
 from fido2.ctap import CtapError
-from fido2.ctap2 import ClientPin, Ctap2
+from fido2.ctap1 import Ctap1, ApduError
+from fido2.ctap2 import ClientPin, CredentialManagement, Ctap2
 from fido2.hid import CtapHidDevice
 from fido2.hid.base import CtapHidConnection, HidDescriptor
 
@@ -112,11 +113,26 @@ def run(emulator, swtpm):
 					else:
 						raise AssertionError('wrong PIN accepted')
 					print('wrong PIN rejected PASS')
+					pin.change_pin(pin_value, '24681357')
+					try:
+						pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, rp)
+					except CtapError as err:
+						assert err.code == CtapError.ERR.PIN_INVALID
+					else:
+						raise AssertionError('old PIN accepted')
+					pin_value = '24681357'
+					print('changePIN / old PIN rejected PASS')
 					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.MAKE_CREDENTIAL, rp)
 					result = ctap.make_credential(challenge, {'id':rp,'name':'KeyCore test'}, {'id':b'local-test-user','name':'Test'}, [{'type':'public-key','alg':-7}], options={'rk':True}, pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION)
 					cred = result.auth_data.credential_data
 					assert cred is not None
 					print('makeCredential PASS')
+					u2f = Ctap1(dev)
+					assert u2f.get_version() == 'U2F_V2'
+					app = hashlib.sha256(b'https://keycore-test.invalid').digest()
+					reg = u2f.register(challenge,app)
+					reg.verify(app,challenge)
+					print('U2F registration / attestation PASS')
 			with process(['stdbuf', '-oL', '-eL', str(emulator)], root, env, 'restart.log') as p:
 				with connect(p, root/'restart.log') as dev:
 					ctap = Ctap2(dev)
@@ -126,7 +142,43 @@ def run(emulator, swtpm):
 					result = ctap.get_assertion(rp, challenge, [{'type':'public-key','id':cred.credential_id}], pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION)
 					CoseKey.parse(dict(cred.public_key)).verify(bytes(result.auth_data)+challenge,result.signature)
 					print('restart/getAssertion signature PASS')
-			for name in ('emulator.log','restart.log'):
+					u2f = Ctap1(dev)
+					sig = u2f.authenticate(challenge,app,reg.key_handle)
+					sig.verify(app,challenge,reg.public_key)
+					assert sig.user_presence & 1
+					print('restart/U2F signature PASS')
+					try:
+						u2f.authenticate(challenge,hashlib.sha256(b'wrong app').digest(),reg.key_handle)
+					except ApduError as err:
+						assert err.code == 0x6a80
+					else:
+						raise AssertionError('U2F accepted wrong application')
+					print('U2F wrong application rejected PASS')
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.CREDENTIAL_MGMT)
+					manage = CredentialManagement(ctap,pin.protocol,token)
+					R = CredentialManagement.RESULT
+					assert manage.get_metadata()[R.EXISTING_CRED_COUNT] == 1
+					rps = manage.enumerate_rps()
+					assert len(rps) == 1 and rps[0][R.RP]['id'] == rp
+					creds = manage.enumerate_creds(rps[0][R.RP_ID_HASH])
+					assert len(creds) == 1 and creds[0][R.CREDENTIAL_ID]['id'] == cred.credential_id
+					print('credential enumeration PASS')
+					manage.delete_cred(creds[0][R.CREDENTIAL_ID])
+					assert manage.get_metadata()[R.EXISTING_CRED_COUNT] == 0
+					print('credential deletion PASS')
+			with process(['stdbuf', '-oL', '-eL', str(emulator)], root, env, 'deleted.log') as p:
+				with connect(p, root/'deleted.log') as dev:
+					ctap = Ctap2(dev)
+					pin = ClientPin(ctap)
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, rp)
+					try:
+						ctap.get_assertion(rp, challenge, [{'type':'public-key','id':cred.credential_id}], pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION)
+					except CtapError as err:
+						assert err.code == CtapError.ERR.NO_CREDENTIALS
+					else:
+						raise AssertionError('deleted credential accepted')
+					print('restart/deleted credential rejected PASS')
+			for name in ('emulator.log','restart.log','deleted.log'):
 				if 'TPM path unavailable' in (root/name).read_text(errors='replace'):
 					raise RuntimeError('TPM fallback is not allowed')
 			print('No TPM fallback warning PASS')
