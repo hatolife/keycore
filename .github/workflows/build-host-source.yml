@@ -1,0 +1,30 @@
+name: Build public host source archive
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/source-request.txt]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch pinned public sources
+        run: sh scripts/fetch-upstream.sh
+      - name: Package unmodified upstream host source
+        run: |
+          mkdir -p host-source
+          tar --exclude=.git -czf host-source/pico-fido-source.tar.gz -C third_party/local pico-fido
+          cp scripts/upstream-lock.sh host-source/
+          (cd host-source && sha256sum pico-fido-source.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-pico-fido-host-source
+          path: host-source/
+          if-no-files-found: error
+          retention-days: 1
