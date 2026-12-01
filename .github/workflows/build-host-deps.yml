@@ -1,0 +1,34 @@
+name: Build Debian 13 host dependency archive
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/host-deps-request.txt]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Package public Debian packages
+        run: |
+          mkdir -p host-deps/debs host-deps/wheels
+          docker run --rm -v "$PWD/host-deps:/out" debian:13-slim sh -ec '
+            apt-get update
+            apt-get install -y --download-only --no-install-recommends libtss2-dev libtss2-tcti-swtpm0 swtpm tpm2-tools
+            cp /var/cache/apt/archives/*.deb /out/debs/
+            for f in /out/debs/*.deb; do
+              dpkg-deb -f "$f" Package Version Architecture Source
+            done > /out/debian-packages.txt
+            cat /etc/os-release > /out/os-release.txt
+            apt-cache policy > /out/apt-sources.txt
+          '
+          python3 -m pip download --only-binary=:all: --no-deps --dest host-deps/wheels fido2==2.2.1
+          (cd host-deps && sha256sum debs/*.deb wheels/*.whl > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keycore-debian13-host-deps
+          path: host-deps/
+          if-no-files-found: error
+          retention-days: 1
