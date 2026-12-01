@@ -1,0 +1,21 @@
+# 採用する上流実装
+
+初期候補は [Pico Fido v8.0](https://github.com/polhenarejos/pico-fido/releases/tag/v8.0) (2026-08-23 公開)。コミットは scripts/upstream-lock.sh に固定する。Pico Keys SDK は同版の gitlink を使用する。Pico SDK 2.1.1 は上流 workflows/autobuild.sh に合わせ、picotool も 2.1.1 とする。Mbed TLS v3.6.7 と TinyCBOR v0.6.1 は SDK の cmake/deps.cmake に従いコミット固定する。
+
+## ビルド設定
+
+- baseline: 上流標準の OATH/OTP 有効構成。
+- minimal: ENABLE_OATH_APP=OFF / ENABLE_OTP_APP=OFF。上流 CMake では両方 OFF で CCID が無効になる。
+- 両方とも Pico 1、EdDSA/PQC 無効。上流の C++17 は維持する。
+- FIDO 8 の Vault 等は現時点で無効化・検証していない。minimal は完全な機能最小化を意味しない。
+- ENABLE_EMULATION=ON の上流 CTest が存在する。Linux では TPM2-TSS などの依存関係を要する。ローカルで実行する。
+
+## ライセンス
+
+Pico Fido と Pico Keys SDK の LICENSE は AGPL-3.0。ソースのヘッダーには GPL-3.0 の表記もあり、配布前に個別ファイルと依存ライブラリを含めて確認する。独自部分のライセンス決定・公開リリースは保留。上流ソースを KeyCore に転載せず、取得先とコミットを記録する。生成物は試作用 Actions artifact に限定し、リリース配布はしない。
+
+## 参照先
+
+- [Pico Fido CMakeLists.txt](https://github.com/polhenarejos/pico-fido/blob/6ffcb81191c7f4e44337e0eaecc788ba6db03b75/CMakeLists.txt)
+- [Pico Fido autobuild.sh](https://github.com/polhenarejos/pico-fido/blob/6ffcb81191c7f4e44337e0eaecc788ba6db03b75/workflows/autobuild.sh)
+- [Pico Keys SDK deps.cmake](https://github.com/polhenarejos/pico-keys-sdk/blob/7c5f4d9b95d5c17531a45c74c673822242d4d376/cmake/deps.cmake)

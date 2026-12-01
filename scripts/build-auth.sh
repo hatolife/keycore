@@ -36,7 +36,7 @@ mkdir -p "$build"
 } > "$build/source-revisions.txt"
 
 # Pico 1向けにビルドする。機能縮小版は独立したビルドディレクトリを用いる。
-cmake -S "$PICO_FIDO_DIR" -B "$build" -G Ninja -DPICO_BOARD=pico -DCMAKE_BUILD_TYPE=Release "$@"
+cmake -S "$PICO_FIDO_DIR" -B "$build" -G Ninja -DPICO_BOARD=pico -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF "$@"
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
 printf 'UF2: %s/pico_fido.uf2\n' "$build"
