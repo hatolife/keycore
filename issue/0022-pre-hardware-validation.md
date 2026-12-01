@@ -10,3 +10,9 @@
 - [ ] 最終実機試験の手順と合否条件を集約。
 
 実機段階までPicoへの書き込み・認証登録・TRRS接続は行わない。ActionsはUF2/依存アーカイブ生成専用。未実行の試験を成功に含めない。
+
+## チケット索引の検査
+
+- [x] `python3 scripts/update-issue-index.py` で issue/README.md を再生成可能にする。
+- [x] `python3 scripts/update-issue-index.py --check` で不一致を検出する。
+- [x] `python3 tests/test_issue_index.py`: ローカル3/3 PASS（状態変更、親欠落・循環・状態欠落、Markdown表エスケープ）。実リポジトリ全チケットの一致検査は別途。
