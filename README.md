@@ -10,7 +10,7 @@ Raspberry Pi Pico (RP2040) で Pico Fido の FIDO2/U2F 認証機能を単独で�
 
 ## ビルド・試験
 
-GitHub Actions は当面使用しない。ローカルで実行する。
+GitHub Actions は当面 UF2 等の生成物作成専用とする。試験はローカルで実行する。
 
 Pico Fido と Pico SDK のチェックアウト、ARM GCC、CMake、Ninja を用意する。上流の採用コミットは調査後に固定する。
 
