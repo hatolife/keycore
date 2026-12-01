@@ -27,8 +27,11 @@ int button_wait(void) {
     led_set_mode(led_mode);
 }
 ''',
-                'pico-keys-sdk/src/usb/usb.c': '\n#ifdef USB_ITF_HID\n    ITF_HID_TOTAL = 0;\n',
-                'pico-keys-sdk/src/usb/hid/hid.c': 'static void send_hid_report(uint8_t report_id) {\n}\n',
+                'pico-keys-sdk/src/usb/usb.c': 'uint8_t ITF_HID_TOTAL = 0;\n#ifdef USB_ITF_HID\n    ITF_HID_TOTAL = 0;\n#endif\n#ifdef USB_ITF_CCID\n    if (enabled_usb_itf & PHY_USB_ITF_CCID) {\n',
+                'pico-keys-sdk/src/usb/usb.h': 'extern uint8_t ITF_HID_TOTAL;',
+                'pico-keys-sdk/src/usb/tusb_config.h': '#define CFG_TUD_HID               2',
+                'pico-keys-sdk/src/usb/usb_descriptors.c': '+ TUD_HID_INOUT_DESC_LEN + TUD_HID_DESC_LEN\n    EPNUM_HID_KB,\nuint8_t const desc_hid_report_kb[] = {\n        return desc_hid_report_kb;\n    }\n        p += sizeof(desc_kb);\n    }',
+                'pico-keys-sdk/src/usb/hid/hid.c': 'static void send_hid_report(uint8_t report_id) {\n}\nuint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t *buffer, uint16_t reqlen) {\n}\nvoid tud_hid_set_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t const *buffer, uint16_t bufsize) {\n}\n',
                 'pico-keys-sdk/src/main.c': 'void execute_tasks(void);\n    tud_task(); // tinyusb device task\n',
             }
             for name, value in files.items():
@@ -48,6 +51,11 @@ int button_wait(void) {
                 self.assertEqual('keycore_keyboard_task();' in main, integrated)
                 cmake = (stage / 'CMakeLists.txt').read_text()
                 self.assertEqual('keycore::keyboard_hid' in cmake, integrated)
+                self.assertEqual('ITF_HID_CONFIG' in usb, integrated)
+                hid = (stage / 'pico-keys-sdk/src/usb/hid/hid.c').read_text()
+                self.assertEqual('keycore_config_set' in hid, integrated)
+                desc = (stage / 'pico-keys-sdk/src/usb/usb_descriptors.c').read_text()
+                self.assertEqual('desc_hid_report_config' in desc, integrated)
             for name, value in files.items():
                 self.assertEqual((source / name).read_text(), value)
             with self.assertRaises(FileExistsError):

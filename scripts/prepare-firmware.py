@@ -11,6 +11,49 @@ def replace_once(path, old, new):
     path.write_text(text.replace(old, new, 1))
 
 
+def add_configuration_hid(sdk):
+    # 第3 HIDはFeature Report専用とし、FIDO処理に流さない。
+    usb = sdk / 'src/usb/usb.c'
+    replace_once(usb, 'uint8_t ITF_HID_TOTAL = 0;', 'uint8_t ITF_HID_TOTAL = 0;\n    uint8_t ITF_HID_CONFIG = ITF_INVALID, ITF_CONFIG = ITF_INVALID;')
+    replace_once(usb, '#endif\n#ifdef USB_ITF_CCID\n    if (enabled_usb_itf & PHY_USB_ITF_CCID) {', '    ITF_HID_CONFIG = ITF_HID_TOTAL++;\n    ITF_CONFIG = ITF_TOTAL++;\n#endif\n#ifdef USB_ITF_CCID\n    if (enabled_usb_itf & PHY_USB_ITF_CCID) {')
+    header = sdk / 'src/usb/usb.h'
+    replace_once(header, 'extern uint8_t ITF_HID_TOTAL;', 'extern uint8_t ITF_HID_TOTAL;\n    extern uint8_t ITF_HID_CONFIG, ITF_CONFIG;')
+    config = sdk / 'src/usb/tusb_config.h'
+    replace_once(config, '#define CFG_TUD_HID               2', '#define CFG_TUD_HID               3')
+    desc = sdk / 'src/usb/usb_descriptors.c'
+    replace_once(desc, '+ TUD_HID_INOUT_DESC_LEN + TUD_HID_DESC_LEN', '+ TUD_HID_INOUT_DESC_LEN + 2 * TUD_HID_DESC_LEN')
+    replace_once(desc, '    EPNUM_HID_KB,', '    EPNUM_HID_KB,\n    EPNUM_HID_CONFIG,')
+    replace_once(desc, 'uint8_t const desc_hid_report_kb[] = {', '''/* Vendor page 0xff44, usage 1, 16-byte Feature Report, no Report ID. */
+uint8_t const desc_hid_report_config[] = {
+    0x06, 0x44, 0xff, 0x09, 0x01, 0xa1, 0x01, 0x15, 0x00, 0x26, 0xff, 0x00,
+    0x75, 0x08, 0x95, 0x10, 0x09, 0x01, 0xb1, 0x02, 0xc0
+};
+uint8_t const desc_hid_report_kb[] = {''')
+    replace_once(desc, '        return desc_hid_report_kb;\n    }', '        return desc_hid_report_kb;\n    }\n    else if (itf == ITF_HID_CONFIG) {\n        return desc_hid_report_config;\n    }')
+    replace_once(desc, '        p += sizeof(desc_kb);\n    }', '''        p += sizeof(desc_kb);
+    }
+    if (ITF_CONFIG != ITF_INVALID) {
+        TUSB_DESC_TOTAL_LEN += TUD_HID_DESC_LEN;
+        const uint8_t desc_cfg[] = { TUD_HID_DESCRIPTOR(ITF_CONFIG, 0, HID_ITF_PROTOCOL_NONE, sizeof(desc_hid_report_config), (uint8_t)TUSB_DIR_IN_MASK | EPNUM_HID_CONFIG, 16, 10) };
+        memcpy(p, desc_cfg, sizeof(desc_cfg));
+        p += sizeof(desc_cfg);
+    }''')
+    hid = sdk / 'src/usb/hid/hid.c'
+    get_signature = 'uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t *buffer, uint16_t reqlen) {'
+    set_signature = 'void tud_hid_set_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t const *buffer, uint16_t bufsize) {'
+    replace_once(hid, get_signature, 'extern uint16_t keycore_config_get(uint8_t*, uint16_t);\n' + get_signature + '''
+    if (itf == ITF_HID_CONFIG) {
+        if (report_id != 0 || report_type != HID_REPORT_TYPE_FEATURE) { return 0; }
+        return keycore_config_get(buffer, reqlen);
+    }''')
+    replace_once(hid, set_signature, 'extern void keycore_config_set(const uint8_t*, uint16_t);\n' + set_signature + '''
+    if (itf == ITF_HID_CONFIG) {
+        if (report_id == 0 && report_type == HID_REPORT_TYPE_FEATURE) { keycore_config_set(buffer, bufsize); }
+        else { keycore_config_set(NULL, 0); }
+        return;
+    }''')
+
+
 def prepare(source, stage, integrated):
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
@@ -54,8 +97,9 @@ def prepare(source, stage, integrated):
         if integrated:
             f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/keyboard.cpp")\n')
             f.write('add_subdirectory("${KEYCORE_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/keycore")\n')
-            f.write('target_link_libraries(pico_fido PRIVATE keycore::debounce keycore::keyboard_hid keycore::mod_tap keycore::layer_tap)\n')
+            f.write('target_link_libraries(pico_fido PRIVATE keycore::debounce keycore::keyboard_hid keycore::mod_tap keycore::layer_tap keycore::configuration)\n')
     if integrated:
+        add_configuration_hid(sdk)
         main = sdk / 'src/main.c'
         replace_once(main, 'void execute_tasks(void);', 'extern void keycore_keyboard_task(void);\nvoid execute_tasks(void);')
         replace_once(main, '    tud_task(); // tinyusb device task', '    tud_task(); // tinyusb device task\n    keycore_keyboard_task();')
