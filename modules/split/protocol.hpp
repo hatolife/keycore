@@ -65,6 +65,7 @@ public:
 		if(pending_ && now-since_<replyTimeout_){ return false; }
 		pending_=true; since_=now; out=Frame{}; out.sequence=++sequence_; return true;
 	}
+	void cancelPoll(){ pending_=false; }
 	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ pending_=false; } remote_.tick(now,linkTimeout_,emit); }
 	template<class Emit> bool receive(const Frame& f,std::uint32_t now,Emit emit){
 		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_){ return false; }

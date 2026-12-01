@@ -12,7 +12,7 @@ run_cpp(){
 	compiler=$1
 	name=$2
 	shift 2
-	cmake -S . -B "build/test-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -DBUILD_TESTING=ON "$@"
+	cmake -S . -B "build/test-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DBUILD_TESTING=ON "$@"
 	cmake --build "build/test-$name"
 	ctest --test-dir "build/test-$name" --output-on-failure --no-tests=error
 }
@@ -25,6 +25,7 @@ else
 fi
 python3 tests/test_prepare_firmware.py
 python3 tests/test_import_vial.py
+python3 tests/test_config_client.py
 if [ "$mode" = all ]; then
 	python3 tests/test_configurator.py
 else

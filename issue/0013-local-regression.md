@@ -8,3 +8,5 @@
 - [x] Actionsでのテスト実行なし。
 
 上流FIDOエミュレーション、実機、ARMビルドは別工程。
+
+0014で試験対象が増えた際、CMake cacheの古いKEYCORE_MODULESにより新規ターゲットを発見できない問題を確認。test-local.shでキャッシュ項目を初期化して全モジュールを試験し、PCクライアント試験を追加。GCC/Clang各7/7、Python/GUI計6/6成功 (0022)。

@@ -1,2 +1,2 @@
-KeyCore af682ab5b24676c04815642feb96c8605c89f148
-Generate baseline, minimal and configuration-HID integrated UF2; no tests or artifact upload.
+KeyCore c0d99a6a989c293d6be066e32390cf11c894cc55
+Generate auth and Pico split master/slave UF2; no tests or artifact upload.

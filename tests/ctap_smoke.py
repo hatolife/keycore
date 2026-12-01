@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Run only against an isolated, loopback-only Pico Fido emulator."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+
+from cryptography.hazmat.primitives.asymmetric import ec
+from fido2.cose import CoseKey
+from fido2.ctap import CtapError
+from fido2.ctap2 import ClientPin, Ctap2
+from fido2.hid import CtapHidDevice
+from fido2.hid.base import CtapHidConnection, HidDescriptor
+
+
+class Connection(CtapHidConnection):
+	def __init__(self):
+		self.socket = socket.create_connection(('127.0.0.1', 35962), timeout=5)
+
+	def exact(self, size):
+		data = bytearray()
+		while len(data) < size:
+			part = self.socket.recv(size - len(data))
+			if not part:
+				raise EOFError('emulator disconnected')
+			data.extend(part)
+		return bytes(data)
+
+	def read_packet(self):
+		size = int.from_bytes(self.exact(2), 'big')
+		if size != 64:
+			raise RuntimeError('unexpected HID packet length')
+		return self.exact(size)
+
+	def write_packet(self, data):
+		self.socket.sendall(len(data).to_bytes(2, 'big') + data)
+
+	def close(self):
+		self.socket.close()
+
+
+@contextmanager
+def process(args, root, env, name):
+	with (root / name).open('wb') as log:
+		p = subprocess.Popen(args, cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+		try:
+			yield p
+		finally:
+			if p.poll() is None:
+				p.terminate()
+				try:
+					p.wait(timeout=3)
+				except subprocess.TimeoutExpired:
+					p.kill()
+					p.wait()
+
+
+def connect(p, log):
+	for _ in range(100):
+		if p.poll() is not None:
+			raise RuntimeError('emulator stopped')
+		text = log.read_text(errors='replace')
+		if 'TPM path unavailable' in text:
+			raise RuntimeError('TPM fallback is not allowed')
+		if 'SCAN' in text and 'HID server listening on 127.0.0.1:' in text:
+			return CtapHidDevice(HidDescriptor('keycore-test', 0, 0, 64, 64, 'test', None), Connection())
+		time.sleep(.05)
+	raise RuntimeError('loopback-only emulator not ready')
+
+
+def run(emulator, swtpm):
+	# ポートが使用中なら既存のサービスに接続せず中止する。
+	for port in (23211, 23212, 35962):
+		with socket.socket() as probe:
+			probe.bind(('127.0.0.1', port))
+	with tempfile.TemporaryDirectory(prefix='keycore-ctap-') as temp:
+		root = Path(temp)
+		(root / 'tpm').mkdir()
+		(root / 'home').mkdir()
+		peer = root / 'peer.key'
+		private = ec.generate_private_key(ec.SECP256R1()).private_numbers().private_value
+		with peer.open('xb') as f:
+			os.fchmod(f.fileno(), 0o600)
+			f.write(private.to_bytes(32, 'big'))
+		env = dict(os.environ, HOME=str(root / 'home'), PICO_NOVUS_TCTI='swtpm:host=127.0.0.1,port=23211', PICO_NOVUS_TPM_HANDLE='0x81010002', PICO_NOVUS_TPM_PIN='keycore-test-only', PICO_NOVUS_PEER_KEY_FILE=str(peer), PICOKEYS_EMULATION_DISABLE_CCID='1')
+		args = [str(swtpm), 'socket', '--tpm2', '--tpmstate', 'dir='+str(root/'tpm'), '--server', 'type=tcp,port=23211,bindaddr=127.0.0.1', '--ctrl', 'type=tcp,port=23212,bindaddr=127.0.0.1', '--flags', 'not-need-init,startup-clear']
+		# 全ての認証情報は試験専用の一時ディレクトリに限定する。
+		rp = 'keycore-test.invalid'
+		pin_value = '13572468'
+		challenge = hashlib.sha256(b'keycore test challenge').digest()
+		with process(args, root, env, 'tpm.log') as tpm:
+			time.sleep(.2)
+			if tpm.poll() is not None:
+				raise RuntimeError('software TPM failed to start')
+			with process(['stdbuf', '-oL', '-eL', str(emulator)], root, env, 'emulator.log') as p:
+				with connect(p, root/'emulator.log') as dev:
+					ctap = Ctap2(dev)
+					assert 'FIDO_2_0' in ctap.info.versions
+					print('getInfo PASS')
+					pin = ClientPin(ctap)
+					pin.set_pin(pin_value)
+					print('setPIN PASS')
+					try:
+						pin.get_pin_token('87654321', ClientPin.PERMISSION.GET_ASSERTION, rp)
+					except CtapError as err:
+						assert err.code == CtapError.ERR.PIN_INVALID
+					else:
+						raise AssertionError('wrong PIN accepted')
+					print('wrong PIN rejected PASS')
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.MAKE_CREDENTIAL, rp)
+					result = ctap.make_credential(challenge, {'id':rp,'name':'KeyCore test'}, {'id':b'local-test-user','name':'Test'}, [{'type':'public-key','alg':-7}], options={'rk':True}, pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION)
+					cred = result.auth_data.credential_data
+					assert cred is not None
+					print('makeCredential PASS')
+			with process(['stdbuf', '-oL', '-eL', str(emulator)], root, env, 'restart.log') as p:
+				with connect(p, root/'restart.log') as dev:
+					ctap = Ctap2(dev)
+					pin = ClientPin(ctap)
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, rp)
+					challenge = hashlib.sha256(b'keycore post restart challenge').digest()
+					result = ctap.get_assertion(rp, challenge, [{'type':'public-key','id':cred.credential_id}], pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION)
+					CoseKey.parse(dict(cred.public_key)).verify(bytes(result.auth_data)+challenge,result.signature)
+					print('restart/getAssertion signature PASS')
+			for name in ('emulator.log','restart.log'):
+				if 'TPM path unavailable' in (root/name).read_text(errors='replace'):
+					raise RuntimeError('TPM fallback is not allowed')
+			print('No TPM fallback warning PASS')
+
+
+def main():
+	p = argparse.ArgumentParser()
+	p.add_argument('--emulator', required=True, type=Path, help='locally built loopback-only emulator')
+	p.add_argument('--swtpm', required=True, type=Path)
+	a = p.parse_args()
+	run(a.emulator.resolve(strict=True), a.swtpm.resolve(strict=True))
+
+
+if __name__ == '__main__':
+	main()

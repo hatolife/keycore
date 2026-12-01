@@ -22,3 +22,5 @@ target_link_libraries(my_keyboard PRIVATE keycore::matrix keycore::keyboard_hid 
 - dynamic_keymap: メモリ上のキーマップ編集。設定通信と保存はDで実装。
 
 外部プロジェクトによるコンパイル試験済み。GUI、Vialインポート、Tap Dance、マクロ、マウス、スクロールはこの試作に含めない。
+
+追加モジュール: storage_journal (configurationに依存、2スロット共通保存処理)、tap_dance (1〜3タップ・Holdの独立処理)。split/protocol.hppは全キー状態のフレーム・CRC・要求番号・再同期を提供する。Flash/PIOドライバー、Tap Danceの設定通信は未接続。
