@@ -1,0 +1,32 @@
+#pragma once
+#include <keycore/event.hpp>
+namespace keycore {
+struct TapState { Action action{}; std::uint32_t since=0; bool down=false, held=false; };
+// 短押しと長押しを判定し、他キー押下で保留中の長押しを確定する。
+template<class Resolve,class Emit> class TapHold {
+	TapState* states_;
+	std::size_t count_;
+	std::uint32_t term_;
+	Resolve resolve_;
+	Emit emit_;
+	void hold(TapState& s){ s.held=true; auto a=s.action; if(a.dual){ a.usage=0; } emit_(a,true); }
+public:
+	TapHold(TapState* states,std::size_t count,std::uint32_t term,Resolve resolve,Emit emit):states_(states),count_(count),term_(term),resolve_(resolve),emit_(emit){}
+	void tick(std::uint32_t now){ for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(s.down && !s.held && now-s.since>=term_){ hold(s); } } }
+	void event(Event e){
+		if(e.key>=count_){ return; }
+		tick(e.ms);
+		auto& s=states_[e.key];
+		if(s.down==e.down){ return; }
+		if(e.down){
+			for(std::size_t i=0;i<count_;++i){ auto& p=states_[i]; if(p.down && !p.held){ hold(p); } }
+			s=TapState{}; s.down=true; s.since=e.ms; s.action=resolve_(e.key);
+			if(!s.action.dual){ hold(s); }
+		}else{
+			if(s.held){ auto a=s.action; if(a.dual){ a.usage=0; } emit_(a,false); }
+			else{ auto a=key(s.action.usage); emit_(a,true); emit_(a,false); }
+			s=TapState{};
+		}
+	}
+};
+}
