@@ -53,10 +53,8 @@ def prepare(source, stage, integrated):
         f.write('target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/auth")\n')
         if integrated:
             f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/keyboard.cpp")\n')
-            f.write('target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/include"\n')
-            for name in ('debounce','keyboard_hid','layer','tap_hold','mod_tap','layer_tap'):
-                f.write(f'    "${{KEYCORE_ROOT}}/modules/{name}"\n')
-            f.write(')\n')
+            f.write('add_subdirectory("${KEYCORE_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/keycore")\n')
+            f.write('target_link_libraries(pico_fido PRIVATE keycore::debounce keycore::keyboard_hid keycore::mod_tap keycore::layer_tap)\n')
     if integrated:
         main = sdk / 'src/main.c'
         replace_once(main, 'void execute_tasks(void);', 'extern void keycore_keyboard_task(void);\nvoid execute_tasks(void);')

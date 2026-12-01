@@ -26,3 +26,7 @@
 ## 再開地点
 
 Actions の Build Pico 1 UF2 を手動実行し、成功ログと artifact を確認する。実機試験は別途行う。
+
+## 追加作業
+
+minimal に物理承認強制とFIDO HID限定を追加。integrated でKeyboard HIDを追加。固定版・作業ツリー検証後に別ディレクトリでビルドする。スクリプト構文・不正モード・環境変数検査成功。3種類のUF2生成は未実行。baseline は上流比較専用。

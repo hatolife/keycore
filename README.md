@@ -19,12 +19,23 @@ export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
 export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
 sh scripts/build-auth.sh baseline
 sh scripts/build-auth.sh minimal
+sh scripts/build-auth.sh integrated
 ```
 
-baseline は上流の標準構成、minimal は OATH/OTP を無効化する試験構成。現時点では両方とも実機向けビルド未確認。
+baseline は上流参照版（物理承認省略の可能性があるため使用しない）。minimal は OATH/OTP 無効・FIDO HIDのみ・物理承認強制。integrated はさらにGPIO2/3/4の3キーとKeyboard HIDを追加した試作。すべて実機向けビルド未確認。
 
 UF2 のみ必要な場合は [Build Pico 1 UF2](https://github.com/hatolife/keycore/actions/workflows/build-uf2.yml) を手動実行する。ホスト試験は sh scripts/test-auth-host.sh をローカルで実行する（Linux の TPM2-TSS 等が必要）。
 
+## ローカルホスト試験
+
+```sh
+cmake -S . -B build/host -G Ninja
+cmake --build build/host
+ctest --test-dir build/host --output-on-failure
+python3 tests/test_prepare_firmware.py
+```
+
+- [モジュール](docs/modules.md)
 - [上流実装](docs/upstream.md)
 - [設計方針](docs/architecture.md)
 - [ロードマップ](docs/roadmap.md)

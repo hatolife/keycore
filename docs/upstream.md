@@ -19,3 +19,7 @@ Pico Fido と Pico Keys SDK の LICENSE は AGPL-3.0。ソースのヘッダー�
 - [Pico Fido CMakeLists.txt](https://github.com/polhenarejos/pico-fido/blob/6ffcb81191c7f4e44337e0eaecc788ba6db03b75/CMakeLists.txt)
 - [Pico Fido autobuild.sh](https://github.com/polhenarejos/pico-fido/blob/6ffcb81191c7f4e44337e0eaecc788ba6db03b75/workflows/autobuild.sh)
 - [Pico Keys SDK deps.cmake](https://github.com/polhenarejos/pico-keys-sdk/blob/7c5f4d9b95d5c17531a45c74c673822242d4d376/cmake/deps.cmake)
+
+## KeyCore試作の変更
+
+minimal/integrated はステージングした上流ソースへ KeyCore の物理承認・USB構成変更を適用する。baseline は無変更比較版。FORCE_BUTTON_WAIT=ON、DEBUG_APDU=0 を指定。ホスト試験では独自処理のみ検証済み。上流全体の認証試験・ARMビルドは未実施。
