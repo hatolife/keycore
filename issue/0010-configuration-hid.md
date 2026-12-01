@@ -1,8 +1,11 @@
 # 0010 設定専用HIDと物理設定許可
 
-状態: 着手
+状態: 試作実装・ホスト試験完了、ARMビルド未確認
 
-- [ ] FIDO/Keyboardと別のvendor HID Feature Reportで設定通信。
-- [ ] GP5の物理許可と全キー解放時のみ設定書き込み。起動時押下を許可扱いしない。
-- [ ] モックUSB、異常長、拒否、再接続、上流置換をローカル試験。
-- [ ] UF2生成確認。実機は最終段階。
+- [x] FIDO/Keyboardと別のvendor HID Feature Reportで設定通信。
+- [x] GP5の物理許可と全キー解放時のみ設定書き込み。起動時押下を許可扱いしない。FIDO処理中も拒否する。
+- [x] モックUSB、異常長、拒否、再接続、上流置換fixtureをローカル試験。GCC/Clang ASan/UBSan CTest各4/4 PASS、Python fixture PASS。
+- [ ] ARMビルド生成確認。実機は最終段階。
+- [ ] Flash永続化・GUI、USBセッションの境界と物理ゲート全体の実機確認。
+
+GP2–4の通常キー、GP5の設定許可スイッチ、BOOTSELの認証承認。GP5は20ms安定解放後の20ms安定押下を要求し、押している間だけ許可する。設定変更はRAMのみ。認証情報へのコマンドなし。設定HIDは usage page 0xff44, usage 1, Feature Report ID 0, payload 16 bytes。
