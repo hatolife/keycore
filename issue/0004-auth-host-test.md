@@ -1,13 +1,15 @@
 # 0004 上流認証エミュレーション試験
 
-状態: 準備中
+状態: 単体試験完了、CTAPプロトコル試験残り
 対象: A05
 
-## 完了条件
-- [x] 上流にホスト向けエミュレーションと CTest が存在することを確認。
-- [x] ローカル試験用スクリプトを作成。
-- [ ] 上流ソースと Linux の TPM2-TSS 等を確保。
-- [ ] CTest を実行し、結果を記録。
-- [ ] CTAP/PIN/永続化のプロトコル試験を別途整備。
+- [x] 上流の固定版ソースをGitHub連携経由の生成アーカイブで取得 (0012)。
+- [x] 上流の実CコードをCMakeで構成し、5つの単体試験をローカルでビルド/実行。
+- [x] scripts/test-auth-host.sh unit: 5/5 PASS。
+- [x] scripts/test-auth-host.sh sanitized (GCC ASan/UBSan): 5/5 PASS。
+- [ ] 完全なエミュレーターをビルドし、CTAP/PIN/登録/認証/永続化のエンドツーエンド試験を行う。
+- [ ] KeyCoreで変更した物理承認経路全体の試験。
 
-scripts/test-auth-host.sh の構文検査 PASS。依存関係不足のためコンパイル・認証試験は未実行。Actions では試験を実施しない。
+成功した上流のテスト: fido_object_provider_test, fido_object_authorization_test, fido_resident_container_test, fido_oath_container_test, fido_otp_container_test。OATH/OTPのテストは上流の共通ストレージ等の回帰確認であり、KeyCore最小構成に機能を追加したわけではない。
+
+完全なエミュレーターはLinux TPMバックエンドの tss2/tss2_esys.h 不足でコンパイル失敗。Python fido2 等も未導入。依存を確保して再開する。セキュリティ試験を代替の弱いTPMバックエンドで成功扱いしない。Actionsではテストを実行しない。

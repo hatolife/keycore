@@ -46,3 +46,7 @@ GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/bu
 設定HID試作: integrated は通常キー GP2/3/4、設定許可 GP5、認証承認 BOOTSEL。設定はRAMのみ。詳細は [設定プロトコル](docs/configuration.md)、[Vial移行](docs/vial-import.md)。最終実機試験までUSB実機接続は不要。
 
 オフライン編集: [configurator/index.html](configurator/index.html) をローカルブラウザで開く。Vialインポート済みKCKMを編集可能。USB送信は未実装。
+
+ローカル回帰試験をまとめて実行: `sh scripts/test-local.sh all` (Linux GCC/Clang・ASan/UBSan・Python・Chromium/Playwright)。`host` は通常ホスト試験、`sanitized` はブラウザ以外をサニタイザ付きで試験する。上流認証エミュレーションは別途。
+
+上流ソース取得後のローカル単体試験: `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-auth-host.sh unit` または `sanitized`。TPM2-TSSがない環境でも独立した5試験を実行できる。`full` は完全エミュレーターもビルドする（TPM2-TSS開発用ライブラリ必要）。どのモードもCTAP E2Eは別工程。

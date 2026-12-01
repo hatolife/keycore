@@ -1,0 +1,2 @@
+KeyCore 74159ac625fbb19706bd03619df9794f244879a9
+Package Debian 13 host dependencies for local CTAP validation; no tests.

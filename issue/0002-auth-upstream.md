@@ -16,3 +16,5 @@ v8.0 を候補として固定。docs/upstream.md と scripts/upstream-lock.sh �
 依存ライセンスのトップレベル確認を追加 (docs/upstream.md)。Pico SDK、picotool、Mbed TLS、TinyCBOR、TinyUSB。固定版 TinyUSB の実際の HID API 宣言も確認しモックと一致した。実ソース取得と全ファイル監査は残る。
 
 固定版依存の取得・ARMビルドは run 46595154279 で成功。ローカルへの全ソース取得・ライセンス監査は未完了。
+
+固定版公開上流ソースをアーカイブで取得、チェックサム・主要blob SHA照合成功 (0012)。全ファイルのライセンス監査は引き続き未完了。

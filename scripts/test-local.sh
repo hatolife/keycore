@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+mode=${1:-host}
+case "$mode" in
+	host|sanitized|all) ;;
+	*) printf 'Usage: %s [host|sanitized|all]\n' "$0" >&2; exit 2 ;;
+esac
+# ビルド先を試験構成ごとに分ける。
+run_cpp(){
+	compiler=$1
+	name=$2
+	shift 2
+	cmake -S . -B "build/test-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -DBUILD_TESTING=ON "$@"
+	cmake --build "build/test-$name"
+	ctest --test-dir "build/test-$name" --output-on-failure --no-tests=error
+}
+if [ "$mode" = host ]; then
+	run_cpp "${CXX:-c++}" host '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror' '-DCMAKE_EXE_LINKER_FLAGS='
+else
+	# Linux上のGCC/Clangによる検査。GCCのPIEとASanのアドレス衝突を避ける。
+	run_cpp g++ gcc-asan '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie' '-DCMAKE_EXE_LINKER_FLAGS=-no-pie'
+	run_cpp clang++ clang-asan '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer' '-DCMAKE_EXE_LINKER_FLAGS='
+fi
+python3 tests/test_prepare_firmware.py
+python3 tests/test_import_vial.py
+if [ "$mode" = all ]; then
+	python3 tests/test_configurator.py
+else
+	printf 'SKIP: browser UI test (use all)\n'
+fi
+printf 'SKIP: upstream FIDO emulation (scripts/test-auth-host.sh), USB hardware, ARM build\n'
