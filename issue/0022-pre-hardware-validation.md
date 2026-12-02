@@ -71,3 +71,5 @@
 
 2026-12-03: 保存HID/遅延保存/ジャーナル/設定トランザクションの関連C++試験10実行、PC側保存・一括設定・Board IDのPython試験10件、予約領域境界検査5実行、合計25実行PASS。全体回帰試験ではない。
 生成要求: artifact-build `7b65ed88113e8d610c238593ce9dee6b50350f12`（KeyCore `fbc19a4367f0ccc152f53c93a6c63237cdfcfea7`）。Pico 5構成とSS44 3構成のUF2/ELFサイズ出力を要求。Actionsは生成専用。要求push時点の生成結果は未確認。物理Flash保存は未接続のまま。
+
+0040: ReservedFlashとKeymapStoreの模擬試験GCC/Clang C++14 ASan/UBSan各1/1 PASS。実Port・実機・ARM未試験。
