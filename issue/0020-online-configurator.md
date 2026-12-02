@@ -6,7 +6,7 @@
 - [x] Pythonの設定HIDクライアント、list/info/get/set/dump。
 - [x] 要求ID・応答アドレス・長さ・ステータス・アクション検査、書き込み後の読み戻し。
 - [x] モックによるunittest 2/2 PASS。拒否・異常応答・設定ファイルCRC・FIDOインターフェース除外を確認。
-- [ ] HIDAPI実ライブラリとWindowsのFeature Report相互運用、CLIのBoard ID取得対応、バルク適用の原子性。
+- [ ] HIDAPI実ライブラリとWindowsのFeature Report相互運用、バルク適用の原子性。
 - [ ] 実機接続試験。
 
 試作プロトコルv1はファームウェアからボードIDを返さないので、dumpのボードIDは利用者指定（未検証）。HIDAPIのPythonモジュールhidはローカル未導入。オンライン試験はモックのみ。失敗したSetの自動再送はしない。書き込みはRAMのみ。
@@ -21,3 +21,5 @@
 - [x] 設定プロトコルv1に読取専用op=4を追加。要求の4〜15バイトは0。応答8〜11バイトに32bit LEのボードID。未割当はUnsupported。従来のInfo/Get/Setは変更しない。
 - [x] Pico試作に0x5049434fを割当。WebHIDは実IDを使用し、旧版がUnsupportedを返す場合のみ手動指定。書き込み前もID一致を確認する。
 - [x] GCC/Clang C++14 ASan/UBSan新規試験各1/1、Chromium GUI 3/3 PASS。SS44への割当、CLI更新、ARM/実USBは別途。
+
+- [x] CLIのBoard ID自動取得、旧版への明示ID指定、指定と実IDの不一致拒否。新規Python試験2/2 PASS。
