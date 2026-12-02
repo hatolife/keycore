@@ -1,0 +1,75 @@
+import struct
+import unittest
+import zlib
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+MOCK = '''() => {
+ const d={collections:[{usagePage:0xff44,usage:1,featureReports:[{reportId:0}]}],opened:false,productName:'Mock KeyCore',actions:[[4,0,0,0],[5,0,0,0]],allowed:true,idle:true,board:0x53533434,writes:0,corrupt:false,
+ async open(){this.opened=true;},async close(){this.opened=false;},
+ async sendFeatureReport(id,p){if(id!==0||p.length!==16)throw Error('bad report');this.p=p.slice();},
+ async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[4];if(op===1){r[4]=2;r[8]=+this.allowed;r[9]=+this.idle;r[6]=1;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
+ let listener;const h={async requestDevice(o){if(o.filters[0].usagePage!==0xff44)throw Error('bad filter');return [d];},addEventListener(n,f){listener=f;}};
+ Object.defineProperty(navigator,'hid',{value:h});window.mock=d;window.unplug=()=>{d.opened=false;listener({device:d});};
+}'''
+
+class OnlineTest(unittest.TestCase):
+	def setUp(self):
+		self.pw=sync_playwright().start()
+		self.addCleanup(self.pw.stop)
+		self.browser=self.pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+		self.addCleanup(self.browser.close)
+		self.page=self.browser.new_page(accept_downloads=True)
+		self.page.evaluate(MOCK)
+		self.page.set_content((Path(__file__).resolve().parents[1]/'configurator/online.html').read_text())
+		self.page.locator('#connect').click()
+		expect(self.page.locator('#status')).to_have_text('読み込み完了。')
+
+	def test_edit_and_export(self):
+		p=self.page
+		p.locator('#keys button').first.click()
+		p.locator('#usage').fill('7')
+		p.locator('#write').click()
+		expect(p.locator('#status')).to_contain_text('読み戻し成功')
+		self.assertEqual(p.evaluate('mock.actions[0]'),[7,0,0,0])
+		self.assertEqual(p.locator('#board').input_value(),'53533434')
+		self.assertTrue(p.locator('#board').evaluate('e=>e.readOnly'))
+		with p.expect_download() as dl:
+			p.locator('#save').click()
+		b=dl.value.path().read_bytes()
+		self.assertEqual(b[:12],struct.pack('<4sBBHI',b'KCKM',1,1,2,0x53533434))
+		self.assertEqual(b[12:-4],bytes([7,0,0,0,5,0,0,0]))
+		self.assertEqual(zlib.crc32(b[:-4]),struct.unpack('<I',b[-4:])[0])
+
+	def test_legacy(self):
+		p=self.page
+		p.evaluate('mock.board=null')
+		p.locator('#refresh').click()
+		expect(p.locator('#status')).to_have_text('読み込み完了。')
+		self.assertFalse(p.locator('#board').evaluate('e=>e.readOnly'))
+		p.locator('#board').fill('1234')
+
+	def test_denied_stale_and_disconnect(self):
+		p=self.page
+		p.locator('#keys button').first.click()
+		p.evaluate('mock.allowed=false')
+		p.locator('#write').click()
+		expect(p.locator('#status')).to_contain_text('設定許可')
+		self.assertEqual(p.evaluate('mock.writes'),0)
+		p.evaluate('mock.allowed=true')
+		p.locator('#refresh').click()
+		expect(p.locator('#status')).to_have_text('読み込み完了。')
+		p.locator('#keys button').first.click()
+		p.evaluate('mock.actions[0]=[9,0,0,0]')
+		p.locator('#write').click()
+		expect(p.locator('#status')).to_contain_text('設定が変化')
+		self.assertEqual(p.evaluate('mock.writes'),0)
+		p.evaluate('mock.corrupt=true')
+		p.locator('#refresh').click()
+		expect(p.locator('#status')).to_contain_text('要求ID')
+		p.evaluate('unplug()')
+		expect(p.locator('#connect')).to_be_enabled()
+		expect(p.locator('#panel')).to_be_hidden()
+
+if __name__=='__main__':
+	unittest.main()

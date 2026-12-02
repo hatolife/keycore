@@ -48,9 +48,25 @@ if [ "$mode" != baseline ]; then
 	source="$run/source"
 	python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode"
 fi
+# 対象の2MiB RP2040ボードでのみ予約領域を有効にする。
+reserve=${KEYCORE_RESERVE_KEYMAP_FLASH:-0}
+case "$reserve" in
+	0) ;;
+	1)
+		[ "$mode" = integrated ] || { printf 'Reservation requires integrated mode\n' >&2; exit 2; }
+		case "$board" in pico|waveshare_rp2040_zero) ;; *) printf 'Unsupported Flash layout\n' >&2; exit 2 ;; esac
+		python3 "$root/scripts/reserve-keymap-flash.py" reserve "$PICO_SDK_PATH/src/rp2_common/pico_crt0/rp2040/memmap_default.ld" "$run/keycore-reserved.ld"
+		set -- "$@" "-DKEYCORE_RESERVED_LINKER=$run/keycore-reserved.ld"
+		;;
+	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
+esac
 cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root" "$@"
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
+if [ "$reserve" = 1 ]; then
+	python3 "$root/scripts/reserve-keymap-flash.py" verify "$build/pico_fido.uf2"
+	name="$name-reserved"
+fi
 out="$root/build/$name"
 mkdir -p "$out"
 {

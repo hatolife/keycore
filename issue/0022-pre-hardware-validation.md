@@ -10,3 +10,18 @@
 - [ ] 最終実機試験の手順と合否条件を集約。
 
 実機段階までPicoへの書き込み・認証登録・TRRS接続は行わない。ActionsはUF2/依存アーカイブ生成専用。未実行の試験を成功に含めない。
+
+## チケット索引の検査
+
+- [x] `python3 scripts/update-issue-index.py` で issue/README.md を再生成可能にする。
+- [x] `python3 scripts/update-issue-index.py --check` で不一致を検出する。
+- [x] `python3 tests/test_issue_index.py`: ローカル3/3 PASS（状態変更、親欠落・循環・状態欠落、Markdown表エスケープ）。実リポジトリ全チケットの一致検査は別途。
+
+## 第2回の追加検証
+
+- [x] Flash領域境界・PIOドライバー・通信バスの新規ローカル試験、各GCC/Clang ASan/UBSan成功 (0015/0016)。
+- [x] SS44 GPIO・既定配列の追加モック、GCC/Clang各成功 (0019)。
+- [x] Pico 5種とSS44 2種のUF2生成成功。Actionsでは生成のみ。
+- [x] 上流標準/機能縮小各13項目のCTAP2/U2F E2E成功 (0018)。
+
+既存全試験の一括再実行は未実施。Flash実装、設定書き込み、製品版E2E等の残作業は引き続き親チケットで管理する。

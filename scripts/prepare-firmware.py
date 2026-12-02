@@ -103,6 +103,9 @@ def prepare(source, stage, integrated):
             f.write('    target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/keyboard.cpp")\n')
             f.write('    target_link_libraries(pico_fido PRIVATE keycore::debounce keycore::keyboard_hid keycore::mod_tap keycore::layer_tap keycore::configuration)\n')
             f.write('endif()\n')
+            f.write('if(KEYCORE_RESERVED_LINKER)\n')
+            f.write('    pico_set_linker_script(pico_fido "${KEYCORE_RESERVED_LINKER}")\n')
+            f.write('endif()\n')
     if integrated:
         add_configuration_hid(sdk)
         main = sdk / 'src/main.c'

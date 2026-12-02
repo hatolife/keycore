@@ -21,6 +21,8 @@ class Mock:
         if p[1]==1:
             struct.pack_into('<HB',r,4,1,2)
             r[8:10]=bytes((self.allowed,self.idle))
+        elif p[1]==4:
+            r[3]=3
         elif p[1]==2:
             r[8:12]=bytes(self.actions[p[6]])
         else:

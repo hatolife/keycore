@@ -17,6 +17,12 @@ class ProtocolError(RuntimeError):
     pass
 
 
+class DeviceStatusError(ProtocolError):
+    def __init__(self, status):
+        self.status = status
+        super().__init__('device status: '+STATUS.get(status,str(status)))
+
+
 def validate_action(a, layers):
     if len(a) != 4 or any(type(v) is not int or not 0 <= v <= 255 for v in a):
         return False
@@ -42,7 +48,7 @@ class Client:
         if len(response) != SIZE or response[:3] != packet[:3] or response[7] or any(response[12:]):
             raise ProtocolError('invalid response or request ID mismatch')
         if response[3]:
-            raise ProtocolError('device status: '+STATUS.get(response[3],str(response[3])))
+            raise DeviceStatusError(response[3])
         if op != 1 and response[4:7] != packet[4:7]:
             raise ProtocolError('response address mismatch')
         return response
@@ -53,6 +59,17 @@ class Client:
         if not keys or not 1 <= layers <= 32 or res[8] > 1 or res[9] > 1 or res[10] or res[11]:
             raise ProtocolError('invalid device capabilities')
         return {'keys':keys,'layers':layers,'write_allowed':bool(res[8]),'idle':bool(res[9])}
+
+    def board_id(self):
+        try:
+            board, = struct.unpack_from('<I',self.request(4),8)
+        except DeviceStatusError as e:
+            if e.status == 3:
+                return None
+            raise
+        if not board:
+            raise ProtocolError('invalid board ID from device')
+        return board
 
     def get(self, key, layer, info=None):
         info = self.info() if info is None else info
@@ -80,9 +97,14 @@ class Client:
             raise ProtocolError('write readback mismatch')
         return result
 
-    def dump(self, board):
-        if not 0 <= board <= 0xffffffff:
-            raise ProtocolError('invalid board ID')
+    def dump(self, board=None):
+        actual = self.board_id()
+        if actual is not None:
+            if board is not None and board != actual:
+                raise ProtocolError('board ID mismatch')
+            board = actual
+        if board is None or not 0 <= board <= 0xffffffff:
+            raise ProtocolError('legacy device requires an explicit board ID')
         info = self.info()
         image = bytearray(struct.pack('<4sBBHI',b'KCKM',1,info['layers'],info['keys'],board))
         for layer in range(info['layers']):
@@ -124,7 +146,7 @@ def main():
         if name=='set':
             q.add_argument('action',nargs=4,type=lambda x:int(x,0),metavar='BYTE')
     q=sub.add_parser('dump')
-    q.add_argument('--board-id',required=True,type=lambda x:int(x,0),help='caller supplied, not verified by firmware v1')
+    q.add_argument('--board-id',type=lambda x:int(x,0),help='required for legacy firmware; otherwise verified against device')
     q.add_argument('--output',required=True,type=Path)
     args=p.parse_args()
     try:
@@ -142,13 +164,13 @@ def main():
         try:
             dev.open_path(path)
             client=Client(HidTransport(dev))
-            if args.command=='info': print(json.dumps(client.info(),indent=2))
+            if args.command=='info': print(json.dumps(dict(client.info(),board_id=client.board_id()),indent=2))
             elif args.command=='get': print(json.dumps(client.get(args.key,args.layer)))
             elif args.command=='set': print(json.dumps(client.set(args.key,args.layer,args.action)))
             else:
                 image=client.dump(args.board_id)
                 with args.output.open('xb') as out: out.write(image)
-                print('Saved RAM keymap; board ID was supplied by caller.')
+                print('Saved RAM keymap.')
         finally:
             dev.close()
     except (ImportError,ValueError,OSError,RuntimeError) as e:
