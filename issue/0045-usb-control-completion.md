@@ -25,3 +25,5 @@ SaveFeature::getが応答をバッファへコピーした時点では実行許�
 ## 共通処理の実装
 
 UsbSaveCompletionを追加。EP0 64バイト構成に限定し、設定IF・Feature GET_REPORT・16バイト・保存予約/照会のPending応答・board/token・処理SETUPと最新SETUPの一致を確認する。IN 16バイトとOUT ZLPの成功を順番に観測し、同じ世代・SETUP・board/tokenで一度だけ許可を消費する。新SETUP/世代変更は呼出し側のepochで検出する。GCC C++14 -Wall -Wextra -Werror、Clang同条件+ASan/UBSanの単独試験各PASS。CTest登録済み。固定版TinyUSBのイベントとの対応付け・実際のUSB/Flashへの接続・全体回帰は未実施。
+
+main 93495d2afcbf21df0a01e81a4e61f5c220479cca のUsbSaveCompletionとtests/usb_save_completion.cppのblob SHAを照合し、GCC/Clang双方でC++14 -Wall -Wextra -Werror ASan/UBSanの実コード試験を追加確認、各1/1 PASS。既存の保存op9/op10を維持し、ホスト確認用の新しいopは追加しない。固定TinyUSBの実イベント関連付けと外側タスク接続は残る。
