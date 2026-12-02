@@ -51,3 +51,5 @@ FIDOのCredential Managementは一覧・削除・ユーザー情報管理であ�
 参考: https://fidoalliance.org/specs/fido-v2.1-ps-20210615/fido-client-to-authenticator-protocol-v2.1-ps-20210615.html
 
 今回は起票のみ。PGP採用、暗号化必須の範囲、TOTP/HOTP秘密の移行可否、ローカル保存方式、実装順序は未確定。既存の平文KCKM入出力や認証処理は変更しない。
+
+[0034 キーボード設定の世代管理](0034-keymap-history.md) の保存済み設定履歴（最大5世代程度）、名称・コメント・日時も暗号化バックアップの対象とする。認証情報と分離し、復元時の世代上限・競合・機種/設定版の互換性を検査する。
