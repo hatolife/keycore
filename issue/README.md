@@ -47,4 +47,4 @@
 | [0041](0041-rp2040-flash-port.md) | 上流共有mutexを利用するRP2040 Flashポート試作 (D) | 完了 | 共有mutexポート・予約版ステージング・模擬試験完了 | [0015](0015-keymap-journal.md) |
 | [0042](0042-startup-restore.md) | 予約版Picoの起動時読み取り専用復元 (D) | 作業中 | 起動時復元接続・ホスト試験済み、実ARM生成確認待ち | [0015](0015-keymap-journal.md) |
 | [0043](0043-reserved-port-build-fix.md) | 予約版PicoのCプロトタイプ警告修正 (D) | 作業中 | 共有ヘッダー修正・ローカル試験完了、ARM再生成結果待ち | [0042](0042-startup-restore.md) |
-| [0044](0044-reserved-store.md) | 予約Flashと設定保存ストアの接続 (D) | 作業中 | 排他区間と保存結果の接続を実装予定 | [0015](0015-keymap-journal.md) |
+| [0044](0044-reserved-store.md) | 予約Flashと設定保存ストアの接続 (D) | 作業中 | 保存ストア接続・結果変換実装済み、模擬インターフェース試験済み、実コード統合試験残り | [0015](0015-keymap-journal.md) |

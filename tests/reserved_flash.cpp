@@ -1,5 +1,7 @@
 #include <reserved_flash.hpp>
 #include <keymap_store.hpp>
+#include <reserved_keymap_store.hpp>
+#include <deferred_save.hpp>
 #include <cstdlib>
 #include <iostream>
 #include <limits>
@@ -49,4 +51,35 @@ void testJournal(){
 	CHECK(f.run([&](Flash&){ return store.save(map,true,true)==StoreResult::Ok; })==FlashRun::Ok);
 	CHECK(f.run([&](Flash&){ return store.restore(restored); })==FlashRun::Ok && b[0].usage==9);
 }
-int main(){ testGuards(); testJournal(); std::cout<<"reserved flash tests PASS\n"; }
+void testReservedStore(){
+	Port p; ReservedKeymapStore<2,Port> store(p,7); Action a[2]{key(4),key(5)}, b[2]{}; DynamicKeymap map(a,2,1), restored(b,2,1);
+	CHECK(store.save(map,false,true)==StoreResult::Denied && !p.enters);
+	CHECK(store.save(map,true,false)==StoreResult::Busy && !p.enters);
+	p.clean=false; CHECK(store.save(map,true,true)==StoreResult::Busy && !p.erases && !p.leaves); p.clean=true;
+	p.core0=false; CHECK(store.save(map,true,true)==StoreResult::Invalid && !p.erases); p.core0=true;
+	p.layout.capacity=0; CHECK(store.save(map,true,true)==StoreResult::Invalid && !p.erases); p.layout.capacity=0x200000;
+	auto enters=p.enters, leaves=p.leaves;
+	CHECK(store.save(map,true,true)==StoreResult::Ok && p.enters==enters+1 && p.leaves==leaves+1 && p.erases==1);
+	enters=p.enters; leaves=p.leaves;
+	CHECK(store.save(map,true,true)==StoreResult::Unchanged && p.enters==enters+1 && p.leaves==leaves+1 && p.erases==1);
+	CHECK(map.set(0,0,key(9))); p.corrupt=true; CHECK(store.save(map,true,true)==StoreResult::StorageError && !store.faulted()); p.corrupt=false;
+	Flash f(p,512); KeymapStore<2,256,Flash> reader(f,7);
+	CHECK(f.run([&](Flash&){ return reader.restore(restored); })==FlashRun::Ok && b[0].usage==4);
+	DeferredSave<2,ReservedKeymapStore<2,Port>> deferred(map,store,7,100);
+	CHECK(deferred.request(1,10,true,true,false)==SaveState::Pending);
+	enters=p.enters; CHECK(deferred.step(1,11,true,true,false,false)==SaveState::Pending && p.enters==enters);
+	CHECK(deferred.step(1,12,true,true,false,true)==SaveState::Saved);
+	CHECK(f.run([&](Flash&){ return reader.restore(restored); })==FlashRun::Ok && b[0].usage==9);
+	CHECK(deferred.request(1,13,true,true,false)==SaveState::Pending);
+	p.clean=false; CHECK(deferred.step(1,14,true,true,false,true)==SaveState::Busy); p.clean=true;
+	CHECK(deferred.request(1,15,true,true,false)==SaveState::Pending);
+	CHECK(deferred.step(1,16,true,true,false,true)==SaveState::Unchanged);
+	CHECK(map.set(0,0,key(10))); p.release=false;
+	CHECK(deferred.request(1,17,true,true,false)==SaveState::Pending);
+	CHECK(deferred.step(1,18,true,true,false,true)==SaveState::StorageError && store.faulted());
+	enters=p.enters; CHECK(store.save(map,true,true)==StoreResult::StorageError && p.enters==enters);
+	Port p2; ReservedKeymapStore<2,Port> other(p2,7);
+	CHECK(other.save(map,true,true)==StoreResult::Ok); p2.release=false;
+	CHECK(other.save(map,true,true)==StoreResult::StorageError && other.faulted() && p2.erases==1);
+}
+int main(){ testGuards(); testJournal(); testReservedStore(); std::cout<<"reserved flash tests PASS\n"; }
