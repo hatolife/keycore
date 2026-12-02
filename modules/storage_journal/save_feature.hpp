@@ -31,6 +31,8 @@ public:
 	SaveFeature(const SaveFeature&)=delete;
 	SaveFeature& operator=(const SaveFeature&)=delete;
 	void reset(){ feature_.reset(); save_.reset(); receipt_=0; pending_=false; observed_=false; response_={}; }
+	// 未返却の応答がなく、現在の接続に属する保存予約だけをボードへ通知する。
+	std::uint32_t pendingReceipt(std::uint32_t session) const{ if(!observed_ || session!=session_ || pending_ || !save_.pending()){ return 0; } return receipt_; }
 	void tick(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool execute){
 		sync(session); feature_.tick(session,now,allowed,idle);
 		save_.step(session,now,allowed,idle,tx_.active(),execute && !pending_);

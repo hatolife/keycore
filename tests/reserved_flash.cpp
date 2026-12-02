@@ -82,4 +82,19 @@ void testReservedStore(){
 	CHECK(other.save(map,true,true)==StoreResult::Ok); p2.release=false;
 	CHECK(other.save(map,true,true)==StoreResult::StorageError && other.faulted() && p2.erases==1);
 }
-int main(){ testGuards(); testJournal(); testReservedStore(); std::cout<<"reserved flash tests PASS\n"; }
+void testCheckedStore(){
+	Port p; ReservedKeymapStore<2,Port> store(p,7); Action a[2]{key(4),key(5)}, b[2]{}; DynamicKeymap map(a,2,1), restored(b,2,1);
+	unsigned checks=0;
+	auto check=[&](){ CHECK(p.locked); ++checks; return StoreResult::Denied; };
+	CHECK(store.saveChecked(map,false,true,check)==StoreResult::Denied && checks==0 && p.enters==0);
+	p.clean=false; CHECK(store.saveChecked(map,true,true,check)==StoreResult::Busy && checks==0); p.clean=true;
+	CHECK(store.saveChecked(map,true,true,check)==StoreResult::Denied && checks==1 && p.leaves==1 && !p.reads && !p.erases && !p.programs);
+	CHECK(store.save(map,true,true)==StoreResult::Ok); CHECK(map.set(0,0,key(9)));
+	const auto reads=p.reads, erases=p.erases, programs=p.programs;
+	CHECK(store.saveChecked(map,true,true,check)==StoreResult::Denied && p.reads==reads && p.erases==erases && p.programs==programs);
+	Flash f(p,512); KeymapStore<2,256,Flash> reader(f,7);
+	CHECK(f.run([&](Flash&){ return reader.restore(restored); })==FlashRun::Ok && b[0].usage==4);
+	p.release=false; CHECK(store.saveChecked(map,true,true,check)==StoreResult::StorageError && store.faulted());
+	CHECK(p.erases==erases && p.programs==programs);
+}
+int main(){ testGuards(); testJournal(); testReservedStore(); testCheckedStore(); std::cout<<"reserved flash tests PASS\n"; }

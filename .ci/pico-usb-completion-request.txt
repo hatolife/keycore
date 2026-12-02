@@ -1,2 +1,2 @@
-KeyCore c3f0ef2e2964b5333b4fc1ae38fcc15894fb6ca7
-Generate experimental USB completion UF2 only. No physical Flash save connection.
+KeyCore 4b6396bb0aae22632d165a9938bac584b1120e96
+Generate experimental Pico outer save preview UF2 only. Flash writes disabled.

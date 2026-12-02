@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 起動時復元・予約Flash保存ストアのホスト検証済み、USB転送完了・保存タスク接続残り
+進捗: 起動時復元・予約Flash保存ストア・USB完了検出済み、外側保存タスク接続残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -83,3 +83,7 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 修正版の [run 46990909484](https://github.com/hatolife/keycore/actions/runs/46990909484) は成功。UF2 1789ブロックのファームウェア領域内配置を生成ログで確認。Flash span 457984 B、RAM割当セクション 91360 B（実行時最大値ではない）。UF2 SHA256 `acd8504bc7475471f854b605e746f1e885f7472d0a47739fb01f5446d7a5af39`。生成専用でartifactは保存されていない。実機未実施。
 
 0044: 予約Flashと保存ストアの接続・実コード統合の模擬Flash試験完了。次は [0045](0045-usb-control-completion.md) のUSB制御転送完了検出。物理Flash書込みは未接続。
+
+0045: EP0完了判定・イベント世代付与・C ABI・固定版TinyUSBの別ステージングを実装し、予約版ARM生成を要求した。実HID応答と外側タスクの接続は [0046](0046-save-task-integration.md) で追跡する。
+
+0045: 固定版TinyUSBのイベント世代管理とEP0完了フックを接続した実験版ARM生成成功（run 46993437797、1791ブロック）。0046: 保存HIDとUSB完了証拠の関連付けのホスト統合試験完了。外側保存タスクと実Flashの最終安全判定・実機は残る。
