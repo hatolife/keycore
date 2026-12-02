@@ -18,7 +18,7 @@
 | [0012](0012-host-source-bundle.md) | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A〜G の実機不要作業を先行完了する | 作業中 | A〜Gの実機不要作業を継続中 | — |
-| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 作業中 | Pico実験書込み経路のホスト検証済み、ARM生成確認・SS44接続・実機検証残り | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 作業中 | Pico実験書込み版ARM生成済み、PC保存操作・SS44・実機検証残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | 作業中 | PIO・上位通信・Pico左右UF2生成成功、実機確認残り | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合処理のホスト試験済み、ボード・動的設定接続残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | 作業中 | CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り | [0014](0014-prehardware-a-g.md) |
@@ -49,4 +49,5 @@
 | [0043](0043-reserved-port-build-fix.md) | 予約版PicoのCプロトタイプ警告修正 (D) | 完了 | 共有ヘッダー修正・ローカル試験・ARM再生成完了 | [0042](0042-startup-restore.md) |
 | [0044](0044-reserved-store.md) | 予約Flashと設定保存ストアの接続 (D) | 完了 | 保存ストア接続・DeferredSave統合・ローカル模擬Flash試験完了 | [0015](0015-keymap-journal.md) |
 | [0045](0045-usb-control-completion.md) | 設定HIDのUSB制御転送完了の検出 (D) | 完了 | USB完了検出・ホスト試験・予約版ARM生成完了 | [0015](0015-keymap-journal.md) |
-| [0046](0046-save-task-integration.md) | 予約版Picoの保存HIDと外側タスクの接続 (D) | 作業中 | 実書込み専用ビルド指定・ホスト統合試験完了、実ARM生成結果待ち | [0015](0015-keymap-journal.md) |
+| [0046](0046-save-task-integration.md) | 予約版Picoの保存HIDと外側タスクの接続 (D) | 完了 | 明示実験書込み版の実装・ARM生成確認済み、実機は親チケット | [0015](0015-keymap-journal.md) |
+| [0047](0047-save-workflow.md) | PC側の明示保存操作と結果照会 (D) | 作業中 | 保存要求の一回実行・結果照会の操作層を実装予定 | [0015](0015-keymap-journal.md) |
