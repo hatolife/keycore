@@ -15,3 +15,5 @@
 ## 保存要求と完了証拠の関連付け
 
 SaveFeature::pendingReceipt(session)を追加し、未返却の応答がない現接続の保存予約だけを取得可能にした。SaveHidCompletionでSET/GET、通常poll、外側タスクの完了証拠消費を分離する。保存op9/op10の応答・接続・receiptを照合し、証拠を取得しても物理書込みは行わない。GCC C++14厳格警告、Clang C++14厳格警告+ASan/UBSanで実SaveFeature/DeferredSave/UsbSaveEventsと模擬ストアの統合試験各PASS。未完了・USB送信待ち・切断・物理許可失効・非idle・新SETUP・異IF・キーマップ変更・期限・resetを検証。基礎ヘッダー10ファイルのblob SHAを既取得のGitHub側値と照合。Picoの外側タスク・認証再入・物理Flash排他後の最終確認は残る。
+
+GCC ASan/UBSanの統合試験も追加実行しPASS。0045のARM生成成功は確認済みだが、その生成物には0046のHID連携や保存実行は入っていない。

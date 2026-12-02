@@ -1,14 +1,14 @@
 # 0045 設定HIDのUSB制御転送完了の検出 (D)
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
-状態: 作業中
-進捗: 明示的な予約版ARM生成構成を追加、ARM生成・実HID応答接続残り
+状態: 完了
+進捗: USB完了検出・ホスト試験・予約版ARM生成完了
 
 - [x] 固定版TinyUSBのGET_REPORT/SET_REPORTとEP0完了経路を調査する。
 - [x] 成功した設定HIDのGET_REPORT Feature応答のデータ長・ステータス段階・接続世代・要求の一致を検証する共通処理を実装する。
 - [x] 新SETUP、短い転送、転送失敗、バスリセット・切断・サスペンド等で古い実行許可を無効化する。
 - [x] 模擬USBイベントで正常・中断・重複・異なるHID・世代交代を検証する。
-- [ ] 固定版ソースへの限定的な接続を検討し、通常版・FIDOの制御転送に影響させない。
+- [x] 固定版ソースへの限定的な接続を検討し、通常版・FIDOの制御転送に影響させない。
 
 ## 固定版調査
 
@@ -41,3 +41,8 @@ UsbSaveEventsを追加。SETUP/切断等がキューに投入される時点で�
 KEYCORE_EXPERIMENTAL_USB_COMPLETION=1を予約版Picoポートに限定し、TinyUSBのHEAD・追跡ファイル・対象blobを検査してから複製を使用する。CMakeでステージングの有無を検査しC ABIフックをリンクする。出力先はpico-integrated-reserved-port-usb。通常版にはこの変更を適用しない。ローカルでsh構文検査と不正オプション拒否3/3 PASS。ARM生成専用workflowを追加したが、実HID応答との接続と物理Flash書込みは未実施。
 
 ARM生成要求: [run 46993437797](https://github.com/hatolife/keycore/actions/runs/46993437797)、artifact-build `44ab661a71a0042e74d2702edc8db6fe1a800a52`、KeyCore `c3f0ef2e2964b5333b4fc1ae38fcc15894fb6ca7`。生成中を確認。Actionsは生成のみ。外側タスクと実HID応答接続を [0046](0046-save-task-integration.md) で追跡する。
+
+
+[run 46993437797](https://github.com/hatolife/keycore/actions/runs/46993437797) の生成成功とログを確認。予約版UF2の全1791ブロックがファームウェア領域内。Flash span 458496 B、RAM割当セクション 91680 B（実行時最大値ではない）。前回の読取り専用版から+512 B/+320 B。SHA256 `b7a3889daf4bfef4cb8d6fb9b90c68256d5bf9446e27256d2bd420e8ab7b1002`。生成のみで実機・FIDO通信回帰・物理書込みは未確認。実HID応答と外側タスクへの接続は0046で継続する。
+
+GCC ASan/UBSanをUSB完了・イベント世代管理・C ABIに対して追加実行し各PASS。Clang ASan/UBSanも各PASS。ステージング模擬試験4/4再確認。
