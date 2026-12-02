@@ -20,5 +20,13 @@ void testEvents(){
 	e=events.observe(true,false); events.setup(e,req); events.observe(false,true); CHECK(!response());
 	e=start(); events.transfer(e,0x80,false,16); events.transfer(e,0,true,0); CHECK(!events.consume(7,8));
 	e=start(); CHECK(events.observe(false,false)==e); finish(e); CHECK(events.consume(7,8));
+	CHECK(events.permitted(7,8) && !events.permitted(7,9) && !events.permitted(8,8));
+	events.observe(false,false); CHECK(events.permitted(7,8)); events.observe(true,false); CHECK(!events.permitted(7,8));
+	e=start(); finish(e); CHECK(events.consume(7,8)); events.observe(false,true); CHECK(!events.permitted(7,8));
+	e=start(); finish(e); CHECK(events.consume(7,8)); events.traffic(true); CHECK(!events.permitted(7,8));
+	e=start(); finish(e); events.traffic(false); CHECK(!events.consume(7,8));
+	e=start(); events.traffic(false); finish(e); CHECK(!events.consume(7,8));
+	e=start(); events.traffic(true); finish(e); CHECK(events.consume(7,8)); events.revoke(); CHECK(!events.permitted(7,8));
+	e=start(); finish(e); CHECK(events.consume(7,8)); events.transfer(e,0,true,0); CHECK(!events.permitted(7,8));
 }
 int main(){ testEvents(); std::cout<<"USB save event tests PASS\n"; }

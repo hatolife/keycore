@@ -12,5 +12,9 @@ void testHooks(){
 	start(); uint32_t nextGen=0,nextSetup=0; keycore_usb_stamp_event(true,false,&nextGen,&nextSetup); finish(); CHECK(!keycore_usb_save_consume(7,8));
 	keycore_usb_setup_event(nextGen,nextSetup,0xa1,1,0x0300,3,16); CHECK(keycore_usb_save_response(3,p.data(),p.size(),7,8));
 	finish(); CHECK(!keycore_usb_save_consume(7,8)); g=nextGen; s=nextSetup; finish(); CHECK(keycore_usb_save_consume(7,8));
+	CHECK(keycore_usb_save_permitted(7,8) && !keycore_usb_save_permitted(7,9));
+	keycore_usb_save_traffic(true); CHECK(!keycore_usb_save_permitted(7,8));
+	start(); finish(); keycore_usb_save_traffic(false); CHECK(!keycore_usb_save_consume(7,8));
+	start(); finish(); CHECK(keycore_usb_save_consume(7,8)); keycore_usb_save_revoke(); CHECK(!keycore_usb_save_permitted(7,8));
 }
 int main(){ testHooks(); std::cout<<"USB save hooks tests PASS\n"; }

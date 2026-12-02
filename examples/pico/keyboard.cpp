@@ -127,10 +127,14 @@ extern "C" void keycore_save_outer_task(void){
 	syncUsbSession();
 	if(!online()){ disconnect(); return; }
 	const auto now=to_ms_since_boot(get_absolute_time());
-	const bool transportIdle=tud_hid_n_ready(ITF_HID_KB) && keycore_flash_peer_available();
+	const bool transportIdle=!tud_task_event_ready() && tud_hid_n_ready(ITF_HID_KB) && keycore_flash_peer_available();
+	const auto token=saveFeature.pendingReceipt(session);
 	if(!feature.take(session,now,allowed(now),idle(),transportIdle)){ return; }
+	struct Revoke { ~Revoke(){ keycore_usb_save_revoke(); } } revoke;
 	syncUsbSession();
 	if(!online()){ disconnect(); return; }
-	saveFeature.tick(session,to_ms_since_boot(get_absolute_time()),allowed(to_ms_since_boot(get_absolute_time())),idle(),true);
+	if(!keycore_usb_save_permitted(boardId,token) || tud_task_event_ready()){ return; }
+	const auto current=to_ms_since_boot(get_absolute_time());
+	saveFeature.tick(session,current,allowed(current),idle(),true);
 }
 #endif
