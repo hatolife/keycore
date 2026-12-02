@@ -40,3 +40,4 @@
 | [0034](0034-keymap-history.md) | キーボード設定の世代管理・試験適用・復元 (D) | 世代管理・RAM試験適用/復帰のホスト試験済み | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | バックアップの対象範囲選択・部分インポート (D/G) | 部分バックアップ内部形式・上書き計画ホスト試験済み | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手（初期実装対象外） | [0024](0024-local-management.md) |
+| [0037](0037-issue-status.md) | 作業チケット一覧の状態・進捗分離 | 進行中 | [0022](0022-pre-hardware-validation.md) |
