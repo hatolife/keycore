@@ -34,7 +34,7 @@
 | [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 未着手（後続対応） | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | Pico 5構成実測済み、SS44実測・前回比較残り | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 乱数経路調査・キー間隔混合試作ホスト試験済み | [0018](0018-ctap-e2e.md) |
-| [0031](0031-encrypted-backup.md) | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | OpenPGP暗号化試作・ホスト往復試験済み | [0024](0024-local-management.md) |
+| [0031](0031-encrypted-backup.md) | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | OpenPGPファイル入出力・独立復旧鍵試験済み | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 台帳スキーマ・日時・再登録一覧のホスト試験済み | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | RAII消去バッファ試作・ホスト最適化検証済み | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | キーボード設定の世代管理・試験適用・復元 (D) | 世代管理・RAM試験適用/復帰のホスト試験済み | [0024](0024-local-management.md) |
