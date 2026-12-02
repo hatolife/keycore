@@ -5,10 +5,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 MOCK = '''() => {
- const d={collections:[{usagePage:0xff44,usage:1,featureReports:[{reportId:0}]}],opened:false,productName:'Mock KeyCore',actions:[[4,0,0,0],[5,0,0,0]],allowed:true,idle:true,board:0x53533434,writes:0,corrupt:false,
+ const d={collections:[{usagePage:0xff44,usage:1,featureReports:[{reportId:0}]}],opened:false,productName:'Mock KeyCore',actions:[[4,0,0,0],[5,0,0,0]],allowed:true,idle:true,board:0x53533434,writes:0,corrupt:false,staged:null,commits:0,unsupported:false,loseCommit:false,failChunk:false,
  async open(){this.opened=true;},async close(){this.opened=false;},
  async sendFeatureReport(id,p){if(id!==0||p.length!==16)throw Error('bad report');this.p=p.slice();},
- async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[4];if(op===1){r[4]=2;r[8]=+this.allowed;r[9]=+this.idle;r[6]=1;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
+ async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[4];if(op===1){r[4]=2;r[8]=+this.allowed;r[9]=+this.idle;r[6]=1;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(op>=5){r.fill(0,4);if(this.unsupported){r[3]=3;}else if(op===5){this.staged=[];}else if(op===6){if(this.failChunk){this.staged=null;r[3]=4;}else this.staged.push(...this.p.slice(8));}else if(op===7){this.actions=[this.staged.slice(12,16),this.staged.slice(16,20)];this.staged=null;this.commits++;if(this.loseCommit)throw Error('lost reply');}else if(op===8){this.staged=null;}}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
  let listener;const h={async requestDevice(o){if(o.filters[0].usagePage!==0xff44)throw Error('bad filter');return [d];},addEventListener(n,f){listener=f;}};
  Object.defineProperty(navigator,'hid',{value:h});window.mock=d;window.unplug=()=>{d.opened=false;listener({device:d});};
 }'''
@@ -69,6 +69,48 @@ class OnlineTest(unittest.TestCase):
 		expect(p.locator('#status')).to_contain_text('要求ID')
 		p.evaluate('unplug()')
 		expect(p.locator('#connect')).to_be_enabled()
+		expect(p.locator('#panel')).to_be_hidden()
+
+	def stage_bulk(self, board=0x53533434):
+		data=struct.pack('<4sBBHI',b'KCKM',1,1,2,board)+bytes([7,0,0,0,8,0,0,0])
+		data+=struct.pack('<I',zlib.crc32(data))
+		self.page.locator('#bulkFile').set_input_files({'name':'test.kckm','mimeType':'application/octet-stream','buffer':data})
+
+	def test_bulk_apply(self):
+		p=self.page
+		self.stage_bulk()
+		expect(p.locator('#preview')).to_contain_text('2 / 2')
+		self.assertEqual(p.evaluate('mock.commits'),0)
+		p.locator('#applyBulk').click()
+		expect(p.locator('#status')).to_contain_text('全キー読み戻し成功')
+		self.assertEqual(p.evaluate('mock.actions'),[[7,0,0,0],[8,0,0,0]])
+		self.assertEqual(p.evaluate('mock.commits'),1)
+
+	def test_bulk_invalid_and_unsupported(self):
+		p=self.page
+		self.stage_bulk(7)
+		expect(p.locator('#status')).to_contain_text('機種ID')
+		expect(p.locator('#applyBulk')).to_be_disabled()
+		self.stage_bulk()
+		p.evaluate('mock.unsupported=true')
+		p.locator('#applyBulk').click()
+		expect(p.locator('#status')).to_contain_text('Status 3')
+		self.assertEqual(p.evaluate('mock.writes+mock.commits'),0)
+
+	def test_bulk_abort_and_unknown_commit(self):
+		p=self.page
+		self.stage_bulk()
+		p.evaluate('mock.failChunk=true')
+		p.locator('#applyBulk').click()
+		expect(p.locator('#status')).to_contain_text('Status 4')
+		self.assertEqual(p.evaluate('mock.commits'),0)
+		p.evaluate('mock.failChunk=false;mock.loseCommit=true')
+		p.locator('#refresh').click()
+		expect(p.locator('#status')).to_have_text('読み込み完了。')
+		self.stage_bulk()
+		p.locator('#applyBulk').click()
+		expect(p.locator('#status')).to_contain_text('結果が不明')
+		self.assertEqual(p.evaluate('mock.commits'),1)
 		expect(p.locator('#panel')).to_be_hidden()
 
 if __name__=='__main__':

@@ -13,13 +13,15 @@ template<class Resolve,class Emit> class TapHold {
 public:
 	TapHold(TapState* states,std::size_t count,std::uint32_t term,Resolve resolve,Emit emit):states_(states),count_(count),term_(term),resolve_(resolve),emit_(emit){}
 	void tick(std::uint32_t now){ for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(s.down && !s.held && now-s.since>=term_){ hold(s); } } }
+	// 新規の物理押下によって保留中のHoldを確定する。
+	void interrupt(){ for(std::size_t i=0;i<count_;++i){ auto& p=states_[i]; if(p.down && !p.held){ hold(p); } } }
 	void event(Event e){
 		if(e.key>=count_){ return; }
 		if(!e.cancel){ tick(e.ms); }
 		auto& s=states_[e.key];
 		if(s.down==e.down){ return; }
 		if(e.down){
-			for(std::size_t i=0;i<count_;++i){ auto& p=states_[i]; if(p.down && !p.held){ hold(p); } }
+			interrupt();
 			s=TapState{}; s.down=true; s.since=e.ms; s.action=resolve_(e.key);
 			if(!s.action.dual){ hold(s); }
 		}else{

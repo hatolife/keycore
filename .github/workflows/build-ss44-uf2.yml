@@ -46,6 +46,12 @@ jobs:
           cp build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 artifacts/ss44-master.uf2
           cp build/ss44-slave/ss44_slave.uf2 artifacts/ss44-slave.uf2
           cp build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 artifacts/ss44-master-reserved.uf2
+          cp build/external-waveshare_rp2040_zero-integrated/elf-size.json artifacts/elf-size-ss44-master.json
+          cp build/external-waveshare_rp2040_zero-integrated-reserved/elf-size.json artifacts/elf-size-ss44-master-reserved.json
+          python3 scripts/elf-size.py build/ss44-slave/ss44_slave.elf --output artifacts/elf-size-ss44-slave.json
+          cp build/external-waveshare_rp2040_zero-integrated/size.json artifacts/size-ss44-master.json
+          cp build/external-waveshare_rp2040_zero-integrated-reserved/size.json artifacts/size-ss44-master-reserved.json
+          python3 scripts/firmware-size.py build/ss44-slave/ss44_slave.uf2 --profile split --output artifacts/size-ss44-slave.json
           cp build/external-waveshare_rp2040_zero-integrated/source-revisions.txt artifacts/
           git rev-parse HEAD > artifacts/keycore-commit.txt
           git -C third_party/local/ss44 rev-parse HEAD > artifacts/ss44-commit.txt

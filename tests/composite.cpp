@@ -4,7 +4,8 @@
 #include <vector>
 #include <iostream>
 #include "../auth/presence.h"
-#include <configuration.hpp>
+#include <keymap_image.hpp>
+#include <algorithm>
 extern "C" { uint8_t ITF_HID_KB=1; void keycore_keyboard_task(void); void keycore_config_set(const uint8_t*,uint16_t); uint16_t keycore_config_get(uint8_t*,uint16_t); }
 static std::uint32_t now=0;
 static bool raw[6]={true,true,true,true,true,false}, mounted=true, ready=true, busy=false;
@@ -21,6 +22,21 @@ bool tud_hid_n_ready(uint8_t i){ CHECK(i==1); return ready; }
 bool tud_hid_n_keyboard_report(uint8_t i,uint8_t id,uint8_t mods,const uint8_t* keys){ CHECK(i==1 && id==0); reports.push_back({mods,keys[0]}); return true; }
 extern "C" bool is_busy(void){ return busy; }
 void tick(unsigned t){ now=t; keycore_keyboard_task(); }
+void testBulk(){
+	using namespace keycore;
+	ConfigPacket req{},res{}; req[0]=1;
+	auto send=[&](std::uint8_t op){ req[1]=op; ++req[2]; keycore_config_set(req.data(),req.size()); CHECK(keycore_config_get(res.data(),res.size())==res.size()); req.fill(0); req[0]=1; return res[3]; };
+	Action map[6]={key(4),key(5),key(10),key(11),key(12),key(13)}; DynamicKeymap d(map,3,2); std::array<std::uint8_t,40> image{}; CHECK(saveKeymap(d,0x5049434fu,image.data(),image.size()));
+	auto begin=[&](){ imageWrite32(req.data()+4,0x5049434fu); imageWrite32(req.data()+8,image.size()); return send(5); };
+	auto upload=[&](){ CHECK(begin()==0); for(std::size_t i=0;i<image.size();i+=8){ imageWrite32(req.data()+4,i); std::copy_n(image.data()+i,8,req.data()+8); CHECK(send(6)==0); } };
+	raw[5]=true; tick(160); tick(180); raw[5]=false; tick(181); tick(201);
+	upload(); raw[5]=true; tick(202); CHECK(send(7)==8); req[4]=2; CHECK(send(2)==0 && res[8]==9);
+	tick(222); raw[5]=false; tick(223); tick(243); upload(); busy=true; tick(244); busy=false; CHECK(send(7)==8);
+	upload(); mounted=false; tick(245); mounted=true; tick(246); CHECK(send(7)==8); CHECK(begin()==4);
+	raw[5]=true; tick(247); tick(267); raw[5]=false; tick(268); tick(288); upload(); CHECK(send(7)==0);
+	req[4]=2; CHECK(send(2)==0 && res[8]==10);
+	raw[4]=false; tick(289); tick(294); CHECK(reports.back()[1]==10); raw[4]=true; tick(295); tick(300);
+}
 int main(){
 	keycore_presence_t p{}; CHECK(!keycore_presence_step(&p,true,0)); CHECK(!keycore_presence_step(&p,true,100)); CHECK(!keycore_presence_step(&p,false,101)); CHECK(!keycore_presence_step(&p,false,121)); CHECK(!keycore_presence_step(&p,true,122)); CHECK(!keycore_presence_step(&p,true,142)); CHECK(!keycore_presence_step(&p,false,143)); CHECK(keycore_presence_step(&p,false,163));
 	tick(0); CHECK(reports.size()==1 && reports.back()[1]==0); ready=false;
@@ -36,5 +52,6 @@ int main(){
 	keycore_config_set(req.data(),req.size()); keycore_config_set(req.data(),15); CHECK(keycore_config_get(res.data(),res.size())==0);
 	mounted=false; tick(114); mounted=true; tick(115); CHECK(request()==4);
 	raw[5]=true; tick(116); tick(136); raw[5]=false; tick(137); tick(157); CHECK(request()==0); raw[5]=true; CHECK(request()==4);
+	testBulk();
 	std::cout<<"composite tests PASS\n";
 }

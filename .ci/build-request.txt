@@ -1,2 +1,2 @@
-KeyCore c0d99a6a989c293d6be066e32390cf11c894cc55
-Generate auth and Pico split master/slave UF2; no tests or artifact upload.
+KeyCore 5192b4576f9c73963efd62d0c6ed67c958932ae0
+Generate current bulk-configuration integrated and split UF2; emit size reports, no tests.

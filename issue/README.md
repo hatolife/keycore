@@ -18,12 +18,12 @@
 | [0012](0012-host-source-bundle.md) | ローカル認証試験用の公開上流ソースアーカイブ | 完了（公開ソース取得と上流単体試験） | — |
 | [0013](0013-local-regression.md) | ローカル回帰試験の一括実行 | 完了 | — |
 | [0014](0014-prehardware-a-g.md) | A〜G の実機不要作業を先行完了する | 進行中 | — |
-| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 設定保存・復元・Flash予約のホスト試験済み | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 設定保存共通処理・予約版SS44 UF2生成成功 | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | PIO・上位通信・Pico左右UF2生成成功 | [0014](0014-prehardware-a-g.md) |
-| [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 独立モジュール実装・ホスト試験済み | [0014](0014-prehardware-a-g.md) |
+| [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | Tap/Hold統合処理のホスト試験済み | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | CTAP2/U2F・PIN変更・管理試験成功 | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 左右UF2生成・GPIOホスト試験成功 | [0014](0014-prehardware-a-g.md) |
-| [0020](0020-online-configurator.md) | オンライン設定ツール (D) | WebHID GUI・Board ID取得モック試験済み | [0014](0014-prehardware-a-g.md) |
+| [0020](0020-online-configurator.md) | オンライン設定ツール (D) | Pico一括適用接続・統合モック試験済み | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 上流調査・設計、実装未着手 | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 第1回回帰完了、継続 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | その他の追加モジュール (G) | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
@@ -31,3 +31,6 @@
 | [0025](0025-manager-access.md) | 管理ツールの名称・ローカルアクセス制御 (D) | 未着手 | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | パスキー管理 (D/G) | 未着手 | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 未着手 | [0024](0024-local-management.md) |
+| [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 未着手（後続対応） | [0024](0024-local-management.md) |
+| [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | UF2/ELF計測実装済み、実生成・前回比較残り | [0022](0022-pre-hardware-validation.md) |
+| [0030](0030-entropy.md) | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 上流調査済み・設計未着手 | [0018](0018-ctap-e2e.md) |

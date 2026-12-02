@@ -10,7 +10,7 @@ from pathlib import Path
 PAGE = 0xff44
 USAGE = 1
 SIZE = 16
-STATUS = {1:'version', 2:'invalid', 3:'unsupported', 4:'denied', 5:'busy'}
+STATUS = {1:'version', 2:'invalid', 3:'unsupported', 4:'denied', 5:'busy', 6:'expired', 7:'conflict', 8:'inactive'}
 
 
 class ProtocolError(RuntimeError):
@@ -52,6 +52,17 @@ class Client:
         if op != 1 and response[4:7] != packet[4:7]:
             raise ProtocolError('response address mismatch')
         return response
+
+    def transaction_request(self, op, payload=bytes(12)):
+        if op not in (5,6,7,8) or len(payload) != 12:
+            raise ProtocolError('invalid transaction request')
+        self.sequence = (self.sequence+1) & 255
+        packet = bytes((1,op,self.sequence,0))+payload
+        response = self.exchange(packet)
+        if len(response) != SIZE or response[:3] != packet[:3] or any(response[4:]):
+            raise ProtocolError('invalid transaction response')
+        if response[3]:
+            raise DeviceStatusError(response[3])
 
     def info(self):
         res = self.request(1)
@@ -96,6 +107,44 @@ class Client:
         if result != tuple(action) or self.get(key,layer,info) != result:
             raise ProtocolError('write readback mismatch')
         return result
+
+    def apply(self, image):
+        # 全イメージを検証し、旧版や機種の不一致時は書き込みを開始しない。
+        image = bytes(image)
+        if len(image) < 20:
+            raise ProtocolError('invalid keymap size')
+        magic, version, layers, keys, board = struct.unpack_from('<4sBBHI',image)
+        if magic != b'KCKM' or version != 1 or not 1 <= layers <= 32 or not keys or not board or len(image) != 16+4*keys*layers:
+            raise ProtocolError('invalid keymap header')
+        if zlib.crc32(image[:-4]) != struct.unpack_from('<I',image,len(image)-4)[0]:
+            raise ProtocolError('keymap CRC mismatch')
+        if any(not validate_action(tuple(image[i:i+4]),layers) for i in range(12,len(image)-4,4)):
+            raise ProtocolError('invalid keymap action')
+        if self.board_id() != board:
+            raise ProtocolError('board ID mismatch or unsupported firmware')
+        info = self.info()
+        if info['keys'] != keys or info['layers'] != layers:
+            raise ProtocolError('keymap geometry mismatch')
+        if not info['write_allowed'] or not info['idle']:
+            raise ProtocolError('device not ready for write')
+        self.transaction_request(5,struct.pack('<III',board,len(image),0))
+        try:
+            for offset in range(0,len(image),8):
+                self.transaction_request(6,struct.pack('<I',offset)+image[offset:offset+8].ljust(8,b'\x00'))
+        except (OSError,RuntimeError):
+            # commit前の失敗時だけ破棄を試みる。書き込みを再送しない。
+            try:
+                self.transaction_request(8)
+            except (OSError,RuntimeError):
+                pass
+            raise
+        # commit応答が失われた場合は再送やabortを行わず、状態不明として扱う。
+        try:
+            self.transaction_request(7)
+            if self.dump(board) != image:
+                raise ProtocolError('bulk readback mismatch')
+        except (OSError,RuntimeError) as e:
+            raise ProtocolError('commit or readback uncertain; read device before retrying: '+str(e)) from e
 
     def dump(self, board=None):
         actual = self.board_id()
@@ -148,6 +197,8 @@ def main():
     q=sub.add_parser('dump')
     q.add_argument('--board-id',type=lambda x:int(x,0),help='required for legacy firmware; otherwise verified against device')
     q.add_argument('--output',required=True,type=Path)
+    q=sub.add_parser('apply',help='atomically apply a KCKM file to RAM (compatible firmware required)')
+    q.add_argument('input',type=Path)
     args=p.parse_args()
     try:
         import hid
@@ -167,6 +218,9 @@ def main():
             if args.command=='info': print(json.dumps(dict(client.info(),board_id=client.board_id()),indent=2))
             elif args.command=='get': print(json.dumps(client.get(args.key,args.layer)))
             elif args.command=='set': print(json.dumps(client.set(args.key,args.layer,args.action)))
+            elif args.command=='apply':
+                client.apply(args.input.read_bytes())
+                print('Applied and verified RAM keymap.')
             else:
                 image=client.dump(args.board_id)
                 with args.output.open('xb') as out: out.write(image)

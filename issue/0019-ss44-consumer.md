@@ -21,3 +21,5 @@ SS44 keycore-preview 311a95f376caab25d0e0b8c65944f08978874744。左masterはFIDO
 - ss44-slave.uf2 SHA256: `e4a0f88ad81ba6f057099c06aa365b2d69423faac50ad4c80e5a35a3181a6e05`
 
 生成確認専用。バイナリ保存・公開配布・実機書き込み・Actions上のテストは行っていない。
+
+Board ID対応版 b21af9a6e84fa575ce68bdad0063e8764c45c104 で通常master/slaveおよびFlash予約版masterの再生成成功 (run 46959016966)。設定HIDは引き続き読み取り専用。0015にハッシュを記録した。
