@@ -3,6 +3,8 @@
 extern uintptr_t end_flash;
 extern uint8_t __flash_binary_start,__flash_binary_end,__keycore_reserved_start,__keycore_reserved_end;
 static bool kc_flash_active=false, kc_flash_boot_active=false, kc_flash_boot_used=false;
+static bool (*kc_flash_write_check)(void)=NULL;
+static bool kc_flash_write_denied=false;
 static uint8_t kc_flash_page[256] __attribute__((aligned(4)));
 
 kc_flash_evidence_t keycore_flash_evidence(void){
@@ -37,11 +39,20 @@ kc_flash_enter_t keycore_flash_enter(void){
 	// START送信後のタイムアウトでは他コアの状態が不明になるため再試行しない。
 	if(!multicore_lockout_start_timeout_us(100000u)){ panic("KeyCore Flash lockout start failed"); }
 	if(!kc_flash_clean()){ kc_flash_resume(); return KC_FLASH_BUSY; }
-	kc_flash_active=true; return KC_FLASH_ACQUIRED;
+	kc_flash_write_check=NULL; kc_flash_write_denied=false; kc_flash_active=true; return KC_FLASH_ACQUIRED;
 }
 bool keycore_flash_leave(void){
 	if(get_core_num()!=0 || !kc_flash_active){ return false; }
-	kc_flash_active=false; kc_flash_resume(); return true;
+	kc_flash_write_check=NULL; kc_flash_write_denied=true; kc_flash_active=false; kc_flash_resume(); return true;
+}
+bool keycore_flash_arm_write(bool (*check)(void)){
+	if(get_core_num()!=0 || !kc_flash_active || !check || kc_flash_write_check || kc_flash_write_denied){ return false; }
+	kc_flash_write_check=check; return true;
+}
+// IRQ停止中にだけ呼ぶ。拒否後は同じ排他区間で再許可しない。
+static bool kc_flash_can_write(void){
+	if(kc_flash_write_denied || !kc_flash_write_check || !kc_flash_write_check()){ kc_flash_write_denied=true; return false; }
+	return true;
 }
 static bool kc_flash_range(size_t offset,size_t size){
 	if(get_core_num()!=0 || (!kc_flash_active && !kc_flash_boot_active) || !kc_flash_layout_valid() || !size || offset<0xfe000u || offset>=0x100000u){ return false; }
@@ -58,7 +69,9 @@ bool keycore_flash_read(size_t offset,uint8_t* out,size_t size){
 }
 bool keycore_flash_erase(size_t offset,size_t size){
 	if(!kc_flash_active || !kc_flash_range(offset,size) || offset%4096u || size!=4096u){ return false; }
-	const uint32_t ints=save_and_disable_interrupts(); flash_range_erase(offset,size); restore_interrupts(ints); return true;
+	const uint32_t ints=save_and_disable_interrupts();
+	if(!kc_flash_can_write()){ restore_interrupts(ints); return false; }
+	flash_range_erase(offset,size); restore_interrupts(ints); return true;
 }
 bool keycore_flash_program(size_t offset,const uint8_t* in,size_t size){
 	if(!kc_flash_active || !kc_flash_range(offset,size) || offset%256u || size!=256u || !kc_flash_ram(in,size)){ return false; }
@@ -66,5 +79,7 @@ bool keycore_flash_program(size_t offset,const uint8_t* in,size_t size){
 	const uint8_t* current=(const uint8_t*)(XIP_BASE+offset);
 	for(size_t i=0;i<size;++i){ if(current[i]!=0xffu){ return false; } }
 	memcpy(kc_flash_page,in,size);
-	const uint32_t ints=save_and_disable_interrupts(); flash_range_program(offset,kc_flash_page,size); restore_interrupts(ints); return true;
+	const uint32_t ints=save_and_disable_interrupts();
+	if(!kc_flash_can_write()){ restore_interrupts(ints); return false; }
+	flash_range_program(offset,kc_flash_page,size); restore_interrupts(ints); return true;
 }

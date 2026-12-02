@@ -15,6 +15,8 @@ bool keycore_flash_peer_available(void);
 bool keycore_flash_boot_restore(bool (*restore)(void));
 kc_flash_enter_t keycore_flash_enter(void);
 bool keycore_flash_leave(void);
+// 排他取得後の一回限りの登録。判定はIRQ停止中に各物理操作の直前で呼ばれる。
+bool keycore_flash_arm_write(bool (*check)(void));
 kc_flash_evidence_t keycore_flash_evidence(void);
 bool keycore_flash_read(size_t offset,uint8_t* out,size_t size);
 bool keycore_flash_erase(size_t offset,size_t size);

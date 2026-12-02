@@ -2,7 +2,7 @@
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
 状態: 作業中
-進捗: Pico外側タスク・HIDの書込みなし試作とホスト試験完了、ARM生成・実Flash境界残り
+進捗: 外側タスク試作とIRQ停止中の物理操作ガード検証済み、実USB/GPIO判定接続残り
 
 - [x] SaveFeatureのPending要求番号を信頼できるボード側へ通知し、応答の実転送完了と対応付ける。
 - [x] 認証の物理承認待ち等からも再入するexecute_tasksではなく、core0_loopの外側に保存実行場所を分離する。
@@ -25,3 +25,9 @@ ReservedKeymapStore::saveCheckedを追加。従来saveのAPIと動作は維持�
 ## Pico外側タスクの書込みなし試作
 
 KEYCORE_EXPERIMENTAL_USB_COMPLETIONの実験構成だけでKEYCORE_USB_SAVE_PREVIEWを定義し、実HIDコールバックとSaveHidCompletionを接続。上流core0_loopのbutton_task直後から外側タスクを呼ぶ。再入拒否、USB IN完了待ち、認証peer状態、許可・入力・世代の再確認を追加。PreviewStoreは必ずStorageErrorを返し、Flashにはアクセスせず保存成功を報告しない。実ボードコードと模擬GPIO/USB/CフックのGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan試験各PASS。転送前・通常タスクのみ・peer競合・IN未完了・再入・許可取消・認証busy・新SETUP・バスリセットを確認。上流ステージングの実ARM生成・物理書込みの原子的判定は未実施。
+
+## 物理操作直前のガード
+
+Cポートにkeycore_flash_arm_writeを追加。共有排他取得中に一度だけ判定関数を登録し、erase/programのIRQ停止直後・SDK呼出し直前に確認する。未登録・拒否は書込み不可、同じ排他区間内の再許可も禁止。leaveで登録破棄。起動復元には登録不可。GCC/Clang C11 -O2 -Wall -Wextra -Werror ASan/UBSanの固定アドレス模擬試験各3実行PASS（通常・START/ENDタイムアウト）。旧領域保持、消去後の失効、再許可拒否、IRQ復帰を確認。実ポートのガードにはまだボード側USB/GPIO/期限の判定を登録していないため、物理保存は有効化していない。IRQ停止中の未処理ハードウェアイベントの確認は残る。
+
+外側タスク書込みなし試作版ARM生成要求: [run 46995184709](https://github.com/hatolife/keycore/actions/runs/46995184709)、artifact-build `fcc86c70a03c6925626f739691c4f6867f04a597`、KeyCore `4b6396bb0aae22632d165a9938bac584b1120e96`。本ガード追加前のソースで生成中を確認。
