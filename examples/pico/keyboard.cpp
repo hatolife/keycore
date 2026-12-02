@@ -10,6 +10,13 @@
 #include "flash/reserved_port.hpp"
 #include <startup_restore.hpp>
 #endif
+#ifdef KEYCORE_USB_SAVE_PREVIEW
+#include "flash/reserved_port.h"
+#include "usb_save_hooks.h"
+#include <save_feature.hpp>
+#include <save_hid_completion.hpp>
+extern "C" uint8_t ITF_CONFIG;
+#endif
 using namespace keycore;
 extern "C" uint8_t ITF_HID_KB;
 extern "C" bool is_busy(void);
@@ -29,7 +36,23 @@ DynamicKeymap dynamic(map,count,2);
 constexpr std::uint32_t boardId=0x5049434fu;
 Configuration config(dynamic,boardId);
 KeymapTransaction<count*2> transaction(dynamic,boardId,30000);
+#ifdef KEYCORE_USB_SAVE_PREVIEW
+// 実機Flashを変更しない接続試作。保存成功を返さない。
+struct PreviewStore {
+	StoreResult save(const DynamicKeymap&,bool,bool){ return StoreResult::StorageError; }
+};
+struct UsbCompletion {
+	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
+	bool consume(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_consume(board,token); }
+};
+PreviewStore store;
+UsbCompletion completion;
+DeferredSave<count*2,PreviewStore> save(dynamic,store,boardId,30000);
+SaveFeature<count*2,PreviewStore> saveFeature(config,transaction,save,boardId);
+SaveHidCompletion<decltype(saveFeature),UsbCompletion> feature(saveFeature,completion,boardId);
+#else
 TransactionFeature<count*2> feature(config,transaction);
+#endif
 SettingGate gate;
 std::uint32_t session=0, observedGeneration=0;
 bool initialized=false, connected=false;
@@ -46,6 +69,13 @@ void disconnect(){ connected=false; gate.reset(); feature.reset(); }
 void syncUsbSession(){ const auto current=keycore_usb_generation(); if(current!=observedGeneration){ observedGeneration=current; disconnect(); } }
 // タスクとHIDコールバックで同じ物理許可を検査する。
 bool allowed(std::uint32_t now){ const bool pressed=!gpio_get(configPin); gate.sample(pressed,now); return gate.allowed(pressed); }
+void pollFeature(std::uint32_t now){
+#ifdef KEYCORE_USB_SAVE_PREVIEW
+	feature.poll(session,now,allowed(now),idle());
+#else
+	feature.tick(session,now,allowed(now),idle());
+#endif
+}
 }
 #ifdef KEYCORE_RESERVED_FLASH_PORT
 // 上流mainの読取り専用区間からだけ呼ぶ。
@@ -64,7 +94,7 @@ extern "C" void keycore_keyboard_task(void){
 	engine.tick(now);
 	if(!tud_mounted() || tud_suspended() || ITF_HID_KB==0xff){ disconnect(); return; }
 	if(!connected){ queue.resync(); connected=true; ++session; gate.reset(); feature.reset(); }
-	feature.tick(session,now,allowed(now),idle());
+	pollFeature(now);
 	const auto* r=queue.front();
 	if(r && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_keyboard_report(ITF_HID_KB,0,r->mods,r->keys.data())){ queue.pop(); }
 }
@@ -80,6 +110,27 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 	syncUsbSession();
 	if(!online()){ disconnect(); return 0; }
 	const auto now=to_ms_since_boot(get_absolute_time());
-	feature.tick(session,now,allowed(now),idle());
+	pollFeature(now);
+#ifdef KEYCORE_USB_SAVE_PREVIEW
+	return static_cast<uint16_t>(feature.get(ITF_CONFIG,data,size,session));
+#else
 	return static_cast<uint16_t>(feature.get(data,size));
+#endif
 }
+#ifdef KEYCORE_USB_SAVE_PREVIEW
+// 上流core0_loopからだけ呼ぶ。execute_tasksやHIDコールバックからは呼ばない。
+extern "C" void keycore_save_outer_task(void){
+	static bool active=false;
+	if(active){ return; }
+	active=true;
+	struct Reset { bool& value; ~Reset(){ value=false; } } reset{active};
+	syncUsbSession();
+	if(!online()){ disconnect(); return; }
+	const auto now=to_ms_since_boot(get_absolute_time());
+	const bool transportIdle=tud_hid_n_ready(ITF_HID_KB) && keycore_flash_peer_available();
+	if(!feature.take(session,now,allowed(now),idle(),transportIdle)){ return; }
+	syncUsbSession();
+	if(!online()){ disconnect(); return; }
+	saveFeature.tick(session,to_ms_since_boot(get_absolute_time()),allowed(to_ms_since_boot(get_absolute_time())),idle(),true);
+}
+#endif

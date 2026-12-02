@@ -41,6 +41,7 @@ if(KEYCORE_EXPERIMENTAL_USB_COMPLETION)
     endif()
     unset(keycore_tinyusb_source)
     target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/usb_save_hooks.cpp")
+    target_compile_definitions(pico_fido PRIVATE KEYCORE_USB_SAVE_PREVIEW=1)
 endif()
 '''
 	source += '''\n#if defined(PICO_RP2040) && defined(KEYCORE_RESERVED_FLASH_PORT)
@@ -54,6 +55,11 @@ bool keycore_flash_peer_available(void) {
 	low_suffix = b'\n#if defined(PICO_RP2040) && defined(KEYCORE_RESERVED_FLASH_PORT)\n#include "flash/reserved_port.inc"\n#endif\n'
 	entry = entry.replace('void execute_tasks(void);', '#if defined(KEYCORE_RESERVED_FLASH_PORT)\n#include "flash/reserved_port.h"\nextern bool keycore_restore_at_boot(void);\n#endif\nvoid execute_tasks(void);', 1)
 	entry = entry.replace('    low_flash_init();', '    low_flash_init();\n#if defined(KEYCORE_RESERVED_FLASH_PORT)\n    (void)keycore_flash_boot_restore(keycore_restore_at_boot);\n#endif', 1)
+	# 保存実行は認証待ちからも呼ばれるexecute_tasksではなく外側ループに置く。
+	if entry.count('        button_task();') != 1 or 'keycore_save_outer_task' in entry:
+		raise ValueError('unexpected outer loop')
+	entry = entry.replace('void execute_tasks(void);', '#ifdef KEYCORE_USB_SAVE_PREVIEW\nextern void keycore_save_outer_task(void);\n#endif\nvoid execute_tasks(void);', 1)
+	entry = entry.replace('        button_task();', '        button_task();\n#ifdef KEYCORE_USB_SAVE_PREVIEW\n        keycore_save_outer_task();\n#endif', 1)
 	cmake.write_text(build, encoding='utf-8')
 	usb.write_text(source, encoding='utf-8')
 	low.write_bytes(raw+low_suffix)
