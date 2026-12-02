@@ -2,7 +2,7 @@
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
 状態: 完了
-進捗: 保存HID共通処理・模擬Flash試験完了
+進捗: 保存HID・PCクライアント・模擬試験完了
 
 ## 完了条件
 
@@ -19,3 +19,7 @@ SaveFeatureは既存TransactionFeatureを包む任意拡張。op9は保存予約
 一括設定と保存を排他し、HID応答未取得では書き込まない。実際のUSB転送完了・Flash排他・物理許可はボードからexecute/allowedで注入する。GETが返っただけでは転送完了を保証しない。実機切断・保存応答消失の結果はホスト側で不明として扱い、自動再送しない。StorageErrorは書き込み未実施を保証しない。既存製品への接続は未実施。
 
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでsave_feature、deferred_save、journal、keymap_store、transaction_feature各5/5、計10実行PASS。既存CMakeの試験ターゲットにも登録。全体CMake実行・実ARM・実Flashは未実施。
+
+## PC側クライアント
+
+`tools/save_client.py` に既存Clientを利用するSaveClientを追加。対象ボード・許可・入力停止・現在のKCKM読み戻しを確認してから明示予約し、結果はop10で照会する。要求番号の再利用・未確定保存中の新規要求を拒否し、通信異常や不正応答、保存エラーでは自動再送しない。セッションの確実な識別、単一所有クライアント、同一世代の単調増加番号は上位層の責務。読み戻しと保存予約は原子的CASではない。保存済み応答も実機の電源再投入後の復元試験ではない。Python模擬Client 5/5 PASS、既存bulk 3/3・board ID 2/2 PASS。config_client.pyは変更せず、CLI/GUI・実デバイスには未接続。
