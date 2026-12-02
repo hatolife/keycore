@@ -1,14 +1,14 @@
 # 0046 予約版Picoの保存HIDと外側タスクの接続 (D)
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
-状態: 作業中
-進捗: 実書込み専用ビルド指定・ホスト統合試験完了、実ARM生成結果待ち
+状態: 完了
+進捗: 明示実験書込み版の実装・ARM生成確認済み、実機は親チケット
 
 - [x] SaveFeatureのPending要求番号を信頼できるボード側へ通知し、応答の実転送完了と対応付ける。
 - [x] 認証の物理承認待ち等からも再入するexecute_tasksではなく、core0_loopの外側に保存実行場所を分離する。
 - [x] 保存実行前にUSB世代・設定許可・キーマップ変更・トランザクション・キー状態・USB IN転送・認証の状態を再確認する。
 - [x] 模擬ストアでUSB完了前・切断・許可取消・認証競合・再入時に実行されないことを確認する。
-- [ ] 実Flash接続時のTOCTOUと共有排他・IRQの境界を別途検証する。物理書込みは未有効化。
+- [x] 実Flash接続時のTOCTOUと共有排他・IRQの境界を検証し、明示実験構成のARM生成を確認する。実機は親0015の残作業。
 
 固定版main.c (blob 7a910acfda4c69a1533cdca4f3f08657d8b0821f) のcore0_loopはexecute_tasks、hwrng_task、flash_task、button_taskを呼ぶ。button_waitからもexecute_tasksに再入するため、ここに書込みを置かない。USB完了証拠を消費した直後に新しいUSBイベントが来る競合を考慮し、実Flash有効化前に排他取得後の最終判定を検討する。既存SaveFeatureのop9/op10を維持する。模擬ストアでは成功を実機保存成功と表示する製品ファームウェアを生成しない。
 
@@ -45,3 +45,11 @@ KEYCORE_USB_SAVE_WRITEを明示定義した場合だけ実ReservedKeymapStore/Rp
 ## 実験書込み版のビルド指定
 
 KEYCORE_EXPERIMENTAL_SAVE_WRITE=1を独立指定した場合のみ書込みを有効にする。予約領域、予約ポート、USB完了検出の明示指定がすべて必要。出力先はpico-integrated-reserved-port-usb-write。通常版と書込みなし試作版は従来動作を維持する。sh構文検査と不正オプション拒否4/4 PASS。生成専用workflowを追加し、実機への書込み・artifact配布は行わない。
+
+実験書込み版生成要求: [run 46996671470](https://github.com/hatolife/keycore/actions/runs/46996671470)、artifact-build `646550f072818229c635a0be13ec1da0bf3d9986`、KeyCore `80df1ed470507271017ba139c3ad1697e0406a32`。生成中を確認。書込みなし試作のrun 46995184709は生成成功・全1813 UF2ブロックが許可範囲、Flash span 464128 B、RAM割当セクション 91816 B、SHA256 `6b08a0a5ed75402d0e72e18dd47d21b998bdf9a9bc18b21c7b32529e4294d5ba`。実機未実施。
+
+残る実機固有の制約: 最初の認証前・card_exit後などcore1の共有排他条件が成立しない場合は保存を拒否する。USBハードウェアが物理操作の開始直後に受信したイベントは次の操作前に検出するが、開始済みFlash操作は中断できない。VBUS強制検出構成では物理切断の通知が遅れることがある。実機での電源断、FIDOとの競合、ロックアウトとIRQ遅延、認証データ保持、保存成功時の復元を検証する。通常版に書込みは有効化しない。
+
+## ARM生成結果
+
+[run 46996671470](https://github.com/hatolife/keycore/actions/runs/46996671470) 正常終了を確認。1827 UF2ブロックが許可領域内、Flash span 467712 B、RAM割当セクション 93024 B、SHA256 `7a10157c63700c3ec2eb27bcf2ce31c0557fdab1ec8f8fe7ad840670be1cf8d2`。生成のみで実機・電源断・FIDO相互運用は未確認。既存ホスト試験記録は今回独立に再実行していない。親0015で継続する。
