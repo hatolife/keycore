@@ -27,6 +27,13 @@ case "$port" in
 	1) [ "$mode" = integrated ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 1 ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] || { printf 'Experimental port requires reserved Pico 1 integrated mode\n' >&2; exit 2; } ;;
 	*) printf 'Invalid KEYCORE_EXPERIMENTAL_RESERVED_PORT\n' >&2; exit 2 ;;
 esac
+# USB完了通知の試作は予約版ポートだけに限定する。保存書込みはまだ接続しない。
+usb_completion=${KEYCORE_EXPERIMENTAL_USB_COMPLETION:-0}
+case "$usb_completion" in
+	0) ;;
+	1) [ "$port" = 1 ] || { printf 'USB completion requires experimental reserved port\n' >&2; exit 2; } ;;
+	*) printf 'Invalid KEYCORE_EXPERIMENTAL_USB_COMPLETION\n' >&2; exit 2 ;;
+esac
 : "${PICO_FIDO_DIR:?Set PICO_FIDO_DIR to the Pico Fido checkout}"
 : "${PICO_SDK_PATH:?Set PICO_SDK_PATH to the Pico SDK checkout}"
 for cmd in git cmake ninja arm-none-eabi-gcc python3; do
@@ -46,6 +53,7 @@ verify "$PICO_FIDO_DIR/pico-keys-sdk" "$PICO_KEYS_REV"
 verify "$PICO_SDK_PATH" "$PICO_SDK_REV"
 verify "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$MBEDTLS_REV"
 verify "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor" "$TINYCBOR_REV"
+if [ "$usb_completion" = 1 ]; then verify "$PICO_SDK_PATH/lib/tinyusb" "$TINYUSB_REV"; fi
 # 前回のCMakeキャッシュや生成物を再利用しない。
 mkdir -p "$root/build"
 run=$(mktemp -d "$root/build/$name.XXXXXX")
@@ -68,6 +76,10 @@ case "$reserve" in
 	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
 esac
 if [ "$port" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source"; fi
+if [ "$usb_completion" = 1 ]; then
+	python3 "$root/scripts/stage-tinyusb-save.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
+	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON
+fi
 cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root" "$@"
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
@@ -76,6 +88,7 @@ if [ "$reserve" = 1 ]; then
 	name="$name-reserved"
 fi
 if [ "$port" = 1 ]; then name="$name-port"; fi
+if [ "$usb_completion" = 1 ]; then name="$name-usb"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
