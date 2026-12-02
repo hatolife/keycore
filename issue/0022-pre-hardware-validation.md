@@ -25,3 +25,12 @@
 - [x] 上流標準/機能縮小各13項目のCTAP2/U2F E2E成功 (0018)。
 
 既存全試験の一括再実行は未実施。Flash実装、設定書き込み、製品版E2E等の残作業は引き続き親チケットで管理する。
+
+## 設定保存・一括適用の追加検証
+
+- [x] journal/keymap_store、keymap_transaction、transaction_featureのGCC/Clang C++14 ASan/UBSanローカル試験各4/4 PASS（合計8実行）。
+- [x] Python Flash予約2/2、bulk client3/3、既存Board ID client2/2 PASS。
+- [x] ホストGNU ldのFlash上限一致成功・1バイト超過拒否。
+- [x] SS44通常master/slave・予約版masterのUF2生成3/3成功 (0015)。
+
+今回の新規/関連試験のみ。全体回帰・製品版への一括適用接続・実機試験は未実施。

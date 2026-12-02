@@ -1,7 +1,7 @@
 # 0015 設定の二重スロット永続化 (D)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: 設定保存・復元・Flash予約のホスト試験済み
+状態: 設定保存共通処理・予約版SS44 UF2生成成功
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -29,3 +29,13 @@
 固定版Pico SDKの既定リンカースクリプトのFlash定義だけを置換し、0x10000000〜0x100fdfffに制限する。物理容量の定義は変更しない。KEYCORE_RESERVE_KEYMAP_FLASH=1を明示指定したintegratedのみ、Pico/SS44の2MiB RP2040向けで有効化。生成物は別出力先(-reserved)へ保存。UF2の全ブロックを検査して予約領域・認証領域・RAMへの書込みや不正形式を拒否する。Python単体2/2 PASS、ホストGNU ldで0xfe000バイトのリンク成功、1バイト超過で拒否を確認。実ARMビルドと実機容量確認、排他制御と書込みの接続は未実施。通常生成は従来通りで書込み機能はまだ有効にならない。
 
 SS44生成用workflowで通常master/slaveに加えて予約版masterを生成する構成を追加。Board ID対応済みのSS44版を固定参照する。生成用CIはテストを実行しない。
+
+## 予約版の実ARM生成
+
+[run 46959016966](https://github.com/hatolife/keycore/actions/runs/46959016966) 正常終了。KeyCore 8f554a2af245e321443662c8be2967e8eaf83f90 と SS44 b21af9a6e84fa575ce68bdad0063e8764c45c104 の組み合わせ。予約版masterの1853 UF2ブロックがすべて許可範囲に収まることを生成時に確認した。
+
+- ss44-master-reserved.uf2 SHA256: `3a573a40e9f583b41557a469132623f7853fd59f3bf739fe4a111faa26c4fd58`
+- ss44-master.uf2 SHA256: `83263f1df92e2c7ee22c39a4679a22da275d3eb6a8eda532d33658a63385a7fc`
+- ss44-slave.uf2 SHA256: `b259143729999d02d23822acdf83205090a5d8eb2fd155491fcac36d4d6988bd`
+
+バイナリ保存なし。予約版もFlash書込みバックエンドを未接続であり、既存認証データの保持を実機で検証したわけではない。次は実容量・予約リンカーシンボルと上流排他規則に従うドライバー、および保存要求の実行文脈を設計・接続する。
