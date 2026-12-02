@@ -14,3 +14,5 @@
 
 参考: https://fidoalliance.org/specs/fido-v2.1-ps-20210615/fido-client-to-authenticator-protocol-v2.1-ps-20210615.html
 参考: https://developer.chrome.com/docs/capabilities/hid
+
+取得した登録先・アカウント・認証方式等は [0032 認証情報台帳](0032-credential-inventory.md) と連携して暗号化バックアップに含める。非discoverable/U2Fの列挙制約を維持し、手動補足・再登録チェックリストで対応する。秘密鍵は対象外。

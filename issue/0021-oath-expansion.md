@@ -16,3 +16,5 @@ TOTPはPC側から時刻ステップを与える既存OATH方式を初期候補�
 参照: https://github.com/polhenarejos/pico-fido/blob/6ffcb81191c7f4e44337e0eaecc788ba6db03b75/src/fido/oath.c
 
 将来のTOTP/HOTPシードの暗号化移行・保存保護は [0031](0031-encrypted-backup.md) と連携して検討する。通常の設定エクスポートにシードを含めない。移行可否は未決定。
+
+TOTP/HOTPのissuer・アカウント名・方式等の非秘密情報は [0032 認証情報台帳](0032-credential-inventory.md) の対象とし、シード移行とは区別する。使用中のシード・一時情報のRAM寿命と消去は0033と連携する。
