@@ -27,3 +27,5 @@
 ## Flash予約・UF2検査
 
 固定版Pico SDKの既定リンカースクリプトのFlash定義だけを置換し、0x10000000〜0x100fdfffに制限する。物理容量の定義は変更しない。KEYCORE_RESERVE_KEYMAP_FLASH=1を明示指定したintegratedのみ、Pico/SS44の2MiB RP2040向けで有効化。生成物は別出力先(-reserved)へ保存。UF2の全ブロックを検査して予約領域・認証領域・RAMへの書込みや不正形式を拒否する。Python単体2/2 PASS、ホストGNU ldで0xfe000バイトのリンク成功、1バイト超過で拒否を確認。実ARMビルドと実機容量確認、排他制御と書込みの接続は未実施。通常生成は従来通りで書込み機能はまだ有効にならない。
+
+SS44生成用workflowで通常master/slaveに加えて予約版masterを生成する構成を追加。Board ID対応済みのSS44版を固定参照する。生成用CIはテストを実行しない。
