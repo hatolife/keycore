@@ -77,3 +77,9 @@
 0041: C11模擬SDK GCC/Clang各3実行（通常と2種タイムアウト）、C++14アダプター構文検査各1、固定版上流ステージングPython3/3 PASS。計11検査。実ARM・実機未実施。
 
 0042: 起動復元C++14 GCC/Clang各1/1、更新後のC11ポート各3、C++アダプター構文各1、Pico通常/試作版構文各2、固定版ステージング3/3、シェル不正オプション4/4 PASS。実ARM未確認。
+
+## 0040〜0042 関連回帰試験
+
+GCC/Clang C++14 ASan/UBSanで journal/keymap_store/deferred_save/save_feature/rp2040_layout/reserved_flash/startup_restore/keymap_transaction/transaction_feature/board_id/composite 各11/11、計22実行PASS。Python save_client 5、bulk_client 3、board_id_client 2、flash_reservation 3、firmware_size 3、elf_size 3、計19/19 PASS。計41実行。試験・関連ソース23ファイルのblob SHAをGitHub側と照合して一致した。別途0041/0042のC11模擬ポート・構文・ステージング・シェルオプションも確認済み。全リポジトリの回帰ではない。実機・実Flash未試験。
+
+ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/runs/46979534393)、artifact-build `9e7189fe5224546078b2ef82731d5c669270a781`、KeyCore `0f7e11c634383d6b08d49eefbbce86ded9fec4b7`。予約版Picoの起動時読取り専用復元、UF2/ELFサイズを対象とする。確認時点で生成中、成功・失敗は未確定。Actionsで試験やバイナリ公開は行わない。
