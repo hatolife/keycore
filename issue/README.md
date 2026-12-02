@@ -32,3 +32,4 @@
 | [0026](0026-passkey-management.md) | パスキー管理 (D/G) | 未着手 | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 未着手 | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 未着手（後続対応） | [0024](0024-local-management.md) |
+| [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 未着手（継続監視の整備） | [0022](0022-pre-hardware-validation.md) |
