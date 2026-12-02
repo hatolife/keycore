@@ -23,7 +23,7 @@
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合処理のホスト試験済み、ボード・動的設定接続残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | 作業中 | CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 作業中 | 左右UF2生成・GPIOホスト試験成功、設定許可・永続化残り | [0014](0014-prehardware-a-g.md) |
-| [0020](0020-online-configurator.md) | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理モック試験済み、最新ARM・実USB未確認 | [0014](0014-prehardware-a-g.md) |
+| [0020](0020-online-configurator.md) | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理のARM生成成功、実USB未確認 | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算共通処理・RFCベクトル試験済み、認証・保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 作業中 | 部分回帰試験済み、全体回帰・実機前評価を継続 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
@@ -32,7 +32,7 @@
 | [0026](0026-passkey-management.md) | パスキー管理 (D/G) | 未着手 | パスキー一覧・削除等の実装待ち | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 未着手 | コメント・付加情報管理の実装待ち | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 未着手 | 認証方式の比較・選定待ち（後続対応） | [0024](0024-local-management.md) |
-| [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 作業中 | Pico 5構成実測済み、SS44実測・前回比較残り | [0022](0022-pre-hardware-validation.md) |
+| [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 作業中 | Pico/SS44全8構成実測・前回比較済み、動的RAM評価残り | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・キー間隔混合試作ホスト試験済み | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | OpenPGPファイル入出力・独立復旧鍵試験済み | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳スキーマ・日時・再登録一覧のホスト試験済み | [0031](0031-encrypted-backup.md) |
@@ -43,3 +43,4 @@
 | [0037](0037-issue-status.md) | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
 | [0038](0038-save-feature.md) | 設定保存要求・結果確認のHID拡張 (D) | 完了 | 保存HID・PCクライアント・模擬試験完了 | [0015](0015-keymap-journal.md) |
 | [0039](0039-reserved-layout.md) | RP2040予約領域のリンク時・実行時境界検査 (D) | 完了 | 予約シンボル・実容量検査の共通処理とホスト試験完了 | [0015](0015-keymap-journal.md) |
+| [0040](0040-reserved-flash-driver.md) | 予約Flashドライバーの排他実行基盤 (D) | 作業中 | 実容量・境界・共有排他の書込み条件を実装予定 | [0015](0015-keymap-journal.md) |
