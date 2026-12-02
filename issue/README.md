@@ -41,3 +41,4 @@
 | [0035](0035-selective-backup.md) | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ内部形式・上書き計画ホスト試験済み | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
+| [0038](0038-save-feature.md) | 設定保存要求・結果確認のHID拡張 (D) | 作業中 | 保存要求と結果確認の共通処理を実装予定 | [0015](0015-keymap-journal.md) |
