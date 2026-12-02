@@ -30,6 +30,14 @@ static void restore_interrupts(uint32_t value){ CHECK(value==42 && irq); irq=fal
 static void flash_range_erase(size_t off,size_t size){ CHECK(mtx_flash && parked && irq && size==4096 && off>=0xfe000 && off+size<=0x100000); ++erases; memset((void*)(XIP_BASE+off),0xff,size); }
 static void flash_range_program(size_t off,const uint8_t* in,size_t size){ CHECK(mtx_flash && parked && irq && size==256 && off>=0xfe000 && off+size<=0x100000 && (uintptr_t)in%4==0); ++programs; memcpy((void*)(XIP_BASE+off),in,size); }
 #include "reserved_port.inc"
+static bool restore_boot(void){
+	uint8_t* ram=(uint8_t*)0x20000000u;
+	CHECK(mtx_flash && !parked && !irq);
+	CHECK(keycore_flash_read(0xfe000,ram,256));
+	CHECK(!keycore_flash_erase(0xfe000,4096) && !keycore_flash_program(0xfe000,ram,256));
+	CHECK(!keycore_flash_leave() && keycore_flash_enter()==KC_FLASH_BUSY);
+	return true;
+}
 int main(int argc,char** argv){
 	uint8_t* flash=mmap((void*)0x100fe000,8192,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);
 	uint8_t* ram=mmap((void*)0x20000000,4096,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);
@@ -40,6 +48,7 @@ int main(int argc,char** argv){
 		return 1;
 	}
 	CHECK(!keycore_flash_erase(0xfe000,4096) && !keycore_flash_leave());
+	victim=false; peer=false; CHECK(keycore_flash_boot_restore(restore_boot)); CHECK(!keycore_flash_boot_restore(restore_boot) && !mtx_flash && !parked && !starts && !erases && !programs); victim=true; peer=true;
 	core=1; CHECK(keycore_flash_enter()==KC_FLASH_BUSY); core=0;
 	init=false; CHECK(keycore_flash_enter()==KC_FLASH_BUSY); init=true;
 	peer=false; CHECK(keycore_flash_enter()==KC_FLASH_BUSY); peer=true;

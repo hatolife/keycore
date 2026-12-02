@@ -20,20 +20,25 @@ class AttachmentTest(unittest.TestCase):
 		self.low = self.stage / 'pico-keys-sdk/src/fs/low_flash.c'
 		self.usb = self.stage / 'pico-keys-sdk/src/usb/usb.c'
 		self.cmake = self.stage / 'CMakeLists.txt'
+		self.main = self.stage / 'pico-keys-sdk/src/main.c'
 		self.low.parent.mkdir(parents=True)
 		self.usb.parent.mkdir(parents=True)
 		shutil.copyfile(source / 'src/fs/low_flash.c', self.low)
 		self.usb.write_text((source / 'src/usb/usb.c').read_text().replace('uint8_t ITF_HID_TOTAL = 0;', 'uint8_t ITF_HID_TOTAL = 0;\n    uint8_t ITF_HID_CONFIG = ITF_INVALID, ITF_CONFIG = ITF_INVALID;'), encoding='utf-8')
+		self.main.write_text((source / 'src/main.c').read_text().replace('    tud_task(); // tinyusb device task','    tud_task(); // tinyusb device task\n    keycore_keyboard_task();'), encoding='utf-8')
 		self.cmake.write_text('# KeyCore integration\nif(KEYCORE_RESERVED_LINKER)\nendif()\n', encoding='utf-8')
 
 	def snapshot(self):
-		return tuple(p.read_bytes() for p in (self.low,self.usb,self.cmake))
+		return tuple(p.read_bytes() for p in (self.low,self.usb,self.cmake,self.main))
 
 	def test_attach(self):
 		MODULE.attach(self.stage)
 		self.assertIn('#include "flash/reserved_port.inc"', self.low.read_text())
 		self.assertIn('keycore_flash_peer_available', self.usb.read_text())
 		self.assertIn('NOT PICO_BOARD STREQUAL "pico"', self.cmake.read_text())
+		entry = self.main.read_text()
+		self.assertLess(entry.index('low_flash_init();'), entry.index('keycore_flash_boot_restore(keycore_restore_at_boot)'))
+		self.assertLess(entry.index('keycore_flash_boot_restore(keycore_restore_at_boot)'), entry.index('usb_init();'))
 		before = self.snapshot()
 		with self.assertRaises(ValueError):
 			MODULE.attach(self.stage)

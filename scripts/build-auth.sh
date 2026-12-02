@@ -20,6 +20,13 @@ if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
 	set -- "$@" "-DKEYCORE_BOARD_DIR=$KEYCORE_BOARD_DIR"
 	name="external-$board-$mode"
 fi
+# 読取り専用の試作ポートは予約版Pico 1のみ明示的に有効化する。
+port=${KEYCORE_EXPERIMENTAL_RESERVED_PORT:-0}
+case "$port" in
+	0) ;;
+	1) [ "$mode" = integrated ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 1 ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] || { printf 'Experimental port requires reserved Pico 1 integrated mode\n' >&2; exit 2; } ;;
+	*) printf 'Invalid KEYCORE_EXPERIMENTAL_RESERVED_PORT\n' >&2; exit 2 ;;
+esac
 : "${PICO_FIDO_DIR:?Set PICO_FIDO_DIR to the Pico Fido checkout}"
 : "${PICO_SDK_PATH:?Set PICO_SDK_PATH to the Pico SDK checkout}"
 for cmd in git cmake ninja arm-none-eabi-gcc python3; do
@@ -60,6 +67,7 @@ case "$reserve" in
 		;;
 	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
 esac
+if [ "$port" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source"; fi
 cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root" "$@"
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
@@ -67,6 +75,7 @@ if [ "$reserve" = 1 ]; then
 	python3 "$root/scripts/reserve-keymap-flash.py" verify "$build/pico_fido.uf2"
 	name="$name-reserved"
 fi
+if [ "$port" = 1 ]; then name="$name-port"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"

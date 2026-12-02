@@ -13,16 +13,19 @@ def attach(stage):
 	cmake = stage / 'CMakeLists.txt'
 	low = stage / 'pico-keys-sdk/src/fs/low_flash.c'
 	usb = stage / 'pico-keys-sdk/src/usb/usb.c'
+	main = stage / 'pico-keys-sdk/src/main.c'
 	if (stage / '.git').exists() or (stage / 'pico-keys-sdk/.git').exists():
 		raise ValueError('refuse to modify upstream checkout')
-	build, source, raw = cmake.read_text(), usb.read_text(), low.read_bytes()
+	build, source, raw, entry = cmake.read_text(), usb.read_text(), low.read_bytes(), main.read_text()
 	blob = hashlib.sha1(b'blob '+str(len(raw)).encode('ascii')+b'\0'+raw).hexdigest()
 	if blob != LOW_FLASH_BLOB or '# KeyCore integration' not in build or 'if(KEYCORE_RESERVED_LINKER)' not in build or 'ITF_HID_CONFIG' not in source:
 		raise ValueError('unexpected staged upstream source')
 	for anchor in ('static void *(*card_locked_func)(void *) = NULL;', 'bool is_busy(void) {', 'queue_t usb_to_card_q = {0};', 'queue_t card_to_usb_q = {0};'):
 		if source.count(anchor) != 1:
 			raise ValueError('unexpected staged USB source')
-	if 'keycore_flash_peer_available' in source or 'KEYCORE_RESERVED_FLASH_PORT' in build:
+	if entry.count('    low_flash_init();') != 1 or entry.count('void execute_tasks(void);') != 1 or 'keycore_keyboard_task();' not in entry:
+		raise ValueError('unexpected staged main source')
+	if 'keycore_flash_peer_available' in source or 'KEYCORE_RESERVED_FLASH_PORT' in build or 'keycore_flash_boot_restore' in entry:
 		raise ValueError('reserved port already attached')
 	# 未予約版・外部ボード・他のSoC向けのビルドではリンクさせない。
 	build += '''\n# Experimental reserved Flash port (not connected to the save task)
@@ -40,9 +43,12 @@ bool keycore_flash_peer_available(void) {
 #endif
 '''
 	low_suffix = b'\n#if defined(PICO_RP2040) && defined(KEYCORE_RESERVED_FLASH_PORT)\n#include "flash/reserved_port.inc"\n#endif\n'
+	entry = entry.replace('void execute_tasks(void);', '#if defined(KEYCORE_RESERVED_FLASH_PORT)\n#include "flash/reserved_port.h"\nextern bool keycore_restore_at_boot(void);\n#endif\nvoid execute_tasks(void);', 1)
+	entry = entry.replace('    low_flash_init();', '    low_flash_init();\n#if defined(KEYCORE_RESERVED_FLASH_PORT)\n    (void)keycore_flash_boot_restore(keycore_restore_at_boot);\n#endif', 1)
 	cmake.write_text(build, encoding='utf-8')
 	usb.write_text(source, encoding='utf-8')
 	low.write_bytes(raw+low_suffix)
+	main.write_text(entry, encoding='utf-8')
 
 
 def main():

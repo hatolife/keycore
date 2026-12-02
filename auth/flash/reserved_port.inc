@@ -3,7 +3,7 @@
 extern bool keycore_flash_peer_available(void);
 extern uintptr_t end_flash;
 extern uint8_t __flash_binary_start,__flash_binary_end,__keycore_reserved_start,__keycore_reserved_end;
-static bool kc_flash_active=false;
+static bool kc_flash_active=false, kc_flash_boot_active=false, kc_flash_boot_used=false;
 static uint8_t kc_flash_page[256] __attribute__((aligned(4)));
 
 kc_flash_evidence_t keycore_flash_evidence(void){
@@ -14,6 +14,15 @@ static bool kc_flash_layout_valid(void){
 	const kc_flash_evidence_t e=keycore_flash_evidence();
 	return e.capacity==0x200000u && e.binary_start==0x10000000u && e.binary_end>e.binary_start && e.binary_end<=0x100fe000u && e.reserved_start==0x100fe000u && e.reserved_end==0x10100000u && e.auth_start==0x10100000u && e.auth_end==0x10200000u && e.marker_start==0x10100000u && e.marker_end==0x10101000u && FLASH_SECTOR_SIZE==4096 && FLASH_PAGE_SIZE==256;
 }
+// 固定版mainのlow_flash_init直後、USB/core1起動前の一回限りの読取り区間とする。
+bool keycore_flash_boot_restore(bool (*restore)(void)){
+	if(get_core_num()!=0 || kc_flash_boot_used){ return false; }
+	kc_flash_boot_used=true;
+	if(!restore || kc_flash_active || kc_flash_boot_active || !mutex_is_initialized(&mtx_flash) || !mutex_try_enter(&mtx_flash,NULL)){ return false; }
+	if(!kc_flash_layout_valid() || multicore_lockout_victim_is_initialized(1)){ mutex_exit(&mtx_flash); return false; }
+	kc_flash_boot_active=true; const bool result=restore(); kc_flash_boot_active=false;
+	mutex_exit(&mtx_flash); return result;
+}
 static bool kc_flash_clean(void){ return ready_pages==0 && !flash_available && keycore_flash_peer_available(); }
 static void kc_flash_resume(void){
 	// 停止解除の応答を失った場合は通常処理へ戻らない。復旧はシステムの再起動に委ねる。
@@ -21,7 +30,7 @@ static void kc_flash_resume(void){
 	mutex_exit(&mtx_flash);
 }
 kc_flash_enter_t keycore_flash_enter(void){
-	if(get_core_num()!=0 || kc_flash_active || !mutex_is_initialized(&mtx_flash) || !keycore_flash_peer_available()){ return KC_FLASH_BUSY; }
+	if(get_core_num()!=0 || kc_flash_active || kc_flash_boot_active || !mutex_is_initialized(&mtx_flash) || !keycore_flash_peer_available()){ return KC_FLASH_BUSY; }
 	if(!mutex_try_enter(&mtx_flash,NULL)){ return KC_FLASH_BUSY; }
 	if(!kc_flash_layout_valid()){ mutex_exit(&mtx_flash); return KC_FLASH_FAULT; }
 	// 起動直後・終了後のcore 1を停止済みと仮定しない。
@@ -36,7 +45,7 @@ bool keycore_flash_leave(void){
 	kc_flash_active=false; kc_flash_resume(); return true;
 }
 static bool kc_flash_range(size_t offset,size_t size){
-	if(get_core_num()!=0 || !kc_flash_active || !kc_flash_layout_valid() || !size || offset<0xfe000u || offset>=0x100000u){ return false; }
+	if(get_core_num()!=0 || (!kc_flash_active && !kc_flash_boot_active) || !kc_flash_layout_valid() || !size || offset<0xfe000u || offset>=0x100000u){ return false; }
 	size_t end=0x100000u; if(offset<0xff000u){ end=0xff000u; }
 	return size<=end-offset;
 }
@@ -49,11 +58,11 @@ bool keycore_flash_read(size_t offset,uint8_t* out,size_t size){
 	memcpy(out,(const void*)(XIP_BASE+offset),size); return true;
 }
 bool keycore_flash_erase(size_t offset,size_t size){
-	if(!kc_flash_range(offset,size) || offset%4096u || size!=4096u){ return false; }
+	if(!kc_flash_active || !kc_flash_range(offset,size) || offset%4096u || size!=4096u){ return false; }
 	const uint32_t ints=save_and_disable_interrupts(); flash_range_erase(offset,size); restore_interrupts(ints); return true;
 }
 bool keycore_flash_program(size_t offset,const uint8_t* in,size_t size){
-	if(!kc_flash_range(offset,size) || offset%256u || size!=256u || !kc_flash_ram(in,size)){ return false; }
+	if(!kc_flash_active || !kc_flash_range(offset,size) || offset%256u || size!=256u || !kc_flash_ram(in,size)){ return false; }
 	// 消去済みページだけに書き込み、SDKへは整列したSRAMのページを渡す。
 	const uint8_t* current=(const uint8_t*)(XIP_BASE+offset);
 	for(size_t i=0;i<size;++i){ if(current[i]!=0xffu){ return false; } }

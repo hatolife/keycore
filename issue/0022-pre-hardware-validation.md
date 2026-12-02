@@ -75,3 +75,5 @@
 0040: ReservedFlashとKeymapStoreの模擬試験GCC/Clang C++14 ASan/UBSan各1/1 PASS。実Port・実機・ARM未試験。
 
 0041: C11模擬SDK GCC/Clang各3実行（通常と2種タイムアウト）、C++14アダプター構文検査各1、固定版上流ステージングPython3/3 PASS。計11検査。実ARM・実機未実施。
+
+0042: 起動復元C++14 GCC/Clang各1/1、更新後のC11ポート各3、C++アダプター構文各1、Pico通常/試作版構文各2、固定版ステージング3/3、シェル不正オプション4/4 PASS。実ARM未確認。
