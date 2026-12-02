@@ -56,20 +56,29 @@ template<std::size_t N> class SplitMaster {
 	typename Frame::Keys state_{};
 	RemoteKeys remote_;
 	std::uint32_t sequence_, since_=0, replyTimeout_, linkTimeout_;
-	bool pending_=false;
+	bool pending_=false, snapshotValid_=false;
+	std::uint32_t lastSnapshot_=0;
 public:
 	SplitMaster(std::size_t offset,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0):remote_(state_.data(),N,offset),sequence_(initialSequence),replyTimeout_(replyTimeout),linkTimeout_(linkTimeout){}
 	SplitMaster(const SplitMaster&)=delete;
 	SplitMaster& operator=(const SplitMaster&)=delete;
 	bool poll(std::uint32_t now,Frame& out){
 		if(pending_ && now-since_<replyTimeout_){ return false; }
+		if(pending_){ invalidateSnapshot(); }
 		pending_=true; since_=now; out=Frame{}; out.sequence=++sequence_; return true;
 	}
-	void cancelPoll(){ pending_=false; }
-	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ pending_=false; } remote_.tick(now,linkTimeout_,emit); }
+	// 右側の全キー解放は有効な最新応答でのみ判断する。通信断による解放とは区別する。
+	bool remoteReleased(std::uint32_t now) const{
+		if(pending_ || !snapshotValid_ || now-lastSnapshot_>=linkTimeout_){ return false; }
+		for(bool down:state_){ if(down){ return false; } }
+		return true;
+	}
+	void invalidateSnapshot(){ snapshotValid_=false; }
+	void cancelPoll(){ pending_=false; invalidateSnapshot(); }
+	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ cancelPoll(); } if(now-lastSnapshot_>=linkTimeout_){ invalidateSnapshot(); } remote_.tick(now,linkTimeout_,emit); }
 	template<class Emit> bool receive(const Frame& f,std::uint32_t now,Emit emit){
-		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_){ return false; }
-		pending_=false; return remote_.snapshot(f.keys.data(),N,now,emit);
+		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_){ invalidateSnapshot(); return false; }
+		pending_=false; snapshotValid_=remote_.snapshot(f.keys.data(),N,now,emit); lastSnapshot_=now; return snapshotValid_;
 	}
 };
 }

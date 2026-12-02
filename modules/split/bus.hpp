@@ -12,6 +12,7 @@ template<std::size_t N,class Port> class SplitBusMaster {
 	void transmit(){ link_.transmit([&](std::uint8_t v){ return port_.write(v); },[&](){ return port_.drained(); },16); }
 public:
 	SplitBusMaster(Port& port,std::size_t offset,std::uint32_t interval,std::uint32_t quiet,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t sequence):port_(port),link_(offset,txTimeout,replyTimeout,linkTimeout,sequence),interval_(interval),quiet_(quiet){}
+	bool remoteReleased(std::uint32_t now) const{ return link_.remoteReleased(now); }
 	template<class Emit> void step(std::uint32_t now,Emit emit){
 		if(link_.tick(now,emit)){ port_.abort(); lastRx_=now; received_=true; return; }
 		if(link_.transmitting()){ transmit(); return; }

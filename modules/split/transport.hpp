@@ -47,6 +47,7 @@ template<std::size_t N> class SplitMasterPort {
 public:
 	SplitMasterPort(std::size_t offset,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0):master_(offset,replyTimeout,linkTimeout,initialSequence),txTimeout_(txTimeout){}
 	bool transmitting() const{ return tx_.active(); }
+	bool remoteReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteReleased(now); }
 	void reset(){ tx_.abort(); reader_.reset(); master_.cancelPoll(); }
 	bool poll(std::uint32_t now){
 		if(tx_.active()){ return false; }
@@ -61,6 +62,7 @@ public:
 		tx_.abort(); reader_.reset(); master_.cancelPoll(); return true;
 	}
 	template<class Emit> bool receive(std::uint8_t byte,std::uint32_t now,Emit emit){
+		master_.invalidateSnapshot();
 		if(tx_.active()){ return false; }
 		Frame f; if(!reader_.push(byte,f)){ return false; } return master_.receive(f,now,emit);
 	}
