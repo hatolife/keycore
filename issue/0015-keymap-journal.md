@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 起動時読取り復元・共有mutexポート試作済み、保存タスク接続残り
+進捗: 起動時復元・予約Flash保存ストアのホスト検証済み、USB転送完了・保存タスク接続残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -78,3 +78,8 @@ DeferredSaveを追加。USBコールバックからは保存を予約するだ�
 ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/runs/46979534393)、artifact-build `9e7189fe5224546078b2ef82731d5c669270a781`、KeyCore `0f7e11c634383d6b08d49eefbbce86ded9fec4b7`。予約版Picoの起動時読取り専用復元、UF2/ELFサイズを対象とする。確認時点で生成中、成功・失敗は未確定。Actionsで試験やバイナリ公開は行わない。
 
 予約Flashと設定保存ストアの接続は [0044](0044-reserved-store.md) で追跡する。
+
+
+修正版の [run 46990909484](https://github.com/hatolife/keycore/actions/runs/46990909484) は成功。UF2 1789ブロックのファームウェア領域内配置を生成ログで確認。Flash span 457984 B、RAM割当セクション 91360 B（実行時最大値ではない）。UF2 SHA256 `acd8504bc7475471f854b605e746f1e885f7472d0a47739fb01f5446d7a5af39`。生成専用でartifactは保存されていない。実機未実施。
+
+0044: 予約Flashと保存ストアの接続・実コード統合の模擬Flash試験完了。次は [0045](0045-usb-control-completion.md) のUSB制御転送完了検出。物理Flash書込みは未接続。
