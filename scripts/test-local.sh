@@ -31,6 +31,7 @@ python3 tests/test_bulk_client.py
 python3 tests/test_keymap_history.py
 python3 tests/test_keymap_trial.py
 python3 tests/test_credential_inventory.py
+python3 tests/test_selective_backup.py
 python3 tests/test_issue_index.py
 python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
