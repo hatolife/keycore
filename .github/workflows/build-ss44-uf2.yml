@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: hatolife/ss44
-          ref: b21af9a6e84fa575ce68bdad0063e8764c45c104
+          ref: b2666f6407ebff3f5527b9a98aeff3a305645b21
           path: third_party/local/ss44
           persist-credentials: false
       - name: Install build tools
