@@ -18,12 +18,12 @@
 | [0012](0012-host-source-bundle.md) | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A〜G の実機不要作業を先行完了する | 作業中 | A〜Gの実機不要作業を継続中 | — |
-| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 作業中 | 保存HID・予約境界検査のホスト試験済み、物理Flash未接続 | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 作業中 | 起動時読取り復元・共有mutexポート試作済み、保存タスク接続残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | 作業中 | PIO・上位通信・Pico左右UF2生成成功、実機確認残り | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合処理のホスト試験済み、ボード・動的設定接続残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | 作業中 | CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 作業中 | 左右UF2生成・GPIOホスト試験成功、設定許可・永続化残り | [0014](0014-prehardware-a-g.md) |
-| [0020](0020-online-configurator.md) | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理モック試験済み、最新ARM・実USB未確認 | [0014](0014-prehardware-a-g.md) |
+| [0020](0020-online-configurator.md) | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理のARM生成成功、実USB未確認 | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算共通処理・RFCベクトル試験済み、認証・保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 作業中 | 部分回帰試験済み、全体回帰・実機前評価を継続 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
@@ -32,7 +32,7 @@
 | [0026](0026-passkey-management.md) | パスキー管理 (D/G) | 未着手 | パスキー一覧・削除等の実装待ち | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 未着手 | コメント・付加情報管理の実装待ち | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 未着手 | 認証方式の比較・選定待ち（後続対応） | [0024](0024-local-management.md) |
-| [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 作業中 | Pico 5構成実測済み、SS44実測・前回比較残り | [0022](0022-pre-hardware-validation.md) |
+| [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 作業中 | Pico/SS44全8構成実測・前回比較済み、動的RAM評価残り | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・キー間隔混合試作ホスト試験済み | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | OpenPGPファイル入出力・独立復旧鍵試験済み | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳スキーマ・日時・再登録一覧のホスト試験済み | [0031](0031-encrypted-backup.md) |
@@ -43,3 +43,6 @@
 | [0037](0037-issue-status.md) | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
 | [0038](0038-save-feature.md) | 設定保存要求・結果確認のHID拡張 (D) | 完了 | 保存HID・PCクライアント・模擬試験完了 | [0015](0015-keymap-journal.md) |
 | [0039](0039-reserved-layout.md) | RP2040予約領域のリンク時・実行時境界検査 (D) | 完了 | 予約シンボル・実容量検査の共通処理とホスト試験完了 | [0015](0015-keymap-journal.md) |
+| [0040](0040-reserved-flash-driver.md) | 予約Flashドライバーの排他実行基盤 (D) | 完了 | 予約Flash排他ドライバー共通処理・模擬試験完了 | [0015](0015-keymap-journal.md) |
+| [0041](0041-rp2040-flash-port.md) | 上流共有mutexを利用するRP2040 Flashポート試作 (D) | 完了 | 共有mutexポート・予約版ステージング・模擬試験完了 | [0015](0015-keymap-journal.md) |
+| [0042](0042-startup-restore.md) | 予約版Picoの起動時読み取り専用復元 (D) | 作業中 | 起動時復元接続・ホスト試験済み、実ARM生成確認待ち | [0015](0015-keymap-journal.md) |

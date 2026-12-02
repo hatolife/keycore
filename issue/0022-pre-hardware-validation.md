@@ -68,3 +68,12 @@
 0038: PC側SaveClient Python 5/5・既存bulk 3/3・board ID 2/2 PASS。模擬通信のみ。実機未試験。
 
 0039: ホストGNU ldを含む予約/UF2検査3/3、GCC/ClangのRP2040予約配置検査各1/1 PASS。合計5実行。実ARM/Flash未試験。
+
+2026-12-03: 保存HID/遅延保存/ジャーナル/設定トランザクションの関連C++試験10実行、PC側保存・一括設定・Board IDのPython試験10件、予約領域境界検査5実行、合計25実行PASS。全体回帰試験ではない。
+生成要求: artifact-build `7b65ed88113e8d610c238593ce9dee6b50350f12`（KeyCore `fbc19a4367f0ccc152f53c93a6c63237cdfcfea7`）。Pico 5構成とSS44 3構成のUF2/ELFサイズ出力を要求。Actionsは生成専用。要求push時点の生成結果は未確認。物理Flash保存は未接続のまま。
+
+0040: ReservedFlashとKeymapStoreの模擬試験GCC/Clang C++14 ASan/UBSan各1/1 PASS。実Port・実機・ARM未試験。
+
+0041: C11模擬SDK GCC/Clang各3実行（通常と2種タイムアウト）、C++14アダプター構文検査各1、固定版上流ステージングPython3/3 PASS。計11検査。実ARM・実機未実施。
+
+0042: 起動復元C++14 GCC/Clang各1/1、更新後のC11ポート各3、C++アダプター構文各1、Pico通常/試作版構文各2、固定版ステージング3/3、シェル不正オプション4/4 PASS。実ARM未確認。

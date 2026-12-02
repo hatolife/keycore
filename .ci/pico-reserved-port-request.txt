@@ -1,0 +1,3 @@
+KeyCore 0f7e11c634383d6b08d49eefbbce86ded9fec4b7
+Generate experimental read-only boot restore Pico UF2 and size reports.
+Generation only; no tests, no upload.

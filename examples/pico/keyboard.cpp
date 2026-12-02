@@ -6,6 +6,10 @@
 #include <layer_tap.hpp>
 #include <feature.hpp>
 #include <transaction_feature.hpp>
+#ifdef KEYCORE_RESERVED_FLASH_PORT
+#include "flash/reserved_port.hpp"
+#include <startup_restore.hpp>
+#endif
 using namespace keycore;
 extern "C" uint8_t ITF_HID_KB;
 extern "C" bool is_busy(void);
@@ -43,6 +47,15 @@ void syncUsbSession(){ const auto current=keycore_usb_generation(); if(current!=
 // タスクとHIDコールバックで同じ物理許可を検査する。
 bool allowed(std::uint32_t now){ const bool pressed=!gpio_get(configPin); gate.sample(pressed,now); return gate.allowed(pressed); }
 }
+#ifdef KEYCORE_RESERVED_FLASH_PORT
+// 上流mainの読取り専用区間からだけ呼ぶ。
+extern "C" bool keycore_restore_at_boot(void){
+	if(initialized || get_core_num()!=0){ return false; }
+	static StartupRestore<count*2> restore;
+	Rp2040FlashPort port;
+	return restore.restore(dynamic,boardId,port);
+}
+#endif
 extern "C" void keycore_keyboard_task(void){
 	syncUsbSession();
 	if(!initialized){ for(auto pin:pins){ gpio_init(pin); gpio_set_dir(pin,GPIO_IN); gpio_pull_up(pin); } gpio_init(configPin); gpio_set_dir(configPin,GPIO_IN); gpio_pull_up(configPin); initialized=true; }

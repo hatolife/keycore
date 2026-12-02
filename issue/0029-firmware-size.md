@@ -2,7 +2,7 @@
 
 親: [0022 実機前の回帰・評価](0022-pre-hardware-validation.md)
 状態: 作業中
-進捗: Pico 5構成実測済み、SS44実測・前回比較残り
+進捗: Pico/SS44全8構成実測・前回比較済み、動的RAM評価残り
 
 ## 目的
 
@@ -50,3 +50,22 @@ scripts/elf-size.py を追加しRP2040用ELF32のセクションVMAを集計。R
 | pico-split-slave | 28160 | 14080 | 2097152 | 0.671% | 2480 |
 
 RAM全264KiBに対するセクション割当であり実行時最大使用量ではない。統合版と認証専用版のFlash差分は7680 B。異構成間の比較であり同一構成の経時変化ではない。SS44の初回実測、同一条件での前回比較、動的RAM評価は次回以降。後続のUSB世代管理コードはこの生成版に含まれない。
+
+生成要求: artifact-build `7b65ed88113e8d610c238593ce9dee6b50350f12`（KeyCore `fbc19a4367f0ccc152f53c93a6c63237cdfcfea7`）。Pico 5構成とSS44 3構成のUF2/ELFサイズ出力を要求。Actionsは生成専用。要求push時点の生成結果は未確認。物理Flash保存は未接続のまま。
+
+## 2026-12-03 再生成実測
+
+KeyCore fbc19a4367f0ccc152f53c93a6c63237cdfcfea7、artifact-build 7b65ed88113e8d610c238593ce9dee6b50350f12。Pico [46974551204](https://github.com/hatolife/keycore/actions/runs/46974551204)、SS44 [46974551169](https://github.com/hatolife/keycore/actions/runs/46974551169) はともに成功。予約版は1854 UF2ブロックを検査済み。Actionsは生成のみ。
+
+| 構成 | UF2 B | Flash占有 B | 静的RAM B | Flash使用率 |
+|---|---:|---:|---:|---:|
+| Pico baseline | 970240 | 485120 | 94444 | 46.265% |
+| Pico minimal | 893952 | 446976 | 88832 | 42.627% |
+| Pico integrated | 910336 | 455168 | 90804 | 43.408% |
+| Pico split master | 31744 | 15872 | 2520 | 0.757% |
+| Pico split slave | 28160 | 14080 | 2480 | 0.671% |
+| SS44 master | 949248 | 474624 | 96856 | 45.264% |
+| SS44 master reserved | 949248 | 474624 | 96856 | 45.620% |
+| SS44 slave | 29696 | 14848 | 1908 | 0.708% |
+
+Pico integrated前回比 Flash +512B、UF2 +1024B、静的RAM +8B。他のPico構成は変化なし。SS44予約版は旧1853ブロックから+1ブロック（256B）。静的RAMは実行時最大使用量ではない。サイズ警告閾値未満。物理Flash保存は未接続、バイナリ保存なし。
