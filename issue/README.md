@@ -49,4 +49,4 @@
 | [0043](0043-reserved-port-build-fix.md) | 予約版PicoのCプロトタイプ警告修正 (D) | 完了 | 共有ヘッダー修正・ローカル試験・ARM再生成完了 | [0042](0042-startup-restore.md) |
 | [0044](0044-reserved-store.md) | 予約Flashと設定保存ストアの接続 (D) | 完了 | 保存ストア接続・DeferredSave統合・ローカル模擬Flash試験完了 | [0015](0015-keymap-journal.md) |
 | [0045](0045-usb-control-completion.md) | 設定HIDのUSB制御転送完了の検出 (D) | 作業中 | 明示的な予約版ARM生成構成を追加、ARM生成・実HID応答接続残り | [0015](0015-keymap-journal.md) |
-| [0046](0046-save-task-integration.md) | 予約版Picoの保存HIDと外側タスクの接続 (D) | 作業中 | 実USB接続の前に外側タスクと保存要求の連携・模擬ストア試験を実装予定 | [0015](0015-keymap-journal.md) |
+| [0046](0046-save-task-integration.md) | 予約版Picoの保存HIDと外側タスクの接続 (D) | 作業中 | 保存HIDとUSB完了証拠の連携・模擬ストア試験完了、Pico外側タスク接続残り | [0015](0015-keymap-journal.md) |
