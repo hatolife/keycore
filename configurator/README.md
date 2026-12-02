@@ -5,3 +5,7 @@ index.html をローカルのブラウザで開き、KCKM v1 ファイルを選�
 キーはボードのキーID順で表示する。物理形状、キー名辞書、オンライン設定は今後対応する。既存Vial設定は tools/import_vial.py で変換する。
 
 ローカルUI試験: Python Playwright、/usr/bin/chromium がある環境で python3 tests/test_configurator.py。製品の実行には不要。
+
+## オンライン試作
+
+`online.html` は設定専用WebHIDを直接利用する。Chromium系ブラウザの安全なコンテキスト（例: `python3 -m http.server 8000 --bind 127.0.0.1 --directory configurator` で http://127.0.0.1:8000/online.html）で開く。外部サービスは不要。ユーザーが明示選択した1台のみ接続し、1キーずつRAMを編集する。認証HIDには接続しない。現行のSS44では読取のみ。Board IDは手動指定し、保存したKCKMはオフライン版で開ける。同時に複数の設定ツールを使用しない。実USBは未試験。
