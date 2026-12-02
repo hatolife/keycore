@@ -17,6 +17,16 @@
 #include <save_hid_completion.hpp>
 extern "C" uint8_t ITF_CONFIG;
 #endif
+#ifdef KEYCORE_USB_SAVE_WRITE
+#ifndef KEYCORE_USB_SAVE_PREVIEW
+#error KEYCORE_USB_SAVE_WRITE requires KEYCORE_USB_SAVE_PREVIEW
+#endif
+#include "flash/reserved_port.hpp"
+#include <reserved_keymap_store.hpp>
+#include <hardware/sync.h>
+#include <hardware/structs/usb.h>
+#include <hardware/regs/usb.h>
+#endif
 using namespace keycore;
 extern "C" uint8_t ITF_HID_KB;
 extern "C" bool is_busy(void);
@@ -37,18 +47,36 @@ constexpr std::uint32_t boardId=0x5049434fu;
 Configuration config(dynamic,boardId);
 KeymapTransaction<count*2> transaction(dynamic,boardId,30000);
 #ifdef KEYCORE_USB_SAVE_PREVIEW
+#ifdef KEYCORE_USB_SAVE_WRITE
+std::uint32_t writeToken=0;
+bool writeCheck();
+// 書込みは明示実験構成だけで有効にし、共有排他取得後と各物理操作直前に検査する。
+struct SaveStore {
+	Rp2040FlashPort port;
+	ReservedKeymapStore<count*2,Rp2040FlashPort> store{port,boardId};
+	StoreResult save(const DynamicKeymap& map,bool allowed,bool idle){
+		return store.saveChecked(map,allowed,idle,[]{
+			const auto irq=save_and_disable_interrupts(); const bool ok=writeCheck(); restore_interrupts(irq);
+			if(!ok){ return StoreResult::Denied; }
+			if(!keycore_flash_arm_write(writeCheck)){ return StoreResult::StorageError; }
+			return StoreResult::Ok;
+		});
+	}
+};
+#else
 // 実機Flashを変更しない接続試作。保存成功を返さない。
-struct PreviewStore {
+struct SaveStore {
 	StoreResult save(const DynamicKeymap&,bool,bool){ return StoreResult::StorageError; }
 };
+#endif
 struct UsbCompletion {
 	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
 	bool consume(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_consume(board,token); }
 };
-PreviewStore store;
+SaveStore store;
 UsbCompletion completion;
-DeferredSave<count*2,PreviewStore> save(dynamic,store,boardId,30000);
-SaveFeature<count*2,PreviewStore> saveFeature(config,transaction,save,boardId);
+DeferredSave<count*2,SaveStore> save(dynamic,store,boardId,30000);
+SaveFeature<count*2,SaveStore> saveFeature(config,transaction,save,boardId);
 SaveHidCompletion<decltype(saveFeature),UsbCompletion> feature(saveFeature,completion,boardId);
 #else
 TransactionFeature<count*2> feature(config,transaction);
@@ -69,6 +97,17 @@ void disconnect(){ connected=false; gate.reset(); feature.reset(); }
 void syncUsbSession(){ const auto current=keycore_usb_generation(); if(current!=observedGeneration){ observedGeneration=current; disconnect(); } }
 // タスクとHIDコールバックで同じ物理許可を検査する。
 bool allowed(std::uint32_t now){ const bool pressed=!gpio_get(configPin); gate.sample(pressed,now); return gate.allowed(pressed); }
+#ifdef KEYCORE_USB_SAVE_WRITE
+// IRQ停止中の短い検査。USBタスク・共有キューのロック・Flash操作を呼ばない。
+bool writeCheck(){
+	if(!writeToken || !online() || keycore_usb_generation()!=observedGeneration || saveFeature.pendingReceipt(session)!=writeToken){ return false; }
+	if(!keycore_usb_save_permitted(boardId,writeToken) || tud_task_event_ready() || !tud_hid_n_ready(ITF_HID_KB)){ return false; }
+	const auto now=to_ms_since_boot(get_absolute_time());
+	if(save.validate(session,now,gate.allowed(!gpio_get(configPin)),idle(),transaction.active())!=SaveState::Pending){ return false; }
+	// CPU側のIRQが停止していてもUSBコントローラに到着済みのイベントを拒否する。SOFは除く。
+	return !(usb_hw->ints & ~USB_INTS_DEV_SOF_BITS) && !(usb_hw->sie_status & (USB_SIE_STATUS_SETUP_REC_BITS | USB_SIE_STATUS_BUS_RESET_BITS | USB_SIE_STATUS_SUSPENDED_BITS)) && !usb_hw->buf_status;
+}
+#endif
 void pollFeature(std::uint32_t now){
 #ifdef KEYCORE_USB_SAVE_PREVIEW
 	feature.poll(session,now,allowed(now),idle());
@@ -127,10 +166,18 @@ extern "C" void keycore_save_outer_task(void){
 	syncUsbSession();
 	if(!online()){ disconnect(); return; }
 	const auto now=to_ms_since_boot(get_absolute_time());
-	const bool transportIdle=tud_hid_n_ready(ITF_HID_KB) && keycore_flash_peer_available();
+	const bool transportIdle=!tud_task_event_ready() && tud_hid_n_ready(ITF_HID_KB) && keycore_flash_peer_available();
+	const auto token=saveFeature.pendingReceipt(session);
 	if(!feature.take(session,now,allowed(now),idle(),transportIdle)){ return; }
+	struct Revoke { ~Revoke(){ keycore_usb_save_revoke(); } } revoke;
 	syncUsbSession();
 	if(!online()){ disconnect(); return; }
-	saveFeature.tick(session,to_ms_since_boot(get_absolute_time()),allowed(to_ms_since_boot(get_absolute_time())),idle(),true);
+	if(!keycore_usb_save_permitted(boardId,token) || tud_task_event_ready()){ return; }
+#ifdef KEYCORE_USB_SAVE_WRITE
+	writeToken=token;
+	struct ClearToken { ~ClearToken(){ writeToken=0; } } clearToken;
+#endif
+	const auto current=to_ms_since_boot(get_absolute_time());
+	saveFeature.tick(session,current,allowed(current),idle(),true);
 }
 #endif

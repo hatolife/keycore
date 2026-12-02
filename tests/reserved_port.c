@@ -30,12 +30,16 @@ static void restore_interrupts(uint32_t value){ CHECK(value==42 && irq); irq=fal
 static void flash_range_erase(size_t off,size_t size){ CHECK(mtx_flash && parked && irq && size==4096 && off>=0xfe000 && off+size<=0x100000); ++erases; memset((void*)(XIP_BASE+off),0xff,size); }
 static void flash_range_program(size_t off,const uint8_t* in,size_t size){ CHECK(mtx_flash && parked && irq && size==256 && off>=0xfe000 && off+size<=0x100000 && (uintptr_t)in%4==0); ++programs; memcpy((void*)(XIP_BASE+off),in,size); }
 #include "reserved_port.inc"
+static bool permission=true;
+static unsigned checks=0;
+static bool write_check(void){ CHECK(mtx_flash && parked && irq); ++checks; return permission; }
 static bool restore_boot(void){
 	uint8_t* ram=(uint8_t*)0x20000000u;
 	CHECK(mtx_flash && !parked && !irq);
 	CHECK(keycore_flash_read(0xfe000,ram,256));
 	CHECK(!keycore_flash_erase(0xfe000,4096) && !keycore_flash_program(0xfe000,ram,256));
 	CHECK(!keycore_flash_leave() && keycore_flash_enter()==KC_FLASH_BUSY);
+	CHECK(!keycore_flash_arm_write(write_check));
 	return true;
 }
 int main(int argc,char** argv){
@@ -48,6 +52,7 @@ int main(int argc,char** argv){
 		return 1;
 	}
 	CHECK(!keycore_flash_erase(0xfe000,4096) && !keycore_flash_leave());
+	CHECK(!keycore_flash_arm_write(write_check));
 	victim=false; peer=false; CHECK(keycore_flash_boot_restore(restore_boot)); CHECK(!keycore_flash_boot_restore(restore_boot) && !mtx_flash && !parked && !starts && !erases && !programs); victim=true; peer=true;
 	core=1; CHECK(keycore_flash_enter()==KC_FLASH_BUSY); core=0;
 	init=false; CHECK(keycore_flash_enter()==KC_FLASH_BUSY); init=true;
@@ -65,9 +70,23 @@ int main(int argc,char** argv){
 	CHECK(!keycore_flash_program(0xfe000,flash,256) && !keycore_flash_program(0xfe001,ram,256) && !keycore_flash_program(0xfe000,ram,255));
 	CHECK(!keycore_flash_read(0xfefff,ram,2) && !keycore_flash_read(0xfe000,flash,256));
 	CHECK(!erases && !programs);
+	CHECK(keycore_flash_arm_write(write_check) && !keycore_flash_arm_write(write_check));
 	memset(ram,0x5a,256); CHECK(keycore_flash_erase(0xfe000,4096)); CHECK(keycore_flash_program(0xfe000,ram,256)); memset(ram,0,256); CHECK(keycore_flash_read(0xfe000,ram,256)); CHECK(!keycore_flash_program(0xfe000,ram,256)); CHECK(ram[0]==0x5a && ram[255]==0x5a && flash[256]==0xff);
 	CHECK(keycore_flash_leave() && !mtx_flash && !parked && !irq && erases==1 && programs==1 && starts==2 && ends==2);
 	CHECK(!keycore_flash_program(0xfe000,ram,256));
+	CHECK(checks==2);
+	CHECK(keycore_flash_enter()==KC_FLASH_ACQUIRED);
+	CHECK(!keycore_flash_erase(0xff000,4096) && !keycore_flash_arm_write(write_check) && !irq && checks==2);
+	CHECK(keycore_flash_leave());
+	CHECK(keycore_flash_enter()==KC_FLASH_ACQUIRED && keycore_flash_arm_write(write_check));
+	permission=false; CHECK(!keycore_flash_erase(0xff000,4096) && !irq && checks==3 && erases==1);
+	permission=true; CHECK(!keycore_flash_erase(0xff000,4096) && checks==3 && !keycore_flash_arm_write(write_check));
+	CHECK(keycore_flash_leave());
+	CHECK(keycore_flash_enter()==KC_FLASH_ACQUIRED && keycore_flash_arm_write(write_check));
+	CHECK(keycore_flash_erase(0xff000,4096) && checks==4 && erases==2);
+	permission=false; CHECK(!keycore_flash_program(0xff000,ram,256) && checks==5 && programs==1 && !irq);
+	permission=true; CHECK(!keycore_flash_program(0xff000,ram,256) && checks==5 && programs==1);
+	CHECK(keycore_flash_leave() && flash[0]==0x5a && flash[4096]==0xff);
 	CHECK(munmap(flash,8192)==0 && munmap(ram,4096)==0);
 	puts("reserved port tests PASS"); return 0;
 }

@@ -2,11 +2,11 @@
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
 状態: 作業中
-進捗: Pico外側タスク・HIDの書込みなし試作とホスト試験完了、ARM生成・実Flash境界残り
+進捗: 実書込み専用ビルド指定・ホスト統合試験完了、実ARM生成結果待ち
 
 - [x] SaveFeatureのPending要求番号を信頼できるボード側へ通知し、応答の実転送完了と対応付ける。
 - [x] 認証の物理承認待ち等からも再入するexecute_tasksではなく、core0_loopの外側に保存実行場所を分離する。
-- [ ] 保存実行前にUSB世代・設定許可・キーマップ変更・トランザクション・キー状態・USB IN転送・認証の状態を再確認する。
+- [x] 保存実行前にUSB世代・設定許可・キーマップ変更・トランザクション・キー状態・USB IN転送・認証の状態を再確認する。
 - [x] 模擬ストアでUSB完了前・切断・許可取消・認証競合・再入時に実行されないことを確認する。
 - [ ] 実Flash接続時のTOCTOUと共有排他・IRQの境界を別途検証する。物理書込みは未有効化。
 
@@ -25,3 +25,23 @@ ReservedKeymapStore::saveCheckedを追加。従来saveのAPIと動作は維持�
 ## Pico外側タスクの書込みなし試作
 
 KEYCORE_EXPERIMENTAL_USB_COMPLETIONの実験構成だけでKEYCORE_USB_SAVE_PREVIEWを定義し、実HIDコールバックとSaveHidCompletionを接続。上流core0_loopのbutton_task直後から外側タスクを呼ぶ。再入拒否、USB IN完了待ち、認証peer状態、許可・入力・世代の再確認を追加。PreviewStoreは必ずStorageErrorを返し、Flashにはアクセスせず保存成功を報告しない。実ボードコードと模擬GPIO/USB/CフックのGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan試験各PASS。転送前・通常タスクのみ・peer競合・IN未完了・再入・許可取消・認証busy・新SETUP・バスリセットを確認。上流ステージングの実ARM生成・物理書込みの原子的判定は未実施。
+
+## 物理操作直前のガード
+
+Cポートにkeycore_flash_arm_writeを追加。共有排他取得中に一度だけ判定関数を登録し、erase/programのIRQ停止直後・SDK呼出し直前に確認する。未登録・拒否は書込み不可、同じ排他区間内の再許可も禁止。leaveで登録破棄。起動復元には登録不可。GCC/Clang C11 -O2 -Wall -Wextra -Werror ASan/UBSanの固定アドレス模擬試験各3実行PASS（通常・START/ENDタイムアウト）。旧領域保持、消去後の失効、再許可拒否、IRQ復帰を確認。実ポートのガードにはまだボード側USB/GPIO/期限の判定を登録していないため、物理保存は有効化していない。IRQ停止中の未処理ハードウェアイベントの確認は残る。
+
+外側タスク書込みなし試作版ARM生成要求: [run 46995184709](https://github.com/hatolife/keycore/actions/runs/46995184709)、artifact-build `fcc86c70a03c6925626f739691c4f6867f04a597`、KeyCore `4b6396bb0aae22632d165a9938bac584b1120e96`。本ガード追加前のソースで生成中を確認。
+
+## 完了証拠の消費後の失効
+
+UsbSaveEventsにboard/tokenで照合する短命な許可を追加。SETUP・接続世代変更・EP0転送・別エンドポイントの通信で失効し、外側タスク終了時に明示破棄する。別エンドポイントの転送完了はキュー投入時に未消費の証拠も破棄する。SOFのみでは失効させない。外側タスクは固定TinyUSBのtud_task_event_readyで未処理イベントを拒否する。GCC/Clang C++14 ASan/UBSanでUsbSaveEvents、C ABI、Pico試作の各3/3実行PASS、Pythonステージング模擬試験4/4 PASS。固定版TinyUSB osal_pico.hのosal_queue_emptyがロックを取得しないことを確認。IRQ停止中にハードウェアへ新しいイベントが到着する場合のrawレジスタ確認と、実ストアのガード登録は残る。
+
+書込みなし試作ARM生成run 46995184709は成功（消費後失効・物理操作ガード追加前）。後続変更のARM生成は別途必要。
+
+## 実書込み経路の実験構成
+
+KEYCORE_USB_SAVE_WRITEを明示定義した場合だけ実ReservedKeymapStore/Rp2040FlashPortに接続する（現時点ではファームウェアの生成指定は未追加）。DeferredSave::validateで期限・予約時設定・接続・物理許可を副作用なく再検査。共有排他取得後にガードを登録し、各物理操作前に同じboard/token、接続世代、設定許可、rawキー、認証busy、HID IN状態、未処理USBキュー、期限、USBコントローラのINTS/SIE_STATUS/BUFF_STATUSを検査。SOF単独は許容。処理開始後の物理消去・programは途中で中止できず、次の操作前の判定で停止する。中途失敗はStorageErrorで報告し、旧世代を消去しない。GCC/Clang C++14 ASan/UBSan実ボードコード＋模擬ポート統合各PASS。初回保存、無変更、排他取得中の新SETUP・期限切れ、消去後のUSB割込み保留と旧設定の復元、再保存成功を確認。書込みなし構成の再試験と通常版構文検査も各PASS。実機・電源断・実USB・認証データ保持は未確認。実験生成の指定とARM検証は残る。
+
+## 実験書込み版のビルド指定
+
+KEYCORE_EXPERIMENTAL_SAVE_WRITE=1を独立指定した場合のみ書込みを有効にする。予約領域、予約ポート、USB完了検出の明示指定がすべて必要。出力先はpico-integrated-reserved-port-usb-write。通常版と書込みなし試作版は従来動作を維持する。sh構文検査と不正オプション拒否4/4 PASS。生成専用workflowを追加し、実機への書込み・artifact配布は行わない。

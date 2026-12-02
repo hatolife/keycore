@@ -13,6 +13,9 @@ void keycore_usb_transfer_event(uint32_t generation,uint32_t sequence,uint8_t en
 bool keycore_usb_save_response(uint8_t interface_number,const uint8_t* data,size_t size,uint32_t board,uint32_t token);
 bool keycore_usb_save_consume(uint32_t board,uint32_t token);
 void keycore_usb_save_invalidate(void);
+void keycore_usb_save_traffic(bool control);
+bool keycore_usb_save_permitted(uint32_t board,uint32_t token);
+void keycore_usb_save_revoke(void);
 #ifdef __cplusplus
 }
 #endif

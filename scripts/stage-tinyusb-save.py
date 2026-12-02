@@ -38,6 +38,9 @@ def stage(source, destination):
 	dcd = replace_once(files['src/device/dcd.h'], '  uint8_t event_id;\n', '  uint8_t event_id;\n  uint32_t keycore_generation, keycore_setup;\n')
 	usbd = replace_once(files['src/device/usbd.c'], '#include "device/dcd.h"\n', '#include "device/dcd.h"\n#include "usb_save_hooks.h"\n')
 	usbd = replace_once(usbd, '  TU_ASSERT(osal_queue_send(_usbd_q, event, in_isr));', '''  dcd_event_t stamped = *event;
+  if (event->event_id == DCD_EVENT_XFER_COMPLETE) {
+    keycore_usb_save_traffic(event->xfer_complete.ep_addr == 0 || event->xfer_complete.ep_addr == 0x80);
+  }
   keycore_usb_stamp_event(event->event_id == DCD_EVENT_SETUP_RECEIVED,
     event->event_id == DCD_EVENT_BUS_RESET || event->event_id == DCD_EVENT_UNPLUGGED ||
     event->event_id == DCD_EVENT_SUSPEND || event->event_id == DCD_EVENT_RESUME,

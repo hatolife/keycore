@@ -8,7 +8,7 @@ using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 extern "C" { uint8_t ITF_HID_KB=1, ITF_CONFIG=3; void keycore_keyboard_task(void); void keycore_save_outer_task(void); void keycore_config_set(const uint8_t*,uint16_t); uint16_t keycore_config_get(uint8_t*,uint16_t); }
 static std::uint32_t now=0;
-static bool raw[6]={true,true,true,true,true,true}, mounted=true, ready=true, busy=false, peer=true, reenter=false;
+static bool raw[6]={true,true,true,true,true,true}, mounted=true, ready=true, busy=false, peer=true, reenter=false, queued=false;
 void gpio_init(unsigned){}
 void gpio_set_dir(unsigned,bool){}
 void gpio_pull_up(unsigned){}
@@ -16,6 +16,7 @@ bool gpio_get(unsigned p){ return raw[p]; }
 std::uint32_t get_absolute_time(){ return now; }
 bool tud_mounted(){ return mounted; }
 bool tud_suspended(){ return false; }
+bool tud_task_event_ready(){ return queued; }
 bool tud_hid_n_ready(uint8_t i){ CHECK(i==1); return ready; }
 bool tud_hid_n_keyboard_report(uint8_t,uint8_t,uint8_t,const uint8_t*){ return true; }
 extern "C" bool is_busy(void){ return busy; }
@@ -32,6 +33,7 @@ void testPreview(){
 	set(9,1); CHECK(get()==1); keycore_save_outer_task(); CHECK(query(1)==1); finish(); keycore_keyboard_task(); CHECK(query(1)==1); finish();
 	peer=false; keycore_save_outer_task(); CHECK(query(1)==1); finish(); peer=true;
 	ready=false; keycore_save_outer_task(); CHECK(query(1)==1); finish(); ready=true;
+	queued=true; keycore_save_outer_task(); CHECK(query(1)==1); finish(); queued=false;
 	reenter=true; keycore_save_outer_task(); CHECK(!reenter && query(1)==9); finish();
 	set(9,2); CHECK(get()==1); finish(); raw[5]=true; keycore_save_outer_task(); CHECK(query(2)==4); finish();
 	tick(42); tick(62); raw[5]=false; tick(63); tick(83);

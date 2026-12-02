@@ -37,6 +37,7 @@ class StageTest(unittest.TestCase):
 		dcd = (self.destination/'src/device/dcd.h').read_text()
 		usbd = (self.destination/'src/device/usbd.c').read_text()
 		self.assertIn('uint32_t keycore_generation, keycore_setup;',dcd)
+		self.assertLess(usbd.index('keycore_usb_save_traffic('),usbd.index('keycore_usb_stamp_event('))
 		self.assertLess(usbd.index('keycore_usb_stamp_event('),usbd.index('osal_queue_send(_usbd_q, &stamped'))
 		self.assertIn('keycore_usb_setup_event(event.keycore_generation, event.keycore_setup,',usbd)
 		self.assertLess(usbd.index('keycore_usb_transfer_event('),usbd.index('usbd_control_xfer_cb('))
