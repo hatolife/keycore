@@ -5,9 +5,11 @@ from pathlib import Path
 import re
 import sys
 
+STATES = ('未着手', '作業中', '完了')
+
 
 def render(directory):
-	# チケットの先頭にあるタイトル・状態・親を読み取る。
+	# チケットの先頭にあるタイトル・状態・進捗・親を読み取る。
 	rows = {}
 	for path in sorted(directory.glob('[0-9][0-9][0-9][0-9]-*.md')):
 		issue_id = path.name[:4]
@@ -21,8 +23,9 @@ def render(directory):
 				break
 			metadata.append(line)
 		states = [line[3:].strip() for line in metadata if line.startswith('状態:')]
+		progress = [line[3:].strip() for line in metadata if line.startswith('進捗:')]
 		parents = [line for line in metadata if line.startswith('親:')]
-		if not title or len(states) != 1 or not states[0] or len(parents) > 1 or issue_id in rows:
+		if not title or len(states) != 1 or states[0] not in STATES or len(progress) != 1 or not progress[0] or len(parents) > 1 or issue_id in rows:
 			raise ValueError(f'{path.name}: invalid or duplicate metadata')
 		parent = None
 		if parents:
@@ -30,26 +33,26 @@ def render(directory):
 			if not match or match[1] != match[2][:4]:
 				raise ValueError(f'{path.name}: invalid parent')
 			parent = (match[1], match[2])
-		rows[issue_id] = (path.name, title, states[0], parent)
+		rows[issue_id] = (path.name, title, states[0], progress[0], parent)
 	if not rows:
 		raise ValueError('no tickets found')
-	for issue_id, (_, _, _, parent) in rows.items():
+	for issue_id, (_, _, _, _, parent) in rows.items():
 		seen = {issue_id}
 		while parent:
 			pid, filename = parent
 			if pid in seen or pid not in rows or rows[pid][0] != filename:
 				raise ValueError(f'{issue_id}: invalid or cyclic parent')
 			seen.add(pid)
-			parent = rows[pid][3]
+			parent = rows[pid][4]
 	# Markdownの表を毎回同じ順序・書式で出力する。
-	output = ['# 作業チケット一覧', '', 'チケットのタイトル・状態・親子関係の一覧。各チケットの完了条件と残作業はリンク先を参照する。ホスト試験完了と実機試験完了は区別する。', '', '| ID | タイトル | 状態 | 親 |', '|---|---|---|---|']
-	for issue_id, (filename, title, state, parent) in sorted(rows.items()):
+	output = ['# 作業チケット一覧', '', '状態は未着手・作業中・完了の3種類。進捗・残作業は別列に記載する。ホスト試験完了と実機試験完了は区別する。詳細は各チケットを参照。', '', '| ID | タイトル | 状態 | 進捗・残作業 | 親 |', '|---|---|---|---|---|']
+	for issue_id, (filename, title, state, progress, parent) in sorted(rows.items()):
 		title = title.replace('|', r'\|')
-		state = state.replace('|', r'\|')
+		progress = progress.replace('|', r'\|')
 		parent_link = '—'
 		if parent:
 			parent_link = f'[{parent[0]}]({parent[1]})'
-		output.append(f'| [{issue_id}]({filename}) | {title} | {state} | {parent_link} |')
+		output.append(f'| [{issue_id}]({filename}) | {title} | {state} | {progress} | {parent_link} |')
 	return '\n'.join(output) + '\n'
 
 

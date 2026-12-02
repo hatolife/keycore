@@ -1,7 +1,8 @@
 # 0022 実機前の回帰・評価 (F)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: 第1回回帰完了、継続
+状態: 作業中
+進捗: 部分回帰試験済み、全体回帰・実機前評価を継続
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -38,3 +39,32 @@
 ## ファームウェアサイズの継続監視
 
 - [ ] [0029 UF2サイズ・Flash/RAM使用量の監視と削減](0029-firmware-size.md)。以降の生成・機能追加に合わせて構成別サイズと領域余裕を確認し、肥大化・領域超過を早期に発見する。
+
+## 2026-12-03 ローカル部分回帰
+
+- C++: journal/keymap_store/deferred_save/keymap_transaction/transaction_feature/board_id/dance_pipeline/composite をGCC/Clang C++14 ASan/UBSanで各8/8、計16実行PASS。
+- Python: firmware_size 3/3、elf_size 3/3、flash_reservation 2/2、board_id_client 2/2、bulk_client 3/3。
+- Chromium online GUI: 6/6 PASS。
+- 固定版Mbed TLSによるtiming_entropy GCC/Clang各1/1 PASS。
+
+計37実行成功（同一試験の異なる検査構成を含む）。現在のローカル作業コピーに揃っていた範囲を直接コンパイル・実行し、試験ソースのblob SHAをGitHub側と照合した。完全なCMake/CTest全体、上流CTAP再試験、最新USB世代管理のARM生成、実機は未実施。Pico一括設定を含む前段階の5構成UF2生成成功（run 46963893106）。Actionsは生成のみ。
+
+## Manager履歴・秘密バッファの追加試験
+
+0034: Python履歴5/5、RAM試験適用/取消5/5 PASS。既存config_clientの固定版validate_actionを同内容で使用し、HIDは模擬Client。0033/0030: 固定版Mbed TLSの実ソースを使ったGCC/ClangのASan/UBSan各2/2、-O2各1/1 PASS、objdumpで消去呼出しを確認。全体CMake回帰・ARM生成・実機は未実施。
+
+0021: 固定版Mbed TLSのHOTP/TOTP計算RFCベクトル28件と追加8検査をGCC/Clang C++14 ASan/UBSanで各1実行PASS。製品の有効化なし。新規試験の合計18実行（履歴/試験適用10、消去/乱数6、OATH2）。全体回帰ではない。
+
+## 台帳・部分バックアップ・暗号化試作
+
+0032台帳5/5、0035部分バックアップ5/5、0031 OpenPGP 4/4のローカルPython試験成功。GnuPG 2.4.7の一時鍵リングのみ利用。新規計14件。全体回帰・Windows・実機・ARM生成は未実施。
+
+追加: 暗号化ファイルと独立復旧鍵の試験を追加しOpenPGP 6/6 PASS。ローカル作業コピーのPython全26件（履歴5、試験適用5、台帳5、部分バックアップ5、OpenPGP6）を一括再実行して成功。リポジトリ全体の回帰ではない。config_clientのアクション検証は同内容の関数を利用。実機未試験。
+
+- [x] [0037 作業チケット一覧の状態・進捗分離](0037-issue-status.md)。
+
+0038: 保存HIDと既存保存/一括設定の関連C++試験5件をGCC/Clang ASan/UBSanで各5/5実行成功。実Flash・全体CMakeは未試験。
+
+0038: PC側SaveClient Python 5/5・既存bulk 3/3・board ID 2/2 PASS。模擬通信のみ。実機未試験。
+
+0039: ホストGNU ldを含む予約/UF2検査3/3、GCC/ClangのRP2040予約配置検査各1/1 PASS。合計5実行。実ARM/Flash未試験。

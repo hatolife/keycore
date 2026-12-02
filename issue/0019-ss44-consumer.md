@@ -1,7 +1,8 @@
 # 0019 SS44外部プロジェクト導入 (E)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: 左右UF2生成・GPIOホスト試験成功
+状態: 作業中
+進捗: 左右UF2生成・GPIOホスト試験成功、設定許可・永続化残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。

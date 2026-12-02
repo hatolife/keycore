@@ -1,6 +1,7 @@
 # 0003 認証単体 UF2 の生成
 
-状態: 生成確認完了
+状態: 完了
+進捗: 生成確認完了
 対象: A03/A04
 
 ## 完了条件
@@ -50,3 +51,5 @@ edeaf91d2e994e41e4c4e8b22aaad6e8afc0ce0e35a7372800e290cd572022a1  keycore-pico-b
 2回目の生成確認 [46597534416](https://github.com/hatolife/keycore/actions/runs/46597534416): baseline/minimal/integrated 全成功。設定HID追加版の統合SHA256は0010に記録。バイナリ保存なし。
 
 [run 46707665830](https://github.com/hatolife/keycore/actions/runs/46707665830): baseline/minimal/integrated、および独立Pico split master/slaveの全5UF2生成成功。バイナリ公開保存なし。試験は実行しない。
+
+[run 46963893106](https://github.com/hatolife/keycore/actions/runs/46963893106) Pico 5種成功。一括設定を含む統合版とUF2/ELFサイズ初回実測。詳細は0029。後続のUSB世代管理は未含有。

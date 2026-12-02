@@ -2,6 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 未着手
+進捗: パスキー一覧・削除等の実装待ち
 
 - [ ] 接続中のKeyCoreに保存されたdiscoverable credentialの一覧を取得し、サービス/RP ID、アカウント名・表示名、件数・空き容量を表示する。検索・サービス別絞り込みにも対応する。
 - [ ] 個別削除は対象を明示して確認し、所有者確認と必要な物理操作を要求する。削除は復元できないこと、登録先サービス側の登録情報までは削除されないことを表示し、成功後に再取得する。初期版では一括削除を設けない。
@@ -14,3 +15,5 @@
 
 参考: https://fidoalliance.org/specs/fido-v2.1-ps-20210615/fido-client-to-authenticator-protocol-v2.1-ps-20210615.html
 参考: https://developer.chrome.com/docs/capabilities/hid
+
+取得した登録先・アカウント・認証方式等は [0032 認証情報台帳](0032-credential-inventory.md) と連携して暗号化バックアップに含める。非discoverable/U2Fの列挙制約を維持し、手動補足・再登録チェックリストで対応する。秘密鍵は対象外。

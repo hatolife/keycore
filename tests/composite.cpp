@@ -6,7 +6,8 @@
 #include "../auth/presence.h"
 #include <keymap_image.hpp>
 #include <algorithm>
-extern "C" { uint8_t ITF_HID_KB=1; void keycore_keyboard_task(void); void keycore_config_set(const uint8_t*,uint16_t); uint16_t keycore_config_get(uint8_t*,uint16_t); }
+#include <device/dcd.h>
+extern "C" { std::uint32_t keycore_usb_generation(void); uint8_t ITF_HID_KB=1; void keycore_keyboard_task(void); void keycore_config_set(const uint8_t*,uint16_t); uint16_t keycore_config_get(uint8_t*,uint16_t); }
 static std::uint32_t now=0;
 static bool raw[6]={true,true,true,true,true,false}, mounted=true, ready=true, busy=false;
 static std::vector<std::array<uint8_t,2>> reports;
@@ -37,6 +38,17 @@ void testBulk(){
 	req[4]=2; CHECK(send(2)==0 && res[8]==10);
 	raw[4]=false; tick(289); tick(294); CHECK(reports.back()[1]==10); raw[4]=true; tick(295); tick(300);
 }
+void testUsbGeneration(){
+	using namespace keycore;
+	ConfigPacket req{},res{}; req[0]=1; req[1]=5; imageWrite32(req.data()+4,0x5049434fu); imageWrite32(req.data()+8,40);
+	auto begin=[&](){ keycore_config_set(req.data(),req.size()); CHECK(keycore_config_get(res.data(),res.size())==res.size()); return res[3]; };
+	CHECK(begin()==0); const auto before=keycore_usb_generation(); tud_event_hook_cb(0,DCD_EVENT_SOF,true); CHECK(keycore_usb_generation()==before);
+	// mountedがtrueのままでもIRQのリセット通知が権限と保留中の設定を失効させる。
+	tud_event_hook_cb(0,DCD_EVENT_BUS_RESET,true); CHECK(keycore_usb_generation()!=before); ConfigPacket commit{}; commit[0]=1; commit[1]=7; keycore_config_set(commit.data(),commit.size()); CHECK(keycore_config_get(res.data(),res.size())==0);
+	tick(301); CHECK(begin()==4); raw[5]=true; tick(302); tick(322); raw[5]=false; tick(323); tick(343); CHECK(begin()==0);
+	tud_mount_cb(); tick(344); CHECK(begin()==4); raw[5]=true; tick(345); tick(365); raw[5]=false; tick(366); tick(386); CHECK(begin()==0);
+	tud_event_hook_cb(0,DCD_EVENT_SUSPEND,true); tud_event_hook_cb(0,DCD_EVENT_RESUME,true); tick(387); CHECK(begin()==4);
+}
 int main(){
 	keycore_presence_t p{}; CHECK(!keycore_presence_step(&p,true,0)); CHECK(!keycore_presence_step(&p,true,100)); CHECK(!keycore_presence_step(&p,false,101)); CHECK(!keycore_presence_step(&p,false,121)); CHECK(!keycore_presence_step(&p,true,122)); CHECK(!keycore_presence_step(&p,true,142)); CHECK(!keycore_presence_step(&p,false,143)); CHECK(keycore_presence_step(&p,false,163));
 	tick(0); CHECK(reports.size()==1 && reports.back()[1]==0); ready=false;
@@ -53,5 +65,6 @@ int main(){
 	mounted=false; tick(114); mounted=true; tick(115); CHECK(request()==4);
 	raw[5]=true; tick(116); tick(136); raw[5]=false; tick(137); tick(157); CHECK(request()==0); raw[5]=true; CHECK(request()==4);
 	testBulk();
+	testUsbGeneration();
 	std::cout<<"composite tests PASS\n";
 }

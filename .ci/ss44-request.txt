@@ -1,2 +1,3 @@
-KeyCore 8f554a2af245e321443662c8be2967e8eaf83f90; SS44 b21af9a6e84fa575ce68bdad0063e8764c45c104
-Generate normal and reserved Flash layout master/slave UF2; no tests.
+KeyCore fbc19a4367f0ccc152f53c93a6c63237cdfcfea7
+Generate SS44 normal/reserved/slave UF2 with reserved layout assertions and size reports.
+Generation only; no tests.

@@ -1,7 +1,8 @@
 # 0029 UF2サイズ・Flash/RAM使用量の監視と削減 (F)
 
 親: [0022 実機前の回帰・評価](0022-pre-hardware-validation.md)
-状態: UF2/ELF計測実装済み、実生成・前回比較残り
+状態: 作業中
+進捗: Pico 5構成実測済み、SS44実測・前回比較残り
 
 ## 目的
 
@@ -35,3 +36,17 @@ scripts/firmware-size.py: auth 1MiB、reserved 1016KiB、split 2MiBのRP2040構�
 ## ELF静的配置レポート
 
 scripts/elf-size.py を追加しRP2040用ELF32のセクションVMAを集計。RAMは264KiBのアドレス範囲に属するSHF_ALLOCセクションの和集合と内訳を出力する。残りのアドレス量は動的な空きRAMを保証しない。スタック・ヒープ予約はELFで表現された分のみ計上し、実使用量は未計測。Flash側のロードイメージはUF2で評価する。既存生成工程とローカル生成スクリプトにJSON出力を追加。合成ELFを使うローカル単体試験3/3 PASS（重複範囲、NOBITS、未知領域、破損検出）。実ARM生成物との照合と前回比較は残る。
+
+## 初回実測: 2026-12-03 JST
+
+[run 46963893106](https://github.com/hatolife/keycore/actions/runs/46963893106)、ソース5192b4576f9c73963efd62d0c6ed67c958932ae0、artifact-build cb972a5f689decea517bad9609ae7c0516a9c143、Release、ARM GCC 13.2.1。固定上流版はscripts/upstream-lock.shを参照。Actionsでは生成のみ。全UF2 gap_bytes=0、警告なし。ELFの未知領域なし。バイナリ保存なし。
+
+| 構成 | UF2 B | Flash占有 B | Flash予算 B | Flash使用率 | 静的RAM割当 B |
+|---|---:|---:|---:|---:|---:|---:|
+| pico-baseline | 970240 | 485120 | 1048576 | 46.265% | 94444 |
+| pico-minimal | 893952 | 446976 | 1048576 | 42.627% | 88832 |
+| pico-integrated | 909312 | 454656 | 1048576 | 43.359% | 90796 |
+| pico-split-master | 31744 | 15872 | 2097152 | 0.757% | 2520 |
+| pico-split-slave | 28160 | 14080 | 2097152 | 0.671% | 2480 |
+
+RAM全264KiBに対するセクション割当であり実行時最大使用量ではない。統合版と認証専用版のFlash差分は7680 B。異構成間の比較であり同一構成の経時変化ではない。SS44の初回実測、同一条件での前回比較、動的RAM評価は次回以降。後続のUSB世代管理コードはこの生成版に含まれない。

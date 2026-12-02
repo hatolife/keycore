@@ -95,6 +95,7 @@ def prepare(source, stage, integrated):
         f.write('\n# KeyCore integration\n')
         f.write('target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/auth")\n')
         if integrated:
+            f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/usb_generation.cpp")\n')
             f.write('add_subdirectory("${KEYCORE_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/keycore")\n')
             f.write('if(KEYCORE_BOARD_DIR)\n')
             f.write('    include("${KEYCORE_BOARD_DIR}/keycore-board.cmake")\n')

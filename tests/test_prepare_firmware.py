@@ -51,6 +51,7 @@ int button_wait(void) {
                 self.assertEqual('keycore_keyboard_task();' in main, integrated)
                 cmake = (stage / 'CMakeLists.txt').read_text()
                 self.assertEqual('keycore::keyboard_hid' in cmake, integrated)
+                self.assertEqual('auth/usb_generation.cpp' in cmake, integrated)
                 self.assertEqual('ITF_HID_CONFIG' in usb, integrated)
                 hid = (stage / 'pico-keys-sdk/src/usb/hid/hid.c').read_text()
                 self.assertEqual('keycore_config_set' in hid, integrated)

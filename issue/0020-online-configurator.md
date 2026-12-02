@@ -1,7 +1,8 @@
 # 0020 オンライン設定ツール (D)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: Pico一括適用接続・統合モック試験済み
+状態: 作業中
+進捗: Pico一括設定・USB世代管理モック試験済み、最新ARM・実USB未確認
 
 - [x] Pythonの設定HIDクライアント、list/info/get/set/dump。
 - [x] 要求ID・応答アドレス・長さ・ステータス・アクション検査、書き込み後の読み戻し。
@@ -60,3 +61,13 @@
 - [x] Pico 1試作の設定HIDにTransactionFeatureを接続。接続世代、GP5許可、入力停止、認証busy、30秒の期限をタスクおよびHID要求時に検査する。
 - [x] GCC/Clang C++14 ASan/UBSanのcomposite試験各1/1 PASS。既存単一キー変更、許可解除・認証busy・切断での一括適用中断、再接続時の新規許可要求、適用後の実キー出力をモックで確認。
 - [ ] ARM再生成、実USB、USB reset/mount通知による世代管理の強化。現状はmounted/suspendedの観測に依存し、観測間の瞬間的な再接続や別プロセスを識別する保証はない。SS44は読み取り専用を維持。Flash書込み未接続。
+
+## USB接続世代の強化
+
+固定SDK TinyUSB 86ad6e56c1700e85f1c5678607a762cfe3aa2f47 のevent hookとmount/unmount/suspend/resumeを利用。IRQ内ではcore 0の世代番号だけ更新し、タスクと設定HIDコールバックで状態を失効させる。mountedがtrueのままのバスリセット・構成再選択・suspend/resumeも検出する。GCC/Clang C++14 ASan/UBSanのPico統合モック各1/1 PASS。SOFでは失効しないことも確認。IRQ発生とRAM変更の全ての競合を原子的に排除する保証やホストプロセスの識別ではない。SS44読取専用側の接続と実ARM/実USBは未検証。Flash保存は未接続。
+
+Pico一括適用を含むARM生成はrun 46963893106で成功。後続USB世代管理を含む最新コードのARM生成は未実施。
+
+利用者向けの最大5世代程度のキーボード設定履歴、試験適用と復元は [0034](0034-keymap-history.md) で追跡する。既存の原子的RAM一括適用を利用し、試験適用と永続化を区別する。
+
+0038: PC側保存要求・結果照会の共通クライアントを追加し、模擬通信5/5 PASS。GUI/CLIと実Flashは未接続。未対応版へ自動フォールバックしない。

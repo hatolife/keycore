@@ -1,0 +1,96 @@
+"""認証情報台帳の内部形式。秘密値と実機操作は扱わない。"""
+from datetime import date, datetime
+import json
+import re
+
+KINDS = ('fido2-discoverable', 'fido2-nondiscoverable', 'u2f', 'fido-pin', 'manager-pin', 'totp', 'hotp')
+TIMES = ('created_at', 'registered_at', 'first_seen_at', 'last_verified_at', 'replaced_at', 'deleted_at', 'last_used_at')
+STATES = ('pending', 'registered', 'old-registration-removed', 'deferred', 'not-required')
+SOURCES = ('device', 'user', 'backup', 'host')
+MAX_BYTES = 1024 * 1024
+MAX_ITEMS = 1024
+
+
+def fields(value, expected):
+	if not isinstance(value, dict) or set(value) != set(expected):
+		raise ValueError('invalid inventory fields')
+
+
+def label(value, limit, required=False):
+	if not isinstance(value, str) or len(value) > limit or (required and not value.strip()) or any(ord(c) < 32 or 0xd800 <= ord(c) <= 0xdfff for c in value):
+		raise ValueError('invalid inventory text')
+
+
+def validate_time(value):
+	# 不明な日時はnullとし、日付だけの情報を時刻へ変換しない。
+	if value is None:
+		return
+	fields(value, ('value', 'precision', 'source', 'confidence'))
+	if value['source'] not in SOURCES or value['confidence'] not in ('verified', 'reported', 'estimated'):
+		raise ValueError('invalid time provenance')
+	v = value['value']
+	if not isinstance(v, str):
+		raise ValueError('invalid time value')
+	if value['precision'] == 'day' and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', v):
+		date.fromisoformat(v)
+	elif value['precision'] == 'second' and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z', v):
+		datetime.strptime(v, '%Y-%m-%dT%H:%M:%SZ')
+	else:
+		raise ValueError('invalid time precision')
+
+
+def validate(doc):
+	fields(doc, ('version', 'items'))
+	if type(doc['version']) is not int or doc['version'] != 1 or not isinstance(doc['items'], list) or len(doc['items']) > MAX_ITEMS:
+		raise ValueError('invalid inventory version or count')
+	ids = set()
+	for item in doc['items']:
+		fields(item, ('id', 'kind', 'device', 'service', 'rp_id', 'account', 'comment', 'source', 'presence', 'pin_configured', 'recovery', 'times'))
+		ident = item['id']
+		if not isinstance(ident, str) or not re.fullmatch(r'[0-9a-f]{32}', ident) or ident in ids:
+			raise ValueError('invalid or duplicate inventory ID')
+		ids.add(ident)
+		if item['kind'] not in KINDS or item['source'] not in SOURCES or item['presence'] not in ('present', 'removed', 'unknown') or item['recovery'] not in STATES:
+			raise ValueError('invalid inventory classification')
+		for key, limit in (('device',128), ('service',256), ('rp_id',253), ('account',256), ('comment',512)):
+			label(item[key], limit, key == 'device')
+		if item['kind'] in ('fido-pin', 'manager-pin'):
+			if item['rp_id'] or item['account'] or (item['pin_configured'] is not None and type(item['pin_configured']) is not bool):
+				raise ValueError('invalid PIN metadata')
+		elif item['pin_configured'] is not None:
+			raise ValueError('PIN state belongs to PIN record')
+		fields(item['times'], TIMES)
+		for value in item['times'].values():
+			validate_time(value)
+
+
+def encode(doc):
+	validate(doc)
+	data = json.dumps(doc, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+	if len(data) > MAX_BYTES:
+		raise ValueError('inventory too large')
+	return data
+
+
+def decode(data):
+	if not isinstance(data, bytes) or len(data) > MAX_BYTES:
+		raise ValueError('invalid inventory size')
+	def unique(pairs):
+		result = {}
+		for key, value in pairs:
+			if key in result:
+				raise ValueError('duplicate inventory field')
+			result[key] = value
+		return result
+	try:
+		doc = json.loads(data.decode('utf-8'), object_pairs_hook=unique)
+		validate(doc)
+		return doc
+	except (UnicodeError, RecursionError, TypeError) as error:
+		raise ValueError('invalid inventory') from error
+
+
+def recovery_items(doc):
+	# 台帳上の進捗だけを返し、サービス側の登録状態は変更しない。
+	validate(doc)
+	return [dict(id=i['id'], kind=i['kind'], service=i['service'], account=i['account'], device=i['device'], recovery=i['recovery']) for i in doc['items'] if i['presence'] != 'removed' and i['recovery'] != 'not-required']

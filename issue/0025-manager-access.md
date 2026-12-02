@@ -2,6 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 未着手
+進捗: 名称・ローカルアクセス制御の設計待ち
 
 - [ ] KeyCore Manager / KeyCore Control Center / KeyCore Studio / KeyCore Consoleを比較し、名称・画面構成・ファイル名と移行経路を決定する。
 - [ ] キーマップ編集、パスキー管理、将来のTOTP/HOTP等のモジュール別画面を設計する。ファイル編集と有線USB接続を区別する。

@@ -1,6 +1,7 @@
 # 0013 ローカル回帰試験の一括実行
 
 状態: 完了
+進捗: ローカル回帰試験の一括実行を実装・検証済み
 
 - [x] scripts/test-local.sh に host/sanitized/all を実装。
 - [x] all 実行成功。GCC CTest 4/4、Clang CTest 4/4、Pythonステージング1/1、Vial変換2/2、ブラウザUI1/1。計12試験成功（C++の同一試験を2構成で実行）。

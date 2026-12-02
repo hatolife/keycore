@@ -28,6 +28,16 @@ python3 tests/test_import_vial.py
 python3 tests/test_config_client.py
 python3 tests/test_board_id_client.py
 python3 tests/test_bulk_client.py
+python3 tests/test_save_client.py
+python3 tests/test_keymap_history.py
+python3 tests/test_keymap_trial.py
+python3 tests/test_credential_inventory.py
+python3 tests/test_selective_backup.py
+if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
+	python3 tests/test_backup_openpgp.py
+else
+	printf 'SKIP: OpenPGP host test (requires gpg and gpgconf)\n'
+fi
 python3 tests/test_issue_index.py
 python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
