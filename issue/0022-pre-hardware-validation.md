@@ -51,3 +51,5 @@
 ## Manager履歴・秘密バッファの追加試験
 
 0034: Python履歴5/5、RAM試験適用/取消5/5 PASS。既存config_clientの固定版validate_actionを同内容で使用し、HIDは模擬Client。0033/0030: 固定版Mbed TLSの実ソースを使ったGCC/ClangのASan/UBSan各2/2、-O2各1/1 PASS、objdumpで消去呼出しを確認。全体CMake回帰・ARM生成・実機は未実施。
+
+0021: 固定版Mbed TLSのHOTP/TOTP計算RFCベクトル28件と追加8検査をGCC/Clang C++14 ASan/UBSanで各1実行PASS。製品の有効化なし。新規試験の合計18実行（履歴/試験適用10、消去/乱数6、OATH2）。全体回帰ではない。
