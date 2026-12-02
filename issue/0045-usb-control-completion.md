@@ -2,7 +2,7 @@
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
 状態: 作業中
-進捗: 固定版TinyUSB用ステージングとCフック追加・ホスト試験済み、ARM接続残り
+進捗: 明示的な予約版ARM生成構成を追加、ARM生成・実HID応答接続残り
 
 - [x] 固定版TinyUSBのGET_REPORT/SET_REPORTとEP0完了経路を調査する。
 - [x] 成功した設定HIDのGET_REPORT Feature応答のデータ長・ステータス段階・接続世代・要求の一致を検証する共通処理を実装する。
@@ -35,3 +35,7 @@ UsbSaveEventsを追加。SETUP/切断等がキューに投入される時点で�
 ## TinyUSB接続用のステージング
 
 固定TinyUSBのdcd.h・usbd.c・usbd_control.c・RP2040 DCDの4 blob SHAを検査し、別ディレクトリに複製するステージングスクリプトを追加。キュー投入前のスタンプ、SETUP処理、実EP0転送結果通知を追加する。既存TinyUSBソースや制御転送の判断は変更しない。固定版実ソースの挿入アンカーが各1箇所であることをGitHub連携取得で確認。C ABIフックは短い割込み禁止区間だけを使用し、Flashには触れない。GCC/Clang C++14厳格警告（Clang ASan/UBSan）各PASS、C11ヘッダー構文PASS、Python模擬ステージング4/4 PASS。元作業ツリー保持・改変拒否・既存出力拒否を確認。実TinyUSB一式でのARMビルドと実HID応答接続は未実施。
+
+## 予約版ARM生成構成
+
+KEYCORE_EXPERIMENTAL_USB_COMPLETION=1を予約版Picoポートに限定し、TinyUSBのHEAD・追跡ファイル・対象blobを検査してから複製を使用する。CMakeでステージングの有無を検査しC ABIフックをリンクする。出力先はpico-integrated-reserved-port-usb。通常版にはこの変更を適用しない。ローカルでsh構文検査と不正オプション拒否3/3 PASS。ARM生成専用workflowを追加したが、実HID応答との接続と物理Flash書込みは未実施。

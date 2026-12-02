@@ -34,6 +34,14 @@ if(NOT KEYCORE_RESERVED_LINKER OR KEYCORE_BOARD_DIR OR NOT PICO_BOARD STREQUAL "
 endif()
 target_link_libraries(pico_fido PRIVATE keycore::storage_journal)
 target_compile_definitions(pico_fido PRIVATE KEYCORE_RESERVED_FLASH_PORT=1)
+if(KEYCORE_EXPERIMENTAL_USB_COMPLETION)
+    file(READ "${PICO_TINYUSB_PATH}/src/device/usbd.c" keycore_tinyusb_source)
+    if(NOT keycore_tinyusb_source MATCHES "keycore_usb_stamp_event")
+        message(FATAL_ERROR "USB completion requires staged TinyUSB")
+    endif()
+    unset(keycore_tinyusb_source)
+    target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/usb_save_hooks.cpp")
+endif()
 '''
 	source += '''\n#if defined(PICO_RP2040) && defined(KEYCORE_RESERVED_FLASH_PORT)
 #include "flash/reserved_port.h"
