@@ -2,7 +2,7 @@
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
 状態: 作業中
-進捗: EP0完了判定の共通処理・ローカル試験完了、固定版TinyUSBへの接続残り
+進捗: EP0完了・イベント世代管理のホスト試験完了、固定版TinyUSBへの接続残り
 
 - [x] 固定版TinyUSBのGET_REPORT/SET_REPORTとEP0完了経路を調査する。
 - [x] 成功した設定HIDのGET_REPORT Feature応答のデータ長・ステータス段階・接続世代・要求の一致を検証する共通処理を実装する。
@@ -27,3 +27,7 @@ SaveFeature::getが応答をバッファへコピーした時点では実行許�
 UsbSaveCompletionを追加。EP0 64バイト構成に限定し、設定IF・Feature GET_REPORT・16バイト・保存予約/照会のPending応答・board/token・処理SETUPと最新SETUPの一致を確認する。IN 16バイトとOUT ZLPの成功を順番に観測し、同じ世代・SETUP・board/tokenで一度だけ許可を消費する。新SETUP/世代変更は呼出し側のepochで検出する。GCC C++14 -Wall -Wextra -Werror、Clang同条件+ASan/UBSanの単独試験各PASS。CTest登録済み。固定版TinyUSBのイベントとの対応付け・実際のUSB/Flashへの接続・全体回帰は未実施。
 
 main 93495d2afcbf21df0a01e81a4e61f5c220479cca のUsbSaveCompletionとtests/usb_save_completion.cppのblob SHAを照合し、GCC/Clang双方でC++14 -Wall -Wextra -Werror ASan/UBSanの実コード試験を追加確認、各1/1 PASS。既存の保存op9/op10を維持し、ホスト確認用の新しいopは追加しない。固定TinyUSBの実イベント関連付けと外側タスク接続は残る。
+
+## キュー投入時の世代付与
+
+UsbSaveEventsを追加。SETUP/切断等がキューに投入される時点で世代を更新し、イベントにその時点の世代を保持する。SETUP処理前に新SETUPが届いた場合、旧応答を追跡しない。遅れて取り出された旧EP0完了通知も新しい要求に関連付けない。全操作を同じ短い割込み排他に置くことがボード側の責務。GCC C++14厳格警告、Clang同条件ASan/UBSan各PASS。固定TinyUSBのキューへの接続は未実施。
