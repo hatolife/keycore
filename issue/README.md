@@ -48,4 +48,4 @@
 | [0042](0042-startup-restore.md) | 予約版Picoの起動時読み取り専用復元 (D) | 完了 | 起動時復元接続・ホスト試験・予約版ARM生成完了 | [0015](0015-keymap-journal.md) |
 | [0043](0043-reserved-port-build-fix.md) | 予約版PicoのCプロトタイプ警告修正 (D) | 完了 | 共有ヘッダー修正・ローカル試験・ARM再生成完了 | [0042](0042-startup-restore.md) |
 | [0044](0044-reserved-store.md) | 予約Flashと設定保存ストアの接続 (D) | 完了 | 保存ストア接続・DeferredSave統合・ローカル模擬Flash試験完了 | [0015](0015-keymap-journal.md) |
-| [0045](0045-usb-control-completion.md) | 設定HIDのUSB制御転送完了の検出 (D) | 作業中 | EP0完了・イベント世代管理のホスト試験完了、固定版TinyUSBへの接続残り | [0015](0015-keymap-journal.md) |
+| [0045](0045-usb-control-completion.md) | 設定HIDのUSB制御転送完了の検出 (D) | 作業中 | 固定版TinyUSB用ステージングとCフック追加・ホスト試験済み、ARM接続残り | [0015](0015-keymap-journal.md) |

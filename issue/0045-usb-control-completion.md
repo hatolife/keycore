@@ -2,7 +2,7 @@
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
 状態: 作業中
-進捗: EP0完了・イベント世代管理のホスト試験完了、固定版TinyUSBへの接続残り
+進捗: 固定版TinyUSB用ステージングとCフック追加・ホスト試験済み、ARM接続残り
 
 - [x] 固定版TinyUSBのGET_REPORT/SET_REPORTとEP0完了経路を調査する。
 - [x] 成功した設定HIDのGET_REPORT Feature応答のデータ長・ステータス段階・接続世代・要求の一致を検証する共通処理を実装する。
@@ -31,3 +31,7 @@ main 93495d2afcbf21df0a01e81a4e61f5c220479cca のUsbSaveCompletionとtests/usb_s
 ## キュー投入時の世代付与
 
 UsbSaveEventsを追加。SETUP/切断等がキューに投入される時点で世代を更新し、イベントにその時点の世代を保持する。SETUP処理前に新SETUPが届いた場合、旧応答を追跡しない。遅れて取り出された旧EP0完了通知も新しい要求に関連付けない。全操作を同じ短い割込み排他に置くことがボード側の責務。GCC C++14厳格警告、Clang同条件ASan/UBSan各PASS。固定TinyUSBのキューへの接続は未実施。
+
+## TinyUSB接続用のステージング
+
+固定TinyUSBのdcd.h・usbd.c・usbd_control.c・RP2040 DCDの4 blob SHAを検査し、別ディレクトリに複製するステージングスクリプトを追加。キュー投入前のスタンプ、SETUP処理、実EP0転送結果通知を追加する。既存TinyUSBソースや制御転送の判断は変更しない。固定版実ソースの挿入アンカーが各1箇所であることをGitHub連携取得で確認。C ABIフックは短い割込み禁止区間だけを使用し、Flashには触れない。GCC/Clang C++14厳格警告（Clang ASan/UBSan）各PASS、C11ヘッダー構文PASS、Python模擬ステージング4/4 PASS。元作業ツリー保持・改変拒否・既存出力拒否を確認。実TinyUSB一式でのARMビルドと実HID応答接続は未実施。
