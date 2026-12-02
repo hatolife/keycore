@@ -67,8 +67,12 @@ if [ "$reserve" = 1 ]; then
 	python3 "$root/scripts/reserve-keymap-flash.py" verify "$build/pico_fido.uf2"
 	name="$name-reserved"
 fi
+profile=auth
+if [ "$reserve" = 1 ]; then profile=reserved; fi
+python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
 out="$root/build/$name"
 mkdir -p "$out"
+cp "$run/size.json" "$out/size.json"
 {
 	for repo in "$PICO_FIDO_DIR" "$PICO_FIDO_DIR/pico-keys-sdk" "$PICO_SDK_PATH" "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor"; do
 		printf '\n%s\n' "$repo"

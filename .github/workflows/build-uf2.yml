@@ -36,10 +36,14 @@ jobs:
           mkdir -p artifacts
           for mode in baseline minimal integrated; do
             cp "build/pico-$mode/pico_fido.uf2" "artifacts/keycore-pico-$mode.uf2"
+            cp "build/pico-$mode/size.json" "artifacts/size-pico-$mode.json"
             cp "build/pico-$mode/source-revisions.txt" "artifacts/source-revisions-$mode.txt"
           done
           cmake -S examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico -DCMAKE_BUILD_TYPE=Release
           cmake --build build/pico-split
+          for role in master slave; do
+            python3 scripts/firmware-size.py "build/pico-split/pico_split_$role.uf2" --profile split --output "artifacts/size-pico-split-$role.json"
+          done
           cp build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 artifacts/
           cp scripts/upstream-lock.sh artifacts/
           git rev-parse HEAD > artifacts/keycore-commit.txt

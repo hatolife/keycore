@@ -30,6 +30,7 @@ python3 tests/test_board_id_client.py
 python3 tests/test_bulk_client.py
 python3 tests/test_issue_index.py
 python3 tests/test_flash_reservation.py
+python3 tests/test_firmware_size.py
 python3 scripts/update-issue-index.py --check
 if [ "$mode" = all ]; then
 	python3 tests/test_configurator.py
