@@ -10,6 +10,7 @@
 - [ ] [0025 名称・ローカルアクセス制御](0025-manager-access.md)
 - [ ] [0026 パスキー管理](0026-passkey-management.md)
 - [ ] [0027 パスキーのメモ・付加情報](0027-passkey-metadata.md)
+- [ ] [0028 Managerの利用者認証方式の検討・実装](0028-manager-authentication.md)
 
 ## 方針
 
