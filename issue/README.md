@@ -27,3 +27,7 @@
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 上流調査・設計、実装未着手 | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 第1回回帰完了、継続 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | その他の追加モジュール (G) | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
+| [0024](0024-local-management.md) | KeyCoreのローカル統合管理ツール (D/G) | 未着手（後続対応） | [0020](0020-online-configurator.md) |
+| [0025](0025-manager-access.md) | 管理ツールの名称・ローカルアクセス制御 (D) | 未着手 | [0024](0024-local-management.md) |
+| [0026](0026-passkey-management.md) | パスキー管理 (D/G) | 未着手 | [0024](0024-local-management.md) |
+| [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 未着手 | [0024](0024-local-management.md) |

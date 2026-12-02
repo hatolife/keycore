@@ -23,3 +23,7 @@
 - [x] GCC/Clang C++14 ASan/UBSan新規試験各1/1、Chromium GUI 3/3 PASS。SS44への割当、CLI更新、ARM/実USBは別途。
 
 - [x] CLIのBoard ID自動取得、旧版への明示ID指定、指定と実IDの不一致拒否。新規Python試験2/2 PASS。
+
+## 後続の統合管理ツール
+
+- [ ] [0024 KeyCoreのローカル統合管理ツール](0024-local-management.md) — 名称・所有者限定のアクセス制御、パスキー一覧/削除、コメント等。今回は起票のみ。既存オンライン試作の残作業とは区別して追跡する。
