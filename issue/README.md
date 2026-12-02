@@ -50,4 +50,4 @@
 | [0044](0044-reserved-store.md) | 予約Flashと設定保存ストアの接続 (D) | 完了 | 保存ストア接続・DeferredSave統合・ローカル模擬Flash試験完了 | [0015](0015-keymap-journal.md) |
 | [0045](0045-usb-control-completion.md) | 設定HIDのUSB制御転送完了の検出 (D) | 完了 | USB完了検出・ホスト試験・予約版ARM生成完了 | [0015](0015-keymap-journal.md) |
 | [0046](0046-save-task-integration.md) | 予約版Picoの保存HIDと外側タスクの接続 (D) | 完了 | 明示実験書込み版の実装・ARM生成確認済み、実機は親チケット | [0015](0015-keymap-journal.md) |
-| [0047](0047-save-workflow.md) | PC側の明示保存操作と結果照会 (D) | 作業中 | 保存要求の一回実行・結果照会の操作層を実装予定 | [0015](0015-keymap-journal.md) |
+| [0047](0047-save-workflow.md) | PC側の明示保存操作と結果照会 (D) | 作業中 | 保存操作層・模擬試験9件完了、実SaveClient統合試験とManager接続残り | [0015](0015-keymap-journal.md) |

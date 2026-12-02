@@ -25,3 +25,7 @@ Info要求は4–11を0、Get要求は8–11を0とする。Setはボード側�
 ## USBトランスポート（試作）
 
 Vendor HID usage page 0xff44、usage 1。Report ID 0、16バイト Feature Report。SET_FEATUREで要求を送信し、GET_FEATUREで対応する応答を1回取得する。並列要求は不可。FIDO HID/Keyboard HIDと別インターフェース。GP5とGND間の設定許可スイッチは接続後の安定解放→安定押下を要し、押している間だけ書き込み許可。FIDO処理中・通常キー押下中・HIDキュー未送信中は拒否。USBの実機相互運用とセッション境界は未確認。
+
+## 任意の永続化拡張
+
+明示実験版のop9は保存予約、op10は結果照会。byte4–7はボードID、8–11は0以外の単調増加要求番号、12–15は要求時0。応答byte12は0 Idle、1 Pending、2 Saved、3 Unchanged、4 Denied、5 Busy、6 Expired、7 Conflict、8 Invalid、9 StorageError。byte3=0やPendingだけでは永続化成功ではない。通常版では未対応。PC側SaveWorkflowは明示予約を一回だけ行い、同一SaveClientの保留状態だけを照会する。通信失敗や結果不明時は再送しない。RAM試験適用とは別操作であり、照会停止は装置側の予約取消ではない。保存済み応答は再起動後の復元試験の代わりにはならない。実HID接続の排他的所有・接続世代管理は上位層が保証する。

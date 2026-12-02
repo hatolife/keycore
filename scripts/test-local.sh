@@ -30,6 +30,7 @@ python3 tests/test_config_client.py
 python3 tests/test_board_id_client.py
 python3 tests/test_bulk_client.py
 python3 tests/test_save_client.py
+python3 tests/test_save_workflow.py
 python3 tests/test_keymap_history.py
 python3 tests/test_keymap_trial.py
 python3 tests/test_credential_inventory.py
