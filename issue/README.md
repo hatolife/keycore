@@ -46,3 +46,4 @@
 | [0040](0040-reserved-flash-driver.md) | 予約Flashドライバーの排他実行基盤 (D) | 完了 | 予約Flash排他ドライバー共通処理・模擬試験完了 | [0015](0015-keymap-journal.md) |
 | [0041](0041-rp2040-flash-port.md) | 上流共有mutexを利用するRP2040 Flashポート試作 (D) | 完了 | 共有mutexポート・予約版ステージング・模擬試験完了 | [0015](0015-keymap-journal.md) |
 | [0042](0042-startup-restore.md) | 予約版Picoの起動時読み取り専用復元 (D) | 作業中 | 起動時復元接続・ホスト試験済み、実ARM生成確認待ち | [0015](0015-keymap-journal.md) |
+| [0043](0043-reserved-port-build-fix.md) | 予約版PicoのCプロトタイプ警告修正 (D) | 作業中 | 初回ARM生成のmissing-prototypesを修正予定 | [0042](0042-startup-restore.md) |
