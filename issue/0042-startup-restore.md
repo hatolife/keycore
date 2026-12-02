@@ -21,3 +21,5 @@ GCC/Clang C++14 ASan/UBSan起動復元各1/1、C11模擬ポート通常/タイ�
 ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/runs/46979534393)、artifact-build `9e7189fe5224546078b2ef82731d5c669270a781`、KeyCore `0f7e11c634383d6b08d49eefbbce86ded9fec4b7`。予約版Picoの起動時読取り専用復元、UF2/ELFサイズを対象とする。確認時点で生成中、成功・失敗は未確定。Actionsで試験やバイナリ公開は行わない。
 
 初回ARM生成は失敗（run 46979534393、追加C関数keycore_flash_peer_availableのmissing-prototypes）。修正は [0043](0043-reserved-port-build-fix.md) で追跡する。
+
+0043: 共有ヘッダーの宣言不足を修正し、固定版ソースでステージング4/4 PASS。再生成結果待ち。

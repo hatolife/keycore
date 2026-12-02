@@ -36,6 +36,7 @@ target_link_libraries(pico_fido PRIVATE keycore::storage_journal)
 target_compile_definitions(pico_fido PRIVATE KEYCORE_RESERVED_FLASH_PORT=1)
 '''
 	source += '''\n#if defined(PICO_RP2040) && defined(KEYCORE_RESERVED_FLASH_PORT)
+#include "flash/reserved_port.h"
 /* Called only from the outer core 0 loop, not from a USB callback. */
 bool keycore_flash_peer_available(void) {
     return card_locked_func != NULL && !is_busy() && queue_is_empty(&usb_to_card_q) && queue_is_empty(&card_to_usb_q);
