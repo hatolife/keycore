@@ -11,6 +11,7 @@
 - [ ] [0026 パスキー管理](0026-passkey-management.md)
 - [ ] [0027 パスキーのメモ・付加情報](0027-passkey-metadata.md)
 - [ ] [0028 Managerの利用者認証方式の検討・実装](0028-manager-authentication.md)
+- [ ] [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 
 ## 方針
 
