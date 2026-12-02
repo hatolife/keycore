@@ -4,7 +4,7 @@
 namespace keycore {
 // ワイヤー形式は固定長で、構造体のパディングやCPUのエンディアンに依存しない。
 using ConfigPacket=std::array<std::uint8_t,16>;
-enum class ConfigOp:std::uint8_t { Info=1, Get=2, Set=3 };
+enum class ConfigOp:std::uint8_t { Info=1, Get=2, Set=3, BoardId=4 };
 enum class ConfigStatus:std::uint8_t { Ok=0, Version=1, Invalid=2, Unsupported=3, Denied=4, Busy=5 };
 inline std::uint16_t read16(const std::uint8_t* p){ return static_cast<std::uint16_t>(p[0] | (static_cast<unsigned>(p[1])<<8)); }
 inline void write16(std::uint8_t* p,std::uint16_t value){ p[0]=static_cast<std::uint8_t>(value); p[1]=static_cast<std::uint8_t>(value>>8); }
@@ -18,8 +18,9 @@ inline bool decodeAction(const std::uint8_t* p,Action& a){
 }
 class Configuration {
 	DynamicKeymap& map_;
+	const std::uint32_t board_;
 public:
-	explicit Configuration(DynamicKeymap& map):map_(map){}
+	explicit Configuration(DynamicKeymap& map,std::uint32_t board=0):map_(map),board_(board){}
 	// 書き込み許可と入力停止状態は信頼できるボード側から渡す。USBの値は使わない。
 	ConfigPacket process(const ConfigPacket& req,bool writeAllowed=false,bool idle=false){
 		ConfigPacket res{};
@@ -29,6 +30,13 @@ public:
 		if(req[3] || req[7]){ return fail(ConfigStatus::Invalid); }
 		for(std::size_t i=12;i<req.size();++i){ if(req[i]){ return fail(ConfigStatus::Invalid); } }
 		const auto op=static_cast<ConfigOp>(req[1]);
+		if(op==ConfigOp::BoardId){
+			for(std::size_t i=4;i<12;++i){ if(req[i]){ return fail(ConfigStatus::Invalid); } }
+			if(!board_){ return fail(ConfigStatus::Unsupported); }
+			if(!map_.valid()){ return fail(ConfigStatus::Invalid); }
+			for(unsigned i=0;i<4;++i){ res[8+i]=static_cast<std::uint8_t>(board_>>(8*i)); }
+			return res;
+		}
 		if(op==ConfigOp::Info){
 			for(std::size_t i=4;i<12;++i){ if(req[i]){ return fail(ConfigStatus::Invalid); } }
 			if(!map_.valid()){ return fail(ConfigStatus::Invalid); }

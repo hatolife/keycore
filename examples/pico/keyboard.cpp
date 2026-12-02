@@ -20,7 +20,7 @@ LayerMap layers(map,count,2);
 Hid hid;
 ReportQueue queue;
 DynamicKeymap dynamic(map,count,2);
-Configuration config(dynamic);
+Configuration config(dynamic,0x5049434fu);
 ConfigFeature feature(config);
 SettingGate gate;
 bool initialized=false, connected=false;

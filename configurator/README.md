@@ -9,3 +9,5 @@ index.html をローカルのブラウザで開き、KCKM v1 ファイルを選�
 ## オンライン試作
 
 `online.html` は設定専用WebHIDを直接利用する。Chromium系ブラウザの安全なコンテキスト（例: `python3 -m http.server 8000 --bind 127.0.0.1 --directory configurator` で http://127.0.0.1:8000/online.html）で開く。外部サービスは不要。ユーザーが明示選択した1台のみ接続し、1キーずつRAMを編集する。認証HIDには接続しない。現行のSS44では読取のみ。Board IDは手動指定し、保存したKCKMはオフライン版で開ける。同時に複数の設定ツールを使用しない。実USBは未試験。
+
+Board ID取得op=4対応ファームウェアではIDを自動取得する。旧版のUnsupported応答の場合のみ手動入力する。
