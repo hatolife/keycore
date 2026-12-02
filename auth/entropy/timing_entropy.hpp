@@ -1,6 +1,6 @@
 #pragma once
 #include <mbedtls/sha256.h>
-#include <mbedtls/platform_util.h>
+#include "../secret/secret_buffer.hpp"
 #include <cstdint>
 #include <cstddef>
 #include <limits>
@@ -16,7 +16,7 @@ public:
 	TimingEntropy(const TimingEntropy&)=delete;
 	TimingEntropy& operator=(const TimingEntropy&)=delete;
 	~TimingEntropy(){ cancel(); }
-	void cancel(){ mbedtls_sha256_free(&hash_); mbedtls_sha256_init(&hash_); last_=0; intervals_=0; active_=false; first_=true; }
+	void cancel(){ mbedtls_sha256_free(&hash_); mbedtls_sha256_init(&hash_); mbedtls_platform_zeroize(&last_,sizeof(last_)); intervals_=0; active_=false; first_=true; }
 	bool active() const{ return active_; }
 	std::uint32_t intervals() const{ return intervals_; }
 	bool start(){
@@ -31,19 +31,18 @@ public:
 		if(first_){ last_=now; first_=false; return true; }
 		if(now==last_){ return false; }
 		if(now<last_ || intervals_==std::numeric_limits<std::uint32_t>::max()){ cancel(); return false; }
-		const auto delta=now-last_; std::uint8_t bytes[8];
-		for(unsigned i=0;i<8;++i){ bytes[i]=static_cast<std::uint8_t>(delta>>(8*i)); }
-		const auto result=mbedtls_sha256_update(&hash_,bytes,sizeof(bytes)); mbedtls_platform_zeroize(bytes,sizeof(bytes));
+		const auto delta=now-last_; SecretBuffer<8> bytes;
+		for(unsigned i=0;i<8;++i){ bytes.data()[i]=static_cast<std::uint8_t>(delta>>(8*i)); }
+		const auto result=mbedtls_sha256_update(&hash_,bytes.data(),bytes.size());
 		if(result!=0){ cancel(); return false; }
 		last_=now; ++intervals_; return true;
 	}
 	// sinkはファームウェア内の暗号学的生成器だけに接続し、管理HID等へ転送しない。
 	template<class Sink> bool finish(Sink sink){
 		if(!active_ || !intervals_){ cancel(); return false; }
-		std::uint8_t digest[32]{};
-		const auto result=mbedtls_sha256_finish(&hash_,digest); cancel();
-		bool ok=false; if(result==0){ ok=sink(digest,sizeof(digest)); }
-		mbedtls_platform_zeroize(digest,sizeof(digest)); return ok;
+		SecretBuffer<32> digest;
+		const auto result=mbedtls_sha256_finish(&hash_,digest.data()); cancel();
+		return result==0 && sink(digest.data(),digest.size());
 	}
 };
 }

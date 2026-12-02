@@ -47,3 +47,7 @@
 - 固定版Mbed TLSによるtiming_entropy GCC/Clang各1/1 PASS。
 
 計37実行成功（同一試験の異なる検査構成を含む）。現在のローカル作業コピーに揃っていた範囲を直接コンパイル・実行し、試験ソースのblob SHAをGitHub側と照合した。完全なCMake/CTest全体、上流CTAP再試験、最新USB世代管理のARM生成、実機は未実施。Pico一括設定を含む前段階の5構成UF2生成成功（run 46963893106）。Actionsは生成のみ。
+
+## Manager履歴・秘密バッファの追加試験
+
+0034: Python履歴5/5、RAM試験適用/取消5/5 PASS。既存config_clientの固定版validate_actionを同内容で使用し、HIDは模擬Client。0033/0030: 固定版Mbed TLSの実ソースを使ったGCC/ClangのASan/UBSan各2/2、-O2各1/1 PASS、objdumpで消去呼出しを確認。全体CMake回帰・ARM生成・実機は未実施。

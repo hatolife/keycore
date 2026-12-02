@@ -42,3 +42,5 @@ TimingEntropy (auth/entropy/timing_entropy.hpp) を試作。明示start後の物
 参考: https://github.com/raspberrypi/pico-sdk/blob/bddd20f928ce76142793bef434d4f75f4af6e433/src/rp2_common/pico_rand/rand.c
 
 再現手順: `MBEDTLS_DIR=/path/to/pinned/mbedtls sh scripts/test-entropy-host.sh`。GCC・Clangの2構成でスクリプト実行済み。生成用CIには追加しない。
+
+0033のSecretBufferを間隔/ダイジェスト一時バッファに接続し、last_もmbedtls_platform_zeroizeで消去する。既存の既知ダイジェスト試験をGCC/Clangで再実行し成功。製品の乱数生成器は未変更。
