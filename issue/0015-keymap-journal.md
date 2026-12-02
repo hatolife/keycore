@@ -58,3 +58,5 @@ DeferredSaveを追加。USBコールバックからは保存を予約するだ�
 予約領域のリンク時・実行時検査は [0039](0039-reserved-layout.md) で追跡する。
 
 0039: 予約版リンカーの絶対境界シンボル・ASSERT、RP2040 2MiB固定の実行時配置検査を追加。ボード側の実容量・シンボル・上流境界取得、共有排他、実Flash接続とARM生成は残る。
+
+生成要求: artifact-build `7b65ed88113e8d610c238593ce9dee6b50350f12`（KeyCore `fbc19a4367f0ccc152f53c93a6c63237cdfcfea7`）。Pico 5構成とSS44 3構成のUF2/ELFサイズ出力を要求。Actionsは生成専用。要求push時点の生成結果は未確認。物理Flash保存は未接続のまま。

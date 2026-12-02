@@ -50,3 +50,5 @@ scripts/elf-size.py を追加しRP2040用ELF32のセクションVMAを集計。R
 | pico-split-slave | 28160 | 14080 | 2097152 | 0.671% | 2480 |
 
 RAM全264KiBに対するセクション割当であり実行時最大使用量ではない。統合版と認証専用版のFlash差分は7680 B。異構成間の比較であり同一構成の経時変化ではない。SS44の初回実測、同一条件での前回比較、動的RAM評価は次回以降。後続のUSB世代管理コードはこの生成版に含まれない。
+
+生成要求: artifact-build `7b65ed88113e8d610c238593ce9dee6b50350f12`（KeyCore `fbc19a4367f0ccc152f53c93a6c63237cdfcfea7`）。Pico 5構成とSS44 3構成のUF2/ELFサイズ出力を要求。Actionsは生成専用。要求push時点の生成結果は未確認。物理Flash保存は未接続のまま。
