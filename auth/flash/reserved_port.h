@@ -11,6 +11,7 @@ typedef struct {
 	size_t capacity;
 	uintptr_t binary_start,binary_end,reserved_start,reserved_end,auth_start,auth_end,marker_start,marker_end;
 } kc_flash_evidence_t;
+bool keycore_flash_peer_available(void);
 bool keycore_flash_boot_restore(bool (*restore)(void));
 kc_flash_enter_t keycore_flash_enter(void);
 bool keycore_flash_leave(void);

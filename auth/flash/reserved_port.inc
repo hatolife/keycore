@@ -1,6 +1,5 @@
 // 固定版Pico Keys SDKのlow_flash.c末尾からのみ取り込む。別のmutexを作成しない。
 #include "reserved_port.h"
-extern bool keycore_flash_peer_available(void);
 extern uintptr_t end_flash;
 extern uint8_t __flash_binary_start,__flash_binary_end,__keycore_reserved_start,__keycore_reserved_end;
 static bool kc_flash_active=false, kc_flash_boot_active=false, kc_flash_boot_used=false;

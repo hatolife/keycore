@@ -17,3 +17,9 @@ StartupRestoreは読取り専用バックエンドのみを使用し、予約境
 KEYCORE_EXPERIMENTAL_RESERVED_PORT=1 と KEYCORE_RESERVE_KEYMAP_FLASH=1 を同時に指定したPico integratedのみ有効。別出力先pico-integrated-reserved-port。通常版/SS44へ混入しない。専用UF2生成workflow（生成のみ、アップロードなし）を追加。
 
 GCC/Clang C++14 ASan/UBSan起動復元各1/1、C11模擬ポート通常/タイムアウト各3、C++14アダプター構文各1、通常/試作Pico構文各2、ステージング3/3、シェル構文と不正オプション4/4を確認。ARMコンパイラはローカルにないため実ARMは専用生成で確認する。実機・物理Flash保存は未実施。起動時読取りも実機未確認。
+
+ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/runs/46979534393)、artifact-build `9e7189fe5224546078b2ef82731d5c669270a781`、KeyCore `0f7e11c634383d6b08d49eefbbce86ded9fec4b7`。予約版Picoの起動時読取り専用復元、UF2/ELFサイズを対象とする。確認時点で生成中、成功・失敗は未確定。Actionsで試験やバイナリ公開は行わない。
+
+初回ARM生成は失敗（run 46979534393、追加C関数keycore_flash_peer_availableのmissing-prototypes）。修正は [0043](0043-reserved-port-build-fix.md) で追跡する。
+
+0043: 共有ヘッダーの宣言不足を修正し、固定版ソースでステージング4/4 PASS。再生成結果待ち。

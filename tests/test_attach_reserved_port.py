@@ -2,9 +2,11 @@ import importlib.util
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 
+SCRIPT_ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('attach', Path(__file__).resolve().parents[1] / 'scripts/attach-reserved-port.py')
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
@@ -43,6 +45,25 @@ class AttachmentTest(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			MODULE.attach(self.stage)
 		self.assertEqual(before, self.snapshot())
+
+	@unittest.skipUnless(shutil.which('gcc') and shutil.which('clang'), 'GCC and Clang required')
+	def test_peer_prototype(self):
+		# 上流に追加した実コードを抜き出し、ARM生成と同じプロトタイプ警告を検査する。
+		original = self.usb.read_text()
+		MODULE.attach(self.stage)
+		suffix = self.usb.read_text()[len(original):]
+		stub = '''#include <stdbool.h>
+#include <stddef.h>
+static void *(*card_locked_func)(void *) = NULL;
+static bool is_busy(void){ return false; }
+static int usb_to_card_q, card_to_usb_q;
+static bool queue_is_empty(int *q){ return *q == 0; }
+'''
+		path = self.stage / 'peer.c'
+		path.write_text(stub+suffix, encoding='utf-8')
+		for compiler in ('gcc','clang'):
+			with self.subTest(compiler=compiler):
+				subprocess.run([compiler,'-std=c11','-Wall','-Wextra','-Werror','-Wmissing-prototypes','-DPICO_RP2040=1','-DKEYCORE_RESERVED_FLASH_PORT=1','-I'+str(SCRIPT_ROOT/'auth'),'-fsyntax-only',str(path)], check=True)
 
 	def test_invalid(self):
 		self.low.write_bytes(self.low.read_bytes()+b'\n')
