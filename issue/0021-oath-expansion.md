@@ -1,7 +1,8 @@
 # 0021 TOTP/HOTP拡張 (G)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: HOTP/TOTP計算共通処理・RFCベクトル試験済み
+状態: 作業中
+進捗: HOTP/TOTP計算共通処理・RFCベクトル試験済み、認証・保存接続残り
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。

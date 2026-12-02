@@ -1,7 +1,8 @@
 # 0018 認証通信のローカル検証 (A/C)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: CTAP2/U2F・PIN変更・管理試験成功
+状態: 作業中
+進捗: CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り
 
 - [x] 依存アーカイブ生成 [run 46601921836](https://github.com/hatolife/keycore/actions/runs/46601921836)、artifact 15464097792。ZIP SHA256 541376af4a0b7bd21aa69b20030014a39cf594bd0cf763e9a80a602ae7cbd1cb、内側全ファイルSHA256照合。
 - [x] Debian 13のTPM2-TSS/swtpm関連パッケージのみを隔離展開。fido2 2.2.1を隔離展開。システムへのパッケージインストールなし。

@@ -1,6 +1,7 @@
 # 0007 認証・キーボード統合 (C)
 
-状態: 試作実装・ホスト検証完了、ARMビルド成功
+状態: 作業中
+進捗: 試作実装・ホスト検証完了、ARMビルド成功。実機試験残り
 
 - [x] 固定版 Pico Keys SDK の main.c、usb.c、hid.c、usb_descriptors.c、button.c を確認。
 - [x] FIDO HID と Keyboard HID の別インターフェースを利用。execute_tasks の tud_task 後に処理（物理承認待ち中も呼ばれる）。
