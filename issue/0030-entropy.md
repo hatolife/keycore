@@ -40,3 +40,5 @@ TimingEntropy (auth/entropy/timing_entropy.hpp) を試作。明示start後の物
 固定版公開ソースアーカイブ内のMbed TLS sha256.c/platform_util.c を使用したGCC/Clang C++14 ASan/UBSanホスト試験各1/1 PASS。Python hashlibで独立計算した既知ダイジェストと照合、時刻の平行移動・同時刻・タイマー逆行・キャンセル・sink失敗を検証。製品の乱数生成経路への接続、収集時USB出力抑止、DRBG・raw entropy source・再シード・ヘルステスト、実機測定は未実施。試作は通常ビルド対象外で容量増加なし（実際の統合時に計測）。
 
 参考: https://github.com/raspberrypi/pico-sdk/blob/bddd20f928ce76142793bef434d4f75f4af6e433/src/rp2_common/pico_rand/rand.c
+
+再現手順: `MBEDTLS_DIR=/path/to/pinned/mbedtls sh scripts/test-entropy-host.sh`。GCC・Clangの2構成でスクリプト実行済み。生成用CIには追加しない。

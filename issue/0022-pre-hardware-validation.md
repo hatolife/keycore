@@ -38,3 +38,12 @@
 ## ファームウェアサイズの継続監視
 
 - [ ] [0029 UF2サイズ・Flash/RAM使用量の監視と削減](0029-firmware-size.md)。以降の生成・機能追加に合わせて構成別サイズと領域余裕を確認し、肥大化・領域超過を早期に発見する。
+
+## 2026-12-03 ローカル部分回帰
+
+- C++: journal/keymap_store/deferred_save/keymap_transaction/transaction_feature/board_id/dance_pipeline/composite をGCC/Clang C++14 ASan/UBSanで各8/8、計16実行PASS。
+- Python: firmware_size 3/3、elf_size 3/3、flash_reservation 2/2、board_id_client 2/2、bulk_client 3/3。
+- Chromium online GUI: 6/6 PASS。
+- 固定版Mbed TLSによるtiming_entropy GCC/Clang各1/1 PASS。
+
+計37実行成功（同一試験の異なる検査構成を含む）。現在のローカル作業コピーに揃っていた範囲を直接コンパイル・実行し、試験ソースのblob SHAをGitHub側と照合した。完全なCMake/CTest全体、上流CTAP再試験、最新USB世代管理のARM生成、実機は未実施。Pico一括設定を含む前段階の5構成UF2生成成功（run 46963893106）。Actionsは生成のみ。

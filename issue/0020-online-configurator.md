@@ -64,3 +64,5 @@
 ## USB接続世代の強化
 
 固定SDK TinyUSB 86ad6e56c1700e85f1c5678607a762cfe3aa2f47 のevent hookとmount/unmount/suspend/resumeを利用。IRQ内ではcore 0の世代番号だけ更新し、タスクと設定HIDコールバックで状態を失効させる。mountedがtrueのままのバスリセット・構成再選択・suspend/resumeも検出する。GCC/Clang C++14 ASan/UBSanのPico統合モック各1/1 PASS。SOFでは失効しないことも確認。IRQ発生とRAM変更の全ての競合を原子的に排除する保証やホストプロセスの識別ではない。SS44読取専用側の接続と実ARM/実USBは未検証。Flash保存は未接続。
+
+Pico一括適用を含むARM生成はrun 46963893106で成功。後続USB世代管理を含む最新コードのARM生成は未実施。
