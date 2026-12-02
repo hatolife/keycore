@@ -83,3 +83,5 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 修正版の [run 46990909484](https://github.com/hatolife/keycore/actions/runs/46990909484) は成功。UF2 1789ブロックのファームウェア領域内配置を生成ログで確認。Flash span 457984 B、RAM割当セクション 91360 B（実行時最大値ではない）。UF2 SHA256 `acd8504bc7475471f854b605e746f1e885f7472d0a47739fb01f5446d7a5af39`。生成専用でartifactは保存されていない。実機未実施。
 
 0044: 予約Flashと保存ストアの接続・実コード統合の模擬Flash試験完了。次は [0045](0045-usb-control-completion.md) のUSB制御転送完了検出。物理Flash書込みは未接続。
+
+0045: EP0完了判定・イベント世代付与・C ABI・固定版TinyUSBの別ステージングを実装し、予約版ARM生成を要求した。実HID応答と外側タスクの接続は [0046](0046-save-task-integration.md) で追跡する。

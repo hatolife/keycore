@@ -39,3 +39,5 @@ UsbSaveEventsを追加。SETUP/切断等がキューに投入される時点で�
 ## 予約版ARM生成構成
 
 KEYCORE_EXPERIMENTAL_USB_COMPLETION=1を予約版Picoポートに限定し、TinyUSBのHEAD・追跡ファイル・対象blobを検査してから複製を使用する。CMakeでステージングの有無を検査しC ABIフックをリンクする。出力先はpico-integrated-reserved-port-usb。通常版にはこの変更を適用しない。ローカルでsh構文検査と不正オプション拒否3/3 PASS。ARM生成専用workflowを追加したが、実HID応答との接続と物理Flash書込みは未実施。
+
+ARM生成要求: [run 46993437797](https://github.com/hatolife/keycore/actions/runs/46993437797)、artifact-build `44ab661a71a0042e74d2702edc8db6fe1a800a52`、KeyCore `c3f0ef2e2964b5333b4fc1ae38fcc15894fb6ca7`。生成中を確認。Actionsは生成のみ。外側タスクと実HID応答接続を [0046](0046-save-task-integration.md) で追跡する。
