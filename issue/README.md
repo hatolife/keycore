@@ -39,3 +39,4 @@
 | [0033](0033-secret-memory-lifecycle.md) | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | RAII消去バッファ試作・ホスト最適化検証済み | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | キーボード設定の世代管理・試験適用・復元 (D) | 世代管理・RAM試験適用/復帰のホスト試験済み | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | バックアップの対象範囲選択・部分インポート (D/G) | 未着手（後続対応） | [0031](0031-encrypted-backup.md) |
+| [0036](0036-password-manager.md) | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手（初期実装対象外） | [0024](0024-local-management.md) |
