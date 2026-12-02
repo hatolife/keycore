@@ -18,7 +18,7 @@
 | [0012](0012-host-source-bundle.md) | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A〜G の実機不要作業を先行完了する | 作業中 | A〜Gの実機不要作業を継続中 | — |
-| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 作業中 | 保存HID・予約境界・排他ドライバー共通試験済み、実Port未接続 | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 作業中 | 共有mutex実Port試作・模擬試験済み、保存タスク接続とARM残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | 作業中 | PIO・上位通信・Pico左右UF2生成成功、実機確認残り | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合処理のホスト試験済み、ボード・動的設定接続残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | 作業中 | CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り | [0014](0014-prehardware-a-g.md) |
@@ -44,4 +44,4 @@
 | [0038](0038-save-feature.md) | 設定保存要求・結果確認のHID拡張 (D) | 完了 | 保存HID・PCクライアント・模擬試験完了 | [0015](0015-keymap-journal.md) |
 | [0039](0039-reserved-layout.md) | RP2040予約領域のリンク時・実行時境界検査 (D) | 完了 | 予約シンボル・実容量検査の共通処理とホスト試験完了 | [0015](0015-keymap-journal.md) |
 | [0040](0040-reserved-flash-driver.md) | 予約Flashドライバーの排他実行基盤 (D) | 完了 | 予約Flash排他ドライバー共通処理・模擬試験完了 | [0015](0015-keymap-journal.md) |
-| [0041](0041-rp2040-flash-port.md) | 上流共有mutexを利用するRP2040 Flashポート試作 (D) | 作業中 | 上流の排他・ロックアウト・予約領域に接続するポートを試作予定 | [0015](0015-keymap-journal.md) |
+| [0041](0041-rp2040-flash-port.md) | 上流共有mutexを利用するRP2040 Flashポート試作 (D) | 完了 | 共有mutexポート・予約版ステージング・模擬試験完了 | [0015](0015-keymap-journal.md) |

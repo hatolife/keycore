@@ -1,0 +1,58 @@
+import importlib.util
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+SPEC = importlib.util.spec_from_file_location('attach', Path(__file__).resolve().parents[1] / 'scripts/attach-reserved-port.py')
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+@unittest.skipUnless(os.environ.get('PICO_FIDO_DIR'), 'pinned Pico Fido source required')
+class AttachmentTest(unittest.TestCase):
+	def setUp(self):
+		self.temp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.temp.cleanup)
+		self.stage = Path(self.temp.name)
+		source = Path(os.environ['PICO_FIDO_DIR']) / 'pico-keys-sdk'
+		self.low = self.stage / 'pico-keys-sdk/src/fs/low_flash.c'
+		self.usb = self.stage / 'pico-keys-sdk/src/usb/usb.c'
+		self.cmake = self.stage / 'CMakeLists.txt'
+		self.low.parent.mkdir(parents=True)
+		self.usb.parent.mkdir(parents=True)
+		shutil.copyfile(source / 'src/fs/low_flash.c', self.low)
+		self.usb.write_text((source / 'src/usb/usb.c').read_text().replace('uint8_t ITF_HID_TOTAL = 0;', 'uint8_t ITF_HID_TOTAL = 0;\n    uint8_t ITF_HID_CONFIG = ITF_INVALID, ITF_CONFIG = ITF_INVALID;'), encoding='utf-8')
+		self.cmake.write_text('# KeyCore integration\nif(KEYCORE_RESERVED_LINKER)\nendif()\n', encoding='utf-8')
+
+	def snapshot(self):
+		return tuple(p.read_bytes() for p in (self.low,self.usb,self.cmake))
+
+	def test_attach(self):
+		MODULE.attach(self.stage)
+		self.assertIn('#include "flash/reserved_port.inc"', self.low.read_text())
+		self.assertIn('keycore_flash_peer_available', self.usb.read_text())
+		self.assertIn('NOT PICO_BOARD STREQUAL "pico"', self.cmake.read_text())
+		before = self.snapshot()
+		with self.assertRaises(ValueError):
+			MODULE.attach(self.stage)
+		self.assertEqual(before, self.snapshot())
+
+	def test_invalid(self):
+		self.low.write_bytes(self.low.read_bytes()+b'\n')
+		before = self.snapshot()
+		with self.assertRaises(ValueError):
+			MODULE.attach(self.stage)
+		self.assertEqual(before, self.snapshot())
+
+	def test_checkout(self):
+		(self.stage / '.git').mkdir()
+		before = self.snapshot()
+		with self.assertRaises(ValueError):
+			MODULE.attach(self.stage)
+		self.assertEqual(before, self.snapshot())
+
+
+if __name__ == '__main__':
+	unittest.main()

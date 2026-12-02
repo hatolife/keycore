@@ -73,3 +73,5 @@
 生成要求: artifact-build `7b65ed88113e8d610c238593ce9dee6b50350f12`（KeyCore `fbc19a4367f0ccc152f53c93a6c63237cdfcfea7`）。Pico 5構成とSS44 3構成のUF2/ELFサイズ出力を要求。Actionsは生成専用。要求push時点の生成結果は未確認。物理Flash保存は未接続のまま。
 
 0040: ReservedFlashとKeymapStoreの模擬試験GCC/Clang C++14 ASan/UBSan各1/1 PASS。実Port・実機・ARM未試験。
+
+0041: C11模擬SDK GCC/Clang各3実行（通常と2種タイムアウト）、C++14アダプター構文検査各1、固定版上流ステージングPython3/3 PASS。計11検査。実ARM・実機未実施。
