@@ -31,13 +31,20 @@ public:
 		if(!board_ || !timeout_ || timeout_>=0x80000000u || !saveKeymap(map_,board_,snapshot_.data(),snapshot_.size())){ return finish(SaveState::Invalid); }
 		session_=session; started_=now; return finish(SaveState::Pending);
 	}
+	// 保存実行中も予約時の条件を副作用なく再検査できるようにする。
+	SaveState validate(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool transactionActive) const{
+		if(!pending()){ return state_; }
+		if(!allowed || session!=session_){ return SaveState::Denied; }
+		if(now-started_>=timeout_){ return SaveState::Expired; }
+		if(!idle || transactionActive){ return SaveState::Busy; }
+		if(!unchanged()){ return SaveState::Conflict; }
+		return SaveState::Pending;
+	}
 	// 実行許可はボードが判定し、未応答のUSB転送やFlash排他待ちではfalseにする。
 	SaveState step(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool transactionActive,bool execute){
 		if(!pending()){ return state_; }
-		if(!allowed || session!=session_){ return finish(SaveState::Denied); }
-		if(now-started_>=timeout_){ return finish(SaveState::Expired); }
-		if(!idle || transactionActive){ return finish(SaveState::Busy); }
-		if(!unchanged()){ return finish(SaveState::Conflict); }
+		const auto validation=validate(session,now,allowed,idle,transactionActive);
+		if(validation!=SaveState::Pending){ return finish(validation); }
 		if(!execute){ return state_; }
 		switch(store_.save(map_,true,true)){
 		case StoreResult::Ok: return finish(SaveState::Saved);
