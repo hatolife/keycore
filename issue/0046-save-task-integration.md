@@ -2,7 +2,7 @@
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
 状態: 作業中
-進捗: 保存HIDとUSB完了証拠の連携・模擬ストア試験完了、Pico外側タスク接続残り
+進捗: 共有排他取得後の再判定と模擬Flash試験完了、Pico外側タスク・IRQ境界接続残り
 
 - [x] SaveFeatureのPending要求番号を信頼できるボード側へ通知し、応答の実転送完了と対応付ける。
 - [ ] 認証の物理承認待ち等からも再入するexecute_tasksではなく、core0_loopの外側に保存実行場所を分離する。
@@ -17,3 +17,7 @@
 SaveFeature::pendingReceipt(session)を追加し、未返却の応答がない現接続の保存予約だけを取得可能にした。SaveHidCompletionでSET/GET、通常poll、外側タスクの完了証拠消費を分離する。保存op9/op10の応答・接続・receiptを照合し、証拠を取得しても物理書込みは行わない。GCC C++14厳格警告、Clang C++14厳格警告+ASan/UBSanで実SaveFeature/DeferredSave/UsbSaveEventsと模擬ストアの統合試験各PASS。未完了・USB送信待ち・切断・物理許可失効・非idle・新SETUP・異IF・キーマップ変更・期限・resetを検証。基礎ヘッダー10ファイルのblob SHAを既取得のGitHub側値と照合。Picoの外側タスク・認証再入・物理Flash排他後の最終確認は残る。
 
 GCC ASan/UBSanの統合試験も追加実行しPASS。0045のARM生成成功は確認済みだが、その生成物には0046のHID連携や保存実行は入っていない。
+
+## 共有排他取得後の再判定
+
+ReservedKeymapStore::saveCheckedを追加。従来saveのAPIと動作は維持。共有mutex・core1停止・配置検査が成功した後、ストアの読取り前に呼出し側の許可を再検査する。拒否時は読取り・消去・プログラムを行わず、旧世代を保持する。解除失敗はStorageErrorを優先。既存reserved_flash.cppの統合試験にケースを追加し、GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS。試験対象と既存依存のblob SHAを照合。IRQと消去・プログラム間の原子性、実ポート接続は未実施。

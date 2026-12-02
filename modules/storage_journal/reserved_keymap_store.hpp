@@ -13,11 +13,13 @@ public:
 	ReservedKeymapStore(const ReservedKeymapStore&)=delete;
 	ReservedKeymapStore& operator=(const ReservedKeymapStore&)=delete;
 	bool faulted() const{ return flash_.faulted(); }
-	StoreResult save(const DynamicKeymap& map,bool allowed,bool idle){
+	StoreResult save(const DynamicKeymap& map,bool allowed,bool idle){ return saveChecked(map,allowed,idle,[]{ return StoreResult::Ok; }); }
+	// 共有排他取得後に呼出し側の許可を再検査する。IRQとの原子性は呼出し側の責務とする。
+	template<class Check> StoreResult saveChecked(const DynamicKeymap& map,bool allowed,bool idle,Check check){
 		if(!allowed){ return StoreResult::Denied; }
 		if(!idle){ return StoreResult::Busy; }
 		StoreResult result=StoreResult::StorageError;
-		const auto run=flash_.run([&](Flash&){ result=store_.save(map,true,true); return true; });
+		const auto run=flash_.run([&](Flash&){ result=check(); if(result==StoreResult::Ok){ result=store_.save(map,true,true); } return true; });
 		// 排他解除失敗やI/O異常は内部ストアの成功結果より優先する。
 		switch(run){
 		case FlashRun::Ok: return result;
