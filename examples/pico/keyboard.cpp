@@ -9,6 +9,7 @@
 using namespace keycore;
 extern "C" uint8_t ITF_HID_KB;
 extern "C" bool is_busy(void);
+extern "C" std::uint32_t keycore_usb_generation(void);
 namespace {
 // Pico 1用の試験ボード定義。各GPIOとGNDの間にスイッチを接続する。
 constexpr unsigned pins[]={2,3,4};
@@ -26,7 +27,7 @@ Configuration config(dynamic,boardId);
 KeymapTransaction<count*2> transaction(dynamic,boardId,30000);
 TransactionFeature<count*2> feature(config,transaction);
 SettingGate gate;
-std::uint32_t session=0;
+std::uint32_t session=0, observedGeneration=0;
 bool initialized=false, connected=false;
 Action resolve(std::size_t i){ return layers.resolve(i); }
 void emit(Action a,bool down){ layers.hold(a.layer,down); hid.apply(a,down); queue.push(hid.report()); }
@@ -38,10 +39,12 @@ bool idle(){
 	return true;
 }
 void disconnect(){ connected=false; gate.reset(); feature.reset(); }
+void syncUsbSession(){ const auto current=keycore_usb_generation(); if(current!=observedGeneration){ observedGeneration=current; disconnect(); } }
 // タスクとHIDコールバックで同じ物理許可を検査する。
 bool allowed(std::uint32_t now){ const bool pressed=!gpio_get(configPin); gate.sample(pressed,now); return gate.allowed(pressed); }
 }
 extern "C" void keycore_keyboard_task(void){
+	syncUsbSession();
 	if(!initialized){ for(auto pin:pins){ gpio_init(pin); gpio_set_dir(pin,GPIO_IN); gpio_pull_up(pin); } gpio_init(configPin); gpio_set_dir(configPin,GPIO_IN); gpio_pull_up(configPin); initialized=true; }
 	const auto now=to_ms_since_boot(get_absolute_time());
 	for(std::size_t i=0;i<count;++i){ if(debounce[i].update(!gpio_get(pins[i]),now,5)){ engine.event({i,debounce[i].stable,now}); } }
@@ -54,11 +57,14 @@ extern "C" void keycore_keyboard_task(void){
 }
 // 設定用HIDのFeature Reportだけから呼び出す。認証用インターフェースとは共有しない。
 extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
+	syncUsbSession();
 	if(!online()){ disconnect(); return; }
 	const auto now=to_ms_since_boot(get_absolute_time());
 	feature.set(data,size,session,now,allowed(now),idle());
+	syncUsbSession();
 }
 extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
+	syncUsbSession();
 	if(!online()){ disconnect(); return 0; }
 	const auto now=to_ms_since_boot(get_absolute_time());
 	feature.tick(session,now,allowed(now),idle());
