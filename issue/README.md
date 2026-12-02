@@ -18,7 +18,7 @@
 | [0012](0012-host-source-bundle.md) | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A〜G の実機不要作業を先行完了する | 作業中 | A〜Gの実機不要作業を継続中 | — |
-| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 作業中 | 保存HID・遅延実行のホスト試験済み、物理Flash未接続 | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | 設定の二重スロット永続化 (D) | 作業中 | 保存HID・予約境界検査のホスト試験済み、物理Flash未接続 | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | 作業中 | PIO・上位通信・Pico左右UF2生成成功、実機確認残り | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合処理のホスト試験済み、ボード・動的設定接続残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | 作業中 | CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り | [0014](0014-prehardware-a-g.md) |
@@ -42,4 +42,4 @@
 | [0036](0036-password-manager.md) | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
 | [0038](0038-save-feature.md) | 設定保存要求・結果確認のHID拡張 (D) | 完了 | 保存HID・PCクライアント・模擬試験完了 | [0015](0015-keymap-journal.md) |
-| [0039](0039-reserved-layout.md) | RP2040予約領域のリンク時・実行時境界検査 (D) | 作業中 | 予約シンボルと実容量検査を実装予定 | [0015](0015-keymap-journal.md) |
+| [0039](0039-reserved-layout.md) | RP2040予約領域のリンク時・実行時境界検査 (D) | 完了 | 予約シンボル・実容量検査の共通処理とホスト試験完了 | [0015](0015-keymap-journal.md) |

@@ -14,7 +14,9 @@ def reserve(source):
 	anchor = 'INCLUDE "pico_flash_region.ld"'
 	if source.count(anchor) != 1:
 		raise ValueError('Unexpected Pico SDK linker script')
-	return source.replace(anchor, 'FLASH(rx) : ORIGIN = 0x10000000, LENGTH = 0xfe000', 1)
+	if '__flash_binary_start' not in source or '__flash_binary_end' not in source:
+		raise ValueError('Missing Pico SDK binary boundary symbols')
+	return source.replace(anchor, 'FLASH(rx) : ORIGIN = 0x10000000, LENGTH = 0xfe000', 1) + '\n/* KeyCore reserved layout: absolute XIP addresses, not stored values. */\n__keycore_reserved_start = ORIGIN(FLASH) + LENGTH(FLASH);\n__keycore_reserved_end = __keycore_reserved_start + 0x2000;\nASSERT(__flash_binary_start == ORIGIN(FLASH), "KeyCore invalid firmware start")\nASSERT(__flash_binary_end > __flash_binary_start && __flash_binary_end <= __keycore_reserved_start, "KeyCore firmware overlaps reserved Flash")\nASSERT(__keycore_reserved_start == 0x100fe000 && __keycore_reserved_end == 0x10100000, "KeyCore invalid reserved layout")\n'
 
 
 def verify_uf2(data):

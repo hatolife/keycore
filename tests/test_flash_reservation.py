@@ -1,6 +1,9 @@
 import importlib.util
 from pathlib import Path
 import struct
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 SPEC = importlib.util.spec_from_file_location('reserve', Path(__file__).resolve().parents[1] / 'scripts/reserve-keymap-flash.py')
@@ -17,11 +20,31 @@ def block(address, index=0, count=1, flags=0x2000, family=MODULE.FAMILY, size=25
 
 class ReservationTest(unittest.TestCase):
 	def test_linker(self):
-		s = 'MEMORY { INCLUDE "pico_flash_region.ld"\nRAM(rwx) : ORIGIN = 0x20000000, LENGTH = 256k }'
-		self.assertEqual(MODULE.reserve(s), s.replace('INCLUDE "pico_flash_region.ld"', 'FLASH(rx) : ORIGIN = 0x10000000, LENGTH = 0xfe000'))
-		for bad in ('', s+s):
+		s = 'MEMORY { INCLUDE "pico_flash_region.ld"\nRAM(rwx) : ORIGIN = 0x20000000, LENGTH = 256k }\nSECTIONS { .text : { __flash_binary_start = .; *(.text) __flash_binary_end = .; } > FLASH }\n'
+		result = MODULE.reserve(s)
+		self.assertTrue(result.startswith(s.replace('INCLUDE "pico_flash_region.ld"', 'FLASH(rx) : ORIGIN = 0x10000000, LENGTH = 0xfe000')))
+		self.assertIn('__keycore_reserved_start = ORIGIN(FLASH) + LENGTH(FLASH);', result)
+		for bad in ('', s+s, s.replace('__flash_binary_end','missing')):
 			with self.assertRaises(ValueError):
 				MODULE.reserve(bad)
+
+	@unittest.skipUnless(all(shutil.which(x) for x in ('as','ld','nm')), 'GNU assembler/linker required')
+	def test_linker_boundaries(self):
+		s = 'MEMORY { INCLUDE "pico_flash_region.ld" }\nSECTIONS { .text : { __flash_binary_start = .; *(.text) __flash_binary_end = .; } > FLASH }\n'
+		with tempfile.TemporaryDirectory() as directory:
+			p = Path(directory)
+			(p/'reserved.ld').write_text(MODULE.reserve(s))
+			for size,success in ((0xfe000,True),(0xfe001,False)):
+				(p/'image.s').write_text('.text\n.space '+str(size)+'\n')
+				subprocess.run(['as','-o',str(p/'image.o'),str(p/'image.s')],check=True)
+				r = subprocess.run(['ld','-T',str(p/'reserved.ld'),'-o',str(p/'image.elf'),str(p/'image.o')],capture_output=True)
+				self.assertEqual(r.returncode==0,success,r.stderr)
+				if success:
+					out = subprocess.check_output(['nm',str(p/'image.elf')],text=True)
+					symbols = {line.split()[-1]:int(line.split()[0],16) for line in out.splitlines()}
+					self.assertEqual(symbols['__keycore_reserved_start'],0x100fe000)
+					self.assertEqual(symbols['__keycore_reserved_end'],0x10100000)
+					self.assertEqual(symbols['__flash_binary_end'],0x100fe000)
 
 	def test_uf2(self):
 		b = MODULE.BASE

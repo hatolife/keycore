@@ -66,3 +66,5 @@
 0038: 保存HIDと既存保存/一括設定の関連C++試験5件をGCC/Clang ASan/UBSanで各5/5実行成功。実Flash・全体CMakeは未試験。
 
 0038: PC側SaveClient Python 5/5・既存bulk 3/3・board ID 2/2 PASS。模擬通信のみ。実機未試験。
+
+0039: ホストGNU ldを含む予約/UF2検査3/3、GCC/ClangのRP2040予約配置検査各1/1 PASS。合計5実行。実ARM/Flash未試験。
