@@ -45,3 +45,4 @@
 | [0039](0039-reserved-layout.md) | RP2040予約領域のリンク時・実行時境界検査 (D) | 完了 | 予約シンボル・実容量検査の共通処理とホスト試験完了 | [0015](0015-keymap-journal.md) |
 | [0040](0040-reserved-flash-driver.md) | 予約Flashドライバーの排他実行基盤 (D) | 完了 | 予約Flash排他ドライバー共通処理・模擬試験完了 | [0015](0015-keymap-journal.md) |
 | [0041](0041-rp2040-flash-port.md) | 上流共有mutexを利用するRP2040 Flashポート試作 (D) | 完了 | 共有mutexポート・予約版ステージング・模擬試験完了 | [0015](0015-keymap-journal.md) |
+| [0042](0042-startup-restore.md) | 予約版Picoの起動時読み取り専用復元 (D) | 作業中 | 起動時の検証済み設定復元と明示生成オプションを実装予定 | [0015](0015-keymap-journal.md) |
