@@ -76,3 +76,5 @@ DeferredSaveを追加。USBコールバックからは保存を予約するだ�
 0042: 予約版Picoのみ起動時読取り専用復元を接続。明示的な実験生成オプションを追加。実行時保存とSS44は未接続。
 
 ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/runs/46979534393)、artifact-build `9e7189fe5224546078b2ef82731d5c669270a781`、KeyCore `0f7e11c634383d6b08d49eefbbce86ded9fec4b7`。予約版Picoの起動時読取り専用復元、UF2/ELFサイズを対象とする。確認時点で生成中、成功・失敗は未確定。Actionsで試験やバイナリ公開は行わない。
+
+予約Flashと設定保存ストアの接続は [0044](0044-reserved-store.md) で追跡する。
