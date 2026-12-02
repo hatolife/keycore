@@ -2,7 +2,7 @@
 
 親: [0015 設定の二重スロット永続化](0015-keymap-journal.md)
 状態: 作業中
-進捗: 実書込み経路の明示実験構成・模擬Flash統合試験完了、ビルド指定・実ARM生成残り
+進捗: 実書込み専用ビルド指定・ホスト統合試験完了、実ARM生成結果待ち
 
 - [x] SaveFeatureのPending要求番号を信頼できるボード側へ通知し、応答の実転送完了と対応付ける。
 - [x] 認証の物理承認待ち等からも再入するexecute_tasksではなく、core0_loopの外側に保存実行場所を分離する。
@@ -41,3 +41,7 @@ UsbSaveEventsにboard/tokenで照合する短命な許可を追加。SETUP・接
 ## 実書込み経路の実験構成
 
 KEYCORE_USB_SAVE_WRITEを明示定義した場合だけ実ReservedKeymapStore/Rp2040FlashPortに接続する（現時点ではファームウェアの生成指定は未追加）。DeferredSave::validateで期限・予約時設定・接続・物理許可を副作用なく再検査。共有排他取得後にガードを登録し、各物理操作前に同じboard/token、接続世代、設定許可、rawキー、認証busy、HID IN状態、未処理USBキュー、期限、USBコントローラのINTS/SIE_STATUS/BUFF_STATUSを検査。SOF単独は許容。処理開始後の物理消去・programは途中で中止できず、次の操作前の判定で停止する。中途失敗はStorageErrorで報告し、旧世代を消去しない。GCC/Clang C++14 ASan/UBSan実ボードコード＋模擬ポート統合各PASS。初回保存、無変更、排他取得中の新SETUP・期限切れ、消去後のUSB割込み保留と旧設定の復元、再保存成功を確認。書込みなし構成の再試験と通常版構文検査も各PASS。実機・電源断・実USB・認証データ保持は未確認。実験生成の指定とARM検証は残る。
+
+## 実験書込み版のビルド指定
+
+KEYCORE_EXPERIMENTAL_SAVE_WRITE=1を独立指定した場合のみ書込みを有効にする。予約領域、予約ポート、USB完了検出の明示指定がすべて必要。出力先はpico-integrated-reserved-port-usb-write。通常版と書込みなし試作版は従来動作を維持する。sh構文検査と不正オプション拒否4/4 PASS。生成専用workflowを追加し、実機への書込み・artifact配布は行わない。
