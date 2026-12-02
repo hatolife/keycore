@@ -1,7 +1,7 @@
 # 0020 オンライン設定ツール (D)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: 一括適用HID/CLI/GUIモック試験済み
+状態: Pico一括適用接続・統合モック試験済み
 
 - [x] Pythonの設定HIDクライアント、list/info/get/set/dump。
 - [x] 要求ID・応答アドレス・長さ・ステータス・アクション検査、書き込み後の読み戻し。
@@ -54,3 +54,9 @@
 - [x] KCKMファイルのサイズ・CRC・機種ID・全アクション検査、変更件数の事前表示、明示操作でのop5〜7一括適用、全キー読み戻し。
 - [x] Chromium/Playwright 6/6 PASS（既存3件、新規3件）。機種違い、未対応版、途中拒否、commit応答消失を確認。個別Setへの自動フォールバックとcommit自動再送はしない。
 - [ ] Picoの実タスク接続・実USB検証。現時点ではRAMへの一括適用のGUI試作。所有者確認や永続化は別作業。
+
+## Pico統合
+
+- [x] Pico 1試作の設定HIDにTransactionFeatureを接続。接続世代、GP5許可、入力停止、認証busy、30秒の期限をタスクおよびHID要求時に検査する。
+- [x] GCC/Clang C++14 ASan/UBSanのcomposite試験各1/1 PASS。既存単一キー変更、許可解除・認証busy・切断での一括適用中断、再接続時の新規許可要求、適用後の実キー出力をモックで確認。
+- [ ] ARM再生成、実USB、USB reset/mount通知による世代管理の強化。現状はmounted/suspendedの観測に依存し、観測間の瞬間的な再接続や別プロセスを識別する保証はない。SS44は読み取り専用を維持。Flash書込み未接続。
