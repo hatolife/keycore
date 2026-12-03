@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: Pico 1 Basic NCM読取り専用評価構成を接続、ARM生成・TLS・製品統合残り
+進捗: Pico 1 Basic UF2生成・TLSホスト試験済み、実TLS・SS44製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -184,3 +184,13 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試
 評価用生成コマンド（未実行）: `KEYCORE_MANAGER_NCM_PREVIEW=1 KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 sh scripts/build-auth.sh integrated`。Pico 1専用、出力名にmanager-ncm-previewを追加する。未評価ROSCを利用するため、実資格情報を登録する通常配布用ではない。暫定固定IP/単一PC構成であり、複数台同時接続・個体別信頼・OS互換性は未解決。
 
 次の作業: 固定版SDK/ARM環境でのコンパイルとUF2生成・容量評価、更新したlwIP Basic回帰、NCMキュー/停止・再接続・Windowsブラウザー実通信の確認、TLS実ポート/個体証明書と信頼確立、SS44物理操作/設定権限/FIDO排他/保存の製品接続、0024 I1〜I6での実型結合。ローカルにARMコンパイラ・固定版SDK/lwIP/Mbed TLSライブラリがない。実機だけが残る状態ではないため0025は作業中を維持する。
+
+## Pico 1評価UF2生成・固定版TLSホスト検証（2026-12-03）
+
+- [1dfecfe](https://github.com/hatolife/keycore/commit/1dfecfe289f84d1b80ae5a39102a03bc60aed57): 固定版Pico Keys SDKのUSBデバイス記述子の実際の値にステージ置換条件を修正。fixture試験2/2 PASS、上流実ソースの対象アンカー各1件を照合。
+- [4dc13af](https://github.com/hatolife/keycore/commit/4dc13afe1d0b77ca57cd370c301594746d5ff573): 明示要求でのみ生成する評価UF2用ワークフローを追加。生成要求 [9d9cdcf](https://github.com/hatolife/keycore/commit/9d9cdcf6831e6989b611ccd4e7d3679e774117e8)、[Actions run 47103523242](https://github.com/hatolife/keycore/actions/runs/47103523242) SUCCESS、artifact 15716498937を取得しUF2のSHA256SUMS一致を確認。固定SDK/ARMでリンク済み。Flash load image 558336/1048576 byte (53.247%)、静的RAM section 123652/270336 byte (未割当146684 byte)。実行時ピークRAMやTLS込み容量ではない。compile_commands.jsonの283翻訳単位で上流REST/TLSサーバー・dhserver.c/dnserver.c/上流lwip.cの非コンパイルを確認。ELF mapでNCM reset/alternate/受信・lwip_itf_init・KCKM読出しの実リンクを確認。実USB/Windows/ブラウザー動作は未試験。未評価ROSC利用の隔離評価版であり通常配布は禁止。
+- [f97979b](https://github.com/hatolife/keycore/commit/f97979bc0d4898781813b3f70ece38dfde3df0f4): `keycore/auth/transport/manager_tls_mbedtls.hpp` に実Mbed TLS非ブロッキングサーバーを追加。TLS 1.2 / ECDHE-ECDSA-AES128-GCM-SHA256、P-256の一時ECDHE群、証明書/秘密鍵一致検査、1ステップのハンドシェイク、短いBIO送受信、WANT時の同じ書込み範囲への再試行、close_notify、失敗時コンテキスト破棄。固定版068ff08をホスト標準設定でビルドして実ライブラリ使用。独立生成した試験証明書の検証クライアントとの双方向通信、誤ホスト名/未信頼証明書/不一致鍵/平文/EOF拒否、WANT後の別バッファ拒否をGCC・Clang C++14 ASan/UBSanで各PASS（試験とアダプターを計装、ライブラリ本体は標準ビルド）。試験用秘密鍵は保存しない。実USB/TCP・論理HTTPチャネルには未接続。TLS成立はクライアント側の証明書信頼や本人認証の証拠ではない。個体証明書の生成・永続化・信頼登録、実BIO、期限・世代失効、暗号文送信キューとACK、製品暗号設定・容量を別途検証するまでVerifiedHttps/Secureを有効にしない。
+
+ローカル回帰: 以前未実行だったa7e3966の待受停止を含むmanager_lwip_basic、manager_usb_http、manager_http_exchange、manager_http_channel、manager_http_response、manager_http_ui、manager_accessのGCC/Clang C++14 ASan/UBSan各7/7 PASS。ローカルに取得したアーカイブを元に修正3ファイルをmainとblob SHA一致させて試験した。全体は[ソース生成149235e](https://github.com/hatolife/keycore/commit/149235e0936bfb5d1df990420f2f6302e7d0b3db)（main f97979bと同じ追跡ソース）に対し`scripts/test-local.sh host`を実行。最初に0035のバックアップ試験2ファイルでtoolsのimport検索パス不足を発見し、[70db0b2](https://github.com/hatolife/keycore/commit/70db0b2d4015aae25c0dbe78d73507bc78fa34a0)で試験側だけ修正。再実行は終了コード0、KeyCore CTest 97/97、SS44 CTest 26/26、Python 49実行単位・290試験、Node/shell・一覧整合性検査PASS。全体sanitized/all、固定上流ステージ一式のローカル試験、OpenPGP.js相互運用、ブラウザーUI、FIDOエミュレーション、実機は未実施。製品コードの変更を0035に加えていない。
+
+残り: 実TLS/TCP BIOとUSB世代・信頼登録に拘束した論理HTTPセッションの接続、TLS込みARM生成・容量評価、SS44の製品共通サービス/物理許可・FIDO排他・設定保存と0024 I1〜I6の実型結合、必要な全体sanitized/ブラウザー回帰、0072実機確認。Basic読取り評価版のARM生成阻害は解消したが、実機以外の残作業があるため作業中を維持する。
