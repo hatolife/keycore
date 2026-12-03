@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: 台帳・手動登録/訂正・新旧関連付け・暗号化バックアップ往復試験済み、個体照合・日時入力・本体保存・GUI残り
+進捗: 日時編集・CTAP選択取込み・復旧一覧・暗号化往復の局所試験済み、製品個体照合・Secure通信・本体保存・復旧HTML統合残り
 
 ## 目的
 
@@ -82,3 +82,15 @@ ManagerInventoryに非discoverable FIDO2/U2Fの手動登録・訂正を追加。
 ローカルPython 5/5 PASS。v1/v2移行、リンク追加/解除、既存編集との共存、認証失効、異常グラフ、部分バックアップ、GnuPG 2.4.7/libgcrypt 1.11.0によるパスフレーズ暗号化・復号・部分インポート候補の完全一致を確認。実装2ファイル・新規試験・selective_backup.py・keymap_history.py・backup_openpgp.py・backup_passphrase.py・passkey_metadata.pyのGit blob SHA一致。manager_access.pyは取得内容を転記したローカル試験用ソースのblob SHAが一致しなかったため完全同一性は未確認。config_client.pyはvalidate_actionのみ取得内容を使用。scripts/test-local.shへ登録。製品本体の暗号化保存、全体回帰、GUI、実機照合は未実施。
 
 コミット: 2a58bc373b23295473279557b234d64997e311b5 / 01abdcad6717ae650884d6f14e73c1a022a25083 / 6e82779c3a96f1fcfd3c74bffb68dcd15be17b5f / 8a0a4dae055f50d6b576f0b1c64fb47308b6c570 / 4bbdb83edd008005abf90efb15c82354f99eb76d。
+
+## 日時編集・カタログ取込み・復旧一覧（2026-12-03）
+
+- `inventory_times.py` / ManagerInventory.edit_reported_time: 作成・登録日時のみ利用者申告・推定・不明へ変更。確認済み値や他の取得元の記録は上書きしない。選択レコード全体の照合、認証・排他を維持し、v1/v2/v3形式は変更しない。
+- `inventory_capture.py` / CredentialSelection.consume_inventory / ManagerInventory.begin_passkey_capture・capture_passkey: 同一接続で信頼済み上位層が取得した検証済みCTAPカタログから明示選択したdiscoverable credentialを追加。接続・認証世代、ハンドル、新旧カタログの対象全体、台帳スナップショットを照合し、選択は一度限り。別接続・再認証・対象変更・未確認・不正時刻を拒否。raw credential ID/user handleは台帳やバックアップに収録しない。同名項目を自動統合せず、新規記録とする。初回/最終確認日時はホスト時計由来の推定とし、作成/登録日時には代入しない。存在状態は取得時点の認証器内の状態。個体表示名は信頼済み上位層の入力であり、永続的な物理個体識別の証明ではない。実CTAP I/O、排他的接続所有、接続世代通知、ロック時の選択情報の即時RAM消去は上位層に残る。
+- `configurator/recovery_inventory.js`: 復号・検証済み台帳v1/v2/v3の表示部品。サービス/RP ID・アカウント・認証方式・機器・取得元・存在状態・PIN設定状態・日時・メモ・再登録進捗・新旧関係を表示。日時不明を末尾とする昇降順、日付精度維持、ローカル時刻と元のUTC値の併記。明示操作で選択時レコードのコピーと申告進捗を上位層へ渡し、成功を先取りしない。textContentでDOMを構築し、null指定で表示を除去、除去済みボタンの操作を拒否。台帳の網羅性・アカウント復旧を保証しない旨を表示する。通信・保存・暗号化処理は追加しない。製品Manager/独立復旧HTMLへの組込み、認証・復号後スキーマ検証・RAMライフサイクルは上位層で実装する。
+
+ローカル検証: 日時編集4/4、CTAP選択取込み5/5、Chromium復旧一覧4/4、既存v3関連付け・暗号化往復5/5、計18/18 PASS。0027一括編集APIを含む最新版で再試験し、変更した実装・試験と取得した依存ファイルのGit blob SHA一致を確認。config_client.pyのみvalidate_action関数を同内容で抜粋。cloneは環境のDNS制限で不可、全体回帰・ARM・実機は未実施。新規試験はtest-local.shへ登録済み。
+
+残り: 0024/0025/0028のSecureな製品管理経路と認証、0026/0027の実CTAP接続・永続個体照合、PIN状態・0021のOATH一覧取得との連携、0031の本体暗号化保存庫と独立復旧HTMLへの接続、0035の明示的な復元適用、0033の平文寿命管理、0022の製品回帰、0072の実機確認。依存先の完成前にBasic経路や平文PC常用保存で代替しない。ホスト用部品の完成と製品統合の完了は区別し、状態は作業中を維持。
+
+コミット: 01deb49 / 70efbdd / 376d23d / de72b8c / fd1d029 / cdfe5db / bab215f / efd2086 / 1950d3a / 808dc34 / 6011b3d / 8cc05b7 / 2ba09fa / 586b6ae / 91504cb。
