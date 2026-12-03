@@ -29,6 +29,7 @@ def build(package):
 	with tarfile.open(package, 'r:gz') as archive:
 		library = archive.extractfile('package/dist/openpgp.min.js').read()
 		license_text = archive.extractfile('package/LICENSE').read().decode('utf-8')
+	license_text = '\n\n'.join([(ROOT / 'LICENSE').read_text(encoding='utf-8'), license_text, (ROOT / 'LICENSES/GPL-3.0.txt').read_text(encoding='utf-8')])
 	if digest(library) != SCRIPT_SHA256:
 		raise ValueError('unexpected OpenPGP.js script hash')
 	library = library.decode('utf-8').removesuffix('//# sourceMappingURL=openpgp.min.js.map\n')
