@@ -134,12 +134,53 @@ def add_remaining_secret_cleanup(stage):
     path.write_text(text.replace(old, '        uint8_t kvault[VAULT_KEY_BYTES] KEYCORE_PIN_WIPE(vault_key) = {0};'))
 
 
+def add_owned_buffer_cleanup(stage):
+    # ヒープの認証データは割当時のサイズを保持し、解放直前に消去する。
+    for filename in ('cbor_make_credential.c', 'cbor_get_assertion.c'):
+        path = stage / 'src/fido' / filename
+        replace_once(path, '    uint8_t *aut_data = NULL;', '    uint8_t *aut_data = NULL;\n    size_t aut_data_size = 0;')
+        release = '        mbedtls_ecp_keypair_free(&ekey);\n' if filename == 'cbor_make_credential.c' else ''
+        replace_once(path, '    aut_data = (uint8_t *) calloc(1, aut_data_len + clientDataHash.len);',
+                     '    if (clientDataHash.len > SIZE_MAX - aut_data_len) {\n' + release +
+                     '        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }\n'
+                     '    aut_data_size = aut_data_len + clientDataHash.len;\n'
+                     '    aut_data = (uint8_t *) calloc(1, aut_data_size);\n'
+                     '    if (!aut_data) {\n' + release +
+                     '        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }')
+        replace_once(path, '    if (aut_data) {\n        free(aut_data);',
+                     '    if (aut_data) {\n        mbedtls_platform_zeroize(aut_data, aut_data_size);\n        free(aut_data);')
+        if filename == 'cbor_make_credential.c':
+            replace_once(path, '        CBOR_FREE_BYTE_STRING(extensions.credBlob);',
+                         '        if (extensions.credBlob.data && !extensions.credBlob.nofree) {\n'
+                         '            mbedtls_platform_zeroize(extensions.credBlob.data, extensions.credBlob.len);\n        }\n'
+                         '        CBOR_FREE_BYTE_STRING(extensions.credBlob);')
+        else:
+            replace_once(path, '    if (datax) {\n        free(datax);',
+                         '    if (datax) {\n        mbedtls_platform_zeroize(datax, lenx);\n        free(datax);')
+            replace_once(path, '#include "pin_secret_cleanup.h"', '#include "pin_secret_cleanup.h"\nKEYCORE_PIN_WIPE_SIZE(512, 512)')
+            replace_once(path, '    uint8_t ext[512] = {0};\n', '')
+            replace_once(path, 'int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {',
+                         'int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {\n    uint8_t ext[512] KEYCORE_PIN_WIPE(512) = {0};')
+
+    path = stage / 'src/fido/credential.c'
+    replace_once(path, '            CBOR_FREE_BYTE_STRING(cred->extensions.credBlob);',
+                 '            if (cred->extensions.credBlob.data && !cred->extensions.credBlob.nofree) {\n'
+                 '                mbedtls_platform_zeroize(cred->extensions.credBlob.data, cred->extensions.credBlob.len);\n            }\n'
+                 '            CBOR_FREE_BYTE_STRING(cred->extensions.credBlob);')
+
+    # KEEPALIVEには独立したゼロ初期化済みフレームを使う。進行中の応答には触れない。
+    path = stage / 'pico-keys-sdk/src/usb/hid/hid.c'
+    replace_once(path, '    CTAPHID_FRAME *resp = (CTAPHID_FRAME *) (hid_tx[ITF_HID_CTAP].buffer + sizeof(hid_tx[ITF_HID_CTAP].buffer) - 64);\n    //memset(ctap_resp, 0, sizeof(CTAPHID_FRAME));',
+                 '    CTAPHID_FRAME frame = {0};\n    CTAPHID_FRAME *resp = &frame;')
+
+
 def prepare(source, stage, integrated):
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
     add_pin_secret_cleanup(stage)
     add_credential_secret_cleanup(stage)
     add_remaining_secret_cleanup(stage)
+    add_owned_buffer_cleanup(stage)
     sdk = stage / 'pico-keys-sdk'
     button = sdk / 'src/button.c'
     replace_once(button, '#include "button.h"', '#include "button.h"\n#include "presence.h"')
