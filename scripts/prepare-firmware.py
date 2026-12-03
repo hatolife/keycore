@@ -108,6 +108,20 @@ def prepare(source, stage, integrated):
     }
 ''')
     replace_once(button, 'int button_wait(void) {', 'int button_wait(void) {\n    if (req_button_pending) { return 2; }')
+    if integrated:
+        # 複合版ではUSB接続世代に拘束した共通承認処理を使用する。
+        replace_once(button, '#include "presence.h"', '#include "physical_presence_bridge.h"')
+        replace_once(button, '    keycore_presence_t presence = {0};\n', '')
+        replace_once(button, '    while (!accepted && !cancel_button) {', '''    if (!keycore_presence_begin(start_button, button_timeout)) {
+        cancel_button = true;
+    }
+    while (!accepted && !cancel_button) {''')
+        replace_once(button, '            accepted = keycore_presence_step(&presence, picok_board_button_read(), now);', '''            if (cancel_button) { break; }
+            int result = keycore_presence_poll(picok_board_button_read(), now);
+            accepted = result == 1;
+            if (result == 2) { cancel_button = true; }''')
+        replace_once(button, '    led_set_mode(led_mode);', '    keycore_presence_end();\n    led_set_mode(led_mode);')
+
     usb = sdk / 'src/usb/usb.c'
     mask = 'PHY_USB_ITF_HID | PHY_USB_ITF_KB' if integrated else 'PHY_USB_ITF_HID'
     replace_once(usb, '\n#ifdef USB_ITF_HID\n    ITF_HID_TOTAL = 0;', f'\n    enabled_usb_itf = {mask};\n#ifdef USB_ITF_HID\n    ITF_HID_TOTAL = 0;')
@@ -120,6 +134,7 @@ def prepare(source, stage, integrated):
         f.write('target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/auth")\n')
         if integrated:
             f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/usb_generation.cpp")\n')
+            f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/physical_presence_bridge.cpp")\n')
             f.write('add_subdirectory("${KEYCORE_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/keycore")\n')
             f.write('if(KEYCORE_BOARD_DIR)\n')
             f.write('    include("${KEYCORE_BOARD_DIR}/keycore-board.cmake")\n')

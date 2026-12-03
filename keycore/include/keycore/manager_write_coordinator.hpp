@@ -1,0 +1,94 @@
+#pragma once
+#include <keycore/manager_owner_session.hpp>
+#include <keycore/manager_write_fence.hpp>
+namespace keycore {
+// 既存の権限・本人認証・物理承認・排他を一つの設定書込み境界にまとめる。
+// 単一実行文脈専用。channel、transport、targetは検証済みの内部接続・予約層から渡す。
+class ManagerWriteCoordinator {
+	ManagerAccess& access_;
+	ManagerOwnerSession& owner_;
+	ManagerWriteFence fence_;
+	ManagerWriteTarget pending_{},active_{};
+	ManagerTransport transport_=ManagerTransport::Http;
+	std::uint32_t pendingSession_=0,activeSession_=0,requested_=0;
+	std::uint64_t serial_=0;
+	bool physicalRequired_=false;
+	static bool operation(ManagerWriteKind kind,ManagerOperation& op){
+		switch(kind){
+		case ManagerWriteKind::Apply: op=ManagerOperation::ApplyKeymap; return true;
+		case ManagerWriteKind::Save: op=ManagerOperation::SaveKeymap; return true;
+		case ManagerWriteKind::Reset: op=ManagerOperation::FactoryReset; return true;
+		default: return false;
+		}
+	}
+	void clear(){ pending_={}; pendingSession_=0; physicalRequired_=false; }
+	bool sameOwner(const ManagerWriteTarget& t,std::uint32_t session,std::uint32_t now){
+		if(!session){ return access_.mode()==ManagerMode::Basic; }
+		return access_.mode()==ManagerMode::Secure && owner_.sessionId(t.channel,now)==session;
+	}
+	bool poll(std::uint32_t now){
+		if(!fence_.poll(access_.generation(),now)){ clear(); return false; }
+		if(pending_.target && (pending_.generation!=access_.generation() || now-requested_>=30000u || !sameOwner(pending_,pendingSession_,now))){ fence_.invalidate(); clear(); }
+		return true;
+	}
+public:
+	ManagerWriteCoordinator(ManagerAccess& access,ManagerOwnerSession& owner):access_(access),owner_(owner){}
+	bool reserve(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now){
+		ManagerOperation op{};
+		if(!poll(now) || pending_.target || !operation(t.kind,op) || t.generation!=access_.generation()){ return false; }
+		std::uint32_t session=0;
+		if(access_.mode()==ManagerMode::Secure){ session=owner_.sessionId(t.channel,now); if(!session){ return false; } }
+		else if(access_.mode()!=ManagerMode::Basic){ return false; }
+		ManagerEvidence evidence{transport,session!=0,true,true,false,t.generation};
+		if(!access_.admit(op,evidence) || !fence_.reserve(t,access_.generation(),now)){ return false; }
+		evidence.physicalApproval=false;
+		physicalRequired_=!access_.admit(op,evidence);
+		pending_=t; pendingSession_=session; transport_=transport; requested_=now; serial_=t.target; return true;
+	}
+	// 対象番号は全操作で共有し、ホストから指定された番号を新規予約に使わない。
+	bool reserveNew(ManagerWriteKind kind,std::uint64_t channel,ManagerTransport transport,std::uint32_t now,ManagerWriteTarget& out){
+		out={}; if(serial_==UINT64_MAX){ return false; }
+		const ManagerWriteTarget t{access_.generation(),channel,serial_+1,kind};
+		if(!reserve(t,transport,now)){ return false; }
+		out=t; return true;
+	}
+	bool reservationValid(const ManagerWriteTarget& t,std::uint32_t now){ return poll(now) && pending_.target && pending_==t; }
+	bool cancelReservation(const ManagerWriteTarget& t){ if(!pending_.target || !(pending_==t)){ return false; } fence_.invalidate(); clear(); return true; }
+	// 操作別の再認証は同じ予約に対してのみ開始する。
+	std::uint32_t beginReauth(const ManagerWriteTarget& t,std::uint32_t now){
+		ManagerOperation op{};
+		if(!poll(now) || !(pending_==t) || !pendingSession_ || !operation(t.kind,op)){ return 0; }
+		return owner_.beginReauth(t.channel,op,t.target,now);
+	}
+	bool physical(std::uint64_t event,std::uint32_t now){
+		const bool ok=poll(now); const bool approved=fence_.physical(event,access_.generation(),now);
+		return ok && approved && physicalRequired_;
+	}
+	std::uint64_t beginWrite(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now){
+		if(active_.target){ return 0; }
+		ManagerOperation op{};
+		if(!poll(now) || !(pending_==t) || transport!=transport_ || !operation(t.kind,op)){ fence_.invalidate(); clear(); return 0; }
+		const bool physical=physicalRequired_; const auto session=pendingSession_; clear();
+		const auto id=fence_.beginWrite(t,physical,access_.generation(),now);
+		if(!id){ return 0; }
+		bool allowed=false;
+		if(session){ allowed=owner_.admit(t.channel,op,t.target,physical,now); }
+		else{ allowed=access_.admit(op,{transport,false,false,physical,false,t.generation}); }
+		if(!allowed){ fence_.finishWrite(id); return 0; }
+		active_=t; activeSession_=session; return id;
+	}
+	bool canContinue(std::uint64_t id,std::uint32_t now){
+		if(!active_.target){ return false; }
+		if(!sameOwner(active_,activeSession_,now)){ fence_.invalidate(); }
+		return fence_.canContinue(id,access_.generation(),now);
+	}
+	bool finishWrite(std::uint64_t id){ if(!fence_.finishWrite(id)){ return false; } active_={}; activeSession_=0; return true; }
+	void channelClosed(std::uint64_t channel){
+		owner_.channelClosed(channel);
+		if(channel && (pending_.channel==channel || active_.channel==channel)){ fence_.invalidate(); clear(); }
+	}
+	void invalidate(){ fence_.invalidate(); clear(); }
+	std::uint64_t beginFido(){ const auto id=fence_.beginFido(); if(id){ clear(); } return id; }
+	bool finishFido(std::uint64_t id){ return fence_.finishFido(id); }
+};
+}

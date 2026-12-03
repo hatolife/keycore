@@ -17,12 +17,17 @@ inline bool saveKeymap(const DynamicKeymap& map,std::uint32_t board,std::uint8_t
 	for(std::size_t l=0;l<map.layers();++l){ for(std::size_t k=0;k<map.keys();++k){ Action a{}; map.get(l,k,a); encodeAction(out+12+4*(l*map.keys()+k),a); } }
 	imageWrite32(out+size-4,keymapCrc(out,size-4)); return true;
 }
-// 全アクションを先に検証する。破損時に一部だけ適用しない。
-inline bool loadKeymap(DynamicKeymap& map,std::uint32_t board,const std::uint8_t* in,std::size_t size){
+// 全アクションを変更前に検証する。
+inline bool validateKeymapImage(const DynamicKeymap& map,std::uint32_t board,const std::uint8_t* in,std::size_t size){
 	if(!in || !map.valid() || size!=keymapImageSize(map)){ return false; }
 	if(in[0]!='K' || in[1]!='C' || in[2]!='K' || in[3]!='M' || in[4]!=1 || in[5]!=map.layers() || read16(in+6)!=map.keys() || imageRead32(in+8)!=board){ return false; }
 	if(imageRead32(in+size-4)!=keymapCrc(in,size-4)){ return false; }
 	for(std::size_t i=0;i<map.layers()*map.keys();++i){ Action a{}; if(!decodeAction(in+12+4*i,a) || !map.validAction(a)){ return false; } }
+	return true;
+}
+// 破損時に一部だけ適用しない。
+inline bool loadKeymap(DynamicKeymap& map,std::uint32_t board,const std::uint8_t* in,std::size_t size){
+	if(!validateKeymapImage(map,board,in,size)){ return false; }
 	for(std::size_t l=0;l<map.layers();++l){ for(std::size_t k=0;k<map.keys();++k){ Action a{}; decodeAction(in+12+4*(l*map.keys()+k),a); map.set(l,k,a); } }
 	return true;
 }

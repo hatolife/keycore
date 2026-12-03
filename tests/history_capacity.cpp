@@ -39,4 +39,18 @@ void testMonotonic(){
 		}
 	}
 }
-int main(){ testGeometry(); testOverflow(); testMonotonic(); }
+void testCombinedCandidate(){
+	// KCKM 896B、KCTD最大1040B、仮の統合ヘッダー16Bを見込む。旧8KiBは別領域とする。
+	HistoryCapacityGeometry g{1952,64,32,256,4096,16384};
+	CHECK(estimateHistoryCapacity(g,3,3).status==HistoryCapacityStatus::Insufficient);
+	g.reservedBytes=32768;
+	const auto a=estimateHistoryCapacity(g,3,3), b=estimateHistoryCapacity(g,4,3), c=estimateHistoryCapacity(g,5,3);
+	CHECK(a.status==HistoryCapacityStatus::Fits && a.payloadBytes==12128 && a.journalBytes==12544 && a.bankBytes==16384);
+	CHECK(b.status==HistoryCapacityStatus::Fits && b.requiredBytes==32768);
+	CHECK(c.status==HistoryCapacityStatus::Insufficient && c.requiredBytes==40960);
+	g.reservedBytes=40960;
+	CHECK(estimateHistoryCapacity(g,5,3).status==HistoryCapacityStatus::Fits);
+	CHECK(estimateHistoryCapacity(g,6,3).status==HistoryCapacityStatus::Fits);
+	CHECK(estimateHistoryCapacity(g,7,3).status==HistoryCapacityStatus::Insufficient);
+}
+int main(){ testCombinedCandidate(); testGeometry(); testOverflow(); testMonotonic(); }

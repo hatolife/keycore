@@ -1,12 +1,14 @@
 #pragma once
 #include <keycore/manager_access.hpp>
 namespace keycore {
+template<class Store,class Aead> class ManagerRecovery;
 // 認証プロバイダーとサーバー内部でのみ使用する単一所有者セッション。番号を外部認証トークンとして使用しない。
 class ManagerOwnerSession {
 	using Operation=ManagerOperation;
+	template<class Store,class Aead> friend class ManagerRecovery;
 	ManagerAccess& access_;
 	std::uint32_t generation_=0, serial_=0, lastClock_=0, sessionId_=0;
-	bool clockSeen_=false, exhausted_=false;
+	bool clockSeen_=false, exhausted_=false, recoveryActive_=false;
 	std::uint64_t ownerChannel_=0;
 	std::uint32_t opened_=0, activity_=0;
 	struct Attempt { std::uint32_t id=0, started=0; std::uint64_t channel=0, target=0; Operation op=Operation::OwnerAuthenticate; } attempt_;
@@ -20,6 +22,9 @@ class ManagerOwnerSession {
 		if(++serial_==0){ exhausted_=true; lock(); }
 		return serial_;
 	}
+// 復旧処理だけが所有者認証を一時停止する。lockや接続変更では停止を解除しない。
+	bool suspendRecovery(){ if(recoveryActive_){ return false; } lock(); recoveryActive_=true; return true; }
+	void resumeRecovery(){ lock(); recoveryActive_=false; }
 public:
 	explicit ManagerOwnerSession(ManagerAccess& access):access_(access){}
 	ManagerOwnerSession(const ManagerOwnerSession&)=delete;
@@ -36,7 +41,7 @@ public:
 	// channelは信頼されたTLS接続管理層で発行し、再接続時には別の番号を使う。
 	std::uint32_t beginLogin(std::uint64_t channel,ManagerTransport transport,std::uint32_t now){
 		poll(now);
-		if(!channel || transport!=ManagerTransport::VerifiedHttps || !access_.admit(Operation::OwnerAuthenticate,evidence(false,false,false)) || attempt_.id || (ownerChannel_ && !live(channel))){ return 0; }
+		if(recoveryActive_ || !channel || transport!=ManagerTransport::VerifiedHttps || !access_.admit(Operation::OwnerAuthenticate,evidence(false,false,false)) || attempt_.id || (ownerChannel_ && !live(channel))){ return 0; }
 		lock(); const auto id=next(); if(!id){ return 0; }
 		attempt_={id,now,channel,0,Operation::OwnerAuthenticate}; return id;
 	}

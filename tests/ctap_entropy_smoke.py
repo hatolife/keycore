@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+from cryptography.hazmat.primitives.asymmetric import ec
+from fido2.cose import CoseKey
+from fido2.ctap import CtapError
+from fido2.ctap1 import Ctap1, ApduError
+from fido2.ctap2 import ClientPin, CredentialManagement, Ctap2
+from fido2.hid import CTAPHID, CtapHidDevice
+from fido2.hid.base import CtapHidConnection, HidDescriptor
+
+class Connection(CtapHidConnection):
+    def __init__(self):
+        self.socket = socket.create_connection(('127.0.0.1', 35962), timeout=5)
+    def exact(self, size):
+        data = bytearray()
+        while len(data) < size:
+            part = self.socket.recv(size-len(data))
+            if not part: raise EOFError('emulator disconnected')
+            data.extend(part)
+        return bytes(data)
+    def read_packet(self):
+        size = int.from_bytes(self.exact(2), 'big')
+        assert size == 64
+        return self.exact(size)
+    def write_packet(self,data):
+        self.socket.sendall(len(data).to_bytes(2,'big')+data)
+    def close(self): self.socket.close()
+
+@contextmanager
+def process(args,root,env,name):
+    with (root/name).open('wb') as log:
+        p=subprocess.Popen(args,cwd=root,env=env,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
+        try: yield p
+        finally:
+            if p.poll() is None:
+                p.terminate()
+                try: p.wait(timeout=3)
+                except subprocess.TimeoutExpired: p.kill(); p.wait()
+            print(f'{name}: {p.returncode}')
+
+def connect(p,log):
+    for _ in range(100):
+        if p.poll() is not None: raise RuntimeError(log.read_text(errors='replace'))
+        text=log.read_text(errors='replace')
+        if 'TPM path unavailable' in text: raise RuntimeError('TPM fallback is not allowed')
+        if 'SCAN' in text and 'HID server listening on 127.0.0.1:' in text:
+            return CtapHidDevice(HidDescriptor('keycore-test',0,0,64,64,'test',None),Connection())
+        time.sleep(.05)
+    raise RuntimeError('loopback-only emulator not ready: '+log.read_text(errors='replace'))
+
+def expect_error(code,call):
+    try: call()
+    except CtapError as e: assert e.code==code,(e.code,code)
+    else: raise AssertionError('unexpected success')
+
+def run(emulator,swtpm,preload):
+    for port in (23211,23212,35962):
+        with socket.socket() as s: s.bind(('127.0.0.1',port))
+    with tempfile.TemporaryDirectory(prefix='keycore-entropy-') as tmp:
+        root=Path(tmp); (root/'tpm').mkdir(); (root/'home').mkdir()
+        peer=root/'peer.key'
+        with peer.open('xb') as f:
+            os.fchmod(f.fileno(),0o600)
+            f.write(ec.generate_private_key(ec.SECP256R1()).private_numbers().private_value.to_bytes(32,'big'))
+        sentinel=root/'fail-rng'
+        env=dict(os.environ,HOME=str(root/'home'),PICO_NOVUS_TCTI='swtpm:host=127.0.0.1,port=23211',PICO_NOVUS_TPM_HANDLE='0x81010002',PICO_NOVUS_TPM_PIN='keycore-test-only',PICO_NOVUS_PEER_KEY_FILE=str(peer),PICOKEYS_EMULATION_DISABLE_CCID='1')
+        emulator_env=dict(env)
+        if preload: emulator_env.update(LD_PRELOAD=str(preload),KEYCORE_TEST_RNG_FAULT=str(sentinel))
+        args=[str(swtpm),'socket','--tpm2','--tpmstate','dir='+str(root/'tpm'),'--server','type=tcp,port=23211,bindaddr=127.0.0.1','--ctrl','type=tcp,port=23212,bindaddr=127.0.0.1','--flags','not-need-init,startup-clear']
+        rp='keycore-test.invalid'; pin_value='13572468'; challenge=hashlib.sha256(b'keycore test challenge').digest(); app=hashlib.sha256(b'https://keycore-test.invalid').digest()
+        args_make=(challenge,{'id':rp,'name':'KeyCore test'},{'id':b'local-test-user','name':'Test'},[{'type':'public-key','alg':-7}])
+        with process(args,root,env,'tpm.log') as tpm:
+            time.sleep(.2); assert tpm.poll() is None
+            with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'normal.log') as p:
+                with connect(p,root/'normal.log') as dev:
+                    ctap=Ctap2(dev); assert 'FIDO_2_0' in ctap.info.versions; print('getInfo PASS')
+                    assert dev.call(CTAPHID.PING,bytes(range(256))*3)==bytes(range(256))*3; print('fragmented PING PASS')
+                    pin=ClientPin(ctap); pin.set_pin(pin_value); print('setPIN PASS')
+                    expect_error(CtapError.ERR.PIN_INVALID,lambda:pin.get_pin_token('87654321',ClientPin.PERMISSION.GET_ASSERTION,rp)); print('wrong PIN rejected PASS')
+                    pin.change_pin(pin_value,'24681357'); expect_error(CtapError.ERR.PIN_INVALID,lambda:pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp)); pin_value='24681357'; print('PIN change PASS')
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.MAKE_CREDENTIAL,rp); param=pin.protocol.authenticate(token,challenge)
+                    result=ctap.make_credential(*args_make,options={'rk':True},pin_uv_param=param,pin_uv_protocol=pin.protocol.VERSION); cred=result.auth_data.credential_data; assert cred is not None; print('makeCredential PASS')
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.MAKE_CREDENTIAL,rp); param=pin.protocol.authenticate(token,challenge)
+                    bad=bytes([param[0]^1])+param[1:]; expect_error(CtapError.ERR.PIN_AUTH_INVALID,lambda:ctap.make_credential(*args_make,options={'rk':True},pin_uv_param=bad,pin_uv_protocol=pin.protocol.VERSION)); print('makeCredential bad PIN auth rejected PASS')
+                    expect_error(CtapError.ERR.CREDENTIAL_EXCLUDED,lambda:ctap.make_credential(*args_make,exclude_list=[{'type':'public-key','id':cred.credential_id}],options={'rk':True},pin_uv_param=param,pin_uv_protocol=pin.protocol.VERSION)); print('duplicate rejected PASS')
+                    u2f=Ctap1(dev); assert u2f.get_version()=='U2F_V2'; reg=u2f.register(challenge,app); reg.verify(app,challenge); print('U2F registration / attestation PASS')
+                    if preload:
+                        token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.MAKE_CREDENTIAL,rp); param=pin.protocol.authenticate(token,challenge)
+                        sentinel.touch(); expect_error(CtapError.ERR.PROCESSING,lambda:ctap.make_credential(*args_make,options={'rk':True},pin_uv_param=param,pin_uv_protocol=pin.protocol.VERSION)); print('source fault refuses MakeCredential PASS')
+                        sentinel.unlink(); expect_error(CtapError.ERR.PROCESSING,ctap.get_info); print('source fault remains latched after recovery PASS')
+            with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'restart.log') as p:
+                with connect(p,root/'restart.log') as dev:
+                    ctap=Ctap2(dev); pin=ClientPin(ctap); challenge=hashlib.sha256(b'keycore restart challenge').digest(); desc=[{'type':'public-key','id':cred.credential_id}]
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp); param=pin.protocol.authenticate(token,challenge); bad=bytes([param[0]^1])+param[1:]; expect_error(CtapError.ERR.PIN_AUTH_INVALID,lambda:ctap.get_assertion(rp,challenge,desc,pin_uv_param=bad,pin_uv_protocol=pin.protocol.VERSION)); print('getAssertion bad PIN auth rejected PASS')
+                    other='other-keycore-test.invalid'; token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,other); expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(other,challenge,desc,pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION)); print('wrong RP rejected PASS')
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp); result=ctap.get_assertion(rp,challenge,desc,pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION); CoseKey.parse(dict(cred.public_key)).verify(bytes(result.auth_data)+challenge,result.signature); print('restart/getAssertion signature PASS')
+                    u2f=Ctap1(dev); sig=u2f.authenticate(challenge,app,reg.key_handle); sig.verify(app,challenge,reg.public_key); assert sig.user_presence&1; print('restart/U2F signature PASS')
+                    try: u2f.authenticate(challenge,hashlib.sha256(b'wrong app').digest(),reg.key_handle)
+                    except ApduError as err: assert err.code==0x6a80
+                    else: raise AssertionError('wrong app accepted')
+                    print('U2F wrong app rejected PASS')
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT); manage=CredentialManagement(ctap,pin.protocol,token); R=CredentialManagement.RESULT; assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==1; rps=manage.enumerate_rps(); assert len(rps)==1 and rps[0][R.RP]['id']==rp; creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(creds)==1 and creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id; print('credential enumeration PASS'); manage.delete_cred(creds[0][R.CREDENTIAL_ID]); assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==0; print('credential deletion PASS')
+            with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'deleted.log') as p:
+                with connect(p,root/'deleted.log') as dev:
+                    ctap=Ctap2(dev); pin=ClientPin(ctap); token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp); expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(rp,challenge,desc,pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION)); print('restart/deleted credential rejected PASS')
+            for name in ('normal.log','restart.log','deleted.log'): assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
+            print('No TPM fallback warning PASS')
+
+if __name__=='__main__':
+    assert __debug__
+    p=argparse.ArgumentParser(); p.add_argument('--emulator',type=Path,required=True);p.add_argument('--swtpm',type=Path,required=True);p.add_argument('--preload',type=Path); a=p.parse_args(); run(a.emulator.resolve(strict=True),a.swtpm.resolve(strict=True),a.preload.resolve(strict=True) if a.preload else None)

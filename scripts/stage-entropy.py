@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""固定上流の作業コピーにだけ隔離乱数評価パッチを適用する。"""
+import argparse
+from pathlib import Path
+
+
+def replace(path, old, new, count=1):
+    text = path.read_text()
+    if text.count(old) != count:
+        raise RuntimeError(f'Unexpected upstream content: {path}: {old!r}')
+    path.write_text(text.replace(old, new))
+
+
+def include_api(path):
+    replace(path, '#include "picokeys.h"', '#include "picokeys.h"\n#include "rng_service.h"')
+
+
+def stage_entropy(stage):
+    fido = stage / 'src/fido'
+    sdk = stage / 'pico-keys-sdk/src'
+    random = sdk / 'rng/random.c'
+    include_api(random)
+    replace(random, '#include "random.h"', '#include "random.h"\n#include <mbedtls/platform_util.h>')
+    text = random.read_text()
+    # 上流の非暗号用プールを参照する経路を除去し、同一APIを共通DRBGに接続する。
+    start = text.index('#define RANDOM_BYTES_LENGTH 32')
+    random.write_text(text[:start] + '''#define RANDOM_BYTES_LENGTH 32
+void random_init(void) {
+    (void)keycore_rng_initialize();
+}
+
+/* この隔離構成では呼出し元所有のバッファだけを許可する。 */
+const uint8_t *random_bytes_get(size_t len) {
+    (void)len;
+    return NULL;
+}
+
+int random_fill_iterator(void *arg, unsigned char *out, size_t out_len) {
+    random_fill_iterator_ctx_t *ctx = (random_fill_iterator_ctx_t *)arg;
+    if (!out_len) { return 0; }
+    if (!out || out_len > 1024) { return -1; }
+    if ((ctx && ctx->cancel) || keycore_rng_fill(out, out_len) != 0 || (ctx && ctx->cancel)) {
+        mbedtls_platform_zeroize(out, out_len);
+        return -1;
+    }
+    if (ctx) { ctx->index = (uint8_t)((ctx->index + out_len) % RANDOM_BYTES_LENGTH); }
+    return 0;
+}
+
+int random_fill_buffer(byte_array_t buffer) {
+    return random_fill_iterator(NULL, buffer.data, buffer.len);
+}
+''')
+    replace(sdk / 'main.c', '        hwrng_task();\n', '')
+    # RNG失敗を握り潰すLinux試験用OTPコールバックも修正する。
+    replace(sdk / 'otp/otp_linux.c', '    random_fill_buffer(BYTE_ARRAY(output, output_len));\n    return 0;', '    return random_fill_buffer(BYTE_ARRAY(output, output_len));')
+    replace(sdk / 'crypto_utils.c', '    random_fill_buffer(BYTE_ARRAY(nonce, 12));', '    if (random_fill_buffer(BYTE_ARRAY(nonce, 12)) != 0) { return PICOKEYS_EXEC_ERROR; }')
+    replace(sdk / 'eac.c', '    memcpy(sm_nonce, random_bytes_get(8), 8);', '    sm_active = false;\n    if (random_fill_buffer(BYTE_ARRAY(sm_nonce, sizeof(sm_nonce))) != 0) { return; }')
+    # 失敗時に未初期化の認証器をコマンドから使用しない。
+    path = fido / 'fido.c'
+    include_api(path)
+    replace(fido / 'fido.h', 'extern void init_fido(void);', 'extern int init_fido(void);\nextern bool keycore_fido_available(void);')
+    replace(fido / 'fido.h', 'extern void scan_all(void);', 'extern int scan_all(void);')
+    replace(path, '''        if (force) {
+            init_fido();
+        }
+        a->process_apdu = fido_process_apdu;
+        a->unload = fido_unload;''', '''        a->process_apdu = fido_process_apdu;
+        a->unload = fido_unload;
+        if (force && init_fido() != PICOKEYS_OK) { return PICOKEYS_EXEC_ERROR; }
+        if (!keycore_fido_available()) { return PICOKEYS_EXEC_ERROR; }''')
+    replace(path, '    random_fill_buffer(BYTE_ARRAY(serial, sizeof(serial)));', '    if (random_fill_buffer(BYTE_ARRAY(serial, sizeof(serial))) != 0) { mbedtls_x509write_crt_free(&ctx); return PICOKEYS_EXEC_ERROR; }')
+    replace(path, '    uint8_t outk[67] = { 0 }; //SECP521R1 key is 66 bytes length', '    if (new_key && keycore_rng_reseed() != 0) { return PICOKEYS_EXEC_ERROR; }\n    uint8_t outk[67] = { 0 }; //SECP521R1 key is 66 bytes length')
+    replace(path, '            random_fill_buffer(BYTE_ARRAY((uint8_t *)&val, sizeof(val)));', '            if (random_fill_buffer(BYTE_ARRAY((uint8_t *)&val, sizeof(val))) != 0) { mbedtls_platform_zeroize(outk, sizeof(outk)); return PICOKEYS_EXEC_ERROR; }')
+    replace(path, '            int ret = mbedtls_ecdsa_genkey(&ecdsa,', '            if (keycore_rng_reseed() != 0) { mbedtls_ecdsa_free(&ecdsa); return PICOKEYS_EXEC_ERROR; }\n            int ret = mbedtls_ecdsa_genkey(&ecdsa,')
+    replace(path, '            encrypt_keydev_f1(keydev);', '            ret = encrypt_keydev_f1(keydev);')
+    replace(path, '            random_fill_buffer(BYTE_ARRAY(t, sizeof(t)));', '            if (random_fill_buffer(BYTE_ARRAY(t, sizeof(t))) != 0) { return PICOKEYS_EXEC_ERROR; }', 2)
+    for token in ('ef_authtoken', 'ef_pauthtoken'):
+        old = f'            file_put_data({token}, CONST_BYTE_ARRAY(t, sizeof(t)));'
+        replace(path, old, f'            int ret = file_put_data({token}, CONST_BYTE_ARRAY(t, sizeof(t)));\n            mbedtls_platform_zeroize(t, sizeof(t));\n            if (ret != PICOKEYS_OK) {{ return ret; }}')
+    replace(path, '        file_put_data(ef_dev_state, CONST_BYTE_ARRAY(random_bytes_get(32), 32));', '''        uint8_t generated[32];
+        if (random_fill_buffer(BYTE_ARRAY(generated, sizeof(generated))) != 0) { return PICOKEYS_EXEC_ERROR; }
+        int ret = file_put_data(ef_dev_state, CONST_BYTE_ARRAY(generated, sizeof(generated)));
+        mbedtls_platform_zeroize(generated, sizeof(generated));
+        if (ret != PICOKEYS_OK) { return ret; }''', 2)
+    for target in ('dev_state', 'dev_state + 16'):
+        replace(path, f'            random_fill_buffer(BYTE_ARRAY({target}, 16));', f'            if (random_fill_buffer(BYTE_ARRAY({target}, 16)) != 0) {{ mbedtls_platform_zeroize(dev_state, sizeof(dev_state)); return PICOKEYS_EXEC_ERROR; }}')
+    replace(path, '        file_put_data(ef_dev_state, CONST_BYTE_ARRAY(dev_state, 32));', '        int ret = file_put_data(ef_dev_state, CONST_BYTE_ARRAY(dev_state, 32));\n        mbedtls_platform_zeroize(dev_state, sizeof(dev_state));\n        if (ret != PICOKEYS_OK) { return ret; }')
+    replace(path, '''void scan_all(void) {
+    file_scan_flash();
+    scan_files_fido();
+}
+
+extern bool needs_power_cycle;
+void init_fido(void) {
+    fido_object_authorization_session_invalidate();
+    keydev_unlocked = false;
+    scan_all();''', '''int scan_all(void) {
+    if (keycore_rng_available() != 0) { return PICOKEYS_EXEC_ERROR; }
+    file_scan_flash();
+    return scan_files_fido();
+}
+
+static bool fido_init_ok = false;
+bool keycore_fido_available(void) {
+    return fido_init_ok && keycore_rng_available() == 0;
+}
+extern bool needs_power_cycle;
+int init_fido(void) {
+    fido_init_ok = false;
+    fido_object_authorization_session_invalidate();
+    keydev_unlocked = false;
+    int ret = scan_all();
+    if (ret != PICOKEYS_OK) { return ret; }''')
+    replace(path, '    needs_power_cycle = false;\n}', '    needs_power_cycle = false;\n    fido_init_ok = true;\n    return PICOKEYS_OK;\n}')
+    replace(path, 'int fido_process_apdu(void) {', 'int fido_process_apdu(void) {\n    if (!keycore_fido_available()) { return SW_EXEC_ERROR(); }')
+    replace(path, '                int r = cmd->cmd_handler();\n                return r;', '                int r = cmd->cmd_handler();\n                if (!keycore_fido_available()) { res_APDU_size = 0; return SW_EXEC_ERROR(); }\n                return r;')
+    path = fido / 'management.c'
+    include_api(path)
+    replace(path, '        scan_all();', '        if (scan_all() != PICOKEYS_OK) { return PICOKEYS_EXEC_ERROR; }')
+    replace(path, 'static int man_process_apdu(void) {', 'static int man_process_apdu(void) {\n    if (keycore_rng_available() != 0) { return SW_EXEC_ERROR(); }')
+    replace(path, '            int r = cmd->cmd_handler();\n            return r;', '            int r = cmd->cmd_handler();\n            if (keycore_rng_available() != 0) { res_APDU_size = 0; return SW_EXEC_ERROR(); }\n            return r;')
+    path = fido / 'cbor.c'
+    replace(path, 'int cbor_parse(uint8_t cmd, const uint8_t *data, size_t len) {', 'static int cbor_parse_impl(uint8_t cmd, const uint8_t *data, size_t len) {')
+    replace(path, 'void *cbor_thread(void *arg);', '''int cbor_parse(uint8_t cmd, const uint8_t *data, size_t len) {
+    if (!keycore_fido_available()) { res_APDU_size = 0; return CTAP2_ERR_PROCESSING; }
+    int ret = cbor_parse_impl(cmd, data, len);
+    if (!keycore_fido_available()) { res_APDU_size = 0; return CTAP2_ERR_PROCESSING; }
+    return ret;
+}
+
+void *cbor_thread(void *arg);''')
+    path = fido / 'cbor_reset.c'
+    include_api(path)
+    replace(path, '    file_initialize_flash(true);\n    init_fido();', '    if (keycore_rng_reseed() != 0) { return CTAP2_ERR_PROCESSING; }\n    file_initialize_flash(true);\n    if (init_fido() != PICOKEYS_OK) { return CTAP2_ERR_PROCESSING; }')
+    path = fido / 'cbor_get_info.c'
+    replace(path, '        file_put_data(ef_dev_state, CONST_BYTE_ARRAY(random_bytes_get(32), 32));', '''        uint8_t generated[32];
+        if (random_fill_buffer(BYTE_ARRAY(generated, sizeof(generated))) != 0) { return CTAP2_ERR_PROCESSING; }
+        int ret = file_put_data(ef_dev_state, CONST_BYTE_ARRAY(generated, sizeof(generated)));
+        mbedtls_platform_zeroize(generated, sizeof(generated));
+        if (ret != PICOKEYS_OK) { return CTAP2_ERR_PROCESSING; }''')
+    path = fido / 'cbor_config.c'
+    replace(path, '            random_fill_buffer(BYTE_ARRAY(key_dev_enc, 12));', '            if (random_fill_buffer(BYTE_ARRAY(key_dev_enc, 12)) != 0) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    replace(path, '            resetPersistentPinUvAuthToken();\n            resetPinUvAuthToken();', '            if (resetPersistentPinUvAuthToken() != 0 || resetPinUvAuthToken() != 0) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    path = fido / 'cbor_client_pin.c'
+    include_api(path)
+    replace(path, '    ret = kdf(protocol, &z, sharedSecret);', '    if (ret == 0) { ret = kdf(protocol, &z, sharedSecret); }')
+    replace(path, 'static void resetAuthToken(bool persistent) {', 'static int resetAuthToken(bool persistent) {')
+    replace(path, '    random_fill_buffer(BYTE_ARRAY(t, sizeof(t)));\n    file_put_data(ef, CONST_BYTE_ARRAY(t, sizeof(t)));\n    flash_commit();', '''    if (keycore_rng_reseed() != 0 || random_fill_buffer(BYTE_ARRAY(t, sizeof(t))) != 0) { mbedtls_platform_zeroize(t, sizeof(t)); return PICOKEYS_EXEC_ERROR; }
+    int ret = file_put_data(ef, CONST_BYTE_ARRAY(t, sizeof(t)));
+    mbedtls_platform_zeroize(t, sizeof(t));
+    if (ret != PICOKEYS_OK) { return ret; }
+    flash_commit();
+    return PICOKEYS_OK;''')
+    replace(path, '    resetAuthToken(false);\n    paut.permissions = 0;', '    paut.permissions = 0;\n    fido_object_authorization_session_invalidate();\n    if (resetAuthToken(false) != PICOKEYS_OK) { paut.data = NULL; paut.len = 0; return PICOKEYS_EXEC_ERROR; }')
+    replace(path, '    resetAuthToken(true);', '    ppaut.permissions = 0;\n    fido_object_authorization_session_invalidate();\n    if (resetAuthToken(true) != PICOKEYS_OK) { ppaut.data = NULL; ppaut.len = 0; return PICOKEYS_EXEC_ERROR; }')
+    replace(path, '        random_fill_buffer(BYTE_ARRAY(out, IV_SIZE));', '        if (random_fill_buffer(BYTE_ARRAY(out, IV_SIZE)) != 0) { return PICOKEYS_EXEC_ERROR; }')
+    replace(path, '    regenerate();\n    return resetPinUvAuthToken();', '    int ret = regenerate();\n    if (ret != 0) { return ret; }\n    return resetPinUvAuthToken();')
+    replace(path, '        initialize();', '        if (initialize() != 0) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    replace(path, '            regenerate();\n            resetPinUvAuthToken();', '            if (regenerate() != 0 || resetPinUvAuthToken() != 0) { mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret)); CBOR_ERROR(CTAP2_ERR_PROCESSING); }', 2)
+    replace(path, '        resetPinUvAuthToken();\n        resetPersistentPinUvAuthToken();', '        if (resetPinUvAuthToken() != 0 || resetPersistentPinUvAuthToken() != 0) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    replace(path, '            resetPinUvAuthToken();\n            beginUsingPinUvAuthToken(false);', '            if (resetPinUvAuthToken() != 0) { mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret)); CBOR_ERROR(CTAP2_ERR_PROCESSING); }\n            beginUsingPinUvAuthToken(false);')
+    replace(path, '        encrypt((uint8_t)pinUvAuthProtocol, sharedSecret, pdata, 32, pinUvAuthToken_enc);', '        if (encrypt((uint8_t)pinUvAuthProtocol, sharedSecret, pdata, 32, pinUvAuthToken_enc) != 0) { mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret)); CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    for name in ('cbor_get_assertion.c', 'cbor_make_credential.c'):
+        path = fido / name
+        replace(path, '                encrypt((uint8_t)hmacSecretPinUvAuthProtocol, sharedSecret, out1, (uint16_t)(salt_enc.len - poff), hmac_res);', '''                if (encrypt((uint8_t)hmacSecretPinUvAuthProtocol, sharedSecret, out1, (uint16_t)(salt_enc.len - poff), hmac_res) != 0) {
+                    mbedtls_platform_zeroize(sharedSecret, sizeof(sharedSecret));
+                    mbedtls_platform_zeroize(cred_random, sizeof(cred_random));
+                    mbedtls_platform_zeroize(out1, sizeof(out1));
+                    CBOR_ERROR(CTAP2_ERR_PROCESSING);
+                }''')
+    path = fido / 'credential.c'
+    include_api(path)
+    replace(path, '    random_fill_buffer(BYTE_ARRAY(iv, sizeof(iv)));', '    if (keycore_rng_reseed() != 0 || random_fill_buffer(BYTE_ARRAY(iv, sizeof(iv))) != 0) { mbedtls_platform_zeroize(key, sizeof(key)); *cred_id_len = 0; CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    replace(path, '        dev_state_update(DEV_STATE_CRED_STATE);\n        flash_commit();', '        ret = dev_state_update(DEV_STATE_CRED_STATE);\n        if (ret == PICOKEYS_OK) { flash_commit(); }')
+    replace(fido / 'cbor_make_credential.c', '        dev_state_update(DEV_STATE_CRED_STATE);', '        if (dev_state_update(DEV_STATE_CRED_STATE) != PICOKEYS_OK) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    replace(fido / 'cbor_cred_mgmt.c', '                dev_state_update(DEV_STATE_CRED_STATE);', '                if (dev_state_update(DEV_STATE_CRED_STATE) != PICOKEYS_OK) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }', 2)
+    path = fido / 'vault.c'
+    replace(path, '        random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len));\n        if (layer_count == 1) {', '        if (random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len)) != 0) { error = CborErrorImproperValue; }\n        else if (layer_count == 1) {')
+    replace(path, '        *blob_len = total_len;', '        if (error == CborNoError) { *blob_len = total_len; }')
+    replace(path, '        random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge)));', '        if (random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge))) != 0) { vault_enrollment_reset(); VAULT_CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    # 評価済みでない構成を通常ファームウェアと混在させない。
+    with (stage / 'CMakeLists.txt').open('a') as f:
+        f.write('''\n# KeyCore isolated entropy evaluation\nif(ENABLE_OATH_APP OR ENABLE_OTP_APP OR ENABLE_EDDSA OR ENABLE_PQC OR USB_ITF_LWIP OR ESP_PLATFORM)
+    message(FATAL_ERROR "Entropy evaluation requires the isolated minimal configuration")
+endif()
+if(NOT ENABLE_EMULATION AND NOT KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
+    message(FATAL_ERROR "Unevaluated hardware entropy must not be used in normal firmware")
+endif()
+if(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
+    target_compile_definitions(pico_fido PRIVATE KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1)
+endif()
+target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/entropy")
+target_sources(mbedtls PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/pico-keys-sdk/third-party/mbedtls/library/ctr_drbg.c")\ntarget_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/entropy/rng_service.cpp")
+''')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    args = parser.parse_args()
+    stage_entropy(args.stage)

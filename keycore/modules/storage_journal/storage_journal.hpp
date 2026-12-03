@@ -16,7 +16,7 @@ template<std::size_t N,std::size_t Page> class StorageJournal {
 	Marker page_{};
 	JournalSaveStep state_=JournalSaveStep::Idle;
 	unsigned dest_=0;
-	std::size_t offset_=0;
+	std::size_t offset_=0, eraseOffset_=0, eraseUnit_=0;
 	bool erased_=false;
 	static bool committed(const Marker& m){
 		if(m[0]!='C' || m[1]!='M' || m[2]!='I' || m[3]!='T'){ return false; }
@@ -55,16 +55,19 @@ public:
 		body_.fill(0xff); body_[0]='K'; body_[1]='C'; body_[2]='J'; body_[3]=1;
 		imageWrite32(body_.data()+4,generation); std::copy(data.begin(),data.end(),body_.begin()+8);
 		imageWrite32(body_.data()+8+N,keymapCrc(body_.data(),8+N));
-		offset_=0; erased_=false; finish(JournalSaveStep::Pending); return true;
+		offset_=0; eraseOffset_=0; eraseUnit_=0; erased_=false; finish(JournalSaveStep::Pending); return true;
 	}
 	void abortSave(){ if(pending()){ finish(JournalSaveStep::Aborted); } }
 	// 1回の呼出しで消去または1ページの書込みだけを実施する。呼出し側は毎回新しい許可と排他を保証する。
-	template<class Backend,class Guard> JournalSaveStep advanceSave(Backend& b,Guard guard){
+	private:
+	template<class Backend,class Guard,class Erase> JournalSaveStep advanceSaveImpl(Backend& b,Guard guard,std::size_t unit,Erase erase){
 		if(!pending()){ return state_; }
+		if(eraseUnit_ && eraseUnit_!=unit){ return finish(JournalSaveStep::Failed); }
+		eraseUnit_=unit;
 		if(!guard()){ return finish(JournalSaveStep::Aborted); }
 		if(!erased_){
-			if(!b.erase(dest_)){ return finish(JournalSaveStep::Failed); }
-			erased_=true; return state_;
+			if(!erase(dest_,eraseOffset_)){ return finish(JournalSaveStep::Failed); }
+			eraseOffset_+=unit; erased_=eraseOffset_>=slotBytes(); return state_;
 		}
 		if(offset_<Body){
 			if(!b.program(dest_,offset_,body_.data()+offset_,Page)){ return finish(JournalSaveStep::Failed); }
@@ -78,6 +81,16 @@ public:
 		// マーカー書込み開始後の異常は新旧どちらが永続化されたか断定しない。
 		if(!b.program(dest_,Body,page_.data(),Page) || !b.read(dest_,Body,page_.data(),Page) || !committed(page_) || !verifyBody(b)){ return finish(JournalSaveStep::CommitUncertain); }
 		return finish(JournalSaveStep::Saved);
+	}
+public:
+	// 従来の単一スロット消去を維持する。
+	template<class Backend,class Guard> JournalSaveStep advanceSave(Backend& b,Guard guard){
+		return advanceSaveImpl(b,guard,slotBytes(),[&](unsigned slot,std::size_t){ return b.erase(slot); });
+	}
+	// 複数セクターのバンクを1セクターずつ消去する。Backendは端数を含む最終セクターも独占する。
+	template<std::size_t Sector,class Backend,class Guard> JournalSaveStep advanceSaveSectorized(Backend& b,Guard guard){
+		static_assert(Sector>=Page && Sector%Page==0,"invalid sector size");
+		return advanceSaveImpl(b,guard,Sector,[&](unsigned slot,std::size_t offset){ return b.eraseSector(slot,offset); });
 	}
 	template<class Backend> bool load(Backend& b,Payload& out){
 		if(pending()){ return false; }

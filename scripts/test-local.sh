@@ -27,6 +27,11 @@ else
 	run_cpp clang++ clang-asan '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer' '-DCMAKE_EXE_LINKER_FLAGS='
 fi
 python3 tests/test_module_selection.py
+if command -v node >/dev/null 2>&1; then
+	node tests/oath_import.js
+else
+	printf 'SKIP: OATH registration parsing test (requires Node.js)\n'
+fi
 python3 tests/test_prepare_firmware.py
 if [ -n "${PICO_FIDO_DIR:-}" ]; then
 	python3 tests/test_attach_reserved_port.py
@@ -58,6 +63,7 @@ else
 	printf 'SKIP: OpenPGP host test (requires gpg and gpgconf)\n'
 fi
 sh tests/test_verify_upstream.sh
+python3 tests/test_verify_upstream_archive.py
 python3 tests/test_issue_index.py
 python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
@@ -66,6 +72,7 @@ python3 scripts/sync_configurator_codec.py --check
 python3 scripts/update-issue-index.py --check
 if [ "$mode" = all ]; then
 	python3 tests/test_configurator.py
+	python3 tests/test_key_layout.py
 	python3 tests/test_vial_browser.py
 	python3 tests/test_online_configurator.py
 else

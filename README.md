@@ -65,3 +65,7 @@ GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/bu
 上流ソース取得後のローカル単体試験: `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-auth-host.sh unit` または `sanitized`。TPM2-TSSがない環境でも独立した5試験を実行できる。`full` は完全エミュレーターもビルドする（TPM2-TSS開発用ライブラリ必要）。どのモードもCTAP E2Eは別工程。
 
 実機不要作業の進捗: [0014](issue/0014-prehardware-a-g.md)。上流基本CTAP2のホスト試験手順: [docs/ctap-host.md](docs/ctap-host.md)。設定HIDのPC側CLIは tools/config_client.py (hidapi必要、RAM編集のみ)。SS44の実装・ビルド手順は [keyboards/ss44](keyboards/ss44/README.md)。旧 [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) は移管元の履歴として維持する。
+
+## ライセンス
+
+独自著作部分は [MIT](LICENSE)。SS44既定配列・上流由来コードは元のライセンスを維持する。適用範囲は [NOTICE.md](NOTICE.md)、外部依存と統合ファームウェアの監査は [docs/license-audit.md](docs/license-audit.md)。統合UF2をMIT単独で配布しない。固定上流の初期構成監査（0002）は完了、最終製品構成の確認（0022）まで公式配布は保留する。外部ライセンス本文は [LICENSES](LICENSES/README.md)。

@@ -11,9 +11,15 @@ kc_flash_evidence_t keycore_flash_evidence(void){
 	kc_flash_evidence_t e={FLASH_SIZE_BYTES,(uintptr_t)&__flash_binary_start,(uintptr_t)&__flash_binary_end,(uintptr_t)&__keycore_reserved_start,(uintptr_t)&__keycore_reserved_end,start_data_pool,end_flash,__phymarker_start,__phymarker_start+0x1000u};
 	return e;
 }
+// 明示された候補ビルドだけが新領域を操作できる。旧8KiBの設定は読取り専用にする。
+#if defined(KEYCORE_HISTORY_RESERVED_CANDIDATE) && KEYCORE_HISTORY_RESERVED_CANDIDATE == 1
+static const size_t kc_flash_start=0xfa000u, kc_flash_write_end=0xfe000u;
+#else
+static const size_t kc_flash_start=0xfe000u, kc_flash_write_end=0x100000u;
+#endif
 static bool kc_flash_layout_valid(void){
 	const kc_flash_evidence_t e=keycore_flash_evidence();
-	return e.capacity==0x200000u && e.binary_start==0x10000000u && e.binary_end>e.binary_start && e.binary_end<=0x100fe000u && e.reserved_start==0x100fe000u && e.reserved_end==0x10100000u && e.auth_start==0x10100000u && e.auth_end==0x10200000u && e.marker_start==0x10100000u && e.marker_end==0x10101000u && FLASH_SECTOR_SIZE==4096 && FLASH_PAGE_SIZE==256;
+	return e.capacity==0x200000u && e.binary_start==0x10000000u && e.binary_end>e.binary_start && e.binary_end<=XIP_BASE+kc_flash_start && e.reserved_start==XIP_BASE+kc_flash_start && e.reserved_end==0x10100000u && e.auth_start==0x10100000u && e.auth_end==0x10200000u && e.marker_start==0x10100000u && e.marker_end==0x10101000u && FLASH_SECTOR_SIZE==4096 && FLASH_PAGE_SIZE==256;
 }
 // 固定版mainのlow_flash_init直後、USB/core1起動前の一回限りの読取り区間とする。
 bool keycore_flash_boot_restore(bool (*restore)(void)){
@@ -55,9 +61,11 @@ static bool kc_flash_can_write(void){
 	return true;
 }
 static bool kc_flash_range(size_t offset,size_t size){
-	if(get_core_num()!=0 || (!kc_flash_active && !kc_flash_boot_active) || !kc_flash_layout_valid() || !size || offset<0xfe000u || offset>=0x100000u){ return false; }
-	size_t end=0x100000u; if(offset<0xff000u){ end=0xff000u; }
-	return size<=end-offset;
+	if(get_core_num()!=0 || (!kc_flash_active && !kc_flash_boot_active) || !kc_flash_layout_valid() || !size || offset<kc_flash_start || offset>=0x100000u){ return false; }
+	return size<=4096u-offset%4096u;
+}
+static bool kc_flash_write_range(size_t offset,size_t size){
+	return kc_flash_range(offset,size) && offset<kc_flash_write_end && size<=kc_flash_write_end-offset;
 }
 static bool kc_flash_ram(const void* p,size_t size){
 	const uintptr_t addr=(uintptr_t)p;
@@ -68,13 +76,13 @@ bool keycore_flash_read(size_t offset,uint8_t* out,size_t size){
 	memcpy(out,(const void*)(XIP_BASE+offset),size); return true;
 }
 bool keycore_flash_erase(size_t offset,size_t size){
-	if(!kc_flash_active || !kc_flash_range(offset,size) || offset%4096u || size!=4096u){ return false; }
+	if(!kc_flash_active || !kc_flash_write_range(offset,size) || offset%4096u || size!=4096u){ return false; }
 	const uint32_t ints=save_and_disable_interrupts();
 	if(!kc_flash_can_write()){ restore_interrupts(ints); return false; }
 	flash_range_erase(offset,size); restore_interrupts(ints); return true;
 }
 bool keycore_flash_program(size_t offset,const uint8_t* in,size_t size){
-	if(!kc_flash_active || !kc_flash_range(offset,size) || offset%256u || size!=256u || !kc_flash_ram(in,size)){ return false; }
+	if(!kc_flash_active || !kc_flash_write_range(offset,size) || offset%256u || size!=256u || !kc_flash_ram(in,size)){ return false; }
 	// 消去済みページだけに書き込み、SDKへは整列したSRAMのページを渡す。
 	const uint8_t* current=(const uint8_t*)(XIP_BASE+offset);
 	for(size_t i=0;i<size;++i){ if(current[i]!=0xffu){ return false; } }

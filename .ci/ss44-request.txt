@@ -1,2 +1,2 @@
-Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
-ss44
+Issue 0007 USB-bound presence build: d13617372620cebef060333c52a7f6a296b3ddd2
+build

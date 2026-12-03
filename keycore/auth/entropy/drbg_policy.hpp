@@ -22,11 +22,16 @@ template<class Backend,class Lock,class Clock> class DrbgPolicy {
 		if(now<lastTime_){ return fault(); }
 		lastTime_=now; return true;
 	}
+	bool generateLocked(std::uint8_t* out,std::size_t size,bool important){
+		const auto now=clock_();
+		if(!checkTime(now) || ((important || calls_>=maxCalls || now-seeded_>=maxAgeUs) && !reseed(now)) || !backend_.generate(out,size)){ return false; }
+		++calls_; return true;
+	}
 public:
 	// 暫定上限。実機の負荷と乱数源の評価後に確定する。
 	static constexpr unsigned maxCalls=1024;
 	static constexpr std::uint64_t maxAgeUs=300000000, minMixIntervalUs=1000000;
-	static constexpr std::size_t maxRequest=256, maxSupplement=64;
+	static constexpr std::size_t maxRequest=256, maxSupplement=64, maxTotalRequest=1024;
 	DrbgPolicy(Backend& backend,Lock& lock,Clock& clock):backend_(backend),lock_(lock),clock_(clock){}
 	DrbgPolicy(const DrbgPolicy&)=delete;
 	DrbgPolicy& operator=(const DrbgPolicy&)=delete;
@@ -42,15 +47,22 @@ public:
 		const auto now=clock_();
 		return checkTime(now) && reseed(now);
 	}
+	bool available(){ std::lock_guard<Lock> guard(lock_); return checkTime(clock_()); }
 	// 失敗時に有効な出力範囲をゼロにし、古い状態からの生成を禁止する。
 	bool generate(std::uint8_t* out,std::size_t size,bool important=false){
-		if(!out || !size || size>maxRequest){ return false; }
+		if(size>maxRequest){ return false; }
+		return generateMany(out,size,important);
+	}
+	// 複数ブロック要求は同じロック内で完了し、途中失敗時は全出力を消去する。
+	bool generateMany(std::uint8_t* out,std::size_t size,bool important=false){
+		if(!out || !size || size>maxTotalRequest){ return false; }
 		std::lock_guard<Lock> guard(lock_);
-		const auto now=clock_();
-		if(!checkTime(now) || ((important || calls_>=maxCalls || now-seeded_>=maxAgeUs) && !reseed(now)) || !backend_.generate(out,size)){
-			std::fill_n(out,size,0); return fault();
+		for(std::size_t offset=0;offset<size;){
+			const std::size_t n=size-offset<maxRequest ? size-offset : maxRequest;
+			if(!generateLocked(out+offset,n,important && offset==0)){ std::fill_n(out,size,0); return fault(); }
+			offset+=n;
 		}
-		++calls_; return true;
+		return true;
 	}
 	// 補助入力は未信頼。主要源による再シードの期限・回数を変更しない。
 	bool supplement(const std::uint8_t* data,std::size_t size){

@@ -2,12 +2,12 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 名称・画面設計・Secure書込み権限試験済み、TLS・実通信・排他統合残り
+進捗: HTTP受信・RAM適用・承認排他のホスト統合済み、製品USB/TLS・全経路統合残り
 
 - [x] KeyCore Manager / KeyCore Control Center / KeyCore Studio / KeyCore Consoleを比較し、名称・画面構成・ファイル名と移行経路を決定する。
 - [x] キーマップ編集、パスキー管理、将来のTOTP/HOTP等のモジュール別画面を設計する。ファイル編集と有線USB接続を区別する。
 - [x] クラウド・外部API・LAN公開・遠隔変更を既定で不要とする。WebHID直結またはローカルネイティブバックエンドを比較する。ローカルWebサーバーが必要ならloopback限定、Host/Origin検証、CSRF対策、短命セッション、外部通信なしを設計する。
-- [ ] 所有者のPIN/UV、必要な新規物理操作、短時間の権限有効期間、切断/再起動/期限切れ時の権限失効を設計する。通常キー・マクロ・遠隔側キーフレームから承認を生成しない。認証用承認と設定許可は別目的として扱う。
+- [x] 所有者のPIN/UV、必要な新規物理操作、短時間の権限有効期間、切断/再起動/期限切れ時の権限失効を設計する。通常キー・マクロ・遠隔側キーフレームから承認を生成しない。認証用承認と設定許可は別目的として扱う。
 - [x] USBインターフェースの選択・複数台・機器取り違え・悪意あるWebページ/他のローカルプロセス・再接続を脅威モデルに含める。Board IDは機種識別であり個体識別や所有者証明ではない。
 - [ ] モック/ローカル試験で拒否条件・セッション失効・同時操作・異常入力を検証する。実機は最終段階。
 
@@ -82,3 +82,37 @@ ManagerSettingPolicyを導入し、SecureのRAM適用・Flash保存に所有者�
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。既存4モード・全256操作値の検証に加え、2モード×物理許可有無×承認種別（不正値含む）×証拠8通りの160組を試験（各RAM適用・Flash保存）。ローカルソースのGit blob SHAが実装 7e2ab4d83f07de84ed65281046a5e766e5bf65d2、試験 bc3d7b947f5c4c91bcf27322fe99a5e9865ac4d5 と一致。実装コミット 97fc9ed7a643c7145c048e132d01e4f7c5e2e2c6、試験 bb1159c7208ce04a1b08a9ec254c227c6e42e7ff。全体回帰・製品ビルド・実機は未実施。
 
 残り: 本体HTTP/TLS受信層・Host/Origin/CSRF検証・USBネットワーク隔離・実通信の資源制限・本体全経路への権限統合・物理承認の対象拘束と消費・保護設定変更・FIDO/書込み排他・補助乱数受付・異常入力試験。実機だけが残った状態ではないため作業中を維持する。
+
+## HTTP受付・設定書込みの共通境界（2026-12-03）
+
+### 実装
+
+- `keycore/include/keycore/manager_http.hpp`: HTTP/1.1のGET /とPOST /api/v1/配下の厳密な受付。Host/Originは信頼済み設定と完全一致、POSTは32桁hexのCSRF値・application/octet-stream・明示Content-Lengthを要求。ヘッダー4KiB、1行1024byte、32ヘッダー、本文最大16KiB（上位設定で縮小）に制限する。重複する主要ヘッダー、曖昧な長さ、Transfer-Encoding、折返し、URLエンコード/クエリ、余剰データを拒否。未知APIへの実行許可を与えるものではない。
+- `manager_http_slot.hpp`: 固定長単一受信枠（既定5120byte）、接続番号・管理世代・5秒の絶対受信期限に拘束。断片入力を増分受付し、ヘッダーの反復解析を抑える。一要求一回取得、別接続・余剰データ・古い世代を拒否し、終了/取消時に使用済み受信領域をvolatile書込みで消去する。他層のTLS/USBコピーの消去は別途必要。
+- `manager_write_fence.hpp`、`manager_write_coordinator.hpp`: 本体発行の単調予約番号、管理世代、接続番号、操作種別、所有者ログイン世代に拘束する。予約から30秒、物理イベントの単調番号、承認の一度限り消費、FIDOと書込みの単一排他を実装。FIDO開始で保留予約を取消し、書込み中はFIDOをbusy相当で拒否するための判定を提供。失効後は新しい不可逆処理を開始せず、既に開始した処理の安全終了までは排他を維持する。物理許可不要設定でも事前予約を要求。Secureの再認証は既存ManagerOwnerSessionを使用し、別チャネル・再ログイン・誤対象を拒否する。保護設定変更はまだ未実装。
+- `keycore/modules/configuration/manager_http_keymap.hpp`: 上記の受付後に、管理専用USB経路、モード、世代、接続を検査し、既存KCKM形式の読み出し・RAM試験適用を実装。準備でKCKM全体（版・Board ID・サイズ・CRC・全Action）を検証、内部予約を発行し、変更前設定と候補をRAMに固定。確定時に同一接続・対象・必要な物理承認・所有者/操作別認証・最新の入力停止・排他・元設定の不変を検査する。既存`loadKeymap`の検査を`validateKeymapImage`として分離した。未接続のFlash保存、秘密鍵、汎用CTAP中継等はUnsupported。応答消失時の自動再送は許可しない。
+
+### 暫定API（本体に未接続）
+
+すべて同一オリジンのPOST、Content-Type application/octet-stream。受信枠・CSRF検査・信頼済みpeerからのみ呼ぶ。
+
+| パス | 本文 | 成功時の本文 |
+|---|---|---|
+| /api/v1/keymap | 空 | KCKM |
+| /api/v1/apply-prepare | KCKM | 本体発行の予約番号uint64 LE |
+| /api/v1/apply-commit | 予約番号uint64 LE | 空 |
+| /api/v1/apply-cancel | 予約番号uint64 LE | 空 |
+
+予約番号は認証トークンではない。準備時と確定時に同じ接続を要求し、再認証は同じ予約へ内部APIで関連付ける。Basicは物理許可必須、Secureは所有者認証と設定済みの追加条件を必須。現在のRAM適用経路は物理許可を要求する場合、対象別新規承認を毎回要求する安全側の試作であり、0058の押下中・時間制限付き複数操作等の選択を完成させたものではない。5秒の受信期限、30秒の予約期限、受信枠の容量、API名は試作用の暫定値。既存の実験HID経路は未変更。製品ではHTTP/TLSチャネルとブラウザー接続多重化の設計、CSRFの暗号乱数生成・配送・失効、正規Host/Originの個体別設定、応答ヘッダー/CSP、キャッシュ制御、エラー応答、切断時の取消通知を実装する必要がある。
+
+### ローカル検証
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan、各8/8 PASS。新規5試験（manager_http、manager_http_slot、manager_write_fence、manager_write_coordinator、manager_http_keymap）と既存3試験（manager_access、manager_owner_session、keymap_transaction）をまとめて再実行。HTTP異常入力、全切断位置、NUL挿入、決定的な1万回の変異入力、全分割位置、受信上限・期限・時計周回、単回取得・バッファ消去、予約・承認の再利用、別接続、モード/所有者世代変更、FIDO排他、入力停止不足、CRC不正、承認後の受信データ差替え、元設定変更、Basic/Secureの認証要件を検査した。CTest登録済み。試験はローカルに取得内容を再構成し、Git blob SHAを照合したソースに対する個別コンパイル・実行。リポジトリ全体CTest・実機・ARM生成・実ブラウザー・実TLSは未実施。
+
+主要実装コミット: 585d455 / 7058535（HTTP受信）、1422a4f / 715ac7b / 90efe35（承認排他と統合）、83b86f6 / cbc4fb9（KCKM検査とRAM適用）。試験・CTest登録: 00c2831 / b4dca84 / e02d7b3 / d4bf365 / a267d18 / 865cba6 / 844ae33。
+
+### 製品統合の残り
+
+- 固定版Pico SDK/TinyUSB CDC-NCM/lwIP・Mbed TLSを用いたUSBネットワーク、DHCP/アドレス、個体別HTTPS証明書と初回信頼確立、実ブラウザーの接続管理、CSRFトークン生成・失効、HTTP応答・UI接続。ローカル環境にはARMコンパイラ・lwIP開発環境・固定版Mbed TLS開発環境がない。未検証Secureを有効にしない。
+- 既存Pico/SS44実験設定HIDと新管理APIの共通排他/権限統合、実FIDOタスクと信頼済み物理入力源の接続（0019/0007）、0058の全許可方式・保護設定変更、Flash確定保存の安全な外側タスク（0015）、0030補助乱数受付、0028本人認証/保存庫の実通信接続。機密機能をBasicへ降格しない。
+- USB通信・TLS・ファームウェア生成後のホスト/ARM検証、実機検証0072。実機だけが残る状態ではないため、状態は作業中を維持する。

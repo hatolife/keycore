@@ -36,6 +36,19 @@ keycore_validate_input_pipeline(tap_hold keyboard_hid)
 		self.configure('debounce;matrix;split;tap_hold;keyboard_hid', 'keycore_validate_input_pipeline(matrix split tap_hold keyboard_hid)')
 		self.configure('', 'if(TARGET keycore::tap_hold)\nmessage(FATAL_ERROR "Unexpected Tap Hold")\nendif()')
 
+	def test_oath_selection(self):
+		for totp in (False, True):
+			for hotp in (False, True):
+				modules = ';'.join(name for name, enabled in (('oath_totp', totp), ('oath_hotp', hotp)) if enabled)
+				extra = ''
+				for name, enabled in (('oath_totp', totp), ('oath_hotp', hotp)):
+					if enabled:
+						extra += f'if(NOT TARGET keycore::{name})\nmessage(FATAL_ERROR "Missing {name}")\nendif()\n'
+						extra += f'get_target_property(defs keycore_{name} INTERFACE_COMPILE_DEFINITIONS)\nif(NOT "KEYCORE_{name.upper()}=1" IN_LIST defs)\nmessage(FATAL_ERROR "Missing definition")\nendif()\n'
+					else:
+						extra += f'if(TARGET keycore::{name})\nmessage(FATAL_ERROR "Unexpected {name}")\nendif()\n'
+				self.configure(modules, extra)
+
 	def test_invalid_selection(self):
 		self.configure('tap_dance', error='tap_dance requires tap_hold')
 		self.configure('tap_hold;tap_hold', error='Duplicate KeyCore module')

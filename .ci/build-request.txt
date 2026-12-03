@@ -1,2 +1,2 @@
-Issue 0033 secret lifetime product build: c870602d48ac39c74b796faeb41cf0258ad63618
+Issue 0007 USB-bound presence build: d13617372620cebef060333c52a7f6a296b3ddd2
 build

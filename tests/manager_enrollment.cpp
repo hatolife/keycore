@@ -1,5 +1,6 @@
 #include <manager_enrollment.hpp>
 #include <manager_recovery.hpp>
+#include <manager_owner_record_format.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #else
@@ -129,6 +130,24 @@ void testRecovery(){
 	CHECK(e.takeRecovery(1,now,live,previous) && e.confirmRecovery(1,now,live,previous.data(),32) && e.commit(1,now,live,permit)==C::Saved);
 	store.current.owner=initial.saved; store.current.binding.generation=1; std::copy_n(initial.saved.keys.data()+6,16,store.current.binding.vault.begin());
 	CHECK(validRecoverySnapshot(store.current,8)); CHECK(store.current.owner.recoveryAttempts.remaining==8);
+	ManagerOwnerImage image; CHECK(encodeManagerOwner(image,store.current,8));
+	RecoverySnapshot decoded; CHECK(decodeManagerOwner(decoded,store.current.binding,image.data(),image.size(),8) && sameSnapshot(decoded,store.current));
+	for(const auto offset:{0u,4u,5u,6u,13u,62u,70u,71u,79u,80u,85u,102u}){
+		auto corrupt=image; corrupt[offset]^=0x80;
+		CHECK(!decodeManagerOwner(decoded,store.current.binding,corrupt.data(),corrupt.size(),8) && sameSnapshot(decoded,store.current));
+	}
+	for(const auto offset:{66u,75u}){
+		auto corrupt=image; corrupt[offset]=0;
+		CHECK(!decodeManagerOwner(decoded,store.current.binding,corrupt.data(),corrupt.size(),8) && sameSnapshot(decoded,store.current));
+	}
+	// 形式検査のみでは検証値の改変を検出できない。
+	auto tampered=image; tampered[30]^=1;
+	CHECK(decodeManagerOwner(decoded,store.current.binding,tampered.data(),tampered.size(),8) && !sameSnapshot(decoded,store.current));
+	CHECK(!decodeManagerOwner(decoded,store.current.binding,image.data(),image.size()-1,8));
+	auto otherBinding=store.current.binding; ++otherBinding.generation;
+	CHECK(!decodeManagerOwner(decoded,otherBinding,image.data(),image.size(),8));
+	auto invalid=store.current; invalid.owner.recoveryAttempts.remaining=9;
+	const auto unchanged=image; CHECK(!encodeManagerOwner(image,invalid,8) && image==unchanged);
 	// 所有者側の試行数枯渇からも独立して復旧できる。
 	store.current.owner.attempts.remaining=0;
 	const auto original=store.current;
@@ -139,6 +158,9 @@ void testRecovery(){
 	CHECK(!begin(wrong) && recovery.state()==S::Aborted && store.reserves==1 && store.current.owner.recoveryAttempts.remaining==7 && !session.authenticated(1,time));
 	CHECK(store.current.owner.credential.verifier==original.owner.credential.verifier && store.current.owner.keys==original.owner.keys);
 	CHECK(begin(previous)); CHECK(!begin(previous) && recovery.commit(1,now,live,permit)==C::Denied);
+	CHECK(!session.beginLogin(1,ManagerTransport::VerifiedHttps,time));
+	ManagerRecovery<RecoveryStore,Aead> concurrent(access,store,aead,8,session);
+	CHECK(!concurrent.begin(1,ManagerTransport::VerifiedHttps,true,now,live,previous,password,15,ManagerKdfMin,rng));
 	CHECK(!recovery.takeRecovery(2,now,live,output) && recovery.takeRecovery(1,now,live,next) && !recovery.takeRecovery(1,now,live,output));
 	CHECK(!recovery.confirmRecovery(2,now,live,next.data(),32)); CHECK(!recovery.confirmRecovery(1,now,live,previous.data(),32) && recovery.state()==S::Aborted && !store.commits);
 	CHECK(begin(previous)); CHECK(recovery.takeRecovery(1,now,live,next) && recovery.confirmRecovery(1,now,live,next.data(),32));
@@ -146,6 +168,7 @@ void testRecovery(){
 	CHECK(begin(previous)); CHECK(recovery.takeRecovery(1,now,live,next) && recovery.confirmRecovery(1,now,live,next.data(),32));
 	CHECK(recovery.commit(1,now,live,permit)==C::Saved && store.commits==1 && store.current.binding.generation==2 && !session.authenticated(1,time));
 	CHECK(store.current.owner.attempts.remaining==8 && store.current.owner.recoveryAttempts.remaining==8 && !equal(previous,next));
+	const auto relogin=session.beginLogin(1,ManagerTransport::VerifiedHttps,time); CHECK(relogin); session.lock();
 	CHECK(verifyManagerCredential(store.current.owner.credential,2,password,15)==ManagerVerifyResult::Mismatch);
 	SecretBuffer<32> ownerKey,oldRecoveryKey,newRecoveryKey,oldDek,newDek,ownerDek;
 	VaultKeySlots oldSlots,newSlots;
@@ -169,6 +192,8 @@ void testRecovery(){
 	CHECK(beginRestart() && restarted.takeRecovery(1,now,live,output) && restarted.confirmRecovery(1,now,live,output.data(),32));
 	store.commitResult=C::Uncertain;
 	CHECK(restarted.commit(1,now,live,permit)==C::Uncertain && !beginRestart() && store.commits==1);
+	CHECK(!session.beginLogin(1,ManagerTransport::VerifiedHttps,time)); session.lock();
+	CHECK(!session.beginLogin(1,ManagerTransport::VerifiedHttps,time));
 	store.current.owner.recoveryAttempts.remaining=0;
 	ManagerRecovery<RecoveryStore,Aead> exhausted(access,store,aead,8,session);
 	CHECK(!exhausted.begin(1,ManagerTransport::VerifiedHttps,true,now,live,next,password,15,ManagerKdfMin,rng));
