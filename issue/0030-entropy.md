@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: Pico/SS44評価ARM3構成成功・PIN乱数失敗対策局所試験済み、Reset後半・全暗号経路・製品通信残り
+進捗: PIN/Reset乱数失敗対策局所試験済み・旧ARM3構成成功、複数レコード整合性・全暗号経路・製品通信残り
 
 ## 背景
 
@@ -160,3 +160,12 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 - 固定上流artifact 15691553748、KeyCore source artifact 15695631039 をGitHub連携で取得し、両内包tarのSHA256照合に成功。ローカルのstage-entropy.pyを最新変更と同一blob（8a274a46f74367f459be1d075ff680fb52bae94b）に再構成。test-stage-entropy-host.sh（f3ec0618186a07c5f2b7bf2281df52b24ebe3285）、pin_wrap_fault.c（2215648dfd5e1bd3020586c3b2ea3afce0157e94）もGitHubと一致。minimal/integrated×GCC/ClangのCTR_DRBGシンボル4/4、実ステージfido.c・cbor_client_pin.c・cbor_reset.c・crypto_utils.cのGCCコンパイル、実鍵保存関数の模擬暗号/Flash障害4ケースが合格。局所試験はアプリ登録constructorを除いた試験用オブジェクトに限り、正常・CBC失敗・AEAD失敗・保存失敗を確認する（354e6ce、688a852）。実暗号強度・複数レコードの原子性を検証するものではない。
 - 取得済みソースの固定版Mbed TLSでtest-ctr-drbg-host.shのGCC/Clang各5試験、test-drbg-policy-host.sh各1試験も合格。最新版のエミュレーター全体ビルドはTPMヘッダー tss2/tss2_esys.h 不足で停止。swtpm、python-fido2も未導入。TPMフォールバックで試験合格扱いしない。追加CTAP回帰・最新ARM生成は未実施。
 - 残り: Reset消去後の新規乱数失敗対策、PIN/認証情報の複数レコード保存の整合性、全暗号消費経路監査、最新CTAP故障注入回帰とARM生成、0024/0025の実通信・UI、0071実機。0030は作業中。
+
+## Reset前の乱数依存データ準備と障害境界（2026-12-03）
+
+- 隔離評価用reset_fido.inc、stage_entropy_reset.pyを追加。CTAP Resetの物理承認・起動後時間制限を変更せず、新規P-256デバイス鍵・証明書・認証トークン2種・デバイス状態を消去前に生成/暗号化する。一時領域は動的確保し全体を消去して解放。準備失敗時には既存Flashおよび既存PIN状態を変更しない。09be600、d3d9947、4626bd2。
+- 準備成功後に旧PIN/ECDH/認証セッションと鍵キャッシュを破棄して既存論理Resetを実行。同期、空レコード確認、7レコード保存、同期、再走査・内容照合を行い、生成禁止モードのscan_files_fido_checked(false)で再開する。消去後の新規乱数生成を除去。Flash同期を実行できないRP2040 core0では消去前に拒否（a21892b、ARM未検証）。管理APDUのReset失敗をSW_EXEC_ERRORに伝播（7027efe）。500ms同期上限は既存PIN試行回数保存に合わせた暫定値。
+- 固定上流にminimal/integratedのステージ合成を実行、GCC/Clang CTR_DRBGシンボル4/4、fido.c・cbor_client_pin.c・cbor_reset.c・management.c・crypto_utils.cのGCCコンパイル成功。実Reset実装を取り込んだtests/reset_entropy_fault.cは正常1、消去前準備失敗9、消去後同期/書込み/読込み失敗10の計20ケースをGCC/Clang C11 ASan/UBSanで各PASS。既存PIN鍵保存局所試験4ケースもPASS。暗号/Flashは模擬境界であり実機・実暗号の試験ではない。3ff3487、772c0a7、f8fd8d5。
+- ローカル試験対象とGitHub blob SHA一致: reset_fido.inc 1802e16a7b42966a51394ed6e8c3b3f97946e41c、stage_entropy_reset.py 994c4b12f65224d10c8387384757398a8d5916bb、stage-entropy.py 0a477ef53eb2e20a0ad26950ae8d54c673aed438、reset_entropy_fault.c 06fcdb9ed33d0bb95502ffd14c18e7e9ad15be43、test-stage-entropy-host.sh 92d0a0d0eabe5d680ab106c4ab7997e220f60ce1。再現: PICO_FIDO_DIRに固定上流を指定し sh scripts/test-stage-entropy-host.sh。
+- 正常Reset、旧認証情報拒否、新規登録・再起動後署名をCTAP試験に追加（c84d785）。TPM開発ヘッダー・swtpm・python-fido2・ARMツールチェーン不足のため最新CTAP/ARMは未実施。物理Flash消去、複数レコードの原子性、消去後Flash障害/電源断からの復旧、他コアでの乱数障害発生時の全体状態は保証しない。通常製品への有効化はしない。
+- 残り: PIN/認証情報の複数Flashレコード更新の整合性、他の暗号消費経路の失敗伝播監査、最新CTAP回帰とARM生成、0024/0025の実通信/UI、0071。0030は作業中。
