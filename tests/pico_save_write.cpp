@@ -39,7 +39,8 @@ struct Reader { bool read(unsigned slot,std::size_t off,uint8_t* out,std::size_t
 void testWrite(){
 	constexpr std::uint32_t board=0x5049434fu;
 	flash.fill(0xff); ConfigPacket p{},r{}; uint32_t g=0,s=0;
-	auto set=[&](unsigned op,uint32_t token){ p={}; p[0]=1; p[1]=static_cast<uint8_t>(op); imageWrite32(p.data()+4,board); imageWrite32(p.data()+8,token); keycore_usb_stamp_event(true,false,&g,&s); keycore_config_set(p.data(),p.size()); };
+	auto send=[&](bool proof=true,bool shortOut=false){ keycore_usb_stamp_event(true,false,&g,&s); keycore_usb_setup_event(g,s,0x21,9,0x0300,3,16); if(proof){ keycore_usb_transfer_event(g,s,0,true,shortOut?15:16); keycore_usb_transfer_event(g,s,0x80,true,0); } keycore_config_set(p.data(),p.size()); };
+	auto set=[&](unsigned op,uint32_t token){ p={}; p[0]=1; p[1]=static_cast<uint8_t>(op); imageWrite32(p.data()+4,board); imageWrite32(p.data()+8,token); send(); };
 	auto get=[&](){ keycore_usb_stamp_event(true,false,&g,&s); keycore_usb_setup_event(g,s,0xa1,1,0x0300,3,16); CHECK(keycore_config_get(r.data(),r.size())==16 && r[3]==0); return r[12]; };
 	auto finish=[&](){ keycore_usb_transfer_event(g,s,0x80,true,16); keycore_usb_transfer_event(g,s,0,true,0); };
 	auto query=[&](uint32_t token){ set(10,token); return get(); };
@@ -48,7 +49,7 @@ void testWrite(){
 	tick(0); tick(20); raw[5]=false; tick(21); tick(41);
 	request(1); hardware.ints=USB_INTS_DEV_SOF_BITS; keycore_save_outer_task(); CHECK(query(1)==2 && erases==1 && programs==2); finish(); hardware.ints=0;
 	request(2); keycore_save_outer_task(); CHECK(query(2)==3 && erases==1); finish();
-	p={}; p[0]=1; p[1]=3; p[4]=2; encodeAction(p.data()+8,key(9)); keycore_usb_stamp_event(true,false,&g,&s); keycore_config_set(p.data(),p.size()); get(); finish();
+	p={}; p[0]=1; p[1]=3; p[4]=2; encodeAction(p.data()+8,key(9)); send(); get(); finish();
 	request(3); pendingAtEnter=true; keycore_save_outer_task(); pendingAtEnter=false; hardware.sie_status=0; CHECK(query(3)==4 && erases==1); finish();
 	request(4); pendingAfterErase=true; keycore_save_outer_task(); pendingAfterErase=false; hardware.buf_status=0; CHECK(query(4)==9 && erases==2 && programs==2); finish();
 	StorageJournal<40,256> journal; StorageJournal<40,256>::Payload image{}; Reader reader; CHECK(journal.load(reader,image)); Action a[6]{}; DynamicKeymap restored(a,3,2); CHECK(loadKeymap(restored,board,image.data(),image.size()) && a[2].usage==6);
