@@ -2,11 +2,11 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: KCHI保存承認拘束・起動復元ホスト成功、48KiB実Master統合検証・最終回帰残り
+進捗: 48KiB通常保存・移行/中断・ARM生成・更新前検査済み、0082製品管理操作と最終回帰残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
-- [ ] Pico実装のFlash領域予約、認証領域との非重複保証、マルチコア排他、設定コマンド接続。
+- [x] Pico/SS44明示実験構成のFlash領域予約、認証領域との非重複検査、マルチコア排他接続、通常保存コマンド接続（ホスト・ARM生成確認済み、実機0067/0069）。
 - [ ] 実際の電源断・Flash特性の試験（実機段階）。
 
 バックエンドは独立した消去単位とページ書き込みを保証すること。現在のモデルは逐次バイト境界の中断を仮定しており実Flashの故障を完全には再現しない。物理アドレスにはまだ一切書き込まない。
@@ -261,3 +261,15 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでdance_save_target、SS44実�
 48KiB構成の専用UF2生成workflowを追加（746c15b6c3e178fe7f3d0e555a8b324fedb8006f）。既存11件の生成要求・履歴を保持した非force更新で生成要求269310223d8dc425818a137afb232a20ae2ca4fcをpush。[run 47067962362](https://github.com/hatolife/keycore/actions/runs/47067962362) は確認時点で実行中、リンク・UF2容量検査成功は未確認。Actionsでは生成のみ行い、ホスト/実機試験は実行しない。
 
 0019の追加接続: [c0abf00](https://github.com/hatolife/keycore/commit/c0abf00)、[4246bed](https://github.com/hatolife/keycore/commit/4246bed)、[3aae625](https://github.com/hatolife/keycore/commit/3aae625) で48KiB実Masterの明示保存と起動復元、読取り専用準備段階、1KiB以下のコミット前比較段階を接続。旧8KiBには書き込まない。設定期限の保護更新は [749f41f](https://github.com/hatolife/keycore/commit/749f41f)、[0720f5f](https://github.com/hatolife/keycore/commit/0720f5f) で既存予約なし・結果不明なしの条件に限定。最新差分の試験/ARM結果は0015側の専用検証と区別する。詳細は0019/0082。
+
+
+## 48KiB通常保存の結合・更新検査（2026-12-03）
+
+明示48KiB構成をARM生成。run [47067962362](https://github.com/hatolife/keycore/actions/runs/47067962362) 成功。さらに固定main 1005e8b07215714d122cdb0f8163c864379372ee を基準とする生成用commit 7ed3768855e902088fd3e55397e7a2788f041ff3、run [47073338812](https://github.com/hatolife/keycore/actions/runs/47073338812) 成功。UF2 1,100,288B、2149ブロック、Flash使用550,144/999,424B、余裕449,280B、ELF RAM割当194,128/270,336B、未割当76,208B。SHA256 5eb63f72592e68814fae8567cbc2458d2dd13d03f07303971165055a2f9d7002。予約領域との非重複検査成功。実行時ピークRAM・走査停止時間・実機寿命は未測定。
+
+- 実SS44 Master、HID転送完了、物理承認、Flashポート・共有排他の48KiBホスト結合試験を追加。旧8KiBからの保存、Tap Dance単独変更、変更なし書込み省略、USB失効による中断、履歴満杯時拒否、確定世代診断、旧領域保持、1ステップ最大1物理操作を確認（754544dc56ea5d9b14484e8ba632f69be015ef95、f01d761b1305d287b8359a79ffbdddb1ec8fe251）。
+- 通常現用設定の更新を全106中断境界（105ステップ、85物理操作）で再起動照合。旧/新KCHI画像・前確定履歴が混在しないこと、最終許可失効、マーカー前後の結果不明、再試行拒否、新形式破損時の旧8KiB自動復帰拒否を確認。GCC/Clang各PASS、CTest登録、試験blob 9dcc972517f6d812f5cdf1de7313b0b12f44803f（e42827317ce06fc32775a701a4572d008cb6fa29、8f79cf6dbc088456b4e70dcc0bfc7ebb4916bf2e）。
+- 更新は信頼済み48KiB生成物と同時生成manifestの組合せを使用。verify-history48-updateでUF2範囲・形式識別・予約境界・SHA256を照合し、旧版の単純な小サイズUF2を拒否する運用を文書化。manifestは署名でなく信頼済み生成元が前提。任意BOOTSEL書込みを物理的に阻止する機能ではない（ac7a8d0e5c65741b8894cdd77604bd0c5a92d869、85380b68fe14682dc82ff1628cfe33ec7784c960、f6ddfd80a9dca64841f206c0f02bb88de22fec0b、9b1a7d3fa9283c68aa88e48097b3e2faeebaa222、a83f4fcca6fe7110f3a9d4cbf7f7a0b23b391564）。UF2/manifest/サイズ報告artifact 15701439810を取得し、ローカルでも検査成功。既定8KiB構成は変更しない。
+- 固定ソースアーカイブをGitHub連携で取得してローカルでC++14 ASan/UBSan実行。505b5b22a88b24668acf8ea3633f2ce5fca6d62d基準の共通CTestはGCC/Clang各84/85（manager_owner_authの1件失敗）。1005e8b07215714d122cdb0f8163c864379372ee基準のSS44 CTest各24/24、保存関連選択7/7および上記追加通常保存1/1、Cポート3構成各PASS、Flash予約8/8、UF2サイズ3/3、ELFサイズ3/3、履歴診断18/18。SS44 RAM模擬通知の色定義不足を試験側のみ修正し5/5（aeb3f939cff5194d3706dfdcb80631a7473ea982）。後者の全共通ビルドは新Manager試験のMbed TLS開発ヘッダー不足で停止。全main回帰成功とは扱わない。
+
+0015自身の通常保存・移行・復元・領域検証は明示実験構成でホスト/ARM確認済み。0082/0034/0019の個別履歴管理操作の物理承認・製品通信/GUI結合、0022の全体回帰が残るため親は作業中を維持する。実機の電源断、最大処理時間、ピークRAM、書込み寿命、認証領域保持は0067/0069/0072にて検証する。実機への書込みは行っていない。
