@@ -190,8 +190,8 @@ function mountPasskeyManager(root,client){
 			const value=await client.refresh();
 			if(!active){return;}
 			setCatalog(value);if(!value&&hasCm){cmReady=false;}status.textContent=value?summary(value):'取得できませんでした。再認証または再接続してください。';
-		}catch(_){if(active){status.textContent='取得できませんでした。';}}
-		finally{busy=false;if(active){refresh.disabled=false;draw();}}
+		}catch(_){if(active){if(hasCm){cmReady=false;}status.textContent='取得できませんでした。';}}
+		finally{busy=false;if(active){controls();draw();}}
 	};
 	search.oninput=filter.onchange=()=>{if(active&&!busy){draw();}};
 	section.append(el('h2','パスキー管理'),el('p','このKeyCore本体のdiscoverable credentialだけが対象です。他の認証器、クラウド、非discoverable credentialは一覧化されません。'));if(hasCm){section.append(el('p','Managerの所有者認証とは別にCTAP PIN認証が必要です。'),pin,authenticate);}section.append(refresh,status,search,filter,table,details);root.replaceChildren(section);reset();controls();
