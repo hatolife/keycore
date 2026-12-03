@@ -1,13 +1,13 @@
 #pragma once
-#include "board.hpp"
-#include <history_configuration_image.hpp>
+#include "history_runtime.hpp"
 #include <history_reserved_service.hpp>
 #include <keymap_store.hpp>
 #include <dance_save_target.hpp>
 namespace ss44 {
 // 48KiB配置に限定したKCKM/KCTD統合保存。単一のサービスに読取り・保存・将来の履歴管理を集約する。
 template<class Master,class Port> class HistoryApprovalStore {
-	using Codec=keycore::HistoryConfigurationImage<16+4*KeyCount*Layers,32>;
+	using Runtime=HistoryRuntimeAdapter<Master>;
+	using Codec=typename Runtime::Codec;
 	using Snapshot=keycore::HistorySnapshot<Codec::ImageBytes,10>;
 	using Service=keycore::HistoryReservedService<Snapshot,256,4096,Port,16+4*KeyCount*Layers>;
 	using Result=keycore::StagedStoreResult;
@@ -16,11 +16,11 @@ template<class Master,class Port> class HistoryApprovalStore {
 	Master& master_;
 	keycore::DynamicKeymap& map_;
 	Codec codec_;
+	Runtime runtime_;
 	Service service_;
 	Snapshot scratch_{};
 	typename Codec::Legacy legacy_{};
 	typename Codec::Image candidate_{};
-	std::array<std::uint8_t,Codec::MaxDanceBytes> dance_{};
 	Source source_=Source::Invalid;
 	std::uint32_t revision_=0,nextRevision_=0;
 	keycore::HistoryLimits limits_{};
@@ -48,13 +48,10 @@ template<class Master,class Port> class HistoryApprovalStore {
 		}
 		return state_;
 	}
-	bool capture(){
-		const auto n=keycore::danceImageSize(map_,danceCount());
-		return n && n<=dance_.size() && keycore::saveKeymap(map_,BoardId,legacy_.data(),legacy_.size()) && exportDanceImage(map_,dance_.data(),n) && codec_.pack(BoardId,legacy_,dance_.data(),n,candidate_);
-	}
+	bool capture(){ return runtime_.capture(legacy_,candidate_); }
 	auto converter(){ return [this](std::uint32_t board,const typename Codec::Legacy& old,typename Codec::Image& out){ return codec_.fromLegacy(board,old,out); }; }
 public:
-	HistoryApprovalStore(Master& master,keycore::DynamicKeymap& map,Port& port):master_(master),map_(map),codec_(map),service_(port,{Codec::ImageBytes,64,32,256,4096,40960}){}
+	HistoryApprovalStore(Master& master,keycore::DynamicKeymap& map,Port& port):master_(master),map_(map),codec_(map),runtime_(master,map),service_(port,{Codec::ImageBytes,64,32,256,4096,40960}){}
 	HistoryApprovalStore(const HistoryApprovalStore&)=delete;
 	HistoryApprovalStore& operator=(const HistoryApprovalStore&)=delete;
 	bool ready() const{ return booted_ && source_!=Source::Invalid && !service_.faulted(); }
@@ -80,9 +77,7 @@ public:
 		if(source_==Source::Invalid){ return false; }
 		for(std::size_t i=0;i<scratch_.count;++i){
 			if(!scratch_.entries[i].info.active){ continue; }
-			typename Codec::View view;
-			const auto& image=scratch_.entries[i].image;
-			if(codec_.view(BoardId,image.data(),image.size(),view) && master_.restoreConfigurationAtBoot(map_,view.keymap,view.keymapSize,view.dance,view.danceSize)){ return true; }
+			if(runtime_.restoreAtBoot(scratch_.entries[i].image)){ return true; }
 			break;
 		}
 		source_=Source::Invalid; return false;
