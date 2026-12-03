@@ -36,11 +36,13 @@ class PassphraseBackup(OpenPGP):
 		result, status = self._symmetric(options, data, passphrase)
 		if b'END_ENCRYPTION' not in status or not 0 < len(result) <= MAX_CIPHERTEXT:
 			raise BackupCryptoError('invalid encrypted backup')
+		self._check_envelope(result, False, True)
 		return result
 
 	def decrypt(self, data, passphrase):
 		if not isinstance(data, bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:
 			raise ValueError('invalid encrypted backup size')
+		self._check_envelope(data, False, True)
 		result, status = self._symmetric(['--max-output', str(MAX_BYTES), '--decrypt'], data, passphrase)
 		if not {b'NEED_PASSPHRASE_SYM', b'DECRYPTION_OKAY', b'GOODMDC'} <= status or status & {b'ENC_TO', b'BADMDC', b'DECRYPTION_FAILED'}:
 			raise BackupCryptoError('backup integrity not verified')

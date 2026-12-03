@@ -1,5 +1,6 @@
 #pragma once
 #include <keycore/manager_http.hpp>
+#include <keycore/manager_http_response.hpp>
 #include <keycore/manager_passkeys.hpp>
 namespace keycore {
 // ManagerHttpSlotで検査された要求専用。peerはUSB/TLS接続管理層で生成する。
@@ -14,6 +15,19 @@ template<class Backend> class ManagerHttpPasskeys {
 	static void text(std::uint8_t* p,std::size_t& at,const ManagerPasskeyText& t){ write(p+at,t.size,2); at+=2; std::memcpy(p+at,t.data,t.size); at+=t.size; }
 	static void wipe(ManagerPasskeyDisplay& d){ auto* p=reinterpret_cast<volatile unsigned char*>(&d); for(std::size_t i=0;i<sizeof(d);++i){ p[i]=0; } }
 public:
+	// 0025の共通応答へ変換する。結果不明は成功にせず、UIは自動再送しない。
+	static ManagerHttpStatus status(R result){
+		switch(result){
+			case R::Ok: return ManagerHttpStatus::Ok;
+			case R::Denied: return ManagerHttpStatus::Denied;
+			case R::Busy: case R::Unavailable: return ManagerHttpStatus::Busy;
+			case R::Invalid: return ManagerHttpStatus::Invalid;
+			case R::Conflict: return ManagerHttpStatus::Conflict;
+			case R::Unsupported: return ManagerHttpStatus::NotFound;
+			case R::Unknown: return ManagerHttpStatus::Failed;
+		}
+		return ManagerHttpStatus::Failed;
+	}
 	static constexpr std::size_t CatalogSize=16, MaxRowSize=4*(2+256);
 	explicit ManagerHttpPasskeys(ManagerPasskeys<Backend>& service):service_(service){}
 	R handle(const ManagerHttpRequest& req,const ManagerPasskeyPeer& peer,std::uint32_t now,std::uint8_t* output,std::size_t capacity,std::size_t& written){

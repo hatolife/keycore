@@ -131,8 +131,11 @@ class Client{
  async historyInfo(){
   let r;try{r=await this.request(20);}catch(e){if(e.code===3)return null;throw e;}
   const v=new DataView(r.buffer,r.byteOffset,r.byteLength),source=r[4],history=r[5],profiles=r[6],historyCount=r[7],profileCount=r[8],ready=r[9],max=r[10],kib=r[11],revision=v.getUint32(12,true);
-  if(source>3||ready>1||max!==10||kib!==48||!profiles||history+profiles>max||historyCount>history||profileCount>profiles||(source===0&&ready)||(source===1&&(revision||historyCount||profileCount))||(source===2&&(revision!==1||profileCount!==1||historyCount))||(source===3&&(!revision||!profileCount)))throw Error('履歴状態の値が不正です。');
-  return {source,history,profiles,historyCount,profileCount,ready:!!ready,max,kib,revision};
+  if(source>3||ready>1||max!==10||kib!==48||(source===0&&ready))throw Error('履歴状態の値が不正です。');
+  if(source===0)return {source,ready:false,max,kib};
+  if(!profiles||history+profiles>max||historyCount>history||profileCount>profiles||(source===1&&(revision||historyCount||profileCount))||(source===2&&(revision!==1||profileCount!==1||historyCount))||(source===3&&(!revision||!profileCount)))throw Error('履歴状態の値が不正です。');
+  if(!ready)return {source,ready:false,max,kib};
+  return {source,history,profiles,historyCount,profileCount,ready:true,max,kib,revision};
  }
  async readDance(m){
   const meta=await this.bulkRequest(11),v=new DataView(meta.buffer,meta.byteOffset,meta.byteLength),size=v.getUint32(4,true),cap=v.getUint32(8,true);
@@ -253,7 +256,14 @@ function describeDance(data,m){
 function showHistory(m){
  const a=m.history;if(!a)return;
  const names=['異常/結果不明','未保存','旧KCKM（移行前）','KCHI保存済み'];
- $('history-summary').textContent='48KiB予約（新40KiB＋旧8KiB読取り専用） / '+names[a.source]+' / 履歴 '+a.historyCount+'/'+a.history+' / プロファイル '+a.profileCount+'/'+a.profiles+' / 改訂 '+a.revision+(a.source===2?'。次の明示保存は旧領域を保持して新形式へ移行します。':'')+(a.history&&a.historyCount===a.history?'。履歴満杯時は変更のある保存が拒否されます。':'')+(!a.ready?'。保存不可。':'');
+ const prefix='48KiB予約（新40KiB＋旧8KiB読取り専用） / '+names[a.source];
+ if(!a.ready){$('history-summary').textContent=prefix+'。確定状態を確認できないため保存不可。';}
+ else{
+  const align=(n,u)=>Math.ceil(n/u)*u;
+  const bank=align(align(32+2016*(a.history+a.profiles)+12,256)+256,4096);
+  const minimum=2*bank+8192;
+  $('history-summary').textContent=prefix+' / 履歴 '+a.historyCount+'/'+a.history+' / プロファイル '+a.profileCount+'/'+a.profiles+' / 改訂 '+a.revision+' / 現上限での最小必要容量 '+minimum/1024+'KiB（固定予約48KiB）'+(a.source===2?'。次の明示保存は旧領域を保持して新形式へ移行します。':'')+(a.history&&a.historyCount===a.history?'。履歴満杯時は変更のある保存が拒否されます。':'');
+ }
  $('history-dance').textContent=describeDance(m.dance,m);
 }
 async function refresh(){const c=session;clear();const m=await c.read();m.history=await c.historyInfo();if(m.history)m.dance=await c.readDance(m);if(session!==c)return;model=m;showHistory(m);selected=-1;$('layer').replaceChildren();for(let l=0;l<m.layers;l++)$('layer').add(new Option('Layer '+l,l));$('hold').max=m.layers-1;$('board').value=m.board===null?'':m.board.toString(16);$('board').readOnly=m.board!==null;$('panel').hidden=false;render();status('読み込み完了。');}

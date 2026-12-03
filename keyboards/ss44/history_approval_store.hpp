@@ -25,13 +25,16 @@ template<class Master,class Port> class HistoryApprovalStore {
 	std::uint32_t revision_=0,nextRevision_=0;
 	keycore::HistoryLimits limits_{};
 	std::uint8_t historyCount_=0,profileCount_=0;
+	std::array<keycore::HistoryManagerEntry,10> committed_{};
+	std::size_t committedCount_=0;
 	bool booted_=false;
 	Result state_=Result::Idle;
 	// 途中候補ではなく、起動時または確定済みの情報だけを表示する。
 	void cacheCommitted(){
-		limits_=scratch_.limits; historyCount_=profileCount_=0;
+		limits_=scratch_.limits; historyCount_=profileCount_=0; committedCount_=scratch_.count;
 		for(std::size_t i=0;i<scratch_.count;++i){
-			if(scratch_.entries[i].info.kind==keycore::HistoryEntryKind::History){ ++historyCount_; }else{ ++profileCount_; }
+			const auto& e=scratch_.entries[i]; committed_[i]={e.info,e.nameLength,e.name};
+			if(e.info.kind==keycore::HistoryEntryKind::History){ ++historyCount_; }else{ ++profileCount_; }
 		}
 	}
 	Result finish(R r){
@@ -59,6 +62,29 @@ public:
 		response[4]=static_cast<std::uint8_t>(source_); response[5]=static_cast<std::uint8_t>(limits_.history); response[6]=static_cast<std::uint8_t>(limits_.profiles);
 		response[7]=historyCount_; response[8]=profileCount_; response[9]=ready(); response[10]=10; response[11]=48;
 		keycore::imageWrite32(response.data()+12,revision_);
+	}
+	// 確定済みのメタデータのみ返す。候補・生画像・認証情報は公開しない。
+	std::uint8_t entryDiagnostic(const keycore::ConfigPacket& request,keycore::ConfigPacket& response) const{
+		if(!ready()){ return 4; }
+		if(keycore::imageRead32(request.data()+4)!=revision_){ return 7; }
+		const auto index=request[8],part=request[9];
+		for(std::size_t i=10;i<request.size();++i){ if(request[i]){ return 2; } }
+		if(index>=committedCount_ || part){ return 2; }
+		const auto& e=committed_[index];
+		keycore::imageWrite32(response.data()+4,revision_); response[8]=index; response[9]=part;
+		keycore::imageWrite32(response.data()+10,e.info.id);
+		response[14]=(e.info.kind==keycore::HistoryEntryKind::Profile?1u:0u)|(e.info.active?2u:0u)|(e.info.protectedEntry?4u:0u)|(e.info.recoveryRequired?8u:0u);
+		response[15]=e.nameLength;
+		return 0;
+	}
+	std::uint8_t entryName(const keycore::ConfigPacket& request,keycore::ConfigPacket& response) const{
+		if(!ready()){ return 4; }
+		if(keycore::imageRead32(request.data()+4)!=revision_){ return 7; }
+		const auto index=request[8],part=request[9];
+		for(std::size_t i=10;i<request.size();++i){ if(request[i]){ return 2; } }
+		if(index>=committedCount_ || part>=4){ return 2; }
+		keycore::imageWrite32(response.data()+4,revision_);
+		std::copy_n(committed_[index].name.data()+part*8,8,response.data()+8); return 0;
 	}
 	bool stagedPending() const{ return service_.pending(); }
 	Result stagedState() const{ return state_; }

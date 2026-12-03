@@ -57,3 +57,11 @@ RAM消去とFlash/SSD削除は別。ウェアレベリング、旧世代、ス�
 [3a8a84d](https://github.com/hatolife/keycore/commit/3a8a84d69d53c5fbc7896171626aeecba0d39a6d) でOathCodeCleanupを追加。OathOutputGateの候補コード、consumeHotpの永続化前後のコード、HMACの動的切り詰め中間値、formatOathCodeの値渡し引数をスコープ終了時に消去する。出力引数・認証判定・カウンター永続化順序は変更しない。暗号依存のない既存ホストターゲットを維持するため、32ビット数値に限定したvolatileストアを使用し、暗号バッファは従来のMbed TLS zeroizeを継続する。戻り値・呼出し元の出力バッファ・レジスタ・ライブラリ内部のコピーは対象外。
 
 ローカルの再現プローブ（同一消去ガード）をGCC/Clangの-O2と-O2 ASan/UBSanで各1件、計4件PASS。最適化済みx86-64の両コンパイラで4バイトのゼロ書込みを逆アセンブル確認。取得した共通処理を手元で再構成した統合プローブも同4構成PASS（出力成功、計算失敗、失効、例外、HOTP永続化失敗、書式変換）。リポジトリ全体のCMake試験、固定版Mbed TLSによるOTP RFC試験、製品ARM/LTOは未実行。OTPシードの取得・復号・送信先の消去、Manager製品統合、上流監査、全体回帰は残る。
+
+## 第4段階: FIDO資格情報・派生鍵の局所消去（2026-12-03）
+
+[df9b397](https://github.com/hatolife/keycore/commit/df9b397a0b358b24aa74163a8637c63d82f67544) で固定版Pico Fidoのminimal/integrated準備処理を拡張。makeCredential/getAssertionのHMAC拡張のECDH共有秘密・復号salt・資格情報派生鍵・平文HMAC出力、largeBlobKeyの局所コピー、attestationの秘密鍵、fido.cのverify_keyの秘密鍵・derive_keyの中間鍵・証明書初期生成の秘密鍵、計14配列にcleanupを適用。largeBlobKeyはCBORエラーのgotoより前に宣言し、初期エラー時の未初期化スコープ進入を避ける。既存明示消去とプロトコルのレスポンス・セッション状態は維持する。baselineは変更しない。
+
+固定コミットから取得した上流3ファイルで置換対象の一意性を確認。ローカルで同じcleanup属性・配列宣言・goto/return構造を再現し、システムlibmbedcrypto.so.16にリンクしたGCC/Clangの-O2および-O2 ASan/UBSan、計4構成PASS。32/64/67バイト消去後の全バイトと呼出し回数をラッパーで検証。両コンパイラの最適化済みx86-64逆アセンブルで消去ラッパーへの呼出しを確認。再現プローブの結果であり、追加したリポジトリの試験自体、上流ファイル全体のコンパイル、固定版Mbed TLS・ARM製品・LTOの試験はまだ実行していない。試験フィクスチャとホスト消去試験を拡張し、次の製品生成ではcredential-secret-disassembly.txtに対象5関数を保存する。
+
+残りは起動トークン一時コピー（file_put_dataの所有権確認）、PIN残経路、CTAP応答・継続認証状態の寿命、上流Vault等、製品Manager/OTP統合、製品全回帰。全RAMの完全消去を保証しない。

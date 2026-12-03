@@ -72,6 +72,58 @@ class RecoveryInventoryUiTest(unittest.TestCase):
 		self.page.get_by_label('日時の並べ替え').select_option('created_at')
 		self.assertIn('old',rows.first.inner_text())
 
+	def render_metadata(self):
+		self.page.evaluate('(doc)=>{window.metadataChange=null;renderRecoveryInventory(document.getElementById("inventory"),doc,null,(...args)=>window.metadataChange=args)}',self.doc)
+
+	def test_metadata_edit(self):
+		self.items[0]['comment']='<img src=x>'
+		self.items[0]['display_label']='旧ラベル'
+		self.render_metadata()
+		row=self.page.locator('tbody tr').first
+		row.locator('summary').click()
+		self.assertEqual(row.get_by_label('メモ',exact=True).input_value(),'<img src=x>')
+		row.get_by_label('メモ',exact=True).fill('新メモ <tag>')
+		row.get_by_label('表示ラベル',exact=True).fill('新ラベル')
+		self.assertIsNone(self.page.evaluate('window.metadataChange'))
+		row.get_by_role('button',name='付加情報を更新').click()
+		self.assertEqual(self.page.evaluate('window.metadataChange'),[self.items[0],'新メモ <tag>','新ラベル'])
+		self.assertIn('旧ラベル',row.inner_text())
+		self.assertEqual(row.locator('img').count(),0)
+		row.get_by_label('メモ',exact=True).fill('')
+		row.get_by_label('表示ラベル',exact=True).fill('')
+		row.get_by_role('button',name='付加情報を更新').click()
+		self.assertEqual(self.page.evaluate('window.metadataChange'),[self.items[0],'',''])
+
+	def test_metadata_validation(self):
+		self.render_metadata()
+		row=self.page.locator('tbody tr').first
+		row.locator('summary').click()
+		label=row.get_by_label('表示ラベル',exact=True)
+		comment=row.get_by_label('メモ',exact=True)
+		button=row.get_by_role('button',name='付加情報を更新')
+		label.fill('😀'*129)
+		button.click()
+		self.assertIsNone(self.page.evaluate('window.metadataChange'))
+		self.assertIn('128文字',row.get_by_role('status').inner_text())
+		label.fill('😀'*128)
+		comment.fill('x'*513)
+		button.click()
+		self.assertIsNone(self.page.evaluate('window.metadataChange'))
+		comment.fill('x'*512)
+		button.click()
+		self.assertEqual(self.page.evaluate('window.metadataChange'),[self.items[0],'x'*512,'😀'*128])
+
+	def test_metadata_stale_and_scope(self):
+		self.items[1]['kind']='totp'
+		self.doc=dict(version=1,items=[{k:v for k,v in item.items() if k!='display_label'} for item in self.items])
+		self.render_metadata()
+		self.assertEqual(self.page.get_by_role('button',name='付加情報を更新',include_hidden=True).count(),1)
+		self.page.locator('summary').first.click()
+		self.assertEqual(self.page.get_by_label('表示ラベル',exact=True).input_value(),'')
+		self.page.evaluate('window.oldMetadataButton=document.querySelector("button");renderRecoveryInventory(document.getElementById("inventory"),null);window.oldMetadataButton.click()')
+		self.assertIsNone(self.page.evaluate('window.metadataChange'))
+		self.assertEqual(self.page.locator('#inventory').inner_text(),'')
+
 
 if __name__ == '__main__':
 	unittest.main()

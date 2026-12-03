@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 from stage_entropy_reset import stage_reset_entropy
 from stage_entropy_pin_pair import stage_pin_pair
+from stage_entropy_pin_migration import stage_pin_migration
 
 
 def replace(path, old, new, count=1):
@@ -218,6 +219,7 @@ void *cbor_thread(void *arg);''')
     replace(path, '        *blob_len = total_len;', '        if (error == CborNoError) { *blob_len = total_len; }')
     replace(path, '        random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge)));', '        if (random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge))) != 0) { vault_enrollment_reset(); VAULT_CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
     stage_pin_pair(fido, replace)
+    stage_pin_migration(fido, replace)
     stage_reset_entropy(fido, replace)
     # 評価済みでない構成を通常ファームウェアと混在させない。
     with (stage / 'CMakeLists.txt').open('a') as f:

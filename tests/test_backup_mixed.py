@@ -1,0 +1,96 @@
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from backup_mixed import MixedBackup, BackupCryptoError
+from backup_openpgp import OpenPGP
+from backup_passphrase import PassphraseBackup
+from selective_backup import export
+
+
+@unittest.skipUnless(os.name == 'posix', 'requires anonymous inherited pipe')
+class MixedTest(unittest.TestCase):
+	def setUp(self):
+		self.temp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.temp.cleanup)
+		self.key = self.home('key')
+		self.public = self.home('public')
+		self.empty = self.home('empty')
+		self.run_gpg(self.key, ['--pinentry-mode', 'loopback', '--passphrase', '', '--quick-generate-key', 'KeyCore test <test@example.invalid>', 'rsa2048', 'encr', '1d'])
+		self.fpr = next(line.split(':')[9] for line in self.run_gpg(self.key, ['--with-colons', '--list-keys']).decode().splitlines() if line.startswith('fpr:'))
+		self.run_gpg(self.public, ['--import'], self.run_gpg(self.key, ['--export', self.fpr]))
+		self.data = export(['inventory'], inventory=dict(version=1, items=[]))
+		self.password = '試験専用の長いパスフレーズ'.encode()
+		self.crypto = MixedBackup(self.public)
+		self.cipher = self.crypto.encrypt(self.data, [self.fpr], self.password)
+
+	def home(self, name):
+		path = Path(self.temp.name)/name
+		path.mkdir(mode=0o700)
+		self.addCleanup(subprocess.run, ['gpgconf', '--homedir', str(path), '--kill', 'all'], capture_output=True)
+		return path
+
+	def run_gpg(self, home, options, data=None):
+		return subprocess.run(['gpg', '--no-options', '--homedir', str(home), '--batch', '--no-tty'] + options, input=data, capture_output=True, timeout=30, check=True).stdout
+
+	def test_independent_methods(self):
+		# 公開鍵のみの環境で作った同じ暗号文を、独立した環境でそれぞれ復号する。
+		self.assertEqual(MixedBackup(self.empty).decrypt(self.cipher, self.password), self.data)
+		self.assertEqual(MixedBackup(self.key).decrypt_with_key(self.cipher), self.data)
+		self.assertEqual(self.run_gpg(self.key, ['--pinentry-mode', 'loopback', '--no-symkey-cache', '--passphrase', 'test-only-placeholder', '--decrypt'], self.cipher), self.data)
+		self.assertNotEqual(self.crypto.encrypt(self.data, [self.fpr], self.password), self.cipher)
+		with self.assertRaises(BackupCryptoError):
+			MixedBackup(self.empty).decrypt_with_key(self.cipher)
+		# 秘密鍵がある環境でも誤パスフレーズを成功とみなさない。
+		with self.assertRaises(BackupCryptoError):
+			MixedBackup(self.key).decrypt(self.cipher, b'wrong')
+
+	def test_reject(self):
+		with self.assertRaises(BackupCryptoError):
+			MixedBackup(self.empty).decrypt(self.cipher, b'wrong')
+		for bad in (self.data, self.cipher[:-1], self.cipher[:-20]+bytes([self.cipher[-20]^1])+self.cipher[-19:]):
+			with self.assertRaises(BackupCryptoError):
+				MixedBackup(self.empty).decrypt(bad, self.password)
+			with self.assertRaises(BackupCryptoError):
+				MixedBackup(self.key).decrypt_with_key(bad)
+		for recipients in ([], [self.fpr, self.fpr], ['invalid'], [self.fpr.lower()]):
+			with self.assertRaises(ValueError):
+				self.crypto.encrypt(self.data, recipients, self.password)
+		with self.assertRaises(BackupCryptoError):
+			self.crypto.encrypt(self.data, ['A'*40], self.password)
+		with self.assertRaises(ValueError):
+			self.crypto.encrypt(self.data, [self.fpr], b'')
+		with self.assertRaises(ValueError):
+			self.crypto.encrypt(b'{}', [self.fpr], self.password)
+
+	def test_protected_key(self):
+		key = self.home('protected')
+		public = self.home('protected-public')
+		password = b'test-only-key-passphrase'
+		self.run_gpg(key, ['--pinentry-mode', 'loopback', '--passphrase', password.decode(), '--quick-generate-key', 'KeyCore protected test <protected@example.invalid>', 'rsa2048', 'encr', '1d'])
+		fpr = next(line.split(':')[9] for line in self.run_gpg(key, ['--with-colons', '--list-keys']).decode().splitlines() if line.startswith('fpr:'))
+		self.run_gpg(public, ['--import'], self.run_gpg(key, ['--export', fpr]))
+		cipher = MixedBackup(public).encrypt(self.data, [fpr], self.password)
+		subprocess.run(['gpgconf', '--homedir', str(key), '--kill', 'all'], capture_output=True, check=True)
+		with self.assertRaises(BackupCryptoError):
+			MixedBackup(key).decrypt_with_key(cipher, b'wrong')
+		self.assertEqual(MixedBackup(key).decrypt_with_key(cipher, password), self.data)
+		self.assertEqual(MixedBackup(self.empty).decrypt(cipher, self.password), self.data)
+		# バックアップ用パスフレーズでの復号を秘密鍵方式の成功とみなさない。
+		with self.assertRaises(BackupCryptoError):
+			MixedBackup(key).decrypt_with_key(cipher, self.password)
+
+	def test_single_method_rejected(self):
+		public = OpenPGP(self.public).encrypt(self.data, [self.fpr])
+		password = PassphraseBackup(self.empty).encrypt(self.data, self.password)
+		with self.assertRaises(BackupCryptoError):
+			MixedBackup(self.key).decrypt_with_key(public)
+		with self.assertRaises(BackupCryptoError):
+			MixedBackup(self.empty).decrypt(password, self.password)
+		with self.assertRaises(BackupCryptoError):
+			PassphraseBackup(self.empty).decrypt(self.cipher, self.password)
+
+
+if __name__ == '__main__':
+	unittest.main()

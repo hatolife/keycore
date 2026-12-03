@@ -10,7 +10,7 @@ enum class ConfigSaveApproval : std::uint8_t { None, Waiting, Approved, Active }
 // 生物理操作の成立は信頼済み入力処理から一度だけ通知する。対象IDは上位の内部予約IDであり、ホスト指定値ではない。
 // 本人認証・管理モードの適格性・入力停止・USB証拠・Flash排他は別途必須とする。
 class ConfigTimedPermission {
-	const std::uint32_t sessionMs_, saveMs_;
+	std::uint32_t sessionMs_, saveMs_;
 	ConfigPermissionContext context_{};
 	std::uint32_t since_=0,last_=0,saveSince_=0;
 	std::uint64_t target_=0,lastTarget_=0;
@@ -24,6 +24,8 @@ public:
 	ConfigTimedPermission& operator=(const ConfigTimedPermission&)=delete;
 	static constexpr bool validDurations(std::uint32_t sessionMs,std::uint32_t saveMs){ return sessionMs>=1000u && sessionMs<=300000u && saveMs>=1000u && saveMs<=30000u && saveMs<=sessionMs; }
 	bool valid() const{ return validDurations(sessionMs_,saveMs_); }
+	// 設定更新でも消費済みの対象番号は再利用しない。
+	bool configure(std::uint32_t sessionMs,std::uint32_t saveMs){ if(!validDurations(sessionMs,saveMs)){ return false; } reset(); sessionMs_=sessionMs; saveMs_=saveMs; return true; }
 	void reset(){ active_=false; context_={}; since_=last_=0; clearSave(); }
 	bool poll(const ConfigPermissionContext& c,std::uint32_t now){
 		if(!active_){ return false; }

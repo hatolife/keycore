@@ -1,5 +1,5 @@
-// 検証・復号済みの台帳を受け取り、表示だけを行う。通信・保存・復号は行わない。
-function renderRecoveryInventory(root, inventory, onRecoveryChange=null){
+// 検証・復号済みの台帳を受け取り、表示と編集要求の通知を行う。通信・保存・復号は行わない。
+function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetadataChange=null){
 	root.replaceChildren();
 	if(inventory===null){ return; }
 	if(![1,2,3].includes(inventory.version)||!Array.isArray(inventory.items)||inventory.items.length>1024){ throw new Error('invalid recovery inventory'); }
@@ -58,6 +58,26 @@ function renderRecoveryInventory(root, inventory, onRecoveryChange=null){
 			}
 			if(item.kind==='fido-pin'||item.kind==='manager-pin'){disclosure.append(element('div',item.pin_configured===null?'PIN設定状態不明':item.pin_configured?'PIN設定あり':'PIN設定なし'));}
 			if(item.comment){disclosure.append(element('div',`メモ: ${item.comment}`));}
+			if(typeof onMetadataChange==='function'&&['fido2-discoverable','fido2-nondiscoverable','u2f'].includes(item.kind)){
+				const label=doc.createElement('input'), comment=doc.createElement('input');
+				label.type=comment.type='text';
+				label.setAttribute('aria-label','表示ラベル');comment.setAttribute('aria-label','メモ');
+				label.autocomplete=comment.autocomplete='off';
+				label.value=item.display_label||'';comment.value=item.comment||'';
+				const button=element('button','付加情報を更新');button.type='button';
+				const status=element('div','');status.setAttribute('role','status');
+				const expected=structuredClone(item);
+				// Python側と同じUnicodeコードポイント数で検査する。保存先でも再検証する。
+				const valid=(value,max)=>Array.from(value).length<=max&&!Array.from(value).some(c=>{const n=c.codePointAt(0);return n<32||(n>=0xd800&&n<=0xdfff);});
+				button.onclick=()=>{
+					if(!root.contains(button)){return;}
+					if(!valid(comment.value,512)||!valid(label.value,128)){status.textContent='ラベル128文字、メモ512文字以内で、制御文字を含めないでください。';return;}
+					status.textContent='';
+					// 画面上の台帳を先に書き換えず、両項目の更新を上位層へ委ねる。
+					onMetadataChange(structuredClone(expected),comment.value,label.value);
+				};
+				disclosure.append(element('div','秘密鍵・PIN・復旧コード等を入力しないでください。'),element('div','表示ラベル（128文字以内）'),label,element('div','メモ（512文字以内）'),comment,button,status);
+			}
 			detail.append(disclosure);
 			const progress=row.insertCell();
 			progress.append(element('div',states[item.recovery]));

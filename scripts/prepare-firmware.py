@@ -77,10 +77,38 @@ def add_pin_secret_cleanup(stage):
     path.write_text(text)
 
 
+def add_credential_secret_cleanup(stage):
+    # CBORエラーはgoto errを使用する。関数スコープの鍵は最初に宣言する。
+    for filename, signature in (
+        ('cbor_make_credential.c', 'int cbor_make_credential(const uint8_t *data, size_t len) {'),
+        ('cbor_get_assertion.c', 'int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {'),
+    ):
+        path = stage / 'src/fido' / filename
+        replace_once(path, '#include "crypto_utils.h"', '#include "crypto_utils.h"\n#include "pin_secret_cleanup.h"')
+        replace_once(path, '    uint8_t largeBlobKey[32] = {0};\n', '')
+        replace_once(path, signature, signature + '\n    uint8_t largeBlobKey[32] KEYCORE_PIN_WIPE(32) = {0};')
+        for old, new in (
+            ('uint8_t sharedSecret[64] = {0};', 'uint8_t sharedSecret[64] KEYCORE_PIN_WIPE(64) = {0};'),
+            ('uint8_t salt_dec[64] = {0};', 'uint8_t salt_dec[64] KEYCORE_PIN_WIPE(64) = {0};'),
+            ('uint8_t cred_random[64] = {0}, *crd = NULL;', 'uint8_t cred_random[64] KEYCORE_PIN_WIPE(64) = {0}, *crd = NULL;'),
+            ('uint8_t out1[64] = {0}, hmac_res[80] = {0};', 'uint8_t out1[64] KEYCORE_PIN_WIPE(64) = {0}, hmac_res[80] = {0};'),
+        ):
+            replace_once(path, old, new)
+        if filename == 'cbor_make_credential.c':
+            replace_once(path, 'uint8_t key[32] = {0};', 'uint8_t key[32] KEYCORE_PIN_WIPE(32) = {0};')
+
+    path = stage / 'src/fido/fido.c'
+    replace_once(path, '#include "crypto_utils.h"', '#include "crypto_utils.h"\n#include "pin_secret_cleanup.h"\nKEYCORE_PIN_WIPE_SIZE(67, 67)')
+    replace_once(path, 'uint8_t hmac[32], d[32];', 'uint8_t hmac[32], d[32] KEYCORE_PIN_WIPE(32);')
+    replace_once(path, 'uint8_t outk[67] = { 0 };', 'uint8_t outk[67] KEYCORE_PIN_WIPE(67) = { 0 };')
+    replace_once(path, 'uint8_t cert[2048], outk[32];', 'uint8_t cert[2048], outk[32] KEYCORE_PIN_WIPE(32);')
+
+
 def prepare(source, stage, integrated):
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
     add_pin_secret_cleanup(stage)
+    add_credential_secret_cleanup(stage)
     sdk = stage / 'pico-keys-sdk'
     button = sdk / 'src/button.c'
     replace_once(button, '#include "button.h"', '#include "button.h"\n#include "presence.h"')

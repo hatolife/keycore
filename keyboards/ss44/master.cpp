@@ -50,6 +50,7 @@ extern "C" bool is_req_button_pending(void);
 #include <keycore/config_notice.hpp>
 #include "config_approval_policy.hpp"
 #include "config_notice_settings.hpp"
+#include "config_approval_settings.hpp"
 #ifndef SS44_CONFIG_NOTICE_STYLE
 #define SS44_CONFIG_NOTICE_STYLE 0
 #endif
@@ -110,6 +111,13 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 // 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
 ManagerAccess managerAccess({true,false,false});
 ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
+bool applyApprovalSettings(const ConfigApprovalPolicy& policy);
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+constexpr std::uint32_t ApprovalPolicyAllowed=FidoPolicy.mode==PresenceMode::Any?ConfigAllowedKeys:ConfigAllowedKeys&~FidoCaptureMask;
+#else
+constexpr std::uint32_t ApprovalPolicyAllowed=ConfigAllowedKeys;
+#endif
+ConfigApprovalSettings approvalSettings(managerAccess,{ConfigApprovalGesture,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs},ApprovalPolicyAllowed,applyApprovalSettings);
 ConfigGesture entryGesture(ConfigEntryGesture,ConfigAllowedKeys);
 std::uint32_t writeToken=0;
 bool releaseTracked=false;
@@ -132,7 +140,8 @@ struct UsbCompletion {
 UsbCompletion completion;
 #ifdef SS44_HISTORY48_PREVIEW
 void historyDiagnostic(ConfigPacket& response){ approvalStore.diagnostic(response); }
-ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic);
+std::uint8_t historyEntryDiagnostic(const ConfigPacket& request,ConfigPacket& response){ if(request[1]==21){ return approvalStore.entryDiagnostic(request,response); } return approvalStore.entryName(request,response); }
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic,historyEntryDiagnostic);
 #else
 ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture);
 #endif
@@ -284,6 +293,13 @@ bool transactionActive(){
 	return transaction.active();
 #endif
 }
+// Secureの保護設定サービスだけが呼ぶ。入力停止と保存排他は適用直前にも検査する。
+bool applyApprovalSettings(const ConfigApprovalPolicy& policy){
+	const auto now=to_ms_since_boot(get_absolute_time());
+	if(get_core_num()!=0 || managerAccess.mode()!=ManagerMode::Secure || !session.matches(keycore_usb_generation(),available()) || !authIdle() || !inputsIdle(now) || !usbQuiet() || writeToken || transactionActive() || !policy.valid(ApprovalPolicyAllowed)){ return false; }
+	if(!approvalFlow.configure(policy.gesture,policy.waitMs,policy.sessionMs,policy.saveMs)){ return false; }
+	approvalHid.configureApproval(policy.gesture); entryGesture.reset(); releaseTracked=false; releaseMask=0; return true;
+}
 bool saveFormatSupported(){
 #ifdef SS44_HISTORY48_PREVIEW
 	return approvalStore.ready();
@@ -322,7 +338,7 @@ void updateApproval(std::uint32_t now){
 	// 追加承認に使用した押下は解放方向だけを許し、解放後の再押下・別キーを取り消す。
 	std::uint32_t raw=0;
 	if(approvalFlow.readyToSave() && master.localRawMask(now,raw)){
-		if(!releaseTracked){ releaseMask=ConfigApprovalGesture.keys; releaseTracked=true; }
+		if(!releaseTracked){ releaseMask=approvalSettings.policy().gesture.keys; releaseTracked=true; }
 		if(raw&~releaseMask){ approvalFlow.cancel(e); }
 		else{ releaseMask=raw; }
 	}
@@ -543,6 +559,7 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 将来のSecure管理サービスは同一実行文脈でこの設定オブジェクトを使用する。
 keycore::ConfigNoticeSettings& ss44::configNoticeSettings(){ return noticeSettings; }
+keycore::ConfigApprovalSettings& ss44::configApprovalSettings(){ return approvalSettings; }
 // 上流LEDタスク専用。設定承認とは独立し、認証や切断の通知を上書きしない。
 extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
 	if(!color || !brightness || !session.matches(keycore_usb_generation(),available()) || !authIdle()){ return false; }

@@ -49,6 +49,27 @@ int button_wait(void) {
                 'pico-keys-sdk/src/usb/hid/hid.c': 'static void send_hid_report(uint8_t report_id) {\n}\nuint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t *buffer, uint16_t reqlen) {\n}\nvoid tud_hid_set_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t const *buffer, uint16_t bufsize) {\n}\n',
                 'pico-keys-sdk/src/main.c': 'void execute_tasks(void);\n    tud_task(); // tinyusb device task\n',
             }
+            for filename, signature in (
+                ('cbor_make_credential.c', 'int cbor_make_credential(const uint8_t *data, size_t len) {'),
+                ('cbor_get_assertion.c', 'int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {'),
+            ):
+                files['src/fido/' + filename] = '#include "crypto_utils.h"\n' + signature + '\n' + '''    if (error) { goto err; }
+    uint8_t largeBlobKey[32] = {0};
+    {
+        uint8_t sharedSecret[64] = {0};
+        uint8_t salt_dec[64] = {0};
+        uint8_t cred_random[64] = {0}, *crd = NULL;
+        uint8_t out1[64] = {0}, hmac_res[80] = {0};
+    }
+'''
+                if filename == 'cbor_make_credential.c':
+                    files['src/fido/' + filename] += '    { uint8_t key[32] = {0}; }\n'
+                files['src/fido/' + filename] += 'err:\n    return 0;\n}\n'
+            files['src/fido/fido.c'] = '''#include "crypto_utils.h"
+    uint8_t hmac[32], d[32];
+    uint8_t outk[67] = { 0 };
+    uint8_t cert[2048], outk[32];
+'''
             for name, value in files.items():
                 path = source / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -59,6 +80,11 @@ int button_wait(void) {
                 pin = (stage / 'src/fido/cbor_client_pin.c').read_text()
                 self.assertIn('#include "pin_secret_cleanup.h"', pin)
                 self.assertEqual(pin.count('KEYCORE_PIN_WIPE('), 14)
+                for filename, count in (('cbor_make_credential.c', 6), ('cbor_get_assertion.c', 5), ('fido.c', 3)):
+                    text = (stage / 'src/fido' / filename).read_text()
+                    self.assertEqual(text.count('KEYCORE_PIN_WIPE('), count)
+                    if filename.startswith('cbor_'):
+                        self.assertLess(text.index('largeBlobKey[32]'), text.index('goto err;'))
                 button = (stage / 'pico-keys-sdk/src/button.c').read_text()
                 self.assertNotIn('!force_button_wait', button)
                 self.assertEqual('keycore_presence_step' in button, not integrated)

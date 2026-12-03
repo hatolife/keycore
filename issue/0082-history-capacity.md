@@ -2,7 +2,7 @@
 
 親: [0015](0015-keymap-journal.md)
 状態: 作業中
-進捗: 48KiB配置・KCHI統合・旧画像移行実装済み、移行試験実行・製品接続残り
+進捗: 48KiB KCHI明示SS44保存/復元・旧形式移行・履歴診断接続済み、履歴管理・統合検証残り
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -117,3 +117,7 @@ GCC/ClangのC++14 ASan/UBSanによるhistory_migration、history_snapshot、hist
 `tests/history_configuration_store.cpp` を追加し、全86操作境界での再起動、移行拒否、再移行の可否、新領域以外の保持、1操作/排他区間の検査を記述。CTest登録済み（97ccbe974130f855e7bf07ad5b95275a4f1a1909、eddb1409150efe73d36c9021dd55df12c3f05c20）。**この新規移行試験は未コンパイル・未実行**。既存tap_dance_imageの回帰はGCC/Clang C++14 ASan/UBSan各PASS（試験blob SHA bbb9844cb88a138f7ce76b4ccbdeea9dd3cddeb7）。
 
 GitHub反映競合は再試行で解消。次は新規移行試験と既存保存系回帰、コミット不確定/更新電源断の48KiB構成での検証、RAM/ARM評価、製品保存・Manager接続。通常製品ビルドへの48KiB適用は未実施。状態は作業中。
+
+## SS44明示48KiB構成への接続（2026-12-03、0019）
+
+[c0abf00](https://github.com/hatolife/keycore/commit/c0abf00)、[4246bed](https://github.com/hatolife/keycore/commit/4246bed)、[3aae625](https://github.com/hatolife/keycore/commit/3aae625)、[6df2ce2](https://github.com/hatolife/keycore/commit/6df2ce2) で実Masterの明示構成を接続。旧8KiB読取り専用、新40KiBの二重バンク、KCHI固定長、起動時の新旧選択、追加物理承認後の明示移行、前確定画像の履歴化、満杯時の拒否、分割比較とコミット、op20確定情報診断を追加した。既定8KiBビルドは維持する。履歴一覧/編集/プロファイル選択・縮小確認の製品通信/GUI、全48KiB統合ホスト/ARM/RAM時間・電源断/ダウングレード検証は残る。今回の試験は未実行。

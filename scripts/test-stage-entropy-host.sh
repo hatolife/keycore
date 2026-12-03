@@ -30,7 +30,7 @@ python3 "$root/scripts/prepare-host-emulator.py" "$work/minimal" "$work/emulator
 cmake -S "$work/emulator" -B "$work/build" -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DENABLE_EMULATION=ON -DENABLE_OATH_APP=OFF -DENABLE_OTP_APP=OFF -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DKEYCORE_ROOT="$root/keycore" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 fido_object=CMakeFiles/pico_fido.dir/src/fido/fido.c.o
 platform_object=CMakeFiles/mbedtls.dir/pico-keys-sdk/third-party/mbedtls/library/platform_util.c.o
-cmake --build "$work/build" --target "$fido_object" "$platform_object" CMakeFiles/pico_fido.dir/src/fido/cbor_client_pin.c.o CMakeFiles/pico_fido.dir/src/fido/cbor_reset.c.o CMakeFiles/pico_fido.dir/src/fido/management.c.o CMakeFiles/pico_fido.dir/pico-keys-sdk/src/crypto_utils.c.o
+cmake --build "$work/build" --target "$fido_object" "$platform_object" CMakeFiles/pico_fido.dir/src/fido/cbor_client_pin.c.o CMakeFiles/pico_fido.dir/src/fido/cbor_reset.c.o CMakeFiles/pico_fido.dir/src/fido/management.c.o CMakeFiles/pico_fido.dir/src/fido/cbor_config.c.o CMakeFiles/pico_fido.dir/src/fido/cbor_vendor.c.o CMakeFiles/pico_fido.dir/pico-keys-sdk/src/crypto_utils.c.o
 python3 - "$work/build" "$root/tests/pin_wrap_fault.c" "$work/test.o" <<'PY'
 import json
 import shlex
@@ -59,4 +59,9 @@ done
 for compiler in gcc clang; do
 	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/pin_pair_fault.c" -o "$work/pin-pair-$compiler"
 	"$work/pin-pair-$compiler"
+done
+# PIN照合後の旧形式移行と乱数・暗号・永続化障害の伝播を検証する。
+for compiler in gcc clang; do
+	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/pin_migration_fault.c" -o "$work/pin-migration-$compiler"
+	"$work/pin-migration-$compiler"
 done

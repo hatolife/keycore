@@ -31,8 +31,10 @@ if command -v node >/dev/null 2>&1; then
 	node tests/oath_import.js
 	node tests/entropy_supplier.js
 	node tests/entropy_supplier_timeout.js
+	node tests/manager_passkeys.js
+	node tests/backup_document.js
 else
-	printf 'SKIP: OATH and entropy browser helper tests (requires Node.js)\n'
+	printf 'SKIP: OATH, entropy and backup browser helper tests (requires Node.js)\n'
 fi
 python3 tests/test_prepare_firmware.py
 if [ -n "${PICO_FIDO_DIR:-}" ]; then
@@ -54,6 +56,7 @@ python3 tests/test_save_workflow_integration.py
 python3 tests/test_keymap_history.py
 python3 tests/test_keymap_trial.py
 python3 tests/test_manager_keymap_trial.py
+python3 tests/test_history_diagnostic.py
 python3 tests/test_credential_inventory.py
 python3 tests/test_passkey_metadata.py
 python3 tests/test_manager_access.py
@@ -66,6 +69,7 @@ python3 tests/test_inventory_times.py
 python3 tests/test_inventory_capture.py
 python3 tests/test_inventory_bindings.py
 python3 tests/test_bound_metadata.py
+python3 tests/test_inventory_native_vectors.py
 python3 tests/test_manager_bound_inventory.py
 python3 tests/test_inventory_vault_roundtrip.py
 python3 tests/test_capture_metadata.py
@@ -76,6 +80,8 @@ python3 tests/test_selective_backup.py
 python3 tests/test_shared_keymap.py
 if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 	python3 tests/test_backup_openpgp.py
+	python3 tests/test_backup_passphrase.py
+	python3 tests/test_backup_mixed.py
 else
 	printf 'SKIP: OpenPGP host test (requires gpg and gpgconf)\n'
 fi
@@ -93,7 +99,9 @@ if [ "$mode" = all ]; then
 	python3 tests/test_vial_browser.py
 	python3 tests/test_online_configurator.py
 	python3 tests/test_recovery_inventory_ui.py
+	python3 tests/test_recovery_preview.py
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
+	python3 tests/test_manager_passkey_ui.py
 else
 	printf 'SKIP: browser UI test (use all)\n'
 fi

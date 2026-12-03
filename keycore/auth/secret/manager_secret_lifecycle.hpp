@@ -57,6 +57,13 @@ public:
 		auto guard=[&](){ return permit() && session_.sessionId(channel,now())==login_; };
 		return manager_.use(login_,now,guard,use);
 	}
+	// 長い保存操作では不可逆処理の直前にも同じ鍵期限・許可を確認する。guard失効後は鍵を使わず中断する。
+	template<class Clock,class Permit,class Use> bool withManagerKeyGuarded(std::uint64_t channel,Clock now,Permit permit,Use use){
+		poll(now()); const auto id=login_; if(!id || channel!=managerChannel_){ return false; }
+		bool live=true;
+		auto guard=[&](){ if(live){ live=permit() && session_.sessionId(channel,now())==id && manager_.poll(id,now()); } return live; };
+		return manager_.use(id,now,guard,[&](const SecretBuffer<32>& key){ return use(key,guard); });
+	}
 	// 解除状態はManagerログインの代替ではない。OTP等の個別出力承認もpermitで確認する。
 	template<class Clock,class Permit,class Use> bool withFeatureKey(Clock now,Permit permit,Use use){
 		poll(now()); const auto generation=access_.generation();

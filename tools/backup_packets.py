@@ -1,0 +1,68 @@
+"""現行のバイナリOpenPGPバックアップの外側パケット境界だけを検査する。"""
+
+MAX_CIPHERTEXT = 3 * 1024 * 1024
+
+
+def validate_envelope(data, public, symmetric):
+	# RFC4880互換の単一メッセージに限定する。暗号学的な完全性はGnuPGが検証する。
+	if not isinstance(data, bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:
+		raise ValueError('invalid encrypted backup size')
+	end = len(data)
+	pos = 0
+	counts = {1: 0, 3: 0}
+	def invalid():
+		raise ValueError('invalid OpenPGP backup envelope')
+	def take(n):
+		nonlocal pos
+		if n > end - pos:
+			invalid()
+		start = pos
+		pos += n
+		return start
+	def number(n):
+		start = take(n)
+		return int.from_bytes(data[start:pos], 'big')
+	def length():
+		v = number(1)
+		if v < 192:
+			return v, False
+		if v < 224:
+			return ((v - 192) << 8) + number(1) + 192, False
+		if v == 255:
+			return number(4), False
+		return 1 << (v & 31), True
+	while pos < end:
+		header = number(1)
+		if not header & 128:
+			invalid()
+		if header & 64:
+			tag = header & 63
+			size, partial = length()
+		else:
+			tag = (header >> 2) & 15
+			kind = header & 3
+			if kind == 3:
+				invalid()
+			size, partial = number(1 << kind), False
+		if tag not in (1, 3, 18) or not size or (partial and (tag != 18 or size < 512)):
+			invalid()
+		start = take(size)
+		if tag in counts:
+			counts[tag] += 1
+			if counts[tag] > (8 if tag == 1 else 1):
+				invalid()
+			continue
+		# 現行形式はSEIPD v1のみ。部分長は終端の確定長まで走査する。
+		if data[start] != 1:
+			invalid()
+		chunks = 0
+		while partial:
+			chunks += 1
+			if chunks > 8192:
+				invalid()
+			size, partial = length()
+			take(size)
+		if pos != end or bool(counts[1]) != public or bool(counts[3]) != symmetric:
+			invalid()
+		return
+	invalid()

@@ -1,0 +1,153 @@
+// Secureの認証済み通信層へ接続するための試作。直接通信や認証情報の保存は行わない。
+function createPasskeyManager(request, reauthenticate, approvePhysical){
+	if([request,reauthenticate,approvePhysical].some(x=>typeof x!=='function')){throw Error('Invalid passkey manager configuration');}
+	const prefix='/api/v1/passkeys-',fields=['rp','service','account','name'],decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+	let epoch=0,busy=false,snapshot=null;
+	function current(e){if(e!==epoch){throw Error('Stale session');}}
+	function frame(id,index=null,confirm=false){
+		if(typeof id!=='bigint'||id<=0n||id>0xffffffffffffffffn){throw Error('Invalid view or target');}
+		const b=new Uint8Array(index===null?8:confirm?13:12),v=new DataView(b.buffer);
+		v.setBigUint64(0,id,true);
+		if(index!==null){if(!Number.isInteger(index)||index<0||index>=1024){throw Error('Invalid index');}v.setUint32(8,index,true);}
+		if(confirm){b[12]=1;}
+		return b;
+	}
+	async function send(e,path,body,min,max=min){
+		current(e);
+		const b=await request(prefix+path,body);
+		current(e);
+		if(!(b instanceof Uint8Array)||b.length<min||b.length>max){throw Error('Invalid response');}
+		return b;
+	}
+	function number(b){return new DataView(b.buffer,b.byteOffset,b.byteLength);}
+	function row(b,index){
+		const v=number(b),result={index};let at=0;
+		for(const key of fields){
+			if(at+2>b.length){throw Error('Invalid row');}
+			const len=v.getUint16(at,true);at+=2;
+			if(len>256||(key==='rp'&&(!len||len>253))||at+len>b.length){throw Error('Invalid row');}
+			const value=decoder.decode(b.subarray(at,at+len));at+=len;
+			if(/[\u0000-\u001f\u007f]/.test(value)){throw Error('Invalid row');}
+			result[key]=value;
+		}
+		if(at!==b.length){throw Error('Invalid row');}
+		return Object.freeze(result);
+	}
+	async function load(e){
+		const b=number(await send(e,'open',new Uint8Array(0),16));
+		const view=b.getBigUint64(0,true),existing=b.getUint32(8,true),remaining=b.getUint32(12,true);
+		if(!view||existing>1024){throw Error('Invalid catalog');}
+		const rows=[];
+		for(let i=0;i<existing;i++){rows.push(row(await send(e,'read',frame(view,i),8,1032),i));}
+		current(e);snapshot=Object.freeze({view,existing,remaining,rows:Object.freeze(rows)});return snapshot;
+	}
+	async function refresh(){
+		if(busy){return null;}
+		busy=true;snapshot=null;const e=epoch;
+		try{return await load(e);}
+		catch(_){return null;}
+		finally{busy=false;}
+	}
+	function invalidate(){++epoch;snapshot=null;}
+	async function remove(selected,confirmed){
+		if(busy||confirmed!==true||!snapshot||!snapshot.rows.includes(selected)){return {status:'denied',catalog:null};}
+		busy=true;const e=epoch,view=snapshot.view;snapshot=null;
+		let target=0n,dispatched=false;
+		try{
+			const fresh=row(await send(e,'read',frame(view,selected.index),8,1032),selected.index);
+			if(fields.some(key=>fresh[key]!==selected[key])){throw Error('Selection changed');}
+			target=number(await send(e,'delete-prepare',frame(view,selected.index,true),8)).getBigUint64(0,true);
+			if(!target){throw Error('Invalid target');}
+			const attempt=number(await send(e,'delete-auth-begin',frame(target),4)).getUint32(0,true);
+			if(!attempt||await reauthenticate(attempt,target)!==true){throw Error('Reauthentication required');}
+			current(e);
+			if(await approvePhysical(target)!==true){throw Error('Physical approval required');}
+			current(e);
+			// 承認コールバックはUIの進行確認に過ぎず、実際の承認は本体が強制する。
+			dispatched=true;
+			await send(e,'delete-commit',frame(target),0);
+			// 削除成功後の一覧取得失敗は削除自体の失敗とは区別する。
+			try{return {status:'deleted',catalog:await load(e)};}
+			catch(_){return {status:'deleted',catalog:null};}
+		}catch(_){
+			if(dispatched){return {status:'unknown',catalog:null};}
+			if(target&&e===epoch){try{await send(e,'delete-cancel',frame(target),0);}catch(_){}}
+			return {status:'denied',catalog:null};
+		}finally{busy=false;}
+	}
+	return {refresh,remove,invalidate};
+}
+// Secure認証済み画面専用。ログアウト・切断・画面終了時は上位層からclearを呼ぶ。
+function mountPasskeyManager(root,client){
+	const doc=root.ownerDocument;
+	const el=(tag,value='')=>{const node=doc.createElement(tag);node.textContent=value;return node;};
+	const button=(value)=>{const b=el('button',value);b.type='button';return b;};
+	const section=el('section'),refresh=button('一覧を取得'),status=el('p','未取得'),search=el('input'),filter=el('select'),table=el('table'),details=el('div');
+	search.type='search';search.setAttribute('aria-label','パスキー検索');filter.setAttribute('aria-label','RP IDで絞り込み');status.setAttribute('role','status');
+	let catalog=null,selected=null,active=true,busy=false;
+	function reset(){
+		catalog=null;selected=null;search.value='';filter.replaceChildren();table.replaceChildren();details.replaceChildren();search.disabled=filter.disabled=true;
+	}
+	function draw(){
+		if(!active||!catalog){return;}
+		selected=null;details.replaceChildren();table.replaceChildren();
+		const head=table.createTHead().insertRow();
+		for(const label of ['RP ID','サービス','アカウント','表示名','操作']){head.append(el('th',label));}
+		const body=table.createTBody(),query=search.value.toLowerCase();
+		for(const row of catalog.rows){
+			if(filter.value&&row.rp!==filter.value){continue;}
+			if(![row.rp,row.service,row.account,row.name].some(x=>x.toLowerCase().includes(query))){continue;}
+			const tr=body.insertRow();
+			for(const value of [row.rp,row.service,row.account,row.name]){const cell=el('td');const text=el('bdi',value||'—');cell.append(text);tr.append(cell);}
+			const choose=button('削除対象に選択');choose.disabled=busy;
+			tr.insertCell().append(choose);
+			choose.onclick=()=>{if(active&&!busy&&root.contains(choose)){select(row);}};
+		}
+	}
+	function setCatalog(value){
+		reset();catalog=value;
+		if(!catalog){return;}
+		const all=el('option','すべてのRP ID');all.value='';filter.append(all);
+		for(const rp of [...new Set(catalog.rows.map(row=>row.rp))].sort()){const option=el('option',rp);option.value=rp;filter.append(option);}
+		search.disabled=filter.disabled=false;draw();
+	}
+	function select(row){
+		selected=row;details.replaceChildren();
+		details.append(el('p','削除対象'));
+		for(const [label,value] of [['RP ID',row.rp],['サービス',row.service],['アカウント',row.account],['表示名',row.name]]){const line=el('p',label+': ');line.append(el('bdi',value||'—'));details.append(line);}
+		details.append(el('p','削除は復元できません。登録先サービス側の登録情報は削除されません。代替のログイン・復旧手段を確認してください。所有者の再認証と本体の新規物理承認が必要です。'));
+		const label=el('label'),check=el('input'),go=button('この1件を削除'),cancel=button('取消');check.type='checkbox';go.disabled=true;
+		label.append(check,doc.createTextNode(' 上記の1件を削除することを確認しました'));
+		details.append(label,go,cancel);
+		check.onchange=()=>{go.disabled=!check.checked;};
+		cancel.onclick=()=>{if(active&&!busy){selected=null;details.replaceChildren();}};
+		go.onclick=async()=>{
+			if(!active||busy||selected!==row||!check.checked||!root.contains(go)){return;}
+			busy=true;refresh.disabled=true;reset();status.textContent='再認証・物理承認後に削除します。';
+			try{
+				const result=await client.remove(row,true);
+				if(!active){return;}
+				setCatalog(result.catalog);
+				if(result.status==='deleted'){status.textContent=result.catalog?'削除完了。 '+summary(result.catalog):'削除完了。一覧を手動で再取得してください。';}
+				else if(result.status==='unknown'){status.textContent='削除結果不明。再送せず一覧を手動で再取得してください。';}
+				else{status.textContent='削除は確認できませんでした。一覧を再取得してください。';}
+			}catch(_){if(active){status.textContent='結果不明。再送せず一覧を手動で再取得してください。';}}
+			finally{busy=false;if(active){refresh.disabled=false;draw();}}
+		};
+	}
+	function summary(value){return '登録済み '+value.existing+' 件 / 空き '+value.remaining+' 件';}
+	refresh.onclick=async()=>{
+		if(!active||busy){return;}
+		busy=true;refresh.disabled=true;reset();status.textContent='取得中';
+		try{
+			const value=await client.refresh();
+			if(!active){return;}
+			setCatalog(value);status.textContent=value?summary(value):'取得できませんでした。再接続または再取得してください。';
+		}catch(_){if(active){status.textContent='取得できませんでした。';}}
+		finally{busy=false;if(active){refresh.disabled=false;draw();}}
+	};
+	search.oninput=filter.onchange=()=>{if(active&&!busy){draw();}};
+	section.append(el('h2','パスキー管理'),el('p','このKeyCore本体のdiscoverable credentialだけが対象です。他の認証器、クラウド、非discoverable credentialは一覧化されません。'),refresh,status,search,filter,table,details);root.replaceChildren(section);reset();
+	return {clear(){active=false;client.invalidate();reset();root.replaceChildren();}};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={createPasskeyManager,mountPasskeyManager};}

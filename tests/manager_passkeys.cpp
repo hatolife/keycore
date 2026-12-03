@@ -130,6 +130,10 @@ void testCancelledReauth(){
 	target=f.prepare(); f.approve(target); CHECK(f.service.commit(f.peer,target,f.now)==R::Ok);
 }
 void testHttp(){
+	using H=ManagerHttpPasskeys<Backend>; using S=ManagerHttpStatus;
+	CHECK(H::status(R::Ok)==S::Ok && H::status(R::Denied)==S::Denied && H::status(R::Busy)==S::Busy && H::status(R::Unavailable)==S::Busy);
+	CHECK(H::status(R::Invalid)==S::Invalid && H::status(R::Conflict)==S::Conflict && H::status(R::Unknown)==S::Failed && H::status(R::Unsupported)==S::NotFound);
+	CHECK(H::status(static_cast<R>(255))==S::Failed);
 	Fixture f; ManagerHttpPasskeys<Backend> http(f.service);
 	std::uint8_t out[1032]{}; char body[13]{}; std::size_t n=0;
 	auto call=[&](const char* path,std::size_t size,std::size_t capacity=sizeof(out),bool post=true){

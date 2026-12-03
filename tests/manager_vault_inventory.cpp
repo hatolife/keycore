@@ -1,0 +1,169 @@
+#include <manager_vault_inventory_service.hpp>
+#ifdef KEYCORE_VAULT_TEST_MBEDTLS
+#include <manager_vault_mbedtls.hpp>
+#include <mbedtls/md.h>
+#else
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+#endif
+#include <cstring>
+#include <cstdlib>
+#include <iostream>
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+#ifdef KEYCORE_VAULT_TEST_MBEDTLS
+using Aead=VaultMbedTlsAead;
+#else
+class Aead {
+	struct Context { EVP_CIPHER_CTX* ctx=EVP_CIPHER_CTX_new(); ~Context(){ EVP_CIPHER_CTX_free(ctx); } };
+public:
+	bool seal(const std::uint8_t* key,const std::uint8_t* nonce,const std::uint8_t* aad,std::size_t size,const std::uint8_t* in,std::size_t length,std::uint8_t* out,std::uint8_t* tag){
+		Context c; int n=0,m=0; std::uint8_t tail[16]{};
+		return c.ctx && EVP_EncryptInit_ex(c.ctx,EVP_aes_256_gcm(),nullptr,key,nonce)==1 && EVP_EncryptUpdate(c.ctx,nullptr,&n,aad,static_cast<int>(size))==1 && EVP_EncryptUpdate(c.ctx,out,&n,in,static_cast<int>(length))==1 && n==static_cast<int>(length) && EVP_EncryptFinal_ex(c.ctx,tail,&m)==1 && m==0 && EVP_CIPHER_CTX_ctrl(c.ctx,EVP_CTRL_GCM_GET_TAG,16,tag)==1;
+	}
+	bool open(const std::uint8_t* key,const std::uint8_t* nonce,const std::uint8_t* aad,std::size_t size,const std::uint8_t* in,std::size_t length,const std::uint8_t* tag,std::uint8_t* out){
+		Context c; int n=0,m=0; SecretBuffer<16> tail;
+		return c.ctx && EVP_DecryptInit_ex(c.ctx,EVP_aes_256_gcm(),nullptr,key,nonce)==1 && EVP_DecryptUpdate(c.ctx,nullptr,&n,aad,static_cast<int>(size))==1 && EVP_DecryptUpdate(c.ctx,out,&n,in,static_cast<int>(length))==1 && n==static_cast<int>(length) && EVP_CIPHER_CTX_ctrl(c.ctx,EVP_CTRL_GCM_SET_TAG,16,const_cast<std::uint8_t*>(tag))==1 && EVP_DecryptFinal_ex(c.ctx,tail.data(),&m)==1 && m==0;
+	}
+};
+#endif
+struct Auth {
+	std::array<std::uint8_t,32> key{};
+#ifdef KEYCORE_VAULT_TEST_MBEDTLS
+	bool mac(const std::uint8_t* p,std::size_t n,std::uint8_t* out){ const auto* md=mbedtls_md_info_from_type(MBEDTLS_MD_SHA256); return md && mbedtls_md_hmac(md,key.data(),key.size(),p,n,out)==0; }
+#else
+	bool mac(const std::uint8_t* p,std::size_t n,std::uint8_t* out){ unsigned len=0; return HMAC(EVP_sha256(),key.data(),static_cast<int>(key.size()),p,n,out,&len) && len==32; }
+#endif
+};
+struct Rng { unsigned next=1; bool operator()(std::uint8_t* p,std::size_t n){ for(std::size_t i=0;i<n;++i){ p[i]=static_cast<std::uint8_t>(next++); } return true; } };
+constexpr std::size_t N=1024, Capacity=960, Page=256, Bytes=1280;
+struct Flash {
+	std::array<std::array<std::uint8_t,Bytes>,2> slots;
+	std::size_t budget=Bytes; std::uint32_t* clock=nullptr; std::uint32_t advance=0;
+	Flash(){ for(auto& s:slots){ s.fill(0xff); } }
+	bool read(unsigned slot,std::size_t off,std::uint8_t* out,std::size_t n){ if(slot>=2 || off>Bytes || n>Bytes-off || n!=Page || off%Page){ return false; } std::copy_n(slots[slot].data()+off,n,out); return true; }
+	bool erase(unsigned slot){ if(slot>=2){ return false; } slots[slot].fill(0xff); return true; }
+	bool program(unsigned slot,std::size_t off,const std::uint8_t* p,std::size_t n){
+		if(slot>=2 || off>Bytes || n>Bytes-off || n!=Page || off%Page){ return false; }
+		for(std::size_t i=0;i<n;++i){ if(!budget || (slots[slot][off+i]&p[i])!=p[i]){ return false; } --budget; slots[slot][off+i]&=p[i]; } if(clock){ *clock+=advance; } return true;
+	}
+};
+struct Anchor {
+	OwnerAnchor current{}; OwnerAnchorWrite result=OwnerAnchorWrite::Saved; bool uncertainSaved=false; std::uint32_t* clock=nullptr; std::uint32_t advance=0;
+	bool load(OwnerAnchor& out){ out=current; return true; }
+	template<class Guard> OwnerAnchorWrite replace(const OwnerAnchor& before,const OwnerAnchor& after,Guard guard){
+		if(!(before==current)){ return OwnerAnchorWrite::Conflict; }
+		if(!guard()){ return OwnerAnchorWrite::Denied; }
+		if(result==OwnerAnchorWrite::Saved || (result==OwnerAnchorWrite::Uncertain && uncertainSaved)){ current=after; if(clock){ *clock+=advance; } }
+		return result;
+	}
+};
+struct Virgin { bool& value; bool operator()(){ return value; } };
+using Log=ManagerOwnerAnchoredLog<N+61,Page,Flash,Auth,Anchor>;
+using Store=VaultAnchoredSnapshotStore<N,2,Page,Flash,Auth,Anchor,Virgin>;
+using Inventory=VaultInventoryRecord<N,2,Capacity,1,Page,Flash,Auth,Anchor,Virgin>;
+using W=OwnerLogWrite;
+// 0032のpack / plan_bound_capture / plan_local_editで生成した架空データを用いる。
+constexpr char beforeDoc[]=R"json({"version":1,"inventory":{"version":1,"items":[{"id":"11111111111111111111111111111111","kind":"fido2-discoverable","device":"local-1","service":"Example","rp_id":"example.invalid","account":"same","comment":"","source":"device","presence":"present","pin_configured":null,"recovery":"pending","times":{"created_at":null,"registered_at":null,"first_seen_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"last_verified_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"replaced_at":null,"deleted_at":null,"last_used_at":null}}]},"bindings":{"10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2":"11111111111111111111111111111111"},"key_check":"ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"})json";
+constexpr char afterDoc[]=R"json({"version":1,"inventory":{"version":2,"items":[{"id":"11111111111111111111111111111111","kind":"fido2-discoverable","device":"local-1","service":"Example","rp_id":"example.invalid","account":"same","comment":"note <tag>","source":"device","presence":"present","pin_configured":null,"recovery":"pending","times":{"created_at":null,"registered_at":null,"first_seen_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"last_verified_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"replaced_at":null,"deleted_at":null,"last_used_at":null},"display_label":"work"}]},"bindings":{"10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2":"11111111111111111111111111111111"},"key_check":"ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"})json";
+// 試験専用の厳密な既知値検査。製品用JSONスキーマ検査を代替しない。
+struct Validator {
+	bool allowed=true;
+	static bool equal(const std::uint8_t* p,std::size_t n,const char* text){ return n==std::strlen(text) && !std::memcmp(p,text,n); }
+	bool valid(const std::uint8_t* p,std::size_t n){ return equal(p,n,beforeDoc) || equal(p,n,afterDoc); }
+	bool transition(const std::uint8_t* a,std::size_t an,const std::uint8_t* b,std::size_t bn){ return allowed && equal(a,an,beforeDoc) && equal(b,bn,afterDoc); }
+};
+template<std::size_t S> bool zero(const SecretBuffer<S>& b){ return std::all_of(b.data(),b.data()+S,[](std::uint8_t v){ return v==0; }); }
+void testInventory(){
+	static_assert(Log::recordBytes()==Bytes,"unexpected frame size");
+	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
+	const std::uint8_t unrelated[]={4,5,6,7}; const Store::Records first{{{1,reinterpret_cast<const std::uint8_t*>(beforeDoc),sizeof(beforeDoc)-1},{4,unrelated,sizeof(unrelated)}}};
+	SecretBuffer<32> dek,wrong; std::memset(dek.data(),0x11,32); std::memset(wrong.data(),0x33,32);
+	SecretBuffer<Capacity> out,candidate; std::memcpy(candidate.data(),afterDoc,sizeof(afterDoc)-1);
+	SecretBuffer<N> snapshot; Store::Records views{}; std::uint32_t generation=99; std::size_t size=99;
+	Aead aead; Auth auth; auth.key.fill(0x42); Rng rng; Validator validator; Flash flash; Anchor anchor; bool virgin=true;
+	Log log(flash,auth,anchor); Store store(log,{virgin},specs,vault,20); Inventory inventory(store);
+	auto yes=[](){ return true; }; auto no=[](){ return false; };
+	CHECK(!inventory.load(out,size,generation,dek,aead,validator,yes) && !size && !generation && zero(out));
+	CHECK(store.provision(dek,first,aead,rng,yes)==W::Saved); virgin=false;
+	CHECK(inventory.load(out,size,generation,dek,aead,validator,yes) && generation==1 && Validator::equal(out.data(),size,beforeDoc));
+	CHECK(!inventory.load(out,size,generation,wrong,aead,validator,yes) && !size && !generation && zero(out));
+	CHECK(!inventory.load(out,size,generation,dek,aead,validator,no) && zero(out));
+	const auto baseline=flash; const auto saved=anchor;
+	CHECK(inventory.replace(2,candidate,sizeof(afterDoc)-1,dek,aead,rng,validator,yes)==W::Conflict);
+	CHECK(inventory.replace(1,candidate,Capacity+1,dek,aead,rng,validator,yes)==W::Failed);
+	CHECK(inventory.replace(1,candidate,sizeof(afterDoc)-1,dek,aead,rng,validator,no)==W::Denied);
+	CHECK(inventory.replace(1,candidate,1,dek,aead,rng,validator,yes)==W::Failed);
+	validator.allowed=false; CHECK(inventory.replace(1,candidate,sizeof(afterDoc)-1,dek,aead,rng,validator,yes)==W::Failed); validator.allowed=true;
+	CHECK(flash.slots==baseline.slots && anchor.current==saved.current);
+	for(std::size_t cut=0;cut<=Bytes;++cut){
+		auto f=baseline; auto h=saved; f.budget=cut; Log writer(f,auth,h); Store s(writer,{virgin},specs,vault,20); Inventory i(s);
+		const auto result=i.replace(1,candidate,sizeof(afterDoc)-1,dek,aead,rng,validator,yes);
+		Log reboot(f,auth,h); Store restored(reboot,{virgin},specs,vault,20); Inventory recovered(restored);
+		CHECK(recovered.load(out,size,generation,dek,aead,validator,yes));
+		CHECK(generation==(cut==Bytes?2u:1u) && Validator::equal(out.data(),size,cut==Bytes?afterDoc:beforeDoc));
+		CHECK(result==(cut==Bytes?W::Saved:W::Failed));
+		CHECK(restored.load(snapshot,generation,dek,aead,yes) && restored.decode(views,snapshot) && views[1].size==sizeof(unrelated) && !std::memcmp(views[1].data,unrelated,sizeof(unrelated)));
+	}
+	for(bool committed:{false,true}){
+		auto f=baseline; auto h=saved; f.budget=Bytes; h.result=OwnerAnchorWrite::Uncertain; h.uncertainSaved=committed;
+		Log writer(f,auth,h); Store s(writer,{virgin},specs,vault,20); Inventory i(s);
+		CHECK(i.replace(1,candidate,sizeof(afterDoc)-1,dek,aead,rng,validator,yes)==W::Uncertain);
+		CHECK(!i.load(out,size,generation,dek,aead,validator,yes) && !size && !generation && zero(out));
+		CHECK(i.replace(1,candidate,sizeof(afterDoc)-1,dek,aead,rng,validator,yes)==W::Uncertain);
+		Log reboot(f,auth,h); Store restored(reboot,{virgin},specs,vault,20); Inventory recovered(restored);
+		CHECK(recovered.load(out,size,generation,dek,aead,validator,yes) && generation==(committed?2u:1u));
+	}
+	flash.budget=Bytes; CHECK(inventory.replace(1,candidate,sizeof(afterDoc)-1,dek,aead,rng,validator,yes)==W::Saved);
+	CHECK(inventory.load(out,size,generation,dek,aead,validator,yes) && generation==2 && Validator::equal(out.data(),size,afterDoc));
+	CHECK(inventory.replace(1,candidate,sizeof(afterDoc)-1,dek,aead,rng,validator,yes)==W::Conflict);
+	for(const auto& slot:flash.slots){ const char needle[]="note <tag>"; CHECK(std::search(slot.begin(),slot.end(),needle,needle+sizeof(needle)-1)==slot.end()); }
+	flash.slots[1][50]^=1; CHECK(!inventory.load(out,size,generation,dek,aead,validator,yes) && !size && !generation && zero(out));
+}
+void testService(){
+	using Service=ManagerVaultInventoryService<N,2,Capacity,1,Page,Flash,Auth,Anchor,Virgin>;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
+	const std::uint8_t unrelated[]={4,5,6,7}; const Store::Records first{{{1,reinterpret_cast<const std::uint8_t*>(beforeDoc),sizeof(beforeDoc)-1},{4,unrelated,sizeof(unrelated)}}};
+	SecretBuffer<32> dek; std::memset(dek.data(),0x11,32);
+	SecretBuffer<Capacity> out,candidate; std::memcpy(candidate.data(),afterDoc,sizeof(afterDoc)-1);
+	std::uint32_t generation=99,t=0; std::size_t size=99;
+	Aead aead; Auth auth; auth.key.fill(0x42); Rng rng; Validator validator; Flash flash; Anchor anchor; bool virgin=true;
+	Log log(flash,auth,anchor); Store store(log,{virgin},specs,vault,20); Inventory inventory(store);
+	auto yes=[](){ return true; }; auto now=[&](){ return t; };
+	CHECK(store.provision(dek,first,aead,rng,yes)==W::Saved); virgin=false; flash.budget=Bytes;
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,inventory);
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
+	auto load=[&](){ return service.load(peer,out,size,generation,now,aead,validator); };
+	auto edit=[&](){ return service.replace(peer,1,candidate,sizeof(afterDoc)-1,now,aead,rng,validator); };
+	auto login=[&](){ const auto id=owner.beginLogin(1,ManagerTransport::VerifiedHttps,t); CHECK(id && owner.complete(1,id,true,t)); };
+	auto unlock=[&](){ CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; })); };
+	CHECK(!load() && zero(out) && edit()==W::Denied);
+	CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation(); CHECK(!load() && edit()==W::Denied);
+	CHECK(access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); CHECK(!load() && edit()==W::Denied);
+	login(); CHECK(!load() && edit()==W::Denied); unlock();
+	peer.transport=ManagerTransport::Http; CHECK(!load() && edit()==W::Denied); peer.transport=ManagerTransport::VerifiedHttps;
+	peer.usbManagement=false; CHECK(!load() && edit()==W::Denied); peer.usbManagement=true;
+	peer.channel=2; CHECK(!load() && edit()==W::Denied); peer.channel=1;
+	--peer.generation; CHECK(!load() && edit()==W::Denied); ++peer.generation;
+	const auto fido=coordinator.beginFido(); CHECK(fido && !load() && edit()==W::Denied); CHECK(coordinator.finishFido(fido));
+	CHECK(load() && generation==1 && Validator::equal(out.data(),size,beforeDoc));
+	// 次ページ前の期限切れでは旧世代を保持し、鍵解除をやり直す。
+	flash.clock=&t; flash.advance=30000; CHECK(edit()==W::Denied); flash.clock=nullptr;
+	CHECK(anchor.current.revision==1 && !load() && zero(out)); unlock(); CHECK(load() && generation==1);
+	// コミット直後の失効では成功を公開しない。再認証・再読込みで新世代を確認する。
+	flash.budget=Bytes; anchor.clock=&t; anchor.advance=30000; CHECK(edit()==W::Uncertain); anchor.clock=nullptr;
+	CHECK(anchor.current.revision==2 && !load() && zero(out)); lifecycle.logout(); login(); unlock();
+	CHECK(load() && generation==2 && Validator::equal(out.data(),size,afterDoc));
+	CHECK(edit()==W::Conflict); lifecycle.logout(); CHECK(!load() && zero(out));
+}
+void testKeyGuard(){
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerSecretLifecycle lifecycle(access,owner);
+	std::uint32_t t=0; auto now=[&](){ return t; }; auto yes=[](){ return true; };
+	CHECK(access.select(ManagerMode::Secure,true)); const auto login=owner.beginLogin(1,ManagerTransport::VerifiedHttps,t); CHECK(login && owner.complete(1,login,true,t));
+	CHECK(lifecycle.unlockManager(1,now,yes,[](SecretBuffer<32>& key){ std::memset(key.data(),0x11,32); return true; }));
+	t=299999; CHECK(owner.admit(1,ManagerOperation::ReadPasskeys,0,false,t));
+	CHECK(!lifecycle.withManagerKeyGuarded(1,now,yes,[&](const SecretBuffer<32>& key,auto guard){ CHECK(guard() && key.data()[0]==0x11); ++t; CHECK(!guard() && zero(key)); return false; }));
+	CHECK(owner.authenticated(1,t));
+	CHECK(!lifecycle.withManagerKeyGuarded(1,now,yes,[](const SecretBuffer<32>&,auto){ CHECK(false); return true; }));
+}
+int main(){ testInventory(); testService(); testKeyGuard(); std::cout<<"vault inventory PASS\n"; }

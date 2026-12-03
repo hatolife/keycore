@@ -51,4 +51,42 @@ void testService(){
 	CHECK(std::equal(p.data.begin(),p.data.begin()+0xfa000,original.begin()) && std::equal(p.data.begin()+0xfe000,p.data.end(),original.begin()+0xfe000));
 	std::cout<<"service RAM objects: "<<sizeof(Service)+sizeof(Snapshot)+2*sizeof(Snapshot::Payload)+sizeof(Service::View)<<" bytes\n";
 }
-int main(){ testService(); std::cout<<"history reserved service tests PASS\n"; }
+void testEdit(){
+	Port p; LegacyFlash old{p}; StorageJournal<896,256> journal; std::array<Action,220> actions{}; DynamicKeymap map(actions.data(),44,5); HistoryKckmValidator validator(map); Snapshot::Image legacy{};
+	CHECK(saveKeymap(map,42,legacy.data(),legacy.size()) && journal.save(old,legacy));
+	const auto original=p.data; Service service(p,g); Snapshot scratch; Snapshot::Payload image{},candidate{}; Service::View view;
+	auto yes=[](){ return true; }; auto no=[](){ return false; };
+	const HistoryResizeContext context{77,1,1}; using E=HistoryEditStatus;
+	CHECK(!service.listCommitted(scratch,42,context,view,validator,yes) && !view.count);
+	CHECK(service.beginMigration(scratch,42,{3,3},validator,yes)==R::Pending); while(service.pending()){ service.advance(yes); }
+	const auto baseline=p.data; const auto ops=p.operations;
+	HistoryEditRequest req; req.kind=HistoryEditKind::Rename; req.id=1; req.nameLength=1; req.name[0]='A';
+	E status=E::Invalid; std::uint64_t id=0;
+	auto prepare=[&](auto guard){ return service.prepareEdit(scratch,image,42,context,req,status,id,validator,guard); };
+	auto confirm=[&](auto guard,bool ok=true){ return service.confirmEdit(scratch,image,candidate,42,context,req,id,ok,validator,guard); };
+	CHECK(!service.listCommitted(scratch,42,context,view,validator,no) && !view.count);
+	CHECK(!service.listCommitted(scratch,42,{77,1,2},view,validator,yes) && !view.count);
+	CHECK(service.listCommitted(scratch,42,context,view,validator,yes) && view.count==1 && !view.proposal && view.revision==1 && !view.entries[0].nameLength);
+	CHECK(view.capacity.fixedBytes==16384 && view.capacity.deltaKnown && !view.capacity.minimumDeltaBytes);
+	CHECK(!prepare(no) && !id && status==E::Invalid);
+	unsigned checks=0; CHECK(!prepare([&](){ return ++checks<4; }) && !id && status==E::Invalid);
+	CHECK(prepare(yes) && id && status==E::Ready);
+	CHECK(service.listCommitted(scratch,42,context,view,validator,yes) && !view.entries[0].nameLength && !view.proposal);
+	CHECK(confirm(no)==R::Denied && confirm(yes)==R::Conflict);
+	CHECK(prepare(yes) && confirm(yes,false)==R::Conflict);
+	CHECK(prepare(yes)); p.busy=true; CHECK(confirm(yes)==R::StorageError); p.busy=false; CHECK(confirm(yes)==R::Conflict);
+	CHECK(prepare(yes)); CHECK(service.prepare(scratch,image,42,context,{4,3},nullptr,0,view,validator,yes) && view.proposal); CHECK(confirm(yes)==R::Conflict);
+	CHECK(prepare(yes) && confirm(yes)==R::Pending && p.operations==ops);
+	CHECK(!service.listCommitted(scratch,42,context,view,validator,yes) && !view.count);
+	CHECK(service.advance(no)==R::Aborted && p.data==baseline);
+	CHECK(prepare(yes) && confirm(yes)==R::Pending);
+	for(unsigned i=0;i<33;++i){ CHECK(service.advance(yes)==R::Pending); }
+	p.failLeave=true; CHECK(service.advance(yes)==R::CommitUncertain && service.faulted());
+	CHECK(!service.listCommitted(scratch,42,context,view,validator,yes) && !view.count);
+	CHECK(!prepare(yes) && !id && confirm(yes)==R::Conflict);
+	p.failLeave=false; Service reboot(p,g);
+	CHECK(reboot.listCommitted(scratch,42,{77,2,2},view,validator,yes) && view.entries[0].nameLength==1 && view.entries[0].name[0]=='A');
+	CHECK(std::equal(p.data.begin(),p.data.begin()+0xfa000,original.begin()) && std::equal(p.data.begin()+0xfe000,p.data.end(),original.begin()+0xfe000));
+	CHECK(p.entries==p.leaves && !p.active);
+}
+int main(){ testService(); testEdit(); std::cout<<"history reserved service tests PASS\n"; }

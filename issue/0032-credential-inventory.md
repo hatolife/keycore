@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: 個体照合表・PIN/OATH非秘密情報・認証付きRAMサービス・暗号化保存形式モデル試験済み、製品接続・容量/鍵管理・復旧HTML残り
+進捗: 個体照合表・C++照合鍵・台帳Secure保存サービス結合試験済み、製品スキーマ/個体ID・容量・復旧HTML残り
 
 ## 目的
 
@@ -107,3 +107,7 @@ ManagerInventoryに非discoverable FIDO2/U2Fの手動登録・訂正を追加。
 残り: 個体認証済み安定IDの発行/確認、専用鍵の導出・保存・更新と失効、旧台帳の明示再照合、製品容量と保存レコード割当・世代管理、PIN/OATH固定ID取得と追加非秘密パラメータ、既存Manager API/GUIの切替、0031の実暗号化ジャーナルおよび0035の復元適用・独立復旧HTML接続、0033の平文寿命管理、全体回帰と実機。ホストの参照モデルは製品の暗号化保存や物理個体認証の完成を意味しない。
 
 コミット: eaf2592 / 4bd22cc / 6497fd8 / d75871d / c7ea1e38 / d3bbca6 / 3a4cf3b / c8683cf / c0a3f69 / 18c9127 / 21951e4 / da81e15。
+
+## 0027・0031とのC++保存・照合接続（2026-12-03）
+
+[0027](0027-passkey-metadata.md) に詳細。既存の本体専用JSONを変更せず、C++のmanager_inventory_binding.hppでDEKと保存庫IDから用途専用鍵を導出し、Pythonのbinding_tag/key_checkと同一のHMACを生成する。RP IDは製品カタログに合わせて253byte以下。実際のPythonのplan_bound_capture/plan_local_editで生成した文書をC++のVaultAnchoredSnapshotStoreに接続した試験がGCC/Clang ASan/UBSanでPASS。ManagerVaultInventoryServiceで所有者認証・鍵期限・FIDO排他・期待世代を確認。Python/C++の既知値再生成回帰を追加。照合表を公開台帳/バックアップに混入させない。C++側のJSON形式検査、操作別の旧新遷移検査・候補生成、信頼済み安定個体IDとCTAP内部識別子供給、DEK変更時の明示再照合、製品容量/アンカー/通信/GUI/復旧HTMLは残る。現試験のValidatorは既知値比較に限定し、任意台帳を検証済みとして製品で受け入れない。

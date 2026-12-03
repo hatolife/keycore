@@ -141,6 +141,7 @@ def run(emulator, swtpm):
 		# 全ての認証情報は試験専用の一時ディレクトリに限定する。
 		rp = 'keycore-test.invalid'
 		pin_value = '13572468'
+		other_rp = 'retained-keycore-test.invalid'
 		challenge = hashlib.sha256(b'keycore test challenge').digest()
 		with process(args, root, env, 'tpm.log') as tpm:
 			time.sleep(.2)
@@ -177,6 +178,10 @@ def run(emulator, swtpm):
 					assert cred is not None
 					print('makeCredential PASS')
 					check_make(ctap, pin, pin_value, rp, challenge, cred)
+					# 別RPの認証情報を作り、個別削除で保持されることを検証する。
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.MAKE_CREDENTIAL, other_rp)
+					retained = ctap.make_credential(challenge, {'id':other_rp,'name':'Retained test'}, {'id':b'retained-user','name':'Retained'}, [{'type':'public-key','alg':-7}], options={'rk':True}, pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION).auth_data.credential_data
+					assert retained is not None
 					u2f = Ctap1(dev)
 					assert u2f.get_version() == 'U2F_V2'
 					app = hashlib.sha256(b'https://keycore-test.invalid').digest()
@@ -205,14 +210,23 @@ def run(emulator, swtpm):
 					else:
 						raise AssertionError('U2F accepted wrong application')
 					print('U2F wrong application rejected PASS')
+					# 誤PINおよびCM権限のないトークンでは列挙・削除できない。
+					expect_error(CtapError.ERR.PIN_INVALID, lambda: pin.get_pin_token('87654321', ClientPin.PERMISSION.CREDENTIAL_MGMT))
+					print('credential management wrong PIN rejected PASS')
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, rp)
+					unauthorized = CredentialManagement(ctap,pin.protocol,token)
+					expect_error(CtapError.ERR.PIN_AUTH_INVALID, unauthorized.get_metadata)
+					expect_error(CtapError.ERR.PIN_AUTH_INVALID, lambda: unauthorized.delete_cred({'type':'public-key','id':cred.credential_id}))
+					print('credential management wrong permission rejected PASS')
 					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.CREDENTIAL_MGMT)
 					manage = CredentialManagement(ctap,pin.protocol,token)
 					R = CredentialManagement.RESULT
-					assert manage.get_metadata()[R.EXISTING_CRED_COUNT] == 1
-					rps = manage.enumerate_rps()
-					assert len(rps) == 1 and rps[0][R.RP]['id'] == rp
-					creds = manage.enumerate_creds(rps[0][R.RP_ID_HASH])
-					assert len(creds) == 1 and creds[0][R.CREDENTIAL_ID]['id'] == cred.credential_id
+					assert manage.get_metadata()[R.EXISTING_CRED_COUNT] == 2
+					rps = {entry[R.RP]['id']: entry for entry in manage.enumerate_rps()}
+					assert set(rps) == {rp, other_rp}
+					for rp_id, expected in ((rp, cred), (other_rp, retained)):
+						creds = manage.enumerate_creds(rps[rp_id][R.RP_ID_HASH])
+						assert len(creds) == 1 and creds[0][R.CREDENTIAL_ID]['id'] == expected.credential_id
 					print('credential enumeration PASS')
 					# 試験専用の単一接続・模擬所有者認証・模擬物理承認で管理境界を通す。
 					access = ManagerAccess(lambda *_: True)
@@ -226,12 +240,13 @@ def run(emulator, swtpm):
 						return bool(approved) and approved.pop() is intent
 					service = CredentialManagementService(access, nullcontext, open_cm, physical)
 					view = service.refresh()
-					assert view['existing'] == 1 and view['rows'][0]['rp_id'] == rp
-					intent = service.prepare_delete(view['rows'][0]['handle'], True)
+					assert view['existing'] == 2 and {row['rp_id'] for row in view['rows']} == {rp, other_rp}
+					selected = next(row for row in view['rows'] if row['rp_id'] == rp)
+					intent = service.prepare_delete(selected['handle'], True)
 					access.reauthenticate(Action.DELETE_PASSKEY, intent.target)
 					approved.append(intent)
 					result = service.delete(intent)
-					assert result['existing'] == 0 and not result['rows']
+					assert result['existing'] == 1 and len(result['rows']) == 1 and result['rows'][0]['rp_id'] == other_rp
 					print('credential deletion PASS')
 			with process(['stdbuf', '-oL', '-eL', str(emulator)], root, env, 'deleted.log') as p:
 				with connect(p, root/'deleted.log') as dev:
@@ -245,6 +260,16 @@ def run(emulator, swtpm):
 					else:
 						raise AssertionError('deleted credential accepted')
 					print('restart/deleted credential rejected PASS')
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, other_rp)
+					result = ctap.get_assertion(other_rp, challenge, [{'type':'public-key','id':retained.credential_id}], pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION)
+					CoseKey.parse(dict(retained.public_key)).verify(bytes(result.auth_data)+challenge,result.signature)
+					print('restart/retained credential signature PASS')
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.CREDENTIAL_MGMT)
+					manage = CredentialManagement(ctap,pin.protocol,token)
+					assert manage.get_metadata()[R.EXISTING_CRED_COUNT] == 1
+					rps = manage.enumerate_rps()
+					assert len(rps) == 1 and rps[0][R.RP]['id'] == other_rp
+					print('restart/retained catalog PASS')
 			for name in ('emulator.log','restart.log','deleted.log'):
 				if 'TPM path unavailable' in (root/name).read_text(errors='replace'):
 					raise RuntimeError('TPM fallback is not allowed')

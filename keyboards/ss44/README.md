@@ -96,3 +96,19 @@ Tap Dance RAM併用は `KEYCORE_SS44_TAP_DANCE_PREVIEW=1` の任意構成。Tap 
 `fido_presence_policy.hpp` のFidoInputでForward（許可）、Suppress（抑止、既定）、SuppressOnSuccess（成立時のみ抑止）を選択する。最後の方式は長押しまたは2キーまでの同時押しに限定し、他入力のない空き状態で開始する。候補キーの入力が遅延する。成立前の短押しや他入力では承認要求を拒否して通常入力に戻す。切断や走査失効時は保留入力を破棄する。再度認証要求が必要になる場合がある。
 
 FidoNoticeはRgb（既定）、Mono（同じWS2812の白色）、None（追加通知なし）から選択する。待機は黄、物理承認成立は緑、取消は青、期限切れ/失敗は赤の異なる周期で通知する。結果は最大1.5秒。緑は物理承認成立だけを示し、FIDO認証全体の成功を保証しない。上流の明示点滅、USB状態、認証処理中表示を優先する。Noneでも上流既存の承認待ち通知は維持する。通常BOOTSEL版には変更を加えない。Managerによる動的変更は未接続。未ビルド・未試験。
+
+### 48KiB履歴・Tap Dance一体保存（明示構成、未検証）
+
+既存の8KiB承認保存構成を維持する。48KiB版は承認保存・Tap Dance・split v2・RAM設定・起動復元をすべて必要とする。RP2040-Zero専用。リポジトリルートで、既存の上流取得・環境準備後に次のように生成する。
+
+```sh
+KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero \\
+KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 \\
+KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 \\
+KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 \\
+KEYCORE_SS44_HISTORY48_PREVIEW=1 ./scripts/build-auth.sh integrated
+```
+
+新20KiBバンク2個＋旧8KiB読取り専用。旧KCKMの起動復元は読取りのみで、追加承認付き明示保存時にKCHIへ移行する。新形式の破損を検出した場合は旧形式へ暗黙に戻さず、保存不可にする。現用プロファイルの変更前画像を履歴化し、履歴満杯時は保存を拒否する。既定履歴3件・プロファイル3件、合計上限10。オンラインGUIはop20・KCTD読取で保存内容と状態を表示し、同じ保存受付番号の連続照会を明示開始できる。照会停止は取消ではなく、通信異常/結果不明では新規予約を自動再送しない。個別履歴管理・プロファイル操作は未接続。
+
+時間制限型のローカル承認キー/期限はManagerConfigApprovalの内部RAMサービスから更新可能な構造にした。更新時は既存承認を失効する。現行のBasic専用版からは変更できない。Secure通信・保護ストア・他許可方式は未接続。最新構成のビルド/動作/時間/RAM評価前に実アカウントへ使用しない。

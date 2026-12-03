@@ -18,7 +18,8 @@ void testOwner(){
 	CHECK(session.admit(1,O::ReadPasskeys,0,false,now) && !session.admit(2,O::ReadPasskeys,0,false,now)); CHECK(!session.admit(1,O::PublicInfo,0,false,now));
 	CHECK(!session.admit(1,O::DeletePasskey,7,false,now)); CHECK(!session.beginReauth(1,O::ReadPasskeys,7,now) && !session.beginReauth(1,O::DeletePasskey,0,now));
 	grant(O::DeletePasskey,7); CHECK(!session.admit(1,O::DeletePasskey,8,false,now) && !session.admit(1,O::DeletePasskey,7,false,now));
-	grant(O::DeletePasskey,7); CHECK(session.admit(1,O::DeletePasskey,7,false,now) && !session.admit(1,O::DeletePasskey,7,false,now));
+	grant(O::DeletePasskey,7); CHECK(!session.admit(1,O::DeletePasskey,7,false,now) && !session.admit(1,O::DeletePasskey,7,true,now));
+	grant(O::DeletePasskey,7); CHECK(session.admit(1,O::DeletePasskey,7,true,now) && !session.admit(1,O::DeletePasskey,7,true,now));
 	grant(O::FactoryReset,1); CHECK(!session.admit(1,O::FactoryReset,1,false,now) && !session.admit(1,O::FactoryReset,1,true,now));
 	grant(O::FactoryReset,1); CHECK(session.admit(1,O::FactoryReset,1,true,now));
 	grant(O::ExportBackup,5); now+=30000; CHECK(!session.admit(1,O::ExportBackup,5,false,now));

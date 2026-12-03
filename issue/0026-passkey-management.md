@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 認証付き個別削除のホスト境界・模擬試験済み、固定版CTAP再試験・本体Secure/GUI接続残り
+進捗: C++共通権限・個別削除・HTTP/GUI試作と固定版CTAP実通信試験済み、製品CMバックエンド・Secure実通信接続残り
 
 - [ ] 接続中のKeyCoreに保存されたdiscoverable credentialの一覧を取得し、サービス/RP ID、アカウント名・表示名、件数・空き容量を表示する。検索・サービス別絞り込みにも対応する。
 - [ ] 個別削除は対象を明示して確認し、所有者確認と必要な物理操作を要求する。削除は復元できないこと、登録先サービス側の登録情報までは削除されないことを表示し、成功後に再取得する。初期版では一括削除を設けない。
@@ -47,3 +47,43 @@ LinuxローカルPython: カタログ8/8、新規統合13/13、計21/21 PASS。6
 PC側ローカル参照試験であり製品APIではない。単一実行文脈・排他的な同一接続・信頼済みcm取得・対象拘束された物理承認を前提とする。実USB排他、非同期ロックと送信の競合、PINトークンのメモリ消去、本体Secure権限強制は未保証。物理承認は安全側の暫定仕様として毎回必須。fido2と固定版エミュレーターがないため変更後の実CTAP試験は未実行。実ユーザーの認証情報への操作なし。
 
 残り: 固定版CTAP再試験・誤PIN/権限不足の実プロトコル試験、本体専用列挙・削除サービスと0025のSecure/本人認証/排他/物理承認接続、GUI検索・確認・結果不明時の再取得、台帳連携、全体回帰。汎用CTAP中継は追加しない。実機は0072。作業中を維持する。
+
+
+## 第4段階: 本体サービスと画面の独立実装（2026-12-03）
+
+- `manager_passkeys.hpp`: C++14の固定長・1件ずつの列挙。最大1024件、一覧60秒、管理世代・論理チャネル・ログイン世代・保存領域の単調変更世代に拘束。表示用文字列のUTF-8と長さを検査し、内部指紋・credential ID・user handle・公開鍵・秘密鍵をHTTPへ返さない。直前表示の1件のみ予約し、対象別再認証・新規物理承認・共通排他下で削除直前の再照合を要求。削除後に件数・対象不在・世代更新を確認。送信後失敗は結果不明、再送禁止。取消・切断・期限・世代変更で選択と対応する再認証を失効。
+- `ManagerAccess`・`ManagerWriteCoordinator`・`ManagerWriteFence`: DeletePasskeyを既存共通予約へ追加。Secure所有者＋対象別再認証＋新規物理承認を毎回要求する暫定安全側ポリシー。読み取り排他は別の操作予約を取り消さない。FIDOとの同時実行を拒否。標準CTAPの認証条件は変更しない。
+- `manager_http_passkeys.hpp`: 検証済みHTTP要求と共通ManagerHttpPeerを受け取る専用アダプター。既存ManagerHttpStatusに変換し、結果不明を成功にしない。0025の共通HTTP交換へ接続可能な内部口で、製品ルーティングには未登録。
+- `configurator/manager-passkeys.js`: 通信・再認証・物理承認を注入するブラウザーUI。一覧・件数・空き容量・検索・RP ID絞り込み・対象表示・削除の不可逆性/サービス側登録が残る旨の確認・成功後の再取得。部分一覧を公開せず、結果不明では手動更新を要求。通信失効・画面離脱で表示と遅延応答を破棄。未信頼文字列をtextContentで描画。製品UIと実通信は未接続。空き件数はCTAPの推定可能残数であって容量保証ではない。
+
+暫定バイナリAPIは0025のPOST application/octet-stream・Host/Origin/CSRF検査後の論理チャネルのみ。数値はLE。応答前にも同一管理世代・ログイン世代・必要なCM権限を確認する。IDは認証トークンではない。
+
+| パス（/api/v1/passkeys- 以下） | 要求本文 | 成功応答 |
+|---|---|---|
+| open | 空 | view u64 / existing u32 / remaining u32 |
+| read | view u64 / index u32 | RP ID・サービス・アカウント・表示名の各u16長＋UTF-8 |
+| delete-prepare | view u64 / index u32 / 確認1byte=1 | 予約u64 |
+| delete-auth-begin | 予約u64 | 認証試行u32（認証成功ではない） |
+| delete-commit | 予約u64 | 空 |
+| delete-cancel | 予約u64 | 空 |
+
+局所検証: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各5/5（manager_access、manager_write_fence、manager_write_coordinator、manager_owner_session、manager_passkeys）。共通peer/HTTP status対応後のmanager_passkeysも両コンパイラで再実行PASS。Node.js通信モック1/1、Chromium/Playwright画面1/1、Pythonカタログ/削除統合21/21。CTestおよびローカル試験ランナーに登録。使用ソースはGit blob SHA一致。製品実装・全体CTest・ARM・実TLS/USBは未試験。
+
+主なコミット: b17a0c0 / b9d4a4d（本体サービス・試験）、521800b / ac5006f（再認証取消）、6ae8742 / 3227c0e（HTTP・試験）、3cc468a / df6e3c9 / b6db27c（UI・試験）、c1c18c4（試験登録）、a9f278f / 6ce028e / 9e94007（共通HTTP型・結果変換）。
+
+## 第5段階: 固定版実CTAPローカル試験（2026-12-03）
+
+0018の生成済み上流・依存アーカイブを取得できたため、前段の実CTAP試験未実施を解消。artifact ID 15676118885 / 15674594155、ZIP SHA256 37f0fdac458fdacb09df0a1b8457255c411617841bc75818377886380cb34945 / 6a375e5f72459b63d9484b0320e6349e6299473e6eb3641103a8f33b6bb19aab、内側SHA256SUMSも全件一致。Debian 13にTPM2-TSS関連ライブラリとfido2 2.2.1を隔離展開（システム変更なし）。固定Pico Fido 6ffcb81191c7f4e44337e0eaecc788ba6db03b75を既存prepare-host-emulator.pyでloopback/CCID条件だけ修正しOATH/OTP無効の上流ホスト構成を136/136ステップで生成。上流CTest 5/5、既存CTAP 18/18成功（空一覧・削除後再起動含む）。
+
+[1408c8d](https://github.com/hatolife/keycore/commit/1408c8d18d2a85fce19cc63ed0631c26e7b2b914) でCTAP試験を複数RPへ拡張。CM取得時の誤PIN拒否、GetAssertion権限トークンによるCM列挙/削除拒否、両RPのIDの照合、個別削除、再起動後の対象不在と残存認証情報の実ES256署名、残存RP一覧を確認。拡張版22/22 PASS。実行したtests/ctap_smoke.pyのblob SHA 887c794f6e12249246e9d399d848b431f2e33f3c 一致。試験は専用一時領域/loopbackソフトTPMで完結。Manager所有者認証・物理承認は模擬、製品パッチ全部入りの最新構成ではない。実機や実アカウントに接続していない。
+
+## 製品CMバックエンドの接続条件と未完了項目
+
+固定上流の `src/fido/cbor_cred_mgmt.c` を確認。列挙・削除はpinUvAuthParamの検証、cm権限、RP拘束を含む。標準CTAP側のpaut/ppautと列挙カーソルは共用状態であり、Managerから直接流用しない。削除はresident containerの処理、旧RP件数更新、dev_state_update、flash_commitを含む。credential_load_residentは秘密鍵情報を含む構造体を扱い得る。生のcredential_resident_deleteやFlashファイル削除をManagerへ直接接続すること、グローバルpautを所有者認証済みとして使うこと、汎用CTAP中継を公開することは不可。
+
+- [ ] 0026: 固定版上流への実CMアダプター。独立したPIN/UV・cm権限の取得/失効を同一論理チャネル・所有者セッションに拘束し、標準FIDOのトークンや列挙状態を共有しない。内部専用のinfo/read/contains/erase実装、credential ID/RP/user handleに拘束した指紋、すべての標準CTAP変更・初期化を含む単調ストレージ世代、対象1件削除の原子的確定、旧RP形式と電源断/結果不明時の整合を検証する。実CM権限を検証できない場合は機能を無効化する。
+- [ ] 0025/0028/0024: 実USB/TLS・信頼確立、所有者認証/対象別再認証、閉鎖通知、機密応答送信前の許可、全経路共通FIDO/Flash排他・物理承認、UIの製品配信を結合。Secureが成立しない場合は機能を公開しない。
+- [ ] 0032: 台帳への明示的なメタデータ取込みと削除後の照合。サービス側登録削除済みと誤記録せず、非discoverable/U2Fは手動補足。PIN変更GUIは標準CTAP条件と独立の仕様確定後に追加候補。
+- [ ] 製品パッチ最新構成の固定版CTAP試験、全体回帰、ARM/RAM/Flash評価、実機は0072。
+
+製品の独立CM権限と全FIDO経路の実排他が未完成のため、現状の信頼済みBackend契約を直接上流保存関数へ接続して権限検査を省略しない。0026は作業中を維持する。
