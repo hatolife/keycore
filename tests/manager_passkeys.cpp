@@ -1,4 +1,4 @@
-#include <keycore/manager_passkeys.hpp>
+#include <keycore/manager_http_passkeys.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -121,4 +121,45 @@ void testRead(){
 	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok && f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Ok);
 	f.now+=60000; CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Denied);
 }
-int main(){ testDeletion(); testAuthorization(); testConflictAndUnknown(); testSelectionAndFence(); testRead(); std::cout<<"manager passkey tests PASS\n"; }
+void testCancelledReauth(){
+	Fixture f; auto target=f.prepare(); const auto attempt=f.service.beginReauth(f.peer,target,f.now); CHECK(attempt);
+	CHECK(f.service.cancel(f.peer,target,f.now)==R::Ok && !f.owner.pendingAttempt(f.peer.channel,attempt,f.now));
+	CHECK(!f.owner.complete(f.peer.channel,attempt,true,f.now));
+	target=f.prepare(); f.approve(target); CHECK(f.service.cancel(f.peer,target,f.now)==R::Ok);
+	CHECK(!f.owner.admit(f.peer.channel,ManagerOperation::DeletePasskey,target,true,f.now));
+	target=f.prepare(); f.approve(target); CHECK(f.service.commit(f.peer,target,f.now)==R::Ok);
+}
+void testHttp(){
+	Fixture f; ManagerHttpPasskeys<Backend> http(f.service);
+	std::uint8_t out[1032]{}; char body[13]{}; std::size_t n=0;
+	auto call=[&](const char* path,std::size_t size,std::size_t capacity=sizeof(out),bool post=true){
+		return http.handle({post,{path,std::strlen(path)},{body,size}},f.peer,f.now,out,capacity,n);
+	};
+	auto readId=[](const std::uint8_t* p,unsigned count){ std::uint64_t v=0; for(unsigned i=0;i<count;++i){ v|=std::uint64_t(p[i])<<(8*i); } return v; };
+	auto setId=[&](std::uint64_t id){ for(unsigned i=0;i<8;++i){ body[i]=static_cast<char>(id>>(8*i)); } };
+	CHECK(call("/api/v1/passkeys-open",0,16,false)==R::Unsupported && !n);
+	CHECK(call("/api/v1/passkeys-open",1)==R::Invalid && !n);
+	CHECK(call("/api/v1/passkeys-open",0,15)==R::Invalid && !n);
+	CHECK(call("/api/v1/passkeys-open",0)==R::Ok && n==16 && readId(out+8,4)==2 && readId(out+12,4)==6);
+	const auto view=readId(out,8); CHECK(view); setId(view);
+	CHECK(call("/api/v1/passkeys-read",11)==R::Invalid && !n);
+	CHECK(call("/api/v1/passkeys-read",12,1031)==R::Invalid && !n);
+	CHECK(call("/api/v1/passkeys-read",12)==R::Ok && n==17 && readId(out,2)==9 && std::memcmp(out+2,"a.invalid",9)==0);
+	CHECK(readId(out+11,2)==0 && readId(out+13,2)==0 && readId(out+15,2)==0);
+	CHECK(call("/api/v1/passkeys-delete-prepare",13)==R::Invalid && !n);
+	body[12]=1; CHECK(call("/api/v1/passkeys-delete-prepare",13,7)==R::Invalid && !n);
+	CHECK(call("/api/v1/passkeys-delete-prepare",13)==R::Ok && n==8);
+	const auto target=readId(out,8); CHECK(target); setId(target);
+	CHECK(call("/api/v1/passkeys-delete-auth-begin",8,3)==R::Invalid && !n);
+	CHECK(call("/api/v1/passkeys-delete-auth-begin",8)==R::Ok && n==4);
+	const auto attempt=static_cast<std::uint32_t>(readId(out,4)); CHECK(attempt && f.owner.complete(f.peer.channel,attempt,true,f.now));
+	CHECK(f.coordinator.physical(1,f.now));
+	CHECK(call("/api/v1/passkeys-delete-commit",9)==R::Invalid && !n && !f.backend.deletes);
+	CHECK(call("/api/v1/passkeys-delete-commit",8)==R::Ok && !n && f.backend.deletes==1);
+	CHECK(call("/api/v1/passkeys-delete-commit",8)==R::Denied && !n && f.backend.deletes==1);
+	CHECK(call("/api/v1/passkeys-open",0)==R::Ok && n==16 && readId(out+8,4)==1);
+	CHECK(call("/api/v1/raw-ctap",0)==R::Unsupported && !n);
+	CHECK(f.access.select(M::Basic,true)); f.peer.generation=f.access.generation(); f.peer.transport=T::Http;
+	CHECK(call("/api/v1/passkeys-open",0)==R::Denied && !n);
+}
+int main(){ testCancelledReauth(); testHttp(); testDeletion(); testAuthorization(); testConflictAndUnknown(); testSelectionAndFence(); testRead(); std::cout<<"manager passkey tests PASS\n"; }
