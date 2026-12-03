@@ -1,4 +1,8 @@
 // 固定上流のfido.cからだけ取り込む。消去前に新規認証器の乱数依存データを準備する。
+#if defined(PICO_PLATFORM)
+#include "pico/multicore.h"
+#endif
+
 typedef struct {
 	uint8_t key[33], cert[2048], auth[32], persistent_auth[32], state[32];
 	size_t cert_len;
@@ -79,6 +83,10 @@ static int keycore_commit_reset_material(const keycore_reset_material_t *m){
 }
 
 int keycore_reset_fido(void){
+#if defined(PICO_PLATFORM)
+	// Flash同期を待てないcore0では消去前に拒否する。
+	if(get_core_num()!=1){ return PICOKEYS_EXEC_ERROR; }
+#endif
 	// 証明書を含む作業領域はスタックを圧迫しないよう一時的に確保する。
 	keycore_reset_material_t *m=calloc(1,sizeof(*m));
 	if(!m){ return PICOKEYS_EXEC_ERROR; }
