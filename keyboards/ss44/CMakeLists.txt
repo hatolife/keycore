@@ -40,6 +40,11 @@ add_executable(ss44_save_permission_test test_save_permission.cpp)
 target_link_libraries(ss44_save_permission_test PRIVATE keycore::configuration)
 add_test(NAME ss44_save_permission COMMAND ss44_save_permission_test)
 
+add_executable(ss44_local_physical_test test_local_physical.cpp)
+target_include_directories(ss44_local_physical_test PRIVATE "${KEYCORE_ROOT}/include/keycore")
+target_link_libraries(ss44_local_physical_test PRIVATE keycore::matrix)
+add_test(NAME ss44_local_physical COMMAND ss44_local_physical_test)
+
 add_executable(ss44_config_gpio_pico_test test_config_gpio_pico.cpp)
 target_include_directories(ss44_config_gpio_pico_test PRIVATE fake)
 target_link_libraries(ss44_config_gpio_pico_test PRIVATE keycore::configuration)
