@@ -13,6 +13,9 @@
 #endif
 #include "config_gpio_pico.hpp"
 #include <transaction_feature.hpp>
+#ifdef SS44_TAP_DANCE_PREVIEW
+#include <dance_feature.hpp>
+#endif
 #include <usb_save_hooks.h>
 #include <hardware/sync.h>
 #include <hardware/structs/usb.h>
@@ -26,6 +29,9 @@ extern "C" bool is_req_button_pending(void);
 #endif
 #include <flash/reserved_port.hpp>
 #include <startup_restore.hpp>
+#endif
+#if defined(SS44_TAP_DANCE_PREVIEW) && !defined(SS44_RAM_CONFIG_PREVIEW)
+#error SS44 Tap Dance requires guarded RAM configuration
 #endif
 using namespace keycore;
 using namespace ss44;
@@ -42,7 +48,11 @@ DynamicKeymap dynamic(map.data(),KeyCount,Layers);
 Configuration config(dynamic,BoardId);
 #ifdef SS44_RAM_CONFIG_PREVIEW
 KeymapTransaction<KeyCount*Layers> transaction(dynamic,BoardId,30000);
+#ifdef SS44_TAP_DANCE_PREVIEW
+DanceFeature<KeyCount*Layers,DanceCapacity,Master> feature(config,transaction,dynamic,master,BoardId,30000);
+#else
 TransactionFeature<KeyCount*Layers> feature(config,transaction);
+#endif
 #else
 ConfigFeature feature(config);
 #endif
@@ -63,8 +73,13 @@ constexpr bool RequestRawEvidence=true;
 #else
 constexpr bool RequestRawEvidence=false;
 #endif
+#ifdef SS44_TAP_DANCE_PREVIEW
+constexpr bool CancelReleased=true;
+#else
+constexpr bool CancelReleased=false;
+#endif
 auto& splitBus(){
-	static SplitBusMaster<KeysPerSide,PioHalfDuplex> bus(port,KeysPerSide,12,2,8,24,60,get_rand_32(),RequestRawEvidence);
+	static SplitBusMaster<KeysPerSide,PioHalfDuplex> bus(port,KeysPerSide,12,2,8,24,60,get_rand_32(),RequestRawEvidence,CancelReleased);
 	return bus;
 }
 // 入力停止候補を通知する。Flash保存許可そのものではない。
@@ -102,8 +117,14 @@ extern "C" bool keycore_restore_at_boot(void){
 extern "C" void keycore_keyboard_task(void){
 	if(!initialized){ gpio.init(); linkOk=port.init(38400); initialized=true; }
 	const auto now=to_ms_since_boot(get_absolute_time());
+#ifdef SS44_TAP_DANCE_PREVIEW
+	// 右側の切断取消を左側の新規押下より先に処理する。
+	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
+	gpio.scan(master,now,50);
+#else
 	gpio.scan(master,now,50);
 	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
+#endif
 	master.tick(now);
 	syncSession();
 	if(!available()){ return; }
