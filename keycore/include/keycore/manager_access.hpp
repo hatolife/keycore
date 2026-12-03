@@ -18,7 +18,8 @@ struct ManagerSettingPolicy {
 	bool physicalEnabled=true;
 	ManagerSettingApproval apply=ManagerSettingApproval::Physical, save=ManagerSettingApproval::Physical;
 };
-struct ManagerCapabilities { bool basic=false, secure=false, paired=false; };
+// Basicの通信経路はビルド側で一つだけ選択する。製品の既定はHTTPとする。
+struct ManagerCapabilities { bool basic=false, secure=false, paired=false; ManagerTransport basicTransport=ManagerTransport::Http; };
 // 内部の通信・認証・物理入力処理が生成する証拠。HTTP本文やHID要求を直接変換してはならない。
 struct ManagerEvidence {
 	ManagerTransport transport=ManagerTransport::Http;
@@ -35,7 +36,7 @@ class ManagerAccess {
 	bool supported(ManagerMode mode) const{
 		switch(mode){
 		case ManagerMode::Restricted: return true;
-		case ManagerMode::Basic: return caps_.basic;
+		case ManagerMode::Basic: return caps_.basic && (caps_.basicTransport==ManagerTransport::Http || caps_.basicTransport==ManagerTransport::ConfigHid);
 		case ManagerMode::Secure: return caps_.secure;
 		case ManagerMode::Paired: return caps_.paired;
 		}
@@ -82,7 +83,7 @@ public:
 		switch(mode_){
 		case ManagerMode::Restricted: return false;
 		case ManagerMode::Basic:
-			if(e.transport!=ManagerTransport::Http && e.transport!=ManagerTransport::ConfigHid){ return false; }
+			if(e.transport!=caps_.basicTransport){ return false; }
 			switch(op){
 			case ManagerOperation::PublicInfo:
 			case ManagerOperation::ReadKeymap: return true;
