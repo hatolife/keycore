@@ -28,4 +28,4 @@ Vendor HID usage page 0xff44、usage 1。Report ID 0、16バイト Feature Repor
 
 ## 任意の永続化拡張
 
-明示実験版のop9は保存予約、op10は結果照会。byte4–7はボードID、8–11は0以外の単調増加要求番号、12–15は要求時0。応答byte12は0 Idle、1 Pending、2 Saved、3 Unchanged、4 Denied、5 Busy、6 Expired、7 Conflict、8 Invalid、9 StorageError。byte3=0やPendingだけでは永続化成功ではない。通常版では未対応。PC側SaveWorkflowは明示予約を一回だけ行い、同一SaveClientの保留状態だけを照会する。通信失敗や結果不明時は再送しない。RAM試験適用とは別操作であり、照会停止は装置側の予約取消ではない。保存済み応答は再起動後の復元試験の代わりにはならない。実HID接続の排他的所有・接続世代管理は上位層が保証する。
+明示実験版のop9は保存予約、op10は結果照会。byte4–7はボードID、8–11は0以外の単調増加要求番号、12–15は要求時0。応答byte12は0 Idle、1 Pending、2 Saved、3 Unchanged、4 Denied、5 Busy、6 Expired、7 Conflict、8 Invalid、9 StorageError、10 CommitUncertain（コミットマーカーの書込み後の異常など、永続化結果を断定できない）。byte3=0やPendingだけでは永続化成功ではない。通常版では未対応。PC側SaveWorkflowは明示予約を一回だけ行い、同一SaveClientの保留状態だけを照会する。通信失敗や結果不明時は再送しない。分割保存の試作では、同じ予約のPending応答の実USB転送完了を1回消費するごとに、準備・消去・1ページ書込み・コミットのいずれか1段階だけを進める。結果照会op10もPendingのときは次段階の実行契機になるため、単なる読取りではない。各段階で物理許可・入力停止・USB世代・Flash排他を再検査する。通常版とPico同期版は既存の動作を維持する。SS44実Flash書込みは未接続。RAM試験適用とは別操作であり、照会停止は装置側の予約取消ではない。保存済み応答は再起動後の復元試験の代わりにはならない。実HID接続の排他的所有・接続世代管理は上位層が保証する。
