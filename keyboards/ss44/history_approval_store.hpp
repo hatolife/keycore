@@ -71,7 +71,6 @@ template<class Master,class Port> class HistoryApprovalStore {
 	}
 	auto converter(){ return [this](std::uint32_t board,const typename Codec::Legacy& old,typename Codec::Image& out){ return codec_.fromLegacy(board,old,out); }; }
 public:
-	using HistoryPayload=typename Service::Payload;
 	using HistoryView=typename Service::View;
 	HistoryApprovalStore(Master& master,keycore::DynamicKeymap& map,Port& port):master_(master),map_(map),codec_(map),runtime_(master,map),service_(port,{Codec::ImageBytes,64,32,256,4096,40960}){}
 	HistoryApprovalStore(const HistoryApprovalStore&)=delete;
@@ -129,6 +128,7 @@ public:
 	}
 	template<class Guard> Result beginStagedSave(const keycore::DynamicKeymap& map,bool allowed,bool idle,Guard guard){
 		if(stagedPending()){ return Result::Busy; }
+		if(state_==Result::CommitUncertain){ return state_; }
 		if(!ready() || &map!=&map_ || !allowed){ return finish(R::Denied); }
 		if(!idle){ return Result::Busy; }
 		if(!guard()){ return finish(R::Denied); }
@@ -144,34 +144,36 @@ public:
 		return finish(service_.advance(guard));
 	}
 	// 信頼済み外側タスク専用。上位の共有Coordinatorで通常保存・FIDO・他設定取引を予約前から排他する。
-	// 画像作業領域は同一実行文脈の呼出し側が確保する。旧形式/空状態では通常明示保存を先に行う。
+	// 共有作業領域を再利用し、外部の全画像バッファを要求しない。旧形式/空状態では通常明示保存を先に行う。
 	bool historyPending() const{ return historyPending_; }
 	void cancelHistory(){
 		if(stagedPending() && !historyPending_){ return; }
 		service_.cancel();
 		if(historyPending_){ historyPending_=false; state_=Result::Aborted; }
 	}
-	template<class ReadGuard> bool prepareHistoryEdit(HistoryPayload& image,keycore::HistoryResizeContext context,const keycore::HistoryEditRequest& request,keycore::HistoryEditStatus& status,std::uint64_t& proposal,ReadGuard guard){
+	template<class ReadGuard> bool prepareHistoryEdit(keycore::HistoryResizeContext context,const keycore::HistoryEditRequest& request,keycore::HistoryEditStatus& status,std::uint64_t& proposal,ReadGuard guard){
 		status=keycore::HistoryEditStatus::Invalid; proposal=0;
 		if(stagedPending()){ return false; }
 		if(!checkHistoryBase(context,guard)){ cancelHistory(); return false; }
-		return service_.prepareEdit(scratch_,image,BoardId,context,request,status,proposal,codec_,guard);
+		return service_.prepareEditCompact(scratch_,BoardId,context,request,status,proposal,codec_,guard);
 	}
-	template<class ReadGuard> bool prepareHistoryResize(HistoryPayload& image,keycore::HistoryResizeContext context,keycore::HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,HistoryView& view,ReadGuard guard){
+	template<class ReadGuard> bool prepareHistoryResize(keycore::HistoryResizeContext context,keycore::HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,HistoryView& view,ReadGuard guard){
 		view={};
 		if(stagedPending()){ return false; }
 		if(!checkHistoryBase(context,guard)){ cancelHistory(); return false; }
-		return service_.prepare(scratch_,image,BoardId,context,requested,selected,selectedCount,view,codec_,guard);
+		return service_.prepareCompact(scratch_,BoardId,context,requested,selected,selectedCount,view,codec_,guard);
 	}
-	template<class Guard> Result confirmHistoryEdit(HistoryPayload& image,HistoryPayload& candidate,keycore::HistoryResizeContext context,const keycore::HistoryEditRequest& request,std::uint64_t proposal,bool confirmed,Guard guard){
+	template<class Guard> Result confirmHistoryEdit(keycore::HistoryResizeContext context,const keycore::HistoryEditRequest& request,std::uint64_t proposal,bool confirmed,Guard guard){
 		if(stagedPending()){ return Result::Busy; }
+		if(state_==Result::CommitUncertain){ return state_; }
 		if(!confirmed || !checkHistoryBase(context,guard)){ cancelHistory(); return finish(R::Denied); }
-		return startHistory(service_.confirmEdit(scratch_,image,candidate,BoardId,context,request,proposal,true,codec_,[&](){ return guard() && runtime_.matchesCaptured(candidate_); }));
+		return startHistory(service_.confirmEditCompact(scratch_,BoardId,context,request,proposal,true,codec_,[&](){ return guard() && runtime_.matchesCaptured(candidate_); }));
 	}
-	template<class Guard> Result confirmHistoryResize(HistoryPayload& image,HistoryPayload& candidate,keycore::HistoryResizeContext context,keycore::HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t proposal,bool confirmed,Guard guard){
+	template<class Guard> Result confirmHistoryResize(keycore::HistoryResizeContext context,keycore::HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t proposal,bool confirmed,Guard guard){
 		if(stagedPending()){ return Result::Busy; }
+		if(state_==Result::CommitUncertain){ return state_; }
 		if(!confirmed || !checkHistoryBase(context,guard)){ cancelHistory(); return finish(R::Denied); }
-		return startHistory(service_.confirm(scratch_,image,candidate,BoardId,context,requested,selected,selectedCount,proposal,true,codec_,[&](){ return guard() && runtime_.matchesCaptured(candidate_); }));
+		return startHistory(service_.confirmCompact(scratch_,BoardId,context,requested,selected,selectedCount,proposal,true,codec_,[&](){ return guard() && runtime_.matchesCaptured(candidate_); }));
 	}
 	// guardは各物理操作と確定後も最新の権限を検査する。currentは確定後の新しい入力・USB証拠を返す。
 	// RAM反映に失敗した場合はFlash確定を取り消さず、再起動復元まで追加保存を拒否する。
@@ -185,7 +187,7 @@ public:
 			if(!image || !runtime_.matchesCaptured(candidate_)){ return finish(R::CommitUncertain); }
 			if(*image!=candidate_){
 				const HistoryApplyEvidence e=current();
-				if(!e.allowed || !guard() || !runtime_.apply(*image,e.now,e.allowed,e.remoteReleased) || !runtime_.matchesCaptured(*image)){ return finish(R::CommitUncertain); }
+				if(!e.allowed || !guard() || !runtime_.matchesCaptured(candidate_) || !runtime_.apply(*image,e.now,e.allowed,e.remoteReleased) || !runtime_.matchesCaptured(*image)){ return finish(R::CommitUncertain); }
 			}
 		}
 		return finish(r);
