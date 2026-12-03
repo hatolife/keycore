@@ -8,7 +8,7 @@
 #include <feature.hpp>
 #include <tusb.h>
 #ifdef SS44_FIDO_LOCAL_PRESENCE
-#include "fido_presence_policy.hpp"
+#include "fido_presence_settings.hpp"
 #include <physical_presence_bridge.h>
 #endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
@@ -122,7 +122,10 @@ ManagerAccess managerAccess({true,false,false,ManagerTransport::ConfigHid});
 ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy);
 #ifdef SS44_FIDO_LOCAL_PRESENCE
-constexpr std::uint32_t ApprovalPolicyAllowed=ConfigExternalApproval?ConfigSourceKeys:(FidoPolicy.mode==PresenceMode::Any?ConfigAllowedKeys:ConfigAllowedKeys&~FidoCaptureMask);
+constexpr std::uint32_t ApprovalPolicyAllowed=ConfigSourceKeys;
+bool applyFidoSettings(const FidoPresenceConfig& policy);
+bool acceptsFidoSettings(const FidoPresenceConfig& policy);
+FidoPresenceSettings fidoSettings(managerAccess,applyFidoSettings,acceptsFidoSettings);
 #else
 constexpr std::uint32_t ApprovalPolicyAllowed=ConfigSourceKeys;
 #endif
@@ -226,11 +229,20 @@ void resetFeature(){
 }
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
+FidoPresenceConfig fidoConfig(){
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	return fidoSettings.policy();
+#else
+	return {};
+#endif
+}
+bool fidoSuppress(){ return fidoConfig().input==FidoInputPolicy::Suppress; }
+bool fidoConditional(){ return fidoConfig().input==FidoInputPolicy::SuppressOnSuccess; }
 bool fidoCaptureActive=false, fidoSampleValid=false, fidoScanFailed=false;
 std::uint32_t fidoLastScan=0, fidoGeneration=0;
 LocalPhysicalSample fidoSample;
 void finishFidoCapture(bool replaySafe){
-	if(FidoConditional && fidoCaptureActive){ master.endConditionalPresence(presenceStatus()==PresenceEvent::Accepted,replaySafe && !fidoScanFailed); }
+	if(fidoConditional() && fidoCaptureActive){ master.endConditionalPresence(presenceStatus()==PresenceEvent::Accepted,replaySafe && !fidoScanFailed); }
 	master.requestLocalCapture(0); fidoCaptureActive=fidoSampleValid=fidoScanFailed=false; fidoGeneration=0;
 }
 PresenceInput readFidoPresence(){
@@ -247,15 +259,15 @@ PresenceInput readFidoPresence(){
 		LocalPhysicalSample sample;
 		if(!master.localPresenceSample(now,sample)){ return {}; }
 		// 抑止版では通常出力中のキーを奪わない。要求の再試行で新規操作を行う。
-		if((FidoSuppress || FidoConditional) && (sample.raw|sample.stable)){ return {}; }
+		if((fidoSuppress() || fidoConditional()) && (sample.raw|sample.stable)){ return {}; }
 		return {sample.raw|sample.stable,false,true,false};
 	}
 	if(!fidoCaptureActive || !fidoSampleValid || fidoScanFailed || now-fidoSample.now>5u){
 		fidoScanFailed=true;
-		if(FidoConditional){ master.endConditionalPresence(false,false); }
+		if(fidoConditional()){ master.endConditionalPresence(false,false); }
 		return {};
 	}
-	if(FidoConditional){
+	if(fidoConditional()){
 		if(master.conditionalPresenceFailed()){ return {}; }
 		const auto mask=master.conditionalPresenceSeen();
 		return {(fidoSample.raw|fidoSample.stable)&mask,false,true,false};
@@ -276,22 +288,22 @@ void beforeFidoScan(std::uint32_t now){
 	if(!fidoCaptureActive){
 		// 先行する設定予約と承認を破棄してから認証の入力を捕捉する。
 		resetFeature(); fidoCaptureActive=true; fidoScanFailed=false; fidoGeneration=generation;
-		if(FidoConditional){ master.beginConditionalPresence(FidoCaptureMask); }
+		if(fidoConditional()){ master.beginConditionalPresence(fidoConfig().mask()); }
 	}else if(now-fidoLastScan>5u){
 		fidoScanFailed=true;
-		if(FidoConditional){ master.endConditionalPresence(false,false); }
+		if(fidoConditional()){ master.endConditionalPresence(false,false); }
 	}
 	fidoSampleValid=false; fidoLastScan=now;
-	if(FidoSuppress){ master.requestLocalCapture(FidoCaptureMask); }
-	if(FidoConditional){ master.phaseConditionalPresence(presenceGestureArmed(),presenceGestureComplete()); }
+	if(fidoSuppress()){ master.requestLocalCapture(fidoConfig().mask()); }
+	if(fidoConditional()){ master.phaseConditionalPresence(presenceGestureArmed(),presenceGestureComplete()); }
 }
 void afterFidoScan(std::uint32_t now){
 	if(!fidoCaptureActive || !presenceActive() || fidoScanFailed){ return; }
-	if(FidoSuppress){ fidoSampleValid=master.takeLocalPhysical(now,fidoSample); }
+	if(fidoSuppress()){ fidoSampleValid=master.takeLocalPhysical(now,fidoSample); }
 	else{ fidoSampleValid=master.localPresenceSample(now,fidoSample); }
 	if(!fidoSampleValid){
 		fidoScanFailed=true;
-		if(FidoConditional){ master.endConditionalPresence(false,false); }
+		if(fidoConditional()){ master.endConditionalPresence(false,false); }
 	}
 }
 #endif
@@ -309,10 +321,25 @@ bool transactionActive(){
 	return transaction.active();
 #endif
 }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+bool acceptsFidoSettings(const FidoPresenceConfig& policy){
+	return policy.valid(ConfigExternalApproval?0u:approvalSettings.policy().gesture.keys);
+}
+// 保護設定の変更前に旧捕捉を終了し、承認ブリッジと実Masterの方針を同時に切り替える。
+bool applyFidoSettings(const FidoPresenceConfig& policy){
+	const auto now=to_ms_since_boot(get_absolute_time());
+	if(get_core_num()!=0 || managerAccess.mode()!=ManagerMode::Secure || !session.matches(keycore_usb_generation(),available()) || !authIdle() || !inputsIdle(now) || !usbQuiet() || writeToken || transactionActive() || approvalFlow.operationPending() || approvalFlow.state()==SaveState::Pending || approvalFlow.state()==SaveState::CommitUncertain || !acceptsFidoSettings(policy)){ return false; }
+	if(!configurePresence({policy.presence,ConfigAllowedKeys,false,false,readFidoPresence})){ return false; }
+	finishFidoCapture(false); approvalHid.reset(); approvalButton.reset(); entryGesture.reset(); releaseTracked=false; releaseMask=0; heldSaveReserved=false; return true;
+}
+#endif
 // Secureの保護設定サービスだけが呼ぶ。入力停止と保存排他は適用直前にも検査する。
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy){
 	const auto now=to_ms_since_boot(get_absolute_time());
 	if(get_core_num()!=0 || managerAccess.mode()!=ManagerMode::Secure || !session.matches(keycore_usb_generation(),available()) || !authIdle() || !inputsIdle(now) || !usbQuiet() || writeToken || transactionActive() || !policy.valid(ApprovalPolicyAllowed) || (policy.style==ConfigApprovalStyle::Held && ConfigApprovalSource!=1)){ return false; }
+	#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(!ConfigExternalApproval && !fidoConfig().valid(policy.gesture.keys)){ return false; }
+#endif
 	if(!approvalFlow.configure(policy.gesture,policy.waitMs,policy.sessionMs,policy.saveMs)){ return false; }
 	approvalHid.configureApproval(policy.gesture,static_cast<std::uint8_t>(policy.style)); approvalButton.reset(); heldSaveReserved=false; entryGesture.reset(); releaseTracked=false; releaseMask=0; return true;
 }
@@ -456,7 +483,7 @@ extern "C" void keycore_keyboard_task(void){
 		gpio.init(); linkOk=port.init(38400); initialized=true;
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 		// 未設定・不正設定ではブリッジが要求を拒否する。BOOTSELへ暗黙に戻さない。
-		configurePresence({FidoPolicy,ConfigAllowedKeys,true,false,readFidoPresence});
+		configurePresence({fidoConfig().presence,ConfigAllowedKeys,false,false,readFidoPresence});
 #endif
 	}
 	const auto now=to_ms_since_boot(get_absolute_time());
@@ -534,7 +561,7 @@ extern "C" void keycore_keyboard_task(void){
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 // 物理承認の結果だけを示す。認証処理全体の成功や本人認証の成立を表さない。
 extern "C" bool keycore_ss44_presence_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
-	if(!color || !brightness || FidoNotice==FidoNoticeStyle::None || !session.matches(keycore_usb_generation(),available())){ return false; }
+	if(!color || !brightness || fidoConfig().notice==FidoNoticeStyle::None || !session.matches(keycore_usb_generation(),available())){ return false; }
 	std::uint8_t selected=0;
 	bool on=false;
 	switch(presenceNotice(now)){
@@ -545,7 +572,7 @@ extern "C" bool keycore_ss44_presence_notice(std::uint32_t now,std::uint8_t* col
 	case PresenceEvent::Failed: selected=3; on=now%300u<150u; break;
 	default: return false;
 	}
-	if(FidoNotice==FidoNoticeStyle::Mono){ selected=4; }
+	if(fidoConfig().notice==FidoNoticeStyle::Mono){ selected=4; }
 	*color=0; *brightness=0;
 	if(on){ *color=selected; *brightness=4; }
 	return true;
@@ -619,6 +646,9 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 // 将来のSecure管理サービスは同一実行文脈でこの設定オブジェクトを使用する。
 keycore::ConfigNoticeSettings& ss44::configNoticeSettings(){ return noticeSettings; }
 keycore::ConfigApprovalSettings& ss44::configApprovalSettings(){ return approvalSettings; }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+ss44::FidoPresenceSettings& ss44::fidoPresenceSettings(){ return fidoSettings; }
+#endif
 // 上流LEDタスク専用。設定承認とは独立し、認証や切断の通知を上書きしない。
 extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
 	if(!color || !brightness || !session.matches(keycore_usb_generation(),available()) || !authIdle()){ return false; }
