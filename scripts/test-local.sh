@@ -60,6 +60,7 @@ python3 tests/test_manager_inventory.py
 python3 tests/test_inventory_recovery.py
 python3 tests/test_manual_inventory.py
 python3 tests/test_inventory_replacement.py
+python3 tests/test_inventory_times.py
 python3 tests/test_credential_catalog.py
 python3 tests/test_credential_selection.py
 python3 tests/test_selective_backup.py
