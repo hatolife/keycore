@@ -58,6 +58,26 @@ void testLogicalOutput(){
 	f.master.remote({KeysPerSide,false,f.now,true}); f.master.remote({KeysPerSide+1,false,f.now,true});
 	CHECK(f.master.report()==Report{});
 }
+#ifdef SS44_TAP_DANCE_PREVIEW
+void testDanceOutput(){
+	std::array<Action,KeyCount*Layers> map{};
+	std::array<DanceBinding,KeyCount> bindings{};
+	bindings[KeysPerSide].taps={{key(4),key(5),{}}}; bindings[KeysPerSide].hold=key(4,2); bindings[KeysPerSide].count=2;
+	Master master(map,100,10,30,bindings.data(),100);
+	ConfigPhysicalController controller{{ConfigGestureKind::ChordHold,3,100,150},0x3fffffu};
+	ConfigPermissionContext context{1,1,true};
+	master.requestLocalCapture(3);
+	// Tap Danceが生成したキーと修飾キーを保持しても承認は成立しない。
+	for(std::uint32_t now=0;now<=300;now+=5){
+		if(now==30){ master.remote({KeysPerSide,true,now}); }
+		master.scan(now,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){}); master.tick(now);
+		LocalPhysicalSample sample;
+		if(master.takeLocalPhysical(now,sample)){ CHECK(!sample.raw && !sample.stable && !controller.sample(context,sample.raw,sample.stable,sample.now)); }
+		if(now>=130){ CHECK(master.report().mods==2 && master.report().keys[0]==4); }
+	}
+	CHECK(!controller.poll(context,300)); master.remote({KeysPerSide,false,305,true}); CHECK(master.report()==Report{});
+}
+#endif
 void testFreshness(){
 	Fixture f; f.master.requestLocalCapture(3);
 	auto scan=[&](){ f.master.scan(f.now,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){}); };
@@ -66,4 +86,10 @@ void testFreshness(){
 	f.now+=5; scan(); f.master.requestLocalCapture(0); CHECK(!f.master.takeLocalPhysical(f.now,sample));
 	f.master.requestLocalCapture(0x400000u); scan(); CHECK(!f.master.takeLocalPhysical(f.now,sample));
 }
-int main(){ testCapture(); testGap(); testLogicalOutput(); testFreshness(); std::cout<<"SS44 local capture tests PASS\n"; }
+int main(){
+	testCapture(); testGap(); testLogicalOutput(); testFreshness();
+#ifdef SS44_TAP_DANCE_PREVIEW
+	testDanceOutput();
+#endif
+	std::cout<<"SS44 local capture tests PASS\n";
+}
