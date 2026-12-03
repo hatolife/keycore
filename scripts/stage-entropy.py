@@ -6,6 +6,7 @@ from stage_entropy_reset import stage_reset_entropy
 from stage_entropy_pin_pair import stage_pin_pair
 from stage_entropy_pin_migration import stage_pin_migration
 from stage_entropy_pin_reject import stage_pin_reject
+from stage_entropy_credential import stage_credential_entropy
 
 
 def replace(path, old, new, count=1):
@@ -78,7 +79,9 @@ int random_fill_buffer(byte_array_t buffer) {
         if (force && init_fido() != PICOKEYS_OK) { return PICOKEYS_EXEC_ERROR; }
         if (!keycore_fido_available()) { return PICOKEYS_EXEC_ERROR; }''')
     replace(path, '    random_fill_buffer(BYTE_ARRAY(serial, sizeof(serial)));', '    if (random_fill_buffer(BYTE_ARRAY(serial, sizeof(serial))) != 0) { mbedtls_x509write_crt_free(&ctx); return PICOKEYS_EXEC_ERROR; }')
-    replace(path, '    uint8_t outk[67] = { 0 }; //SECP521R1 key is 66 bytes length', '    if (new_key && keycore_rng_reseed() != 0) { return PICOKEYS_EXEC_ERROR; }\n    uint8_t outk[67] = { 0 }; //SECP521R1 key is 66 bytes length')
+    # 鍵のスコープ消去属性を付ける0033の製品パッチと両立する。
+    outk_decl = next(line for line in path.read_text().splitlines() if line.startswith('    uint8_t outk[67]') and line.endswith('//SECP521R1 key is 66 bytes length'))
+    replace(path, outk_decl, '    if (new_key && keycore_rng_reseed() != 0) { return PICOKEYS_EXEC_ERROR; }\n' + outk_decl)
     replace(path, '            random_fill_buffer(BYTE_ARRAY((uint8_t *)&val, sizeof(val)));', '            if (random_fill_buffer(BYTE_ARRAY((uint8_t *)&val, sizeof(val))) != 0) { mbedtls_platform_zeroize(outk, sizeof(outk)); return PICOKEYS_EXEC_ERROR; }')
     replace(path, '            int ret = mbedtls_ecdsa_genkey(&ecdsa,', '            if (keycore_rng_reseed() != 0) { mbedtls_ecdsa_free(&ecdsa); return PICOKEYS_EXEC_ERROR; }\n            int ret = mbedtls_ecdsa_genkey(&ecdsa,')
     replace(path, '            encrypt_keydev_f1(keydev);', '            ret = encrypt_keydev_f1(keydev);')
@@ -223,6 +226,7 @@ void *cbor_thread(void *arg);''')
     stage_pin_migration(fido, replace)
     stage_pin_reject(fido, replace)
     stage_reset_entropy(fido, replace)
+    stage_credential_entropy(fido, sdk, replace, include_api)
     # 評価済みでない構成を通常ファームウェアと混在させない。
     with (stage / 'CMakeLists.txt').open('a') as f:
         f.write('''\n# KeyCore isolated entropy evaluation\nif(ENABLE_OATH_APP OR ENABLE_OTP_APP OR ENABLE_EDDSA OR ENABLE_PQC OR USB_ITF_LWIP OR ESP_PLATFORM)
