@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: PIN/Reset乱数失敗対策局所試験済み・旧ARM3構成成功、複数レコード整合性・全暗号経路・製品通信残り
+進捗: PIN/Reset乱数失敗・PIN組保存の局所試験済み、旧形式移行・全暗号経路・製品通信残り
 
 ## 背景
 
@@ -169,3 +169,12 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 - ローカル試験対象とGitHub blob SHA一致: reset_fido.inc 1802e16a7b42966a51394ed6e8c3b3f97946e41c、stage_entropy_reset.py 994c4b12f65224d10c8387384757398a8d5916bb、stage-entropy.py 0a477ef53eb2e20a0ad26950ae8d54c673aed438、reset_entropy_fault.c 06fcdb9ed33d0bb95502ffd14c18e7e9ad15be43、test-stage-entropy-host.sh 92d0a0d0eabe5d680ab106c4ab7997e220f60ce1。再現: PICO_FIDO_DIRに固定上流を指定し sh scripts/test-stage-entropy-host.sh。
 - 正常Reset、旧認証情報拒否、新規登録・再起動後署名をCTAP試験に追加（c84d785）。TPM開発ヘッダー・swtpm・python-fido2・ARMツールチェーン不足のため最新CTAP/ARMは未実施。物理Flash消去、複数レコードの原子性、消去後Flash障害/電源断からの復旧、他コアでの乱数障害発生時の全体状態は保証しない。通常製品への有効化はしない。
 - 残り: PIN/認証情報の複数Flashレコード更新の整合性、他の暗号消費経路の失敗伝播監査、最新CTAP回帰とARM生成、0024/0025の実通信/UI、0071。0030は作業中。
+
+## PIN・デバイス鍵の組保存と再起動時の復旧（2026-12-03）
+
+- 固定上流のFlash書込みには同一サイズのインプレース更新があり、PINと鍵の個別保存だけでは整合性を確保できない。隔離評価版専用に新しいPIN検証レコード35バイトと形式3暗号化鍵61バイトを、識別子4バイト・HMAC-SHA256 32バイト付きの132バイトの一時レコードへ保存する方式を追加。固定上流で未使用のFID 0x1104を割り当て、静的内部EFとする。既存のPIN/鍵形式は維持する。d4acc37、8ffdef2、212bc4a。
+- 新PINの暗号処理を永続化から分離し、一時レコード同期・照合→鍵同期・照合→PIN同期・照合→一時レコード消去・同期・再走査の順に処理する。成功後にPINトークンのFlash参照を更新する。障害発生時は同一起動内の再開を禁止し、鍵キャッシュ・セッションPINを消去、FIDO/管理APDUを拒否する。再起動時は通常初期化前に残存一時レコードを検証し、新しい組へロールフォワードする。旧PINや試行回数を復元する処理は設けない。不正な一時レコードは自動復旧せず拒否する。RP2040の同期不能core0は開始前に拒否する。正常な初回PIN設定は形式1の鍵を前提とし、その他の形式は拒否する。
+- tests/pin_pair_fault.cでRAMキャッシュと永続データを分離し、正常1・更新中障害8・復旧中障害6・破損ジャーナル1の16ケースをGCC/Clang C11 ASan/UBSanで各合格。正常終了後のPIN試行回数を再起動で戻さないことも検査。鍵ラップ準備のみの試験3ケース、既存Reset20ケース×2、minimal/integratedのCTR_DRBGシンボル4構成も合格。合計79ケース。合成後fido.c、cbor_client_pin.c、cbor_reset.c、management.c、crypto_utils.cのGCCコンパイル成功。097c0a1、a7cfe78、b711c4f。
+- ローカル試験対象とGitHub blob一致: pin_pair.inc 69439a7fce7e1430499322322f6165b5b5b31f29、stage_entropy_pin_pair.py d76daa9064812562e760702e3d6066182254fd61、stage-entropy.py 0b25f459de7e0cfa3a00602fdf800f613d387f02、pin_pair_fault.c 268a423917fc447a88285ba87c545fe3490af5c7、pin_wrap_fault.c cc9898453e4c25b5466937d2eb38e74770547a7a、test-stage-entropy-host.sh 06a774ff363ff0bc68f46f5549654e8c7a74b8c3。再現: PICO_FIDO_DIRに固定上流を指定し sh scripts/test-stage-entropy-host.sh。
+- これは同期境界をモデル化した局所試験。HMACは実装では固定Mbed TLSを使用し、試験側は模擬タグ。ジャーナルも上流と同じFlashプールにあり、セクタ消去途中の電源断・ファイルチェーン破損・ジャーナル消失・古いイメージの再注入を防ぐ保証はない。OTPなしのkbaseによるタグは物理攻撃者への改竄耐性を保証しない。消去済み物理Flashの残留・旧形式PIN移行、PIN以外の複数レコード、トークン更新とPINポリシーの同一トランザクション化も未対応。最新版CTAP結合・ARM生成は未実施。
+- 残り: 上流旧形式PIN移行と認証情報の保存経路を監査し、乱数失敗対策と汎用Flash原子性の責務を整理する。全暗号消費経路、0024/0025の実通信/UI、最新CTAP/ARM、0071実機評価は未完。通常製品には未評価ROSCを有効化しない。0030は作業中。
