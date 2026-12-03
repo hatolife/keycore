@@ -57,7 +57,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 複数レコード・独立アンカー接続試作/局所試験済み、製品アンカー・復旧UI・統合残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 個体照合表・PIN/OATH非秘密情報・認証付きRAMサービス・暗号化保存形式モデル試験済み、製品接続・容量/鍵管理・復旧HTML残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | 用途別鍵寿命・PIN/OTP一時秘密消去実装、製品統合・上流監査・全経路回帰残り | [0031](0031-encrypted-backup.md) |
-| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | RAM試験適用・明示採用・Manager認証接続の局所試験済み、本体履歴/プロファイル・GUI残り | [0024](0024-local-management.md) |
+| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 認証付き試験適用/採用・本体履歴診断/容量表示APIの局所試験済み、一覧/編集・GUI残り | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ・非機密KCKM共有と保護付き取込候補試験済み、GUI・認証・反映残り | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | I | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | F | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
