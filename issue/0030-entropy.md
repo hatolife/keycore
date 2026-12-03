@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: PIN/Reset・PIN組保存/旧形式移行の局所試験済み、全暗号経路・製品通信・結合試験残り
+進捗: 局所195・実CTAP/U2F33・CTest5合格、最新ARM生成・残存経路・製品通信残り
 
 ## 背景
 
@@ -187,3 +187,27 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 - PICO_FIDO_DIR=/tmp/kc-up/pico-fido（固定上流取得済み）でscripts/test-stage-entropy-host.shを実行、終了コード0。CTR_DRBGシンボル4構成、PINラップ準備3、Reset 20×2、PIN組保存16×2、旧形式移行25×2の計129ケース合格。実ステージCソース7ファイル（fido、client_pin、reset、management、config、vendor、crypto_utils）もGCCコンパイル成功（f74b534）。config/vendorの追加ガードは合成・コンパイルのみで実コマンド試験未実施。
 - ローカル試験対象とGitHub blob一致: pin_migration.inc d29392fb7680282c7ddf642deba88908a93998cd、stage_entropy_pin_migration.py f0dbbee7188ddafcec394d5c1e5a3247517db17a、pin_migration_fault.c 5dd5db1ce913847a6ec62aab0561112bd10ef3ec、stage-entropy.py 77efdf67456d3df02ca77c0ba97d77cf38afc58b、test-stage-entropy-host.sh 8d0775c37ce44da625bac5e1041daa40911ea88c。
 - 残り: 誤PIN時の乱数による再鍵生成と試行回数/電源再投入要求の順序監査、認証情報/外部鍵/トークンの複数レコード保存と全暗号経路の失敗伝播、実旧形式移行を含むCTAP結合回帰、最新ARM生成、0024/0025実通信/UI、0071実機。CMakeはTPM開発ライブラリ不足を警告しておりCTAP結合・ARM・実機は今回未実施。汎用Flashの物理電源断耐性は別途必要。通常製品には未評価ROSCを有効化しない。0030は作業中。
+
+## PIN試行回数の乱数障害対策と実CTAP結合回帰（2026-12-03）
+
+- 誤PIN処理のトークン権限剥奪、鍵アンロック解除、セッション消去を再鍵生成より先に実行。3回目の誤PINで再投入要求を同期保存してからECDH鍵再生成とトークン更新へ進む。保存失敗は当該起動中の認証拒否をラッチし、再鍵生成失敗では古いECDH状態も破棄する。試行回数レコード全体を同期後に照合。fe17423、6b7525b、226e9d2、5ac648f、8ecafda、853669c。
+- 実CTAP回帰で検出した形式3の正常PIN照合後のU2Fアンロック不備を修正。実鍵の復号・整合確認成功後に試行回数リセットを確定する。U2F APDU入口と出口にも乱数/初期化/PIN保存障害の拒否条件を適用。e554aef、3f0c9ad、3125f71。
+- 認証情報作成/検証の鍵導出・ChaChaPoly設定・silent tagの失敗を伝播し、途中の鍵を消去。HMAC/largeBlobKeyの導出失敗も伝播する。認証情報変更世代は実変更前に同期保存する（失敗時は保守的に変更を拒否）。救済鍵の新規作成/暗号化前に再シード、救済署名/公開鍵取得の前後で主要源の故障を確認する。0033によるoutk宣言の消去属性を保持したままステージを合成する。c24e3e9、4ba7b97。
+- 局所回帰: GCC/ClangのCTR_DRBG構成4、PIN鍵ラップ3、Reset 20×2、組保存16×2、形式移行26×2、誤PIN制限32×2、合計195ケース成功。固定上流とGitHubの製品prepare-firmware.py（f207fbb5a16ad06d22b66b7dbbdda8654d29b96f）を一致させて再試験し合格。
+- 0018で取得した依存artifact 15674594155（ZIP SHA256 6a375e5f72459b63d9484b0320e6349e6299473e6eb3641103a8f33b6bb19aab、内部SHA256SUMS照合済み）を隔離展開し、TPM開発ヘッダー/ライブラリ、swtpm、python-fido2不足を解消。システムへのインストールなし。固定上流、製品最小パッチ、隔離乱数パッチ、loopback専用エミュレーターを合成して全138ビルドステップ成功。上流CTest 5/5、実CTAP/U2F 33/33成功（1f5a1f9）。PIN設定/変更、誤PIN、MakeCredential/署名/列挙/更新/削除、Reset/再起動、U2F署名・attestation、主要源障害時拒否と回復、3回目の誤PIN時のEIO注入で再起動後残り5回とロック情報保持、正しいPINで8回に復帰を確認。試験用TPMと一時認証情報のみ使用し、TPMフォールバック警告なし。認証情報/救済鍵追加ガードと現行0033/SS44製品パッチ合成後にもLinux全体ビルド・CTest 5/5・CTAP 33/33を再実行して成功。救済APDU自体、実旧形式PINデータ、外部鍵/Vault全経路の故障注入は未実施。
+- 主要な試験対象blob: stage-entropy.py 6cb2c32162199b55874737abf6e9c17fac0eddb0、stage_entropy_credential.py dfccfa7986031e125b6b24b2077a31c42a153c95、stage_entropy_pin_reject.py 03f657758020036c444df2a756e9669d0cf61ec9、pin_reject.inc 31d503fcc43ff73f14b5568ccfef5e0a43f7cf18、pin_migration.inc a4a3ad1c795257afc3658e2db5d6f79f48b7b2f6、pin_reject_fault.c 29a8e37b636d2abf5ecd1a3c3c2f66020dbbc153、pin_migration_fault.c bbddf095ff58b0efcae774c853d4927eb687b790、test-stage-entropy-host.sh 977f3e9a4705f5d31d3701fc1c5f162c0c279a5e、ctap_entropy_smoke.py 0b69da0003766098b271b8c3c64ec62ff4e6013c。
+- ARM隔離生成CIをmainからも専用要求ファイルの更新時に限り起動するよう変更（7a744c9）。初回run 47072835649は並行0033パッチのoutk宣言変更との競合で失敗、修正後549c8c8でrun 47074288592を起動。結果・容量確認は別途必要。配布用UF2は変更しない。
+
+### 現時点の完了判定
+
+| 項目 | 状態 |
+|---|---|
+| RP2040主要源の隔離評価実装・共通DRBG・補助混合・物理収集 | 実装およびホスト試験済み。品質測定は0071 |
+| PIN/Reset/主要認証情報処理の失敗伝播 | 局所195ケース、Linux CTAP/U2F 33ケース、CTest 5件成功 |
+| 最終ARM 3構成・容量/実行時評価 | run 47074288592実行中。結果未確認 |
+| 全経路監査・実旧形式/外部鍵/Vault/救済等の故障注入・物理Flash原子性 | 未完。通常製品での全経路合格を主張しない |
+| Manager実通信とUI | 0024/0025の実USB/HTTP/TLS統合に依存。共通権限/サービス/実ボードのAPI結合まで実装済み |
+| RP2350 | 0083へ分離済み |
+| 実機 | 0071へ分離済み。未評価ROSCの通常製品有効化は禁止 |
+
+0030は作業中を維持する。残存する条件を削除して完了としない。
