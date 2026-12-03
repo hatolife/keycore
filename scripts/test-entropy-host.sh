@@ -27,6 +27,8 @@ for compiler in gcc clang; do
 	set -- "$@" -I"$root/keycore/modules/matrix" -I"$root/keycore/modules/split"
 	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 -DSS44_SPLIT_RAW_EVIDENCE=1 -I"$root/keyboards/ss44/fake_ram" -I"$root/keyboards/ss44/fake" -I"$root/keycore/auth" -I"$root/keycore/include" -I"$MBEDTLS_DIR/include" "$@" "$root/keyboards/ss44/test_entropy_master.cpp" "$root/keyboards/ss44/master.cpp" "$work/sha256.o" "$work/platform_util.o" -o "$work/ss44-capture"
 	"$work/ss44-capture"
+	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/include" -I"$root/keycore/auth/entropy" "$root/tests/manager_entropy_capture_dispatch.cpp" -o "$work/manager-capture"
+	"$work/manager-capture"
 	# ホストの最適化済みバイナリで消去呼出しが残ることを検査する。
 	"$compiler" -std=c11 -O2 -I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR/library" -c "$MBEDTLS_DIR/library/platform_util.c" -o "$work/zero.o"
 	"$cxx" -std=c++14 -O2 -Wall -Wextra -Werror -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/secret_buffer.cpp" "$work/zero.o" -o "$work/release"
