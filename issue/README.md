@@ -51,7 +51,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 本体C++モード権限試験済み、TLS・通信境界・実I/O排他残り | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 標準CTAP列挙・個別削除対象の再照合試験済み、認証付き実接続・削除残り | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
-| [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | KDF・試行制限・復旧鍵候補試験済み、登録/復旧確定・実保存・TLS残り | [0024](0024-local-management.md) |
+| [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録・復旧キー確認ホスト試験済み、復旧確定・原子的実保存・TLS残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・混合試作済み、仕様0059・製品乱数接続残り | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 暗号化ファイル・本体鍵ラッピング試験済み、保存庫本体・復旧UI・実保存残り | [0024](0024-local-management.md) |
