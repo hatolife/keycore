@@ -233,7 +233,10 @@ void beforeFidoScan(std::uint32_t now){
 		// 先行する設定予約と承認を破棄してから認証の入力を捕捉する。
 		resetFeature(); fidoCaptureActive=true; fidoScanFailed=false; fidoGeneration=generation;
 		if(FidoConditional){ master.beginConditionalPresence(FidoCaptureMask); }
-	}else if(now-fidoLastScan>5u){ fidoScanFailed=true; }
+	}else if(now-fidoLastScan>5u){
+		fidoScanFailed=true;
+		if(FidoConditional){ master.endConditionalPresence(false,false); }
+	}
 	fidoSampleValid=false; fidoLastScan=now;
 	if(FidoSuppress){ master.requestLocalCapture(FidoCaptureMask); }
 	if(FidoConditional){ master.phaseConditionalPresence(presenceGestureArmed(),presenceGestureComplete()); }
@@ -427,6 +430,26 @@ extern "C" void keycore_keyboard_task(void){
 	const auto* r=queue.front();
 	if(r && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_keyboard_report(ITF_HID_KB,0,r->mods,r->keys.data())){ queue.pop(); }
 }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+// 物理承認の結果だけを示す。認証処理全体の成功や本人認証の成立を表さない。
+extern "C" bool keycore_ss44_presence_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
+	if(!color || !brightness || FidoNotice==FidoNoticeStyle::None || !session.matches(keycore_usb_generation(),available())){ return false; }
+	std::uint8_t selected=0;
+	bool on=false;
+	switch(presenceNotice(now)){
+	case PresenceEvent::Waiting: selected=5; on=now%600u<400u; break;
+	case PresenceEvent::Accepted: selected=6; on=true; break;
+	case PresenceEvent::Cancelled: selected=7; on=now%600u<150u; break;
+	case PresenceEvent::TimedOut: selected=3; on=now%1000u<150u || (now%1000u>=300u && now%1000u<450u); break;
+	case PresenceEvent::Failed: selected=3; on=now%300u<150u; break;
+	default: return false;
+	}
+	if(FidoNotice==FidoNoticeStyle::Mono){ selected=4; }
+	*color=0; *brightness=0;
+	if(on){ *color=selected; *brightness=4; }
+	return true;
+}
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 // 信頼済みの明示操作からキーボードタスクと同じ実行文脈で呼ぶ。
 extern "C" bool keycore_entropy_capture_begin(void){

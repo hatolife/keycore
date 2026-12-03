@@ -117,10 +117,19 @@ def prepare(source, stage, integrated):
     }
     while (!accepted && !cancel_button) {''')
         replace_once(button, '            accepted = keycore_presence_step(&presence, picok_board_button_read(), now);', '''            if (cancel_button) { break; }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+            int result = keycore_presence_poll(false, now);
+#else
             int result = keycore_presence_poll(picok_board_button_read(), now);
+#endif
             accepted = result == 1;
             if (result == 2) { cancel_button = true; }''')
-        replace_once(button, '    led_set_mode(led_mode);', '    keycore_presence_end();\n    led_set_mode(led_mode);')
+        replace_once(button, '    led_set_mode(led_mode);', '''#ifdef SS44_FIDO_LOCAL_PRESENCE
+    keycore_presence_end_at(timeout ? 1 : cancel_button ? 2 : 0, board_millis());
+#else
+    keycore_presence_end();
+#endif
+    led_set_mode(led_mode);''')
 
     usb = sdk / 'src/usb/usb.c'
     mask = 'PHY_USB_ITF_HID | PHY_USB_ITF_KB' if integrated else 'PHY_USB_ITF_HID'

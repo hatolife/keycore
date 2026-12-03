@@ -80,7 +80,7 @@ esac
 ss44_presence=${KEYCORE_SS44_FIDO_LOCAL_PRESENCE:-0}
 case "$ss44_presence" in
 	0) ;;
-	1) [ "${KEYCORE_BOARD_DIR:-}" = "$root/keyboards/ss44" ] && [ "$entropy_eval" = 0 ] && { [ "$ram_config" = 0 ] || [ "$ss44_save" = 1 ]; } || { printf 'SS44 local FIDO presence requires isolated or local-approval board\n' >&2; exit 2; }
+	1) [ "$board" = waveshare_rp2040_zero ] && [ "${KEYCORE_BOARD_DIR:-}" = "$root/keyboards/ss44" ] && [ "$entropy_eval" = 0 ] && { [ "$ram_config" = 0 ] || [ "$ss44_save" = 1 ]; } || { printf 'SS44 local FIDO presence requires isolated or local-approval board\n' >&2; exit 2; }
 		set -- "$@" -DKEYCORE_SS44_FIDO_LOCAL_PRESENCE=ON ;;
 	*) printf 'Invalid KEYCORE_SS44_FIDO_LOCAL_PRESENCE\n' >&2; exit 2 ;;
 esac
@@ -151,7 +151,7 @@ if [ "$usb_completion" = 1 ] || [ "$ram_config" = 1 ]; then
 	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb"
 fi
 if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON; fi
-if [ "$ram_config" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
+if [ "$ram_config" = 1 ] || [ "$ss44_presence" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
 if [ "$write_save" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_SAVE_WRITE=ON; fi
 cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root/keycore" "$@"
 cmake --build "$build"

@@ -8,6 +8,8 @@ namespace {
 keycore::PhysicalPresence presence;
 keycore::PresenceBoard board;
 bool active=false;
+keycore::PresenceEvent notice=keycore::PresenceEvent::Idle;
+std::uint32_t noticeGeneration=0,noticeAt=0;
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 bool boardConfigured=false;
 #endif
@@ -33,9 +35,17 @@ bool presenceActive(){ return active; }
 PresenceEvent presenceStatus(){ return presence.event(); }
 bool presenceGestureArmed(){ return active && presence.gestureArmed(); }
 bool presenceGestureComplete(){ return active && presence.gestureComplete(); }
+PresenceEvent presenceNotice(std::uint32_t now){
+	if(!online() || !noticeGeneration || noticeGeneration!=keycore_usb_generation()){ return PresenceEvent::Idle; }
+	if(active){ return PresenceEvent::Waiting; }
+	if(now-noticeAt>=1500u){ return PresenceEvent::Idle; }
+	return notice;
+}
 }
 extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
-	if(active || !online()){ return false; }
+	if(active){ return false; }
+	notice=keycore::PresenceEvent::Idle; noticeGeneration=keycore_usb_generation(); noticeAt=now;
+	if(!online()){ return false; }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 	if(!boardConfigured){ return false; }
 #endif
@@ -59,4 +69,12 @@ extern "C" int keycore_presence_poll(bool bootsel,std::uint32_t now){
 	if(online() && presence.take(now,keycore_usb_generation(),sample.settingActive)){ return 1; }
 	return 2;
 }
-extern "C" void keycore_presence_end(void){ presence.cancel(); active=false; }
+extern "C" void keycore_presence_end(void){ presence.cancel(); active=false; notice=keycore::PresenceEvent::Idle; }
+extern "C" void keycore_presence_end_at(int result,std::uint32_t now){
+	using E=keycore::PresenceEvent;
+	auto event=E::Failed;
+	if(result==0 && active && presence.event()==E::Accepted){ event=E::Accepted; }
+	else if(result==1){ event=E::TimedOut; }
+	else if(result==2 && active && (presence.event()==E::Waiting || presence.event()==E::Cancelled)){ event=E::Cancelled; }
+	presence.cancel(); active=false; notice=event; noticeAt=now;
+}

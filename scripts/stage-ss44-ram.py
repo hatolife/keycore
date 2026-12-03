@@ -46,18 +46,33 @@ bool keycore_ss44_led_compatible(void) {
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 extern bool keycore_ss44_config_notice(uint32_t, uint8_t*, uint8_t*);
 #endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+extern bool keycore_ss44_presence_notice(uint32_t, uint8_t*, uint8_t*);
+#endif
 void led_blinking_task(void) {''', 1)
 	# 既存のLED処理でのみ表示する。明示的な点滅・FIDO・USB状態を優先する。
 	anchor = '    uint8_t state = led_state;'
 	if text.count(anchor) != 1:
 		raise ValueError('unexpected LED task anchor')
-	text = text.replace(anchor, '''#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	text = text.replace(anchor, '''#if defined(SS44_APPROVAL_SAVE_PREVIEW) || defined(SS44_FIDO_LOCAL_PRESENCE)
     static bool notice_active = false;
     static uint32_t notice_last_ms = 0;
     uint8_t notice_color = 0, notice_brightness = 0;
-    if (led_mode == MODE_MOUNTED && keycore_ss44_led_compatible() &&
-            keycore_ss44_config_notice(now, &notice_color, &notice_brightness)) {
-        const uint8_t colors[] = {LED_COLOR_OFF, LED_COLOR_CYAN, LED_COLOR_MAGENTA, LED_COLOR_RED, LED_COLOR_WHITE};
+    bool notice_requested = false;
+    if (keycore_ss44_led_compatible()) {
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+        if (led_mode == MODE_BUTTON || led_mode == MODE_MOUNTED) {
+            notice_requested = keycore_ss44_presence_notice(now, &notice_color, &notice_brightness);
+        }
+#endif
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+        if (!notice_requested && led_mode == MODE_MOUNTED) {
+            notice_requested = keycore_ss44_config_notice(now, &notice_color, &notice_brightness);
+        }
+#endif
+    }
+    if (notice_requested) {
+        const uint8_t colors[] = {LED_COLOR_OFF, LED_COLOR_CYAN, LED_COLOR_MAGENTA, LED_COLOR_RED, LED_COLOR_WHITE, LED_COLOR_YELLOW, LED_COLOR_GREEN, LED_COLOR_BLUE};
         if (!notice_active || now - notice_last_ms >= 20u) {
             led_driver->set_color(notice_color < sizeof(colors) ? colors[notice_color] : LED_COLOR_OFF,
                                   notice_brightness, 1.0f);

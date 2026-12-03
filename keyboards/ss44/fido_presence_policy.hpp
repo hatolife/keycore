@@ -6,6 +6,9 @@ namespace ss44 {
 constexpr keycore::PresencePolicy FidoPolicy{keycore::PresenceMode::Hold,1ull<<20,1000u};
 enum class FidoInputPolicy : std::uint8_t { Forward, Suppress, SuppressOnSuccess };
 constexpr FidoInputPolicy FidoInput=FidoInputPolicy::Suppress;
+enum class FidoNoticeStyle : std::uint8_t { None, Rgb, Mono };
+constexpr FidoNoticeStyle FidoNotice=FidoNoticeStyle::Rgb;
+static_assert(static_cast<unsigned>(FidoNotice)<=2,"invalid FIDO notice style");
 constexpr bool FidoSuppress=FidoInput==FidoInputPolicy::Suppress;
 constexpr bool FidoConditional=FidoInput==FidoInputPolicy::SuppressOnSuccess;
 static_assert(static_cast<unsigned>(FidoInput)<=2,"invalid FIDO input policy");

@@ -8,6 +8,8 @@ bool keycore_presence_begin(uint32_t now,uint32_t timeout);
 // 0は待機中、1は承認成立、2は拒否または失効。
 int keycore_presence_poll(bool bootsel,uint32_t now);
 void keycore_presence_end(void);
+// 上流の待機結果を通知用に記録する。承認証拠には使用しない。
+void keycore_presence_end_at(int result,uint32_t now);
 #ifdef __cplusplus
 }
 #include "physical_presence.hpp"
@@ -28,5 +30,6 @@ bool presenceActive();
 PresenceEvent presenceStatus();
 bool presenceGestureArmed();
 bool presenceGestureComplete();
+PresenceEvent presenceNotice(std::uint32_t now);
 }
 #endif
