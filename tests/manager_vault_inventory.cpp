@@ -204,4 +204,44 @@ void testKeyGuard(){
 	CHECK(owner.authenticated(1,t));
 	CHECK(!lifecycle.withManagerKeyGuarded(1,now,yes,[](const SecretBuffer<32>&,auto){ CHECK(false); return true; }));
 }
-int main(){ testInventory(); testService(); testRoute(); testKeyGuard(); std::cout<<"vault inventory PASS\n"; }
+// ペア保存のアダプターを介しても台帳サービスの権限・遷移・非公開フィールドを維持する。
+struct PairAnchor {
+	ManagerPairAnchor current{}; OwnerAnchorWrite result=OwnerAnchorWrite::Saved;
+	bool load(ManagerPairAnchor& out){ out=current; return true; }
+	template<class Guard> OwnerAnchorWrite replace(const ManagerPairAnchor& before,const ManagerPairAnchor& after,Guard guard){
+		if(!(before==current)){ return OwnerAnchorWrite::Conflict; }
+		if(!guard()){ return OwnerAnchorWrite::Denied; }
+		if(result==OwnerAnchorWrite::Saved){ current=after; } return result;
+	}
+};
+void testPairedService(){
+	using Pair=ManagerPairedLog<252,N+61,Page,Flash,Auth,Flash,Auth,PairAnchor>;
+	using PairedStore=VaultPairedSnapshotStore<N,2,Pair,Virgin>;
+	using PairedRecord=VaultPairedInventoryRecord<N,2,Capacity,1,Pair,Virgin>;
+	using Service=ManagerPairedVaultInventoryService<N,2,Capacity,1,Pair,Virgin>;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
+	const std::uint8_t unrelated[]={4,5,6,7}; const PairedStore::Records first{{{1,reinterpret_cast<const std::uint8_t*>(beforeDoc),sizeof(beforeDoc)-1},{4,unrelated,sizeof(unrelated)}}};
+	SecretBuffer<32> dek; std::memset(dek.data(),0x11,32); SecretBuffer<N> snapshot; VaultSnapshot<N,2> format(specs); VaultDataImage<N> image;
+	Aead aead; Rng rng; CHECK(format.encode(snapshot,first) && sealVaultData(image,VaultDataBinding{vault,20,1},dek,snapshot,aead,rng)); snapshot.clear();
+	Flash of,df; Auth oa,da; oa.key.fill(0x12); da.key.fill(0x34); PairAnchor anchor; Pair pair(of,oa,df,da,anchor);
+	// この試験では所有者画像の意味検証は行わない。実認証・資格情報保存との結合はmanager_paired_enrollment.cppで検証する。
+	Pair::Payload initial; initial.owner.fill(5); initial.data=image.bytes; auto yes=[](){ return true; }; CHECK(pair.append(nullptr,initial,yes)==W::Saved);
+	const auto ownerBefore=of.slots; const auto ownerAnchor=anchor.current.owner;
+	bool virgin=false; ManagerPairedDataView<Pair> view(pair); PairedStore store(view,{virgin},specs,vault,20); PairedRecord record(store);
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,record);
+	std::uint32_t t=0,generation=0; std::size_t size=0; SecretBuffer<Capacity> out; auto now=[&](){ return t; };
+	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
+	std::array<char,33> id{}; id.fill('1'); id[32]=0; const std::uint8_t note[]="note <tag>",label[]="work";
+	auto edit=[&](std::uint32_t expected){ return service.editMetadata(peer,expected,id,note,sizeof(note)-1,label,sizeof(label)-1,now,aead,rng); };
+	auto read=[&](){ return service.readInventory(peer,out,size,generation,now,aead); };
+	CHECK(!read() && edit(1)==W::Denied); const auto login=owner.beginLogin(1,ManagerTransport::VerifiedHttps,t); CHECK(login && owner.complete(1,login,true,t));
+	CHECK(!read() && edit(1)==W::Denied); CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; }));
+	CHECK(read() && generation==1); const std::string before(reinterpret_cast<const char*>(out.data()),size); CHECK(before.find("key_check")==std::string::npos && before.find("bindings")==std::string::npos);
+	df.budget=Bytes; CHECK(edit(1)==W::Saved && read() && generation==2 && edit(1)==W::Conflict);
+	const std::string after(reinterpret_cast<const char*>(out.data()),size); CHECK(after.find("note <tag>")!=std::string::npos && after.find("key_check")==std::string::npos && after.find("bindings")==std::string::npos);
+	CHECK(of.slots==ownerBefore && anchor.current.owner==ownerAnchor && anchor.current.data.revision==2);
+	PairedStore::Records views{}; CHECK(store.load(snapshot,generation,dek,aead,yes) && store.decode(views,snapshot) && views[1].size==sizeof(unrelated) && !std::memcmp(views[1].data,unrelated,sizeof(unrelated)));
+	df.budget=Bytes; anchor.result=OwnerAnchorWrite::Uncertain; CHECK(edit(2)==W::Uncertain && !read() && zero(out));
+	ManagerPairedOwnerView<Pair> ownerView(pair); decltype(initial.owner) ownerImage{}; CHECK(ownerView.load(ownerImage)==OwnerLogState::Fault && of.slots==ownerBefore);
+}
+int main(){ testInventory(); testService(); testRoute(); testKeyGuard(); testPairedService(); std::cout<<"vault inventory PASS\n"; }
