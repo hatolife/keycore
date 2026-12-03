@@ -336,7 +336,8 @@ ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
 	const auto generation=keycore_usb_generation();
 	const bool heldRequired=heldApproval() && !approvalFlow.waiting() && approvalFlow.noticeRemaining(now)!=0;
 	const bool eligible=session.matches(generation,available()) && authIdle() && managerAccess.mode()==ManagerMode::Basic && (!ConfigExternalApproval || approvalButton.fresh(now)) && (!heldRequired || buttonReady(now));
-	const bool reserved=approvalFlow.state()==SaveState::Pending;
+	const bool saveReserved=approvalFlow.state()==SaveState::Pending;
+	const bool reserved=saveReserved || approvalFlow.operationPending();
 	SaveReadiness ready=SaveReadiness::Waiting;
 	std::uint32_t raw=0;
 	const bool localKnown=master.localRawMask(now,raw);
@@ -344,7 +345,7 @@ ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
 	bool sourceKnown=localKnown;
 	if(ConfigExternalApproval){ sourceKnown=approvalButton.raw(now,raw); }
 	const bool restarted=releaseTracked && sourceKnown && (raw&~releaseMask);
-	if(!eligible || (reserved && (!saveFormatSupported() || (linkOk && splitBus().remoteRawActive(now)) || restarted || otherLocal))){ ready=SaveReadiness::Cancel; }
+	if(!eligible || (saveReserved && !saveFormatSupported()) || (reserved && ((linkOk && splitBus().remoteRawActive(now)) || restarted || otherLocal))){ ready=SaveReadiness::Cancel; }
 	else if(inputsIdle(now) && usbQuiet() && buttonReady(now)){ ready=SaveReadiness::Ready; }
 	return {{generation,managerAccess.generation(),eligible},now,ready,transactionActive()};
 }
@@ -360,12 +361,12 @@ void updateApproval(std::uint32_t now){
 	const auto e=approvalEvidence(now);
 	// 追加承認に使用した押下は解放方向だけを許し、解放後の再押下・別キーを取り消す。
 	std::uint32_t raw=0;
-	if(approvalFlow.readyToSave() && (ConfigExternalApproval?approvalButton.raw(now,raw):master.localRawMask(now,raw))){
+	if((approvalFlow.readyToSave() || approvalFlow.operationApproved()) && (ConfigExternalApproval?approvalButton.raw(now,raw):master.localRawMask(now,raw))){
 		if(!releaseTracked){ releaseMask=approvalSettings.policy().gesture.keys; releaseTracked=true; }
 		if(raw&~releaseMask){ approvalFlow.cancel(e); }
 		else{ releaseMask=raw; }
 	}
-	if(approvalFlow.state()!=SaveState::Pending){ releaseTracked=false; releaseMask=0; }
+	if(approvalFlow.state()!=SaveState::Pending && !approvalFlow.operationPending()){ releaseTracked=false; releaseMask=0; }
 	LocalPhysicalSample sample;
 	const bool fresh=master.takeEntryPhysical(now,sample);
 	if(managerAccess.mode()==ManagerMode::Basic){
@@ -509,7 +510,7 @@ extern "C" void keycore_keyboard_task(void){
 #endif
 	const bool allowed=samplePermission(current);
 	#ifdef SS44_APPROVAL_SAVE_PREVIEW
-	feature.tick(keycore_usb_generation(),current,allowed,authIdle() && inputsIdle(current) && buttonReady(current));
+	approvalHid.tick(approvalEvidence(current),allowed,authIdle() && inputsIdle(current) && buttonReady(current));
 #else
 	feature.tick(keycore_usb_generation(),current,allowed,authIdle() && inputsIdle(current));
 #endif
@@ -569,8 +570,8 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 	idle=idle && buttonReady(now);
 	const auto e=approvalEvidence(now);
 	const bool saveAllowed=saveFormatSupported() && managerAdmits(ManagerOperation::SaveKeymap,approvalFlow.sessionAllowed(e));
-	if(approvalFlow.state()!=SaveState::Pending){ releaseTracked=false; releaseMask=0; }
-	if(!approvalHid.set(data,size,e,allowed,idle,saveAllowed,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false))){ resetFeature(); return; }
+	if(approvalFlow.state()!=SaveState::Pending && !approvalFlow.operationPending()){ releaseTracked=false; releaseMask=0; }
+	if(!approvalHid.set(data,size,e,allowed,idle,saveAllowed,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false),e.context.eligible && managerAdmits(ManagerOperation::ApplyKeymap,true))){ resetFeature(); return; }
 	if(heldApproval() && approvalFlow.state()==SaveState::Pending){ heldSaveReserved=true; }
 	if(approvalHid.takeLock()){ entryGesture.reset(); releaseTracked=false; releaseMask=0; heldSaveReserved=false; if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); } }
 #else
