@@ -20,11 +20,11 @@ void testFence(){
 	CHECK(!f.beginWrite(t,true,gen,now)); ++t.target; CHECK(f.reserve(t,gen,now)); CHECK(!f.physical(5,gen,now)); CHECK(f.physical(6,gen,now));
 	now+=30000; CHECK(!f.beginWrite(t,true,gen,now));
 	++t.target; CHECK(f.reserve(t,gen,now)); CHECK(f.physical(7,gen,now)); --now; CHECK(!f.beginWrite(t,true,gen,now));
-	++t.target; id=f.beginWrite(t,false,gen,now); CHECK(id && f.canContinue(id,gen,now)); f.invalidate(); CHECK(!f.canContinue(id,gen,now) && !f.beginFido()); CHECK(f.finishWrite(id));
+	++t.target; CHECK(f.reserve(t,gen,now)); id=f.beginWrite(t,false,gen,now); CHECK(id && f.canContinue(id,gen,now)); f.invalidate(); CHECK(!f.canContinue(id,gen,now) && !f.beginFido()); CHECK(f.finishWrite(id));
 	CHECK(!f.beginWrite(t,false,gen,now)); ++t.target; t.kind=static_cast<ManagerWriteKind>(255); CHECK(!f.beginWrite(t,false,gen,now));
 }
 void testWrap(){
 	ManagerWriteFence f; ManagerWriteTarget t{1,1,1,ManagerWriteKind::Apply}; std::uint32_t now=0xfffffff0u;
-	CHECK(f.reserve(t,1,now)); now+=32; CHECK(f.physical(1,1,now)); auto id=f.beginWrite(t,true,1,now); CHECK(id && f.canContinue(id,1,now) && f.finishWrite(id));
+	CHECK(f.reserve(t,1,now)); now+=32; CHECK(f.physical(1,1,now)); auto id=f.beginWrite(t,true,1,now); CHECK(id && f.canContinue(id,1,now)); now+=29968; CHECK(!f.canContinue(id,1,now) && !f.beginFido()); CHECK(f.finishWrite(id));
 }
 int main(){ testFence(); testWrap(); std::cout<<"manager write fence tests PASS\n"; }
