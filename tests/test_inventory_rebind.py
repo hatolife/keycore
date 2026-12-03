@@ -1,4 +1,7 @@
 from pathlib import Path
+import os
+import shutil
+import tempfile
 import sys
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
@@ -99,6 +102,54 @@ class InventoryRebindTest(unittest.TestCase):
 		target = self.authorize(self.empty)
 		with self.assertRaises(ValueError):
 			self.manager.apply_import(target, self.empty, False)
+
+	def test_export_authorization(self):
+		target = self.manager.prepare_export(self.original)
+		with self.assertRaises(PermissionError):
+			self.manager.export_inventory(target, True)
+		self.access.reauthenticate(Action.EXPORT_BACKUP, target)
+		self.assertEqual(self.manager.export_inventory(target, True), self.original)
+		self.access.reauthenticate(Action.EXPORT_BACKUP, target)
+		with self.assertRaises(ValueError):
+			self.manager.export_inventory(target, True)
+		target = self.manager.prepare_export(self.original)
+		self.access.reauthenticate(Action.EXPORT_BACKUP, target)
+		self.manager.edit_metadata(decode(self.original)['items'][0], 'other', 'label')
+		with self.assertRaises(ValueError):
+			self.manager.export_inventory(target, True)
+
+	@unittest.skipUnless(os.name == 'posix' and shutil.which('gpg'), 'requires POSIX GnuPG')
+	def test_independent_recovery_from_encrypted_backup(self):
+		from backup_passphrase import PassphraseBackup
+		from selective_backup import export, decode as decode_backup
+		target = self.manager.prepare_export(self.original)
+		self.access.reauthenticate(Action.EXPORT_BACKUP, target)
+		payload = export(['inventory'], inventory=decode(self.manager.export_inventory(target, True)))
+		with tempfile.TemporaryDirectory() as home:
+			backup = PassphraseBackup(home)
+			cipher = backup.encrypt(payload, b'isolated-test-password')
+		self.access.connection_changed(False)
+		# 元のデバイスを失った状態で独立復号し、移行先では別の登録として扱う。
+		with tempfile.TemporaryDirectory() as home:
+			backup = PassphraseBackup(home)
+			recovered = encode(decode_backup(backup.decrypt(cipher, b'isolated-test-password'))['inventory'])
+		self.assertEqual(recovered, self.original)
+		self.manager = ManagerBoundInventory(self.access, pack(self.empty, {}), 4096)
+		self.access.connection_changed(True)
+		self.access.unlock()
+		self.restore(recovered)
+		self.identity, self.key = b'e'*32, b'z'*32
+		self.connection = object()
+		self.catalog = Catalog(1, 1, (Credential('example.invalid','Example','same','',b'user',b'new-credential'),))
+		args = self.selection()
+		args['device'] = 'replacement'
+		new_id = self.manager.capture(**args)
+		self.assertNotEqual(new_id, self.ident)
+		self.manager.edit_replacement(self.manager.snapshot(), self.ident, new_id)
+		doc = decode(self.manager.snapshot())
+		self.assertEqual(doc['replacements'], {self.ident:new_id})
+		self.assertEqual(doc['items'][0]['comment'], 'memo')
+		self.assertNotIn(b'new-credential', self.manager.snapshot())
 
 
 if __name__ == '__main__':
