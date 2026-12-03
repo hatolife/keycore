@@ -12,7 +12,7 @@ for compiler in gcc clang; do
 		"$compiler" -std=c11 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR/library" -c "$MBEDTLS_DIR/library/$source.c" -o "$work/$source.o"
 		set -- "$@" "$work/$source.o"
 	done
-	for test in ctr_drbg_backend raw_bit_health; do
+	for test in ctr_drbg_backend raw_bit_health experimental_binary_source; do
 		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -pthread -I"$root/keycore/auth/entropy" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$@" -o "$work/test"
 		"$work/test"
 	done
