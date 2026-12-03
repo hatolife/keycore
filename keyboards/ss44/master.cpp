@@ -12,6 +12,7 @@
 #error SS44 RAM configuration requires split v2 evidence
 #endif
 #include "config_gpio_pico.hpp"
+#include <transaction_feature.hpp>
 #include <usb_save_hooks.h>
 #include <hardware/sync.h>
 #include <hardware/structs/usb.h>
@@ -32,7 +33,12 @@ MatrixGpio gpio;
 PioHalfDuplex port(pio1,SplitPin,0,1);
 DynamicKeymap dynamic(map.data(),KeyCount,Layers);
 Configuration config(dynamic,BoardId);
+#ifdef SS44_RAM_CONFIG_PREVIEW
+KeymapTransaction<KeyCount*Layers> transaction(dynamic,BoardId,30000);
+TransactionFeature<KeyCount*Layers> feature(config,transaction);
+#else
 ConfigFeature feature(config);
+#endif
 ConfigSession session;
 bool initialized=false, linkOk=false;
 #ifdef SS44_RAM_CONFIG_PREVIEW
@@ -89,12 +95,14 @@ extern "C" void keycore_keyboard_task(void){
 	if(session.connect(available(),resetFeature)){ queue.resync(); }
 	if(!syncSession()){ return; }
 #ifdef SS44_RAM_CONFIG_PREVIEW
-	(void)samplePermission(to_ms_since_boot(get_absolute_time()));
+	const auto current=to_ms_since_boot(get_absolute_time());
+	const bool allowed=samplePermission(current);
+	feature.tick(keycore_usb_generation(),current,allowed,authIdle() && inputsIdle(current));
 #endif
 	const auto* r=queue.front();
 	if(r && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_keyboard_report(ITF_HID_KB,0,r->mods,r->keys.data())){ queue.pop(); }
 }
-// 明示実験版だけRAMの単一設定変更を許す。Flash保存と一括適用は未接続。
+// 明示実験版だけ単一設定変更と一括RAM適用を許す。Flash保存は未接続。
 extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 #ifdef SS44_RAM_CONFIG_PREVIEW
 	InterruptLock lock;
@@ -102,7 +110,7 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 	const auto now=to_ms_since_boot(get_absolute_time());
 	const bool allowed=samplePermission(now);
 	const bool idle=authIdle() && inputsIdle(now) && usbQuiet();
-	feature.set(data,size,allowed,idle);
+	feature.set(data,size,keycore_usb_generation(),now,allowed,idle);
 #else
 	if(!syncSession()){ return; }
 	feature.set(data,size,false,inputsIdle(to_ms_since_boot(get_absolute_time())));
