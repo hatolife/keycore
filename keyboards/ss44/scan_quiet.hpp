@@ -12,7 +12,7 @@ public:
 		if(!scanned_ || now-lastScan_>5u || !quiet_ || delay!=quietDelay_){ quietSince_=now; }
 		scanned_=true; lastScan_=now; quiet_=released; quietDelay_=delay;
 	}
-	bool pressed(std::uint32_t now) const{ return scanned_ && !quiet_ && now-lastScan_<=5u; }
+	bool fresh(std::uint32_t now) const{ return scanned_ && now-lastScan_<=5u; }
 	bool released(std::uint32_t now) const{ return scanned_ && quiet_ && now-lastScan_<=5u && now-quietSince_>=quietDelay_; }
 };
 }

@@ -97,7 +97,8 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 ManagerAccess managerAccess({true,false,false});
 ConfigGesture entryGesture({ConfigGestureKind::ChordHold,ConfigApprovalKeys,3000u,150u},ConfigAllowedKeys);
 std::uint32_t writeToken=0;
-bool saveReleased=false;
+bool releaseTracked=false;
+std::uint32_t releaseMask=0;
 bool writeCheck();
 StagedRp2040FlashPort approvalPort(writeCheck);
 ReservedKeymapStore<KeyCount*Layers,StagedRp2040FlashPort> approvalStore(approvalPort,BoardId);
@@ -154,7 +155,7 @@ void resetFeature(){
 #endif
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	approvalHid.reset();
-	entryGesture.reset(); saveReleased=false; writeToken=0;
+	entryGesture.reset(); releaseTracked=false; releaseMask=0; writeToken=0;
 	if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); }
 #else
 	feature.reset();
@@ -199,15 +200,23 @@ ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
 	const bool eligible=session.matches(generation,available()) && authIdle() && managerAccess.mode()==ManagerMode::Basic;
 	const bool reserved=approvalFlow.state()==SaveState::Pending;
 	SaveReadiness ready=SaveReadiness::Waiting;
-	if(!eligible || (reserved && (!saveFormatSupported() || (linkOk && splitBus().remoteRawActive(now)) || (saveReleased && master.localPressed(now))))){ ready=SaveReadiness::Cancel; }
+	std::uint32_t raw=0;
+	const bool restarted=releaseTracked && master.localRawMask(now,raw) && (raw&~releaseMask);
+	if(!eligible || (reserved && (!saveFormatSupported() || (linkOk && splitBus().remoteRawActive(now)) || restarted))){ ready=SaveReadiness::Cancel; }
 	else if(inputsIdle(now) && usbQuiet()){ ready=SaveReadiness::Ready; }
 	return {{generation,managerAccess.generation(),eligible},now,ready,transactionActive()};
 }
 bool samplePermission(std::uint32_t now){ return managerAdmits(ManagerOperation::ApplyKeymap,approvalFlow.mayEdit(approvalEvidence(now))); }
 void updateApproval(std::uint32_t now){
 	const auto e=approvalEvidence(now);
-	if(approvalFlow.readyToSave() && e.readiness==SaveReadiness::Ready){ saveReleased=true; }
-	if(approvalFlow.state()!=SaveState::Pending){ saveReleased=false; }
+	// 追加承認に使用した押下は解放方向だけを許し、解放後の再押下・別キーを取り消す。
+	std::uint32_t raw=0;
+	if(approvalFlow.readyToSave() && master.localRawMask(now,raw)){
+		if(!releaseTracked){ releaseMask=ConfigApprovalKeys; releaseTracked=true; }
+		if(raw&~releaseMask){ approvalFlow.cancel(e); }
+		else{ releaseMask=raw; }
+	}
+	if(approvalFlow.state()!=SaveState::Pending){ releaseTracked=false; releaseMask=0; }
 	LocalPhysicalSample sample;
 	const bool fresh=master.takeEntryPhysical(now,sample);
 	if(managerAccess.mode()==ManagerMode::Basic){
@@ -346,8 +355,9 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	const auto e=approvalEvidence(now);
 	const bool saveAllowed=saveFormatSupported() && managerAdmits(ManagerOperation::SaveKeymap,approvalFlow.sessionAllowed(e));
-	if(approvalFlow.state()!=SaveState::Pending){ saveReleased=false; }
+	if(approvalFlow.state()!=SaveState::Pending){ releaseTracked=false; releaseMask=0; }
 	approvalHid.set(data,size,e,allowed,idle,saveAllowed,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false));
+	if(approvalHid.takeLock()){ entryGesture.reset(); releaseTracked=false; releaseMask=0; if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); } }
 #else
 	feature.set(data,size,keycore_usb_generation(),now,allowed,idle);
 #endif

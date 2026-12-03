@@ -12,7 +12,9 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	const std::uint32_t board_;
 	keycore::ConfigPacket response_{};
 	std::uint32_t receipt_=0,session_=0;
-	bool pending_=false;
+	bool pending_=false,tracked_=false,locked_=false;
+	State receiptState_=State::Idle;
+	State result() const{ if(tracked_ || flow_.state()==State::CommitUncertain){ return flow_.state(); } return receiptState_; }
 	static std::uint8_t wire(State state){
 		switch(state){
 		case State::Idle: return 0;
@@ -31,19 +33,25 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	}
 public:
 	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board):normal_(normal),flow_(flow),gate_(completion,board),board_(board){}
-	void reset(){ normal_.reset(); flow_.reset(); gate_.reset(); receipt_=session_=0; pending_=false; response_={}; }
-	std::uint32_t pendingReceipt(std::uint32_t session) const{ if(!pending_ && session && session==session_ && flow_.state()==State::Pending){ return receipt_; } return 0; }
+	void reset(){ normal_.reset(); flow_.reset(); gate_.reset(); if(tracked_){ receiptState_=flow_.state(); tracked_=false; } pending_=locked_=false; response_={}; }
+	bool takeLock(){ const bool value=locked_; locked_=false; return value; }
+	std::uint32_t pendingReceipt(std::uint32_t session) const{ if(!pending_ && session && session==session_ && tracked_ && flow_.state()==State::Pending){ return receipt_; } return 0; }
 	bool set(const std::uint8_t* data,std::size_t size,const Evidence& e,bool allowed,bool idle,bool saveAllowed,bool readAllowed){
 		gate_.reset();
 		if(!data || size!=response_.size() || pending_){ reset(); return false; }
-		if(session_!=e.context.usb){ receipt_=0; session_=e.context.usb; }
+		if(session_!=e.context.usb){ reset(); receipt_=0; receiptState_=State::Idle; session_=e.context.usb; }
 		keycore::ConfigPacket p{}; std::copy_n(data,size,p.begin());
 		response_={}; pending_=true; response_[0]=1; response_[1]=p[1]; response_[2]=p[2];
 		if(p[0]!=1){ response_[3]=1; return true; }
 		if(p[3]){ response_[3]=2; return true; }
+		if(p[1]==18){
+			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
+			// ホストから許可は発行できない。明示ロックは既存権限の縮小だけを行う。
+			normal_.reset(); flow_.cancel(e); locked_=true; return true;
+		}
 		if(p[1]==17){
 			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
-			response_[4]=e.context.eligible; response_[5]=flow_.waiting(); response_[6]=flow_.sessionAllowed(e); response_[7]=wire(flow_.state());
+			response_[4]=e.context.eligible; response_[5]=flow_.waiting(); response_[6]=flow_.sessionAllowed(e); response_[7]=wire(result());
 			keycore::imageWrite32(response_.data()+8,flow_.remaining(e)); return true;
 		}
 		if(p[1]!=9 && p[1]!=10){
@@ -58,20 +66,20 @@ public:
 		if(p[1]==9 && token!=receipt_){
 			if(token<receipt_){ response_[3]=2; return true; }
 			if(flow_.state()==State::Pending || e.transactionActive){ response_[3]=5; return true; }
-			if(!saveAllowed || !idle){ response_[3]=saveAllowed?5:4; return true; }
-			const auto result=flow_.requestSave(e);
-			if(result==State::Denied){ response_[3]=4; return true; }
-			receipt_=token; response_[12]=wire(result);
+			auto value=State::Denied;
+			if(flow_.state()==State::CommitUncertain){ value=State::CommitUncertain; }
+			else if(saveAllowed){ if(idle){ value=flow_.requestSave(e); }else{ value=State::Busy; } }
+			receipt_=token; receiptState_=value; tracked_=value==State::Pending; response_[12]=wire(value);
 		}else{
 			if(token!=receipt_){ response_[3]=8; return true; }
-			response_[12]=wire(flow_.state());
+			response_[12]=wire(result());
 		}
 		keycore::imageWrite32(response_.data()+4,board_); keycore::imageWrite32(response_.data()+8,token); return true;
 	}
 	std::size_t get(std::uint8_t interfaceNumber,std::uint8_t* data,std::size_t size,std::uint32_t session,bool readAllowed){
 		if(!pending_ || session!=session_ || !data || size<response_.size()){ return 0; }
 		if((response_[1]==2 || response_[1]==11 || response_[1]==12) && !readAllowed){ std::fill(response_.begin()+4,response_.end(),0); response_[3]=4; }
-		if(!response_[3] && response_[12]==1 && (response_[1]==9 || response_[1]==10) && receipt_ && keycore::imageRead32(response_.data()+8)==receipt_){ response_[12]=wire(flow_.state()); }
+		if(!response_[3] && response_[12]==1 && (response_[1]==9 || response_[1]==10) && receipt_ && keycore::imageRead32(response_.data()+8)==receipt_){ response_[12]=wire(result()); }
 		std::copy(response_.begin(),response_.end(),data); pending_=false;
 		gate_.response(interfaceNumber,data,response_.size(),session,pendingReceipt(session)); return response_.size();
 	}
