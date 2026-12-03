@@ -1,4 +1,4 @@
-#include <manager_vault_inventory.hpp>
+#include <manager_vault_inventory_service.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/md.h>
@@ -39,22 +39,22 @@ struct Rng { unsigned next=1; bool operator()(std::uint8_t* p,std::size_t n){ fo
 constexpr std::size_t N=1024, Capacity=960, Page=256, Bytes=1280;
 struct Flash {
 	std::array<std::array<std::uint8_t,Bytes>,2> slots;
-	std::size_t budget=Bytes;
+	std::size_t budget=Bytes; std::uint32_t* clock=nullptr; std::uint32_t advance=0;
 	Flash(){ for(auto& s:slots){ s.fill(0xff); } }
 	bool read(unsigned slot,std::size_t off,std::uint8_t* out,std::size_t n){ if(slot>=2 || off>Bytes || n>Bytes-off || n!=Page || off%Page){ return false; } std::copy_n(slots[slot].data()+off,n,out); return true; }
 	bool erase(unsigned slot){ if(slot>=2){ return false; } slots[slot].fill(0xff); return true; }
 	bool program(unsigned slot,std::size_t off,const std::uint8_t* p,std::size_t n){
 		if(slot>=2 || off>Bytes || n>Bytes-off || n!=Page || off%Page){ return false; }
-		for(std::size_t i=0;i<n;++i){ if(!budget || (slots[slot][off+i]&p[i])!=p[i]){ return false; } --budget; slots[slot][off+i]&=p[i]; } return true;
+		for(std::size_t i=0;i<n;++i){ if(!budget || (slots[slot][off+i]&p[i])!=p[i]){ return false; } --budget; slots[slot][off+i]&=p[i]; } if(clock){ *clock+=advance; } return true;
 	}
 };
 struct Anchor {
-	OwnerAnchor current{}; OwnerAnchorWrite result=OwnerAnchorWrite::Saved; bool uncertainSaved=false;
+	OwnerAnchor current{}; OwnerAnchorWrite result=OwnerAnchorWrite::Saved; bool uncertainSaved=false; std::uint32_t* clock=nullptr; std::uint32_t advance=0;
 	bool load(OwnerAnchor& out){ out=current; return true; }
 	template<class Guard> OwnerAnchorWrite replace(const OwnerAnchor& before,const OwnerAnchor& after,Guard guard){
 		if(!(before==current)){ return OwnerAnchorWrite::Conflict; }
 		if(!guard()){ return OwnerAnchorWrite::Denied; }
-		if(result==OwnerAnchorWrite::Saved || (result==OwnerAnchorWrite::Uncertain && uncertainSaved)){ current=after; }
+		if(result==OwnerAnchorWrite::Saved || (result==OwnerAnchorWrite::Uncertain && uncertainSaved)){ current=after; if(clock){ *clock+=advance; } }
 		return result;
 	}
 };
@@ -120,4 +120,50 @@ void testInventory(){
 	for(const auto& slot:flash.slots){ const char needle[]="note <tag>"; CHECK(std::search(slot.begin(),slot.end(),needle,needle+sizeof(needle)-1)==slot.end()); }
 	flash.slots[1][50]^=1; CHECK(!inventory.load(out,size,generation,dek,aead,validator,yes) && !size && !generation && zero(out));
 }
-int main(){ testInventory(); std::cout<<"vault inventory PASS\n"; }
+void testService(){
+	using Service=ManagerVaultInventoryService<N,2,Capacity,1,Page,Flash,Auth,Anchor,Virgin>;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
+	const std::uint8_t unrelated[]={4,5,6,7}; const Store::Records first{{{1,reinterpret_cast<const std::uint8_t*>(beforeDoc),sizeof(beforeDoc)-1},{4,unrelated,sizeof(unrelated)}}};
+	SecretBuffer<32> dek; std::memset(dek.data(),0x11,32);
+	SecretBuffer<Capacity> out,candidate; std::memcpy(candidate.data(),afterDoc,sizeof(afterDoc)-1);
+	std::uint32_t generation=99,t=0; std::size_t size=99;
+	Aead aead; Auth auth; auth.key.fill(0x42); Rng rng; Validator validator; Flash flash; Anchor anchor; bool virgin=true;
+	Log log(flash,auth,anchor); Store store(log,{virgin},specs,vault,20); Inventory inventory(store);
+	auto yes=[](){ return true; }; auto now=[&](){ return t; };
+	CHECK(store.provision(dek,first,aead,rng,yes)==W::Saved); virgin=false; flash.budget=Bytes;
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,inventory);
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
+	auto load=[&](){ return service.load(peer,out,size,generation,now,aead,validator); };
+	auto edit=[&](){ return service.replace(peer,1,candidate,sizeof(afterDoc)-1,now,aead,rng,validator); };
+	auto login=[&](){ const auto id=owner.beginLogin(1,ManagerTransport::VerifiedHttps,t); CHECK(id && owner.complete(1,id,true,t)); };
+	auto unlock=[&](){ CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; })); };
+	CHECK(!load() && zero(out) && edit()==W::Denied);
+	CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation(); CHECK(!load() && edit()==W::Denied);
+	CHECK(access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); CHECK(!load() && edit()==W::Denied);
+	login(); CHECK(!load() && edit()==W::Denied); unlock();
+	peer.transport=ManagerTransport::Http; CHECK(!load() && edit()==W::Denied); peer.transport=ManagerTransport::VerifiedHttps;
+	peer.usbManagement=false; CHECK(!load() && edit()==W::Denied); peer.usbManagement=true;
+	peer.channel=2; CHECK(!load() && edit()==W::Denied); peer.channel=1;
+	--peer.generation; CHECK(!load() && edit()==W::Denied); ++peer.generation;
+	const auto fido=coordinator.beginFido(); CHECK(fido && !load() && edit()==W::Denied); CHECK(coordinator.finishFido(fido));
+	CHECK(load() && generation==1 && Validator::equal(out.data(),size,beforeDoc));
+	// 次ページ前の期限切れでは旧世代を保持し、鍵解除をやり直す。
+	flash.clock=&t; flash.advance=30000; CHECK(edit()==W::Denied); flash.clock=nullptr;
+	CHECK(anchor.current.revision==1 && !load() && zero(out)); unlock(); CHECK(load() && generation==1);
+	// コミット直後の失効では成功を公開しない。再認証・再読込みで新世代を確認する。
+	flash.budget=Bytes; anchor.clock=&t; anchor.advance=30000; CHECK(edit()==W::Uncertain); anchor.clock=nullptr;
+	CHECK(anchor.current.revision==2 && !load() && zero(out)); lifecycle.logout(); login(); unlock();
+	CHECK(load() && generation==2 && Validator::equal(out.data(),size,afterDoc));
+	CHECK(edit()==W::Conflict); lifecycle.logout(); CHECK(!load() && zero(out));
+}
+void testKeyGuard(){
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerSecretLifecycle lifecycle(access,owner);
+	std::uint32_t t=0; auto now=[&](){ return t; }; auto yes=[](){ return true; };
+	CHECK(access.select(ManagerMode::Secure,true)); const auto login=owner.beginLogin(1,ManagerTransport::VerifiedHttps,t); CHECK(login && owner.complete(1,login,true,t));
+	CHECK(lifecycle.unlockManager(1,now,yes,[](SecretBuffer<32>& key){ std::memset(key.data(),0x11,32); return true; }));
+	t=299999; CHECK(owner.admit(1,ManagerOperation::ReadPasskeys,0,false,t));
+	CHECK(!lifecycle.withManagerKeyGuarded(1,now,yes,[&](const SecretBuffer<32>& key,auto guard){ CHECK(guard() && key.data()[0]==0x11); ++t; CHECK(!guard() && zero(key)); return false; }));
+	CHECK(owner.authenticated(1,t));
+	CHECK(!lifecycle.withManagerKeyGuarded(1,now,yes,[](const SecretBuffer<32>&,auto){ CHECK(false); return true; }));
+}
+int main(){ testInventory(); testService(); testKeyGuard(); std::cout<<"vault inventory PASS\n"; }
