@@ -69,6 +69,7 @@ python3 tests/test_inventory_times.py
 python3 tests/test_inventory_capture.py
 python3 tests/test_inventory_bindings.py
 python3 tests/test_bound_metadata.py
+python3 tests/test_inventory_native_vectors.py
 python3 tests/test_manager_bound_inventory.py
 python3 tests/test_inventory_vault_roundtrip.py
 python3 tests/test_capture_metadata.py
