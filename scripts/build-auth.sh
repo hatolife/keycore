@@ -20,12 +20,17 @@ if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
 	set -- "$@" "-DKEYCORE_BOARD_DIR=$KEYCORE_BOARD_DIR"
 	name="external-$board-$mode"
 fi
-# 未評価のROSCはPico 1の明示評価版だけに接続する。
+# 未評価のROSCはPico 1とSS44の明示評価版だけに接続する。
 entropy_eval=${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}
 case "$entropy_eval" in
 	0) ;;
 	1) [ "$mode" = minimal ] || [ "$mode" = integrated ] || { printf 'Entropy evaluation requires minimal or integrated mode\n' >&2; exit 2; }
-		[ "$board" = pico ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] || { printf 'Entropy evaluation requires isolated Pico 1 without reserved Flash\n' >&2; exit 2; }
+		[ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] || { printf 'Entropy evaluation requires no reserved Flash\n' >&2; exit 2; }
+		if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
+			[ "$board" = waveshare_rp2040_zero ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] && [ "${KEYCORE_SPLIT_RAW_EVIDENCE:-0}" = 1 ] || { printf 'Entropy evaluation requires the SS44 split v2 board\n' >&2; exit 2; }
+		else
+			[ "$board" = pico ] || { printf 'Entropy evaluation requires Pico 1\n' >&2; exit 2; }
+		fi
 		set -- "$@" -DKEYCORE_ENTROPY_EXPERIMENTAL_ROSC=ON
 		name="$name-entropy-evaluation"
 		;;
