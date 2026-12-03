@@ -49,6 +49,16 @@ public:
 	void cancel(){ manager_.cancel(); if(pending()){ store_.abort(); finish(R::Aborted); } }
 	// 起動時の読取り専用区間はボードのboot_restoreコールバックでのみ使用する。
 	template<class Validator> bool bootLoad(Snapshot& out,std::uint32_t board,Validator validator){ return !active_ && !faulted_ && !pending() && store_.load(out,board,geometry_,validator); }
+	// 起動時は読み取りだけ。旧画像の変換はRAM内で完結する。
+	template<class Validator,class Converter> HistoryBootSource bootProbe(Snapshot& scratch,LegacyImage& image,std::uint32_t board,HistoryLimits limits,Validator validator,Converter convert){
+		if(active_ || faulted_ || pending()){ return HistoryBootSource::Invalid; }
+		auto old=flash_.legacy(); return store_.probe(legacyJournal_,old,scratch,image,board,limits,geometry_,validator,convert);
+	}
+	template<class Validator,class Converter,class Guard> R beginActiveSave(Snapshot& scratch,LegacyImage& oldImage,const typename Snapshot::Image& image,std::uint32_t board,HistoryLimits limits,HistoryBootSource expected,std::uint32_t revision,Validator validator,Converter convert,Guard guard){
+		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
+		manager_.cancel(); auto old=flash_.legacy();
+		return write([&](){ return store_.beginActiveSave(legacyJournal_,old,scratch,oldImage,image,board,limits,expected,revision,geometry_,validator,convert,guard); });
+	}
 	template<class Validator,class ReadGuard> bool prepare(Snapshot& scratch,Payload& image,std::uint32_t board,HistoryResizeContext context,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,View& view,Validator validator,ReadGuard readGuard){
 		view={}; manager_.cancel();
 		if(pending() || !enter()){ return false; }

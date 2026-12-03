@@ -3,6 +3,7 @@
 #include <storage_journal.hpp>
 namespace keycore {
 enum class HistoryStoreResult { Idle, Pending, Saved, Unchanged, Denied, Conflict, Invalid, StorageError, Aborted, CommitUncertain };
+enum class HistoryBootSource { Invalid, Empty, Legacy, Current };
 // 新旧領域の非重複、単独所有、共有Flash排他、物理許可は呼出し側が毎回保証する。
 template<class Snapshot,std::size_t Page,std::size_t Sector,class Backend,std::size_t LegacyImageBytes=std::tuple_size<typename Snapshot::Image>::value> class HistoryStore {
 public:
@@ -17,11 +18,12 @@ private:
 	Payload current_{};
 	R state_=R::Idle;
 	R finish(R state){ state_=state; return state; }
-	bool noCommit(){
+	template<class B> static bool noMarker(B& b,std::size_t slotBytes){
 		std::array<std::uint8_t,Page> marker{};
-		for(unsigned s=0;s<2;++s){ if(!backend_.read(s,Journal::slotBytes()-Page,marker.data(),Page) || !std::all_of(marker.begin(),marker.end(),[](std::uint8_t b){ return b==0xff; })){ return false; } }
+		for(unsigned s=0;s<2;++s){ if(!b.read(s,slotBytes-Page,marker.data(),Page) || !std::all_of(marker.begin(),marker.end(),[](std::uint8_t v){ return v==0xff; })){ return false; } }
 		return true;
 	}
+	bool noCommit(){ return noMarker(backend_,Journal::slotBytes()); }
 	static bool geometryMatches(const HistoryCapacityGeometry& g){ return g.pageBytes==Page && g.sectorBytes==Sector && g.reservedBytes==2*bankBytes(); }
 public:
 	explicit HistoryStore(Backend& backend):backend_(backend){}
@@ -33,6 +35,60 @@ public:
 	// コミット済み新形式を読み取る。破損した新形式から旧形式へ自動で戻さない。
 	template<class Validator> bool load(Snapshot& out,std::uint32_t board,const HistoryCapacityGeometry& g,Validator validator){
 		return geometryMatches(g) && !pending() && journal_.load(backend_,current_) && out.decode(current_,board,g,validator);
+	}
+	// 新形式が優先。コミット痕跡のある破損・I/O異常では旧形式へ戻さない。
+	template<class LegacyBackend,class Validator,class Converter> HistoryBootSource probe(LegacyJournal& legacyJournal,LegacyBackend& legacy,Snapshot& scratch,LegacyImage& image,std::uint32_t board,HistoryLimits limits,const HistoryCapacityGeometry& g,Validator validator,Converter convert){
+		using S=HistoryBootSource;
+		if(pending() || !geometryMatches(g)){ return S::Invalid; }
+		if(load(scratch,board,g,validator)){ return S::Current; }
+		if(!noCommit()){ return S::Invalid; }
+		if(legacyJournal.load(legacy,image)){
+			if(scratch.importConvertedLegacy(image,board,limits,g,convert,validator)){ return S::Legacy; }
+			return S::Invalid;
+		}
+		if(!noMarker(legacy,LegacyJournal::slotBytes())){ return S::Invalid; }
+		scratch.board=0; scratch.revision=0; scratch.count=0; scratch.limits=limits;
+		return S::Empty;
+	}
+	// 明示保存の候補を現用プロファイルに適用し、前の確定画像を履歴へ追加する。
+	// 履歴枠不足では削除せずConflictを返す。初回保存も旧領域には書き込まない。
+	template<class LegacyBackend,class Validator,class Converter,class Guard> R beginActiveSave(LegacyJournal& legacyJournal,LegacyBackend& legacy,Snapshot& scratch,LegacyImage& old,const typename Snapshot::Image& image,std::uint32_t board,HistoryLimits limits,HistoryBootSource expected,std::uint32_t revision,const HistoryCapacityGeometry& g,Validator validator,Converter convert,Guard guard){
+		using S=HistoryBootSource;
+		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
+		if(!guard()){ return finish(R::Denied); }
+		if(!validator(board,image.data(),image.size())){ return finish(R::Invalid); }
+		const auto source=probe(legacyJournal,legacy,scratch,old,board,limits,g,validator,convert);
+		if(source==S::Invalid){ return finish(R::StorageError); }
+		if(source!=expected || scratch.revision!=revision){ return finish(R::Conflict); }
+		if(source==S::Empty){
+			if(!scratch.importConvertedLegacy(image,board,limits,g,[](std::uint32_t,const typename Snapshot::Image& in,typename Snapshot::Image& out){ out=in; return true; },validator)){ return finish(R::Invalid); }
+		}else{
+			std::size_t active=scratch.count,history=0;
+			std::uint32_t lastId=scratch.revision;
+			for(std::size_t i=0;i<scratch.count;++i){
+				const auto& e=scratch.entries[i];
+				if(e.info.active){ active=i; }
+				if(e.info.kind==HistoryEntryKind::History){ ++history; }
+				if(e.info.id>lastId){ lastId=e.info.id; }
+			}
+			if(active==scratch.count){ return finish(R::Invalid); }
+			auto& e=scratch.entries[active];
+			if(e.image==image){ if(source==S::Current){ return finish(R::Unchanged); } }
+			else{
+				if(e.info.protectedEntry || e.info.recoveryRequired || scratch.revision==UINT32_MAX){ return finish(R::Conflict); }
+				if(scratch.limits.history){
+					if(history>=scratch.limits.history || scratch.count>=scratch.entries.size() || lastId==UINT32_MAX){ return finish(R::Conflict); }
+					auto& prior=scratch.entries[scratch.count++];
+					prior.info={lastId+1,HistoryEntryKind::History,false,false,false}; prior.nameLength=e.nameLength; prior.name=e.name; prior.image=e.image;
+				}
+				e.image=image; ++scratch.revision;
+			}
+		}
+		if(!scratch.encode(current_,board,g,validator)){ return finish(R::Invalid); }
+		if(!guard()){ return finish(R::Denied); }
+		if(!journal_.beginSave(backend_,current_)){ return finish(R::StorageError); }
+		if(!guard()){ journal_.abortSave(); return finish(R::Denied); }
+		return finish(R::Pending);
 	}
 	// 旧領域は読み取り専用。新領域にコミット痕跡がない場合のみ、明示移行を予約する。
 	template<class LegacyBackend,class Validator,class Converter,class Guard> R beginMigrationConverted(LegacyJournal& legacyJournal,LegacyBackend& legacy,Snapshot& scratch,LegacyImage& image,std::uint32_t board,HistoryLimits limits,const HistoryCapacityGeometry& g,Validator validator,Converter convert,Guard guard){
