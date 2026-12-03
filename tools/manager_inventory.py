@@ -1,6 +1,8 @@
 """認証済みManager向けのRAM内台帳API。永続化と認証器操作は行わない。"""
 from uuid import uuid4
 from credential_inventory import TIMES, decode, encode, plan_recovery, plan_replacement, recovery_records
+from credential_selection import CredentialSelection
+from inventory_capture import plan_capture
 from inventory_times import plan_reported_time
 from manager_access import Action
 from passkey_metadata import plan_comment, plan_label, records
@@ -10,6 +12,8 @@ class ManagerInventory:
 	def __init__(self, access, inventory):
 		self._access = access
 		self._inventory = encode(decode(inventory))
+		self._capture = CredentialSelection()
+		self._capture_epoch = None
 
 	def snapshot(self):
 		return self._access.run_local(Action.READ_LOCAL, lambda: self._inventory)
@@ -76,3 +80,24 @@ class ManagerInventory:
 		def edit():
 			self._inventory = plan_reported_time(self._inventory, expected, field, value, precision, estimated)
 		self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def begin_passkey_capture(self, connection, catalog):
+		def begin():
+			self._capture_epoch = None
+			epoch = self._access.device_epoch()
+			rows = self._capture.refresh(connection, catalog)
+			self._capture_epoch = epoch
+			return rows
+		return self._access.run_local(Action.READ_LOCAL, begin)
+
+	def capture_passkey(self, expected, connection, handle, fresh_catalog, device, observed_at, confirmed):
+		def edit():
+			# 接続オブジェクトとカタログは信頼済み上位層が取得する。
+			epoch, self._capture_epoch = self._capture_epoch, None
+			if epoch is None or epoch != self._access.device_epoch():
+				self._capture.invalidate()
+				raise ValueError('stale capture authorization')
+			selected = self._capture.consume_inventory(connection, handle, fresh_catalog, confirmed)
+			self._inventory, ident = plan_capture(self._inventory, expected, selected, fresh_catalog, device, observed_at, confirmed)
+			return ident
+		return self._access.run_local(Action.EDIT_METADATA, edit)
