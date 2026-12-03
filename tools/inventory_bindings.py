@@ -122,3 +122,27 @@ def plan_local_import(local, expected, inventory, confirmed):
 		raise ValueError('stale or unconfirmed import')
 	unpack(local)
 	return pack(inventory, {})
+
+
+def plan_rebind(local, expected, record, key, device_identity, selected, fresh_catalog, device, observed_at, confirmed):
+	# 復元・旧形式からの移行では、利用者が両方の記録を明示選択した場合だけ照合表を追加する。
+	if confirmed is not True or not isinstance(expected, bytes) or local != expected or not isinstance(record, dict) or not isinstance(fresh_catalog, Catalog):
+		raise ValueError('invalid or stale rebind selection')
+	tag = binding_tag(key, device_identity, selected)
+	inventory, bindings, key_check = unpack(local)
+	check = hmac_new(key, b'KeyCore/Inventory/v1/key-check', sha256).hexdigest()
+	if key_check is not None and not compare_digest(key_check, check):
+		raise ValueError('binding key changed')
+	doc = decode(inventory)
+	item = next((i for i in doc['items'] if i['id'] == record.get('id')), None)
+	if item is None or item != record or item['kind'] != 'fido2-discoverable' or item['source'] != 'device' or item['presence'] == 'removed':
+		raise ValueError('selected record cannot be rebound')
+	if tag in bindings or item['id'] in bindings.values():
+		raise ValueError('already bound; explicit review required')
+	if (item['device'], item['rp_id'], item['service'], item['account']) != (device, selected.rp_id, selected.service, selected.account):
+		raise ValueError('selected record identity mismatch')
+	# 明示再照合でも削除済み記録や初回確認・作成日時は変更しない。
+	item['presence'] = 'present'
+	bindings[tag] = item['id']
+	candidate = pack(encode(doc), bindings, check)
+	return plan_bound_capture(candidate, candidate, key, device_identity, selected, fresh_catalog, device, observed_at, confirmed)
