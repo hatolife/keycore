@@ -108,6 +108,82 @@ class WorkflowTest(unittest.TestCase):
 			with self.subTest(timeout=timeout, interval=interval):
 				with self.assertRaises(ValueError): SaveWorkflow(self.c,timeout=timeout,interval=interval)
 
+	def test_invalid_clock_before_request(self):
+		for value in (float('nan'), float('inf'), 'bad', True, 1e100):
+			with self.subTest(value=value):
+				self.setUp()
+				self.now = value
+				self.assertEqual(self.start(), 'uncertain')
+				self.assertEqual(self.c.calls, [])
+				with self.assertRaises(RuntimeError): self.start()
+
+	def test_clock_rollback_before_poll(self):
+		self.now = 1
+		self.start()
+		self.now = 0
+		self.assertEqual(self.w.poll(), 'uncertain')
+		self.assertEqual(len(self.c.calls), 1)
+
+	def test_request_crosses_deadline(self):
+		request = self.c.request
+		def slow(*args):
+			result = request(*args)
+			self.now = 2
+			return result
+		self.c.request = slow
+		self.assertEqual(self.start(), 'uncertain')
+		self.assertEqual(self.w.poll(), 'uncertain')
+		self.assertEqual(len(self.c.calls), 1)
+
+	def test_status_crosses_deadline(self):
+		self.start()
+		status = self.c.status
+		def slow():
+			result = status()
+			self.now = 2
+			return result
+		self.c.status = slow
+		self.now = 0.25
+		self.assertEqual(self.w.poll(), 'uncertain')
+		self.assertEqual(self.w.poll(), 'uncertain')
+		self.assertEqual(len(self.c.calls), 2)
+
+	def test_clock_invalid_after_status(self):
+		self.start()
+		status = self.c.status
+		def fail():
+			result = status()
+			self.now = float('nan')
+			return result
+		self.c.status = fail
+		self.now = 0.25
+		self.assertEqual(self.w.poll(), 'uncertain')
+		self.assertEqual(len(self.c.calls), 2)
+
+	def test_stop_during_request(self):
+		request = self.c.request
+		def stop(*args):
+			result = request(*args)
+			self.assertEqual(self.w.stop(), 'uncertain')
+			return result
+		self.c.request = stop
+		self.assertEqual(self.start(), 'uncertain')
+		self.assertEqual(self.w.poll(), 'uncertain')
+		self.assertEqual(len(self.c.calls), 1)
+
+	def test_stop_during_status(self):
+		self.start()
+		status = self.c.status
+		def stop():
+			result = status()
+			self.assertEqual(self.w.stop(), 'uncertain')
+			return result
+		self.c.status = stop
+		self.now = 0.25
+		self.assertEqual(self.w.poll(), 'uncertain')
+		self.assertEqual(self.w.poll(), 'uncertain')
+		self.assertEqual(len(self.c.calls), 2)
+
 
 if __name__ == '__main__':
 	unittest.main()
