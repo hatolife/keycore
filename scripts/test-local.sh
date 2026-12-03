@@ -53,16 +53,25 @@ python3 tests/test_save_workflow.py
 python3 tests/test_save_workflow_integration.py
 python3 tests/test_keymap_history.py
 python3 tests/test_keymap_trial.py
+python3 tests/test_manager_keymap_trial.py
 python3 tests/test_credential_inventory.py
 python3 tests/test_passkey_metadata.py
 python3 tests/test_manager_access.py
 python3 tests/test_manager_inventory.py
+python3 tests/test_metadata_atomic.py
 python3 tests/test_inventory_recovery.py
 python3 tests/test_manual_inventory.py
 python3 tests/test_inventory_replacement.py
 python3 tests/test_inventory_times.py
+python3 tests/test_inventory_capture.py
+python3 tests/test_inventory_bindings.py
+python3 tests/test_bound_metadata.py
+python3 tests/test_manager_bound_inventory.py
+python3 tests/test_inventory_vault_roundtrip.py
+python3 tests/test_capture_metadata.py
 python3 tests/test_credential_catalog.py
 python3 tests/test_credential_selection.py
+python3 tests/test_credential_management_service.py
 python3 tests/test_selective_backup.py
 python3 tests/test_shared_keymap.py
 if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
@@ -83,6 +92,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_key_layout.py
 	python3 tests/test_vial_browser.py
 	python3 tests/test_online_configurator.py
+	python3 tests/test_recovery_inventory_ui.py
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 else
 	printf 'SKIP: browser UI test (use all)\n'

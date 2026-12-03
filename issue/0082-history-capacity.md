@@ -2,7 +2,7 @@
 
 親: [0015](0015-keymap-journal.md)
 状態: 作業中
-進捗: KCKM保存・移行・Manager共通処理と24KiB候補ホスト検証済み、48KiB採用決定、Tap Dance統合・製品接続残り
+進捗: 48KiB配置・KCHI統合・旧画像移行実装済み、移行試験実行・製品接続残り
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -95,3 +95,25 @@ GCC/ClangのC++14 ASan/UBSanによるhistory_migration、history_snapshot、hist
 利用者回答Bにより48KiBを初期製品の予約容量として採用する。新バンクA [0xf4000,0xf9000)、B [0xf9000,0xfe000)、旧領域 [0xfe000,0x100000)（Flashオフセット）。ファームウェア上限0xf4000、認証領域0x100000以降は維持する。既定3/3・可変件数・容量概算表示を維持し、10件は暫定の容量上限とする。最終統合形式・追加管理情報・RAM予算で再評価する。24KiB構成はKCKM専用比較試験のままとする。
 
 0084判断待ちは解消。残りはTap Dance統合、最終画像長・RAM予算、48KiB配置のリンカー/UF2/ARM・実Flash容量・認証領域との非重複検査、安全な移行・電源断・旧版ダウングレード防止・領域不足拒否、製品保存/Manager接続、全体回帰、実機試験（0067/0072）。今回の変更は仕様記録のみであり、既定物理配置や書込み有効化を変更していない。
+
+## 48KiB配置と専用ポートの実装（2026-12-03）
+
+0084の採用配置に合わせて `rp2040History48Layout`、`StagedRp2040History48Port`、Cポートの明示指定 `KEYCORE_HISTORY_RESERVED_48K=1`、リンカー生成/UF2検査の `--history-48`、容量集計の `history48` プロファイルを追加。既定8KiBと24KiB比較モードを維持し、モードの競合を拒否する。旧8KiBを読取り専用とし、新40KiB内のみ書込み可能。認証領域・物理マーカー・ファームウェアとの非重複を毎回検査する。通常製品ビルドの選択、実際の領域拡大、製品書込み有効化はまだ行わない。
+
+局所試験: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `history_rp2040_layout` 各PASS。1952B画像の10件配置成立・11件拒否、異配置/容量/境界証拠拒否を確認。C11 ASan/UBSanで `history_reserved_port` 24/48KiB各2コンパイラ、計4/4 PASS。旧領域保持、認証・ファームウェア範囲拒否、許可取消後の再許可拒否を確認。Python実装を使用した別途のローカル境界試験で8/24/48KiB各GNU ld/nmとUF2境界PASS、モード競合拒否を確認。使用したC/C++実装・依存・試験とPython実装のblob SHAはGitHubと一致。登録済みPython全試験、C++ポートアダプター構文検査、全体回帰、ARM、実機は未実行。
+
+実装コミット: 1a5e3154ff10fd7bc31707023ee66c0376eebdd2。次は固定長KCKM+KCTD画像と旧KCKMの変換（旧ジャーナルは896Bで新画像長とは異なるため旧サイズを分離）、20KiBバンクの原子的保存、RAM評価、製品ビルド/保存・Manager統合。旧ファームウェアの任意UF2書込みをこの境界検査だけで防止できるわけではないため、更新経路制約を別途検証する。状態は作業中。
+
+## KCKM・KCTD統合画像（2026-12-03）
+
+`history_configuration_image.hpp` にKCHI v1固定長形式を追加。16Bヘッダー、896B KCKM、最大1040B KCTD、未使用部分ゼロ埋めで1952B。旧KCKMはそのまま保持し空KCTDを付加する変換を提供。機種・寸法・アクション・内側CRC・長さ・予約領域・パディングを検査。`tap_dance_image.hpp` の検証を分離し動的確保なしで利用する。32割当・最大10件、33割当・11件拒否を確認。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `history_configuration_image` 各PASS、依存含むblob SHA一致。CTest登録済み。実装 e48b8b66d27fb4dc4018221e653cb13533a12710。
+
+旧896Bジャーナルと新1952B画像のサイズ分離、原子的移行の保存接続、電源断試験、ARM/RAM評価、製品とManagerへの接続は未完了。移行差分のGitHub反映時に一時エラーが発生し、main上では未反映と確認。全体回帰と実機試験は未実施。既定8KiB製品ビルド・認証領域は変更していない。
+
+## 異なる画像長の原子的移行接続（2026-12-03）
+
+`HistorySnapshot::importConvertedLegacy`、`HistoryStore::beginMigrationConverted`、`HistoryReservedService::beginMigrationConverted` を追加し、旧896Bジャーナルと新1952B KCHIを分離。変換先は現用プロファイルの画像、旧画像作業領域は呼出し側で確保し、旧領域には書き込まない。既存の同サイズ移行APIは維持。新最大10件でPayload 20192B、KCJ＋コミット込み20480B、5セクター消去＋79本体ページ＋1コミットページ＝85回の物理操作となる。実装 ffadeb8661d0558a5b9897c31f323ab05d0b0f1a。
+
+`tests/history_configuration_store.cpp` を追加し、全86操作境界での再起動、移行拒否、再移行の可否、新領域以外の保持、1操作/排他区間の検査を記述。CTest登録済み（97ccbe974130f855e7bf07ad5b95275a4f1a1909、eddb1409150efe73d36c9021dd55df12c3f05c20）。**この新規移行試験は未コンパイル・未実行**。既存tap_dance_imageの回帰はGCC/Clang C++14 ASan/UBSan各PASS（試験blob SHA bbb9844cb88a138f7ce76b4ccbdeea9dd3cddeb7）。
+
+GitHub反映競合は再試行で解消。次は新規移行試験と既存保存系回帰、コミット不確定/更新電源断の48KiB構成での検証、RAM/ARM評価、製品保存・Manager接続。通常製品ビルドへの48KiB適用は未実施。状態は作業中。

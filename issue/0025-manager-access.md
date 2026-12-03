@@ -4,6 +4,10 @@
 状態: 作業中
 進捗: HTTP受信・RAM適用・承認排他のホスト統合済み、製品USB/TLS・全経路統合残り
 
+## 0024共通結合境界への移行（2026-12-03）
+
+[0024の共通結合境界](0024-local-management.md#002500280031の共通結合境界2026-12-03) を責任分担・結合完了条件の正本とする。0025の独立作業は通信境界・信頼済みチャネル・モードと操作権限・対象予約・共通排他・旧HID迂回防止の実装および単独ホスト試験。認証照合や保存庫形式を重複実装しない。0028の認証・0031の保存は内部契約のテストダブルで接続試験可能とし、相手チケットの完了は着手条件にしない。実型を組み合わせる製品全経路の結合と総合試験は0024 I1〜I6で追跡する。既存の製品通信アダプター実装・拒否試験は引き続き本チケットの責任とし、未実装のSecureを有効化しない。
+
 - [x] KeyCore Manager / KeyCore Control Center / KeyCore Studio / KeyCore Consoleを比較し、名称・画面構成・ファイル名と移行経路を決定する。
 - [x] キーマップ編集、パスキー管理、将来のTOTP/HOTP等のモジュール別画面を設計する。ファイル編集と有線USB接続を区別する。
 - [x] クラウド・外部API・LAN公開・遠隔変更を既定で不要とする。WebHID直結またはローカルネイティブバックエンドを比較する。ローカルWebサーバーが必要ならloopback限定、Host/Origin検証、CSRF対策、短命セッション、外部通信なしを設計する。
@@ -124,3 +128,13 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan、各8/8 PASS。新規5試験�
 ## 保護通知設定の接続口（2026-12-03、0019連携）
 
 [bca8a0e](https://github.com/hatolife/keycore/commit/bca8a0e) でManagerOperation::ChangeProtectedSettingをSecure所有者＋対象別再認証のみに許可し、既存ManagerWriteKind::ProtectedSettingを共有Coordinatorへ接続した。ManagerConfigNoticeは同一接続・予約に拘束したConfigNoticePolicy候補をRAMに固定し、明示確認と入力停止・排他を確認して適用する。Basic/旧HID/Pairedへ開放しない。実HTTP/TLSの認証付きディスパッチャー、GUI、原子的な保護設定保存/復元、既存許可の失効と保護設定全体の統合は0025で実装する。SS44はconfigNoticeSettings()を提供する。未ビルド・未試験。
+
+## HTTP論理チャネル・CSRFの受信境界（2026-12-03）
+
+実装 [c6fdb92](https://github.com/hatolife/keycore/commit/c6fdb92e2810bb0727876b9b98087c13b369727c)（PR #6）。`manager_http_channel.hpp` は既存ManagerAccess/ManagerHttpSlotを再利用し、通信層が単調発行するTCP接続番号と本体発行の論理チャネルを分離する。単一管理リンク・単一受信枠。Host/Origin/CSRFは既存パーサーで検査する。初回GETのみに信頼済み乱数源から生成した128bitのCSRF値を配送し、別GETで既存値を再発行しない。別TCPでのPOSTは同値を照合して同一論理チャネルへ拘束する。SecureはVerifiedHttpsのみ、BasicはHTTPのみ、Restricted/Paired/旧HID/管理USB以外を拒否する。CSRF値は所有者認証の代用ではない。ManagerHttpPeerを独立ヘッダーへ移動し、既存キーマップAPIと共用する。
+
+通信チャネルは無操作5分・最大30分（0053の暫定値）、受信枠は既存5秒。USB世代変更・モード変更・時計異常・明示close・初回応答配送失敗で失効し、受信枠/トークンを消去、閉鎖通知を一度だけ発行する。通常のHTTP応答後のTCP切断で論理チャネルを失効させない。GET配送失敗や未完了GETの切断で新規チャネルを失効する。単一実行文脈の契約であり、通信アダプターは応答送信前もpollし、物理切断・TLS信頼喪失を通知しなければならない。CSRF値をログや恒久キャッシュへ出さない。単一ブラウザー枠のため再GET/別タブは拒否される（明示closeまたは期限で解放）。ローカルの悪意あるプロセスによる占有・同一オリジン侵害・Basic盗聴への完全な耐性はない。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試験および依存する既存ManagerAccess/ManagerHttp/ManagerHttpSlotのGit blob SHAを照合した。別TCP・同時接続拒否・古い接続番号・旧CSRF・別Origin・未登録POST・再GET・乱数失敗/全ゼロ・初回配送失敗・受信期限・無操作/絶対期限・時計周回/逆行・物理リンク世代変更・TLS降格拒否・通知一回性を検査。CTest登録済み（全体CTest・既存キーマップ試験の再実行は未実施）。乱数/TLS/USBはテストダブルであり実通信は未検証。
+
+担当境界: 0025は通信チャネル、CSRFと受信制限、信頼済み通信証拠の生成。0028は所有者認証・対象別再認証、0031は暗号化/永続化、0033は秘密リース。0024-I1/I2で閉鎖通知を既存認証・書込み予約・乱数収集・秘密寿命管理に一元配送し、実サービスを組み合わせる。製品でのUSBネットワーク/TLS/証明書信頼確立、HTTP応答、旧HID共通排他、保護設定保存、実DRBG接続、容量・ARM/全体回帰は引き続き未完了。Secureを有効化したわけではない。

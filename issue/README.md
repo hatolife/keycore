@@ -30,7 +30,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 完了 | 製品最小パッチCTAP・実button_wait模擬試験完了、実機0066 | — |
 | [0005](0005-pico-hardware-test.md) | A | Pico 1 実機認証試験 | 未着手 | 最終実機確認へ延期（A〜Cを先行） | [0064](0064-hardware-validation.md) |
 | [0006](0006-keyboard-core.md) | B | モジュール基盤・キーボードエンジン (B) | 作業中 | 基礎実装済み、動的設定・永続化の統合残り | — |
-| [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | 物理承認ボード接続API・局所試験済み、Pico/SS44走査・HID抑止・Manager・製品回帰残り | — |
+| [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | SS44明示ローカル入力3方式・通知接続（未検証）、Pico・Manager・非準拠実験分離・回帰残り | — |
 | [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
 | [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | KCKM v1ブラウザ移行・SS44寸法検査追加、Tap Dance製品形式・時間設定移行残り | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 完了 | Pico実験版SET完了証拠・ホスト試験・ARM生成、基本GUI試験完了、実機は0069 | — |
@@ -38,26 +38,26 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 0052仕様決定・0051移管完了、実装・統合・最終回帰残り（実機は0064） | — |
-| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | 承認保存版ARM・Tap Dance併用ホスト成功、48KiB履歴製品統合・最新構成回帰残り | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | KCHI保存承認拘束・起動復元ホスト成功、48KiB実Master統合検証・最終回帰残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | SS44動的RAM/HIDホスト試験済み・試験FW接続済み、ARM・保存・GUI/Vial残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小CTAP18/18・単体5/5・物理承認模擬済み、0007/0030統合後回帰残り | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | E | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | Basic承認・分割保存・通知・保護通知RAMサービス接続（未検証）、依存機能の製品統合残り | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | E | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | Basic承認・分割保存・FIDO入力3方式/通知接続済み（最新未検証）、Secure/製品保存統合残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 完了 | 実験CLI/WebHID・安全停止・対象Pico ARM生成確認完了、製品統合/実機は関連チケット | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | 計算・時刻・保存順序・権限/登録解析・独立選択を試験済み、製品保存/通信・GUI/実HID・ARM残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 本体用読み取り専用Web UI試作・ホスト試験済み、USB/HTTP統合・設定/認証GUI・永続保存残り | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | HTTP受信・RAM適用・承認排他のホスト統合済み、製品USB/TLS・全経路統合残り | [0024](0024-local-management.md) |
-| [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 標準CTAP列挙・個別削除対象の再照合試験済み、認証付き実接続・削除残り | [0024](0024-local-management.md) |
-| [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
+| [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 認証付き個別削除のホスト境界・模擬試験済み、固定版CTAP再試験・本体Secure/GUI接続残り | [0024](0024-local-management.md) |
+| [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | 一括更新・CTAP選択取込み時の付加情報登録試験済み、永続個体照合・暗号化保存・製品GUI残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 再利用型保存試作・通常認証変更ホスト試験済み、RP2040最新記録/実Flash・TLS・限定消去残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
-| [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | Pico/SS44評価ARM3構成成功・収集/Manager実DRBGホスト合格、製品通信・全暗号経路監査残り | [0018](0018-ctap-e2e.md) |
-| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | パスフレーズ・データAEAD・単一レコード原子的保存試作済み、複数レコード・復旧UI・製品統合残り | [0024](0024-local-management.md) |
-| [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳・手動登録/訂正・新旧関連付け・暗号化バックアップ往復試験済み、個体照合・日時入力・本体保存・GUI残り | [0031](0031-encrypted-backup.md) |
-| [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | 用途別鍵寿命・PIN一時秘密消去実装、ARM生成成功、製品統合・全経路回帰残り | [0031](0031-encrypted-backup.md) |
-| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | RAM試験適用試作済み、0061本体履歴・プロファイル・可変容量の実装残り | [0024](0024-local-management.md) |
+| [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | PIN/Reset乱数失敗・PIN組保存の局所試験済み、旧形式移行・全暗号経路・製品通信残り | [0018](0018-ctap-e2e.md) |
+| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 複数レコード・独立アンカー接続試作/局所試験済み、製品アンカー・復旧UI・統合残り | [0024](0024-local-management.md) |
+| [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 個体照合表・PIN/OATH非秘密情報・認証付きRAMサービス・暗号化保存形式モデル試験済み、製品接続・容量/鍵管理・復旧HTML残り | [0031](0031-encrypted-backup.md) |
+| [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | 用途別鍵寿命・PIN/OTP一時秘密消去実装、製品統合・上流監査・全経路回帰残り | [0031](0031-encrypted-backup.md) |
+| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | RAM試験適用・明示採用・Manager認証接続の局所試験済み、本体履歴/プロファイル・GUI残り | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ・非機密KCKM共有と保護付き取込候補試験済み、GUI・認証・反映残り | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | I | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | F | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
@@ -105,7 +105,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0079](0079-one-shot-module.md) | I | One Shotモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0080](0080-key-override-module.md) | I | Key Overrideモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0081](0081-nkro-module.md) | I | NKROモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
-| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | KCKM保存・移行・Manager共通処理と24KiB候補ホスト検証済み、48KiB採用決定、Tap Dance統合・製品接続残り | [0015](0015-keymap-journal.md) |
+| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 48KiB配置・KCHI統合・旧画像移行実装済み、移行試験実行・製品接続残り | [0015](0015-keymap-journal.md) |
 | [0083](0083-rp2350-board.md) | H | RP2350移行・新規基板（将来作業） | 未着手 | マイルストーンHの親、初期実装・実機検証とは別管理 | — |
 | [0084](0084-history-flash-budget-choice.md) | D | 初期設定履歴のFlash予約容量 (D) | 完了 | B案48KiB採用決定、実装・検証は0082/0015等 | [0052](0052-spec-decisions.md) |
 | [0085](0085-mono-led-notification.md) | I | 単色LEDの汎用設定通知ドライバー（将来拡張） | 未着手 | 初期SS44には不要、汎用通知バックエンドとして分離 | — |

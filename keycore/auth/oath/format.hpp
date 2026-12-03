@@ -1,9 +1,11 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include "oath_code_cleanup.hpp"
 namespace keycore {
 // 6/8桁の固定長コードを上位の秘密バッファへ書き込む。終端NULやEnterは付けない。
 inline bool formatOathCode(std::uint32_t code,unsigned digits,std::uint8_t* out,std::size_t size){
+	OathCodeCleanup cleanup(code);
 	if(!out || (digits!=6 && digits!=8) || size!=digits || (digits==6 && code>=1000000) || code>=100000000){ return false; }
 	for(unsigned i=digits;i>0;--i){ out[i-1]=static_cast<std::uint8_t>('0'+code%10); code/=10; }
 	return true;

@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "oath_code_cleanup.hpp"
 namespace keycore {
 enum class OathOutput : std::uint8_t { Display, Copy, PhysicalHid, ManagerHid, Paired };
 struct OathOutputPolicy { bool freshAuth=false, physical=false; };
@@ -48,7 +49,7 @@ public:
 		busy_=true; Release release{busy_};
 		OathEvidence evidence;
 		if(!consumeGrant(id,output,evidence) || !oathOutputAllowed(output,policy,evidence) || !live(id,output) || !rate_.consume(now)){ return false; }
-		std::uint32_t candidate=0;
+		std::uint32_t candidate=0; OathCodeCleanup cleanup(candidate);
 		if(!calculate(id,candidate) || !live(id,output) || candidate>=100000000){ return false; }
 		code=candidate; return true;
 	}

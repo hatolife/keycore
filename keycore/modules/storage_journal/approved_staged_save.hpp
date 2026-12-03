@@ -11,8 +11,8 @@ struct ApprovedSaveEvidence {
 };
 // 単一実行文脈専用。controllerとstoreを他の保存処理から操作しない。
 // Waitingは入力停止証拠の再取得待ち専用とし、競合や確実な入力再開はCancelにする。
-template<std::size_t Actions,class Store> class ApprovedStagedSave {
-	StagedDeferredSave<Actions,Store> save_;
+template<std::size_t Actions,class Store,class Target=NoAdditionalSaveTarget> class ApprovedStagedSave {
+	StagedDeferredSave<Actions,Store,Target> save_;
 	ConfigPhysicalController& controller_;
 	std::uint64_t serial_=0,target_=0;
 	SaveState finish(SaveState result){ if(!save_.pending() && target_){ controller_.finishSave(); target_=0; } return result; }

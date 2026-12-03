@@ -42,6 +42,10 @@ extern "C" bool is_req_button_pending(void);
 #include "approval_feature.hpp"
 #include <flash/staged_reserved_port.hpp>
 #include <reserved_keymap_store.hpp>
+#ifdef SS44_HISTORY48_PREVIEW
+#include "history_approval_store.hpp"
+#include <flash/staged_history_port.hpp>
+#endif
 #include <keycore/manager_access.hpp>
 #include <keycore/config_notice.hpp>
 #include "config_approval_policy.hpp"
@@ -111,16 +115,27 @@ std::uint32_t writeToken=0;
 bool releaseTracked=false;
 std::uint32_t releaseMask=0;
 bool writeCheck();
+#ifdef SS44_HISTORY48_PREVIEW
+StagedRp2040History48Port approvalPort(writeCheck);
+HistoryApprovalStore<Master,StagedRp2040History48Port> approvalStore(master,dynamic,approvalPort);
+ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore),DanceSaveTarget<DanceCapacity>> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ConfigAllowedKeys,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs);
+#else
 StagedRp2040FlashPort approvalPort(writeCheck);
 ReservedKeymapStore<KeyCount*Layers,StagedRp2040FlashPort> approvalStore(approvalPort,BoardId);
 ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore)> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ConfigAllowedKeys,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs);
+#endif
 struct UsbCompletion {
 	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
 	bool consume(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_consume(board,token); }
 	void revoke(){ keycore_usb_save_revoke(); }
 };
 UsbCompletion completion;
+#ifdef SS44_HISTORY48_PREVIEW
+void historyDiagnostic(ConfigPacket& response){ approvalStore.diagnostic(response); }
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic);
+#else
 ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture);
+#endif
 #elif defined(SS44_APPROVAL_HOST_PREVIEW)
 // ホスト統合試験専用。保存を実行するポートを持たない。
 struct DisabledSaveStore {
@@ -187,8 +202,12 @@ void resetFeature(){
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 bool fidoCaptureActive=false, fidoSampleValid=false, fidoScanFailed=false;
-std::uint32_t fidoLastScan=0;
+std::uint32_t fidoLastScan=0, fidoGeneration=0;
 LocalPhysicalSample fidoSample;
+void finishFidoCapture(bool replaySafe){
+	if(FidoConditional && fidoCaptureActive){ master.endConditionalPresence(presenceStatus()==PresenceEvent::Accepted,replaySafe && !fidoScanFailed); }
+	master.requestLocalCapture(0); fidoCaptureActive=fidoSampleValid=fidoScanFailed=false; fidoGeneration=0;
+}
 PresenceInput readFidoPresence(){
 	const auto now=to_ms_since_boot(get_absolute_time());
 	bool writing=false;
@@ -199,34 +218,56 @@ PresenceInput readFidoPresence(){
 	if(!online || writing){ return {0,false,false,writing}; }
 	if(!presenceActive()){
 		// 前の要求と次の要求の間に走査が無い場合でも古い捕捉を再利用しない。
-		master.requestLocalCapture(0); fidoCaptureActive=fidoSampleValid=fidoScanFailed=false;
+		finishFidoCapture(online && fidoGeneration==keycore_usb_generation());
 		LocalPhysicalSample sample;
 		if(!master.localPresenceSample(now,sample)){ return {}; }
 		// 抑止版では通常出力中のキーを奪わない。要求の再試行で新規操作を行う。
-		if(FidoSuppress && (sample.raw|sample.stable)){ return {}; }
+		if((FidoSuppress || FidoConditional) && (sample.raw|sample.stable)){ return {}; }
 		return {sample.raw|sample.stable,false,true,false};
 	}
-	if(!fidoCaptureActive || !fidoSampleValid || fidoScanFailed || now-fidoSample.now>5u){ return {}; }
+	if(!fidoCaptureActive || !fidoSampleValid || fidoScanFailed || now-fidoSample.now>5u){
+		fidoScanFailed=true;
+		if(FidoConditional){ master.endConditionalPresence(false,false); }
+		return {};
+	}
+	if(FidoConditional){
+		if(master.conditionalPresenceFailed()){ return {}; }
+		const auto mask=master.conditionalPresenceSeen();
+		return {(fidoSample.raw|fidoSample.stable)&mask,false,true,false};
+	}
 	return {fidoSample.raw|fidoSample.stable,false,true,false};
 }
 void beforeFidoScan(std::uint32_t now){
 	const bool active=presenceActive();
+	const auto generation=keycore_usb_generation();
+	const bool online=session.matches(generation,available());
 	if(!active){
-		if(fidoCaptureActive){ master.requestLocalCapture(0); }
-		fidoCaptureActive=fidoSampleValid=fidoScanFailed=false; return;
+		if(fidoCaptureActive){ finishFidoCapture(online && generation==fidoGeneration); }
+		return;
+	}
+	if(!online || (fidoCaptureActive && generation!=fidoGeneration)){
+		finishFidoCapture(false); fidoCaptureActive=true; fidoScanFailed=true; return;
 	}
 	if(!fidoCaptureActive){
 		// 先行する設定予約と承認を破棄してから認証の入力を捕捉する。
-		resetFeature(); fidoCaptureActive=true; fidoScanFailed=false;
-	}else if(now-fidoLastScan>5u){ fidoScanFailed=true; }
+		resetFeature(); fidoCaptureActive=true; fidoScanFailed=false; fidoGeneration=generation;
+		if(FidoConditional){ master.beginConditionalPresence(FidoCaptureMask); }
+	}else if(now-fidoLastScan>5u){
+		fidoScanFailed=true;
+		if(FidoConditional){ master.endConditionalPresence(false,false); }
+	}
 	fidoSampleValid=false; fidoLastScan=now;
 	if(FidoSuppress){ master.requestLocalCapture(FidoCaptureMask); }
+	if(FidoConditional){ master.phaseConditionalPresence(presenceGestureArmed(),presenceGestureComplete()); }
 }
 void afterFidoScan(std::uint32_t now){
 	if(!fidoCaptureActive || !presenceActive() || fidoScanFailed){ return; }
 	if(FidoSuppress){ fidoSampleValid=master.takeLocalPhysical(now,fidoSample); }
 	else{ fidoSampleValid=master.localPresenceSample(now,fidoSample); }
-	if(!fidoSampleValid){ fidoScanFailed=true; }
+	if(!fidoSampleValid){
+		fidoScanFailed=true;
+		if(FidoConditional){ master.endConditionalPresence(false,false); }
+	}
 }
 #endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
@@ -244,7 +285,9 @@ bool transactionActive(){
 #endif
 }
 bool saveFormatSupported(){
-#ifdef SS44_TAP_DANCE_PREVIEW
+#ifdef SS44_HISTORY48_PREVIEW
+	return approvalStore.ready();
+#elif defined(SS44_TAP_DANCE_PREVIEW)
 	// KCKMにはTap Danceを含められないため、消失を伴う保存を拒否する。
 	return master.danceCount()==0;
 #else
@@ -329,9 +372,13 @@ bool usbQuiet(){
 // 上流の起動時読取り区間からだけ復元する。設定Flashの書込み経路は接続しない。
 extern "C" bool keycore_restore_at_boot(void){
 	if(initialized || get_core_num()!=0){ return false; }
+#ifdef SS44_HISTORY48_PREVIEW
+	return approvalStore.restoreAtBoot();
+#else
 	static StartupRestore<KeyCount*Layers> restore;
 	Rp2040FlashPort reader;
 	return restore.restore(dynamic,BoardId,reader);
+#endif
 }
 #endif
 #ifdef SS44_APPROVAL_HOST_PREVIEW
@@ -411,6 +458,26 @@ extern "C" void keycore_keyboard_task(void){
 	const auto* r=queue.front();
 	if(r && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_keyboard_report(ITF_HID_KB,0,r->mods,r->keys.data())){ queue.pop(); }
 }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+// 物理承認の結果だけを示す。認証処理全体の成功や本人認証の成立を表さない。
+extern "C" bool keycore_ss44_presence_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
+	if(!color || !brightness || FidoNotice==FidoNoticeStyle::None || !session.matches(keycore_usb_generation(),available())){ return false; }
+	std::uint8_t selected=0;
+	bool on=false;
+	switch(presenceNotice(now)){
+	case PresenceEvent::Waiting: selected=5; on=now%600u<400u; break;
+	case PresenceEvent::Accepted: selected=6; on=true; break;
+	case PresenceEvent::Cancelled: selected=7; on=now%600u<150u; break;
+	case PresenceEvent::TimedOut: selected=3; on=now%1000u<150u || (now%1000u>=300u && now%1000u<450u); break;
+	case PresenceEvent::Failed: selected=3; on=now%300u<150u; break;
+	default: return false;
+	}
+	if(FidoNotice==FidoNoticeStyle::Mono){ selected=4; }
+	*color=0; *brightness=0;
+	if(on){ *color=selected; *brightness=4; }
+	return true;
+}
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 // 信頼済みの明示操作からキーボードタスクと同じ実行文脈で呼ぶ。
 extern "C" bool keycore_entropy_capture_begin(void){

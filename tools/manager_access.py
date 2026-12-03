@@ -124,3 +124,9 @@ class ManagerAccess:
 		with self._mutex:
 			self.admit(action)
 			return operation()
+
+	def device_epoch(self):
+		# 信頼済み内部サービスで選択時と実行時の認証・接続世代を比較する。
+		with self._mutex:
+			self.admit(Action.READ_DEVICE)
+			return self._epoch

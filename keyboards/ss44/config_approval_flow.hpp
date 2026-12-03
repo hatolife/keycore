@@ -4,14 +4,14 @@
 namespace ss44 {
 // 信頼済みの本体制御から使用する。初回待機の開始をホスト要求へ直接公開しない。
 // beforeScan/afterScanは実走査の前後に単一実行文脈で呼ぶ。物理証拠以外で承認を発行しない。
-template<class Master,std::size_t Actions,class Store> class ConfigApprovalFlow {
+template<class Master,std::size_t Actions,class Store,class Target=keycore::NoAdditionalSaveTarget> class ConfigApprovalFlow {
 	using Evidence=keycore::ApprovedSaveEvidence;
 	using State=keycore::SaveState;
 	using Approval=keycore::ConfigSaveApproval;
 	Master& master_;
 	const std::uint32_t keys_, allowed_, waitMs_;
 	keycore::ConfigPhysicalController controller_;
-	keycore::ApprovedStagedSave<Actions,Store> save_;
+	keycore::ApprovedStagedSave<Actions,Store,Target> save_;
 	keycore::ConfigPermissionContext initial_{};
 	std::uint32_t began_=0,last_=0,capture_=0,scanTime_=0;
 	bool waiting_=false,scanArmed_=false;

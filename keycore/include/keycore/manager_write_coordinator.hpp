@@ -18,6 +18,7 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::Apply: op=ManagerOperation::ApplyKeymap; return true;
 		case ManagerWriteKind::Save: op=ManagerOperation::SaveKeymap; return true;
 		case ManagerWriteKind::ProtectedSetting: op=ManagerOperation::ChangeProtectedSetting; return true;
+		case ManagerWriteKind::DeletePasskey: op=ManagerOperation::DeletePasskey; return true;
 		case ManagerWriteKind::Reset: op=ManagerOperation::FactoryReset; return true;
 		default: return false;
 		}
@@ -89,6 +90,8 @@ public:
 		if(channel && (pending_.channel==channel || active_.channel==channel)){ fence_.invalidate(); clear(); }
 	}
 	void invalidate(){ fence_.invalidate(); clear(); }
+	std::uint64_t beginRead(std::uint32_t now){ if(!poll(now)){ return 0; } return fence_.beginRead(); }
+	bool finishRead(std::uint64_t id){ return fence_.finishFido(id); }
 	std::uint64_t beginFido(){ const auto id=fence_.beginFido(); if(id){ clear(); } return id; }
 	bool finishFido(std::uint64_t id){ return fence_.finishFido(id); }
 };

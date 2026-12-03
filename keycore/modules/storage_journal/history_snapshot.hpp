@@ -3,7 +3,7 @@
 #include <array>
 #include <algorithm>
 namespace keycore {
-// KCH v1は32Bのヘッダーと、64Bの管理情報を伴う固定長KCKM画像の列で構成する。
+// KCH v1は32Bのヘッダーと、64Bの管理情報を伴う固定長設定画像の列で構成する。
 // CRCとコミットは外側ジャーナルが担当し、認証情報・機密設定は本形式へ格納しない。
 namespace history_snapshot_detail {
 inline std::uint32_t read32(const std::uint8_t* p){ return std::uint32_t(p[0])|(std::uint32_t(p[1])<<8)|(std::uint32_t(p[2])<<16)|(std::uint32_t(p[3])<<24); }
@@ -64,6 +64,15 @@ public:
 			std::copy_n(q+8,e.name.size(),e.name.begin()); std::copy_n(q+64,ImageBytes,e.image.begin());
 		}
 		board=read32(p+4); revision=read32(p+8); limits={read32(p+12),read32(p+16)}; count=n;
+		if(!valid(expectedBoard,g,validateImage)){ board=0; revision=0; count=0; return false; }
+		return true;
+	}
+	// 異なる長さの旧画像を現用プロファイルへ変換する。変換先の追加作業領域は確保しない。
+	template<class Legacy,class Converter,class Validator> bool importConvertedLegacy(const Legacy& old,std::uint32_t expectedBoard,HistoryLimits requested,const HistoryCapacityGeometry& g,Converter convert,Validator validateImage){
+		board=0; revision=0; count=0;
+		auto& e=entries[0]; e.info={1,HistoryEntryKind::Profile,true,false,false}; e.nameLength=0; e.name.fill(0);
+		if(!convert(expectedBoard,old,e.image)){ return false; }
+		board=expectedBoard; revision=1; limits=requested; count=1;
 		if(!valid(expectedBoard,g,validateImage)){ board=0; revision=0; count=0; return false; }
 		return true;
 	}

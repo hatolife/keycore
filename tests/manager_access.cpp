@@ -29,6 +29,7 @@ void testModes(){
 	CHECK(access.admit(O::ReadPasskeys,evidence(T::VerifiedHttps,true,false,false,false)));
 	CHECK(!access.admit(O::DeletePasskey,evidence(T::VerifiedHttps,true,false,true,false)));
 	CHECK(!access.admit(O::DeletePasskey,evidence(T::VerifiedHttps,false,true,true,false)));
+	CHECK(!access.admit(O::DeletePasskey,evidence(T::VerifiedHttps,true,true,false,false)));
 	CHECK(access.admit(O::DeletePasskey,all()));
 	CHECK(!access.admit(O::FactoryReset,evidence(T::VerifiedHttps,true,true,false,false)) && access.admit(O::FactoryReset,all()));
 	CHECK(!access.admit(O::ExportFidoKey,all()) && !access.admit(O::ReadOtpSeed,all()) && !access.admit(O::RawCtap,all()));

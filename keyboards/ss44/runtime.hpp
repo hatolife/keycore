@@ -8,6 +8,9 @@
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 #include "local_capture.hpp"
 #endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+#include "conditional_presence_capture.hpp"
+#endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 #include <dance_pipeline.hpp>
 #include <dance_table.hpp>
@@ -28,7 +31,7 @@ class Master {
 #ifdef SS44_TAP_DANCE_PREVIEW
 	const keycore::DanceBinding* bindings_;
 	keycore::DanceTable<DanceCapacity> danceTable_;
-	bool dynamicDance_=false;
+	bool dynamicDance_=false,bootRestoreOpen_=true;
 	struct ResolveDance { Master* self; keycore::DanceBinding operator()(std::size_t i) const{ if(self->dynamicDance_){ return self->danceTable_.resolve(self->layers_,i); } if(self->bindings_){ return self->bindings_[i]; } return {}; } };
 	std::array<keycore::DanceState,KeyCount> dancing_{};
 	keycore::DancePipeline<Resolve,ResolveDance,Emit> engine_;
@@ -44,11 +47,20 @@ class Master {
 	bool entropyBlocked_=false;
 	void (*entropyEdge_)()=nullptr;
 #endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	ConditionalPresenceCapture conditionalPresence_;
+#endif
 	void inputEvent(keycore::Event e,bool local){
+#ifdef SS44_TAP_DANCE_PREVIEW
+		bootRestoreOpen_=false;
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 		if(entropyBlocked_){ if(local && entropyEdge_){ entropyEdge_(); } return; }
 #else
 		(void)local;
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		if(!conditionalPresence_.forward(e,local,engine_.idle() && !reports_.front() && hid_.report()==keycore::Report{},[this](keycore::Event event){ engine_.event(event); })){ return; }
 #endif
 		engine_.event(e);
 	}
@@ -71,6 +83,20 @@ public:
 		if(map.keys()!=KeyCount || map.layers()!=Layers || (bindings_ && !dynamicDance_)){ return false; }
 		return danceTable_.save(map,BoardId,image,size);
 	}
+	// 保存予約で全検証済みのKCTDと現在の割当を比較する。
+	bool matchesDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size) const{
+		return map.keys()==KeyCount && map.layers()==Layers && (!bindings_ || dynamicDance_) && danceTable_.matchesCaptured(map,BoardId,image,size);
+	}
+	// 起動時の信頼済み復元専用。走査・入力開始後は通常の設定許可を必要とする。
+	bool restoreConfigurationAtBoot(keycore::DynamicKeymap& map,const std::uint8_t* keymap,std::size_t keymapSize,const std::uint8_t* dance,std::size_t danceSize){
+		if(!bootRestoreOpen_ || bindings_ || map.keys()!=KeyCount || map.layers()!=Layers || !keycore::validateKeymapImage(map,BoardId,keymap,keymapSize)){ return false; }
+		std::size_t count=0;
+		if(!keycore::validateDanceImage(map,BoardId,dance,danceSize,DanceCapacity,count)){ return false; }
+		// 同一実行文脈の不変画像を両方検証済み。入力処理を挟まずに反映する。
+		if(!danceTable_.apply(map,BoardId,dance,danceSize,true,true) || !keycore::loadKeymap(map,BoardId,keymap,keymapSize)){ return false; }
+		dynamicDance_=true; bootRestoreOpen_=false; return true;
+	}
+	bool restoreConfigurationBeforeInput(keycore::DynamicKeymap& map,const std::uint8_t* keys,std::size_t keySize,const std::uint8_t* dance,std::size_t danceSize){ return restoreConfigurationAtBoot(map,keys,keySize,dance,danceSize); }
 	bool applyDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size,std::uint32_t now,bool allowed,bool remoteReleased){
 		if(map.keys()!=KeyCount || map.layers()!=Layers || !danceTable_.apply(map,BoardId,image,size,allowed,inputsReleased(now,remoteReleased))){ return false; }
 		dynamicDance_=true; return true;
@@ -78,6 +104,7 @@ public:
 #endif
 	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,Select select,Read read,End end){
 #ifdef SS44_TAP_DANCE_PREVIEW
+		bootRestoreOpen_=false;
 		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
 #endif
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
@@ -106,6 +133,11 @@ public:
 	}
 #endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
+	void beginConditionalPresence(std::uint32_t mask){ conditionalPresence_.begin(mask); }
+	void phaseConditionalPresence(bool armed,bool complete){ conditionalPresence_.phase(armed,complete); }
+	bool conditionalPresenceFailed() const{ return conditionalPresence_.failed(); }
+	std::uint32_t conditionalPresenceSeen() const{ return conditionalPresence_.seen(); }
+	void endConditionalPresence(bool accepted,bool replaySafe){ conditionalPresence_.end(accepted,replaySafe,[this](keycore::Event event){ engine_.event(event); }); }
 	// 現在の左側実走査の証拠だけを返す。右側・論理入力を含めない。
 	bool localPresenceSample(std::uint32_t now,LocalPhysicalSample& out) const{
 		out={}; if(!quiet_.fresh(now)){ return false; }
@@ -125,9 +157,15 @@ public:
 	bool receive(const Frame& frame,std::uint32_t now){ return link_.receive(frame,now,[&](keycore::Event e){ inputEvent(e,false); }); }
 	void remote(keycore::Event e){ if(e.key>=KeysPerSide && e.key<KeyCount){ inputEvent(e,false); } }
 	void tick(std::uint32_t now){
+#ifdef SS44_TAP_DANCE_PREVIEW
+		bootRestoreOpen_=false;
+#endif
 		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 		if(entropyBlocked_){ return; }
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		if(conditionalPresence_.pending()){ return; }
 #endif
 		engine_.tick(now);
 	}

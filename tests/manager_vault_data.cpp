@@ -1,4 +1,4 @@
-#include <manager_vault_journal.hpp>
+#include <manager_vault_snapshot_journal.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #else
@@ -116,4 +116,56 @@ void testJournal(){
 	Flash invalid; invalid.slots[0][0]=0; Store corrupt(invalid); CHECK(corrupt.beginProvision(first,dek,plain,aead,rng,allowed)==Step::StorageError);
 	invalid.readable=false; CHECK(corrupt.beginProvision(first,dek,plain,aead,rng,allowed)==Step::StorageError);
 }
-int main(){ testRecord(); testSize<1>(); testSize<4096>(); testJournal(); }
+void testSnapshot(){
+	using Store=VaultSnapshotJournal<32,2,16,Flash>; using Step=VaultStoreStep;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,3},{4,4}}};
+	VaultSnapshot<32,2> format(specs); CHECK(format.valid());
+	const std::uint8_t a[]={1,2,3}, b[]={4,5,6,7}, c[]={8,9}, d[]={10};
+	const Store::Records old{{{1,a,sizeof(a)},{4,b,sizeof(b)}}}, next{{{1,c,sizeof(c)},{4,d,sizeof(d)}}};
+	SecretBuffer<32> encoded,out,dek; fill(dek,0x11);
+	CHECK(format.encode(encoded,old));
+	auto invalid=next; invalid[1].id=1;
+	CHECK(!format.encode(encoded,invalid));
+	Store::Records views{}; CHECK(format.decode(views,encoded) && views[0].size==3 && views[1].size==4);
+	invalid=next; invalid[0].size=4; CHECK(!format.encode(encoded,invalid));
+	invalid=next; invalid[0].data=nullptr; CHECK(!format.encode(encoded,invalid));
+	CHECK(format.encode(encoded,next));
+	// ヘッダー・重複ID・長さ・非正規パディングを拒否する。
+	for(std::size_t offset: {0u,4u,5u,9u,13u,19u,20u,24u,29u,30u,31u}){
+		encoded.data()[offset]^=0x80; CHECK(!format.decode(views,encoded) && !views[0].data && !views[1].data); encoded.data()[offset]^=0x80;
+	}
+	const std::array<VaultSnapshotSpec,2> duplicate{{{1,3},{1,4}}}, oversized{{{1,3},{4,5}}};
+	CHECK((!VaultSnapshot<32,2>(duplicate).valid() && !VaultSnapshot<32,2>(oversized).valid()));
+	auto empty=next; empty[0]={1,nullptr,0}; CHECK(format.encode(encoded,empty) && format.decode(views,encoded) && views[0].size==0);
+	Aead aead; Rng rng; VaultDataBinding first; first.vault.fill(7); first.record=20; first.generation=1; auto second=first; ++second.generation;
+	const auto allowed=[](){ return true; }; const auto denied=[](){ return false; };
+	Flash baseline; Store store(baseline,specs);
+	CHECK(store.beginProvision(first,dek,old,aead,rng,denied)==Step::Denied);
+	CHECK(store.beginProvision(first,dek,old,aead,rng,allowed)==Step::Pending);
+	while(store.pending()){ store.advance(allowed); } CHECK(store.state()==Step::Saved);
+	auto before=baseline.slots;
+	CHECK(store.beginUpdate(first,second,dek,invalid,aead,rng,allowed)==Step::Invalid && baseline.slots==before);
+	CHECK(!store.restore(out,first,dek,aead,denied) && zero(out));
+	// 電源断の全書込み境界で、2レコードの組合せが旧または新のいずれかになる。
+	for(std::size_t n=0;n<=2*Store::slotBytes();++n){
+		auto flash=baseline; flash.budget=n; Store update(flash,specs);
+		CHECK(update.beginUpdate(first,second,dek,next,aead,rng,allowed)==Step::Pending);
+		while(update.pending()){ update.advance(allowed); }
+		Store reboot(flash,specs);
+		const bool previous=reboot.restore(out,first,dek,aead,allowed);
+		if(previous){ CHECK(reboot.decode(views,out) && views[0].size==sizeof(a) && views[1].size==sizeof(b) && !std::memcmp(views[0].data,a,sizeof(a)) && !std::memcmp(views[1].data,b,sizeof(b))); }
+		const bool newer=reboot.restore(out,second,dek,aead,allowed);
+		if(newer){ CHECK(reboot.decode(views,out) && views[0].size==sizeof(c) && views[1].size==sizeof(d) && !std::memcmp(views[0].data,c,sizeof(c)) && !std::memcmp(views[1].data,d,sizeof(d))); }
+		CHECK(previous!=newer); if(update.state()==Step::Saved){ CHECK(newer); }
+	}
+	// 正しいタグでも別スキーマ・不正な内部形式は読出しと更新を拒否する。
+	const std::array<VaultSnapshotSpec,2> other{{{1,3},{5,4}}}; Store mismatched(baseline,other);
+	CHECK(!mismatched.restore(out,first,dek,aead,allowed) && zero(out));
+	CHECK(mismatched.beginUpdate(first,second,dek,next,aead,rng,allowed)==Step::StorageError && baseline.slots==before);
+	Flash malformed; VaultDataJournal<32,16,Flash> raw(malformed); fill(encoded,0xff);
+	CHECK(raw.beginProvision(first,dek,encoded,aead,rng,allowed)==Step::Pending);
+	while(raw.pending()){ raw.advance(allowed); }
+	Store bad(malformed,specs); CHECK(!bad.restore(out,first,dek,aead,allowed) && zero(out));
+	CHECK(bad.beginUpdate(first,second,dek,next,aead,rng,allowed)==Step::StorageError);
+}
+int main(){ testRecord(); testSize<1>(); testSize<4096>(); testJournal(); testSnapshot(); }

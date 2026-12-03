@@ -16,7 +16,7 @@ template<std::size_t N,std::size_t Page> class StorageJournal {
 	Marker page_{};
 	JournalSaveStep state_=JournalSaveStep::Idle;
 	unsigned dest_=0;
-	std::size_t offset_=0, eraseOffset_=0, eraseUnit_=0;
+	std::size_t offset_=0, eraseOffset_=0, eraseUnit_=0, verifyOffset_=0, verifyUnit_=0;
 	bool erased_=false;
 	static bool committed(const Marker& m){
 		if(m[0]!='C' || m[1]!='M' || m[2]!='I' || m[3]!='T'){ return false; }
@@ -55,15 +55,15 @@ public:
 		body_.fill(0xff); body_[0]='K'; body_[1]='C'; body_[2]='J'; body_[3]=1;
 		imageWrite32(body_.data()+4,generation); std::copy(data.begin(),data.end(),body_.begin()+8);
 		imageWrite32(body_.data()+8+N,keymapCrc(body_.data(),8+N));
-		offset_=0; eraseOffset_=0; eraseUnit_=0; erased_=false; finish(JournalSaveStep::Pending); return true;
+		offset_=0; eraseOffset_=0; eraseUnit_=0; verifyOffset_=0; verifyUnit_=0; erased_=false; finish(JournalSaveStep::Pending); return true;
 	}
 	void abortSave(){ if(pending()){ finish(JournalSaveStep::Aborted); } }
 	// 1回の呼出しで消去または1ページの書込みだけを実施する。呼出し側は毎回新しい許可と排他を保証する。
 	private:
-	template<class Backend,class Guard,class Erase> JournalSaveStep advanceSaveImpl(Backend& b,Guard guard,std::size_t unit,Erase erase){
+	template<class Backend,class Guard,class Erase> JournalSaveStep advanceSaveImpl(Backend& b,Guard guard,std::size_t unit,Erase erase,std::size_t verifyUnit=0){
 		if(!pending()){ return state_; }
-		if(eraseUnit_ && eraseUnit_!=unit){ return finish(JournalSaveStep::Failed); }
-		eraseUnit_=unit;
+		if(eraseUnit_ && (eraseUnit_!=unit || verifyUnit_!=verifyUnit)){ return finish(JournalSaveStep::Failed); }
+		eraseUnit_=unit; verifyUnit_=verifyUnit;
 		if(!guard()){ return finish(JournalSaveStep::Aborted); }
 		if(!erased_){
 			if(!erase(dest_,eraseOffset_)){ return finish(JournalSaveStep::Failed); }
@@ -73,7 +73,16 @@ public:
 			if(!b.program(dest_,offset_,body_.data()+offset_,Page)){ return finish(JournalSaveStep::Failed); }
 			offset_+=Page; return state_;
 		}
-		if(!verifyBody(b) || !b.read(dest_,Body,page_.data(),Page)){ return finish(JournalSaveStep::Failed); }
+		// 大きな画像ではコミット前の全比較を複数の読取り専用段階に分ける。
+		if(verifyUnit_ && verifyOffset_<Body){
+			const auto limit=std::min(Body-verifyOffset_,verifyUnit_);
+			for(std::size_t checked=0;checked<limit;checked+=Page){
+				if(!b.read(dest_,verifyOffset_,page_.data(),Page) || !std::equal(page_.begin(),page_.end(),body_.begin()+verifyOffset_)){ return finish(JournalSaveStep::Failed); }
+				verifyOffset_+=Page;
+			}
+			return state_;
+		}
+		if((!verifyUnit_ && !verifyBody(b)) || !b.read(dest_,Body,page_.data(),Page)){ return finish(JournalSaveStep::Failed); }
 		for(auto v:page_){ if(v!=0xff){ return finish(JournalSaveStep::Failed); } }
 		// 全データを検証した後、コミット直前に許可を再確認する。
 		if(!guard()){ return finish(JournalSaveStep::Aborted); }
@@ -91,6 +100,11 @@ public:
 	template<std::size_t Sector,class Backend,class Guard> JournalSaveStep advanceSaveSectorized(Backend& b,Guard guard){
 		static_assert(Sector>=Page && Sector%Page==0,"invalid sector size");
 		return advanceSaveImpl(b,guard,Sector,[&](unsigned slot,std::size_t offset){ return b.eraseSector(slot,offset); });
+	}
+	// 読取り専用の検証段階でも次回は新しい許可を要求する。従来のAPIと混用しない。
+	template<std::size_t Sector,std::size_t VerifyBytes=1024,class Backend,class Guard> JournalSaveStep advanceSaveSectorizedPrepared(Backend& b,Guard guard){
+		static_assert(Sector>=Page && Sector%Page==0 && VerifyBytes>=Page && VerifyBytes%Page==0,"invalid prepared save geometry");
+		return advanceSaveImpl(b,guard,Sector,[&](unsigned slot,std::size_t offset){ return b.eraseSector(slot,offset); },VerifyBytes);
 	}
 	template<class Backend> bool load(Backend& b,Payload& out){
 		if(pending()){ return false; }

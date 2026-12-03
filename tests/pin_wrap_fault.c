@@ -7,11 +7,8 @@
 #include <assert.h>
 #include <stdio.h>
 
-static file_t storage;
-file_t *ef_keydev = &storage;
 uint8_t pico_serial_hash[32];
-static unsigned fail_at, aes_calls, wrap_calls, write_calls, commits;
-static uint8_t stored[61];
+static unsigned fail_at, aes_calls, wrap_calls;
 
 // 暗号ライブラリの代替ではなく、実ステージ関数の障害伝播と保存順序を検査する模擬処理。
 void derive_kbase(uint8_t base[32]){ memset(base, 0x45, 32); }
@@ -29,36 +26,22 @@ int encrypt_with_aad(const uint8_t key[32],const_byte_array_t input,pin_kdf_vers
 	if(fail_at==2){ return PICOKEYS_EXEC_ERROR; }
 	return PICOKEYS_OK;
 }
-int file_put_data(file_t *file,const_byte_array_t data){
-	assert(file==ef_keydev && data.len==sizeof(stored) && data.data[0]==0x03 && data.data[1]==0x89 && aes_calls==1 && wrap_calls==1);
-	++write_calls;
-	if(fail_at==3){ return PICOKEYS_EXEC_ERROR; }
-	memcpy(stored,data.data,data.len);
-	return PICOKEYS_OK;
-}
-void flash_commit(void){ assert(write_calls==1 && fail_at==0); ++commits; }
-
 static void test(unsigned failure){
-	uint8_t keydev[32],pin_token[32];
+	uint8_t keydev[32],pin_token[32],wrapped[61];
 	memset(keydev,0x12,sizeof(keydev));
 	memset(pin_token,0x67,sizeof(pin_token));
-	memset(stored,0xa5,sizeof(stored));
+	memset(wrapped,0xa5,sizeof(wrapped));
 	fail_at=failure;
-	aes_calls=wrap_calls=write_calls=commits=0;
-	keydev_unlocked=false;
-	int ret=keycore_store_pin_wrapped_key(keydev,pin_token);
-	assert(aes_calls==1);
-	assert(wrap_calls==(failure!=1));
-	assert(write_calls==(failure==0 || failure==3));
-	assert(commits==(failure==0));
-	assert(keydev_unlocked==(failure==0));
+	aes_calls=wrap_calls=0;
+	int ret=keycore_prepare_pin_wrapped_key(keydev,pin_token,wrapped);
+	assert(aes_calls==1 && wrap_calls==(failure!=1));
 	assert((ret==PICOKEYS_OK)==(failure==0));
-	assert(stored[0]==(failure==0 ? 0x03 : 0xa5));
-	for(size_t i=1;i<sizeof(stored);++i){ assert(stored[i]==(failure==0 ? 0x89 : 0xa5)); }
+	assert(wrapped[0]==(failure==0 ? 0x03 : 0));
+	for(size_t i=1;i<sizeof(wrapped);++i){ assert(wrapped[i]==(failure==0 ? 0x89 : 0)); }
 	for(size_t i=0;i<sizeof(keydev);++i){ assert(keydev[i]==0x12 && pin_token[i]==0x67); }
 }
 int main(void){
-	for(unsigned i=0;i<4;++i){ test(i); }
-	puts("PIN wrap persistence boundary PASS");
+	for(unsigned i=0;i<3;++i){ test(i); }
+	puts("PIN wrap preparation boundary PASS");
 	return 0;
 }

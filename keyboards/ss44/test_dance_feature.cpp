@@ -1,5 +1,6 @@
 #include "runtime.hpp"
 #include <dance_feature.hpp>
+#include <dance_save_target.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -17,6 +18,11 @@ void testFeature(){
 	scan(0); scan(5); allowed=false; CHECK(exchange(begin)[3]==4); allowed=true; remote=false; CHECK(exchange(begin)[3]==5); remote=true;
 	CHECK(exchange(begin)[3]==0); for(std::size_t i=0;i<image.size();i+=8){ auto p=request(14); imageWrite32(p.data()+4,static_cast<std::uint32_t>(i)); std::copy_n(image.data()+i,8,p.data()+8); CHECK(exchange(p)[3]==0); }
 	CHECK(exchange(request(15))[3]==0 && master.danceCount()==1);
+	DanceSaveTarget<DanceCapacity> target(BoardId); CHECK(target.capture(map,master) && target.matches(map,master));
+	CHECK(master.matchesDanceImage(map,image.data(),image.size()));
+	entry.binding.taps[0]=key(22); std::array<std::uint8_t,48> changed{}; CHECK(saveDanceImage(map,BoardId,&entry,1,changed.data(),changed.size()));
+	CHECK(master.applyDanceImage(map,changed.data(),changed.size(),now,true,true) && !target.matches(map,master));
+	CHECK(master.applyDanceImage(map,image.data(),image.size(),now,true,true) && target.matches(map,master));
 	auto info=exchange(request(11)); CHECK(info[3]==0 && imageRead32(info.data()+4)==image.size() && imageRead32(info.data()+8)==DanceCapacity);
 	for(std::size_t i=0;i<image.size();i+=8){ auto p=request(12); imageWrite32(p.data()+4,static_cast<std::uint32_t>(i)); auto r=exchange(p); CHECK(r[3]==0 && std::equal(r.begin()+8,r.end(),image.begin()+i)); }
 	master.remote({KeysPerSide,true,6}); master.remote({KeysPerSide,false,7}); CHECK(master.reports().front() && master.reports().front()->keys[0]==20);

@@ -107,7 +107,6 @@ public:
 			case ManagerOperation::RequestOtpHid: return e.owner && e.physicalApproval;
 			case ManagerOperation::RequestOtpHidFresh: return e.owner && e.freshOperationAuth && e.physicalApproval;
 			case ManagerOperation::ReadPassword:
-			case ManagerOperation::DeletePasskey:
 			case ManagerOperation::EditOtp:
 			case ManagerOperation::SynchronizeOtpTime:
 			case ManagerOperation::ReadOtpCodeFresh:
@@ -121,6 +120,7 @@ public:
 			case ManagerOperation::ChangeOwnerAuthentication:
 			case ManagerOperation::RegisterClient:
 			case ManagerOperation::RevokeClient: return e.owner && e.freshOperationAuth;
+			case ManagerOperation::DeletePasskey:
 			case ManagerOperation::FactoryReset: return e.owner && e.freshOperationAuth && e.physicalApproval;
 			default: return false;
 			}
