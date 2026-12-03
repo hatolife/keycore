@@ -47,3 +47,6 @@ def stage_pin_reject(fido, replace):
 ''' + wipe + '''            int reject_status = keycore_reject_wrong_pin(pin_data, pin_data_len);
             CBOR_ERROR(reject_status);
         }''')
+    path = fido / 'cmd_register.c'
+    replace(path, 'int u2f_process_apdu(void) {', 'int u2f_process_apdu(void) {\n    if (!keycore_fido_available()) { res_APDU_size = 0; return SW_EXEC_ERROR(); }')
+    replace(path, '                int r = cmd->cmd_handler();\n                return r;', '                int r = cmd->cmd_handler();\n                if (!keycore_fido_available()) { res_APDU_size = 0; return SW_EXEC_ERROR(); }\n                return r;')
