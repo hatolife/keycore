@@ -7,7 +7,7 @@ python3 tools/import_vial.py layout.vil --board-id 0x53533434 --output layout.kc
 python3 tests/test_import_vial.py
 ```
 
-上記ボードIDはSS44の試験例で、現在のSS44実装のBoard IDは0x53533434、44キー・5層（keyboards/ss44/board.hpp）。実機との一致は0065で確認する。キーIDは既定で行優先（-1のセルを除外）。個別ボードの順序を指定する場合は --matrix-order に全物理セルの [row,col] 配列を与える。
+上記ボードIDはSS44の試験例で、現在のSS44実装のBoard IDは0x53533434、44キー・5層（keyboards/ss44/board.hpp）。実機との一致は0065で確認する。キーIDは既定で行優先（-1のセルを除外）。個別ボードの順序を指定する場合は --matrix-order に全物理セルの [row,col] 配列を与える。SS44のBoard IDでは44キー・5層を要求する。CLIの出力先に原本・順序表を指定することは禁止する。
 
 マウスとQK_BOOTはそれぞれ明示指定した場合だけKC_NOへ変換。未対応キーがあれば全体の変換を失敗させる。マクロ・Tap Dance・Combo・Key Override・Alt Repeat・エンコーダーが使用されていれば既定拒否、--allow-advanced で明示的に除外する。
 
