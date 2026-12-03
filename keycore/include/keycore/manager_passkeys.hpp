@@ -78,6 +78,7 @@ public:
 	ManagerPasskeys(const ManagerPasskeys&)=delete;
 	ManagerPasskeys& operator=(const ManagerPasskeys&)=delete;
 	~ManagerPasskeys(){ clear(); }
+	std::uint64_t currentFidoGeneration() const{ return coordinator_.fidoGeneration(); }
 	std::uint32_t currentTime(std::uint32_t fallback){ return backend_.now(fallback); }
 	void poll(std::uint32_t now){
 		if(view_ && (fidoGeneration_!=coordinator_.fidoGeneration() || generation_!=access_.generation() || owner_.sessionId(channel_,now)!=session_ || now-opened_>=60000u || (pending_.target && !coordinator_.reservationValid(pending_,now)))){ clear(); }
