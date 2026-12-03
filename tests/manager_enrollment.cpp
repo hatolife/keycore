@@ -1,4 +1,5 @@
 #include <manager_enrollment.hpp>
+#include <manager_recovery.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #else
@@ -93,4 +94,83 @@ void testInterruptions(){
 		else { CHECK(result==C::Denied && e.state()==S::Aborted && !store.writes); }
 	}
 }
-int main(){ testEnrollment(); testInterruptions(); std::cout<<"manager enrollment tests PASS\n"; }
+// 全フィールドの比較交換を模擬する。古い世代や試行数の上書きを拒否する。
+bool sameSnapshot(const RecoverySnapshot& a,const RecoverySnapshot& b){
+	const auto& x=a.owner.credential; const auto& y=b.owner.credential;
+	return vault_wrap_detail::same(a.binding,b.binding) && x.generation==y.generation && x.iterations==y.iterations && x.version==y.version && x.salt==y.salt && x.verifier==y.verifier && a.owner.keys==b.owner.keys && a.owner.attempts==b.owner.attempts && a.owner.recoveryAttempts==b.owner.recoveryAttempts;
+}
+struct RecoveryStore {
+	RecoverySnapshot current{};
+	C reserveResult=C::Saved,commitResult=C::Saved;
+	bool available=true;
+	unsigned reserves=0,commits=0;
+	bool loadRecovery(RecoverySnapshot& out){ if(!available){ return false; } out=current; return true; }
+	template<class Guard> C reserveRecovery(const RecoverySnapshot& before,const RecoverySnapshot& next,Guard guard){
+		if(!sameSnapshot(before,current)){ return C::Conflict; }
+		if(!guard()){ return C::Denied; }
+		if(reserveResult!=C::Saved){ return reserveResult; }
+		current=next; ++reserves; return C::Saved;
+	}
+	template<class Guard> C commitRecovery(const RecoverySnapshot& before,const RecoverySnapshot& next,Guard guard){
+		if(!sameSnapshot(before,current)){ return C::Conflict; }
+		if(!guard()){ return C::Denied; }
+		if(commitResult!=C::Saved){ return commitResult; }
+		current=next; ++commits; return C::Saved;
+	}
+};
+void testRecovery(){
+	ManagerAccess access({true,true,false}); ManagerOwnerSession session(access); Store initial; RecoveryStore store; Aead aead; Rng rng;
+	const auto* password=reinterpret_cast<const std::uint8_t*>("test passphrase");
+	const auto* nextPassword=reinterpret_cast<const std::uint8_t*>("new passphrase!");
+	std::uint32_t time=100; bool connected=true; auto now=[&](){ return time; }; auto live=[&](std::uint64_t c){ return connected && c==1; }; auto permit=[](){ return true; };
+	CHECK(access.select(ManagerMode::Secure,true)); ManagerEnrollment<Store,Aead> e(access,initial,aead,8);
+	SecretBuffer<32> previous,next,wrong,output; fill(wrong,0xff);
+	CHECK(e.begin(1,ManagerTransport::VerifiedHttps,true,now,live,password,15,ManagerKdfMin,rng));
+	CHECK(e.takeRecovery(1,now,live,previous) && e.confirmRecovery(1,now,live,previous.data(),32) && e.commit(1,now,live,permit)==C::Saved);
+	store.current.owner=initial.saved; store.current.binding.generation=1; std::copy_n(initial.saved.keys.data()+6,16,store.current.binding.vault.begin());
+	CHECK(validRecoverySnapshot(store.current,8)); CHECK(store.current.owner.recoveryAttempts.remaining==8);
+	// 所有者側の試行数枯渇からも独立して復旧できる。
+	store.current.owner.attempts.remaining=0;
+	const auto original=store.current;
+	const auto login=session.beginLogin(1,ManagerTransport::VerifiedHttps,time); CHECK(login && session.complete(1,login,true,time));
+	ManagerRecovery<RecoveryStore,Aead> recovery(access,store,aead,8,session);
+	auto begin=[&](const SecretBuffer<32>& key,bool physical=true,ManagerTransport transport=ManagerTransport::VerifiedHttps){ return recovery.begin(1,transport,physical,now,live,key,nextPassword,15,ManagerKdfMin,rng); };
+	CHECK(!begin(previous,false) && !begin(previous,true,ManagerTransport::Http) && !store.reserves);
+	CHECK(!begin(wrong) && recovery.state()==S::Aborted && store.reserves==1 && store.current.owner.recoveryAttempts.remaining==7 && !session.authenticated(1,time));
+	CHECK(store.current.owner.credential.verifier==original.owner.credential.verifier && store.current.owner.keys==original.owner.keys);
+	CHECK(begin(previous)); CHECK(!begin(previous) && recovery.commit(1,now,live,permit)==C::Denied);
+	CHECK(!recovery.takeRecovery(2,now,live,output) && recovery.takeRecovery(1,now,live,next) && !recovery.takeRecovery(1,now,live,output));
+	CHECK(!recovery.confirmRecovery(2,now,live,next.data(),32)); CHECK(!recovery.confirmRecovery(1,now,live,previous.data(),32) && recovery.state()==S::Aborted && !store.commits);
+	CHECK(begin(previous)); CHECK(recovery.takeRecovery(1,now,live,next) && recovery.confirmRecovery(1,now,live,next.data(),32));
+	CHECK(recovery.commit(1,now,live,[](){ return false; })==C::Denied && !store.commits);
+	CHECK(begin(previous)); CHECK(recovery.takeRecovery(1,now,live,next) && recovery.confirmRecovery(1,now,live,next.data(),32));
+	CHECK(recovery.commit(1,now,live,permit)==C::Saved && store.commits==1 && store.current.binding.generation==2 && !session.authenticated(1,time));
+	CHECK(store.current.owner.attempts.remaining==8 && store.current.owner.recoveryAttempts.remaining==8 && !equal(previous,next));
+	CHECK(verifyManagerCredential(store.current.owner.credential,2,password,15)==ManagerVerifyResult::Mismatch);
+	SecretBuffer<32> ownerKey,oldRecoveryKey,newRecoveryKey,oldDek,newDek,ownerDek;
+	VaultKeySlots oldSlots,newSlots;
+	CHECK(decodeVaultSlots(oldSlots,original.binding,original.owner.keys.data(),original.owner.keys.size()));
+	CHECK(decodeVaultSlots(newSlots,store.current.binding,store.current.owner.keys.data(),store.current.owner.keys.size()));
+	CHECK(deriveRecoveryWrappingKey(previous,oldRecoveryKey) && deriveRecoveryWrappingKey(next,newRecoveryKey));
+	CHECK(unwrapVaultKey(oldDek,oldSlots.recovery,vault_recovery_detail::recoveryBinding(original.binding),oldRecoveryKey,aead));
+	CHECK(!unwrapVaultKey(output,newSlots.recovery,vault_recovery_detail::recoveryBinding(store.current.binding),oldRecoveryKey,aead));
+	CHECK(unwrapVaultKey(newDek,newSlots.recovery,vault_recovery_detail::recoveryBinding(store.current.binding),newRecoveryKey,aead) && equal(oldDek,newDek));
+	CHECK(verifyManagerCredential(store.current.owner.credential,2,nextPassword,15,&ownerKey)==ManagerVerifyResult::Match);
+	CHECK(unwrapVaultKey(ownerDek,newSlots.owner,store.current.binding,ownerKey,aead) && equal(ownerDek,newDek));
+	// 再起動後も消費済みの独立試行数を使用する。
+	CHECK(!begin(previous) && store.current.owner.recoveryAttempts.remaining==7);
+	ManagerRecovery<RecoveryStore,Aead> restarted(access,store,aead,8,session);
+	auto beginRestart=[&](){ return restarted.begin(1,ManagerTransport::VerifiedHttps,true,now,live,next,password,15,ManagerKdfMin,rng); };
+	CHECK(beginRestart() && restarted.takeRecovery(1,now,live,output)); connected=false; restarted.poll(now,live);
+	CHECK(restarted.state()==S::Aborted && store.current.owner.recoveryAttempts.remaining==6 && store.commits==1); connected=true;
+	CHECK(beginRestart() && restarted.takeRecovery(1,now,live,output) && restarted.confirmRecovery(1,now,live,output.data(),32));
+	++store.current.owner.attempts.revision;
+	CHECK(restarted.commit(1,now,live,permit)==C::Conflict && store.commits==1);
+	CHECK(beginRestart() && restarted.takeRecovery(1,now,live,output) && restarted.confirmRecovery(1,now,live,output.data(),32));
+	store.commitResult=C::Uncertain;
+	CHECK(restarted.commit(1,now,live,permit)==C::Uncertain && !beginRestart() && store.commits==1);
+	store.current.owner.recoveryAttempts.remaining=0;
+	ManagerRecovery<RecoveryStore,Aead> exhausted(access,store,aead,8,session);
+	CHECK(!exhausted.begin(1,ManagerTransport::VerifiedHttps,true,now,live,next,password,15,ManagerKdfMin,rng));
+}
+int main(){ testEnrollment(); testInterruptions(); testRecovery(); std::cout<<"manager enrollment tests PASS\n"; }
