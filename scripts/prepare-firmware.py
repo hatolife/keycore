@@ -104,11 +104,83 @@ def add_credential_secret_cleanup(stage):
     replace_once(path, 'uint8_t cert[2048], outk[32];', 'uint8_t cert[2048], outk[32] KEYCORE_PIN_WIPE(32);')
 
 
+def add_remaining_secret_cleanup(stage):
+    # PINの検証用HMACと起動時のトークン一時コピーを消去する。
+    path = stage / 'src/fido/cbor_client_pin.c'
+    old = '    uint8_t hmac[32];'
+    text = path.read_text()
+    if text.count(old) != 2:
+        raise RuntimeError(f"Unexpected PIN HMAC declarations: {path}")
+    path.write_text(text.replace(old, '    uint8_t hmac[32] KEYCORE_PIN_WIPE(32);'))
+    # 初回CBOR解析の失敗からerrへ進んでも、初期化済みの鍵だけを消去する。
+    replace_once(path, '    uint8_t keydev[32] = {0};\n', '')
+    signature = 'int cbor_client_pin(const uint8_t *data, size_t len) {'
+    replace_once(path, signature, signature + '\n    uint8_t keydev[32] KEYCORE_PIN_WIPE(32) = {0};')
+
+    path = stage / 'src/fido/fido.c'
+    old = '            uint8_t t[32];'
+    text = path.read_text()
+    if text.count(old) != 2:
+        raise RuntimeError(f"Unexpected startup token declarations: {path}")
+    path.write_text(text.replace(old, '            uint8_t t[32] KEYCORE_PIN_WIPE(32);'))
+
+    # Vaultのベンダー応答エンコード失敗でも、局所の保存庫鍵を破棄する。
+    path = stage / 'src/fido/vault.c'
+    replace_once(path, '#include "vault.h"', '#include "vault.h"\n#include "pin_secret_cleanup.h"\nKEYCORE_PIN_WIPE_SIZE(vault_key, VAULT_KEY_BYTES)')
+    old = '        uint8_t kvault[VAULT_KEY_BYTES] = {0};'
+    text = path.read_text()
+    if text.count(old) != 2:
+        raise RuntimeError(f"Unexpected Vault local key declarations: {path}")
+    path.write_text(text.replace(old, '        uint8_t kvault[VAULT_KEY_BYTES] KEYCORE_PIN_WIPE(vault_key) = {0};'))
+
+
+def add_owned_buffer_cleanup(stage):
+    # ヒープの認証データは割当時のサイズを保持し、解放直前に消去する。
+    for filename in ('cbor_make_credential.c', 'cbor_get_assertion.c'):
+        path = stage / 'src/fido' / filename
+        replace_once(path, '    uint8_t *aut_data = NULL;', '    uint8_t *aut_data = NULL;\n    size_t aut_data_size = 0;')
+        release = '        mbedtls_ecp_keypair_free(&ekey);\n' if filename == 'cbor_make_credential.c' else ''
+        replace_once(path, '    aut_data = (uint8_t *) calloc(1, aut_data_len + clientDataHash.len);',
+                     '    if (clientDataHash.len > SIZE_MAX - aut_data_len) {\n' + release +
+                     '        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }\n'
+                     '    aut_data_size = aut_data_len + clientDataHash.len;\n'
+                     '    aut_data = (uint8_t *) calloc(1, aut_data_size);\n'
+                     '    if (!aut_data) {\n' + release +
+                     '        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }')
+        replace_once(path, '    if (aut_data) {\n        free(aut_data);',
+                     '    if (aut_data) {\n        mbedtls_platform_zeroize(aut_data, aut_data_size);\n        free(aut_data);')
+        if filename == 'cbor_make_credential.c':
+            replace_once(path, '        CBOR_FREE_BYTE_STRING(extensions.credBlob);',
+                         '        if (extensions.credBlob.data && !extensions.credBlob.nofree) {\n'
+                         '            mbedtls_platform_zeroize(extensions.credBlob.data, extensions.credBlob.len);\n        }\n'
+                         '        CBOR_FREE_BYTE_STRING(extensions.credBlob);')
+        else:
+            replace_once(path, '    if (datax) {\n        free(datax);',
+                         '    if (datax) {\n        mbedtls_platform_zeroize(datax, lenx);\n        free(datax);')
+            replace_once(path, '#include "pin_secret_cleanup.h"', '#include "pin_secret_cleanup.h"\nKEYCORE_PIN_WIPE_SIZE(512, 512)')
+            replace_once(path, '    uint8_t ext[512] = {0};\n', '')
+            replace_once(path, 'int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {',
+                         'int cbor_get_assertion(const uint8_t *data, size_t len, bool next) {\n    uint8_t ext[512] KEYCORE_PIN_WIPE(512) = {0};')
+
+    path = stage / 'src/fido/credential.c'
+    replace_once(path, '            CBOR_FREE_BYTE_STRING(cred->extensions.credBlob);',
+                 '            if (cred->extensions.credBlob.data && !cred->extensions.credBlob.nofree) {\n'
+                 '                mbedtls_platform_zeroize(cred->extensions.credBlob.data, cred->extensions.credBlob.len);\n            }\n'
+                 '            CBOR_FREE_BYTE_STRING(cred->extensions.credBlob);')
+
+    # KEEPALIVEには独立したゼロ初期化済みフレームを使う。進行中の応答には触れない。
+    path = stage / 'pico-keys-sdk/src/usb/hid/hid.c'
+    replace_once(path, '    CTAPHID_FRAME *resp = (CTAPHID_FRAME *) (hid_tx[ITF_HID_CTAP].buffer + sizeof(hid_tx[ITF_HID_CTAP].buffer) - 64);\n    //memset(ctap_resp, 0, sizeof(CTAPHID_FRAME));',
+                 '    CTAPHID_FRAME frame = {0};\n    CTAPHID_FRAME *resp = &frame;')
+
+
 def prepare(source, stage, integrated):
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
     add_pin_secret_cleanup(stage)
     add_credential_secret_cleanup(stage)
+    add_remaining_secret_cleanup(stage)
+    add_owned_buffer_cleanup(stage)
     sdk = stage / 'pico-keys-sdk'
     button = sdk / 'src/button.c'
     replace_once(button, '#include "button.h"', '#include "button.h"\n#include "presence.h"')
@@ -135,6 +207,23 @@ def prepare(source, stage, integrated):
         }
     }
 ''')
+    # BOOTSEL専用構成は既存のロックアウト付きbutton_taskの実測を利用する。
+    replace_once(button, 'void button_task(void) {', '''#if defined(SS44_CONFIG_APPROVAL_SOURCE) && SS44_CONFIG_APPROVAL_SOURCE == 2
+extern void keycore_ss44_config_bootsel_sample(uint32_t, bool);
+#endif
+void button_task(void) {''')
+    replace_once(button, '        button_last_poll = now;', '''        button_last_poll = now;
+#if defined(SS44_CONFIG_APPROVAL_SOURCE) && SS44_CONFIG_APPROVAL_SOURCE == 2
+        keycore_ss44_config_bootsel_sample(now, current_button_state);
+        return;
+#endif''')
+    replace_once(button, '        multicore_lockout_end_timeout_us(1000);', '''#if defined(SS44_CONFIG_APPROVAL_SOURCE) && SS44_CONFIG_APPROVAL_SOURCE == 2
+        if (!multicore_lockout_end_timeout_us(1000)) {
+            panic("KeyCore BOOTSEL lockout release failed");
+        }
+#else
+        multicore_lockout_end_timeout_us(1000);
+#endif''')
     replace_once(button, 'int button_wait(void) {', 'int button_wait(void) {\n    if (req_button_pending) { return 2; }')
     if integrated:
         # 複合版ではUSB接続世代に拘束した共通承認処理を使用する。

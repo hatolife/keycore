@@ -71,6 +71,7 @@ python3 tests/test_inventory_bindings.py
 python3 tests/test_bound_metadata.py
 python3 tests/test_inventory_native_vectors.py
 python3 tests/test_manager_bound_inventory.py
+python3 tests/test_inventory_rebind.py
 python3 tests/test_inventory_vault_roundtrip.py
 python3 tests/test_capture_metadata.py
 python3 tests/test_credential_catalog.py
@@ -79,6 +80,7 @@ python3 tests/test_credential_management_service.py
 python3 tests/test_selective_backup.py
 python3 tests/test_shared_keymap.py
 if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
+	python3 tests/test_backup_packets.py
 	python3 tests/test_backup_openpgp.py
 	python3 tests/test_backup_passphrase.py
 	python3 tests/test_backup_mixed.py

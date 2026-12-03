@@ -35,6 +35,20 @@ public:
 private:
 	Store& store_;
 	HistorySnapshotResize<Snapshot> resize_;
+	// 確定画像を読み込んだ後の表示・予約生成を共用する。
+	template<class Validator> void prepareLoaded(Snapshot& scratch,const Payload& image,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,View& view,Validator validator){
+		view.limits=scratch.limits; view.requested=requested; view.revision=scratch.revision; view.count=scratch.count;
+		for(std::size_t i=0;i<scratch.count;++i){ const auto& e=scratch.entries[i]; view.entries[i]={e.info,e.nameLength,e.name}; }
+		view.status=resize_.prepare(image,scratch,board,context,g,requested,selected,selectedCount,validator);
+		view.capacity.plan=resize_.plan();
+		// 変更なしの場合も現在/要求値の試算を表示する。
+		if(view.status==S::Unchanged){ view.capacity.plan.current=estimateHistoryCapacity(g,view.limits.history,view.limits.profiles); view.capacity.plan.requested=view.capacity.plan.current; view.capacity.plan.status=HistoryResizeStatus::Ready; }
+		view.capacity.reservedBytes=g.reservedBytes; view.capacity.fixedBytes=static_cast<std::uint32_t>(2*Store::bankBytes()); view.capacity.maxEntries=View::MaxEntries;
+		view.capacity.fixedLimitExceeded=!requested.profiles || requested.profiles>View::MaxEntries || requested.history>View::MaxEntries-requested.profiles;
+		view.capacity.deltaKnown=view.capacity.plan.current.requiredBytes && view.capacity.plan.requested.requiredBytes;
+		if(view.capacity.deltaKnown){ view.capacity.minimumDeltaBytes=static_cast<std::int64_t>(view.capacity.plan.requested.requiredBytes)-view.capacity.plan.current.requiredBytes; }
+		view.proposal=resize_.pendingId();
+	}
 public:
 	explicit HistoryManagerResize(Store& store):store_(store){}
 	void cancel(){ resize_.cancel(); }
@@ -55,17 +69,7 @@ public:
 	template<class Validator,class ReadGuard> bool prepare(Snapshot& scratch,Payload& image,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,View& view,Validator validator,ReadGuard readGuard){
 		view={}; cancel();
 		if(!readGuard() || !store_.load(scratch,board,g,validator) || context.revision!=scratch.revision || !scratch.encode(image,board,g,validator)){ return false; }
-		view.limits=scratch.limits; view.requested=requested; view.revision=scratch.revision; view.count=scratch.count;
-		for(std::size_t i=0;i<scratch.count;++i){ const auto& e=scratch.entries[i]; view.entries[i]={e.info,e.nameLength,e.name}; }
-		view.status=resize_.prepare(image,scratch,board,context,g,requested,selected,selectedCount,validator);
-		view.capacity.plan=resize_.plan();
-		// 変更なしの場合も現在/要求値の試算を表示する。
-		if(view.status==S::Unchanged){ view.capacity.plan.current=estimateHistoryCapacity(g,view.limits.history,view.limits.profiles); view.capacity.plan.requested=view.capacity.plan.current; view.capacity.plan.status=HistoryResizeStatus::Ready; }
-		view.capacity.reservedBytes=g.reservedBytes; view.capacity.fixedBytes=static_cast<std::uint32_t>(2*Store::bankBytes()); view.capacity.maxEntries=View::MaxEntries;
-		view.capacity.fixedLimitExceeded=!requested.profiles || requested.profiles>View::MaxEntries || requested.history>View::MaxEntries-requested.profiles;
-		view.capacity.deltaKnown=view.capacity.plan.current.requiredBytes && view.capacity.plan.requested.requiredBytes;
-		if(view.capacity.deltaKnown){ view.capacity.minimumDeltaBytes=static_cast<std::int64_t>(view.capacity.plan.requested.requiredBytes)-view.capacity.plan.current.requiredBytes; }
-		view.proposal=resize_.pendingId();
+		prepareLoaded(scratch,image,board,context,g,requested,selected,selectedCount,view,validator);
 		if(!readGuard()){ view={}; cancel(); return false; }
 		return true;
 	}
@@ -90,6 +94,31 @@ public:
 		if(!store_.load(scratch,board,g,validator) || !scratch.encode(image,board,g,validator)){ cancel(); return R::StorageError; }
 		if(resize_.confirmEdit(image,scratch,board,context,g,request,proposal,confirmed,candidate,validator)!=HistoryEditStatus::Ready){ return R::Conflict; }
 		return store_.beginUpdate(image,candidate,scratch,board,g,validator,writeGuard);
+	}
+	// 追加の全画像バッファを確保せず、現在画像と確認用バッファを再利用する。
+	template<class Validator,class ReadGuard> bool prepareCompact(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,View& view,Validator validator,ReadGuard readGuard){
+		view={}; cancel();
+		if(!readGuard() || !store_.inspectCommitted(scratch,board,g,validator,[&](const Payload& current){
+			if(context.revision!=scratch.revision){ return false; }
+			prepareLoaded(scratch,current,board,context,g,requested,selected,selectedCount,view,validator); return true;
+		}) || !readGuard()){ view={}; cancel(); return false; }
+		return true;
+	}
+	template<class Validator,class ReadGuard> bool prepareEditCompact(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,const HistoryEditRequest& request,HistoryEditStatus& status,std::uint64_t& proposal,Validator validator,ReadGuard readGuard){
+		status=HistoryEditStatus::Invalid; proposal=0; cancel();
+		if(!readGuard() || !store_.inspectCommitted(scratch,board,g,validator,[&](const Payload& current){
+			if(context.revision!=scratch.revision){ return false; }
+			status=resize_.prepareEdit(current,scratch,board,context,g,request,validator); proposal=resize_.pendingId(); return true;
+		}) || !readGuard()){ status=HistoryEditStatus::Invalid; proposal=0; cancel(); return false; }
+		return true;
+	}
+	template<class Validator,class WriteGuard> R confirmCompact(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t proposal,bool confirmed,Validator validator,WriteGuard writeGuard){
+		const auto result=store_.beginGeneratedUpdate(scratch,board,g,validator,writeGuard,[&](const Payload& current){ return resize_.confirmCompact(current,scratch,board,context,g,requested,selected,selectedCount,proposal,confirmed,validator); });
+		cancel(); return result;
+	}
+	template<class Validator,class WriteGuard> R confirmEditCompact(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,const HistoryEditRequest& request,std::uint64_t proposal,bool confirmed,Validator validator,WriteGuard writeGuard){
+		const auto result=store_.beginGeneratedUpdate(scratch,board,g,validator,writeGuard,[&](const Payload& current){ return resize_.confirmEditCompact(current,scratch,board,context,g,request,proposal,confirmed,validator); });
+		cancel(); return result;
 	}
 };
 }

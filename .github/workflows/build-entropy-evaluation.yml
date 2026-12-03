@@ -2,7 +2,7 @@ name: Build isolated RP2040 entropy evaluation UF2
 on:
   workflow_dispatch:
   push:
-    branches: [artifact-build]
+    branches: [artifact-build, main]
     paths: [.ci/entropy-build-request.txt]
 permissions:
   contents: read

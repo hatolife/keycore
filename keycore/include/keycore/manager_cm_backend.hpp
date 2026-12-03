@@ -1,0 +1,79 @@
+#pragma once
+#include <keycore/manager_cm_session.hpp>
+namespace keycore {
+// CTAP内部専用の借用情報。秘密鍵・公開鍵を含めず、コールバック外に識別子を保持しない。
+struct ManagerCmRecord {
+	ManagerPasskeyDisplay display{};
+	const std::uint8_t* credential=nullptr;
+	std::size_t credentialSize=0;
+	const std::uint8_t* user=nullptr;
+	std::size_t userSize=0;
+	bool valid() const{ return display.valid() && credential && credentialSize && credentialSize<=4096 && user && userSize && userSize<=64; }
+};
+// ProviderはgrantのCM権限を各呼出しで検査する。全操作は同じCoordinatorの排他下で実行する。
+// info(grant,info), withRecord(grant,index,visit), erase(grant,revision,index,verify) はboolを返す。
+// withRecordは検証済みの借用行を同期で一度だけvisitへ渡す。eraseは世代と行を再取得し、verifyがtrueの場合だけ標準CMの個別削除を確定する。
+// eraseは同じcredential IDが複数存在する場合を拒否し、他の行を変更しない。全標準CTAP変更をrevisionへ反映する。
+// Clockは単調ms、DigestはManagerCmRecordのRP ID・credential ID・user handleを長さ付きで暗号学的に拘束する。
+template<class Provider,class Clock,class Digest> class ManagerCmBackend {
+	ManagerCmSession<Provider>& cm_;
+	Provider& provider_;
+	Clock& clock_;
+	Digest& digest_;
+	static void wipe(ManagerPasskeyRecord& r){ volatile unsigned char* p=reinterpret_cast<volatile unsigned char*>(&r); for(std::size_t i=0;i<sizeof(r);++i){ p[i]=0; } }
+	bool authorized(std::uint32_t session,std::uint64_t grant){ return grant && cm_.grantFor(session,clock_())==grant; }
+	bool readRecord(std::uint64_t grant,std::uint32_t index,ManagerPasskeyRecord& out){
+		bool seen=false,valid=false;
+		const bool ok=provider_.withRecord(grant,index,[&](const ManagerCmRecord& raw){
+			if(seen){ valid=false; return false; }
+			seen=true;
+			valid=raw.valid() && digest_(raw,out.identity);
+			if(valid){ out.display=raw.display; valid=out.valid(); }
+			return valid;
+		});
+		return ok && seen && valid;
+	}
+public:
+	ManagerCmBackend(ManagerCmSession<Provider>& cm,Provider& provider,Clock& clock,Digest& digest):cm_(cm),provider_(provider),clock_(clock),digest_(digest){}
+	ManagerCmBackend(const ManagerCmBackend&)=delete;
+	ManagerCmBackend& operator=(const ManagerCmBackend&)=delete;
+	std::uint32_t now(std::uint32_t){ return clock_(); }
+	bool info(std::uint32_t session,ManagerPasskeyInfo& out){
+		out={}; const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo candidate{};
+		if(!grant || !provider_.info(grant,candidate) || !candidate.revision || candidate.existing>1024 || !authorized(session,grant)){ return false; }
+		out=candidate; return true;
+	}
+	bool read(std::uint32_t session,std::uint32_t index,ManagerPasskeyRecord& out){
+		wipe(out); const auto grant=cm_.grantFor(session,clock_());
+		if(!grant || !readRecord(grant,index,out) || !authorized(session,grant)){ wipe(out); return false; }
+		return true;
+	}
+	bool contains(std::uint32_t session,const std::uint8_t* identity,bool& found){
+		found=false; if(!identity){ return false; }
+		const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo before{},after{};
+		if(!grant || !info(session,before)){ return false; }
+		unsigned matches=0; ManagerPasskeyRecord row{};
+		for(std::uint32_t i=0;i<before.existing;++i){
+			if(!readRecord(grant,i,row) || !authorized(session,grant)){ wipe(row); return false; }
+			if(std::memcmp(row.identity,identity,32)==0){ ++matches; }
+			wipe(row);
+			if(matches>1){ return false; }
+		}
+		if(!info(session,after) || !(before==after) || !authorized(session,grant)){ return false; }
+		found=matches==1; return true;
+	}
+	template<class Permit> bool erase(std::uint32_t session,std::uint64_t revision,std::uint32_t index,const std::uint8_t* identity,Permit permit){
+		if(!identity || !revision){ return false; }
+		const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo before{};
+		if(!grant || !info(session,before) || before.revision!=revision || index>=before.existing){ return false; }
+		bool seen=false,approved=false;
+		const bool ok=provider_.erase(grant,revision,index,[&](const ManagerCmRecord& raw){
+			if(seen){ approved=false; return false; }
+			seen=true; ManagerPasskeyRecord candidate{};
+			approved=raw.valid() && digest_(raw,candidate.identity) && std::memcmp(candidate.identity,identity,32)==0 && cm_.stillAuthorized(session,grant,clock_()) && permit();
+			wipe(candidate); return approved;
+		});
+		return ok && seen && approved && authorized(session,grant);
+	}
+};
+}

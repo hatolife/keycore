@@ -1,4 +1,5 @@
-#include <manager_vault_inventory_service.hpp>
+#include <manager_http_inventory.hpp>
+#include <string>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/md.h>
@@ -66,12 +67,12 @@ using W=OwnerLogWrite;
 // 0032のpack / plan_bound_capture / plan_local_editで生成した架空データを用いる。
 constexpr char beforeDoc[]=R"json({"version":1,"inventory":{"version":1,"items":[{"id":"11111111111111111111111111111111","kind":"fido2-discoverable","device":"local-1","service":"Example","rp_id":"example.invalid","account":"same","comment":"","source":"device","presence":"present","pin_configured":null,"recovery":"pending","times":{"created_at":null,"registered_at":null,"first_seen_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"last_verified_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"replaced_at":null,"deleted_at":null,"last_used_at":null}}]},"bindings":{"10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2":"11111111111111111111111111111111"},"key_check":"ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"})json";
 constexpr char afterDoc[]=R"json({"version":1,"inventory":{"version":2,"items":[{"id":"11111111111111111111111111111111","kind":"fido2-discoverable","device":"local-1","service":"Example","rp_id":"example.invalid","account":"same","comment":"note <tag>","source":"device","presence":"present","pin_configured":null,"recovery":"pending","times":{"created_at":null,"registered_at":null,"first_seen_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"last_verified_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"replaced_at":null,"deleted_at":null,"last_used_at":null},"display_label":"work"}]},"bindings":{"10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2":"11111111111111111111111111111111"},"key_check":"ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"})json";
-// 試験専用の厳密な既知値検査。製品用JSONスキーマ検査を代替しない。
-struct Validator {
+// 実台帳検証器を使用し、遷移拒否の試験だけ追加で注入する。
+struct Validator : InventoryMetadataValidator {
+	Validator():InventoryMetadataValidator("11111111111111111111111111111111"){}
 	bool allowed=true;
 	static bool equal(const std::uint8_t* p,std::size_t n,const char* text){ return n==std::strlen(text) && !std::memcmp(p,text,n); }
-	bool valid(const std::uint8_t* p,std::size_t n){ return equal(p,n,beforeDoc) || equal(p,n,afterDoc); }
-	bool transition(const std::uint8_t* a,std::size_t an,const std::uint8_t* b,std::size_t bn){ return allowed && equal(a,an,beforeDoc) && equal(b,bn,afterDoc); }
+	bool transition(const std::uint8_t* a,std::size_t an,const std::uint8_t* b,std::size_t bn){ return allowed && InventoryMetadataValidator::transition(a,an,b,bn); }
 };
 template<std::size_t S> bool zero(const SecretBuffer<S>& b){ return std::all_of(b.data(),b.data()+S,[](std::uint8_t v){ return v==0; }); }
 void testInventory(){
@@ -134,7 +135,9 @@ void testService(){
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,inventory);
 	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
 	auto load=[&](){ return service.load(peer,out,size,generation,now,aead,validator); };
-	auto edit=[&](){ return service.replace(peer,1,candidate,sizeof(afterDoc)-1,now,aead,rng,validator); };
+	std::array<char,33> id{}; id.fill('1'); id[32]=0;
+	const std::uint8_t note[]="note <tag>",label[]="work";
+	auto edit=[&](){ return service.editMetadata(peer,1,id,note,sizeof(note)-1,label,sizeof(label)-1,now,aead,rng); };
 	auto login=[&](){ const auto id=owner.beginLogin(1,ManagerTransport::VerifiedHttps,t); CHECK(id && owner.complete(1,id,true,t)); };
 	auto unlock=[&](){ CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; })); };
 	CHECK(!load() && zero(out) && edit()==W::Denied);
@@ -147,6 +150,9 @@ void testService(){
 	--peer.generation; CHECK(!load() && edit()==W::Denied); ++peer.generation;
 	const auto fido=coordinator.beginFido(); CHECK(fido && !load() && edit()==W::Denied); CHECK(coordinator.finishFido(fido));
 	CHECK(load() && generation==1 && Validator::equal(out.data(),size,beforeDoc));
+	CHECK(service.readInventory(peer,out,size,generation,now,aead) && generation==1);
+	const char forbidden[]="key_check"; CHECK(std::search(out.data(),out.data()+size,forbidden,forbidden+sizeof(forbidden)-1)==out.data()+size);
+	const char forbidden2[]="bindings"; CHECK(std::search(out.data(),out.data()+size,forbidden2,forbidden2+sizeof(forbidden2)-1)==out.data()+size);
 	// 次ページ前の期限切れでは旧世代を保持し、鍵解除をやり直す。
 	flash.clock=&t; flash.advance=30000; CHECK(edit()==W::Denied); flash.clock=nullptr;
 	CHECK(anchor.current.revision==1 && !load() && zero(out)); unlock(); CHECK(load() && generation==1);
@@ -154,7 +160,39 @@ void testService(){
 	flash.budget=Bytes; anchor.clock=&t; anchor.advance=30000; CHECK(edit()==W::Uncertain); anchor.clock=nullptr;
 	CHECK(anchor.current.revision==2 && !load() && zero(out)); lifecycle.logout(); login(); unlock();
 	CHECK(load() && generation==2 && Validator::equal(out.data(),size,afterDoc));
-	CHECK(edit()==W::Conflict); lifecycle.logout(); CHECK(!load() && zero(out));
+	CHECK(edit()==W::Conflict); lifecycle.logout(); CHECK(!load() && zero(out)); CHECK(!service.readInventory(peer,out,size,generation,now,aead) && zero(out));
+}
+void testRoute(){
+	using Service=ManagerVaultInventoryService<N,2,Capacity,1,Page,Flash,Auth,Anchor,Virgin>; using S=ManagerHttpStatus;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
+	const Store::Records first{{{1,reinterpret_cast<const std::uint8_t*>(beforeDoc),sizeof(beforeDoc)-1},{4,nullptr,0}}};
+	SecretBuffer<32> dek; std::memset(dek.data(),0x11,32); Aead aead; Auth auth; auth.key.fill(0x42); Rng rng; Flash flash; Anchor anchor; bool virgin=true;
+	Log log(flash,auth,anchor); Store store(log,{virgin},specs,vault,20); Inventory inventory(store);
+	std::uint32_t t=0; auto now=[&](){ return t; }; auto yes=[](){ return true; };
+	CHECK(store.provision(dek,first,aead,rng,yes)==W::Saved); virgin=false; flash.budget=Bytes;
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,inventory);
+	ManagerInventoryHttpRoute<Capacity,Service,decltype(now),Aead,Rng> route(access,owner,lifecycle,service,now,aead,rng);
+	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
+	const auto login=owner.beginLogin(1,peer.transport,t); CHECK(login && owner.complete(1,login,true,t));
+	auto unlock=[&](){ CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; })); };
+	std::array<std::uint8_t,Capacity+4> output{}; std::size_t written=0;
+	const char csrf[]="11111111111111111111111111111111"; ManagerHttpPolicy policy{"keycore.invalid","https://keycore.invalid",csrf,2600};
+	auto call=[&](const char* path,const std::string& body,std::size_t capacity=Capacity+4){
+		const auto raw=std::string("POST ")+path+" HTTP/1.1\r\nHost: keycore.invalid\r\nOrigin: https://keycore.invalid\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\nContent-Length: "+std::to_string(body.size())+"\r\n\r\n"+body;
+		ManagerHttpRequest req{}; CHECK(ManagerHttp::parse(raw.data(),raw.size(),policy,req)==ManagerHttpResult::Ok);
+		return route.dispatch(req,peer,t,output.data(),capacity,written);
+	};
+	const char* read="/api/v1/inventory-read"; const char* edit="/api/v1/inventory-metadata-edit";
+	CHECK(call(read,"")==S::Denied); unlock(); CHECK(call(read,"",4)==S::Invalid); CHECK(call(read,"x")==S::Invalid);
+	CHECK(call(read,"")==S::Ok && written>4 && output[0]==1 && route.permit(peer,t));
+	const std::string publicDoc(reinterpret_cast<const char*>(output.data()+4),written-4); CHECK(publicDoc.find("bindings")==std::string::npos && publicDoc.find("key_check")==std::string::npos);
+	unlock(); CHECK(!route.permit(peer,t)); CHECK(call(read,"")==S::Ok && route.permit(peer,t));
+	std::string body(40,'\0'); body[0]=1; body.replace(4,32,32,'1'); body[36]=10; body[38]=4; body+="note <tag>work";
+	for(std::size_t cut=0;cut<body.size();++cut){ CHECK(call(edit,body.substr(0,cut))==S::Invalid && !written); }
+	auto bad=body; bad[4]='z'; CHECK(call(edit,bad)==S::Invalid); bad=body; bad[40]=0; CHECK(call(edit,bad)==S::Invalid);
+	CHECK(call(edit,body)==S::Ok && !written && route.permit(peer,t)); CHECK(call(edit,body)==S::Conflict && !written);
+	CHECK(call(read,"")==S::Ok && output[0]==2 && std::string(reinterpret_cast<const char*>(output.data()+4),written-4).find("note <tag>")!=std::string::npos);
+	lifecycle.logout(); CHECK(!route.permit(peer,t) && call(read,"")==S::Denied); CHECK(call("/api/v1/other","")==S::NotFound);
 }
 void testKeyGuard(){
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerSecretLifecycle lifecycle(access,owner);
@@ -166,4 +204,4 @@ void testKeyGuard(){
 	CHECK(owner.authenticated(1,t));
 	CHECK(!lifecycle.withManagerKeyGuarded(1,now,yes,[](const SecretBuffer<32>&,auto){ CHECK(false); return true; }));
 }
-int main(){ testInventory(); testService(); testKeyGuard(); std::cout<<"vault inventory PASS\n"; }
+int main(){ testInventory(); testService(); testRoute(); testKeyGuard(); std::cout<<"vault inventory PASS\n"; }

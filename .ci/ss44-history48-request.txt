@@ -1,2 +1,2 @@
-Generate SS44 history48 UF2
-Source main: 746c15b6c3e178fe7f3d0e555a8b324fedb8006f
+0015 history48 update manifest and local regression
+1005e8b07215714d122cdb0f8163c864379372ee

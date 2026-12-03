@@ -49,6 +49,7 @@ extern "C" bool is_req_button_pending(void);
 #include <keycore/manager_access.hpp>
 #include <keycore/config_notice.hpp>
 #include "config_approval_policy.hpp"
+#include "config_button_input.hpp"
 #include "config_notice_settings.hpp"
 #include "config_approval_settings.hpp"
 #ifndef SS44_CONFIG_NOTICE_STYLE
@@ -109,28 +110,33 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
-ManagerAccess managerAccess({true,false,false});
+ManagerAccess managerAccess({true,false,false,ManagerTransport::ConfigHid});
 ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy);
 #ifdef SS44_FIDO_LOCAL_PRESENCE
-constexpr std::uint32_t ApprovalPolicyAllowed=FidoPolicy.mode==PresenceMode::Any?ConfigAllowedKeys:ConfigAllowedKeys&~FidoCaptureMask;
+constexpr std::uint32_t ApprovalPolicyAllowed=ConfigExternalApproval?ConfigSourceKeys:(FidoPolicy.mode==PresenceMode::Any?ConfigAllowedKeys:ConfigAllowedKeys&~FidoCaptureMask);
 #else
-constexpr std::uint32_t ApprovalPolicyAllowed=ConfigAllowedKeys;
+constexpr std::uint32_t ApprovalPolicyAllowed=ConfigSourceKeys;
 #endif
-ConfigApprovalSettings approvalSettings(managerAccess,{ConfigApprovalGesture,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs},ApprovalPolicyAllowed,applyApprovalSettings);
+ConfigButtonInput approvalButton(ConfigSourceGap);
+#if SS44_CONFIG_APPROVAL_SOURCE == 1
+ConfigGpioPort approvalGpioPort;
+ConfigGpio<ConfigGpioPort> approvalGpio(approvalGpioPort);
+#endif
+ConfigApprovalSettings approvalSettings(managerAccess,{ConfigApprovalGesture,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs,ConfigInitialStyle},ApprovalPolicyAllowed,applyApprovalSettings);
 ConfigGesture entryGesture(ConfigEntryGesture,ConfigAllowedKeys);
 std::uint32_t writeToken=0;
-bool releaseTracked=false;
+bool releaseTracked=false,heldSaveReserved=false;
 std::uint32_t releaseMask=0;
 bool writeCheck();
 #ifdef SS44_HISTORY48_PREVIEW
 StagedRp2040History48Port approvalPort(writeCheck);
 HistoryApprovalStore<Master,StagedRp2040History48Port> approvalStore(master,dynamic,approvalPort);
-ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore),DanceSaveTarget<DanceCapacity>> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ConfigAllowedKeys,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs);
+ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore),DanceSaveTarget<DanceCapacity>> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ApprovalPolicyAllowed,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs,ConfigExternalApproval,ConfigSourceGap);
 #else
 StagedRp2040FlashPort approvalPort(writeCheck);
 ReservedKeymapStore<KeyCount*Layers,StagedRp2040FlashPort> approvalStore(approvalPort,BoardId);
-ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore)> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ConfigAllowedKeys,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs);
+ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore)> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ApprovalPolicyAllowed,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs,ConfigExternalApproval,ConfigSourceGap);
 #endif
 struct UsbCompletion {
 	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
@@ -141,9 +147,9 @@ UsbCompletion completion;
 #ifdef SS44_HISTORY48_PREVIEW
 void historyDiagnostic(ConfigPacket& response){ approvalStore.diagnostic(response); }
 std::uint8_t historyEntryDiagnostic(const ConfigPacket& request,ConfigPacket& response){ if(request[1]==21){ return approvalStore.entryDiagnostic(request,response); } return approvalStore.entryName(request,response); }
-ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic,historyEntryDiagnostic);
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic,historyEntryDiagnostic,ConfigApprovalSource,static_cast<std::uint8_t>(ConfigInitialStyle));
 #else
-ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture);
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,nullptr,nullptr,ConfigApprovalSource,static_cast<std::uint8_t>(ConfigInitialStyle));
 #endif
 #elif defined(SS44_APPROVAL_HOST_PREVIEW)
 // ホスト統合試験専用。保存を実行するポートを持たない。
@@ -194,7 +200,7 @@ void resetFeature(){
 	entropyCapture.cancel();
 #endif
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
-	approvalHid.reset();
+	approvalHid.reset(); approvalButton.reset(); heldSaveReserved=false;
 	entryGesture.reset(); releaseTracked=false; releaseMask=0; writeToken=0;
 	if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); }
 #else
@@ -296,9 +302,9 @@ bool transactionActive(){
 // Secureの保護設定サービスだけが呼ぶ。入力停止と保存排他は適用直前にも検査する。
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy){
 	const auto now=to_ms_since_boot(get_absolute_time());
-	if(get_core_num()!=0 || managerAccess.mode()!=ManagerMode::Secure || !session.matches(keycore_usb_generation(),available()) || !authIdle() || !inputsIdle(now) || !usbQuiet() || writeToken || transactionActive() || !policy.valid(ApprovalPolicyAllowed)){ return false; }
+	if(get_core_num()!=0 || managerAccess.mode()!=ManagerMode::Secure || !session.matches(keycore_usb_generation(),available()) || !authIdle() || !inputsIdle(now) || !usbQuiet() || writeToken || transactionActive() || !policy.valid(ApprovalPolicyAllowed) || (policy.style==ConfigApprovalStyle::Held && ConfigApprovalSource!=1)){ return false; }
 	if(!approvalFlow.configure(policy.gesture,policy.waitMs,policy.sessionMs,policy.saveMs)){ return false; }
-	approvalHid.configureApproval(policy.gesture); entryGesture.reset(); releaseTracked=false; releaseMask=0; return true;
+	approvalHid.configureApproval(policy.gesture,static_cast<std::uint8_t>(policy.style)); approvalButton.reset(); heldSaveReserved=false; entryGesture.reset(); releaseTracked=false; releaseMask=0; return true;
 }
 bool saveFormatSupported(){
 #ifdef SS44_HISTORY48_PREVIEW
@@ -313,16 +319,33 @@ bool saveFormatSupported(){
 bool managerAdmits(ManagerOperation op,bool physical){
 	return managerAccess.admit(op,{ManagerTransport::ConfigHid,false,false,physical,false,managerAccess.generation()});
 }
+bool heldApproval(){ return approvalSettings.policy().style==ConfigApprovalStyle::Held; }
+// GP8はIRQ停止中も実ピンを確認できる。BOOTSEL押下中のFlash書込みは許可しない。
+bool buttonReady(std::uint32_t now){
+	if(!ConfigExternalApproval){ return true; }
+#if SS44_CONFIG_APPROVAL_SOURCE == 1
+	const auto pin=approvalGpio.readOwned();
+	if(heldApproval()){ return pin==ConfigPinState::Pressed && approvalButton.pressed(now); }
+	return pin==ConfigPinState::Released && approvalButton.released(now);
+#else
+	return approvalButton.released(now);
+#endif
+}
 // IRQガードからも使うため接続の更新や予約解除を行わない。
 ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
 	const auto generation=keycore_usb_generation();
-	const bool eligible=session.matches(generation,available()) && authIdle() && managerAccess.mode()==ManagerMode::Basic;
+	const bool heldRequired=heldApproval() && !approvalFlow.waiting() && approvalFlow.noticeRemaining(now)!=0;
+	const bool eligible=session.matches(generation,available()) && authIdle() && managerAccess.mode()==ManagerMode::Basic && (!ConfigExternalApproval || approvalButton.fresh(now)) && (!heldRequired || buttonReady(now));
 	const bool reserved=approvalFlow.state()==SaveState::Pending;
 	SaveReadiness ready=SaveReadiness::Waiting;
 	std::uint32_t raw=0;
-	const bool restarted=releaseTracked && master.localRawMask(now,raw) && (raw&~releaseMask);
-	if(!eligible || (reserved && (!saveFormatSupported() || (linkOk && splitBus().remoteRawActive(now)) || restarted))){ ready=SaveReadiness::Cancel; }
-	else if(inputsIdle(now) && usbQuiet()){ ready=SaveReadiness::Ready; }
+	const bool localKnown=master.localRawMask(now,raw);
+	const bool otherLocal=ConfigExternalApproval && localKnown && raw;
+	bool sourceKnown=localKnown;
+	if(ConfigExternalApproval){ sourceKnown=approvalButton.raw(now,raw); }
+	const bool restarted=releaseTracked && sourceKnown && (raw&~releaseMask);
+	if(!eligible || (reserved && (!saveFormatSupported() || (linkOk && splitBus().remoteRawActive(now)) || restarted || otherLocal))){ ready=SaveReadiness::Cancel; }
+	else if(inputsIdle(now) && usbQuiet() && buttonReady(now)){ ready=SaveReadiness::Ready; }
 	return {{generation,managerAccess.generation(),eligible},now,ready,transactionActive()};
 }
 // HIDコールバックでも期限・競合を確認し、次回走査まで失効を遅らせない。
@@ -330,14 +353,14 @@ void refreshApprovalMode(std::uint32_t now){
 	if(managerAccess.mode()!=ManagerMode::Basic){ return; }
 	const auto e=approvalEvidence(now);
 	const bool allowed=approvalFlow.sessionAllowed(e);
-	if(!e.context.eligible || (!approvalFlow.waiting() && !allowed)){ approvalFlow.cancel(e); managerAccess.stop(); entryGesture.reset(); releaseTracked=false; releaseMask=0; }
+	if(!e.context.eligible || (!approvalFlow.waiting() && !allowed) || (heldSaveReserved && approvalFlow.state()!=SaveState::Pending)){ approvalFlow.cancel(e); managerAccess.stop(); entryGesture.reset(); releaseTracked=false; releaseMask=0; heldSaveReserved=false; }
 }
 bool samplePermission(std::uint32_t now){ refreshApprovalMode(now); return managerAdmits(ManagerOperation::ApplyKeymap,approvalFlow.mayEdit(approvalEvidence(now))); }
 void updateApproval(std::uint32_t now){
 	const auto e=approvalEvidence(now);
 	// 追加承認に使用した押下は解放方向だけを許し、解放後の再押下・別キーを取り消す。
 	std::uint32_t raw=0;
-	if(approvalFlow.readyToSave() && master.localRawMask(now,raw)){
+	if(approvalFlow.readyToSave() && (ConfigExternalApproval?approvalButton.raw(now,raw):master.localRawMask(now,raw))){
 		if(!releaseTracked){ releaseMask=approvalSettings.policy().gesture.keys; releaseTracked=true; }
 		if(raw&~releaseMask){ approvalFlow.cancel(e); }
 		else{ releaseMask=raw; }
@@ -350,7 +373,7 @@ void updateApproval(std::uint32_t now){
 		if(!e.context.eligible || (!approvalFlow.waiting() && !approvalFlow.sessionAllowed(e))){ managerAccess.stop(); }
 		return;
 	}
-	if(!fresh || !session.matches(e.context.usb,available()) || !authIdle()){ entryGesture.reset(); return; }
+	if(!fresh || !session.matches(e.context.usb,available()) || !authIdle() || (ConfigExternalApproval && !approvalButton.released(now))){ entryGesture.reset(); return; }
 	if(entryGesture.sample(e.context.usb,true,sample.raw,sample.stable,now) && managerAccess.select(ManagerMode::Basic,true)){
 		if(!approvalFlow.beginSession(approvalEvidence(now))){ managerAccess.stop(); }
 	}
@@ -362,6 +385,9 @@ ApprovedSaveEvidence writeEvidence(){
 }
 // 共有mutex取得後と各物理操作直前にだけ使用する。USB処理・Flash処理を呼ばない。
 bool writeCheck(){
+#if SS44_CONFIG_APPROVAL_SOURCE == 1
+	if(!buttonReady(to_ms_since_boot(get_absolute_time()))){ return false; }
+#endif
 	const auto e=writeEvidence();
 	return approvalFlow.writePermitted(e) && managerAdmits(ManagerOperation::SaveKeymap,true);
 }
@@ -404,6 +430,13 @@ extern "C" bool keycore_ss44_test_begin_approval(void){
 	return approvalFlow.beginSession(approvalEvidence(to_ms_since_boot(get_absolute_time())));
 }
 #endif
+#if defined(SS44_APPROVAL_SAVE_PREVIEW) && SS44_CONFIG_APPROVAL_SOURCE == 2
+// 上流のcore間ロックアウト済み読取り結果のみ使用する。認証承認とは分離する。
+extern "C" void keycore_ss44_config_bootsel_sample(std::uint32_t now,bool pressed){
+	if(get_core_num()!=0 || !authIdle() || !available()){ approvalButton.reset(); return; }
+	approvalButton.sample(pressed,now);
+}
+#endif
 extern "C" void keycore_keyboard_task(void){
 	if(!initialized){
 		gpio.init(); linkOk=port.init(38400); initialized=true;
@@ -413,6 +446,11 @@ extern "C" void keycore_keyboard_task(void){
 #endif
 	}
 	const auto now=to_ms_since_boot(get_absolute_time());
+#if defined(SS44_APPROVAL_SAVE_PREVIEW) && SS44_CONFIG_APPROVAL_SOURCE == 1
+	const auto pin=approvalGpio.sample();
+	if(!authIdle() || !available() || pin==ConfigPinState::Unavailable){ approvalButton.reset(); }
+	else{ approvalButton.sample(pin==ConfigPinState::Pressed,now); }
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	if(master.entropyBlocked()){ const bool eligible=entropyEligible(); entropyCapture.poll(time_us_64(),keycore_usb_generation(),eligible,master.localEntropyReleased(now)); }
 #endif
@@ -466,10 +504,15 @@ extern "C" void keycore_keyboard_task(void){
 #ifdef SS44_RAM_CONFIG_PREVIEW
 	const auto current=to_ms_since_boot(get_absolute_time());
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
+	if(ConfigExternalApproval){ std::uint32_t raw=0,stable=0; if(approvalButton.take(current,raw,stable)){ approvalFlow.sampleExternal(approvalEvidence(current),raw,stable); } }
 	updateApproval(current);
 #endif
 	const bool allowed=samplePermission(current);
+	#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	feature.tick(keycore_usb_generation(),current,allowed,authIdle() && inputsIdle(current) && buttonReady(current));
+#else
 	feature.tick(keycore_usb_generation(),current,allowed,authIdle() && inputsIdle(current));
+#endif
 #endif
 	const auto* r=queue.front();
 	if(r && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_keyboard_report(ITF_HID_KB,0,r->mods,r->keys.data())){ queue.pop(); }
@@ -521,13 +564,15 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 	if(!keycore_usb_set_consume(ITF_CONFIG,size) || !syncSession()){ resetFeature(); return; }
 	const auto now=to_ms_since_boot(get_absolute_time());
 	const bool allowed=samplePermission(now);
-	const bool idle=authIdle() && inputsIdle(now) && usbQuiet();
+	bool idle=authIdle() && inputsIdle(now) && usbQuiet();
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
+	idle=idle && buttonReady(now);
 	const auto e=approvalEvidence(now);
 	const bool saveAllowed=saveFormatSupported() && managerAdmits(ManagerOperation::SaveKeymap,approvalFlow.sessionAllowed(e));
 	if(approvalFlow.state()!=SaveState::Pending){ releaseTracked=false; releaseMask=0; }
 	if(!approvalHid.set(data,size,e,allowed,idle,saveAllowed,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false))){ resetFeature(); return; }
-	if(approvalHid.takeLock()){ entryGesture.reset(); releaseTracked=false; releaseMask=0; if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); } }
+	if(heldApproval() && approvalFlow.state()==SaveState::Pending){ heldSaveReserved=true; }
+	if(approvalHid.takeLock()){ entryGesture.reset(); releaseTracked=false; releaseMask=0; heldSaveReserved=false; if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); } }
 #else
 	feature.set(data,size,keycore_usb_generation(),now,allowed,idle);
 #endif
@@ -584,5 +629,6 @@ extern "C" void keycore_save_outer_task(void){
 	writeToken=token;
 	struct Clear { ~Clear(){ writeToken=0; keycore_usb_save_revoke(); } } clear;
 	approvalFlow.step(writeEvidence);
+	if(heldSaveReserved && approvalFlow.state()!=SaveState::Pending){ refreshApprovalMode(to_ms_since_boot(get_absolute_time())); }
 }
 #endif

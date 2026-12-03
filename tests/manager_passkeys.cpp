@@ -11,12 +11,13 @@ struct Backend {
 	bool cm=true,failErase=false,ignoreErase=false;
 	unsigned deletes=0;
 	Backend(){ rows[0].display.rp={9,"a.invalid"}; rows[1].display.rp={9,"b.invalid"}; rows[0].identity[0]=1; rows[1].identity[0]=2; }
+	std::uint32_t now(std::uint32_t fallback){ return fallback; }
 	bool info(std::uint32_t session,ManagerPasskeyInfo& out){ if(!cm || !session){ return false; } out=state; return true; }
 	bool read(std::uint32_t session,std::uint32_t i,ManagerPasskeyRecord& out){ if(!cm || !session || i>=state.existing){ return false; } CHECK(!coordinator->beginFido()); out=rows[i]; return true; }
 	bool contains(std::uint32_t session,const std::uint8_t* identity,bool& found){ if(!cm || !session){ return false; } found=false; for(unsigned i=0;i<state.existing;++i){ if(std::memcmp(rows[i].identity,identity,32)==0){ found=true; } } return true; }
-	bool erase(std::uint32_t session,std::uint64_t revision,std::uint32_t i,const std::uint8_t* identity){
+	template<class Permit> bool erase(std::uint32_t session,std::uint64_t revision,std::uint32_t i,const std::uint8_t* identity,Permit permit){
 		CHECK(!coordinator->beginFido());
-		if(!cm || !session || revision!=state.revision || i>=state.existing || std::memcmp(rows[i].identity,identity,32)!=0){ return false; }
+		if(!permit() || !cm || !session || revision!=state.revision || i>=state.existing || std::memcmp(rows[i].identity,identity,32)!=0){ return false; }
 		++deletes; if(ignoreErase){ return true; }
 		for(unsigned j=i+1;j<state.existing;++j){ rows[j-1]=rows[j]; }
 		--state.existing; ++state.remaining; ++state.revision; return !failErase;

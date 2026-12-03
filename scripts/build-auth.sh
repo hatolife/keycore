@@ -60,13 +60,25 @@ case "$ss44_restore" in
 	*) printf 'Invalid KEYCORE_EXTERNAL_FLASH_RESTORE\n' >&2; exit 2 ;;
 esac
 # SS44の書込み版は起動復元・固定TinyUSB・予約領域の組合せだけで明示生成する。
+ss44_style=${KEYCORE_SS44_CONFIG_APPROVAL_STYLE:-timed}
+ss44_source=${KEYCORE_SS44_CONFIG_APPROVAL_SOURCE:-matrix}
 ss44_save=${KEYCORE_SS44_APPROVAL_SAVE_PREVIEW:-0}
+case "$ss44_source" in
+	matrix) ;;
+	gpio|bootsel) [ "$ss44_save" = 1 ] || { printf 'Dedicated approval source requires SS44 approved save\n' >&2; exit 2; } ;;
+	*) printf 'Invalid KEYCORE_SS44_CONFIG_APPROVAL_SOURCE\n' >&2; exit 2 ;;
+esac
+case "$ss44_style" in
+	timed) ;;
+	held) [ "$ss44_save" = 1 ] && [ "$ss44_source" = gpio ] || { printf 'Held settings approval requires dedicated GP8\n' >&2; exit 2; } ;;
+	*) printf 'Invalid KEYCORE_SS44_CONFIG_APPROVAL_STYLE\n' >&2; exit 2 ;;
+esac
 case "$ss44_save" in
 	0) ;;
 	1) [ "$ss44_restore" = 1 ] || { printf 'SS44 approval save requires explicit restore configuration\n' >&2; exit 2; }
 		ss44_notice=${KEYCORE_SS44_CONFIG_NOTICE:-rgb}
 		case "$ss44_notice" in none|rgb|mono) ;; *) printf 'Invalid KEYCORE_SS44_CONFIG_NOTICE\n' >&2; exit 2 ;; esac
-		set -- "$@" -DKEYCORE_SS44_APPROVAL_SAVE_PREVIEW=ON "-DKEYCORE_SS44_CONFIG_NOTICE=$ss44_notice" ;;
+		set -- "$@" -DKEYCORE_SS44_APPROVAL_SAVE_PREVIEW=ON "-DKEYCORE_SS44_CONFIG_NOTICE=$ss44_notice" "-DKEYCORE_SS44_CONFIG_APPROVAL_SOURCE=$ss44_source" "-DKEYCORE_SS44_CONFIG_APPROVAL_STYLE=$ss44_style" ;;
 	*) printf 'Invalid KEYCORE_SS44_APPROVAL_SAVE_PREVIEW\n' >&2; exit 2 ;;
 esac
 ss44_dance=${KEYCORE_SS44_TAP_DANCE_PREVIEW:-0}
@@ -92,6 +104,7 @@ case "$ss44_presence" in
 		set -- "$@" -DKEYCORE_SS44_FIDO_LOCAL_PRESENCE=ON ;;
 	*) printf 'Invalid KEYCORE_SS44_FIDO_LOCAL_PRESENCE\n' >&2; exit 2 ;;
 esac
+[ "$ss44_source" != bootsel ] || [ "$ss44_presence" = 1 ] || { printf 'BOOTSEL approval requires independent local FIDO presence\n' >&2; exit 2; }
 # 読取り専用の試作ポートは予約版Pico 1のみ明示的に有効化する。
 port=${KEYCORE_EXPERIMENTAL_RESERVED_PORT:-0}
 case "$port" in
@@ -176,6 +189,8 @@ if [ "$split_raw" = 1 ]; then name="$name-split-v2"; fi
 if [ "$ram_config" = 1 ]; then name="$name-ram"; fi
 if [ "$ss44_restore" = 1 ]; then name="$name-restore"; fi
 if [ "$ss44_save" = 1 ]; then name="$name-approval-save"; if [ "$ss44_notice" != rgb ]; then name="$name-notice-$ss44_notice"; fi; fi
+if [ "$ss44_source" != matrix ]; then name="$name-approval-$ss44_source"; fi
+if [ "$ss44_style" != timed ]; then name="$name-$ss44_style"; fi
 if [ "$ss44_dance" = 1 ]; then name="$name-tap-dance"; fi
 if [ "$ss44_history" = 1 ]; then name="$name-history48"; fi
 if [ "$ss44_presence" = 1 ]; then name="$name-local-presence"; fi
@@ -217,4 +232,8 @@ if [ "$mode" != baseline ]; then
 	fi
 fi
 cp "$build/pico_fido.uf2" "$out/pico_fido.uf2"
+# 48KiBへの移行後は対応ビルドのUF2とmanifestを組み合わせて事前検査する。
+if [ "$ss44_history" = 1 ]; then
+	python3 "$root/scripts/reserve-keymap-flash.py" history48-manifest "$out/pico_fido.uf2" "$out/history48-manifest.json"
+fi
 printf 'UF2: %s/pico_fido.uf2\n' "$out"

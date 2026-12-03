@@ -99,6 +99,12 @@ const RecoveryBackup=(()=>{
 		if(!ids.has(doc.active)||!integer(doc.next_id,last+1,2**53)){fail();}
 	}
 	function freeze(value){if(value!==null&&typeof value==='object'){for(const v of Object.values(value)){freeze(v);}Object.freeze(value);}return value;}
+	// 本体Secure台帳の読み取りにも同じ厳格な形式検査を使用する。
+	function decodeInventory(data){
+		if(!(data instanceof Uint8Array)||!data.length||data.length>MAX_INVENTORY){fail();}
+		let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch(_){fail();}
+		const doc=strictJson(text);inventory(doc);return freeze(doc);
+	}
 	function decodeDocument(data){
 		if(!(data instanceof Uint8Array)||!data.length||data.length>MAX_BYTES){fail();}
 		let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch(_){fail();}
@@ -112,5 +118,5 @@ const RecoveryBackup=(()=>{
 		if(!accepted.has(doc)||!Array.isArray(kinds)||!kinds.length||new Set(kinds).size!==kinds.length||kinds.some(k=>typeof k!=='string'||!Object.hasOwn(doc.sections,k))){fail();}
 		const sections=Object.create(null);for(const k of kinds){sections[k]=doc.sections[k];}const result=bytes({version:1,sections});decodeDocument(result);return result;
 	}
-	return Object.freeze({MAX_BYTES,decode:decodeDocument,select,keymap:image});
+	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,select,keymap:image});
 })();

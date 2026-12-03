@@ -34,4 +34,27 @@ void testReject(){
 	Keymap map=defaultKeymap(); DynamicKeymap dynamic(map.data(),KeyCount,Layers); std::array<DanceBinding,KeyCount> bindings{}; Master fixed(map,175,10,60,bindings.data()); HistoryRuntime runtime(fixed,dynamic);
 	HistoryRuntime::Image invalid=image; CHECK(!runtime.capture(src.scratch,invalid) && invalid[0]==0 && !runtime.restoreAtBoot(image));
 }
-int main(){ testRoundTrip(); testReject(); std::cout<<"SS44 history runtime PASS\n"; }
+void testLiveApply(){
+	Fixture src; src.configure(1); HistoryRuntime::Image image{}; CHECK(src.runtime.capture(src.scratch,image));
+	Fixture dst; HistoryRuntime::Image before{},read{};
+	CHECK(dst.runtime.capture(dst.scratch,before));
+	auto unchanged=[&](){ CHECK(dst.runtime.capture(dst.scratch,read) && read==before); };
+	CHECK(!dst.runtime.apply(image,0,true,true)); unchanged();
+	dst.scan(0); dst.scan(5);
+	CHECK(!dst.runtime.apply(image,5,false,true)); unchanged();
+	CHECK(!dst.runtime.apply(image,5,true,false)); unchanged();
+	CHECK(!dst.runtime.apply(image,100,true,true)); unchanged();
+	for(auto off:{std::size_t(16+12),std::size_t(16+896+12),image.size()-1}){
+		auto bad=image; bad[off]^=1; CHECK(!dst.runtime.apply(bad,5,true,true)); unchanged();
+	}
+	dst.master.remote({KeysPerSide,true,5}); CHECK(!dst.runtime.apply(image,5,true,true)); unchanged();
+	dst.master.remote({KeysPerSide,false,5});
+	while(dst.master.reports().front()){ dst.master.reports().pop(); }
+	dst.scan(10); dst.scan(15);
+	CHECK(dst.runtime.apply(image,15,true,true));
+	CHECK(dst.runtime.capture(dst.scratch,read) && read==image && dst.master.danceCount()==1 && dst.actions[0].usage==9);
+	CHECK(!dst.runtime.restoreAtBoot(before));
+	dst.master.remote({KeysPerSide,true,16}); dst.master.remote({KeysPerSide,false,17});
+	CHECK(dst.master.reports().front() && dst.master.reports().front()->keys[0]==20);
+}
+int main(){ testRoundTrip(); testReject(); testLiveApply(); std::cout<<"SS44 history runtime PASS\n"; }

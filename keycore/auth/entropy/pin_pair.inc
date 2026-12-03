@@ -23,6 +23,7 @@ static int pin_pair_fail(void){
 	fido_object_authorization_session_invalidate();
 	return PICOKEYS_EXEC_ERROR;
 }
+int keycore_latch_pin_storage_fault(void){ return pin_pair_fail(); }
 static int pin_pair_tag(const uint8_t *record,uint8_t tag[32]){
 	uint8_t base[32];
 	derive_kbase(base);

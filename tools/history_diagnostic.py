@@ -7,6 +7,8 @@ from config_client import DeviceStatusError, ProtocolError, SIZE, STATUS
 
 BOARD = 0x53533434
 OP_HISTORY = 20
+OP_HISTORY_ENTRY = 21
+OP_HISTORY_NAME = 22
 MAX_ENTRIES = 10
 RESERVED_BYTES = 48 * 1024
 LEGACY_BYTES = 8 * 1024
@@ -79,6 +81,50 @@ def decode_diagnostic(response):
 	return HistoryDiagnostic(SOURCES[source], True, revision, history, profiles, used_history, used_profiles)
 
 
+@dataclass(frozen=True)
+class HistoryEntry:
+	id: int
+	profile: bool
+	active: bool
+	protected: bool
+	recovery_required: bool
+	name: str
+
+	@property
+	def removable(self):
+		return not (self.active or self.protected or self.recovery_required)
+
+
+@dataclass(frozen=True)
+class HistoryListing:
+	diagnostic: HistoryDiagnostic
+	entries: tuple
+
+
+def _entry_header(response, revision, index):
+	if struct.unpack_from('<I', response, 4)[0] != revision or response[8:10] != bytes((index, 0)):
+		raise ProtocolError('history entry address mismatch')
+	ident, flags, length = struct.unpack_from('<IBB', response, 10)
+	if not ident or flags & 0xf0 or (flags & 2 and not flags & 1) or length > 32:
+		raise ProtocolError('invalid history entry metadata')
+	return ident, flags, length
+
+
+def _entry_name_part(response, revision):
+	if struct.unpack_from('<I', response, 4)[0] != revision:
+		raise ProtocolError('history name revision mismatch')
+	return response[8:]
+
+
+def _decode_name(data, length):
+	if len(data) != 32 or any(data[length:]):
+		raise ProtocolError('invalid history name padding')
+	name = data[:length].decode('utf-8', errors='strict')
+	if any(ord(c) < 32 or 0x7f <= ord(c) <= 0x9f for c in name):
+		raise ProtocolError('invalid history name characters')
+	return name
+
+
 class HistoryDiagnosticClient:
 	# 同じHID接続の排他的所有・接続世代通知は上位Managerの責務とする。
 	def __init__(self, client, access, connected):
@@ -93,13 +139,15 @@ class HistoryDiagnosticClient:
 		if self._client.faulted:
 			raise ProtocolError('configuration client faulted')
 
-	def read(self):
+	def _check_board(self):
 		self._require()
 		if self._client.board_id() != BOARD:
 			raise ProtocolError('history diagnostic requires SS44')
+
+	def _exchange(self, op, payload, decode):
 		self._require()
 		self._client.sequence = (self._client.sequence + 1) & 255
-		packet = bytes((1, OP_HISTORY, self._client.sequence, 0)) + bytes(12)
+		packet = bytes((1, op, self._client.sequence, 0)) + payload
 		try:
 			response = self._client.exchange(packet)
 			self._require()
@@ -109,9 +157,41 @@ class HistoryDiagnosticClient:
 				if response[3] not in STATUS or any(response[4:]):
 					raise ProtocolError('invalid history error response')
 			else:
-				return decode_diagnostic(response)
+				return decode(response)
 		except (OSError, RuntimeError, ValueError, TypeError) as e:
 			self._client.faulted = True
 			raise ProtocolError('history diagnostic uncertain; reconnect before reading') from e
 		# 正常形式の拒否応答だけは通信異常と区別する。
 		raise DeviceStatusError(response[3])
+
+	def read(self):
+		self._check_board()
+		return self._exchange(OP_HISTORY, bytes(12), decode_diagnostic)
+
+	def read_entries(self):
+		# 先頭と末尾で確定済み改訂・件数を照合する。競合時は途中の一覧を返さない。
+		self._check_board()
+		before = self._exchange(OP_HISTORY, bytes(12), decode_diagnostic)
+		if not before.ready or before.source == 'empty':
+			return HistoryListing(before, ())
+		entries = []
+		try:
+			for index in range(before.history_count + before.profile_count):
+				payload = struct.pack('<IBB6x', before.revision, index, 0)
+				ident, flags, length = self._exchange(OP_HISTORY_ENTRY, payload, lambda res: _entry_header(res, before.revision, index))
+				name = bytearray()
+				for part in range(4):
+					payload = struct.pack('<IBB6x', before.revision, index, part)
+					name.extend(self._exchange(OP_HISTORY_NAME, payload, lambda res: _entry_name_part(res, before.revision)))
+				entries.append(HistoryEntry(ident, bool(flags & 1), bool(flags & 2), bool(flags & 4), bool(flags & 8), _decode_name(name, length)))
+			if len({e.id for e in entries}) != len(entries) or sum(e.profile for e in entries) != before.profile_count or sum(e.active for e in entries) != 1:
+				raise ProtocolError('inconsistent history listing')
+		except DeviceStatusError:
+			raise
+		except (OSError, RuntimeError, ValueError, TypeError) as e:
+			self._client.faulted = True
+			raise ProtocolError('invalid history listing; reconnect before reading') from e
+		after = self._exchange(OP_HISTORY, bytes(12), decode_diagnostic)
+		if after != before:
+			raise ProtocolError('history listing changed; refresh explicitly')
+		return HistoryListing(before, tuple(entries))

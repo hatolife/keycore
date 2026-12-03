@@ -8,7 +8,13 @@ static int keycore_finish_verified_pin(uint8_t pin_data[35], bool legacy, const 
 	int ret=PICOKEYS_EXEC_ERROR;
 	pin_derive_session(CONST_BYTE_ARRAY(pin_hash,16),next_session);
 	pin_data[0]=MAX_PIN_RETRIES;
-	if(!legacy && (current || external)){
+	if(!legacy && current){
+		// PIN検証値と実際の暗号化鍵の組が一致することを確認してから認証を許可する。
+		keydev_unlocked=false;
+		memcpy(session_pin,next_session,sizeof(next_session));
+		ret=load_keydev(key);
+		if(ret==PICOKEYS_OK && (!keydev_unlocked || !persist_pin_retry_counter(ef_pin,pin_data,35))){ ret=PICOKEYS_EXEC_ERROR; }
+	}else if(!legacy && external){
 		if(persist_pin_retry_counter(ef_pin,pin_data,35)){ ret=PICOKEYS_OK; }
 	}else if(!external && keycore_rng_reseed()==0){
 		// 旧形式では旧KDFを鍵読込みにだけ使う。

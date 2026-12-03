@@ -113,6 +113,10 @@ def run(emulator,swtpm,preload):
                         finally: sentinel.unlink()
                         print('source fault refuses MakeCredential PASS')
                         expect_error(CtapError.ERR.PROCESSING,ctap.get_info); print('source fault remains latched after recovery PASS')
+                        try: Ctap1(dev).get_version()
+                        except ApduError as err: assert err.code==0x6400
+                        else: raise AssertionError('U2F available despite source fault')
+                        print('source fault refuses U2F dispatcher PASS')
             if preload:
                 with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'update-fault.log') as p:
                     with connect(p,root/'update-fault.log') as dev:
@@ -217,8 +221,29 @@ def run(emulator,swtpm,preload):
                     expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(rp,challenge,[{'type':'public-key','id':reset_cred.credential_id}],pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION))
                     u2f=Ctap1(dev); sig=u2f.authenticate(challenge,app,new_reg.key_handle); sig.verify(app,challenge,new_reg.public_key)
                     print('Reset/new key survives restart and old credential remains rejected PASS')
+            if preload:
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'retry-fault.log') as p:
+                    with connect(p,root/'retry-fault.log') as dev:
+                        ctap=Ctap2(dev); pin=ClientPin(ctap)
+                        for remaining in (7,6):
+                            expect_error(CtapError.ERR.PIN_INVALID,lambda:pin.get_pin_token('87654321',ClientPin.PERMISSION.GET_ASSERTION,rp))
+                            assert pin.get_pin_retries()[0]==remaining
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,lambda:pin.get_pin_token('87654321',ClientPin.PERMISSION.GET_ASSERTION,rp))
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                        print('third wrong PIN with source fault refuses authentication PASS')
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'retry-restart.log') as p:
+                    with connect(p,root/'retry-restart.log') as dev:
+                        ctap=Ctap2(dev); pin=ClientPin(ctap)
+                        retries,power_cycle=pin.get_pin_retries()
+                        assert retries==5 and power_cycle is True,(retries,power_cycle)
+                        pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp)
+                        retries,power_cycle=pin.get_pin_retries()
+                        assert retries==8 and not power_cycle
+                        print('PIN lock and retry count survive source fault and restart PASS')
             logs=['normal.log','restart.log','deleted.log','reset-success.log','reset-restart.log']
-            if preload: logs.extend(['set-pin-fault.log','update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log'])
+            if preload: logs.extend(['set-pin-fault.log','update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log','retry-fault.log','retry-restart.log'])
             for name in logs: assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
             print('No TPM fallback warning PASS')
 

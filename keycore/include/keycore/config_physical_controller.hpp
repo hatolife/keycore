@@ -13,7 +13,7 @@ class ConfigPhysicalController {
 		return c.eligible && c.usb && c.mode;
 	}
 public:
-	ConfigPhysicalController(ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):gesture_(spec,allowed),permit_(sessionMs,saveMs),allowed_(allowed){}
+	ConfigPhysicalController(ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000,std::uint32_t maxGap=5):gesture_(spec,allowed,maxGap),permit_(sessionMs,saveMs),allowed_(allowed){}
 	bool valid() const{ return gesture_.valid() && permit_.valid(); }
 	bool configure(ConfigGestureSpec spec,std::uint32_t sessionMs,std::uint32_t saveMs){
 		if(!ConfigGesture::validSpec(spec,allowed_) || !ConfigTimedPermission::validDurations(sessionMs,saveMs)){ return false; }

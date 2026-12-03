@@ -55,25 +55,43 @@ std::uint32_t save_and_disable_interrupts(){ auto prev=irq; irq=1; return prev; 
 void restore_interrupts(std::uint32_t prev){ irq=prev; }
 #include <flash/reserved_port.h>
 #include <storage_journal.hpp>
+#ifdef SS44_HISTORY48_PREVIEW
+#include <history_configuration_image.hpp>
+#include <history_snapshot.hpp>
+#endif
 extern "C" bool keycore_restore_at_boot(void);
 static unsigned core=0;
 unsigned get_core_num(){ return core; }
 static bool validLayout=true;
-static std::array<std::uint8_t,8192> flash{};
-extern "C" kc_flash_evidence_t keycore_flash_evidence(void){ return {validLayout?0x200000u:0u,0x10000000,0x100fe000,0x100fe000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000}; }
-extern "C" bool keycore_flash_read(size_t offset,uint8_t* out,size_t n){ CHECK(offset>=0xfe000 && offset<0x100000 && n<=0x100000-offset); std::copy_n(flash.begin()+offset-0xfe000,n,out); return true; }
+#ifdef SS44_HISTORY48_PREVIEW
+constexpr std::size_t flashBase=0xf4000,writeEnd=0xfe000;
+#else
+constexpr std::size_t flashBase=0xfe000,writeEnd=0x100000;
+#endif
+static std::array<std::uint8_t,0x100000-flashBase> flash{};
+extern "C" kc_flash_evidence_t keycore_flash_evidence(void){ return {validLayout?0x200000u:0u,0x10000000,0x10000000+flashBase,0x10000000+flashBase,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000}; }
+extern "C" bool keycore_flash_read(size_t offset,uint8_t* out,size_t n){ CHECK(offset>=flashBase && offset<0x100000 && n<=0x100000-offset); std::copy_n(flash.begin()+offset-flashBase,n,out); return true; }
 struct BootFixture {
-	bool read(unsigned slot,std::size_t offset,std::uint8_t* out,std::size_t n){ CHECK(slot<2 && offset+n<=4096); std::copy_n(flash.begin()+slot*4096+offset,n,out); return true; }
-	bool erase(unsigned slot){ CHECK(slot<2); std::fill_n(flash.begin()+slot*4096,4096,0xff); return true; }
-	bool program(unsigned slot,std::size_t offset,const std::uint8_t* in,std::size_t n){ CHECK(slot<2 && offset+n<=4096); std::copy_n(in,n,flash.begin()+slot*4096+offset); return true; }
+	bool read(unsigned slot,std::size_t offset,std::uint8_t* out,std::size_t n){ CHECK(slot<2 && offset+n<=4096); std::copy_n(flash.begin()+0xfe000-flashBase+slot*4096+offset,n,out); return true; }
+	bool erase(unsigned slot){ CHECK(slot<2); std::fill_n(flash.begin()+0xfe000-flashBase+slot*4096,4096,0xff); return true; }
+	bool program(unsigned slot,std::size_t offset,const std::uint8_t* in,std::size_t n){ CHECK(slot<2 && offset+n<=4096); std::copy_n(in,n,flash.begin()+0xfe000-flashBase+slot*4096+offset); return true; }
 };
 void testBoot(){
-	flash.fill(0xff); CHECK(!keycore_restore_at_boot());
+	flash.fill(0xff);
+#ifndef SS44_HISTORY48_PREVIEW
+	CHECK(!keycore_restore_at_boot());
+#endif
 	auto map=ss44::defaultKeymap(); map[0]=key(14); DynamicKeymap dynamic(map.data(),ss44::KeyCount,ss44::Layers);
 	StorageJournal<16+4*ss44::KeyCount*ss44::Layers,256> journal; decltype(journal)::Payload image{}; BootFixture fixture;
-	CHECK(saveKeymap(dynamic,0x5049434fu,image.data(),image.size()) && journal.save(fixture,image)); CHECK(!keycore_restore_at_boot());
+	CHECK(saveKeymap(dynamic,0x5049434fu,image.data(),image.size()) && journal.save(fixture,image)); 
+#ifndef SS44_HISTORY48_PREVIEW
+	CHECK(!keycore_restore_at_boot());
+#endif
 	CHECK(saveKeymap(dynamic,ss44::BoardId,image.data(),image.size()) && journal.save(fixture,image));
-	core=1; CHECK(!keycore_restore_at_boot()); core=0; validLayout=false; CHECK(!keycore_restore_at_boot()); validLayout=true;
+	core=1; CHECK(!keycore_restore_at_boot()); core=0;
+#ifndef SS44_HISTORY48_PREVIEW
+	validLayout=false; CHECK(!keycore_restore_at_boot()); validLayout=true;
+#endif
 	const auto before=flash; CHECK(keycore_restore_at_boot()); CHECK(flash==before);
 }
 extern "C" void keycore_save_outer_task(void);
@@ -92,14 +110,14 @@ bool allowPhysicalWrite(){
 	const auto previous=save_and_disable_interrupts(); ++guardChecks; const bool ok=check(); restore_interrupts(previous); return ok;
 }
 extern "C" bool keycore_flash_erase(size_t offset,size_t n){
-	CHECK((offset==0xfe000 || offset==0xff000) && n==4096);
+	CHECK(offset>=flashBase && offset<writeEnd && offset%4096==0 && n==4096 && n<=writeEnd-offset);
 	if(!allowPhysicalWrite()){ return false; }
-	std::fill_n(flash.begin()+offset-0xfe000,n,0xff); ++writes; now+=100; return true;
+	std::fill_n(flash.begin()+offset-flashBase,n,0xff); ++writes; now+=100; return true;
 }
 extern "C" bool keycore_flash_program(size_t offset,const uint8_t* in,size_t n){
-	CHECK(offset>=0xfe000 && offset<0x100000 && n==256 && offset%256==0 && n<=0x100000-offset && in);
+	CHECK(offset>=flashBase && offset<writeEnd && n==256 && offset%256==0 && n<=writeEnd-offset && in);
 	if(!allowPhysicalWrite()){ return false; }
-	for(std::size_t i=0;i<n;++i){ CHECK(flash[offset-0xfe000+i]==0xff); flash[offset-0xfe000+i]=in[i]; }
+	for(std::size_t i=0;i<n;++i){ CHECK(flash[offset-flashBase+i]==0xff); flash[offset-flashBase+i]=in[i]; }
 	++writes; return true;
 }
 void testApprovalSave(){
@@ -121,6 +139,46 @@ void testApprovalSave(){
 	auto status=[&](std::uint8_t op,std::uint32_t token,std::uint8_t expected,bool complete=true){ const auto r=exchange(request(op,token),complete); if(r[3] || r[12]!=expected){ std::cerr<<"status token="<<token<<" op="<<unsigned(op)<<" got="<<unsigned(r[12])<<" err="<<unsigned(r[3])<<" expected="<<unsigned(expected)<<" now="<<now<<"\n"; } CHECK(!r[3] && imageRead32(r.data()+4)==BoardId && imageRead32(r.data()+8)==token && r[12]==expected); };
 	auto step=[&](){ keycore_save_outer_task(); CHECK(!irq && !leased && !writeGuard); };
 	auto gesture=[&](){ advance(150); localRaw=ConfigApprovalKeys; advance(3200); localRaw=0; advance(150); };
+#ifdef SS44_HISTORY48_PREVIEW
+	using Codec=HistoryConfigurationImage<16+4*KeyCount*Layers,32>;
+	using Snapshot=HistorySnapshot<Codec::ImageBytes,10>;
+	struct ReadBanks {
+		bool read(unsigned slot,std::size_t offset,std::uint8_t* out,std::size_t n){ CHECK(slot<2 && offset+n<=20480); std::copy_n(flash.begin()+slot*20480+offset,n,out); return true; }
+	};
+	const auto legacy=flash;
+	auto checkLegacy=[&](){ CHECK(std::equal(flash.begin()+0xfe000-flashBase,flash.end(),legacy.begin()+0xfe000-flashBase)); };
+	auto readCurrent=[&](std::uint8_t usage,std::size_t histories,std::uint8_t danceUsage){
+		Keymap map=defaultKeymap(); DynamicKeymap d(map.data(),KeyCount,Layers); Codec codec(d); Snapshot snapshot; Snapshot::Payload payload{}; StorageJournal<std::tuple_size<Snapshot::Payload>::value,256> j; ReadBanks bank;
+		CHECK(j.load(bank,payload) && snapshot.decode(payload,BoardId,{Codec::ImageBytes,64,32,256,4096,40960},codec));
+		CHECK(snapshot.count==histories+1); const auto& entry=snapshot.entries[0]; CHECK(entry.info.active); Codec::View v{}; CHECK(codec.view(BoardId,entry.image.data(),entry.image.size(),v) && loadKeymap(d,BoardId,v.keymap,v.keymapSize) && map[0].usage==usage);
+		std::array<DanceEntry,32> dances{}; std::size_t count=0; CHECK(loadDanceImage(d,BoardId,v.dance,v.danceSize,dances.data(),dances.size(),count)); CHECK(count==1 && dances[0].binding.taps[0].usage==danceUsage); checkLegacy();
+	};
+	auto waitIdle=[&](){ for(unsigned i=0;i<20 && !exchange(request(1))[9];++i){ advance(1); } CHECK(exchange(request(1))[9]); };
+	auto setDance=[&](std::uint8_t usage){
+		Keymap map=defaultKeymap(); DynamicKeymap d(map.data(),KeyCount,Layers); DanceEntry binding{KeysPerSide,0,{{key(usage),{},{}},key(21),1}}; std::array<std::uint8_t,48> bytes{}; CHECK(saveDanceImage(d,BoardId,&binding,1,bytes.data(),bytes.size()));
+		waitIdle(); auto p=request(13); imageWrite32(p.data()+4,BoardId); imageWrite32(p.data()+8,bytes.size()); CHECK(!exchange(p)[3]);
+		for(std::size_t i=0;i<bytes.size();i+=8){ p=request(14); imageWrite32(p.data()+4,i); std::copy_n(bytes.data()+i,8,p.data()+8); CHECK(!exchange(p)[3]); } CHECK(!exchange(request(15))[3]);
+	};
+	auto save=[&](unsigned token,unsigned expected){
+		waitIdle(); status(9,token,1); const auto before=writes; step(); CHECK(writes==before); gesture(); status(10,token,1,false); step(); CHECK(writes==before);
+		for(unsigned i=0;i<150;++i){ advance(150); const auto r=exchange(request(10,token)); CHECK(!r[3]); if(r[12]!=1){ CHECK(r[12]==expected); CHECK(writes-before==(expected==2?85u:0u)); return; } const auto old=writes; step(); CHECK(writes-old<=1); step(); CHECK(writes-old<=1); checkLegacy(); }
+		CHECK(false);
+	};
+	advance(150); CHECK(exchange(request(2))[3]==4); gesture(); gesture();
+	auto edit=request(3); edit[8]=9; CHECK(!exchange(edit)[3]); setDance(20); save(1,2); readCurrent(9,1,20);
+	const auto first=exchange(request(20)); CHECK(!first[3] && first[4]==3 && first[7]==1 && first[8]==1 && imageRead32(first.data()+12)==2);
+	save(2,3); readCurrent(9,1,20);
+	setDance(22); save(3,2); readCurrent(9,2,22);
+	edit[8]=10; CHECK(!exchange(edit)[3]); waitIdle(); const auto beforeAbort=writes; status(9,4,1); gesture(); status(10,4,1); step();
+	for(unsigned i=0;i<10 && writes==beforeAbort;++i){ advance(150); status(10,4,1); step(); }
+	// 物理操作直前のUSB失効で新しい世代を確定させない。
+	CHECK(writes==beforeAbort+1); const auto previous=writes; advance(150); status(10,4,1); injectUsb=true; step(); CHECK(!injectUsb && writes==previous); readCurrent(9,2,22);
+	const auto failed=exchange(request(10,4)); CHECK(!failed[3] && failed[12]!=1 && failed[12]!=2);
+	// 履歴の上限到達後に自動削除しない。確定画像と診断の世代を維持する。
+	save(5,2); readCurrent(10,3,22);
+	edit[8]=11; waitIdle(); CHECK(!exchange(edit)[3]); save(6,7); readCurrent(10,3,22);
+	const auto full=exchange(request(20)); CHECK(!full[3] && full[7]==3 && full[8]==1 && imageRead32(full.data()+12)==4);
+#else
 	auto restore=[&](std::uint8_t expected){ Keymap map=defaultKeymap(); DynamicKeymap d(map.data(),KeyCount,Layers); StorageJournal<16+4*KeyCount*Layers,256> j; decltype(j)::Payload image{}; BootFixture b; CHECK(j.load(b,image) && loadKeymap(d,BoardId,image.data(),image.size()) && map[0].usage==expected); };
 	advance(150); CHECK(exchange(request(2))[3]==4); status(9,1,4); step(); CHECK(!writes); restore(14);
 	gesture(); CHECK(exchange(request(17))[5]==1); gesture(); CHECK(exchange(request(17))[6]==1);
@@ -173,5 +231,6 @@ void testApprovalSave(){
 #endif
 	CHECK(exchange(request(18))[3]==0); CHECK(exchange(request(2))[3]==4);
 	++generation; keycore_usb_save_invalidate(); advance(150); CHECK(exchange(request(10,3))[3]==8); step(); CHECK(writes==6);
+#endif
 }
 int main(){ testBoot(); testApprovalSave(); std::cout<<"SS44 Master approved save integration PASS\n"; }

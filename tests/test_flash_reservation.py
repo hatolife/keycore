@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import struct
 import shutil
@@ -116,6 +117,32 @@ class ReservationTest(unittest.TestCase):
 			MODULE.verify_uf2(block(b), True, True)
 		with self.assertRaises(ValueError):
 			MODULE.reserve('MEMORY { INCLUDE "pico_flash_region.ld" } __flash_binary_start __flash_binary_end', True, True)
+
+	def test_history48_update(self):
+		data = block(MODULE.BASE)
+		manifest = MODULE.history48_manifest(data)
+		self.assertEqual(MODULE.verify_history48_update(data, manifest), 1)
+		for key, value in (('version', True), ('board', 'pico'), ('layout', 'reserved'), ('format', 'KCKM1'), ('reserved_start', MODULE.LIMIT), ('sha256', '0'*64)):
+			with self.assertRaises(ValueError):
+				MODULE.verify_history48_update(data, dict(manifest, **{key: value}))
+		for bad in ({}, [], dict(manifest, unknown=1)):
+			with self.assertRaises(ValueError):
+				MODULE.verify_history48_update(data, bad)
+		changed = bytearray(data)
+		changed[32] ^= 1
+		with self.assertRaises(ValueError):
+			MODULE.verify_history48_update(changed, manifest)
+		with self.assertRaises(ValueError):
+			MODULE.verify_history48_update(block(MODULE.BASE, 0, 2)+block(MODULE.HISTORY_48_LIMIT, 1, 2), manifest)
+		with tempfile.TemporaryDirectory() as directory:
+			p = Path(directory)
+			uf2, meta = p/'image.uf2', p/'manifest.json'
+			uf2.write_bytes(data)
+			cli = [shutil.which('python3'), MODULE.__file__]
+			self.assertNotEqual(subprocess.run(cli+['verify-history48-update',str(uf2),str(meta)],capture_output=True).returncode,0)
+			subprocess.run(cli+['history48-manifest',str(uf2),str(meta)],check=True)
+			self.assertEqual(json.loads(meta.read_text()),manifest)
+			subprocess.run(cli+['verify-history48-update',str(uf2),str(meta)],check=True)
 
 
 if __name__ == '__main__':

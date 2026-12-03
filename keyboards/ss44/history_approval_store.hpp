@@ -4,6 +4,7 @@
 #include <keymap_store.hpp>
 #include <dance_save_target.hpp>
 namespace ss44 {
+struct HistoryApplyEvidence { std::uint32_t now=0; bool allowed=false,remoteReleased=false; };
 // 48KiB配置に限定したKCKM/KCTD統合保存。単一のサービスに読取り・保存・将来の履歴管理を集約する。
 template<class Master,class Port> class HistoryApprovalStore {
 	using Runtime=HistoryRuntimeAdapter<Master>;
@@ -27,7 +28,7 @@ template<class Master,class Port> class HistoryApprovalStore {
 	std::uint8_t historyCount_=0,profileCount_=0;
 	std::array<keycore::HistoryManagerEntry,10> committed_{};
 	std::size_t committedCount_=0;
-	bool booted_=false;
+	bool booted_=false,historyPending_=false;
 	Result state_=Result::Idle;
 	// 途中候補ではなく、起動時または確定済みの情報だけを表示する。
 	void cacheCommitted(){
@@ -52,8 +53,26 @@ template<class Master,class Port> class HistoryApprovalStore {
 		return state_;
 	}
 	bool capture(){ return runtime_.capture(legacy_,candidate_); }
+	const typename Codec::Image* activeImage() const{
+		for(std::size_t i=0;i<scratch_.count;++i){ if(scratch_.entries[i].info.active){ return &scratch_.entries[i].image; } }
+		return nullptr;
+	}
+	// 未採用のRAM変更を上書きしない。保存済みの現用画像と現在RAMが一致する場合だけ管理操作を許可する。
+	template<class Guard> bool checkHistoryBase(keycore::HistoryResizeContext context,Guard guard){
+		if(!ready() || source_!=Source::Current || context.revision!=revision_ || !guard() || !capture()){ return false; }
+		typename Service::View view{};
+		if(!service_.listCommitted(scratch_,BoardId,context,view,codec_,guard)){ return false; }
+		const auto* image=activeImage();
+		return image && *image==candidate_ && runtime_.matchesCaptured(candidate_) && guard();
+	}
+	Result startHistory(R result){
+		if(result==R::Pending){ nextRevision_=scratch_.revision; historyPending_=true; }
+		return finish(result);
+	}
 	auto converter(){ return [this](std::uint32_t board,const typename Codec::Legacy& old,typename Codec::Image& out){ return codec_.fromLegacy(board,old,out); }; }
 public:
+	using HistoryPayload=typename Service::Payload;
+	using HistoryView=typename Service::View;
 	HistoryApprovalStore(Master& master,keycore::DynamicKeymap& map,Port& port):master_(master),map_(map),codec_(map),runtime_(master,map),service_(port,{Codec::ImageBytes,64,32,256,4096,40960}){}
 	HistoryApprovalStore(const HistoryApprovalStore&)=delete;
 	HistoryApprovalStore& operator=(const HistoryApprovalStore&)=delete;
@@ -88,7 +107,7 @@ public:
 	}
 	bool stagedPending() const{ return service_.pending(); }
 	Result stagedState() const{ return state_; }
-	void abortStagedSave(){ if(stagedPending()){ service_.cancel(); state_=Result::Aborted; } }
+	void abortStagedSave(){ if(stagedPending() && !historyPending_){ service_.cancel(); state_=Result::Aborted; } }
 	std::size_t danceCount() const{ return master_.danceCount(); }
 	bool exportDanceImage(const keycore::DynamicKeymap& map,std::uint8_t* out,std::size_t size) const{ return master_.exportDanceImage(map,out,size); }
 	bool matchesDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* in,std::size_t size) const{ return master_.matchesDanceImage(map,in,size); }
@@ -119,9 +138,57 @@ public:
 		return finish(result);
 	}
 	template<class Guard> Result advanceStagedSave(const keycore::DynamicKeymap& map,Guard guard){
+		if(historyPending_){ return Result::Busy; }
 		if(!stagedPending()){ return state_; }
 		if(&map!=&map_){ abortStagedSave(); return finish(R::Conflict); }
 		return finish(service_.advance(guard));
+	}
+	// 信頼済み外側タスク専用。上位の共有Coordinatorで通常保存・FIDO・他設定取引を予約前から排他する。
+	// 画像作業領域は同一実行文脈の呼出し側が確保する。旧形式/空状態では通常明示保存を先に行う。
+	bool historyPending() const{ return historyPending_; }
+	void cancelHistory(){
+		if(stagedPending() && !historyPending_){ return; }
+		service_.cancel();
+		if(historyPending_){ historyPending_=false; state_=Result::Aborted; }
+	}
+	template<class ReadGuard> bool prepareHistoryEdit(HistoryPayload& image,keycore::HistoryResizeContext context,const keycore::HistoryEditRequest& request,keycore::HistoryEditStatus& status,std::uint64_t& proposal,ReadGuard guard){
+		status=keycore::HistoryEditStatus::Invalid; proposal=0;
+		if(stagedPending()){ return false; }
+		if(!checkHistoryBase(context,guard)){ cancelHistory(); return false; }
+		return service_.prepareEdit(scratch_,image,BoardId,context,request,status,proposal,codec_,guard);
+	}
+	template<class ReadGuard> bool prepareHistoryResize(HistoryPayload& image,keycore::HistoryResizeContext context,keycore::HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,HistoryView& view,ReadGuard guard){
+		view={};
+		if(stagedPending()){ return false; }
+		if(!checkHistoryBase(context,guard)){ cancelHistory(); return false; }
+		return service_.prepare(scratch_,image,BoardId,context,requested,selected,selectedCount,view,codec_,guard);
+	}
+	template<class Guard> Result confirmHistoryEdit(HistoryPayload& image,HistoryPayload& candidate,keycore::HistoryResizeContext context,const keycore::HistoryEditRequest& request,std::uint64_t proposal,bool confirmed,Guard guard){
+		if(stagedPending()){ return Result::Busy; }
+		if(!confirmed || !checkHistoryBase(context,guard)){ cancelHistory(); return finish(R::Denied); }
+		return startHistory(service_.confirmEdit(scratch_,image,candidate,BoardId,context,request,proposal,true,codec_,[&](){ return guard() && runtime_.matchesCaptured(candidate_); }));
+	}
+	template<class Guard> Result confirmHistoryResize(HistoryPayload& image,HistoryPayload& candidate,keycore::HistoryResizeContext context,keycore::HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t proposal,bool confirmed,Guard guard){
+		if(stagedPending()){ return Result::Busy; }
+		if(!confirmed || !checkHistoryBase(context,guard)){ cancelHistory(); return finish(R::Denied); }
+		return startHistory(service_.confirm(scratch_,image,candidate,BoardId,context,requested,selected,selectedCount,proposal,true,codec_,[&](){ return guard() && runtime_.matchesCaptured(candidate_); }));
+	}
+	// guardは各物理操作と確定後も最新の権限を検査する。currentは確定後の新しい入力・USB証拠を返す。
+	// RAM反映に失敗した場合はFlash確定を取り消さず、再起動復元まで追加保存を拒否する。
+	template<class Guard,class Current> Result advanceHistory(Guard guard,Current current){
+		if(!historyPending_){ if(stagedPending()){ return Result::Busy; } return state_; }
+		const auto r=service_.advance([&](){ return guard() && runtime_.matchesCaptured(candidate_); });
+		if(r==R::Pending){ return state_; }
+		historyPending_=false;
+		if(r==R::Saved){
+			const auto* image=activeImage();
+			if(!image || !runtime_.matchesCaptured(candidate_)){ return finish(R::CommitUncertain); }
+			if(*image!=candidate_){
+				const HistoryApplyEvidence e=current();
+				if(!e.allowed || !guard() || !runtime_.apply(*image,e.now,e.allowed,e.remoteReleased) || !runtime_.matchesCaptured(*image)){ return finish(R::CommitUncertain); }
+			}
+		}
+		return finish(r);
 	}
 };
 }
