@@ -82,6 +82,8 @@ public:
 		}
 		taken_=true; request=candidate; peer={channel_,generation_,transport_,true}; return true;
 	}
+	// 応答送信前に同じ受信枠と期限を再検査する。
+	bool responseValid(std::uint64_t connection,std::uint32_t now){ return poll(now) && connection && connection==connection_ && taken_; }
 	// GETの配送失敗はチャネルごと失効する。通常のTCP終了だけでは論理チャネルを失効させない。
 	bool finish(std::uint64_t connection,bool delivered){
 		if(!connection || connection!=connection_ || !taken_){ return false; }
