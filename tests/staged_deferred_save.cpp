@@ -1,5 +1,8 @@
 #include <reserved_keymap_store.hpp>
 #include <staged_deferred_save.hpp>
+#include <save_feature.hpp>
+#include <save_hid_completion.hpp>
+#include <usb_save_events.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -45,4 +48,30 @@ void testDeferred(){
 	CHECK(map.set(4,43,key(11))); start(); for(unsigned i=0;i<6;++i){ CHECK(step()==SaveState::Pending); } p.release=false;
 	CHECK(step()==SaveState::CommitUncertain && !store.stagedPending()); CHECK(step()==SaveState::CommitUncertain);
 }
-int main(){ testDeferred(); std::cout<<"staged deferred save tests PASS\n"; }
+void testHid(){
+	constexpr std::uint32_t board=7; Port port; ReservedKeymapStore<220,Port> store(port,board); Action a[220]{},b[220]{}; DynamicKeymap map(a,44,5),restored(b,44,5);
+	StagedDeferredSave<220,decltype(store)> save(map,store,board,100); Configuration config(map,board); KeymapTransaction<220> tx(map,board,100); SaveFeature<220,decltype(store),decltype(save)> feature(config,tx,save,board);
+	UsbSaveEvents events; SaveHidCompletion<decltype(feature),UsbSaveEvents> dispatch(feature,events,board);
+	Flash readerFlash(port,1280); KeymapStore<220,256,Flash> reader(readerFlash,board);
+	std::uint32_t session=1,now=0; ConfigPacket p{},r{};
+	auto exchange=[&](unsigned op,std::uint32_t token,bool finish=true){
+		p={}; p[0]=1; p[1]=static_cast<std::uint8_t>(op); imageWrite32(p.data()+4,board); imageWrite32(p.data()+8,token); events.observe(true,false); CHECK(dispatch.set(p.data(),p.size(),session,now,true,true));
+		const auto stamp=events.observe(true,false); events.setup(stamp,{0xa1,1,0x0300,3,16}); CHECK(dispatch.get(3,r.data(),r.size(),session)==16 && r[3]==0);
+		if(finish){ events.transfer(stamp,0x80,true,16); events.transfer(stamp,0,true,0); }
+		return r[12];
+	};
+	auto guard=[&](std::uint32_t token){ CHECK(port.locked && events.permitted(board,token)); return true; };
+	auto execute=[&](){ return dispatch.executeChecked(session,now,true,true,true,guard); };
+	CHECK(map.set(4,43,key(4)) && store.save(map,true,true)==StoreResult::Ok); CHECK(map.set(4,43,key(9)));
+	CHECK(exchange(9,1,false)==1 && !execute()); CHECK(exchange(10,1)==1); events.traffic(false); CHECK(!execute());
+	CHECK(exchange(10,1)==1 && execute() && port.erases==1 && !events.permitted(board,1) && !execute());
+	CHECK(exchange(10,1)==1 && execute() && port.erases==2 && !execute());
+	CHECK(exchange(10,1)==1); CHECK(dispatch.executeChecked(session,now,true,true,true,[&](std::uint32_t){ events.traffic(false); return true; }));
+	CHECK(exchange(10,1)==4 && !execute()); CHECK(readerFlash.run([&](Flash&){ return reader.restore(restored); })==FlashRun::Ok && b[219].usage==4);
+	CHECK(exchange(9,2)==1 && execute()); for(unsigned i=0;i<5;++i){ CHECK(exchange(10,2)==1 && execute() && !execute()); }
+	CHECK(exchange(10,2)==1 && execute()); CHECK(exchange(10,2)==2 && !execute());
+	CHECK(readerFlash.run([&](Flash&){ return reader.restore(restored); })==FlashRun::Ok && b[219].usage==9);
+	CHECK(map.set(4,43,key(10))); CHECK(exchange(9,3)==1 && execute()); for(unsigned i=0;i<5;++i){ CHECK(exchange(10,3)==1 && execute()); }
+	port.release=false; CHECK(exchange(10,3)==1 && execute()); CHECK(exchange(10,3)==10 && !execute());
+}
+int main(){ testDeferred(); testHid(); std::cout<<"staged deferred save tests PASS\n"; }
