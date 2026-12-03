@@ -29,7 +29,7 @@ struct Link {
 	ManagerNcmLinkState state{}; bool writable=true; unsigned renews=0,transmits=0;
 	ManagerNcmLinkState sample() const{ return state; }
 	bool canTransmit(u16_t n){ CHECK(n==64); return writable; }
-	void transmit(void* p,u16_t n){ CHECK(p && n==64); ++transmits; }
+	bool transmit(void* p,u16_t n){ CHECK(p && n==64); ++transmits; return true; }
 	void renew(){ ++renews; }
 };
 struct Http { unsigned stops=0,offline=0,polls=0; bool online=false; void sync(std::uint32_t,bool ready){ if(!ready){ ++offline; } online=ready; } void poll(std::uint32_t,bool ready){ CHECK(ready==online); ++polls; } void stop(){ ++stops; online=false; } };
