@@ -47,3 +47,16 @@ python3 tests/ctap_smoke.py --emulator build/ctap-host/pico_fido \
 `tests/ctap_smoke.py` は2件の別RPのdiscoverable credentialを一時領域に作成し、誤PINおよびGetAssertion専用権限でのCM列挙・削除を拒否することを確認する。CM権限を取得するPython参照サービスで選択した1件を削除し、再起動後に対象が存在しないこと、残存RPを正しく列挙できること、残存鍵の署名を検証できることを確認する。Manager所有者認証と物理承認はテストダブルであり、実機の承認を証明しない。
 
 2026-12-03、固定版上流のOATH/OTP無効ホスト構成（loopback/CCID条件以外は上流のまま）でCTest 5/5、拡張シナリオ22/22 PASS。製品パッチ最新版・USB/TLS・製品CMアダプター・実機は未検証。詳細は [0026](../issue/0026-passkey-management.md)。
+
+## C++ Manager と実CMの結合試験（0026）
+
+上記の隔離環境・ホストビルドを用意した後、次を実行する。静的Mbed TLSライブラリは同じホストビルドのものを使う。
+
+```sh
+PICO_FIDO_DIR="$SRC" \
+PICO_FIDO_BUILD_DIR="$PWD/build/ctap-host" \
+SWTPM="$DEPS/sysroot/usr/bin/swtpm" \
+sh scripts/test-manager-cm-ctap.sh
+```
+
+試験用C++共有ライブラリを一時ディレクトリに構築し、Python fido2の標準CMクライアントをProviderとしてC++ HTTP交換・独立CMセッション・個別削除を検証する。2026-12-03、固定版上流のOATH/OTP無効ホスト構成で24/24 PASS。誤PIN拒否、CM取得、対象のみ削除、再送拒否、再起動後の対象不在と残存鍵署名を確認した。製品のネイティブProviderではない。所有者認証・物理承認・TLS/USB境界・ストレージ変更世代は試験用であり、製品の実装と検証は残る。実機や実アカウントには使用しない。
