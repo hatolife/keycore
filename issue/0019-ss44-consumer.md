@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: Master左走査・物理許可キー捕捉試験済み、承認待ち制御・Flash統合残り
+進捗: 承認待ち・キー捕捉・保存予約統合試験済み、実Master/USB/Flash接続残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -82,3 +82,15 @@ keyboards/ss44/local_capture.hppとruntime.hppのSS44_LOCAL_CAPTURE_PREVIEWを�
 実装 bbc9085298f07c8a841a17a16bea89076de2818f / 7354d6e0ade09a2ade0d18611778fff817ee4e5e、試験 055e8c02d15d6fc59f2870345c448d6e48462708、登録 e98a33a72ee3318114cdc694b15c578b6bc4ead2。
 
 次: 承認待ち制御からrequestLocalCapture/takeLocalPhysicalとConfigPhysicalControllerを接続し、切断・モード変更・FIDO要求で保留を取り消す。実Managerモード選択・保護設定・通知・具体キー選択との接続、承認済み保存予約の一時的な走査証拠待ちと失効の区別、実外側保存タスクは未完了。通常版/GP8実験版・製品Flash書込みの既定は変更しない。
+
+### 承認待ちのライフサイクル（2026-12-03）
+
+ConfigApprovalFlowを追加。ConfigPhysicalControllerとApprovedStagedSaveを内部所有し、MasterのrequestLocalCapture/takeLocalPhysicalインターフェースに接続する。信頼済み本体制御による初回承認待ち開始（暫定30秒、1〜30秒）、初回の物理操作後の通常入力復帰、設定変更セッション中の保存要求に対する追加承認待ち、承認後の捕捉停止、保存実行・結果管理を分離する。保存予約中・コミット不確定時はmayEditを拒否する。既存一括RAM編集の継続は許可するが並行保存を拒否。mayEditは権限判定のみであり入力停止・通信完了・一括取引排他を代替しない。初回待機を直接ホスト要求から開始してはならず、通知・信頼済み開始経路は未接続。
+
+beforeScanで古いサンプルを破棄し、afterScanでは当該走査時刻と一致し5ms以内の単回取得証拠だけを採用する。欠落・重複・鮮度失効時は未完成ジェスチャーだけをリセットする。切断・モード世代・適格性失効・期限・保存対象変更によって待機/予約と捕捉を解除する。捕捉済みキーの解放までの消費はLocalCaptureが引き続き管理する。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各2/2 PASS（新規test_config_approval_flow、既存approved_staged_save）。新規試験は実LocalCapture<22>/LocalPhysicalInput/Debounce、ConfigPhysicalController/ApprovedStagedSave、4アクションの実KeymapStore/StorageJournalと模擬Master/Flashを使用。初回待機前の通常キー、押下中の待機開始、新規操作後の通常復帰、一括取引との排他、追加承認・消去後待機・旧設定復元・保存完了、切断/モード/競合/期限/設定差替え、走査遅延と欠落・重複を検証した。既存220アクション保存試験も再実行。変更3ソースのblob SHA一致。新規CTest登録済み。実Masterによる今回のFlowの試験、全体CMake/CTest、ARM、実機未実施。
+
+実装 e01ce580bb2acc0a7a9f3308240ac66d7daba9bb / 941caaf0b73d495848ff712962de2631bd0543af、試験 83ca609c3bc83008f6af420dd68c73925e761c9c、登録 2b0680812a5bfc1f66a6681fc86a40fbf7d52e2f。
+
+残り: master.cppへの接続、信頼済み初回待機開始/通知、実Managerモード・FIDO競合の証拠、保存要求とUSB完了証拠/Ready分類/IRQガードの統合。通常版・GP8実験版・Flash書込みの有効化は変更しない。
