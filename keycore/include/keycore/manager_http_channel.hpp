@@ -41,6 +41,7 @@ public:
 	ManagerHttpChannel(const ManagerHttpChannel&)=delete;
 	ManagerHttpChannel& operator=(const ManagerHttpChannel&)=delete;
 	~ManagerHttpChannel(){ close(); }
+	bool usesAccess(const ManagerAccess& access) const{ return &access_==&access; }
 	void close(){
 		const auto retired=channel_; clearRequest(); channel_=0; generation_=opened_=activity_=0;
 		volatile char* p=token_; for(std::size_t i=0;i<sizeof(token_);++i){ p[i]=0; }
@@ -82,6 +83,8 @@ public:
 		}
 		taken_=true; request=candidate; peer={channel_,generation_,transport_,true}; return true;
 	}
+	// TCP受信中も同じ枠・世代・期限が生存していることを確認する。
+	bool connectionValid(std::uint64_t connection,std::uint32_t now){ return poll(now) && connection && connection==connection_; }
 	// 応答送信前に同じ受信枠と期限を再検査する。
 	bool responseValid(std::uint64_t connection,std::uint32_t now){ return poll(now) && connection && connection==connection_ && taken_; }
 	// GETの配送失敗はチャネルごと失効する。通常のTCP終了だけでは論理チャネルを失効させない。
