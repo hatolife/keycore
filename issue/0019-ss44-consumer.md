@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 実Master承認RAM試験経路追加（未実行）、製品開始/通知・USB/Flash統合残り
+進捗: 明示Basic承認・Master/USB分割保存・GUI接続済み（未検証）、Secure/保護設定・製品保存形式残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -107,3 +107,19 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各2/2 PASS（新規test_config_
 ss44_approval_master CTestを登録し、実MatrixGpio/Master/ConfigApprovalFlow/TransactionFeatureとUSB SET完了フックを使う模擬試験を追加。通常キー出力、待機開始前からの押下拒否、捕捉中のHID出力抑止、新規物理承認後のRAM編集、USB完了証拠欠落・認証競合・USB世代変更・走査途絶の拒否、右側入力停止との分離を検査する。**今回の新規試験は未実行**。GitHub連携で取得・更新したが、ローカルに完全なソースツリーを展開できていない。Actionsに試験を移していない。
 
 次: 新規CTestをローカルGCC/Clangで実行し、不具合を修正する。信頼済み製品開始経路・通知・Managerモード/保護設定・追加保存要求・USB完了証拠・Ready分類・IRQガード/外側Flashタスクを接続し、ARM生成と回帰を実施する。実機は0065/0067/0068/0069へ分離済み。
+
+### 明示Basic承認保存版の実ファームウェア接続（2026-12-03）
+
+試験以外の実装を先行する指示に従い、次をmainへ反映した。
+
+- [e29af9a](https://github.com/hatolife/keycore/commit/e29af9a1c5262f801a9db17e20b7a165ed4b0d2d): SS44専用ApprovalFeatureで通常/保存/承認状態HIDを多重化し、共通SaveTransferGateと承認フローを接続。
+- [6def0dc](https://github.com/hatolife/keycore/commit/6def0dc126127e1fddbb2b48c0520471c1337878)、[833d38e](https://github.com/hatolife/keycore/commit/833d38eecf75344765c67a8f40bfc210aaa86bfe): 実Masterのローカル走査・ManagerAccess Basic選択・予約済みFlash保存ポート・外側タスク・IRQ内最終ガードを接続。
+- [c15b640](https://github.com/hatolife/keycore/commit/c15b640ee1c615b412e78f37d29d581a614d1414): 明示ビルド構成と出力区別を追加。既定通常版・GP8実験版は維持。
+- [1ac9c78](https://github.com/hatolife/keycore/commit/1ac9c789644de6324dd0b09902438435db7d287c)、[e6a0b98](https://github.com/hatolife/keycore/commit/e6a0b98a283830897881a6c24e62d9571812f35d)、[31982fd](https://github.com/hatolife/keycore/commit/31982fd5678abd7cf89a280bd9ad302c975b1e50): 読取り権限・期限・解放過程・単調予約番号・明示ロック・初回要求の承認維持を統合。
+- [b3b06b0](https://github.com/hatolife/keycore/commit/b3b06b07e571cfae47c79011fddc1d5c4da64766)、[497a6767](https://github.com/hatolife/keycore/commit/497a67670e6201634c9acb51d79b64cd0f688324): オンラインConfiguratorに状態照会・残り時間・明示ロックを接続。
+
+暫定既定値は左親指行両端ID18/21、3秒同時長押し、同時押し窓150ms、編集5分、保存30秒。初回Basic選択操作は通常入力としても出力され得る。捕捉は信頼済み開始後の新規承認操作だけに限定する。FIDOのbusy/保留と共有排他を検査する。通知はGUI照会でありLED通知は未接続。既存8KiB KCKM構成のみを対象とし、Tap Dance割当が存在する場合は保存拒否。Tap Dance RAM取引と保存は排他する。
+
+非試験の残り: 0025のSecure実認証・保護設定・入力源/許可方式選択との統合、0007の製品物理認証承認との最終連携、0017/0082の統合保存形式・容量確定（0084は判断待ち）、選択可能な本体通知。これらを未実装のまま許可することはしない。0019は作業中のまま。
+
+今回追加経路についてホスト試験・ARMビルド・UF2生成・実機試験は一切実行していない。コンパイル成功や安全性の検証完了は主張しない。試験は既存のローカル方針に従う。実機は0065/0067/0068/0069。
