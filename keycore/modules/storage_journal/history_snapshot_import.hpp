@@ -60,7 +60,15 @@ public:
 		if(current.revision!=revision){ return S::Conflict; }
 		const auto i=find(incoming,source);
 		if(i==incoming.count){ return S::Conflict; }
-		const auto& e=incoming.entries[i];
+		return singleEntry(current,incoming.entries[i],incoming.board,target,scratch,out,board,revision,g,validator);
+	}
+	// 単一項目だけを収録したバックアップにも対応する。入力項目は作業領域と別の寿命を持つこと。
+	template<class Validator> static S singleEntry(const Snapshot& current,const Entry& e,std::uint32_t sourceBoard,std::uint32_t target,Snapshot& scratch,Payload& out,std::uint32_t board,std::uint32_t revision,const HistoryCapacityGeometry& g,Validator validator){
+		HistoryEditRequest name; name.nameLength=e.nameLength; name.name=e.name;
+		if(&scratch==&current || sourceBoard!=board || !e.info.id || !valid(current,board,g) || !current.valid(board,g,validator) || !history_edit_detail::validName(name) || !validator(board,e.image.data(),e.image.size())){ return S::Invalid; }
+		for(const auto& slot:scratch.entries){ if(&slot==&e){ return S::Invalid; } }
+		if(e.info.kind!=HistoryEntryKind::Profile && (e.info.kind!=HistoryEntryKind::History || e.info.active)){ return S::Invalid; }
+		if(current.revision!=revision){ return S::Conflict; }
 		if(e.info.recoveryRequired){ return S::Protected; }
 		scratch=current;
 		if(target){
