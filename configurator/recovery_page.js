@@ -15,10 +15,10 @@ function bindRecoveryPage(adapter){
 	const preview=createRecoveryPreview($('preview'),async plain=>{
 		if(!opened||!inspected&&$('public').files.length||recipients.length&&!$('verified').checked||!$('ack').checked||!begin()){throw Error('confirmation required');}
 		const revision=outputEpoch, pass=$('new-password').value, confirm=$('new-password-confirm').value, keys=recipients.map(r=>({fingerprint:r.fingerprint,data:r.data.slice()}));
-		$('new-password').value=$('new-password-confirm').value='';revoke('download');
+		$('new-password').value=$('new-password-confirm').value='';$('ack').checked=false;revoke('download');
 		try{if(pass!==confirm||(!keys.length&&!pass)){throw Error('invalid recovery methods');}const cipher=await adapter.encrypt(plain,keys,pass||null);if(revision!==outputEpoch){cipher.fill(0);throw Error('closed');}return cipher;}
 		finally{for(const r of keys){r.data.fill(0);}end();}
-	},cipher=>{if(!opened){throw Error('closed');}link('download',cipher,'keycore-partial-backup.pgp','application/octet-stream');},clearOutput,()=>revoke('download'));
+	},cipher=>{if(!opened){throw Error('closed');}link('download',cipher,'keycore-partial-backup.pgp','application/octet-stream');},clearOutput,()=>{++outputEpoch;$('ack').checked=false;revoke('download');});
 	$('clear').onclick=clear;window.addEventListener('pagehide',clear);
 	$('method').onchange=()=>{$('private').value='';$('unlock').value='';update();};
 	$('decrypt').onclick=async()=>{
