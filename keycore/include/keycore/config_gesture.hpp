@@ -1,0 +1,61 @@
+#pragma once
+#include <cstdint>
+namespace keycore {
+enum class ConfigGestureKind : std::uint8_t { SingleHold, Chord, ChordHold };
+struct ConfigGestureSpec {
+	ConfigGestureKind kind=ConfigGestureKind::ChordHold;
+	std::uint32_t keys=0, holdMs=3000, chordMs=150;
+};
+// 左側等の信頼済み生物理入力専用。論理キー・遠隔入力・USB要求は入力源にしない。
+class ConfigGesture {
+	const ConfigGestureSpec spec_;
+	const std::uint32_t allowed_;
+	enum class State { Release, Armed, Collect, Holding, Fired } state_=State::Release;
+	std::uint32_t generation_=0,last_=0,since_=0,seen_=0;
+	bool sampled_=false, releasing_=false;
+	void resetState(){ state_=State::Release; releasing_=false; seen_=0; }
+public:
+	ConfigGesture(ConfigGestureSpec spec,std::uint32_t allowed):spec_(spec),allowed_(allowed){}
+	bool valid() const{
+		if(!spec_.keys || (spec_.keys & ~allowed_)){ return false; }
+		const bool multiple=(spec_.keys & (spec_.keys-1u))!=0;
+		switch(spec_.kind){
+		case ConfigGestureKind::SingleHold: return !multiple && spec_.holdMs>=100u && spec_.holdMs<=10000u;
+		case ConfigGestureKind::Chord: return multiple && spec_.holdMs==0 && spec_.chordMs>=50u && spec_.chordMs<=500u;
+		case ConfigGestureKind::ChordHold: return multiple && spec_.holdMs>=100u && spec_.holdMs<=10000u && spec_.chordMs>=50u && spec_.chordMs<=500u;
+		default: return false;
+		}
+	}
+	void reset(){ resetState(); sampled_=false; }
+	// 連続走査・安定解放後にだけ新規操作を認識する。操作成立は一度だけ通知する。
+	bool sample(std::uint32_t generation,bool eligible,std::uint32_t raw,std::uint32_t stable,std::uint32_t now){
+		if(!eligible || !generation || !valid()){ reset(); return false; }
+		if(!sampled_ || generation!=generation_ || now-last_>5u){ resetState(); }
+		sampled_=true; generation_=generation; last_=now;
+		if((raw|stable)&~spec_.keys){ resetState(); return false; }
+		switch(state_){
+		case State::Fired:
+			if(!raw && !stable){ resetState(); releasing_=true; since_=now; }
+			return false;
+		case State::Release:
+			if(raw || stable){ releasing_=false; return false; }
+			if(!releasing_){ releasing_=true; since_=now; }
+			if(now-since_>=20u){ state_=State::Armed; }
+			return false;
+		case State::Armed:
+			if(!raw){ if(stable){ resetState(); } return false; }
+			state_=State::Collect; since_=now; break;
+		case State::Collect: break;
+		case State::Holding:
+			if(raw!=spec_.keys || stable!=spec_.keys){ resetState(); return false; }
+			if(now-since_>=spec_.holdMs){ state_=State::Fired; return true; }
+			return false;
+		}
+		if(!raw || (seen_ & ~raw) || (stable & ~raw) || (spec_.kind!=ConfigGestureKind::SingleHold && now-since_>spec_.chordMs)){ resetState(); return false; }
+		seen_|=raw;
+		if(raw!=spec_.keys || stable!=spec_.keys){ return false; }
+		if(spec_.kind==ConfigGestureKind::Chord){ state_=State::Fired; return true; }
+		state_=State::Holding; since_=now; return false;
+	}
+};
+}
