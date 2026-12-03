@@ -1,6 +1,7 @@
 #include <history_store.hpp>
 #include <history_kckm_validator.hpp>
 #include <history_snapshot_resize.hpp>
+#include <history_manager.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -60,4 +61,27 @@ void testStore(){
 	CHECK(store.load(scratch,42,g,validator) && scratch.limits.history==4 && old.slots==oldSlots);
 	CHECK(store.beginUpdate(candidate,candidate,scratch,42,g,validator,yes)==R::Unchanged);
 }
-int main(){ testStore(); std::cout<<"history store tests PASS\n"; }
+void testManager(){
+	std::array<Action,220> actions{}; DynamicKeymap map(actions.data(),44,5); HistoryKckmValidator validator(map);
+	Store::LegacyJournal oldJournal; Flash old,flash; LegacyRead oldRead{old}; Snapshot::Image legacy{}; Snapshot scratch; Snapshot::Payload image{},candidate{};
+	CHECK(saveKeymap(map,42,legacy.data(),legacy.size()) && oldJournal.save(old,legacy)); Store store(flash);
+	auto yes=[](){ return true; }; auto no=[](){ return false; };
+	CHECK(store.beginMigration(oldJournal,oldRead,scratch,42,{3,3},g,validator,yes)==R::Pending); while(store.pending()){ store.advance(yes); }
+	HistoryManagerResize<Snapshot,Store> manager(store); HistoryManagerView<Snapshot> view;
+	const HistoryResizeContext ctx{1,2,1}; using S=HistorySnapshotResizeStatus;
+	CHECK(!manager.prepare(scratch,image,42,ctx,g,{1,1},nullptr,0,view,validator,no) && !view.proposal && !view.count);
+	CHECK(manager.prepare(scratch,image,42,ctx,g,{3,3},nullptr,0,view,validator,yes) && view.status==S::Unchanged && view.capacity.plan.current.requiredBytes==16384);
+	CHECK(manager.prepare(scratch,image,42,ctx,g,{10,3},nullptr,0,view,validator,yes) && view.status==S::CapacityExceeded && view.capacity.fixedLimitExceeded && !view.proposal);
+	CHECK(manager.prepare(scratch,image,42,ctx,g,{1,1},nullptr,0,view,validator,yes) && view.status==S::AwaitingConfirmation && view.capacity.fixedBytes==16384 && view.capacity.deltaKnown && view.capacity.minimumDeltaBytes==-8192 && view.count==1 && !view.entries[0].removable());
+	CHECK(manager.confirm(scratch,image,candidate,42,ctx,g,{1,1},nullptr,0,view.proposal,true,validator,no)==R::Denied);
+	CHECK(manager.confirm(scratch,image,candidate,42,ctx,g,{1,1},nullptr,0,view.proposal,true,validator,yes)==R::Conflict);
+	CHECK(manager.prepare(scratch,image,42,ctx,g,{1,1},nullptr,0,view,validator,yes));
+	CHECK(manager.confirm(scratch,image,candidate,42,ctx,g,{1,1},nullptr,0,view.proposal,false,validator,yes)==R::Conflict);
+	CHECK(manager.prepare(scratch,image,42,ctx,g,{1,1},nullptr,0,view,validator,yes));
+	CHECK(manager.confirm(scratch,image,candidate,42,ctx,g,{1,1},nullptr,0,view.proposal,true,validator,yes)==R::Pending); CHECK(store.advance(no)==R::Aborted);
+	CHECK(store.load(scratch,42,g,validator) && scratch.revision==1);
+	CHECK(manager.prepare(scratch,image,42,ctx,g,{1,1},nullptr,0,view,validator,yes));
+	CHECK(manager.confirm(scratch,image,candidate,42,ctx,g,{1,1},nullptr,0,view.proposal,true,validator,yes)==R::Pending); while(store.pending()){ store.advance(yes); }
+	CHECK(store.load(scratch,42,g,validator) && scratch.revision==2 && scratch.limits.history==1 && scratch.limits.profiles==1);
+}
+int main(){ testStore(); testManager(); std::cout<<"history store tests PASS\n"; }
