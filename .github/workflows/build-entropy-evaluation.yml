@@ -1,0 +1,41 @@
+name: Build isolated RP2040 entropy evaluation UF2
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/entropy-build-request.txt]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Fetch pinned sources
+        run: sh scripts/fetch-upstream.sh
+      - name: Build picotool
+        run: |
+          cmake -S third_party/local/picotool -B build/picotool -G Ninja -DPICO_SDK_PATH="$PWD/third_party/local/pico-sdk" -DPICOTOOL_NO_LIBUSB=ON -DCMAKE_INSTALL_PREFIX="$PWD/build/picotool-install"
+          cmake --build build/picotool
+          cmake --install build/picotool
+      - name: Generate isolated UF2 (not for distribution)
+        run: |
+          export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
+          export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
+          export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
+          export KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1
+          sh scripts/build-auth.sh minimal
+          sh scripts/build-auth.sh integrated
+          for mode in minimal integrated; do
+            dir="build/pico-$mode-entropy-evaluation"
+            sha256sum "$dir/pico_fido.uf2"
+            cat "$dir/size.json" "$dir/elf-size.json"
+          done
+          git rev-parse HEAD
