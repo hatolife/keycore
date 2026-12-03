@@ -69,6 +69,29 @@ class ImportTest(unittest.TestCase):
             with self.subTest(board=board), self.assertRaises(ValueError): inspect(data,board)
         self.assertTrue(inspect(data,0xffffffff)['convertible'])
 
+    def test_ss44_dimensions(self):
+        board=0x53533434
+        with self.assertRaises(ValueError): inspect({'version':1,'layout':[[['KC_A']]]},board)
+        layout=[[['KC_A']*44] for _ in range(5)]
+        image,report=convert({'version':1,'layout':layout},board)
+        self.assertEqual(len(image),896)
+        self.assertEqual(report['keys'],44)
+
+    def test_input_not_overwritten(self):
+        script=Path(__file__).resolve().parents[1]/'tools'/'import_vial.py'
+        with tempfile.TemporaryDirectory() as root:
+            src=Path(root)/'layout.vil'
+            mapping=Path(root)/'mapping.json'
+            src.write_text(json.dumps({'version':1,'layout':[[['KC_A']]]}))
+            mapping.write_text('[[0,0]]')
+            before=src.read_bytes(),mapping.read_bytes()
+            cmd=[sys.executable,str(script),str(src),'--board-id','7','--matrix-order',str(mapping),'--output']
+            for output in (src,mapping):
+                result=subprocess.run(cmd+[str(output)],capture_output=True,text=True)
+                self.assertEqual(result.returncode,1)
+                self.assertIn('overwrite',result.stderr)
+                self.assertEqual((src.read_bytes(),mapping.read_bytes()),before)
+
     def test_inspect_cli(self):
         script=Path(__file__).resolve().parents[1]/'tools'/'import_vial.py'
         with tempfile.TemporaryDirectory() as root:
