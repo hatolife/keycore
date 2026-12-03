@@ -370,7 +370,7 @@ void updateApproval(std::uint32_t now){
 	const bool fresh=master.takeEntryPhysical(now,sample);
 	if(managerAccess.mode()==ManagerMode::Basic){
 		entryGesture.reset();
-		if(!e.context.eligible || (!approvalFlow.waiting() && !approvalFlow.sessionAllowed(e))){ managerAccess.stop(); }
+		refreshApprovalMode(now);
 		return;
 	}
 	if(!fresh || !session.matches(e.context.usb,available()) || !authIdle() || (ConfigExternalApproval && !approvalButton.released(now))){ entryGesture.reset(); return; }
