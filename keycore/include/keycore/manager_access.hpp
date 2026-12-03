@@ -10,6 +10,12 @@ enum class ManagerOperation : std::uint8_t {
 	RegisterClient, RevokeClient, ReadPassword, EditPassword,
 	ExportFidoKey, ReadOtpSeed, RawCtap
 };
+enum class ManagerSettingApproval : std::uint8_t { Session, Physical, Reauthenticate, Both };
+// 保護設定から読み込む固定ポリシー。未検証の要求本文を使用しない。
+struct ManagerSettingPolicy {
+	bool physicalEnabled=true;
+	ManagerSettingApproval apply=ManagerSettingApproval::Physical, save=ManagerSettingApproval::Physical;
+};
 struct ManagerCapabilities { bool basic=false, secure=false, paired=false; };
 // 内部の通信・認証・物理入力処理が生成する証拠。HTTP本文やHID要求を直接変換してはならない。
 struct ManagerEvidence {
@@ -20,6 +26,7 @@ struct ManagerEvidence {
 // 通信・本人確認・操作の実行から独立した入場判定。セッション・再認証の対象拘束と消費は呼出し側の責務とする。
 class ManagerAccess {
 	const ManagerCapabilities caps_;
+	const ManagerSettingPolicy settings_;
 	ManagerMode mode_=ManagerMode::Restricted;
 	std::uint32_t generation_=1;
 	void invalidate(){ if(generation_){ ++generation_; } }
@@ -32,8 +39,31 @@ class ManagerAccess {
 		}
 		return false;
 	}
+	bool settingWrite(ManagerOperation op,const ManagerEvidence& e) const{
+		auto approval=settings_.save;
+		if(op==ManagerOperation::ApplyKeymap){ approval=settings_.apply; }
+		switch(approval){
+		case ManagerSettingApproval::Session:
+		case ManagerSettingApproval::Physical:
+		case ManagerSettingApproval::Reauthenticate:
+		case ManagerSettingApproval::Both: break;
+		default: return false;
+		}
+		if(mode_==ManagerMode::Basic){
+			return settings_.physicalEnabled && e.physicalApproval && (approval==ManagerSettingApproval::Session || approval==ManagerSettingApproval::Physical);
+		}
+		if(!e.owner){ return false; }
+		if(settings_.physicalEnabled && !e.physicalApproval){ return false; }
+		switch(approval){
+		case ManagerSettingApproval::Session: return true;
+		case ManagerSettingApproval::Physical: return settings_.physicalEnabled && e.physicalApproval;
+		case ManagerSettingApproval::Reauthenticate: return e.freshOperationAuth;
+		case ManagerSettingApproval::Both: return settings_.physicalEnabled && e.physicalApproval && e.freshOperationAuth;
+		}
+		return false;
+	}
 public:
-	explicit ManagerAccess(ManagerCapabilities caps):caps_(caps){}
+	explicit ManagerAccess(ManagerCapabilities caps,ManagerSettingPolicy settings={}):caps_(caps),settings_(settings){}
 	ManagerMode mode() const{ return mode_; }
 	std::uint32_t generation() const{ return generation_; }
 	void stop(){ mode_=ManagerMode::Restricted; invalidate(); }
@@ -55,7 +85,7 @@ public:
 			case ManagerOperation::PublicInfo:
 			case ManagerOperation::ReadKeymap: return true;
 			case ManagerOperation::ApplyKeymap:
-			case ManagerOperation::SaveKeymap: return e.physicalApproval;
+			case ManagerOperation::SaveKeymap: return settingWrite(op,e);
 			default: return false;
 			}
 		case ManagerMode::Secure:
@@ -65,7 +95,7 @@ public:
 			case ManagerOperation::ReadKeymap:
 			case ManagerOperation::OwnerAuthenticate: return true;
 			case ManagerOperation::ApplyKeymap:
-			case ManagerOperation::SaveKeymap: return e.physicalApproval;
+			case ManagerOperation::SaveKeymap: return settingWrite(op,e);
 			case ManagerOperation::ReadPasskeys:
 			case ManagerOperation::EditPasskeyMetadata:
 			case ManagerOperation::ReadOtpCode: return e.owner;
