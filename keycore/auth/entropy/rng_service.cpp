@@ -24,7 +24,8 @@ struct Clock {
 	std::uint64_t operator()() const{ return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); }
 };
 }
-#elif defined(PICO_PLATFORM) && defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
+#elif defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
+#include "pico.h"
 #include "experimental_binary_source.hpp"
 #include "hardware/structs/rosc.h"
 #include "hardware/structs/clocks.h"
@@ -54,7 +55,7 @@ struct Clock { std::uint64_t operator()() const{ return time_us_64(); } };
 #endif
 namespace {
 struct Service {
-#if defined(PICO_PLATFORM)
+#if defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC) && !defined(ENABLE_EMULATION)
 	Raw raw;
 	Source source{raw};
 #else
