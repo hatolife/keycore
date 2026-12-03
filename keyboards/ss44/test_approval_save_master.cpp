@@ -115,7 +115,7 @@ void testApprovalSave(){
 		ConfigPacket r{}; CHECK(keycore_config_get(r.data(),r.size())==16 && !irq && !leased && r[1]==p[1]);
 		keycore_usb_transfer_event(g,s,0x80,true,16); if(complete){ keycore_usb_transfer_event(g,s,0,true,0); } return r;
 	};
-	auto status=[&](std::uint8_t op,std::uint32_t token,std::uint8_t expected,bool complete=true){ const auto r=exchange(request(op,token),complete); CHECK(!r[3] && imageRead32(r.data()+4)==BoardId && imageRead32(r.data()+8)==token && r[12]==expected); };
+	auto status=[&](std::uint8_t op,std::uint32_t token,std::uint8_t expected,bool complete=true){ const auto r=exchange(request(op,token),complete); if(r[3] || r[12]!=expected){ std::cerr<<"status token="<<token<<" op="<<unsigned(op)<<" got="<<unsigned(r[12])<<" err="<<unsigned(r[3])<<" expected="<<unsigned(expected)<<" now="<<now<<"\n"; } CHECK(!r[3] && imageRead32(r.data()+4)==BoardId && imageRead32(r.data()+8)==token && r[12]==expected); };
 	auto step=[&](){ keycore_save_outer_task(); CHECK(!irq && !leased && !writeGuard); };
 	auto gesture=[&](){ advance(150); localRaw=ConfigApprovalKeys; advance(3200); localRaw=0; advance(150); };
 	auto restore=[&](std::uint8_t expected){ Keymap map=defaultKeymap(); DynamicKeymap d(map.data(),KeyCount,Layers); StorageJournal<16+4*KeyCount*Layers,256> j; decltype(j)::Payload image{}; BootFixture b; CHECK(j.load(b,image) && loadKeymap(d,BoardId,image.data(),image.size()) && map[0].usage==expected); };
@@ -135,6 +135,21 @@ void testApprovalSave(){
 	edit[8]=10; CHECK(exchange(edit)[3]==0); status(9,3,1); gesture(); status(10,3,1); step();
 	status(10,3,1); injectUsb=true; step(); CHECK(!injectUsb && writes==6 && guardChecks==7); restore(9);
 	const auto failed=exchange(request(10,3)); CHECK(!failed[3] && failed[12]!=1 && failed[12]!=2);
+	// 新規予約専用フラグでは過去の受付番号を再使用しない。
+	auto fresh=request(9,3); fresh[12]=1; CHECK(exchange(fresh)[3]==2); step(); CHECK(writes==6);
+	auto invalid=request(10,3); invalid[12]=1; CHECK(exchange(invalid)[3]==2);
+	// 同一画像の明示保存でも承認を必要とし、確定済み画像には書き込まない。
+	edit[8]=9; CHECK(exchange(edit)[3]==0);
+	fresh=request(9,4); fresh[12]=1; CHECK(exchange(fresh)[12]==1); step(); CHECK(writes==6);
+	gesture(); status(10,4,1); step(); status(10,4,3); CHECK(writes==6 && guardChecks==7); restore(9);
+	CHECK(exchange(fresh)[3]==2); step(); CHECK(writes==6);
+	// 承認後のローカル再押下と右側の明示的な非解放をそれぞれ取消しとして扱う。
+	edit[8]=10; CHECK(exchange(edit)[3]==0); status(9,5,1); gesture(); status(10,5,1); step();
+	localRaw=ConfigApprovalKeys; advance(1); localRaw=0; advance(150); const auto local=exchange(request(10,5)); CHECK(!local[3] && local[12]!=1 && local[12]!=2); step(); CHECK(writes==6);
+	// 左右通信の応答待ち中は保存予約を開始しない。
+	for(unsigned i=0;i<20 && !exchange(request(1))[9];++i){ advance(1); }
+	CHECK(exchange(request(1))[9]); status(9,6,1); gesture(); status(10,6,1); step(); remoteRaw=false; advance(150); remoteRaw=true; advance(150);
+	const auto remote=exchange(request(10,6)); CHECK(!remote[3] && remote[12]!=1 && remote[12]!=2); step(); CHECK(writes==6); restore(9);
 	CHECK(exchange(request(18))[3]==0); CHECK(exchange(request(2))[3]==4);
 	++generation; keycore_usb_save_invalidate(); advance(150); CHECK(exchange(request(10,3))[3]==8); step(); CHECK(writes==6);
 }
