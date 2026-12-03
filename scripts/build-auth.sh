@@ -20,6 +20,14 @@ if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
 	set -- "$@" "-DKEYCORE_BOARD_DIR=$KEYCORE_BOARD_DIR"
 	name="external-$board-$mode"
 fi
+# 外部分割ボードの生入力証拠版は通常版と別出力にする。
+split_raw=${KEYCORE_SPLIT_RAW_EVIDENCE:-0}
+case "$split_raw" in
+	0) ;;
+	1) [ -n "${KEYCORE_BOARD_DIR:-}" ] && [ "$mode" = integrated ] || { printf 'Split raw evidence requires external integrated board\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SPLIT_RAW_EVIDENCE=ON ;;
+	*) printf 'Invalid KEYCORE_SPLIT_RAW_EVIDENCE\n' >&2; exit 2 ;;
+esac
 # 読取り専用の試作ポートは予約版Pico 1のみ明示的に有効化する。
 port=${KEYCORE_EXPERIMENTAL_RESERVED_PORT:-0}
 case "$port" in
@@ -98,6 +106,7 @@ fi
 if [ "$port" = 1 ]; then name="$name-port"; fi
 if [ "$usb_completion" = 1 ]; then name="$name-usb"; fi
 if [ "$write_save" = 1 ]; then name="$name-write"; fi
+if [ "$split_raw" = 1 ]; then name="$name-split-v2"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
