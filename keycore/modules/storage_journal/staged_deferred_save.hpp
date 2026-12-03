@@ -4,17 +4,26 @@ namespace keycore {
 // 予約条件を同期版と共有し、明示的な最新の許可証拠ごとに1ステップだけ実行する。
 template<std::size_t Actions,class Store> class StagedDeferredSave : private DeferredSave<Actions,Store> {
 	using Base=DeferredSave<Actions,Store>;
-	SaveState stop(SaveState result){ this->store_.abortStagedSave(); return this->finish(result); }
+	bool started_=false;
+	SaveState stop(SaveState result){ if(started_){ this->store_.abortStagedSave(); } started_=false; return this->finish(result); }
+	// 下位予約が消失した場合は再予約せず、コミット済みの可能性も保持する。
+	SaveState lost(){
+		const auto result=this->store_.stagedState();
+		if(result==StagedStoreResult::Saved || result==StagedStoreResult::CommitUncertain){ return stop(SaveState::CommitUncertain); }
+		if(result==StagedStoreResult::Aborted || result==StagedStoreResult::Denied){ return stop(SaveState::Denied); }
+		return stop(SaveState::StorageError);
+	}
 public:
 	using Base::Base;
 	using Base::state;
 	using Base::pending;
 	using Base::request;
 	using Base::validate;
-	void reset(){ this->store_.abortStagedSave(); Base::reset(); }
+	void reset(){ if(started_){ this->store_.abortStagedSave(); } started_=false; Base::reset(); }
 	// 通常のpollは予約条件の検査だけを行う。ガードなしの実行要求は拒否する。
 	SaveState step(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool transactionActive,bool execute){
 		if(!pending()){ return state(); }
+		if(started_ && !this->store_.stagedPending()){ return lost(); }
 		const auto validation=validate(session,now,allowed,idle,transactionActive);
 		if(validation!=SaveState::Pending){ return stop(validation); }
 		if(execute){ return stop(SaveState::Denied); }
@@ -24,10 +33,14 @@ public:
 	template<class Guard> SaveState stepChecked(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool transactionActive,Guard guard){
 		if(step(session,now,allowed,idle,transactionActive,false)!=SaveState::Pending){ return state(); }
 		StagedStoreResult result;
-		if(this->store_.stagedPending()){ result=this->store_.advanceStagedSave(this->map_,guard); }
-		else{ result=this->store_.beginStagedSave(this->map_,true,true,guard); }
+		if(started_){ result=this->store_.advanceStagedSave(this->map_,guard); }
+		else{
+			if(this->store_.stagedPending()){ return stop(SaveState::Busy); }
+			result=this->store_.beginStagedSave(this->map_,true,true,guard);
+			started_=this->store_.stagedPending();
+		}
 		switch(result){
-		case StagedStoreResult::Pending: return state();
+		case StagedStoreResult::Pending: if(!started_ || !this->store_.stagedPending()){ return lost(); } return state();
 		case StagedStoreResult::Saved: return stop(SaveState::Saved);
 		case StagedStoreResult::Unchanged: return stop(SaveState::Unchanged);
 		case StagedStoreResult::Denied:
