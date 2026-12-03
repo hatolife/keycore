@@ -51,6 +51,10 @@ target_include_directories(ss44_local_capture_test PRIVATE "${KEYCORE_ROOT}/incl
 target_link_libraries(ss44_local_capture_test PRIVATE keycore::matrix keycore::split keycore::layer_tap keycore::keyboard_hid)
 add_test(NAME ss44_local_capture COMMAND ss44_local_capture_test)
 
+add_executable(ss44_config_approval_flow_test test_config_approval_flow.cpp)
+target_link_libraries(ss44_config_approval_flow_test PRIVATE keycore::storage_journal keycore::matrix)
+add_test(NAME ss44_config_approval_flow COMMAND ss44_config_approval_flow_test)
+
 add_executable(ss44_config_gpio_pico_test test_config_gpio_pico.cpp)
 target_include_directories(ss44_config_gpio_pico_test PRIVATE fake)
 target_link_libraries(ss44_config_gpio_pico_test PRIVATE keycore::configuration)
