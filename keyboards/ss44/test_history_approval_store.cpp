@@ -1,0 +1,69 @@
+#include "history_approval_store.hpp"
+#include "default_keymap.hpp"
+#include <history_rp2040_layout.hpp>
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+using namespace keycore;
+using namespace ss44;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+struct Port {
+	Rp2040LayoutEvidence e{0x200000,0x10000000,0x100f3000,0x100f4000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000};
+	std::vector<std::uint8_t> data=std::vector<std::uint8_t>(0x200000,0xff);
+	bool active=false,busy=false,failLeave=false,boot=false;
+	unsigned entries=0,leaves=0,operations=0,leaseOps=0;
+	bool onCore0() const{ return true; }
+	FlashEnter enter(){ CHECK(!active && !boot); if(busy){ return FlashEnter::Busy; } active=true; leaseOps=0; ++entries; return FlashEnter::Acquired; }
+	bool leave(){ CHECK(active && leaseOps<=1); active=false; ++leaves; return !failLeave; }
+	std::size_t capacity(){ return e.capacity; }
+	bool layouts(FlashLayout& old,FlashLayout& next){ return (active || boot) && rp2040History48Layout(e,old,next); }
+	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); std::copy_n(data.begin()+off,n,out); return true; }
+	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; std::fill_n(data.begin()+off,n,0xff); return true; }
+	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(active && ++leaseOps==1 && n==256 && off>=0xf4000 && off+n<=0xfe000); ++operations; std::copy_n(in,n,data.begin()+off); return true; }
+};
+using Store=HistoryApprovalStore<Master,Port>;
+using R=StagedStoreResult;
+struct Fixture {
+	Keymap actions=defaultKeymap();
+	DynamicKeymap map{actions.data(),KeyCount,Layers};
+	Master master{actions,175,10,60};
+	Store store;
+	explicit Fixture(Port& port):store(master,map,port){}
+	void scan(std::uint32_t now){ master.scan(now,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){}); }
+	std::uint32_t revision(){ ConfigPacket p{}; store.diagnostic(p); return imageRead32(p.data()+12); }
+	std::uint32_t entry(std::uint8_t index){ ConfigPacket p{},r{}; imageWrite32(p.data()+4,revision()); p[8]=index; CHECK(store.entryDiagnostic(p,r)==0); return imageRead32(r.data()+10); }
+	void save(){
+		auto yes=[](){ return true; }; CHECK(store.beginStagedSave(map,true,true,yes)==R::Pending);
+		R r=R::Pending; for(unsigned i=0;i<110 && r==R::Pending;++i){ r=store.advanceStagedSave(map,yes); } CHECK(r==R::Saved);
+	}
+};
+void testHistoryApply(){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false;
+	CHECK(f.map.set(0,0,key(4))); f.save(); CHECK(f.revision()==1);
+	CHECK(f.map.set(0,0,key(9))); f.scan(0); f.scan(5);
+	DanceEntry dance{1,0,{{key(20),{},{}},key(21),1}}; std::array<std::uint8_t,48> image{};
+	CHECK(saveDanceImage(f.map,BoardId,&dance,1,image.data(),image.size()) && f.master.applyDanceImage(f.map,image.data(),image.size(),5,true,true));
+	f.save(); CHECK(f.revision()==2 && f.master.danceCount()==1);
+	HistoryEditRequest request; request.kind=HistoryEditKind::RestoreHistory; request.id=f.entry(1);
+	HistoryEditStatus status=HistoryEditStatus::Invalid; std::uint64_t proposal=0;
+	auto yes=[](){ return true; }; auto no=[](){ return false; };
+	auto prepare=[&](){ return f.store.prepareHistoryEdit({77,1,f.revision()},request,status,proposal,yes); };
+	auto confirm=[&](){ return f.store.confirmHistoryEdit({77,1,f.revision()},request,proposal,true,yes); };
+	auto evidence=[](){ return HistoryApplyEvidence{5,true,true}; };
+	CHECK(f.map.set(0,0,key(10))); CHECK(!prepare() && !proposal); CHECK(f.map.set(0,0,key(9)));
+	CHECK(prepare() && status==HistoryEditStatus::Ready && proposal && confirm()==R::Pending);
+	CHECK(f.store.beginStagedSave(f.map,true,true,yes)==R::Busy && f.store.advanceStagedSave(f.map,yes)==R::Busy);
+	CHECK(f.store.advanceHistory(yes,evidence)==R::Pending);
+	CHECK(f.store.advanceHistory(no,evidence)==R::Aborted && f.revision()==2 && f.actions[0].usage==9 && f.master.danceCount()==1);
+	CHECK(prepare() && confirm()==R::Pending);
+	R r=R::Pending; for(unsigned i=0;i<110 && r==R::Pending;++i){ CHECK(f.actions[0].usage==9 && f.revision()==2); r=f.store.advanceHistory(yes,evidence); }
+	CHECK(r==R::Saved && f.revision()==3 && f.actions[0].usage==4 && !f.master.danceCount());
+	request.id=f.entry(2); CHECK(prepare() && confirm()==R::Pending);
+	r=R::Pending; for(unsigned i=0;i<110 && r==R::Pending;++i){ r=f.store.advanceHistory(yes,[](){ return HistoryApplyEvidence{}; }); }
+	CHECK(r==R::CommitUncertain && !f.store.ready() && f.actions[0].usage==4 && !f.master.danceCount());
+	CHECK(f.store.beginStagedSave(f.map,true,true,yes)==R::CommitUncertain && !prepare());
+	Fixture reboot(p); p.boot=true; CHECK(reboot.store.restoreAtBoot()); p.boot=false;
+	CHECK(reboot.revision()==4 && reboot.actions[0].usage==9 && reboot.master.danceCount()==1);
+	CHECK(p.entries==p.leaves && !p.active);
+}
+int main(){ testHistoryApply(); std::cout<<"SS44 history approval store PASS\n"; }
