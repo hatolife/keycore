@@ -30,6 +30,7 @@ python3 tests/test_module_selection.py
 if command -v node >/dev/null 2>&1; then
 	node tests/oath_import.js
 	node tests/entropy_supplier.js
+	node tests/entropy_supplier_timeout.js
 else
 	printf 'SKIP: OATH and entropy browser helper tests (requires Node.js)\n'
 fi
