@@ -134,6 +134,28 @@ def run(emulator,swtpm,preload):
                         finally: sentinel.unlink()
                         print('source fault refuses deletion before persistent change PASS')
                         expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'pin-change-fault.log') as p:
+                    with connect(p,root/'pin-change-fault.log') as dev:
+                        ctap=Ctap2(dev); pin=ClientPin(ctap)
+                        # 鍵共有の初期化を先に済ませ、PIN変更処理中の必須再シードで故障させる。
+                        pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp)
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,lambda:pin.change_pin(pin_value,'98765432'))
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                        print('source fault refuses PIN change PASS')
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'reset-fault.log') as p:
+                    with connect(p,root/'reset-fault.log') as dev:
+                        ctap=Ctap2(dev); pin=ClientPin(ctap)
+                        token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT)
+                        manage=CredentialManagement(ctap,pin.protocol,token)
+                        assert manage.get_metadata()[CredentialManagement.RESULT.EXISTING_CRED_COUNT]==1
+                        print('restart preserves old PIN after source fault PASS')
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,ctap.reset)
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                        print('source fault refuses Reset before erase PASS')
                 # 再起動後に既存署名・件数・削除が成功することを下の試験で確認する。
             with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'restart.log') as p:
                 with connect(p,root/'restart.log') as dev:
@@ -160,7 +182,7 @@ def run(emulator,swtpm,preload):
                 with connect(p,root/'deleted.log') as dev:
                     ctap=Ctap2(dev); pin=ClientPin(ctap); token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp); expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(rp,challenge,desc,pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION)); print('restart/deleted credential rejected PASS')
             logs=['normal.log','restart.log','deleted.log']
-            if preload: logs.extend(['update-fault.log','delete-fault.log'])
+            if preload: logs.extend(['update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log'])
             for name in logs: assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
             print('No TPM fallback warning PASS')
 
