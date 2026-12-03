@@ -50,7 +50,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 本体用読み取り専用Web UI試作・ホスト試験済み、USB/HTTP統合・設定/認証GUI・永続保存残り | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | HTTP受信・RAM適用・承認排他のホスト統合済み、製品USB/TLS・全経路統合残り | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 標準CTAP列挙・個別削除対象の再照合試験済み、認証付き実接続・削除残り | [0024](0024-local-management.md) |
-| [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
+| [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル一括更新・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 再利用型保存試作・通常認証変更ホスト試験済み、RP2040最新記録/実Flash・TLS・限定消去残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | Pico/SS44評価ARM3構成成功・PIN乱数失敗対策局所試験済み、Reset後半・全暗号経路・製品通信残り | [0018](0018-ctap-e2e.md) |
