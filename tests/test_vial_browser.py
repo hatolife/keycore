@@ -8,6 +8,8 @@ from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from import_vial import convert, inspect
+from import_vial_history import BOARD, convert_history
+from test_import_vial_history import example
 
 
 class VialBrowserTest(unittest.TestCase):
@@ -67,6 +69,70 @@ class VialBrowserTest(unittest.TestCase):
 			expect(page.locator('#export')).to_be_disabled()
 			report=json.loads(page.locator('#report').input_value())
 			self.assertEqual(report,json.loads(json.dumps(inspect(data,7,allow_advanced=True))))
+			browser.close()
+
+	def test_ss44_history_review(self):
+		with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+			root=Path(tmp)
+			source=root/'layout.vil'
+			order=root/'order.json'
+			data=example()
+			data['tap_dance'].append(['KC_D','KC_NO','KC_E','KC_NO',200])
+			mapping=[(0,k) for k in reversed(range(44))]
+			source.write_text(json.dumps(data),encoding='utf-8')
+			order.write_text(json.dumps(mapping),encoding='utf-8')
+			original=source.read_bytes(),order.read_bytes()
+			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+			page=browser.new_page(accept_downloads=True)
+			errors=[]
+			page.on('pageerror',lambda e:errors.append(str(e)))
+			page.set_content((ROOT/'configurator/vial-import.html').read_text(encoding='utf-8'))
+			page.locator('#source').set_input_files(str(source))
+			page.locator('#order').set_input_files(str(order))
+			page.locator('#board').fill(hex(BOARD))
+			page.locator('#inspect').click()
+			expect(page.locator('#status')).to_contain_text('変換不可')
+			page.locator('#history').check()
+			page.locator('#inspect').click()
+			expect(page.locator('#status')).to_contain_text('変換可能')
+			expected,report=convert_history(data,mapping)
+			self.assertEqual(json.loads(page.locator('#report').input_value()),json.loads(json.dumps(report)))
+			expect(page.locator('#export')).to_be_disabled()
+			page.locator('#confirm').check()
+			with page.expect_download() as download:
+				page.locator('#export').click()
+			self.assertEqual(download.value.suggested_filename,'keycore-imported.kchi')
+			self.assertEqual(Path(download.value.path()).read_bytes(),expected)
+			self.assertEqual((source.read_bytes(),order.read_bytes()),original)
+			page.locator('#history').uncheck()
+			expect(page.locator('#export')).to_be_disabled()
+			expect(page.locator('#confirm')).to_be_disabled()
+			self.assertEqual(errors,[])
+			browser.close()
+
+	def test_ss44_history_rejections(self):
+		with sync_playwright() as pw:
+			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+			page=browser.new_page()
+			page.set_content((ROOT/'configurator/vial-import.html').read_text(encoding='utf-8'))
+			page.locator('#history').check()
+			page.locator('#allow_advanced').check()
+			page.locator('#board').fill(hex(BOARD))
+			for kind,reason in [('fallback','implicit repeated'),('undefined','undefined Tap Dance slot'),('capacity','capacity exceeded'),('term','invalid Tap Dance term')]:
+				data=example()
+				if kind=='fallback': data['tap_dance'][0][2]='KC_NO'
+				if kind=='undefined': data['tap_dance']=[]
+				if kind=='capacity': data['layout'][0][0]=['TD(0)']*44
+				if kind=='term': data['tap_dance'][0][4]=0
+				page.locator('#source').set_input_files({'name':'layout.vil','mimeType':'application/json','buffer':json.dumps(data).encode()})
+				page.locator('#inspect').click()
+				expect(page.locator('#status')).to_contain_text('変換不可')
+				expect(page.locator('#export')).to_be_disabled()
+				self.assertTrue(any(reason in e['reason'] for e in json.loads(page.locator('#report').input_value())['unsupported_keys']))
+			page.locator('#board').fill('7')
+			page.locator('#inspect').click()
+			expect(page.locator('#status')).to_contain_text('requires SS44 Board ID')
+			expect(page.locator('#export')).to_be_disabled()
 			browser.close()
 
 

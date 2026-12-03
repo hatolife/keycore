@@ -11,20 +11,21 @@
 </head>
 <body>
 <h1>Vial設定のオフライン移行</h1>
-<p>外部通信・USB書込み・ブラウザへの永続保存は行いません。原本はPCに保管してください。現時点ではKCKM v1のみ出力し、Tap Danceや追加設定を移行しません。</p>
+<p>外部通信・USB書込み・ブラウザへの永続保存は行いません。原本はPCに保管してください。通常はKCKM v1を出力し、SS44ではTap Dance付きKCHI v1も選択できます。</p>
 <label>Vial設定 (.vil / JSON) <input id="source" type="file" accept=".vil,.json"></label>
 <label>Board ID (10進または0x付き16進) <input id="board" autocomplete="off"></label>
 <label>物理キーID順の座標JSON（省略時は行優先） <input id="order" type="file" accept=".json"></label>
+<label><input type="checkbox" id="history"> SS44用KCHI（Tap Danceを含む。48KiB保存構成向け）</label>
 <label><input type="checkbox" id="drop_mouse"> マウス・スクロールを明示除外</label>
 <label><input type="checkbox" id="drop_boot"> QK_BOOTを明示除外</label>
 <label><input type="checkbox" id="allow_advanced"> 未対応追加機能の定義を明示除外（未対応キー参照は変換不可）</label>
 <button id="inspect">事前検査</button>
 <p id="status" role="status" aria-live="polite"></p>
 <label>移行レポート<textarea id="report" readonly rows="18"></textarea></label>
-<label><input type="checkbox" id="confirm" disabled> レポート、未移行設定、除外、ボードID・キーID順を確認し、原本を保管した</label>
+<label><input type="checkbox" id="confirm" disabled> レポート、Tap Danceの挙動差、未移行設定、除外、ボードID・キーID順を確認し、原本を保管した</label>
 <button id="export" disabled>KCKMファイルを保存</button>
 <button id="report-save" disabled>レポートを保存（ローカル専用）</button>
-<p>生成されたKCKMを <a href="index.html">オフラインエディター</a> で開けます。</p>
+<p>生成されたKCKMを <a href="index.html">オフラインエディター</a> で開けます。KCHIの本体適用は未対応です。</p>
 <script>
 'use strict';
 function inspectVial(data,board,order=null,options={}){
@@ -42,6 +43,7 @@ function inspectVial(data,board,order=null,options={}){
 	}
 	if(order===null)order=cells;
 	if(!Array.isArray(order)||order.length!==cells.length||order.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isInteger))||signature(order.map(signature).sort())!==signature(cells.map(signature).sort()))fail('mapping must contain every physical key exactly once');
+	if(options.history&&board!==0x53533434)fail('KCHI migration requires SS44 Board ID');
 	if(board===0x53533434&&(order.length!==44||layout.length!==5))fail('SS44 requires 44 keys and 5 layers');
 	const list=name=>{const v=data[name]??[];if(!Array.isArray(v))fail('invalid '+name);return v;};
 	const rowsOf=name=>{const v=list(name);if(!v.every(Array.isArray))fail('invalid '+name);return v;};
@@ -49,8 +51,9 @@ function inspectVial(data,board,order=null,options={}){
 	const active=[];
 	const truth=v=>Array.isArray(v)?v.length>0:v&&typeof v==='object'?Object.keys(v).length>0:!!v;
 	for(const name of ['macro','encoder_layout'])if(list(name).some(truth))active.push(name);
-	const dance=rowsOf('tap_dance');
-	if(dance.some(row=>row.slice(0,4).some(v=>v!=='KC_NO')))active.push('tap_dance');
+	const dance=options.history?(data.tap_dance===undefined?[]:data.tap_dance):rowsOf('tap_dance');
+	if(!Array.isArray(dance))fail('invalid Tap Dance table');
+	if(!options.history&&dance.some(row=>row.slice(0,4).some(v=>v!=='KC_NO')))active.push('tap_dance');
 	if(rowsOf('combo').some(row=>row.some(v=>v!=='KC_NO')))active.push('combo');
 	if(objectsOf('key_override').some(row=>row.trigger!=='KC_NO'||row.replacement!=='KC_NO'))active.push('key_override');
 	if(objectsOf('alt_repeat_key').some(row=>row.keycode!=='KC_NO'||row.alt_keycode!=='KC_NO'))active.push('alt_repeat_key');
@@ -74,12 +77,24 @@ function inspectVial(data,board,order=null,options={}){
 		if(m&&mods.has(m[1])&&keys.has(m[3]))return [keys.get(m[3]),mods.get(m[1]),0,m[2]?1:0];
 		return null;
 	};
-	const dropped=[],unsupported=[],refs=[],actions=[];
-	for(let l=0;l<layout.length;l++)for(const [r,c] of order){
+	const dropped=[],unsupported=[],refs=[],actions=[],records=[];
+	for(let l=0;l<layout.length;l++)for(const [keyId,[r,c]] of order.entries()){
 		const key=layout[l][r][c],pos={layer:l,row:r,col:c,key};
 		if(typeof key!=='string'){unsupported.push({...pos,reason:'non-string key'});continue;}
 		const m=/^TD\((\d+)\)$/.exec(key);
-		if(m&&m[0]===key){const slot=Number(m[1]);refs.push({layer:l,row:r,col:c,slot,defined:slot<dance.length});}
+		if(m&&m[0]===key){
+			const slot=Number(m[1]);
+			if(options.history){
+				try{
+					if(!Number.isSafeInteger(slot)||slot>=dance.length)fail('undefined Tap Dance slot');
+					if(records.length>=32)fail('SS44 Tap Dance capacity exceeded');
+					records.push(encodeVialDance(dance[slot],l,keyId,action,layout.length));
+					refs.push({layer:l,row:r,col:c,key_id:keyId,slot});actions.push([0,0,0,0]);
+				}catch(e){unsupported.push({...pos,reason:`TD(${m[1]}): ${e.message}`});}
+				continue;
+			}
+			refs.push({layer:l,row:r,col:c,slot,defined:slot<dance.length});
+		}
 		if((options.drop_mouse&&/^KC_(MS_[LRUD]|WH_[LRUD]|BTN[1-8])$/.test(key)&&!/[\r\n]$/.test(key))||(options.drop_boot&&key==='QK_BOOT')){
 			dropped.push(pos);actions.push([0,0,0,0]);continue;
 		}
@@ -88,7 +103,12 @@ function inspectVial(data,board,order=null,options={}){
 	}
 	const blocked=options.allow_advanced?[]:active;
 	const report={keys:order.length,layers:layout.length,board_id:board,matrix_order:order,dropped,ignored_advanced:options.allow_advanced?active:[],unconverted_settings:data.settings??{},unconverted_layout_options:data.layout_options??null,unconverted_tap_dance:dance,tap_dance_references:refs,blocked_advanced:blocked,unsupported_keys:unsupported,convertible:!blocked.length&&!unsupported.length};
-	return {report,model:report.convertible?{keys:order.length,layers:layout.length,board,actions}:null};
+	if(options.history){
+		const used=new Set(refs.map(r=>r.slot));
+		report.unconverted_tap_dance=dance.map((definition,slot)=>({slot,definition})).filter(r=>!used.has(r.slot));
+		report.tap_dance_behavior_differences=refs.length?['KeyCore commits at two taps; Vial supports repeated taps and has different interruption timing.']:[];
+	}
+	return {report,model:report.convertible?{keys:order.length,layers:layout.length,board,actions}:null,records};
 }
 // BEGIN GENERATED KCKM CODEC
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
@@ -108,30 +128,55 @@ function encode(m){
 }
 // END GENERATED KCKM CODEC
 
+// KCTDはVialの明示4動作を表現可能な範囲で移行する。
+function encodeVialDance(row,layer,key,action,layers){
+	if(!Array.isArray(row)||row.length!==5||row.slice(0,4).some(v=>typeof v!=='string'))throw Error('invalid Tap Dance definition');
+	const term=row[4];if(!Number.isInteger(term)||term<1||term>65535)throw Error('invalid Tap Dance term');
+	const values=row.slice(0,4).map(v=>{const a=action(v);if(!a||!validate(a,layers))throw Error('unsupported action: '+v);return a;});
+	if(values.some(a=>a[3]))throw Error('dual or transparent Tap Dance action is unsupported');
+	let [tap,hold,double,tapHold]=values;
+	const empty=a=>a.every(v=>v===0),zero=[0,0,0,0];
+	if(empty(double)&&!empty(tap))throw Error('implicit repeated single-tap fallback cannot be represented');
+	if(empty(hold))hold=tap;
+	const record=new Uint8Array(32),v=new DataView(record.buffer);
+	v.setUint16(0,key,true);record.set([layer,0,2,empty(tapHold)?0:1],2);v.setUint16(6,term,true);
+	record.set([...tap,...double,...zero,...hold,...tapHold,...zero],8);return record;
+}
+// SS44の既存固定長KCHIにKCKMとKCTDを格納する。
+function encodeVialHistory(model,records){
+	if(model.board!==0x53533434||model.keys!==44||model.layers!==5||records.length>32)throw Error('invalid SS44 history image');
+	const keymap=encode(model),dance=new Uint8Array(16+32*records.length),v=new DataView(dance.buffer);
+	dance.set([75,67,84,68,1,5]);v.setUint16(6,44,true);v.setUint32(8,model.board,true);
+	records.forEach((record,i)=>dance.set(record,12+32*i));v.setUint32(dance.length-4,crc32(dance.subarray(0,-4)),true);
+	const image=new Uint8Array(16+896+1040),header=new DataView(image.buffer);
+	image.set([75,67,72,73,1]);header.setUint32(8,keymap.length,true);header.setUint32(12,dance.length,true);
+	image.set(keymap,16);image.set(dance,16+keymap.length);return image;
+}
+
 const $=id=>document.getElementById(id);
-let image=null,generation=0;
-function invalidate(){generation++;image=null;$('report').value='';$('confirm').checked=false;$('confirm').disabled=true;$('export').disabled=true;$('report-save').disabled=true;$('status').textContent='再検査してください。';}
-for(const id of ['source','board','order','drop_mouse','drop_boot','allow_advanced'])$(id).addEventListener('input',invalidate);
+let image=null,imageName='keycore-imported.kckm',generation=0;
+function invalidate(){generation++;image=null;$('report').value='';$('confirm').checked=false;$('confirm').disabled=true;$('export').disabled=true;$('export').textContent=$('history').checked?'KCHIファイルを保存':'KCKMファイルを保存';$('report-save').disabled=true;$('status').textContent='再検査してください。';}
+for(const id of ['source','board','order','history','drop_mouse','drop_boot','allow_advanced'])$(id).addEventListener('input',invalidate);
 $('confirm').addEventListener('change',()=>{$('export').disabled=!image||!$('confirm').checked;});
 $('inspect').addEventListener('click',async()=>{
 	invalidate();const token=generation;
 	try{
 		const source=$('source').files[0],orderFile=$('order').files[0],boardText=$('board').value.trim();
 		if(!source||!(/^(?:[0-9]+|0[xX][0-9a-fA-F]+)$/.test(boardText)))throw Error('ファイルとBoard IDを指定してください。');
-		const options=Object.fromEntries(['drop_mouse','drop_boot','allow_advanced'].map(id=>[id,$(id).checked]));
+		const options=Object.fromEntries(['history','drop_mouse','drop_boot','allow_advanced'].map(id=>[id,$(id).checked]));
 		const data=JSON.parse(await source.text()),order=orderFile?JSON.parse(await orderFile.text()):null;
 		if(token!==generation)return;
 		const result=inspectVial(data,Number(boardText),order,options);
 		$('report').value=JSON.stringify(result.report,null,2);$('report-save').disabled=false;
 		if(!result.model){$('status').textContent='変換不可。未対応参照または設定を確認してください。';return;}
-		image=encode(result.model);$('confirm').disabled=false;$('status').textContent='変換可能。未移行設定と物理キー順を確認してください。';
+		image=options.history?encodeVialHistory(result.model,result.records):encode(result.model);imageName=options.history?'keycore-imported.kchi':'keycore-imported.kckm';$('confirm').disabled=false;$('status').textContent='変換可能。未移行設定と物理キー順を確認してください。';
 	}catch(e){if(token===generation)$('status').textContent=e.message;}
 });
 function save(data,name,type){
 	const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');
 	a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-$('export').addEventListener('click',()=>{if(image&&$('confirm').checked)save(image,'keycore-imported.kckm','application/octet-stream');});
+$('export').addEventListener('click',()=>{if(image&&$('confirm').checked)save(image,imageName,'application/octet-stream');});
 $('report-save').addEventListener('click',()=>{if($('report').value)save($('report').value,'migration-report.json','application/json');});
 </script>
 </body>

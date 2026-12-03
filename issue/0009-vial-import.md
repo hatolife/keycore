@@ -1,7 +1,7 @@
 # 0009 Vial設定移行ツール (D/E)
 
 状態: 作業中
-進捗: SS44 KCHIへのTap Dance限定CLI変換追加、ブラウザ・タイミング設定・製品統合残り
+進捗: SS44 KCHIへのTap Dance限定CLI/ブラウザ変換・製品Codec検証済み、タイミング設定・Manager適用残り
 
 - [x] 基本キー、JIS、修飾、MO、Mod-Tap、Layer-TapをKCKM v1に変換。
 - [x] マウス・スクロールおよびQK_BOOTの除外は明示指定。その他の未対応キーは位置を示して変換を中止。
@@ -51,3 +51,9 @@
 - CLI事前検査・明示確認・原本/順序表/既存出力保護の試験を追加。Python出力を実際のC++ HistoryConfigurationImage<896,32>・loadKeymap・loadDanceImageで復号し、割当・判定時間と再エンコード一致・非ゼロパディング拒否を検証。
 - 取得した実装と依存ヘッダー7件をローカルに再構成しblob SHA一致を確認。GCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanの各構成でPython/CLI/実Codec試験5/5 PASS。CMakeターゲット・test-local.shへ追加。全体CMake/回帰・実機は未実行。
 - 残り: ブラウザ移行、一般Tap/Hold・デバウンス設定移行、Manager適用、全体回帰。
+
+### ブラウザKCHI移行（2026-12-03）
+
+- 既存オフライン移行ページにSS44用KCHI選択を追加。通常KCKM経路は維持し、KCHIでは位置付き未対応理由・未使用スロット・挙動差を確認した場合だけ出力する。入力や出力方式の変更で承認を失効させる。
+- Python CLIとブラウザの成功レポート・KCHIバイナリが一致。Chromium/Playwright 4/4 PASS（旧2件、新2件）。未定義・暗黙連打・容量超過・不正判定時間・他Board IDの拒否、原本不変、明示確認・失効を検証。
+- 一般Tap/Hold・デバウンス設定移行、Manager適用、全体回帰・実機は残る。
