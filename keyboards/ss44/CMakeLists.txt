@@ -45,6 +45,12 @@ target_include_directories(ss44_local_physical_test PRIVATE "${KEYCORE_ROOT}/inc
 target_link_libraries(ss44_local_physical_test PRIVATE keycore::matrix)
 add_test(NAME ss44_local_physical COMMAND ss44_local_physical_test)
 
+add_executable(ss44_local_capture_test test_local_capture.cpp)
+target_compile_definitions(ss44_local_capture_test PRIVATE SS44_LOCAL_CAPTURE_PREVIEW=1)
+target_include_directories(ss44_local_capture_test PRIVATE "${KEYCORE_ROOT}/include/keycore")
+target_link_libraries(ss44_local_capture_test PRIVATE keycore::matrix keycore::split keycore::layer_tap keycore::keyboard_hid)
+add_test(NAME ss44_local_capture COMMAND ss44_local_capture_test)
+
 add_executable(ss44_config_gpio_pico_test test_config_gpio_pico.cpp)
 target_include_directories(ss44_config_gpio_pico_test PRIVATE fake)
 target_link_libraries(ss44_config_gpio_pico_test PRIVATE keycore::configuration)
