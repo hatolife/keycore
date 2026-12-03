@@ -94,3 +94,9 @@ TimingEntropy (auth/entropy/timing_entropy.hpp) を試作。明示start後の物
 Node.js v22.16.0で既存entropy_supplier.jsと新規entropy_supplier_timeout.jsを実行し各PASS。新規試験は修正前のblob d65c10eefc0b19d81fdce362f5e83251bd93eabcで失敗、修正後のblob 3aa3101e5e4c234592b7ad3fd8d23013fa60ff6aで合格。試験blob bbb7ffa3929a393cf3f3aee9a6a0f2e33345c7beと既存試験blob 9a9f688b43daae7d8a00ceb7c125deb5c04208abの一致を確認。無応答・中断・再試行・送信バッファ消去を模擬検証。scripts/test-local.shに登録。実ブラウザ・USB/TLS・ファームウェア上のディスパッチャー統合は未検証。
 
 コミット2357669、7ab785c、9a9823e。0030は作業中。
+
+## 隔離評価ARM生成のリンク失敗・回帰検査（2026-12-03）
+
+生成run 47054482799（9b9a586）では固定Mbed TLSのctr_drbg.c.oは生成されたが、mbedtls_ctr_drbg_init/seed等の未定義参照でリンク失敗。原因は固定Pico Keys SDKのconfig/mbedtls_config.hがMBEDTLS_CTR_DRBG_CをENABLE_EMULATION時にだけ定義していたこと。並行作業によるstage-entropy.pyの修正（blob 3f25670c6f48ebe452131ad8e9b03bfc41f731d9）が隔離評価コピーだけで有効化することを確認。
+
+固定上流アーカイブとKeyCore source artifact 15693637595を使用。修正前の非エミュレーション設定でコンパイルしたctr_drbg.c.oは対象シンボルを持たず、修正後は生成することをnmで確認。新規scripts/test-stage-entropy-host.sh（blob 6799630b727ad0511b43dbbfd2e81e74dbb834a4）でprepare-firmware.py（blob 85128cf8637bd926fe82e2ed7efa6d7ed7e5ee49）との合成、minimal/integrated×GCC/Clangの4構成で必要9シンボル生成、上流設定非変更を確認し全4 PASS。scripts/test-local.shの固定上流試験に登録。再現: PICO_FIDO_DIRに固定上流を指定し `sh scripts/test-stage-entropy-host.sh`。コミット1d336f8、eae4859。ARMの再リンク・実機・CTAP統合回帰はこの検査の対象外で未確認。
