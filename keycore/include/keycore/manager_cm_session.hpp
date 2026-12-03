@@ -43,6 +43,10 @@ public:
 		if(!peerAllowed(p) || p.channel!=peer_.channel || p.generation!=peer_.generation || !session || session!=session_){ return 0; }
 		return lease_;
 	}
+	// Providerの検証コールバック中は破壊的な失効処理をせず、生存性だけを検査する。
+	bool stillAuthorized(std::uint32_t session,std::uint64_t grant,std::uint32_t now){
+		return lease_ && session && session==session_ && grant && grant==grant_ && peerAllowed(peer_) && owner_.sessionId(peer_.channel,now)==session_ && now-last_<0x80000000u && now-opened_<120000u && provider_.grant()==grant_;
+	}
 	// Backend内部では外部からgrantを受け取らず、同じ所有者セッションの有効なCM権限だけを取得する。
 	std::uint64_t grantFor(std::uint32_t session,std::uint32_t now){ poll(now); if(!session || session!=session_){ return 0; } return grant_; }
 };
