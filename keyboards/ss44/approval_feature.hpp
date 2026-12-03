@@ -16,6 +16,10 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	std::uint8_t style_;
 	void (*const history_)(keycore::ConfigPacket&);
 	std::uint8_t (*const historyEntry_)(const keycore::ConfigPacket&,keycore::ConfigPacket&);
+	bool (*const historyReserve_)(const std::uint8_t*,std::size_t,std::uint32_t);
+	std::array<std::uint8_t,48> historyCommand_{};
+	std::size_t historyReceived_=0;
+	bool historyReceiving_=false;
 	keycore::ConfigPacket response_{};
 	std::uint32_t receipt_=0,session_=0;
 	bool pending_=false,tracked_=false,locked_=false;
@@ -31,6 +35,18 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	}
 	void syncOperation(const Evidence& e){
 		if(operationState_==1 && (!flow_.operationStatus(e,operationReceipt_) || (operationRequest_[1]!=3 && !normal_.active()))){ denyOperation(); }
+	}
+	void clearHistoryCommand(){ historyCommand_.fill(0); historyReceived_=0; historyReceiving_=false; }
+	bool historySet(const keycore::ConfigPacket& p,const Evidence& e,bool allowed,bool idle){
+		if(!historyReserve_){ response_[3]=3; return true; }
+		if(!allowed || !idle || e.transactionActive || operationState_==1 || flow_.state()==State::Pending){ clearHistoryCommand(); response_[3]=4; return true; }
+		if(p[1]==27 || p[1]==29){
+			clearHistoryCommand();
+			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
+			historyReceiving_=p[1]==27; return true;
+		}
+		if(!historyReceiving_ || historyReceived_>=historyCommand_.size() || keycore::imageRead32(p.data()+4)!=historyReceived_){ clearHistoryCommand(); response_[3]=2; return true; }
+		std::copy_n(p.data()+8,8,historyCommand_.data()+historyReceived_); historyReceived_+=8; return true;
 	}
 	void operationReply(std::uint8_t state){
 		keycore::imageWrite32(response_.data()+4,board_); keycore::imageWrite32(response_.data()+8,operationReceipt_); response_[12]=state;
@@ -93,10 +109,10 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 		return 9;
 	}
 public:
-	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board,keycore::ConfigGestureSpec entry={},keycore::ConfigGestureSpec approval={},void (*history)(keycore::ConfigPacket&)=nullptr,std::uint8_t (*historyEntry)(const keycore::ConfigPacket&,keycore::ConfigPacket&)=nullptr,std::uint8_t source=0,std::uint8_t style=0):normal_(normal),flow_(flow),gate_(completion,board),board_(board),entry_(entry),source_(source),approval_(approval),style_(style),history_(history),historyEntry_(historyEntry){}
+	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board,keycore::ConfigGestureSpec entry={},keycore::ConfigGestureSpec approval={},void (*history)(keycore::ConfigPacket&)=nullptr,std::uint8_t (*historyEntry)(const keycore::ConfigPacket&,keycore::ConfigPacket&)=nullptr,std::uint8_t source=0,std::uint8_t style=0,bool (*historyReserve)(const std::uint8_t*,std::size_t,std::uint32_t)=nullptr):normal_(normal),flow_(flow),gate_(completion,board),board_(board),entry_(entry),source_(source),approval_(approval),style_(style),history_(history),historyEntry_(historyEntry),historyReserve_(historyReserve){}
 	// 保護設定の適用後に診断情報も更新する。HID要求からは呼ばない。
 	void configureApproval(keycore::ConfigGestureSpec spec,std::uint8_t style=0){ reset(); approval_=spec; style_=style; }
-	void reset(){ denyOperation(); normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); gate_.reset(); pending_=locked_=false; response_={}; }
+	void reset(){ denyOperation(); normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); clearHistoryCommand(); if(historyReserve_){ historyReserve_(nullptr,0,session_); } gate_.reset(); pending_=locked_=false; response_={}; }
 	// 保留中はRAM候補だけを保持する。物理ジェスチャー中の入力停止不足で候補を破棄しない。
 	void tick(const Evidence& e,bool allowed,bool idle){
 		if(style_!=2){ normal_.tick(e.context.usb,e.now,allowed,idle); return; }
@@ -110,12 +126,14 @@ public:
 		gate_.reset();
 		if(!data || size!=response_.size() || pending_){ reset(); return false; }
 		// 実接続の世代失効はボード側が処理済み。初回要求で成立済み物理承認を消さない。
-		if(session_!=e.context.usb){ denyOperation(); operationReceipt_=0; operationState_=0; receipt_=0; receiptState_=State::Idle; tracked_=false; session_=e.context.usb; }
+		if(session_!=e.context.usb){ clearHistoryCommand(); if(historyReserve_){ historyReserve_(nullptr,0,session_); } denyOperation(); operationReceipt_=0; operationState_=0; receipt_=0; receiptState_=State::Idle; tracked_=false; session_=e.context.usb; }
 		syncOperation(e);
 		keycore::ConfigPacket p{}; std::copy_n(data,size,p.begin());
 		response_={}; pending_=true; response_[0]=1; response_[1]=p[1]; response_[2]=p[2];
 		if(p[0]!=1){ response_[3]=1; return true; }
 		if(p[3]){ response_[3]=2; return true; }
+		if(p[1]>=27 && p[1]<=29){ return historySet(p,e,allowed,idle); }
+		if(historyReceiving_ && p[1]!=9){ clearHistoryCommand(); }
 		if(p[1]>=23 && p[1]<=26){ return operationSet(p,e,allowed,idle,operationAllowed); }
 		if(p[1]==21 || p[1]==22){
 			if(!historyEntry_){ response_[3]=3; return true; }
@@ -160,13 +178,22 @@ public:
 		const auto token=keycore::imageRead32(p.data()+8);
 		const auto flags=keycore::imageRead32(p.data()+12);
 		// 新規予約専用要求は旧受付番号への応答や保存の再開を許さない。
-		if(!board_ || keycore::imageRead32(p.data()+4)!=board_ || !token || flags>(p[1]==9?1u:0u) || (flags && token<=receipt_)){ response_[3]=2; return true; }
+		if(!board_ || keycore::imageRead32(p.data()+4)!=board_ || !token || flags>(p[1]==9?(historyReserve_?2u:1u):0u) || (flags && token<=receipt_)){ response_[3]=2; return true; }
 		if(p[1]==9 && token!=receipt_){
 			if(token<receipt_){ response_[3]=2; return true; }
 			if(flow_.state()==State::Pending || e.transactionActive){ response_[3]=5; return true; }
 			auto value=State::Denied;
 			if(flow_.state()==State::CommitUncertain){ value=State::CommitUncertain; }
-			else if(saveAllowed){ if(idle){ value=flow_.requestSave(e); }else{ value=State::Busy; } }
+			else if(saveAllowed){
+				if(idle){
+					bool bound=true;
+					if(flags==2){ bound=historyReserve_ && historyReceiving_ && historyReceived_==historyCommand_.size() && historyReserve_(historyCommand_.data(),historyCommand_.size(),e.context.usb); }
+					else if(historyReserve_){ bound=historyReserve_(nullptr,0,e.context.usb); }
+					if(bound){ value=flow_.requestSave(e); }else{ value=State::Invalid; }
+				}else{ value=State::Busy; }
+			}
+			clearHistoryCommand();
+			if(value!=State::Pending && historyReserve_){ historyReserve_(nullptr,0,e.context.usb); }
 			receipt_=token; receiptState_=value; tracked_=value==State::Pending; response_[12]=wire(value);
 		}else{
 			if(token!=receipt_){ response_[3]=8; return true; }
