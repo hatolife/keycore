@@ -83,6 +83,8 @@ public:
 		if(!available){ port_.syncLink(generation,false); }
 		if(!online_){ closeActive(false); closeListener(); return false; }
 		address_=netif_.ip_addr;
+		// Basic HTTP以外では待受PCB自体を閉じ、論理チャネルの失効処理は継続する。
+		if(!port_.httpAllowed()){ closeActive(false); closeListener(); return true; }
 		return listener_ || startListener();
 	}
 	// lwIP入力コールバックではサービス処理を行わず、外側タスクで最大1チャンクずつ処理する。

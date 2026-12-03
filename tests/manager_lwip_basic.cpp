@@ -44,8 +44,8 @@ struct Fixture {
 	std::string post(){ return "POST /api/v1/test HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+token+"\r\n\r\n"; }
 };
 int main(){
-	Fixture f; f.poll(); CHECK(listener && listener->bound==&f.management && listener->address.addr==1); f.accept(&f.management,false);
-	CHECK(f.access.select(ManagerMode::Basic,true)); f.accept(&f.other,false);
+	Fixture f; f.poll(); CHECK(!listener);
+	CHECK(f.access.select(ManagerMode::Basic,true)); f.poll(); CHECK(listener && listener->bound==&f.management && listener->address.addr==1); f.accept(&f.other,false);
 	const std::string get="GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n";
 	auto* pcb=f.accept(&f.management); f.accept(&f.management,false); CHECK(f.recv(pcb,get,&f.management,true)==ERR_OK && received==get.size() && freed==2 && f.token.empty());
 	stallWrite=true; f.poll(); CHECK(output.empty()); stallWrite=false; f.drain(pcb); CHECK(output.find(f.token)!=std::string::npos && f.closed==0);
@@ -56,7 +56,9 @@ int main(){
 	pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post(),&f.management)==ERR_OK); failWrite=true; f.poll(); failWrite=false; CHECK(aborts==before+2);
 	pcb=f.accept(&f.management); const auto err=pcb->error; void* ctx=pcb->arg; delete pcb; err(ctx,ERR_ABRT);
 	pcb=f.accept(&f.management); CHECK(f.recv(pcb,"GET ",&f.management)==ERR_OK); f.now+=5000; f.poll(); CHECK(aborts==before+3);
-	pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post(),&f.management)==ERR_OK); f.poll(); f.management.ip_addr.addr=3; f.poll(); CHECK(listener && listener->address.addr==3 && f.closed==1 && f.access.mode()==ManagerMode::Restricted); f.accept(&f.management,false);
-	CHECK(f.access.select(ManagerMode::Secure,true)); f.accept(&f.management,false); f.management.link=false; f.poll(); CHECK(!listener && f.access.mode()==ManagerMode::Restricted);
+	pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post(),&f.management)==ERR_OK); f.poll(); f.management.ip_addr.addr=3; f.poll(); CHECK(!listener && f.closed==1 && f.access.mode()==ManagerMode::Restricted);
+	CHECK(f.access.select(ManagerMode::Basic,true)); f.poll(); CHECK(listener && listener->address.addr==3);
+	CHECK(f.access.select(ManagerMode::Secure,true)); f.accept(&f.management,false); f.poll(); CHECK(!listener);
+	f.management.link=false; f.poll(); CHECK(!listener && f.access.mode()==ManagerMode::Restricted);
 	std::cout<<"manager lwIP Basic port tests PASS\n";
 }
