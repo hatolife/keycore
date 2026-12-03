@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: Pico/SS44一括RAM設定ホスト試験済み、SS44 ARM・保存GUI残り
+進捗: Pico/SS44一括RAM設定ARM成功、保存GUI・SS44永続化残り
 
 - [x] Pythonの設定HIDクライアント、list/info/get/set/dump。
 - [x] 要求ID・応答アドレス・長さ・ステータス・アクション検査、書き込み後の読み戻し。
@@ -83,3 +83,7 @@ Pico一括適用を含むARM生成はrun 46963893106で成功。後続USB世代�
 ## SS44一括RAM設定接続（2026-12-03）
 
 0051完了後、実験RAM版にPico共通のKeymapTransaction/TransactionFeatureを接続。全220アクション896 bytesのKCKMを使用し、正常commit、CRC不一致、Board ID違い、SET完了証拠なし、物理許可・右側生入力解放証拠・USB世代失効、並行Setを模擬検証した。通常/GCC ASan・UBSan/Clang ASan・UBSanでSS44 CTest各9/9成功。通常版は読み取り専用。Flash未接続、ARM再生成・実機時の割込み停止時間評価は残り。
+
+## ARM生成・GUI共通処理（2026-12-03）
+
+SS44一括RAM版 [47014270937](https://github.com/hatolife/keycore/actions/runs/47014270937)、起動時復元版 [47014980012](https://github.com/hatolife/keycore/actions/runs/47014980012) ともに生成成功。設定GUIのKCKM Codec共通化・オンラインGUI6/6 PASS。Flash書込みと保存GUIは残る。

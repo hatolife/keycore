@@ -30,7 +30,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 完了 | 製品最小パッチCTAP・実button_wait模擬試験完了、実機0066 | — |
 | [0005](0005-pico-hardware-test.md) | A | Pico 1 実機認証試験 | 未着手 | 最終実機確認へ延期（A〜Cを先行） | [0064](0064-hardware-validation.md) |
 | [0006](0006-keyboard-core.md) | B | モジュール基盤・キーボードエンジン (B) | 作業中 | 基礎実装済み、動的設定・永続化の統合残り | — |
-| [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | ARM・ホスト試験済み、製品版CTAP試験残り | — |
+| [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | 製品最小CTAP・物理承認模擬・ホスト回帰済み、複合版最終検証残り | — |
 | [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
 | [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | Tap Dance未移行データ・参照検査追加、変換形式・GUI残り | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 作業中 | Pico実験保存版SET完了証拠・ホスト試験済み、ARM再生成・GUI残り | — |
@@ -38,14 +38,14 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 実機は0064に分離、実装・統合・回帰・仕様判断残り | — |
-| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | Pico実験書込み・SS44起動時復元ホスト済み、SS44書込み・ARM残り | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | Pico実験書込み・SS44起動時復元ARM成功、SS44実行時書込み残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | SS44ホスト接続試験済み、製品設定形式・ファームウェア・GUI残り | [0014](0014-prehardware-a-g.md) |
-| [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小パッチCTAP13/13・物理承認模擬済み、統合回帰残り | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | 移管・一括RAM ARM成功、起動時復元ホスト済み、Flash書込み残り | [0014](0014-prehardware-a-g.md) |
-| [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico/SS44一括RAM設定ホスト試験済み、SS44 ARM・保存GUI残り | [0014](0014-prehardware-a-g.md) |
+| [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小パッチCTAP13/13・物理承認模擬済み、複合版最終検証残り | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | 移管・一括RAM・起動時復元ARM成功、Flash書込み・追加設定残り | [0014](0014-prehardware-a-g.md) |
+| [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico/SS44一括RAM設定ARM成功、保存GUI・SS44永続化残り | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、仕様0057・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
-| [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 部分回帰済み、全体回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
+| [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 設定GUI共通Codec統合済み、認証統合画面・OS認証・永続保存残り | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 操作別権限試験済み、通信境界・OS認証・実I/O排他残り | [0024](0024-local-management.md) |
@@ -87,7 +87,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0061](0061-ondevice-history-choice.md) | D | キーボード設定履歴の保存先 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0062](0062-license-choice.md) | A | KeyCoreのライセンス・配布方針 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0063](0063-presence-choice.md) | A/C | 通常物理キーによる認証承認 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
-| [0064](0064-hardware-validation.md) | A–G | 実機検証 | 未着手 | 実機検証を集約、各子の前提実装完了待ち | — |
+| [0064](0064-hardware-validation.md) | A–G | 実機検証 | 未着手 | 実機未接続、前提実装完了・実機環境待ち | — |
 | [0065](0065-keyboard-hardware.md) | B/E/F/G | キーボード入力・操作感の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0066](0066-composite-hardware.md) | A/C/F | 複合USB・認証物理承認の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0067](0067-flash-hardware.md) | D/E/F | 設定Flash永続化・電源断の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |

@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 移管・一括RAM ARM成功、起動時復元ホスト済み、Flash書込み残り
+進捗: 移管・一括RAM・起動時復元ARM成功、Flash書込み・追加設定残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -48,3 +48,7 @@ run 47004607991修正版SS44明示RAM版生成成功。0048/0049完了。0051移
 一括RAM版のARM生成 [47014270937](https://github.com/hatolife/keycore/actions/runs/47014270937) 成功。明示オプション KEYCORE_EXTERNAL_FLASH_RESTORE=1 を既存の予約/v2/実験RAM版かつ移管済みSS44に限定して追加。起動時だけ共通StartupRestoreで全220アクションを復元する。未保存・異機種・容量不一致・core1・初期化後を拒否、正常復元、Flash変更なしを通常/GCC/Clang ASan・UBSan CTest各10/10で確認。通常版と従来RAM版を維持。ARM生成・固定版ステージング試験は残る。
 
 SS44の物理許可は5ms以内の継続サンプル、左右入力停止証拠も鮮度制限がある。Flash消去中の停止による証拠失効を無視して書込みを許可してはならない。消去後の安全な再検査・実行分割の設計/模擬検証は残るため書込み経路は未接続。実機は0067。
+
+## 起動時復元ARM生成結果（2026-12-03）
+
+[47014980012](https://github.com/hatolife/keycore/actions/runs/47014980012) 成功。予約Flash・v2・RAM実験構成の読取り専用復元のみ。SS44の実行時Flash書込み、製品用Tap Dance追加設定、実機は未完了。
