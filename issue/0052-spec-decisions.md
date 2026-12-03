@@ -16,7 +16,7 @@
 | [0057](0057-oath-choice.md) | TOTP/HOTPの運用 | 0021/0031/0033/0035 |
 | [0058](0058-ss44-permission-choice.md) | SS44の設定変更許可 | 0019/0025/0048/0015 |
 | [0059](0059-entropy-choice.md) | 乱数生成・補強 | 0030/0018/0024/0025/0071 |
-| [0060](0060-keyboard-modules-choice.md) | 追加キーボード機能 | 0017/0023 |
+| [0060](0060-keyboard-modules-choice.md) | 追加キーボード機能 | 0017/0023/0009/0024/0077〜0081 |
 | [0061](0061-ondevice-history-choice.md) | 設定履歴の保存先 | 0015/0034 |
 | [0062](0062-license-choice.md) | ライセンス・配布 | 0002 |
 | [0063](0063-presence-choice.md) | 通常キーによる認証承認 | 0007/0018 |
