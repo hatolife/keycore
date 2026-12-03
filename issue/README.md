@@ -22,7 +22,7 @@
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | 作業中 | PIO・上位通信・Pico左右UF2生成成功、実機確認残り | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合処理のホスト試験済み、ボード・動的設定接続残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | 作業中 | CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 作業中 | 左右UF2生成・GPIOホスト試験成功、設定許可・永続化残り | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 作業中 | v1/v2左右UF2生成成功、設定許可状態管理済み、専用GPIO・永続化残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理のARM生成成功、実USB未確認 | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算共通処理・RFCベクトル試験済み、認証・保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 作業中 | 部分回帰試験済み、全体回帰・実機前評価を継続 | [0014](0014-prehardware-a-g.md) |
@@ -51,4 +51,5 @@
 | [0045](0045-usb-control-completion.md) | 設定HIDのUSB制御転送完了の検出 (D) | 完了 | USB完了検出・ホスト試験・予約版ARM生成完了 | [0015](0015-keymap-journal.md) |
 | [0046](0046-save-task-integration.md) | 予約版Picoの保存HIDと外側タスクの接続 (D) | 完了 | 明示実験書込み版の実装・ARM生成確認済み、実機は親チケット | [0015](0015-keymap-journal.md) |
 | [0047](0047-save-workflow.md) | PC側の明示保存操作と結果照会 (D) | 完了 | 一回限りの保存操作層・既存Client統合試験完了 | [0015](0015-keymap-journal.md) |
-| [0048](0048-ss44-configuration-session.md) | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 作業中 | 左右入力停止・生入力証拠のSS44接続とホスト試験済み、v2 ARM生成・物理許可残り | [0019](0019-ss44-consumer.md) |
+| [0048](0048-ss44-configuration-session.md) | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 作業中 | 専用GPIO・明示RAM設定版のホスト統合試験済み、ARM生成残り | [0019](0019-ss44-consumer.md) |
+| [0049](0049-usb-set-completion.md) | 設定HID SET_REPORTの実転送完了検査 (D) | 作業中 | SET完了証拠・SS44 RAM接続のホスト検証済み、ARM生成残り | [0048](0048-ss44-configuration-session.md) |

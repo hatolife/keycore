@@ -25,6 +25,7 @@ else
 fi
 python3 tests/test_prepare_firmware.py
 python3 tests/test_stage_tinyusb_save.py
+python3 tests/test_stage_ss44_ram.py
 python3 tests/test_import_vial.py
 python3 tests/test_config_client.py
 python3 tests/test_board_id_client.py

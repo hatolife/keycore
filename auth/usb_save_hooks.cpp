@@ -30,3 +30,4 @@ extern "C" void keycore_usb_save_invalidate(void){ InterruptLock lock; events.ob
 extern "C" void keycore_usb_save_traffic(bool control){ InterruptLock lock; events.traffic(control); }
 extern "C" bool keycore_usb_save_permitted(uint32_t board,uint32_t token){ InterruptLock lock; return events.permitted(board,token); }
 extern "C" void keycore_usb_save_revoke(void){ InterruptLock lock; events.revoke(); }
+extern "C" bool keycore_usb_set_consume(uint8_t interface_number,size_t size){ InterruptLock lock; return events.consumeSet(interface_number,size); }

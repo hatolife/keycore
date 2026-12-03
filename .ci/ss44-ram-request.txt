@@ -1,0 +1,3 @@
+KeyCore 3a64b1e7f44b695999ab44d093dddbbbea440a26
+SS44 5e5829116b78734698ccb1a41c78143eaec07e7c
+Generate guarded RAM-only master UF2. No Flash settings writes or hardware execution.

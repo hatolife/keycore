@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 左右UF2生成・GPIOホスト試験成功、設定許可・永続化残り
+進捗: v1/v2左右UF2生成成功、設定許可状態管理済み、専用GPIO・永続化残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -26,3 +26,5 @@ SS44 keycore-preview 311a95f376caab25d0e0b8c65944f08978874744。左masterはFIDO
 Board ID対応版 b21af9a6e84fa575ce68bdad0063e8764c45c104 で通常master/slaveおよびFlash予約版masterの再生成成功 (run 46959016966)。設定HIDは引き続き読み取り専用。0015にハッシュを記録した。
 
 設定HIDの接続世代管理・物理許可/左右停止条件の整理を [0048](0048-ss44-configuration-session.md) で追跡する。従来版は読み取り専用を維持する。
+
+0048: 左右の生入力安定解放証拠を任意v2で交換する機能を接続し、既定v1を維持。run 47001535414で通常/予約/v2予約masterとslaveの生成成功。物理設定許可の状態管理はホスト試験済み。GP8候補の所有・LED競合検証、RAM設定許可、Flash永続化・実機は残る。
