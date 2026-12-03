@@ -47,6 +47,8 @@ public:
 		grant_={}; const auto id=next(); if(!id){ return 0; }
 		attempt_={id,now,channel,target,op}; return id;
 	}
+	// 現在の接続と認証試行が一致する場合だけ認証プロバイダーを実行する。
+	bool pendingAttempt(std::uint64_t channel,std::uint32_t id,std::uint32_t now){ poll(now); return id && id==attempt_.id && channel==attempt_.channel; }
 	// verifiedは専用PIN等の信頼済み内部プロバイダーの検証結果だけを受け取る。
 	bool complete(std::uint64_t channel,std::uint32_t id,bool verified,std::uint32_t now){
 		poll(now);
