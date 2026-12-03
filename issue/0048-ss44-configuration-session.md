@@ -2,7 +2,7 @@
 
 親: [0019 SS44外部プロジェクト導入](0019-ss44-consumer.md)
 状態: 作業中
-進捗: 接続世代管理・右側状態鮮度APIを実装、ARM生成・物理許可設計残り
+進捗: SS44読み取り専用ARM生成成功、左右入力停止・任意v2生入力証拠を実装中
 
 - [x] USBリセット、切断、サスペンドによる保留中設定応答の失効を接続世代で管理する。
 - [x] 模擬接続で世代変更・再接続・古い応答拒否を試験する。
@@ -18,3 +18,11 @@ SS44 keycore-preview [b2666f6](https://github.com/hatolife/ss44/commit/b2666f640
 SplitMaster/Port/BusにremoteReleased(now)を追加。最新の要求一致済み応答が全キー解放を示し、有効期限内かつ通信中でない場合だけtrueを返す。タイムアウト・不正応答・不明バイト・送受信リセットで失効する。通常のキーボードイベント処理・通信形式は変更しない。新規C++14試験をGCC/Clang ASan/UBSanで各PASS、元依存ヘッダーと変更後4ファイルのSHAを照合。これは右側のデバウンス済み状態の鮮度であり、生入力や暗号学的な認証ではない。SS44保存許可への接続は未実施。
 
 SS44読み取り専用版ARM生成要求: [run 46998327186](https://github.com/hatolife/keycore/actions/runs/46998327186)、artifact-build `43afa7c0c72cce84c1fbbf77ef5a4221a024abfe`、KeyCore `3b7012e6d4751f21488cdab0cc938182a45237cc`。本API追加前の版で生成中を確認。
+
+## ARM生成結果・入力停止準備
+
+run 46998327186は成功。master通常/予約版ともFlash span 474880 B、RAM割当96864 B、予約版1855 UF2ブロック全て許可範囲。slave 14848 B/1908 B。SS44 ce9c265で左側生入力候補・安定状態・走査鮮度・Tap/Hold・HID未送信を検査するinputsReleasedを追加。実runtimeをGCC/Clang C++14厳格警告+ASan/UBSan各PASS。右側解放の証拠は別途必要。回路図GP8は未接続候補だがLED GPIOの上流動的設定との競合を排除するまで使用しない。認証BOOTSELと分離する方針。
+
+## 任意の左右通信v2
+
+既定v1のワイヤ長・形式・キー処理を維持。明示v2 Pollに対しv2 Stateの種別byte上位bitで生入力安定解放の証拠を返せるようにする。v1からは証拠を受け付けない。キー押下と矛盾する証拠、版不一致、未知bit、期限切れ、不正応答、通信リセットを拒否。証拠の鮮度はPoll開始時からも制限する。CRCは認証ではない。右側生入力の実ボード取得とSS44へのv2接続は未実施。新規試験と既存split_remote_releaseをGCC/Clang ASan/UBSanで各2/2 PASS（計4実行）。ローカルコンテナで実行し変更4ファイルのblob照合。全体回帰と実機は未実施。

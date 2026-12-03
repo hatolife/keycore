@@ -17,20 +17,25 @@ template<std::size_t N> struct SplitFrame {
 	SplitKind kind=SplitKind::Poll;
 	std::uint32_t sequence=0;
 	Keys keys{};
+	std::uint8_t version=1;
+	bool rawReleased=false;
 	Wire encode() const{
-		Wire w{}; w[0]='K'; w[1]='S'; w[2]=1; w[3]=static_cast<std::uint8_t>(kind);
+		Wire w{}; w[0]='K'; w[1]='S'; w[2]=version; w[3]=static_cast<std::uint8_t>(kind);
+		if(version==2 && kind==SplitKind::State && rawReleased){ w[3]|=0x80u; }
 		for(unsigned i=0;i<4;++i){ w[4+i]=static_cast<std::uint8_t>(sequence>>(8*i)); }
 		w[8]=static_cast<std::uint8_t>(N); w[9]=static_cast<std::uint8_t>(N>>8);
 		if(kind==SplitKind::State){ for(std::size_t i=0;i<N;++i){ if(keys[i]){ w[10+i/8]|=static_cast<std::uint8_t>(1u<<(i%8)); } } }
 		const auto crc=splitCrc(w.data(),Size-2); w[Size-2]=static_cast<std::uint8_t>(crc); w[Size-1]=static_cast<std::uint8_t>(crc>>8); return w;
 	}
 	static bool decode(const Wire& w,SplitFrame& out){
-		if(w[0]!='K' || w[1]!='S' || w[2]!=1 || (w[3]!=1 && w[3]!=2) || (static_cast<unsigned>(w[8])|(static_cast<unsigned>(w[9])<<8))!=N){ return false; }
+		const auto kind=static_cast<std::uint8_t>(w[3]&0x7fu);
+		const bool raw=(w[3]&0x80u)!=0;
+		if(w[0]!='K' || w[1]!='S' || (w[2]!=1 && w[2]!=2) || (kind!=1 && kind!=2) || (raw && (w[2]!=2 || kind!=2)) || (static_cast<unsigned>(w[8])|(static_cast<unsigned>(w[9])<<8))!=N){ return false; }
 		const auto crc=splitCrc(w.data(),Size-2); if(w[Size-2]!=(crc&0xffu) || w[Size-1]!=(crc>>8)){ return false; }
 		for(std::size_t i=N;i<((N+7)/8)*8;++i){ if(w[10+i/8]&(1u<<(i%8))){ return false; } }
-		SplitFrame candidate; candidate.kind=static_cast<SplitKind>(w[3]);
+		SplitFrame candidate; candidate.kind=static_cast<SplitKind>(kind); candidate.version=w[2]; candidate.rawReleased=raw;
 		for(unsigned i=0;i<4;++i){ candidate.sequence|=static_cast<std::uint32_t>(w[4+i])<<(8*i); }
-		for(std::size_t i=0;i<N;++i){ candidate.keys[i]=(w[10+i/8]&(1u<<(i%8)))!=0; if(candidate.kind==SplitKind::Poll && candidate.keys[i]){ return false; } }
+		for(std::size_t i=0;i<N;++i){ candidate.keys[i]=(w[10+i/8]&(1u<<(i%8)))!=0; if((candidate.kind==SplitKind::Poll || raw) && candidate.keys[i]){ return false; } }
 		out=candidate; return true;
 	}
 };
@@ -56,16 +61,17 @@ template<std::size_t N> class SplitMaster {
 	typename Frame::Keys state_{};
 	RemoteKeys remote_;
 	std::uint32_t sequence_, since_=0, replyTimeout_, linkTimeout_;
-	bool pending_=false, snapshotValid_=false;
+	bool pending_=false, snapshotValid_=false, rawReleased_=false;
+	const bool requestRawRelease_;
 	std::uint32_t lastSnapshot_=0;
 public:
-	SplitMaster(std::size_t offset,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0):remote_(state_.data(),N,offset),sequence_(initialSequence),replyTimeout_(replyTimeout),linkTimeout_(linkTimeout){}
+	SplitMaster(std::size_t offset,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0,bool requestRawRelease=false):remote_(state_.data(),N,offset),sequence_(initialSequence),replyTimeout_(replyTimeout),linkTimeout_(linkTimeout),requestRawRelease_(requestRawRelease){}
 	SplitMaster(const SplitMaster&)=delete;
 	SplitMaster& operator=(const SplitMaster&)=delete;
 	bool poll(std::uint32_t now,Frame& out){
 		if(pending_ && now-since_<replyTimeout_){ return false; }
 		if(pending_){ invalidateSnapshot(); }
-		pending_=true; since_=now; out=Frame{}; out.sequence=++sequence_; return true;
+		pending_=true; since_=now; out=Frame{}; out.sequence=++sequence_; if(requestRawRelease_){ out.version=2; } return true;
 	}
 	// 右側の全キー解放は有効な最新応答でのみ判断する。通信断による解放とは区別する。
 	bool remoteReleased(std::uint32_t now) const{
@@ -73,12 +79,14 @@ public:
 		for(bool down:state_){ if(down){ return false; } }
 		return true;
 	}
-	void invalidateSnapshot(){ snapshotValid_=false; }
+	// v2の生入力解放証拠は要求送信時からの経過時間でも制限する。
+	bool remoteRawReleased(std::uint32_t now) const{ return requestRawRelease_ && rawReleased_ && now-since_<linkTimeout_ && remoteReleased(now); }
+	void invalidateSnapshot(){ snapshotValid_=false; rawReleased_=false; }
 	void cancelPoll(){ pending_=false; invalidateSnapshot(); }
 	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ cancelPoll(); } if(now-lastSnapshot_>=linkTimeout_){ invalidateSnapshot(); } remote_.tick(now,linkTimeout_,emit); }
 	template<class Emit> bool receive(const Frame& f,std::uint32_t now,Emit emit){
-		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_){ invalidateSnapshot(); return false; }
-		pending_=false; snapshotValid_=remote_.snapshot(f.keys.data(),N,now,emit); lastSnapshot_=now; return snapshotValid_;
+		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_ || (requestRawRelease_ && f.version!=2) || (!requestRawRelease_ && f.version!=1)){ invalidateSnapshot(); return false; }
+		pending_=false; snapshotValid_=remote_.snapshot(f.keys.data(),N,now,emit); lastSnapshot_=now; rawReleased_=snapshotValid_ && f.version==2 && f.rawReleased; return snapshotValid_;
 	}
 };
 }

@@ -28,10 +28,12 @@ template<std::size_t N> class SplitSlavePort {
 public:
 	explicit SplitSlavePort(std::uint32_t txTimeout):txTimeout_(txTimeout){}
 	bool transmitting() const{ return tx_.active(); }
-	bool receive(std::uint8_t byte,const typename Frame::Keys& keys,std::uint32_t now){
+	bool receive(std::uint8_t byte,const typename Frame::Keys& keys,std::uint32_t now,bool rawReleased=false){
 		if(tx_.active()){ return false; }
 		Frame req; if(!reader_.push(byte,req) || req.kind!=SplitKind::Poll){ return false; }
-		Frame reply; reply.kind=SplitKind::State; reply.sequence=req.sequence; reply.keys=keys; since_=now; return tx_.start(reply);
+		Frame reply; reply.kind=SplitKind::State; reply.sequence=req.sequence; reply.keys=keys; reply.version=req.version; reply.rawReleased=req.version==2 && rawReleased;
+		for(bool down:keys){ if(down){ reply.rawReleased=false; break; } }
+		since_=now; return tx_.start(reply);
 	}
 	template<class Write,class Drained> bool transmit(Write write,Drained drained,std::size_t budget){ return tx_.step(write,drained,budget); }
 	bool tick(std::uint32_t now){ if(!tx_.active() || now-since_<txTimeout_){ return false; } reset(); return true; }
@@ -45,9 +47,10 @@ template<std::size_t N> class SplitMasterPort {
 	SplitTx<N> tx_;
 	std::uint32_t since_=0, txTimeout_;
 public:
-	SplitMasterPort(std::size_t offset,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0):master_(offset,replyTimeout,linkTimeout,initialSequence),txTimeout_(txTimeout){}
+	SplitMasterPort(std::size_t offset,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0,bool requestRawRelease=false):master_(offset,replyTimeout,linkTimeout,initialSequence,requestRawRelease),txTimeout_(txTimeout){}
 	bool transmitting() const{ return tx_.active(); }
 	bool remoteReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteReleased(now); }
+	bool remoteRawReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteRawReleased(now); }
 	void reset(){ tx_.abort(); reader_.reset(); master_.cancelPoll(); }
 	bool poll(std::uint32_t now){
 		if(tx_.active()){ return false; }
