@@ -27,7 +27,7 @@ public:
 	void clearResponse(){ response_={}; session_=0; lease_=0; }
 	void channelClosed(std::uint64_t channel){ if(response_.channel==channel){ clearResponse(); } if(bound_.channel==channel){ clearBinding(); } service_.channelClosed(channel); cm_.channelClosed(channel); }
 	void invalidate(){ clearResponse(); clearBinding(); cm_.invalidate(); }
-	void poll(std::uint32_t now){ cm_.poll(now); service_.poll(now); }
+	void poll(std::uint32_t now){ cm_.poll(now); service_.poll(now); if(boundLease_ && cm_.lease(bound_,boundSession_,now)!=boundLease_){ clearResponse(); clearBinding(); } }
 	static bool matches(const ManagerHttpRequest& req){
 		if(!req.post){ return false; }
 		return req.path.equals("/api/v1/passkeys-cm-authenticate") || req.path.equals("/api/v1/passkeys-open") || req.path.equals("/api/v1/passkeys-read") || req.path.equals("/api/v1/passkeys-delete-prepare") || req.path.equals("/api/v1/passkeys-delete-auth-begin") || req.path.equals("/api/v1/passkeys-delete-commit") || req.path.equals("/api/v1/passkeys-delete-cancel");
