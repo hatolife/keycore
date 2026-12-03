@@ -135,6 +135,35 @@ class ManagementTest(unittest.TestCase):
 			self.service.delete(intent)
 		self.assertEqual(self.service.refresh()['existing'], 3)
 
+	def test_grant_expires_during_physical_check(self):
+		intent = self.prepare()
+		def late(_):
+			self.now += 31
+			return True
+		self.service._consume_physical = late
+		with self.assertRaises(PermissionError):
+			self.service.delete(intent)
+		self.assertEqual(self.device.deleted, [])
+
+	def test_cm_permission_failure(self):
+		intent = self.prepare()
+		def denied():
+			raise PermissionError('cm denied')
+		self.service._open_cm = denied
+		with self.assertRaises(PermissionError):
+			self.service.delete(intent)
+		self.assertEqual(self.device.deleted, [])
+
+	def test_lock_during_physical_check(self):
+		intent = self.prepare()
+		def locked(_):
+			self.access.lock()
+			return True
+		self.service._consume_physical = locked
+		with self.assertRaises(PermissionError):
+			self.service.delete(intent)
+		self.assertEqual(self.device.deleted, [])
+
 	def test_locked_read(self):
 		self.access.lock()
 		with self.assertRaises(PermissionError):
