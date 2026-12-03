@@ -38,7 +38,7 @@ public:
 	template<class Clock,class Guard,class Use> bool use(std::uint32_t generation,Clock now,Guard guard,Use useKey){
 		if(!poll(generation,now())){ return false; }
 		FailureGuard cleanup{*this};
-		if(!guard() || !useKey(static_cast<const SecretBuffer<N>&>(key_)) || !guard() || !poll(generation,now())){ return false; }
+		if(!guard() || !poll(generation,now()) || !useKey(static_cast<const SecretBuffer<N>&>(key_)) || !guard() || !poll(generation,now())){ return false; }
 		activity_=last_; cleanup.ok=true; return true;
 	}
 };
