@@ -1,11 +1,13 @@
 #pragma once
 #include <keycore/manager_access.hpp>
 namespace keycore {
+class ManagerSecretLifecycle;
 template<class Store,class Aead> class ManagerRecovery;
 template<class Store,class Aead> class ManagerCredentialChange;
 // 認証プロバイダーとサーバー内部でのみ使用する単一所有者セッション。番号を外部認証トークンとして使用しない。
 class ManagerOwnerSession {
 	using Operation=ManagerOperation;
+	friend class ManagerSecretLifecycle;
 	template<class Store,class Aead> friend class ManagerRecovery;
 	template<class Store,class Aead> friend class ManagerCredentialChange;
 	ManagerAccess& access_;
@@ -15,7 +17,13 @@ class ManagerOwnerSession {
 	std::uint32_t opened_=0, activity_=0;
 	struct Attempt { std::uint32_t id=0, started=0; std::uint64_t channel=0, target=0; Operation op=Operation::OwnerAuthenticate; } attempt_;
 	struct Grant { std::uint64_t target=0; Operation op=Operation::OwnerAuthenticate; std::uint32_t created=0; } grant_;
-	static constexpr std::uint32_t AuthTimeout=120000, IdleTimeout=300000, MaxSession=1800000, GrantTimeout=30000;
+	static constexpr std::uint32_t AuthTimeout=120000, MaxSession=1800000, GrantTimeout=30000;
+	std::uint32_t idleTimeout_=300000, maximumTimeout_=MaxSession;
+	// 秘密寿命と所有者セッションの期限を同じ保護設定から更新する。
+	bool configureTimeouts(std::uint32_t idle,std::uint32_t maximum){
+		lock(); if(recoveryActive_ || !idle || idle>maximum || maximum>MaxSession){ return false; }
+		idleTimeout_=idle; maximumTimeout_=maximum; return true;
+	}
 	bool live(std::uint64_t channel) const{ return channel && channel==ownerChannel_; }
 	ManagerEvidence evidence(bool owner,bool fresh,bool physical) const{ return {ManagerTransport::VerifiedHttps,owner,fresh,physical,false,generation_}; }
 	bool critical(Operation op) const{ return access_.admit(op,evidence(true,true,true)) && !access_.admit(op,evidence(true,false,true)); }
@@ -36,7 +44,7 @@ public:
 	void poll(std::uint32_t now){
 		if((clockSeen_ && now-lastClock_>=0x80000000u) || generation_!=access_.generation() || access_.mode()!=ManagerMode::Secure){ lock(); }
 		lastClock_=now; clockSeen_=true; generation_=access_.generation();
-		if(ownerChannel_ && (now-opened_>=MaxSession || now-activity_>=IdleTimeout)){ lock(); }
+		if(ownerChannel_ && (now-opened_>=maximumTimeout_ || now-activity_>=idleTimeout_)){ lock(); }
 		if(attempt_.id && now-attempt_.started>=AuthTimeout){ attempt_={}; }
 		if(grant_.target && now-grant_.created>=GrantTimeout){ grant_={}; }
 	}
