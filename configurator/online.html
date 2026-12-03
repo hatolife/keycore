@@ -16,7 +16,7 @@
 <section>
 <button id="connect">デバイスを選択</button> <button id="disconnect" disabled>切断</button> <button id="refresh" disabled>再読み込み</button>
 <p id="device">未接続</p><p id="status" role="status" aria-live="polite"></p>
-<button id="approval-status" disabled>物理承認状態を確認</button>
+<button id="approval-status" disabled>物理承認状態を確認</button> <button id="approval-lock" disabled>設定権限をロック</button>
 <p id="approval-info" role="status" aria-live="polite"></p>
 <p>SS44承認保存版: 左親指行の両端を3秒同時長押ししてBasic選択、全キーを解放してから同じ操作で設定許可を取得し、再読み込みしてください。最初の操作は通常キーとしても出力されるため、入力先に注意してください。</p>
 </section>
@@ -140,7 +140,7 @@ class Client{
   const r=Array.from((await this.request(3,k,l,a)).slice(8,12));if(!same(a,r)||!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
  }
 }
-function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
+function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('approval-lock').disabled=$('approval-status').disabled;$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
 async function run(fn){if(busy||transportBlocked)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
 function clearBulk(){bulk=null;$('bulkFile').value='';$('preview').textContent='';}
 function clear(){$('flash-confirm').checked=false;clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
@@ -209,6 +209,10 @@ $('connect').onclick=()=>run(async()=>{
 });
 $('disconnect').onclick=()=>run(async()=>{const c=session;saveDisconnected();session=null;clear();$('approval-info').textContent='';$('device').textContent='未接続';await boundedHid(()=>c.device.close());status('切断しました。');});
 $('refresh').onclick=()=>run(refresh);
+$('approval-lock').onclick=()=>run(async()=>{
+ const c=session;try{await c.request(18);if(session!==c)return;clear();$('approval-info').textContent='設定権限をロックしました。再開するには本体の物理操作が必要です。';if(saveJob&&saveJob.state==='pending')saveMessage('ロックを要求しました。保存結果を照会してください。');}
+ catch(e){if(e.code===3){$('approval-info').textContent='このファームウェアは明示ロックに未対応です。';return;}throw e;}
+});
 $('approval-status').onclick=()=>run(async()=>{
  const c=session;try{const a=await c.approval();if(session!==c)return;
  $('approval-info').textContent=(a.basic?'Basic':'Restricted / 認証競合中')+' / '+(a.waiting?'物理承認待ち':a.allowed?'設定変更セッション有効':'設定変更未許可')+' / 残り '+Math.ceil(a.ms/1000)+' 秒 / 保存: '+saveLabels[a.save]+(a.waiting?'。SS44承認保存版では全キー解放後、左親指行の両端を新しく3秒間同時長押ししてください。':'');
