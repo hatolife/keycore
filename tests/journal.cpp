@@ -25,4 +25,26 @@ void testJournal(){
 	imageWrite32(f.slots[1].data()+4,0xffffffffu); imageWrite32(f.slots[1].data()+56,keymapCrc(f.slots[1].data(),56));
 	CHECK(j.save(f,c)); CHECK(j.load(f,out) && out==c);
 }
-int main(){ testJournal(); std::cout<<"journal tests PASS\n"; }
+void testStaged(){
+	Journal j; Flash baseline; Journal::Payload a{},b{},out{}; a.fill(1); b.fill(2);
+	CHECK(j.save(baseline,a));
+	// 消去・4ページの本体・コミットの各境界で許可を失効させる。
+	for(unsigned n=0;n<6;++n){
+		auto f=baseline; const auto initial=f.budget; CHECK(j.beginSave(f,b)); CHECK(f.budget==initial);
+		CHECK(!j.beginSave(f,a) && !j.load(f,out) && !j.save(f,a));
+		for(unsigned i=0;i<n;++i){ const auto before=f.budget; CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Pending); CHECK(before-f.budget==(i==0?Journal::slotBytes():16)); }
+		const auto before=f.slots; CHECK(j.advanceSave(f,[](){ return false; })==JournalSaveStep::Aborted); CHECK(f.slots==before);
+		CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Aborted && f.slots==before);
+		CHECK(j.load(f,out) && out==a);
+	}
+	auto f=baseline; CHECK(j.beginSave(f,b)); for(unsigned i=0;i<5;++i){ CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Pending); }
+	unsigned calls=0; CHECK(j.advanceSave(f,[&](){ return ++calls==1; })==JournalSaveStep::Aborted); CHECK(calls==2 && j.load(f,out) && out==a);
+	f=baseline; CHECK(j.beginSave(f,b)); for(unsigned i=0;i<5;++i){ CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Pending); }
+	f.slots[1][8]^=1; CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Failed); CHECK(j.load(f,out) && out==a);
+	f=baseline; CHECK(j.beginSave(f,b)); for(unsigned i=0;i<5;++i){ CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Pending); }
+	f.budget=4; CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::CommitUncertain); CHECK(j.load(f,out) && out==b);
+	f=baseline; CHECK(j.beginSave(f,b)); CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Pending); j.abortSave(); CHECK(j.saveState()==JournalSaveStep::Aborted && j.load(f,out) && out==a);
+	f=baseline; CHECK(j.beginSave(f,b)); for(unsigned i=0;i<5;++i){ CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Pending); }
+	CHECK(j.advanceSave(f,[](){ return true; })==JournalSaveStep::Saved && j.load(f,out) && out==b);
+}
+int main(){ testJournal(); testStaged(); std::cout<<"journal tests PASS\n"; }
