@@ -1,7 +1,7 @@
 # 0009 Vial設定移行ツール (D/E)
 
 状態: 作業中
-進捗: KCHI移行・WebHID適用・HTTP共通API実装済み、統合試験・タイミング設定残り
+進捗: KCHI移行・実Master承認/保存・HTTP共通API試験済み、製品HTTP/タイミング設定残り
 
 - [x] 基本キー、JIS、修飾、MO、Mod-Tap、Layer-TapをKCKM v1に変換。
 - [x] マウス・スクロールおよびQK_BOOTの除外は明示指定。その他の未対応キーは位置を示して変換を中止。
@@ -9,7 +9,9 @@
 - [x] Python unittest 2/2 PASS。44キー×5層の現行設定をローカルで変換し、生成した896バイトをC++側のloadKeymapで受理。入力設定はリポジトリに含めない。
 - [x] SS44実装のBoard ID・44キー・5層を確認し、CLI/ブラウザに寸法検査を追加。キーID順は利用者の順序表または行優先。実機一致は0065。
 - [x] KCKM v1のオフラインブラウザ事前検査・明示出力。
-- [ ] Tap Dance製品設定形式への実変換、Tap/Hold・デバウンス設定移行、Manager統合・全体回帰。
+- [x] 対応範囲のTap Dance製品設定形式への実変換、CLI/ブラウザ相互検証、実Masterの設定HID・物理承認・RAM一括適用・明示Flash保存のホスト検証。
+- [x] Manager HTTP共通API・共有排他のホスト検証、SS44 48KiB版ARM生成と更新前検証。
+- [ ] 一般Tap/Hold・デバウンス設定移行、製品HTTPディスパッチ/USB/TLS/GUI接続、全体回帰。
 
 現在の既存キーマップはマウス/スクロール9箇所、QK_BOOT 1箇所を明示除外することで変換できる。設定値とレイアウトオプションは移行レポートへ記録するが反映はしない。Vialの操作感との完全一致は未検証。
 
@@ -78,3 +80,11 @@
 
 - `ManagerHttpConfiguration` にKCHI読取り・準備・対象指定再認証・確定・取消を追加。既存のHistoryConfigurationTransaction/ManagerWriteCoordinatorを利用し、KCKM操作・FIDOとの共有排他、論理チャネル・モード世代・期限・物理承認・再認証の対象拘束を維持。読取りには未予約時の基準画像領域を再利用し、追加1952Bを確保しない。Flashへの書込みは行わない。
 - 既存HTTP受信枠を通した模擬Runtime試験を追加しCTestへ登録。試験は未実行。0024/0025の実製品HTTPディスパッチ・USB/TLS接続・GUIへの配線は別途必要。
+
+### KCHI実Master/HTTP検証（2026-12-03）
+
+- ソース生成専用run [47090504907](https://github.com/hatolife/keycore/actions/runs/47090504907) の固定アーカイブ（main 3f97406、artifact-build cdf053c）をGitHub連携から取得。SHA256と対象10ファイルのGit blob SHAを照合。ローカルGCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanでHTTP KCKM/KCHI・共通トランザクション・HIDのCTest各4/4、SS44対象CTest各5/5、実Codecを用いたVial Python試験各5/5 PASS。Node.js KCHIブラウザ転送試験PASS。
+- 既存の実Master/模擬物理入力・USB・Flashを利用する48KiB時間制限付き構成と操作単位承認構成を追加検証。KCHIをHIDから投入し、Restricted拒否、保存・KCTD転送との排他、取消・不正画像時の全設定保持、操作単位承認前の直接確定/受付確定拒否、単回確定・全220 ActionとKCTDの読戻し、RAM変更時Flash不変、別物理承認による保存を検査。試験コード6dbe598、CMake登録c2e28ca。実行済みソースのblob SHA一致。
+- Chromium/PlaywrightでVial移行4/4、オンライン設定23/23 PASS。旧模擬HIDの未対応opをStatus 3で応答するよう修正し、KCHI不正パディング拒否・確認前未書込み・全220 Action/KCTD読戻し・Flash保存要求なしをDOM試験へ追加（df7f805）。実行済みblob SHA一致。
+- ARM生成専用run [47090505282](https://github.com/hatolife/keycore/actions/runs/47090505282) 成功（同じ固定ソース）。Flash 584192/999424B（58.453%、警告なし）、UF2 1168384B、RAM配置済みセクション199248/270336B、未配置71088B。RAMは静的配置計測であり実行時最大使用量ではない。以前の生成版との差には並行変更も含まれ、KCHI単独の増分ではない。ローカルの更新前検証も2282ブロックで成功。
+- 残り: 一般タイミング設定の製品形式・永続化・左右同期と移行、0024/0025との実製品HTTP接続、最新mainの全体回帰。実機確認は0065。保存互換性未確定のタイミング値をKCHI v1予約領域に独自追加しない。
