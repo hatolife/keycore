@@ -96,6 +96,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_vial_browser.py
 	python3 tests/test_online_configurator.py
 	python3 tests/test_recovery_inventory_ui.py
+	python3 tests/test_recovery_preview.py
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 	python3 tests/test_manager_passkey_ui.py
 else
