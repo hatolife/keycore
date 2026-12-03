@@ -47,7 +47,15 @@ std::uint32_t get_absolute_time(){ return now; }
 bool tud_mounted(){ return true; }
 bool tud_suspended(){ return false; }
 bool tud_hid_n_ready(std::uint8_t){ return ready; }
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+static unsigned nonemptyReports=0;
+bool tud_hid_n_keyboard_report(std::uint8_t,std::uint8_t,std::uint8_t mods,const std::uint8_t* keys){
+	if(mods || std::any_of(keys,keys+6,[](std::uint8_t k){ return k!=0; })){ ++nonemptyReports; }
+	return true;
+}
+#else
 bool tud_hid_n_keyboard_report(std::uint8_t,std::uint8_t,std::uint8_t,const std::uint8_t*){ return true; }
+#endif
 bool tud_task_event_ready(){ return queued; }
 std::uint32_t save_and_disable_interrupts(){ auto prev=irq; irq=1; return prev; }
 void restore_interrupts(std::uint32_t prev){ irq=prev; }
@@ -86,23 +94,26 @@ void testApproval(){
 		if(proof){ keycore_usb_transfer_event(g,s,0,true,16); keycore_usb_transfer_event(g,s,0x80,true,0); }
 		keycore_config_set(p.data(),p.size()); CHECK(!irq); return keycore_config_get(r.data(),r.size());
 	};
-	auto gesture=[&](){ localRaw=3; advance(180); localRaw=0; advance(100); };
+	auto gesture=[&](){ localRaw=3; advance(180); localRaw=0; advance(120); };
 	auto begin=[&](){ CHECK(keycore_ss44_test_begin_approval()); advance(100); };
 	advance(100);
 	CHECK(send(3,9)==16 && r[3]==4);
-	gesture(); CHECK(send(3,9)==16 && r[3]==4);
+	const auto beforeNormal=nonemptyReports;
+	gesture(); CHECK(nonemptyReports>beforeNormal && send(3,9)==16 && r[3]==4);
 	// 待機開始前の押下では承認しない。
 	localRaw=3; advance(100); begin(); advance(180);
 	CHECK(send(1)==16 && r[8]==0);
-	localRaw=0; advance(100); gesture();
-	CHECK(send(1)==16 && r[8]==1 && r[9]==1);
+	localRaw=0; advance(120);
+	const auto beforeCapture=nonemptyReports;
+	gesture();
+	CHECK(nonemptyReports==beforeCapture && send(1)==16 && r[8]==1 && r[9]==1);
 	CHECK(send(3,9)==16 && r[3]==0 && r[8]==9);
 	CHECK(send(3,10,false)==0); CHECK(send(3,10)==16 && r[3]==4);
 	begin(); gesture(); CHECK(send(1)==16 && r[8]==1);
 	approval=true; advance(1); approval=false; CHECK(send(3,10)==16 && r[3]==4);
-	begin(); localRaw=3; advance(100); ++generation; keycore_usb_save_invalidate(); advance(180); localRaw=0; advance(100);
+	begin(); localRaw=3; advance(100); ++generation; keycore_usb_save_invalidate(); advance(180); localRaw=0; advance(120);
 	CHECK(send(3,10)==16 && r[3]==4);
-	begin(); localRaw=3; advance(100); now+=10; advance(180); localRaw=0; advance(100);
+	begin(); localRaw=3; advance(100); now+=10; advance(180); localRaw=0; advance(120);
 	CHECK(send(3,10)==16 && r[3]==4);
 	gesture(); CHECK(send(3,10)==16 && r[3]==0); CHECK(send(2)==16 && r[8]==10);
 	busy=true; advance(1); busy=false; CHECK(send(3,11)==16 && r[3]==4);
