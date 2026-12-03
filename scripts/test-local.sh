@@ -57,6 +57,7 @@ if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 else
 	printf 'SKIP: OpenPGP host test (requires gpg and gpgconf)\n'
 fi
+sh tests/test_verify_upstream.sh
 python3 tests/test_issue_index.py
 python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py

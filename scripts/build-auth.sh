@@ -73,17 +73,14 @@ PICO_FIDO_DIR=$(CDPATH= cd -- "$PICO_FIDO_DIR" && pwd)
 PICO_SDK_PATH=$(CDPATH= cd -- "$PICO_SDK_PATH" && pwd)
 export PICO_SDK_PATH
 . "$root/scripts/upstream-lock.sh"
+. "$root/scripts/verify-upstream.sh"
 # 固定した上流コードにだけ変更を適用する。
-verify(){
-	[ "$(git -C "$1" rev-parse HEAD)" = "$2" ] || { printf 'Unexpected revision: %s\n' "$1" >&2; exit 1; }
-	[ -z "$(git -C "$1" status --porcelain --untracked-files=no --ignore-submodules=untracked)" ] || { printf 'Modified checkout: %s\n' "$1" >&2; exit 1; }
-}
-verify "$PICO_FIDO_DIR" "$PICO_FIDO_REV"
-verify "$PICO_FIDO_DIR/pico-keys-sdk" "$PICO_KEYS_REV"
-verify "$PICO_SDK_PATH" "$PICO_SDK_REV"
-verify "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$MBEDTLS_REV"
-verify "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor" "$TINYCBOR_REV"
-if [ "$usb_completion" = 1 ] || [ "$ram_config" = 1 ]; then verify "$PICO_SDK_PATH/lib/tinyusb" "$TINYUSB_REV"; fi
+verify_upstream_checkout "$PICO_FIDO_DIR" "$PICO_FIDO_REV"
+verify_upstream_checkout "$PICO_FIDO_DIR/pico-keys-sdk" "$PICO_KEYS_REV"
+verify_upstream_checkout "$PICO_SDK_PATH" "$PICO_SDK_REV"
+verify_upstream_checkout "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$MBEDTLS_REV"
+verify_upstream_checkout "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor" "$TINYCBOR_REV"
+verify_upstream_checkout "$PICO_SDK_PATH/lib/tinyusb" "$TINYUSB_REV"
 # 前回のCMakeキャッシュや生成物を再利用しない。
 mkdir -p "$root/build"
 run=$(mktemp -d "$root/build/$name.XXXXXX")
@@ -114,7 +111,7 @@ fi
 if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON; fi
 if [ "$ram_config" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
 if [ "$write_save" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_SAVE_WRITE=ON; fi
-cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root/keycore" "$@"
+cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root/keycore" "$@"
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
 if [ "$reserve" = 1 ]; then
@@ -135,6 +132,10 @@ out="$root/build/$name"
 mkdir -p "$out"
 cp "$run/elf-size.json" "$out/elf-size.json"
 cp "$run/size.json" "$out/size.json"
+# コンパイル・インクルード・リンクの調査資料をローカルに保存する。
+cp "$build/compile_commands.json" "$out/compile_commands.json"
+ninja -C "$build" -t deps > "$out/ninja-deps.txt"
+ninja -C "$build" -t commands > "$out/ninja-commands.txt"
 {
 	for repo in "$PICO_FIDO_DIR" "$PICO_FIDO_DIR/pico-keys-sdk" "$PICO_SDK_PATH" "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor"; do
 		printf '\n%s\n' "$repo"

@@ -2,6 +2,7 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 . "$root/scripts/upstream-lock.sh"
+. "$root/scripts/verify-upstream.sh"
 base="$root/third_party/local"
 mkdir -p "$base"
 
@@ -17,10 +18,12 @@ checkout(){
 	[ "$(git -C "$dest" rev-parse HEAD)" = "$rev" ] || { printf 'Unexpected revision: %s\n' "$dest" >&2; exit 1; }
 	[ -z "$(git -C "$dest" status --porcelain --untracked-files=no --ignore-submodules=untracked)" ] || { printf 'Modified checkout: %s\n' "$dest" >&2; exit 1; }
 	git -C "$dest" submodule update --init --recursive
+	verify_upstream_checkout "$dest" "$rev"
 }
 checkout https://github.com/polhenarejos/pico-fido.git "$PICO_FIDO_REV" "$base/pico-fido"
 [ "$(git -C "$base/pico-fido/pico-keys-sdk" rev-parse HEAD)" = "$PICO_KEYS_REV" ]
 checkout https://github.com/raspberrypi/pico-sdk.git "$PICO_SDK_REV" "$base/pico-sdk"
+verify_upstream_checkout "$base/pico-sdk/lib/tinyusb" "$TINYUSB_REV"
 checkout https://github.com/raspberrypi/picotool.git "$PICOTOOL_REV" "$base/picotool"
 
 # 上流CMakeの依存マーカーも用意し、タグの再取得を避ける。
