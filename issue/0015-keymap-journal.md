@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: SS44実Master追加回帰成功、承認保存版ARM生成要求済み、全体回帰・48KiB履歴統合残り
+進捗: 承認保存版ARM・Tap Dance併用ホスト成功、48KiB履歴製品統合・最新構成回帰残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -225,3 +225,11 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規試験各1/1 PASS、既
 ### 0020からの引継ぎ（2026-12-03）
 
 承認保存版ARM生成 [47061771562](https://github.com/hatolife/keycore/actions/runs/47061771562) は失敗（job 144098765266、Generate SS44 approved save master UF2）。0020側のPico通常版・保護付き書込み版の生成は成功済み。SS44固有の生成失敗原因の調査・修正・再生成、実Master/Flash/履歴統合の検証は0015/0019で継続する。今回ログ詳細・原因・修正は未確認。実機は0067/0069。
+
+### ARM生成失敗の修正とTap Dance併用確認（2026-12-03）
+
+旧run 47061771562の失敗はLEDステージング内の関数内externと重複宣言（-Werror=nested-externs/redundant-decls）。固定Pico Keys SDKの実led.c blob 145cafb84ed902c18e217b0d91cf882d153caef0を確認し、ファイルスコープの一度だけの宣言へ修正（ea10774808c5969c0d45cc62edc8c10ee187b6e3）。tests/test_stage_ss44_ram.pyの通知なし/ありを含む模擬C11試験5/5 PASS、GCC/Clang各2構成に-Wmissing-prototypes -Wnested-externs -Wredundant-decls -Werrorを追加。試験修正 3e590958e0a33b7ecde21499484b3674875c0d61。両ファイルのGitHub blob SHAとローカルの一致を確認。上流警告の抑止なし。
+
+再生成 [run 47062672304](https://github.com/hatolife/keycore/actions/runs/47062672304) SUCCESS。生成基準main 29278261a3484e606131baf314f56fb2123cdd5e、artifact-build 7d958acae8eab0587a1bd5ed8f0ed32c3fe3bdb4、SS44 tree e7d65ebc5aaa96a4212d6b5b5d0b05cae6be9918。旧8KiB予約・Tap Dance非併用承認保存版: UF2 1029632B、2011ブロック、Flash 514816/1040384B（49.483%、余裕525568B、最高アドレス0x1007daff、警告なし）、RAM ELF割当106388/270336B（未割当163948B、実行時ピークではない）。UF2 SHA256 f995258510065f4e1e3fe37e771c8c280be596bdc1c380825c1cad98f6a38fa2。生成・境界検査・リンクのみ、実機試験なし。ログ確認済み、UF2自体をActions artifactとして保存する設定は当該runにはない。
+
+Tap Dance併用Master回帰にKCTD転送中の保存拒否・KCTD読戻しの全バイト一致・非空割当の保存拒否・空割当適用後の保存再開・保存中のKCTD転送拒否を追加。旧KCKM確定画像を維持し、物理Flash操作の増加がないことを確認。試験 1da987dcd8263e2267944e408b145ba7ed681d01（blob 835361980bd06327d8275c4a4a75f71c2238e1b3）、CTest登録 baa85d37c5203241fd7933427b1ed07e4087af24。GCC/Clang C++14 ASan/UBSan -Wall -Wextra -Werrorで併用/非併用各2/2 PASS。Masterは前回取得済みのblob a92243f5f0fb30d17c5b17c08dd3fed245750fca、ApprovalFeature cc51d6a4de84fe0acc3bfe8eb32786ebea142544、Flow 4adccf825f3483dd2f212003699e3c2859d1a333。新規試験とTap Dance関連6ヘッダーのblob SHAを照合。並行変更後の最新Master/CMake全体/併用ARM生成は未検証。48KiB採用決定を確認済みであり、現行8KiB試作の動作は変更せず0082/0017/0034との統合を残す。
