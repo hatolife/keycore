@@ -9,7 +9,7 @@ spec.loader.exec_module(mod)
 FILES = {
 	'CMakeLists.txt':'include(pico-keys-sdk/picokeys_sdk_import.cmake)\n',
 	'pico-keys-sdk/src/usb/usb.c': 'enabled_usb_itf = PHY_USB_ITF_HID | PHY_USB_ITF_KB | PHY_USB_ITF_LWIP;\n        ITF_LWIP = ITF_TOTAL++;\nstring_desc_itf[ITF_TOTAL - 1] = string_desc_arr[10];\n',
-	'pico-keys-sdk/src/usb/usb_descriptors.c': '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0x00,\n    .bDeviceProtocol    = 0,\n',
+	'pico-keys-sdk/src/usb/usb_descriptors.c': '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0,\n    .bDeviceProtocol    = 0,\n',
 	'pico-keys-sdk/src/main.c':'    service_traffic();\n    rest_task();\n',
 }
 

@@ -41,7 +41,7 @@ target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id
 	# NCMは制御とデータの2インターフェースを使用する。文字列は制御側に割り当てる。
 	files[usb] = replace_once(files[usb], '        ITF_LWIP = ITF_TOTAL++;', '        ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;')
 	files[usb] = replace_once(files[usb], 'string_desc_itf[ITF_TOTAL - 1] = string_desc_arr[10];', 'string_desc_itf[ITF_LWIP] = string_desc_arr[10];')
-	files[desc] = replace_once(files[desc], '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0x00,\n    .bDeviceProtocol    = 0,', '.bDeviceClass       = 0xEF,\n    .bDeviceSubClass    = 0x02,\n    .bDeviceProtocol    = 0x01,')
+	files[desc] = replace_once(files[desc], '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0,\n    .bDeviceProtocol    = 0,', '.bDeviceClass       = 0xEF,\n    .bDeviceSubClass    = 0x02,\n    .bDeviceProtocol    = 0x01,')
 	files[main] = replace_once(files[main], '    rest_task();\n', '')
 	for path, text in files.items():
 		path.write_text(text)
