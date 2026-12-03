@@ -378,7 +378,8 @@ ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
 	SaveReadiness ready=SaveReadiness::Waiting;
 	std::uint32_t raw=0;
 	const bool localKnown=master.localRawMask(now,raw);
-	const bool otherLocal=ConfigExternalApproval && localKnown && raw;
+	const auto permittedLocal=ConfigExternalApproval?0u:approvalSettings.policy().gesture.keys;
+	const bool otherLocal=localKnown && (raw&~permittedLocal);
 	bool sourceKnown=localKnown;
 	if(ConfigExternalApproval){ sourceKnown=approvalButton.raw(now,raw); }
 	const bool restarted=releaseTracked && sourceKnown && (raw&~releaseMask);
