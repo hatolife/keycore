@@ -37,5 +37,5 @@
 
 - `configurator/vial-import.html` を追加。ローカルのVial原本と任意のキーID順序表を選び、Board ID・未対応割当・明示除外・未移行設定を確認してKCKM v1を出力する。確認前の出力禁止、入力変更時の再検査、未対応TD参照拒否、レポートの明示保存を備える。外部通信・USB書込み・ブラウザ永続保存なし。共通KCKM Codecの同期対象に追加。
 - SS44の実装上のBoard IDは0x53533434、44キー・5層（`keyboards/ss44/board.hpp`）。CLIとブラウザで寸法を検証し、CLIが原本・キーID順序表を上書きする出力指定を拒否する。
-- JavaScript変換コアの合成データ7ケース、反映済みHTMLの模擬DOMイベント・Codec試験9ケース、SS44寸法2ケースがPASS。実ブラウザ用のPython Playwright試験2件（Python CLIとのレポート・バイナリ比較を含む）とCLI追加試験2件を登録したが未実行。全体回帰・実機も未実施。
+- JavaScript変換コアの合成データ7ケース、反映済みHTMLの模擬DOMイベント・Codec試験9ケース、SS44寸法2ケースがPASS。取得したCLI実装・試験・HTML・ブラウザ試験をローカルに再構成し、blob SHA一致を確認。Python CLI試験8/8 PASS、Chromium/Playwright 2/2 PASS（Python CLIとのレポート・バイナリ一致、出力前確認、原本保持、入力変更時失効、TD拒否）。試験環境ではfile://直接遷移が管理ポリシーで拒否されたため既存試験と同じset_content方式で実施。全体回帰・実機・file://直接遷移は未検証。
 - 0017の動的製品設定形式は未確定。Tap Danceやタイミング設定の実変換を独自形式で済ませず、KCKM v1の未対応参照拒否を維持する。製品形式が確定したらCLI/ブラウザ両方の変換・挙動差報告・Manager連携を実装する。0065は実機検証のみ。
