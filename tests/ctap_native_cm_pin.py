@@ -57,12 +57,17 @@ def run(emulator, swtpm):
 					assert CredentialManagement(ctap, pin.protocol, token).get_metadata()[CredentialManagement.RESULT.EXISTING_CRED_COUNT] == 0
 					assert pin.get_pin_retries()[0] == retries
 					print('standard CTAP PIN change, retries and CM PASS')
+					for rp in ('native-a.invalid', 'native-b.invalid'):
+						token = pin.get_pin_token('24681357', ClientPin.PERMISSION.MAKE_CREDENTIAL, rp)
+						ctap.make_credential(bytes(32), {'id': rp}, {'id': b'native-user', 'name': 'account', 'displayName': 'name'}, [{'type': 'public-key', 'alg': -7}], options={'rk': True}, pin_uv_param=pin.protocol.authenticate(token, bytes(32)), pin_uv_protocol=pin.protocol.VERSION)
+					assert (root/'unlock.log').read_text(errors='replace').count('KeyCore native CM row selftest PASS') == 2
+					print('native CM metadata read / wrong wrapping rejected PASS')
 			with process(['stdbuf', '-oL', '-eL', str(emulator)], root, env, 'restart.log') as p:
 				with connect(p, root/'restart.log') as dev:
 					ctap = Ctap2(dev)
 					pin = ClientPin(ctap)
 					token = pin.get_pin_token('24681357', ClientPin.PERMISSION.CREDENTIAL_MGMT)
-					assert CredentialManagement(ctap, pin.protocol, token).get_metadata()[CredentialManagement.RESULT.EXISTING_CRED_COUNT] == 0
+					assert CredentialManagement(ctap, pin.protocol, token).get_metadata()[CredentialManagement.RESULT.EXISTING_CRED_COUNT] == 2
 					assert pin.get_pin_retries()[0] == retries
 					print('restart/standard CM and retries PASS')
 			for name in ('emulator.log', 'unlock.log', 'restart.log'):
