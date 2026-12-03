@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+: "${MBEDTLS_DIR:?Set MBEDTLS_DIR to the pinned public upstream Mbed TLS source}"
+: "${MBEDCRYPTO_LIB:?Set MBEDCRYPTO_LIB to libmbedcrypto built from the same source}"
+MBEDTLS_DIR=$(CDPATH= cd -- "$MBEDTLS_DIR" && pwd)
+# 上流の通常ビルドから生成した暗号ライブラリを使用する。製品用設定の検証とは分ける。
+. "$root/scripts/upstream-lock.sh"
+if [ "$(git -C "$MBEDTLS_DIR" rev-parse HEAD)" != "$MBEDTLS_REV" ]; then
+	printf '%s\n' 'Unexpected Mbed TLS revision' >&2
+	exit 1
+fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+for cxx in g++ clang++; do
+	for test in manager_credential manager_credential_auth; do
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/include" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -o "$work/test"
+		"$work/test"
+	done
+done
