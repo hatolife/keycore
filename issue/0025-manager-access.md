@@ -128,3 +128,13 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan、各8/8 PASS。新規5試験�
 ## 保護通知設定の接続口（2026-12-03、0019連携）
 
 [bca8a0e](https://github.com/hatolife/keycore/commit/bca8a0e) でManagerOperation::ChangeProtectedSettingをSecure所有者＋対象別再認証のみに許可し、既存ManagerWriteKind::ProtectedSettingを共有Coordinatorへ接続した。ManagerConfigNoticeは同一接続・予約に拘束したConfigNoticePolicy候補をRAMに固定し、明示確認と入力停止・排他を確認して適用する。Basic/旧HID/Pairedへ開放しない。実HTTP/TLSの認証付きディスパッチャー、GUI、原子的な保護設定保存/復元、既存許可の失効と保護設定全体の統合は0025で実装する。SS44はconfigNoticeSettings()を提供する。未ビルド・未試験。
+
+## HTTP論理チャネル・CSRFの受信境界（2026-12-03）
+
+実装 [c6fdb92](https://github.com/hatolife/keycore/commit/c6fdb92e2810bb0727876b9b98087c13b369727c)（PR #6）。`manager_http_channel.hpp` は既存ManagerAccess/ManagerHttpSlotを再利用し、通信層が単調発行するTCP接続番号と本体発行の論理チャネルを分離する。単一管理リンク・単一受信枠。Host/Origin/CSRFは既存パーサーで検査する。初回GETのみに信頼済み乱数源から生成した128bitのCSRF値を配送し、別GETで既存値を再発行しない。別TCPでのPOSTは同値を照合して同一論理チャネルへ拘束する。SecureはVerifiedHttpsのみ、BasicはHTTPのみ、Restricted/Paired/旧HID/管理USB以外を拒否する。CSRF値は所有者認証の代用ではない。ManagerHttpPeerを独立ヘッダーへ移動し、既存キーマップAPIと共用する。
+
+通信チャネルは無操作5分・最大30分（0053の暫定値）、受信枠は既存5秒。USB世代変更・モード変更・時計異常・明示close・初回応答配送失敗で失効し、受信枠/トークンを消去、閉鎖通知を一度だけ発行する。通常のHTTP応答後のTCP切断で論理チャネルを失効させない。GET配送失敗や未完了GETの切断で新規チャネルを失効する。単一実行文脈の契約であり、通信アダプターは応答送信前もpollし、物理切断・TLS信頼喪失を通知しなければならない。CSRF値をログや恒久キャッシュへ出さない。単一ブラウザー枠のため再GET/別タブは拒否される（明示closeまたは期限で解放）。ローカルの悪意あるプロセスによる占有・同一オリジン侵害・Basic盗聴への完全な耐性はない。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試験および依存する既存ManagerAccess/ManagerHttp/ManagerHttpSlotのGit blob SHAを照合した。別TCP・同時接続拒否・古い接続番号・旧CSRF・別Origin・未登録POST・再GET・乱数失敗/全ゼロ・初回配送失敗・受信期限・無操作/絶対期限・時計周回/逆行・物理リンク世代変更・TLS降格拒否・通知一回性を検査。CTest登録済み（全体CTest・既存キーマップ試験の再実行は未実施）。乱数/TLS/USBはテストダブルであり実通信は未検証。
+
+担当境界: 0025は通信チャネル、CSRFと受信制限、信頼済み通信証拠の生成。0028は所有者認証・対象別再認証、0031は暗号化/永続化、0033は秘密リース。0024-I1/I2で閉鎖通知を既存認証・書込み予約・乱数収集・秘密寿命管理に一元配送し、実サービスを組み合わせる。製品でのUSBネットワーク/TLS/証明書信頼確立、HTTP応答、旧HID共通排他、保護設定保存、実DRBG接続、容量・ARM/全体回帰は引き続き未完了。Secureを有効化したわけではない。
