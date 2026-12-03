@@ -38,7 +38,9 @@ void testPreview(){
 	p={}; p[0]=1; p[1]=2; send(); CHECK(get()==0 && r[8]==4); finish();
 	p={}; p[0]=1; p[1]=9; imageWrite32(p.data()+4,board); imageWrite32(p.data()+8,99); send(false); CHECK(keycore_config_get(r.data(),r.size())==0); keycore_save_outer_task();
 	raw[5]=true; tick(42); tick(62); raw[5]=false; tick(63); tick(83);
-	set(9,1); CHECK(get()==1); keycore_save_outer_task(); CHECK(query(1)==1); finish(); keycore_keyboard_task(); CHECK(query(1)==1); finish();
+	set(9,1); CHECK(get()==1); finish();
+	// 新規予約専用要求の衝突ではPending応答を返さず、旧予約を進めない。
+	p[12]=1; send(); keycore_usb_stamp_event(true,false,&g,&s); keycore_usb_setup_event(g,s,0xa1,1,0x0300,3,16); CHECK(keycore_config_get(r.data(),r.size())==16 && r[3]==2); finish(); keycore_save_outer_task(); CHECK(query(1)==1); finish(); keycore_keyboard_task(); CHECK(query(1)==1); finish();
 	peer=false; keycore_save_outer_task(); CHECK(query(1)==1); finish(); peer=true;
 	ready=false; keycore_save_outer_task(); CHECK(query(1)==1); finish(); ready=true;
 	queued=true; keycore_save_outer_task(); CHECK(query(1)==1); finish(); queued=false;

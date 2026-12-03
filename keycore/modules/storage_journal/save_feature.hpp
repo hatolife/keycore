@@ -59,7 +59,9 @@ public:
 		}
 		if(p[1]!=9 && p[1]!=10){ response_[3]=3; return true; }
 		const auto token=imageRead32(p.data()+8);
-		if(!board_ || imageRead32(p.data()+4)!=board_ || !token || imageRead32(p.data()+12)){ response_[3]=2; return true; }
+		const auto flags=imageRead32(p.data()+12);
+		// 新規予約専用要求は旧受付番号への応答や保存の再開を許さない。
+		if(!board_ || imageRead32(p.data()+4)!=board_ || !token || flags>(p[1]==9?1u:0u) || (flags && token<=receipt_)){ response_[3]=2; return true; }
 		if(p[1]==9 && token!=receipt_){
 			if(token<receipt_){ response_[3]=2; return true; }
 			if(save_.pending() || tx_.active()){ response_[3]=5; return true; }

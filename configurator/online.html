@@ -112,7 +112,7 @@ class Client{
   return r;
  }
  async approval(){const r=await this.request(17);return {basic:!!r[4],waiting:!!r[5],allowed:!!r[6],save:r[7],ms:new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true)};}
- async saveReceipt(op,board,token){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);const v=new DataView(p.buffer);v.setUint32(4,board,true);v.setUint32(8,token,true);return (await this.exchange(p))[12];}
+ async saveReceipt(op,board,token){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);const v=new DataView(p.buffer);v.setUint32(4,board,true);v.setUint32(8,token,true);if(op===9)p[12]=1;return (await this.exchange(p))[12];}
  async bulkRequest(op,first=0,bytes=[]){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);new DataView(p.buffer).setUint32(4,first,true);p.set(bytes,8);return this.exchange(p);}
  async info(){const r=await this.request(1),keys=r[4]+256*r[5],layers=r[6];if(!keys||!layers||layers>32||keys*layers>LIMIT||r[8]>1||r[9]>1||r[10]||r[11])throw Error('未対応のデバイス構成です。');return {keys,layers,allowed:!!r[8],idle:!!r[9]};}
  async board(){try{const r=await this.request(4),id=new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true);if(!id)throw Error('Board IDが不正です。');return id;}catch(e){if(e.code===3)return null;throw e;}}
@@ -251,14 +251,6 @@ async function requestFlashSave(){
  const expected=encode(m),fresh=await c.read();
  if(session!==c||model!==m||!fresh.allowed||!fresh.idle||fresh.board!==m.board||!same(encode(fresh),expected))throw Error('保存前の設定・物理許可・キー解放を確認してください。');
  const token=++saveToken;
- // 旧ページ・別クライアントの同じ受付番号を新しい保存の結果として採用しない。
- try{
-  await c.saveReceipt(10,m.board,token);
-  saveJob={client:c,board:m.board,token,state:'uncertain'};saveUncertain('既存の受付番号と衝突しました。保存要求は送信していません。');return;
- }catch(e){
-  if(e.saveCode===3){saveMessage('このファームウェアは保存HIDに未対応です。');return;}
-  if(e.saveCode!==8||transportBlocked||session!==c||model!==m){saveJob={client:c,board:m.board,token,state:'uncertain'};saveUncertain('受付番号の事前検査に失敗しました。保存要求は送信していません。 '+e.message);return;}
- }
  const job={client:c,board:m.board,token,state:'requesting'};saveJob=job;
  try{
   const state=await c.saveReceipt(9,job.board,job.token);
@@ -266,7 +258,8 @@ async function requestFlashSave(){
   else if([4,5,8].includes(state)){job.state='rejected';saveMessage('保存予約: '+saveLabels[state]);}
   else saveUncertain('初回応答: '+saveLabels[state]);
  }catch(e){
-  if(session===c&&[1,2,3,4,5].includes(e.saveCode)){job.state='rejected';saveMessage(e.saveCode===3?'このファームウェアは保存HIDに未対応です。':'保存要求が拒否されました。Status '+e.saveCode);}
+  if(session===c&&e.saveCode===2){saveUncertain('受付番号の衝突または新規保存専用要求に未対応です。');}
+  else if(session===c&&[1,3,4,5].includes(e.saveCode)){job.state='rejected';saveMessage(e.saveCode===3?'このファームウェアは保存HIDに未対応です。':'保存要求が拒否されました。Status '+e.saveCode);}
   else saveUncertain(e.message);
  }
 }
