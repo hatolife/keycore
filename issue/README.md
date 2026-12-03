@@ -57,7 +57,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 暗号化ファイル・本体鍵ラッピング試験済み、保存庫本体・復旧UI・実保存残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳・再登録一覧試験済み、個体照合・暗号化保存・GUI残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | RAII消去試作済み、製品秘密経路・Manager・ARM静的検査残り | [0031](0031-encrypted-backup.md) |
-| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 履歴・RAM試験適用試作済み、GUI・永続化・採用残り | [0024](0024-local-management.md) |
+| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | RAM試験適用試作済み、0061本体履歴・プロファイル・可変容量の実装残り | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ・上書き計画試験済み、選択GUI・反映残り | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | I | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | F | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
@@ -84,7 +84,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0058](0058-ss44-permission-choice.md) | D/E | SS44の設定変更許可方式 | 完了 | 物理許可の選択・無効化・期限・承認分離・排他を決定、実装は0019/0025等 | [0052](0052-spec-decisions.md) |
 | [0059](0059-entropy-choice.md) | A/C | 認証器の乱数生成・再シード方式 | 完了 | 乱数源・補助入力・再シード・異常時方針決定、実装は0030等 | [0052](0052-spec-decisions.md) |
 | [0060](0060-keyboard-modules-choice.md) | G | 追加キーボード機能の採用範囲 | 完了 | 初期Tap Dance・後続5機能・モジュール境界・Vial移行方針決定 | [0052](0052-spec-decisions.md) |
-| [0061](0061-ondevice-history-choice.md) | D | キーボード設定履歴の保存先 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
+| [0061](0061-ondevice-history-choice.md) | D | キーボード設定履歴の保存先 | 完了 | 初期本体保存・履歴3/プロファイル3・可変数・容量概算、将来保存先選択を決定 | [0052](0052-spec-decisions.md) |
 | [0062](0062-license-choice.md) | A | KeyCoreのライセンス・配布方針 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0063](0063-presence-choice.md) | A/C | 通常物理キーによる認証承認 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0064](0064-hardware-validation.md) | A–G | 実機検証 | 未着手 | 実機未接続、前提実装完了・実機環境待ち | — |
