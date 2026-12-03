@@ -96,6 +96,15 @@ public:
 		if(!danceTable_.apply(map,BoardId,dance,danceSize,true,true) || !keycore::loadKeymap(map,BoardId,keymap,keymapSize)){ return false; }
 		dynamicDance_=true; bootRestoreOpen_=false; return true;
 	}
+	// 稼働中は新鮮な入力停止証拠と信頼済み設定許可を要求し、KCKM/KCTDを検証して一括反映する。
+	bool applyConfigurationImage(keycore::DynamicKeymap& map,const std::uint8_t* keys,std::size_t keySize,const std::uint8_t* dance,std::size_t danceSize,std::uint32_t now,bool allowed,bool remoteReleased){
+		if(!allowed || bindings_ || map.keys()!=KeyCount || map.layers()!=Layers || !inputsReleased(now,remoteReleased) || !keycore::validateKeymapImage(map,BoardId,keys,keySize)){ return false; }
+		std::size_t count=0;
+		if(!keycore::validateDanceImage(map,BoardId,dance,danceSize,DanceCapacity,count)){ return false; }
+		// 同一実行文脈の不変画像を使い、二つの反映の間に入力処理を挟まない。
+		if(!danceTable_.apply(map,BoardId,dance,danceSize,true,true) || !keycore::loadKeymap(map,BoardId,keys,keySize)){ return false; }
+		dynamicDance_=true; bootRestoreOpen_=false; return true;
+	}
 	bool restoreConfigurationBeforeInput(keycore::DynamicKeymap& map,const std::uint8_t* keys,std::size_t keySize,const std::uint8_t* dance,std::size_t danceSize){ return restoreConfigurationAtBoot(map,keys,keySize,dance,danceSize); }
 	bool applyDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size,std::uint32_t now,bool allowed,bool remoteReleased){
 		if(map.keys()!=KeyCount || map.layers()!=Layers || !danceTable_.apply(map,BoardId,image,size,allowed,inputsReleased(now,remoteReleased))){ return false; }
