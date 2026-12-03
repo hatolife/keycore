@@ -168,4 +168,38 @@ void testSnapshot(){
 	Store bad(malformed,specs); CHECK(!bad.restore(out,first,dek,aead,allowed) && zero(out));
 	CHECK(bad.beginUpdate(first,second,dek,next,aead,rng,allowed)==Step::StorageError);
 }
-int main(){ testRecord(); testSize<1>(); testSize<4096>(); testJournal(); testSnapshot(); }
+// コミットマーカー書込み中断後は、外部で再照合するまで同じインスタンスから再操作しない。
+void testUncertain(){
+	using Raw=VaultDataJournal<32,16,Flash>; using Group=VaultSnapshotJournal<32,2,16,Flash>; using Step=VaultStoreStep;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,3},{4,4}}};
+	const std::uint8_t a[]={1,2,3}, b[]={4,5,6,7}; const Group::Records records{{{1,a,sizeof(a)},{4,b,sizeof(b)}}};
+	VaultSnapshot<32,2> format(specs); SecretBuffer<32> plain,out,dek; CHECK(format.encode(plain,records)); fill(dek,0x11);
+	Aead aead; Rng rng; VaultDataBinding first; first.vault.fill(7); first.record=20; first.generation=1; auto second=first; ++second.generation;
+	const auto allowed=[](){ return true; };
+	Flash baseline; Raw initial(baseline); CHECK(initial.beginProvision(first,dek,plain,aead,rng,allowed)==Step::Pending);
+	while(initial.pending()){ initial.advance(allowed); } CHECK(initial.state()==Step::Saved);
+	for(std::size_t cut=0;cut<16;++cut){
+		auto rawFlash=baseline, groupFlash=baseline; rawFlash.budget=groupFlash.budget=2*Raw::slotBytes()-16+cut;
+		Raw raw(rawFlash); Group group(groupFlash,specs);
+		CHECK(raw.beginUpdate(first,second,dek,plain,aead,rng,allowed)==Step::Pending);
+		CHECK(group.beginUpdate(first,second,dek,records,aead,rng,allowed)==Step::Pending);
+		while(raw.pending()){ raw.advance(allowed); } while(group.pending()){ group.advance(allowed); }
+		CHECK(raw.state()==Step::CommitUncertain && group.state()==Step::CommitUncertain);
+		const auto rawBefore=rawFlash.slots, groupBefore=groupFlash.slots; rawFlash.budget=groupFlash.budget=100000;
+		unsigned calls=0; const auto guard=[&](){ ++calls; return true; };
+		for(const auto& expected:{first,second}){
+			fill(out,0xff); CHECK(!raw.restore(out,expected,dek,aead,guard) && zero(out));
+			fill(out,0xff); CHECK(!group.restore(out,expected,dek,aead,guard) && zero(out));
+		}
+		CHECK(raw.beginProvision(first,dek,plain,aead,rng,guard)==Step::CommitUncertain);
+		CHECK(group.beginProvision(first,dek,records,aead,rng,guard)==Step::CommitUncertain);
+		CHECK(raw.beginUpdate(first,second,dek,plain,aead,rng,guard)==Step::CommitUncertain);
+		CHECK(group.beginUpdate(first,second,dek,records,aead,rng,guard)==Step::CommitUncertain);
+		raw.abort(); group.abort(); CHECK(raw.advance(guard)==Step::CommitUncertain && group.advance(guard)==Step::CommitUncertain);
+		CHECK(!calls && rawFlash.slots==rawBefore && groupFlash.slots==groupBefore);
+		Raw restarted(rawFlash); Group restartedGroup(groupFlash,specs);
+		CHECK(restarted.restore(out,first,dek,aead,allowed)!=restarted.restore(out,second,dek,aead,allowed));
+		CHECK(restartedGroup.restore(out,first,dek,aead,allowed)!=restartedGroup.restore(out,second,dek,aead,allowed));
+	}
+}
+int main(){ testRecord(); testSize<1>(); testSize<4096>(); testJournal(); testSnapshot(); testUncertain(); }
