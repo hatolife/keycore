@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 承認付き保存HID共通試験済み、SS44試験接続の検証・0084容量判断・履歴統合残り
+進捗: SS44承認保存HIDの個別試験・結果保持修正済み、実Master/ARM検証・0084判断・履歴統合残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -199,3 +199,9 @@ ApprovedSaveAdapter/ApprovedSaveHidを追加。既存SaveFeature（設定HID v1 
 ### 並行実装との整合（2026-12-03）
 
 SS44側の並行作業でSS44_APPROVAL_SAVE_PREVIEWの実Master外側タスク・ApprovalFeature・StagedRp2040FlashPort接続がmainに追加されたことを確認した。ボード専用ApprovalFeatureは今回の共通SaveTransferGateを使用する。ApprovedSaveHidの個別試験成功はこのボード専用経路の試験成功を意味しない。ボード側の並行変更は上書きせず、実Masterの最新構成・ARM・全体回帰の確認を残す。履歴の領域拡大は0084の利用者判断後に0082と連携する。既定の物理Flash配置・書込み有効化は今回変更しない。
+
+### SS44固有ApprovalFeatureの検証（2026-12-03）
+
+既存ss44_approved_save_hid試験に実ボードで使うApprovalFeature経路を追加。初回HID要求で新規物理承認を消す問題を再現したが、並行実装で修正されていたためその変更を維持した。今回resetでflow_.reset前に確定結果を保持し、未完了の予約をDeniedとして記録するよう修正した。同一接続の照会はSaved/Denied等の確定結果を保持し、新接続では旧receiptを無効化する。CommitUncertainは従来通り再保存を拒否する。
+
+実ConfigApprovalFlow/ApprovalFeature/TransactionFeature/UsbSaveEvents/KeymapStore、220アクションの模擬Flashで新旧両経路をGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。初回物理承認後の最初のHID要求、追加承認、GET転送完了、各段階の単回性、消去後100ms待機、旧設定保持/正常保存、明示ロック、USB許可失効、接続変更、reset時の確定結果/取消結果保持、GET時の読取権限失効、Pending応答後の取消、CommitUncertain再要求拒否を検証。変更2ファイルのblob SHAはローカルとGitHubで一致（63c45025f38a40a86c38f0f8ce03c436ad08d28c / 5d79df01f49d5c9301b1fe3eb80f81a22a0bc352）。修正 e17c16ce6d38e466c6ae575df1f0d013dcada874、試験 5aa648e43153e5cf52c4a893e3b079b4b5be2bd3。既存CTest対象を拡張した。実Master.cpp・物理Port・SET_REPORT実受信・全体回帰・ARM・実機は今回未検証。0084の予約容量および製品書込みの既定は変更しない。
