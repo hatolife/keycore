@@ -10,7 +10,7 @@ enum class ManagerOperation : std::uint8_t {
 	RegisterClient, RevokeClient, ReadPassword, EditPassword,
 	ExportFidoKey, ReadOtpSeed, RawCtap,
 	SynchronizeOtpTime, ReadOtpCodeFresh, RequestOtpHid, RequestOtpHidFresh,
-	RegisterOtp, DeleteOtp, ChangeOtpPolicy
+	RegisterOtp, DeleteOtp, ChangeOtpPolicy, SupplementEntropy
 };
 enum class ManagerSettingApproval : std::uint8_t { Session, Physical, Reauthenticate, Both };
 // 保護設定から読み込む固定ポリシー。未検証の要求本文を使用しない。
@@ -86,6 +86,7 @@ public:
 			switch(op){
 			case ManagerOperation::PublicInfo:
 			case ManagerOperation::ReadKeymap: return true;
+			case ManagerOperation::SupplementEntropy: return e.transport==ManagerTransport::Http;
 			case ManagerOperation::ApplyKeymap:
 			case ManagerOperation::SaveKeymap: return settingWrite(op,e);
 			default: return false;
@@ -95,7 +96,8 @@ public:
 			switch(op){
 			case ManagerOperation::PublicInfo:
 			case ManagerOperation::ReadKeymap:
-			case ManagerOperation::OwnerAuthenticate: return true;
+			case ManagerOperation::OwnerAuthenticate:
+			case ManagerOperation::SupplementEntropy: return true;
 			case ManagerOperation::ApplyKeymap:
 			case ManagerOperation::SaveKeymap: return settingWrite(op,e);
 			case ManagerOperation::ReadPasskeys:
