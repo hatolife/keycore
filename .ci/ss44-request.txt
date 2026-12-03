@@ -1,3 +1,3 @@
-KeyCore 3b7012e6d4751f21488cdab0cc938182a45237cc
-SS44 b2666f6407ebff3f5527b9a98aeff3a305645b21
-Generate read-only configuration session master, reserved master and slave UF2. No hardware execution.
+KeyCore 04743fd68a968a0f9beb73091ad14736e3dedd11
+SS44 b7170dc7015ba361059152c42697d245ffae9e85
+Generate v1 master, reserved master, isolated v2 reserved master and compatible slave. Read-only settings.

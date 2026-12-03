@@ -18,3 +18,5 @@ sh scripts/build-auth.sh integrated
 ```
 
 出力は build/external-waveshare_rp2040_zero-integrated。外部プロジェクトのCMakeは信頼できる作業コピーのみ指定する。通常のPico試作版との出力混在を避ける。ボードに固有のピン競合、設定許可、Flash領域は別途確認する。
+
+外部分割ボードが対応する場合、`KEYCORE_SPLIT_RAW_EVIDENCE=1` を明示指定するとCMake変数 `KEYCORE_SPLIT_RAW_EVIDENCE=ON` が渡され、生成先に `-split-v2` を付加する。対応ボード固有のCMakeが実際のv2を選択する。標準のPicoビルドでは拒否する。SS44では通常版v1と任意の読み取り専用v2を分け、物理設定許可やFlash書込みは有効化しない。

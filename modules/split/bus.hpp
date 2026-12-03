@@ -11,7 +11,9 @@ template<std::size_t N,class Port> class SplitBusMaster {
 	bool polled_=false, received_=false;
 	void transmit(){ link_.transmit([&](std::uint8_t v){ return port_.write(v); },[&](){ return port_.drained(); },16); }
 public:
-	SplitBusMaster(Port& port,std::size_t offset,std::uint32_t interval,std::uint32_t quiet,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t sequence):port_(port),link_(offset,txTimeout,replyTimeout,linkTimeout,sequence),interval_(interval),quiet_(quiet){}
+	SplitBusMaster(Port& port,std::size_t offset,std::uint32_t interval,std::uint32_t quiet,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t sequence,bool requestRawRelease=false):port_(port),link_(offset,txTimeout,replyTimeout,linkTimeout,sequence,requestRawRelease),interval_(interval),quiet_(quiet){}
+	bool remoteReleased(std::uint32_t now) const{ return link_.remoteReleased(now); }
+	bool remoteRawReleased(std::uint32_t now) const{ return link_.remoteRawReleased(now); }
 	template<class Emit> void step(std::uint32_t now,Emit emit){
 		if(link_.tick(now,emit)){ port_.abort(); lastRx_=now; received_=true; return; }
 		if(link_.transmitting()){ transmit(); return; }
@@ -41,7 +43,7 @@ template<std::size_t N,class Port> class SplitBusSlave {
 	void transmit(){ if(link_.transmit([&](std::uint8_t v){ return port_.write(v); },[&](){ return port_.drained(); },16)){ sending_=false; } }
 public:
 	SplitBusSlave(Port& port,std::uint32_t quiet,std::uint32_t txTimeout):port_(port),link_(txTimeout),quiet_(quiet){}
-	void step(std::uint32_t now,const typename Frame::Keys& keys){
+	void step(std::uint32_t now,const typename Frame::Keys& keys,bool rawReleased=false){
 		if(link_.tick(now)){ port_.abort(); sending_=false; return; }
 		if(sending_){ transmit(); return; }
 		bool empty=false;
@@ -49,7 +51,7 @@ public:
 			std::uint8_t byte=0; const auto result=port_.read(byte);
 			if(result==Read::Empty){ empty=true; break; }
 			if(result==Read::Fault || link_.transmitting()){ link_.reset(); port_.abort(); return; }
-			if(link_.receive(byte,keys,now)){ requested_=now; }
+			if(link_.receive(byte,keys,now,rawReleased)){ requested_=now; }
 		}
 		if(!empty || !link_.transmitting() || now-requested_<quiet_ || !port_.beginTx(Frame::Size)){ return; }
 		sending_=true; transmit();

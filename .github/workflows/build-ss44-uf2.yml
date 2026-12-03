@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: hatolife/ss44
-          ref: b2666f6407ebff3f5527b9a98aeff3a305645b21
+          ref: b7170dc7015ba361059152c42697d245ffae9e85
           path: third_party/local/ss44
           persist-credentials: false
       - name: Install build tools
@@ -40,14 +40,18 @@ jobs:
           export KEYCORE_PICO_BOARD=waveshare_rp2040_zero
           sh scripts/build-auth.sh integrated
           KEYCORE_RESERVE_KEYMAP_FLASH=1 sh scripts/build-auth.sh integrated
+          KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 sh scripts/build-auth.sh integrated
           cmake -S "$KEYCORE_BOARD_DIR/slave" -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$PWD" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/ss44-slave
           mkdir -p artifacts
           cp build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 artifacts/ss44-master.uf2
           cp build/ss44-slave/ss44_slave.uf2 artifacts/ss44-slave.uf2
+          cp build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2 artifacts/ss44-master-reserved-split-v2.uf2
           cp build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 artifacts/ss44-master-reserved.uf2
           cp build/external-waveshare_rp2040_zero-integrated/elf-size.json artifacts/elf-size-ss44-master.json
           cp build/external-waveshare_rp2040_zero-integrated-reserved/elf-size.json artifacts/elf-size-ss44-master-reserved.json
+          cp build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/elf-size.json artifacts/elf-size-ss44-master-reserved-split-v2.json
+          cp build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/size.json artifacts/size-ss44-master-reserved-split-v2.json
           python3 scripts/elf-size.py build/ss44-slave/ss44_slave.elf --output artifacts/elf-size-ss44-slave.json
           cp build/external-waveshare_rp2040_zero-integrated/size.json artifacts/size-ss44-master.json
           cp build/external-waveshare_rp2040_zero-integrated-reserved/size.json artifacts/size-ss44-master-reserved.json
