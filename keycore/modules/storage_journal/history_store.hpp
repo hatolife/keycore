@@ -123,6 +123,24 @@ public:
 		if(!journal_.beginSave(backend_,candidate)){ return finish(R::StorageError); }
 		prepared_=false; return finish(R::Pending);
 	}
+	// 共有排他区間内でのみ使用する。コールバックは現在画像を変更・保持せず、ストアへ再入しない。
+	template<class Validator,class Inspect> bool inspectCommitted(Snapshot& scratch,std::uint32_t board,const HistoryCapacityGeometry& g,Validator validator,Inspect inspect){
+		return state_!=R::CommitUncertain && load(scratch,board,g,validator) && inspect(static_cast<const Payload&>(current_));
+	}
+	// 同じ排他区間で読み込んだ画像から候補を生成し、既存バッファを使って保存予約する。
+	// Generateは現在画像を変更せず、別領域の候補を返す。候補はbeginSave完了まで有効とする。
+	template<class Validator,class Guard,class Generate> R beginGeneratedUpdate(Snapshot& scratch,std::uint32_t board,const HistoryCapacityGeometry& g,Validator validator,Guard guard,Generate generate){
+		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
+		if(!guard()){ return finish(R::Denied); }
+		if(!load(scratch,board,g,validator)){ return finish(R::StorageError); }
+		const auto revision=scratch.revision;
+		const auto* candidate=generate(static_cast<const Payload&>(current_));
+		if(!candidate || candidate==&current_ || *candidate==current_){ return finish(R::Conflict); }
+		if(revision==UINT32_MAX || !scratch.decode(*candidate,board,g,validator) || scratch.revision!=revision+1){ return finish(R::Invalid); }
+		if(!guard()){ return finish(R::Denied); }
+		if(!journal_.beginSave(backend_,*candidate)){ return finish(R::StorageError); }
+		prepared_=true; return finish(R::Pending);
+	}
 	void abort(){ if(pending()){ journal_.abortSave(); finish(R::Aborted); } }
 	// 1セクターまたは1ページずつ操作し、コミット直前にも最新の許可を検査する。
 	template<class Guard> R advance(Guard guard){
