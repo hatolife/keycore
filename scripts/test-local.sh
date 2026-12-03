@@ -65,6 +65,7 @@ python3 tests/test_inventory_times.py
 python3 tests/test_inventory_capture.py
 python3 tests/test_credential_catalog.py
 python3 tests/test_credential_selection.py
+python3 tests/test_credential_management_service.py
 python3 tests/test_selective_backup.py
 python3 tests/test_shared_keymap.py
 if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
