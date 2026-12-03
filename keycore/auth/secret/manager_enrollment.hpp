@@ -9,7 +9,7 @@ enum class EnrollmentState { Idle, AwaitRecoveryDelivery, AwaitRecoveryConfirmat
 struct InitialOwnerRecord {
 	ManagerCredential credential{};
 	VaultSlotsImage keys{};
-	ManagerAttemptRecord attempts{};
+	ManagerAttemptRecord attempts{}, recoveryAttempts{};
 };
 // Storeは信頼済みの初期状態を識別し、資格情報・鍵・試行回数を一つの原子的更新で保存する。消失や破損をVirginと扱わない。
 // commitInitial(record,guard)はVirginを再検証し、不可逆な書込み直前にguardを検証する。結果不明はUncertainを返す。
@@ -51,7 +51,7 @@ public:
 		if(!live(now,connected) || store_.initialState()!=EnrollmentStoreState::Virgin || !live(now,connected)){ finish(EnrollmentState::Aborted); return false; }
 		SecretBuffer<32> ownerKey; VaultBinding binding; binding.generation=1; VaultKeySlots slots;
 		if(!createManagerCredential(candidate_.credential,1,iterations,password,size,[&](std::uint8_t* p,std::size_t n){ return rng(p,n); },&ownerKey) || !live(now,connected) || !rng(binding.vault.data(),binding.vault.size()) || !prepareInitialVault(slots,token_,binding,ownerKey,aead_,rng) || !encodeVaultSlots(candidate_.keys,slots,binding) || !live(now,connected)){ finish(EnrollmentState::Aborted); return false; }
-		candidate_.attempts={1,1,limit_}; state_=EnrollmentState::AwaitRecoveryDelivery; return true;
+		candidate_.attempts={1,1,limit_}; candidate_.recoveryAttempts={1,1,limit_}; state_=EnrollmentState::AwaitRecoveryDelivery; return true;
 	}
 	// 復旧キーの配送は同じチャネルで一度だけ許可する。返却バッファの寿命と配送先の保護は上位処理の責務とする。
 	template<class Clock,class Connected> bool takeRecovery(std::uint64_t channel,Clock now,Connected connected,SecretBuffer<32>& out){
