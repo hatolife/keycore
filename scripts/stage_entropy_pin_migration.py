@@ -40,3 +40,23 @@ def stage_pin_migration(fido, replace):
 ''')
     # 変更側の既存リセットと重複しないようにする。
     replace(path, '        new_pin_mismatches = 0;\n        new_pin_mismatches = 0;','        new_pin_mismatches = 0;')
+    # 旧式の外部鍵機能は32バイト鍵を前提とする。新形式を渡してバッファを越えないようにする。
+    path = fido / 'cbor_config.c'
+    replace(path, '''        else if (vendorCommandId == CTAP_CONFIG_AUT_ENABLE) {
+            if (!file_has_data(ef_keydev)) {''', '''        else if (vendorCommandId == CTAP_CONFIG_AUT_ENABLE) {
+            if (file_get_size(ef_keydev) != 32 || !file_has_data(ef_keydev)) {''')
+    path = fido / 'cbor_vendor.c'
+    replace(path, '            uint8_t zeros[32];', '''            if (vendorParam.len != 12 + 32 + 16 || (file_has_data(ef_keydev) && file_get_size(ef_keydev) != 32)) { CBOR_ERROR(CTAP2_ERR_NOT_ALLOWED); }
+            uint8_t zeros[32];''')
+    replace(path, '        size_t keyenc_len = file_get_size(ef_keydev_enc);', '''        size_t keyenc_len = file_get_size(ef_keydev_enc);
+        has_keydev_dec = false;
+        mbedtls_platform_zeroize(keydev_dec, sizeof(keydev_dec));
+        if (!keyenc || keyenc_len != 12 + sizeof(keydev_dec) + 16) { CBOR_ERROR(CTAP2_ERR_INTEGRITY_FAILURE); }''')
+    replace(path, '''        if (ret != 0) {
+            CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
+        }
+        has_keydev_dec = true;''', '''        if (ret != 0) {
+            mbedtls_platform_zeroize(keydev_dec, sizeof(keydev_dec));
+            CBOR_ERROR(CTAP1_ERR_INVALID_PARAMETER);
+        }
+        has_keydev_dec = true;''')
