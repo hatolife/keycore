@@ -89,5 +89,14 @@ public:
 		if(!accepted){ return E::Conflict; }
 		return HistorySnapshotEdit<Snapshot>::build(current,scratch,board,static_cast<std::uint32_t>(context.revision),g,request,candidate,validator);
 	}
+	// 確認消費後は全画像照合バッファを保存候補として再利用する。返却ポインタは次の操作までのみ有効とする。
+	template<class Validator> const Payload* confirmCompact(const Payload& current,Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t id,bool confirmed,Validator validator){
+		if(confirm(current,scratch,board,context,g,requested,selected,selectedCount,id,confirmed,before_,validator)!=HistorySnapshotResizeStatus::Ready){ return nullptr; }
+		return &before_;
+	}
+	template<class Validator> const Payload* confirmEditCompact(const Payload& current,Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,const HistoryEditRequest& request,std::uint64_t id,bool confirmed,Validator validator){
+		if(confirmEdit(current,scratch,board,context,g,request,id,confirmed,before_,validator)!=HistoryEditStatus::Ready){ return nullptr; }
+		return &before_;
+	}
 };
 }
