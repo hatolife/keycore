@@ -54,6 +54,12 @@ public:
 		grant_={}; const auto id=next(); if(!id){ return 0; }
 		attempt_={id,now,channel,target,op}; return id;
 	}
+	// 取消された予約に対応する再認証だけを失効させる。別操作・別接続の認証を変更しない。
+	void cancelReauth(std::uint64_t channel,Operation op,std::uint64_t target){
+		if(!live(channel) || !target){ return; }
+		if(attempt_.channel==channel && attempt_.op==op && attempt_.target==target){ attempt_={}; }
+		if(grant_.op==op && grant_.target==target){ grant_={}; }
+	}
 	// 現在の接続と認証試行が一致する場合だけ認証プロバイダーを実行する。
 	bool pendingAttempt(std::uint64_t channel,std::uint32_t id,std::uint32_t now){ poll(now); return id && id==attempt_.id && channel==attempt_.channel; }
 	// verifiedは専用PIN等の信頼済み内部プロバイダーの検証結果だけを受け取る。
