@@ -153,4 +153,26 @@ void testHistoryHttp(){
 	now+=30000; http.advance(clock,yes,evidence); CHECK(!writer.pending() && send("/api/v1/history-status")==S::Ok && out[0]==8 && f.revision()==2);
 	http.channelClosed(peer.channel); CHECK(send("/api/v1/history-status")==S::Denied);
 }
-int main(){ testHistoryHttp(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
+HistoryApplyEvidence queuedEvidence(){ return {5,true,true}; }
+void testQueuedHistoryCommand(){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false; f.save(); f.scan(0); f.scan(5);
+	std::array<std::uint8_t,48> command{}; imageWrite32(command.data(),f.revision()); command[5]=1; imageWrite32(command.data()+8,f.entry(0)); command[16]='q';
+	auto yes=[](){ return true; }; auto no=[](){ return false; };
+	auto queue=[&](){ return f.store.queueHistoryCommand(command.data(),command.size(),1,queuedEvidence); };
+	auto begin=[&](){ return f.store.beginStagedSave(f.map,true,true,yes); };
+	auto advance=[&](){ return f.store.advanceStagedSave(f.map,yes); };
+	const auto operations=p.operations;
+	CHECK(!f.store.queueHistoryCommand(command.data(),47,1,queuedEvidence)); CHECK(!f.store.queueHistoryCommand(command.data(),48,0,queuedEvidence));
+	CHECK(queue() && p.operations==operations); command[16]='z'; CHECK(begin()==R::Pending && p.operations==operations); CHECK(advance()==R::Pending && p.operations==operations);
+	CHECK(f.store.advanceStagedSave(f.map,no)==R::Aborted && f.revision()==1 && p.operations==operations);
+	command[16]='q'; CHECK(queue() && begin()==R::Pending); f.store.abortStagedSave(); CHECK(f.revision()==1 && !f.store.stagedPending());
+	CHECK(queue()); command[16]='z'; CHECK(begin()==R::Pending); R result=R::Pending;
+	for(unsigned i=0;i<112 && result==R::Pending;++i){ result=advance(); }
+	CHECK(result==R::Saved && f.revision()==2 && !f.store.stagedPending());
+	ConfigPacket req{},res{}; imageWrite32(req.data()+4,2); CHECK(f.store.entryName(req,res)==0 && res[8]=='q');
+	CHECK(!queue()); command.fill(0); imageWrite32(command.data(),2); command[4]=6; command[5]=2; command[6]=2;
+	CHECK(queue() && begin()==R::Pending); result=R::Pending; for(unsigned i=0;i<112 && result==R::Pending;++i){ result=advance(); }
+	CHECK(result==R::Saved && f.revision()==3); f.store.diagnostic(res); CHECK(res[5]==2 && res[6]==2);
+	CHECK(p.entries==p.leaves && !p.active);
+}
+int main(){ testQueuedHistoryCommand(); testHistoryHttp(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
