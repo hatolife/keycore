@@ -95,3 +95,8 @@ if(TARGET keycore::tap_dance)
 	target_link_libraries(ss44_dance_feature_test PRIVATE keycore::matrix keycore::split keycore::layer_tap keycore::keyboard_hid keycore::tap_dance keycore::configuration)
 	add_test(NAME ss44_dance_feature COMMAND ss44_dance_feature_test)
 endif()
+
+add_executable(ss44_entropy_input_test test_entropy_input.cpp)
+target_compile_definitions(ss44_entropy_input_test PRIVATE KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1)
+target_link_libraries(ss44_entropy_input_test PRIVATE keycore::matrix keycore::split keycore::layer_tap keycore::keyboard_hid)
+add_test(NAME ss44_entropy_input COMMAND ss44_entropy_input_test)
