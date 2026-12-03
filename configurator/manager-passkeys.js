@@ -76,7 +76,7 @@ function createPasskeyManager(request, reauthenticate, approvePhysical){
 		const bytes=new TextEncoder().encode(pin);
 		try{
 			if(!bytes.length||bytes.length>63||pin.includes('\0')||decoder.decode(bytes)!==pin){return false;}
-			busy=true;snapshot=null;const e=++epoch;
+			pin='';busy=true;snapshot=null;const e=++epoch;
 			try{await send(e,'cm-authenticate',bytes,0);return true;}
 			catch(_){return false;}
 			finally{busy=false;}
@@ -119,16 +119,18 @@ function mountPasskeyManager(root,client){
 	search.type='search';search.setAttribute('aria-label','パスキー検索');filter.setAttribute('aria-label','RP IDで絞り込み');status.setAttribute('role','status');
 	let catalog=null,selected=null,active=true,busy=false;
 	const pin=el('input'),authenticate=button('CTAP PINで認証');
-	const hasCm=typeof client.authenticate==='function';let cmReady=!hasCm;
+	const hasCm=typeof client.authenticate==='function';let cmReady=!hasCm,cmTimer=null,cmGeneration=0;
+	function stopCmTimer(){if(cmTimer!==null){clearTimeout(cmTimer);cmTimer=null;}}
+	function expireCm(){stopCmTimer();++cmGeneration;cmReady=false;pin.value='';client.invalidate();reset();controls();status.textContent='CTAP認証の期限切れ。削除中だった場合は結果不明です。再認証して一覧を取得してください。';}
 	pin.type='password';pin.autocomplete='off';pin.setAttribute('aria-label','CTAP PIN');pin.maxLength=63;
 	function controls(){refresh.disabled=busy||!cmReady;pin.disabled=authenticate.disabled=busy;}
 	authenticate.onclick=async()=>{
 		if(!active||busy||!hasCm){return;}
-		busy=true;cmReady=false;reset();controls();status.textContent='CTAP認証中';
+		busy=true;cmReady=false;stopCmTimer();++cmGeneration;reset();controls();status.textContent='CTAP認証中';
 		try{
 			const pending=client.authenticate(pin.value);pin.value='';
 			const ok=await pending;if(!active){return;}
-			cmReady=ok===true;status.textContent=cmReady?'CTAP認証済み。一覧を取得できます。':'CTAP認証に失敗しました。PINと試行制限を確認してください。';
+			cmReady=ok===true;if(cmReady){cmTimer=setTimeout(expireCm,115000);}status.textContent=cmReady?'CTAP認証済み。一覧を取得できます。':'CTAP認証に失敗しました。PINと試行制限を確認してください。';
 		}catch(_){if(active){status.textContent='CTAP認証に失敗しました。';}}
 		finally{pin.value='';busy=false;if(active){controls();}}
 	};
@@ -170,31 +172,31 @@ function mountPasskeyManager(root,client){
 		cancel.onclick=()=>{if(active&&!busy){selected=null;details.replaceChildren();}};
 		go.onclick=async()=>{
 			if(!active||busy||selected!==row||!check.checked||!root.contains(go)){return;}
-			busy=true;controls();reset();status.textContent='再認証・物理承認後に削除します。';
+			busy=true;const cm=cmGeneration;controls();reset();status.textContent='再認証・物理承認後に削除します。';
 			try{
 				const result=await client.remove(row,true);
-				if(!active){return;}
+				if(!active||cm!==cmGeneration){return;}
 				setCatalog(result.catalog);
 				if(result.status==='deleted'){status.textContent=result.catalog?'削除完了。 '+summary(result.catalog):'削除完了。一覧を手動で再取得してください。';}
 				else if(result.status==='unknown'){status.textContent='削除結果不明。再送せず一覧を手動で再取得してください。';}
 				else{status.textContent='削除は確認できませんでした。一覧を再取得してください。';}
-			}catch(_){if(active){status.textContent='結果不明。再送せず一覧を手動で再取得してください。';}}
+			}catch(_){if(active&&cm===cmGeneration){status.textContent='結果不明。再送せず一覧を手動で再取得してください。';}}
 			finally{busy=false;if(active){controls();draw();}}
 		};
 	}
 	function summary(value){return '登録済み '+value.existing+' 件 / 空き '+value.remaining+' 件';}
 	refresh.onclick=async()=>{
-		if(!active||busy){return;}
-		busy=true;refresh.disabled=true;reset();status.textContent='取得中';
+		if(!active||busy||!cmReady){return;}
+		busy=true;const cm=cmGeneration;controls();reset();status.textContent='取得中';
 		try{
 			const value=await client.refresh();
-			if(!active){return;}
-			setCatalog(value);if(!value&&hasCm){cmReady=false;}status.textContent=value?summary(value):'取得できませんでした。再認証または再接続してください。';
-		}catch(_){if(active){if(hasCm){cmReady=false;}status.textContent='取得できませんでした。';}}
+			if(!active||cm!==cmGeneration){return;}
+			setCatalog(value);if(!value&&hasCm){cmReady=false;stopCmTimer();}status.textContent=value?summary(value):'取得できませんでした。再認証または再接続してください。';
+		}catch(_){if(active&&cm===cmGeneration){if(hasCm){cmReady=false;stopCmTimer();}status.textContent='取得できませんでした。';}}
 		finally{busy=false;if(active){controls();draw();}}
 	};
 	search.oninput=filter.onchange=()=>{if(active&&!busy){draw();}};
 	section.append(el('h2','パスキー管理'),el('p','このKeyCore本体のdiscoverable credentialだけが対象です。他の認証器、クラウド、非discoverable credentialは一覧化されません。'));if(hasCm){section.append(el('p','Managerの所有者認証とは別にCTAP PIN認証が必要です。'),pin,authenticate);}section.append(refresh,status,search,filter,table,details);root.replaceChildren(section);reset();controls();
-	return {clear(){active=false;pin.value='';client.invalidate();reset();root.replaceChildren();}};
+	return {clear(){active=false;stopCmTimer();++cmGeneration;pin.value='';client.invalidate();reset();root.replaceChildren();}};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createPasskeyHttpRequest,createPasskeyManager,mountPasskeyManager};}
