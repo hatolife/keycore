@@ -38,11 +38,11 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 0052仕様決定・0051移管完了、実装・統合・最終回帰残り（実機は0064） | — |
-| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | SS44実Master承認分割保存ホスト統合試験済み、ARM・全体回帰・0084判断・履歴統合残り | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | SS44実Master追加回帰成功、承認保存版ARM生成要求済み、全体回帰・0084判断・履歴統合残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | SS44動的RAM/HIDホスト試験済み・試験FW接続済み、ARM・保存・GUI/Vial残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小CTAP18/18・単体5/5・物理承認模擬済み、0007/0030統合後回帰残り | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | E | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | 明示Basic承認・Master/USB分割保存・GUI接続済み（未検証）、Secure/保護設定・製品保存形式残り | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | E | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | Basic承認・分割保存・本体通知・ボード別承認定義接続済み（未検証）、Secure/保護設定・製品保存形式残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | 実験GUI・新規保存予約・Pico読取専用化を試験済み、最新ARM生成・製品排他/SS44統合残り | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | 計算・時刻・保存順序・権限/登録解析・独立選択を試験済み、製品保存/通信・GUI/実HID・ARM残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |

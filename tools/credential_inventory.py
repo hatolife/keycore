@@ -41,12 +41,12 @@ def validate_time(value):
 
 
 def validate(doc):
-	fields(doc, ('version', 'items'))
-	if type(doc['version']) is not int or doc['version'] not in (1, 2) or not isinstance(doc['items'], list) or len(doc['items']) > MAX_ITEMS:
+	fields(doc, ('version', 'items', 'replacements') if isinstance(doc, dict) and doc.get('version') == 3 else ('version', 'items'))
+	if type(doc['version']) is not int or doc['version'] not in (1, 2, 3) or not isinstance(doc['items'], list) or len(doc['items']) > MAX_ITEMS:
 		raise ValueError('invalid inventory version or count')
 	ids = set()
 	item_fields = ('id', 'kind', 'device', 'service', 'rp_id', 'account', 'comment', 'source', 'presence', 'pin_configured', 'recovery', 'times')
-	if doc['version'] == 2:
+	if doc['version'] >= 2:
 		item_fields += ('display_label',)
 	for item in doc['items']:
 		fields(item, item_fields)
@@ -58,7 +58,7 @@ def validate(doc):
 			raise ValueError('invalid inventory classification')
 		for key, limit in (('device',128), ('service',256), ('rp_id',253), ('account',256), ('comment',512)):
 			label(item[key], limit, key == 'device')
-		if doc['version'] == 2:
+		if doc['version'] >= 2:
 			label(item['display_label'], 128)
 			if item['kind'] not in PASSKEY_KINDS and item['display_label']:
 				raise ValueError('display label belongs to passkey record')
@@ -70,6 +70,57 @@ def validate(doc):
 		fields(item['times'], TIMES)
 		for value in item['times'].values():
 			validate_time(value)
+
+	if doc['version'] == 3:
+		validate_replacements(doc)
+
+
+def validate_replacements(doc):
+	# 新旧関係は利用者申告であり、認証器の存在確認とは独立させる。
+	links = doc['replacements']
+	items = {item['id']: item for item in doc['items']}
+	if not isinstance(links, dict) or len(links) > len(items):
+		raise ValueError('invalid replacement links')
+	seen = set()
+	for old, new in links.items():
+		if not isinstance(new, str) or old not in items or new not in items or old == new or new in seen:
+			raise ValueError('invalid replacement target')
+		seen.add(new)
+		a, b = items[old], items[new]
+		if a['kind'] not in PASSKEY_KINDS or b['kind'] not in PASSKEY_KINDS or not a['rp_id'].strip() or not a['account'].strip() or (a['rp_id'], a['account']) != (b['rp_id'], b['account']):
+			raise ValueError('replacement identity mismatch')
+	for old in links:
+		visited = set()
+		while old in links:
+			if old in visited:
+				raise ValueError('cyclic replacement links')
+			visited.add(old)
+			old = links[old]
+
+
+def plan_replacement(inventory, expected, old, new, remove=False):
+	# 台帳全体の選択時点と照合し、他の編集やリンク更新を上書きしない。
+	if not isinstance(expected, bytes) or inventory != expected or not isinstance(old, str) or not isinstance(new, str) or type(remove) is not bool:
+		raise ValueError('invalid or stale replacement selection')
+	doc = decode(inventory)
+	if doc['version'] != 3:
+		if remove:
+			raise ValueError('replacement not found')
+		if doc['version'] == 1:
+			for item in doc['items']:
+				item['display_label'] = ''
+		doc['version'] = 3
+		doc['replacements'] = {}
+	links = doc['replacements']
+	if remove:
+		if links.get(old) != new:
+			raise ValueError('replacement not found')
+		del links[old]
+	else:
+		if old in links:
+			raise ValueError('replacement already exists')
+		links[old] = new
+	return encode(doc)
 
 
 def encode(doc):
@@ -123,7 +174,7 @@ def plan_recovery(inventory, expected, recovery):
 	if not isinstance(recovery, str) or recovery not in STATES:
 		raise ValueError('invalid recovery state')
 	doc = decode(inventory)
-	validate(dict(version=doc['version'], items=[expected]))
+	validate(dict(version=min(doc['version'], 2), items=[expected]))
 	for item in doc['items']:
 		if item['id'] != expected['id']:
 			continue

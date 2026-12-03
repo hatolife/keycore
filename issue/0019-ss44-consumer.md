@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 明示Basic承認・Master/USB分割保存・GUI接続済み（未検証）、Secure/保護設定・製品保存形式残り
+進捗: Basic承認・分割保存・本体通知・ボード別承認定義接続済み（未検証）、Secure/保護設定・製品保存形式残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -125,3 +125,11 @@ ss44_approval_master CTestを登録し、実MatrixGpio/Master/ConfigApprovalFlow
 今回追加経路についてホスト試験・ARMビルド・UF2生成・実機試験は一切実行していない。コンパイル成功や安全性の検証完了は主張しない。試験は既存のローカル方針に従う。実機は0065/0067/0068/0069。
 
 追加修正 [3e856d8](https://github.com/hatolife/keycore/commit/3e856d8ae65fede1393ec447d99d55cdc5b53a99): HID SET/GET境界でもBasicの期限・競合による失効を反映し、不正な要求でフローをリセットした場合はRestrictedへ戻す。未検証。
+
+### 本体通知とボード別承認定義（2026-12-03）
+
+- [c2ea92e](https://github.com/hatolife/keycore/commit/c2ea92e)、[e1c24c0](https://github.com/hatolife/keycore/commit/e1c24c0): 共通ConfigNoticeを追加し、固定版上流LEDタスクにSS44通知を接続。既存GP16 WS2812に限定し、FIDO/USB/上流明示点滅を優先。RGB/単色表示/なしをビルド時選択可能。単色は同じWS2812の白色を使用する。通知は参照専用で権限・予約状態を書き換えない。LED互換性がなければ既存表示処理に譲る。追加GPIO/PIOは使用しない。
+- [40a9608](https://github.com/hatolife/keycore/commit/40a9608): Basic開始と設定承認のキー・ジェスチャー・期限をボード定義へ分離。既定値は維持。単一長押し・複数同時押し・複数同時長押しを編集/保存承認で選択可能。static_assertで物理キー範囲・期限・ジェスチャーを検査する。Basic開始は意図的な複数キー長押しに限定。op19で操作定義を読取り可能とする。ホスト試験構成では通知を既定OFFとして従来の依存を維持。
+- [0a2fa8d](https://github.com/hatolife/keycore/commit/0a2fa8d): GUIの固定操作説明を本体の実際の操作定義の表示へ変更。
+
+今回の非試験残り: Secure認証・保護設定のManager経由変更・押下中/操作単位/時間制限の切替と入力源切替（0025連携）、FIDO物理承認との製品統合（0007）、Tap Danceを含む新しい設定保存（0017/0082、容量判断0084）、通知の保護設定による動的選択と物理単色LEDドライバー。RGB既存ハードウェアへの通知接続とビルド時選択は実装済み。上流との競合や遅延、実表示、ビルドは未検証。試験・ARM生成・実機書込みは実行していない。mainの同時更新は変更パス非重複を確認して再適用し、強制更新していない。

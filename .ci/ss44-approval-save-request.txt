@@ -1,2 +1,2 @@
-Issue 0015: generate SS44 approval-save UF2 from b142aafd70f5f709a0812df160216695d22ae9e3
+Issue 0015: regenerate SS44 approval-save UF2 after strict C declarations fix from 29278261a3484e606131baf314f56fb2123cdd5e
 build

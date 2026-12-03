@@ -94,9 +94,30 @@ def run(emulator,swtpm,preload):
                     u2f=Ctap1(dev); assert u2f.get_version()=='U2F_V2'; reg=u2f.register(challenge,app); reg.verify(app,challenge); print('U2F registration / attestation PASS')
                     if preload:
                         token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.MAKE_CREDENTIAL,rp); param=pin.protocol.authenticate(token,challenge)
-                        sentinel.touch(); expect_error(CtapError.ERR.PROCESSING,lambda:ctap.make_credential(*args_make,options={'rk':True},pin_uv_param=param,pin_uv_protocol=pin.protocol.VERSION)); print('source fault refuses MakeCredential PASS')
-                        sentinel.unlink(); expect_error(CtapError.ERR.PROCESSING,ctap.get_info); print('source fault remains latched after recovery PASS')
+                        # 既存の利用者とは異なるIDで登録件数の変化を検出する。
+                        fault_args=(challenge,args_make[1],{'id':b'fault-test-user','name':'Fault'},args_make[3])
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,lambda:ctap.make_credential(*fault_args,options={'rk':True},pin_uv_param=param,pin_uv_protocol=pin.protocol.VERSION))
+                        finally: sentinel.unlink()
+                        print('source fault refuses MakeCredential PASS')
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info); print('source fault remains latched after recovery PASS')
             if preload:
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'update-fault.log') as p:
+                    with connect(p,root/'update-fault.log') as dev:
+                        ctap=Ctap2(dev); pin=ClientPin(ctap)
+                        token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT)
+                        manage=CredentialManagement(ctap,pin.protocol,token)
+                        R=CredentialManagement.RESULT
+                        assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==1
+                        rps=manage.enumerate_rps(); creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(creds)==1
+                        assert creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id
+                        original_user=dict(creds[0][R.USER])
+                        updated_user=dict(original_user,name='Fault update',displayName='Fault update')
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,lambda:manage.update_user_info(creds[0][R.CREDENTIAL_ID],updated_user))
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                        print('source fault refuses user information update PASS')
                 with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'delete-fault.log') as p:
                     with connect(p,root/'delete-fault.log') as dev:
                         ctap=Ctap2(dev); pin=ClientPin(ctap)
@@ -105,11 +126,36 @@ def run(emulator,swtpm,preload):
                         R=CredentialManagement.RESULT
                         assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==1
                         rps=manage.enumerate_rps(); creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(creds)==1
+                        assert creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id
+                        assert dict(creds[0][R.USER])==original_user
+                        print('restart preserves user information after source fault PASS')
                         sentinel.touch()
                         try: expect_error(CtapError.ERR.PROCESSING,lambda:manage.delete_cred(creds[0][R.CREDENTIAL_ID]))
                         finally: sentinel.unlink()
                         print('source fault refuses deletion before persistent change PASS')
                         expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'pin-change-fault.log') as p:
+                    with connect(p,root/'pin-change-fault.log') as dev:
+                        ctap=Ctap2(dev); pin=ClientPin(ctap)
+                        # 鍵共有の初期化を先に済ませ、PIN変更処理中の必須再シードで故障させる。
+                        pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp)
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,lambda:pin.change_pin(pin_value,'98765432'))
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                        print('source fault refuses PIN change PASS')
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'reset-fault.log') as p:
+                    with connect(p,root/'reset-fault.log') as dev:
+                        ctap=Ctap2(dev); pin=ClientPin(ctap)
+                        token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT)
+                        manage=CredentialManagement(ctap,pin.protocol,token)
+                        assert manage.get_metadata()[CredentialManagement.RESULT.EXISTING_CRED_COUNT]==1
+                        print('restart preserves old PIN after source fault PASS')
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,ctap.reset)
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                        print('source fault refuses Reset before erase PASS')
                 # 再起動後に既存署名・件数・削除が成功することを下の試験で確認する。
             with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'restart.log') as p:
                 with connect(p,root/'restart.log') as dev:
@@ -122,11 +168,22 @@ def run(emulator,swtpm,preload):
                     except ApduError as err: assert err.code==0x6a80
                     else: raise AssertionError('wrong app accepted')
                     print('U2F wrong app rejected PASS')
-                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT); manage=CredentialManagement(ctap,pin.protocol,token); R=CredentialManagement.RESULT; assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==1; rps=manage.enumerate_rps(); assert len(rps)==1 and rps[0][R.RP]['id']==rp; creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(creds)==1 and creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id; print('credential enumeration PASS'); manage.delete_cred(creds[0][R.CREDENTIAL_ID]); assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==0; print('credential deletion PASS')
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT); manage=CredentialManagement(ctap,pin.protocol,token); R=CredentialManagement.RESULT; assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==1; rps=manage.enumerate_rps(); assert len(rps)==1 and rps[0][R.RP]['id']==rp; creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(creds)==1 and creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id; print('credential enumeration PASS')
+                    # 正常系でも同じ更新操作が成功することを確認し、故障試験の偽陽性を防ぐ。
+                    descriptor=creds[0][R.CREDENTIAL_ID]
+                    updated_user=dict(creds[0][R.USER],name='Updated',displayName='Updated')
+                    manage.update_user_info(descriptor,updated_user)
+                    updated_creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(updated_creds)==1
+                    assert updated_creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id
+                    assert updated_creds[0][R.USER]['id']==updated_user['id'] and updated_creds[0][R.USER]['name']=='Updated'
+                    print('credential user information update PASS')
+                    manage.delete_cred(descriptor); assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==0; print('credential deletion PASS')
             with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'deleted.log') as p:
                 with connect(p,root/'deleted.log') as dev:
                     ctap=Ctap2(dev); pin=ClientPin(ctap); token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp); expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(rp,challenge,desc,pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION)); print('restart/deleted credential rejected PASS')
-            for name in ('normal.log','restart.log','deleted.log'): assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
+            logs=['normal.log','restart.log','deleted.log']
+            if preload: logs.extend(['update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log'])
+            for name in logs: assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
             print('No TPM fallback warning PASS')
 
 if __name__=='__main__':

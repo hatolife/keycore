@@ -18,7 +18,7 @@
 <p id="device">未接続</p><p id="status" role="status" aria-live="polite"></p>
 <button id="approval-status" disabled>物理承認状態を確認</button> <button id="approval-lock" disabled>設定権限をロック</button>
 <p id="approval-info" role="status" aria-live="polite"></p>
-<p>SS44承認保存版: 左親指行の両端を3秒同時長押ししてBasic選択、全キーを解放してから同じ操作で設定許可を取得し、再読み込みしてください。最初の操作は通常キーとしても出力されるため、入力先に注意してください。</p>
+<p>SS44承認保存版: 本体の物理操作でBasicを選択し、全キーを解放してから設定許可操作を行い、再読み込みしてください。操作は「物理承認状態を確認」で参照できます。最初の操作は通常キーとしても出力されるため、入力先に注意してください。</p>
 </section>
 <section id="panel" hidden>
 <label>レイヤー<select id="layer"></select></label><label id="layout-control" hidden>表示方式<select id="layout-mode"><option value="physical">物理配置</option><option value="id">キーID順</option></select></label>
@@ -93,6 +93,14 @@ class Client{
   if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
   const view=await boundedHid(()=>this.device.receiveFeatureReport(0));const r=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
   if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
+  if(op===19){
+   if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('物理操作定義の応答形式が不正です。');
+   if(r[3]){if(r.slice(4).some(Boolean))throw Error('物理操作定義のエラー応答が不正です。');const e=Error('物理操作定義 Status '+r[3]);e.code=r[3];throw e;}
+   const v=new DataView(r.buffer,r.byteOffset,r.byteLength),keys=v.getUint32(4,true),hold=v.getUint16(8,true),chord=v.getUint16(10,true),kind=r[12];
+   const multiple=!!(keys&(keys-1));
+   if(!keys||keys>=2**22||r[13]!==p[4]||r[14]||r[15]||kind>2||(kind===0?multiple:!multiple)||(kind===1?hold!==0:hold<100||hold>10000)||(kind!==0&&(chord<50||chord>500)))throw Error('物理操作定義が不正です。');
+   return r;
+  }
   if(op===17){
    if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('承認状態の応答形式が不正です。');
    if(r[3]){if(r.slice(4).some(Boolean))throw Error('承認状態のエラー応答が不正です。');const e=Error('承認状態 Status '+r[3]);e.code=r[3];throw e;}
@@ -111,6 +119,7 @@ class Client{
   if(op>=2&&op<=4&&!same(Array.from(r.slice(4,7)),Array.from(p.slice(4,7))))throw Error('応答アドレスが不正です。');
   return r;
  }
+ async gesture(which){const r=await this.request(19,which),v=new DataView(r.buffer,r.byteOffset,r.byteLength),mask=v.getUint32(4,true),keys=[];for(let i=0;i<22;i++)if(mask&(1<<i))keys.push(i);return {keys,hold:v.getUint16(8,true),kind:r[12]};}
  async approval(){const r=await this.request(17);return {basic:!!r[4],waiting:!!r[5],allowed:!!r[6],save:r[7],ms:new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true)};}
  async saveReceipt(op,board,token){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);const v=new DataView(p.buffer);v.setUint32(4,board,true);v.setUint32(8,token,true);if(op===9)p[12]=1;return (await this.exchange(p))[12];}
  async bulkRequest(op,first=0,bytes=[]){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);new DataView(p.buffer).setUint32(4,first,true);p.set(bytes,8);return this.exchange(p);}
@@ -214,8 +223,15 @@ $('approval-lock').onclick=()=>run(async()=>{
  catch(e){if(e.code===3){$('approval-info').textContent='このファームウェアは明示ロックに未対応です。';return;}throw e;}
 });
 $('approval-status').onclick=()=>run(async()=>{
- const c=session;try{const a=await c.approval();if(session!==c)return;
- $('approval-info').textContent=(a.basic?'Basic':'Restricted / 認証競合中')+' / '+(a.waiting?'物理承認待ち':a.allowed?'設定変更セッション有効':'設定変更未許可')+' / 残り '+Math.ceil(a.ms/1000)+' 秒 / 保存: '+saveLabels[a.save]+(a.waiting?'。SS44承認保存版では全キー解放後、左親指行の両端を新しく3秒間同時長押ししてください。':'');
+ const c=session;try{
+ let detail='';
+ try{
+  const entry=await c.gesture(0),approval=await c.gesture(1);
+  const describe=g=>'左物理キーID '+g.keys.join('・')+' を'+(g.kind===0?'長押し':g.kind===1?'同時押し':'同時長押し')+(g.hold?'（'+g.hold/1000+'秒）':'');
+  detail='\nBasic選択: '+describe(entry)+'\n設定・保存の承認: '+describe(approval);
+ }catch(e){if(e.code!==3)throw e;detail='\n物理操作定義はボードのREADMEを確認してください。';}
+ const a=await c.approval();if(session!==c)return;
+ $('approval-info').textContent=(a.basic?'Basic':'Restricted / 認証競合中')+' / '+(a.waiting?'物理承認待ち':a.allowed?'設定変更セッション有効':'設定変更未許可')+' / 残り '+Math.ceil(a.ms/1000)+' 秒 / 保存: '+saveLabels[a.save]+(a.waiting?'。全キー解放後に指定された新規操作を行ってください。':'')+detail;
  }catch(e){if(e.code===3){$('approval-info').textContent='このファームウェアは承認状態照会に未対応です。';return;}throw e;}
 });
 $('layer').onchange=()=>{render();if(selected>=0)edit();};

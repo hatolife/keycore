@@ -33,19 +33,25 @@ def stage(root):
 #if !defined(PICO_DEFAULT_WS2812_PIN) || PICO_DEFAULT_WS2812_PIN != 16
 #error SS44 RAM experiment requires the RP2040-Zero LED configuration
 #endif
-bool keycore_ss44_led_compatible(void);
 bool keycore_ss44_led_compatible(void) {
     return phy_data.led_driver == PHY_LED_DRIVER_WS2812 && phy_data.led_gpio == 16 &&
            led_driver == &led_driver_ws2812;
 }
 '''
+	# 上流の厳格な宣言警告に従い、プロトタイプはファイルスコープに一度だけ置く。
+	anchor = 'void led_blinking_task(void) {'
+	if text.count(anchor) != 1:
+		raise ValueError('unexpected LED task declaration anchor')
+	text = text.replace(anchor, '''bool keycore_ss44_led_compatible(void);
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+extern bool keycore_ss44_config_notice(uint32_t, uint8_t*, uint8_t*);
+#endif
+void led_blinking_task(void) {''', 1)
 	# 既存のLED処理でのみ表示する。明示的な点滅・FIDO・USB状態を優先する。
 	anchor = '    uint8_t state = led_state;'
 	if text.count(anchor) != 1:
 		raise ValueError('unexpected LED task anchor')
 	text = text.replace(anchor, '''#ifdef SS44_APPROVAL_SAVE_PREVIEW
-    extern bool keycore_ss44_config_notice(uint32_t, uint8_t*, uint8_t*);
-    bool keycore_ss44_led_compatible(void);
     static bool notice_active = false;
     static uint32_t notice_last_ms = 0;
     uint8_t notice_color = 0, notice_brightness = 0;
