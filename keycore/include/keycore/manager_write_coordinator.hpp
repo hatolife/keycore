@@ -11,7 +11,7 @@ class ManagerWriteCoordinator {
 	ManagerWriteTarget pending_{},active_{};
 	ManagerTransport transport_=ManagerTransport::Http;
 	std::uint32_t pendingSession_=0,activeSession_=0,requested_=0;
-	std::uint64_t serial_=0;
+	std::uint64_t serial_=0,fidoGeneration_=1;
 	bool physicalRequired_=false;
 	static bool operation(ManagerWriteKind kind,ManagerOperation& op){
 		switch(kind){
@@ -100,7 +100,9 @@ public:
 	void invalidate(){ fence_.invalidate(); clear(); }
 	std::uint64_t beginRead(std::uint32_t now){ if(!poll(now)){ return 0; } return fence_.beginRead(); }
 	bool finishRead(std::uint64_t id){ return fence_.finishFido(id); }
-	std::uint64_t beginFido(){ const auto id=fence_.beginFido(); if(id){ clear(); } return id; }
+	// 標準FIDOの変更内容を推測せず、開始ごとに機密一覧を失効させる。周回後もFIDOは停止しない。
+	std::uint64_t fidoGeneration() const{ return fidoGeneration_; }
+	std::uint64_t beginFido(){ const auto id=fence_.beginFido(); if(id){ clear(); if(fidoGeneration_){ ++fidoGeneration_; } } return id; }
 	bool finishFido(std::uint64_t id){ return fence_.finishFido(id); }
 };
 }
