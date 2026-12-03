@@ -11,6 +11,7 @@ class ManagerWriteCoordinator {
 	ManagerWriteTarget pending_{},active_{};
 	ManagerTransport transport_=ManagerTransport::Http;
 	std::uint32_t pendingSession_=0,activeSession_=0,requested_=0;
+	std::uint64_t serial_=0;
 	bool physicalRequired_=false;
 	static bool operation(ManagerWriteKind kind,ManagerOperation& op){
 		switch(kind){
@@ -42,8 +43,17 @@ public:
 		if(!access_.admit(op,evidence) || !fence_.reserve(t,access_.generation(),now)){ return false; }
 		evidence.physicalApproval=false;
 		physicalRequired_=!access_.admit(op,evidence);
-		pending_=t; pendingSession_=session; transport_=transport; requested_=now; return true;
+		pending_=t; pendingSession_=session; transport_=transport; requested_=now; serial_=t.target; return true;
 	}
+	// 対象番号は全操作で共有し、ホストから指定された番号を新規予約に使わない。
+	bool reserveNew(ManagerWriteKind kind,std::uint64_t channel,ManagerTransport transport,std::uint32_t now,ManagerWriteTarget& out){
+		out={}; if(serial_==UINT64_MAX){ return false; }
+		const ManagerWriteTarget t{access_.generation(),channel,serial_+1,kind};
+		if(!reserve(t,transport,now)){ return false; }
+		out=t; return true;
+	}
+	bool reservationValid(const ManagerWriteTarget& t,std::uint32_t now){ return poll(now) && pending_.target && pending_==t; }
+	bool cancelReservation(const ManagerWriteTarget& t){ if(!pending_.target || !(pending_==t)){ return false; } fence_.invalidate(); clear(); return true; }
 	// 操作別の再認証は同じ予約に対してのみ開始する。
 	std::uint32_t beginReauth(const ManagerWriteTarget& t,std::uint32_t now){
 		ManagerOperation op{};
