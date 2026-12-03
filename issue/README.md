@@ -54,7 +54,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | セッション試験済み、専用PIN/復旧・本体認証統合残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・混合試作済み、仕様0059・製品乱数接続残り | [0018](0018-ctap-e2e.md) |
-| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 暗号化ファイル試験済み、仕様0055/0056・保存庫・反映残り | [0024](0024-local-management.md) |
+| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 暗号化ファイル試験済み、仕様0056・復旧UI・保存庫・反映残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳・再登録一覧試験済み、個体照合・暗号化保存・GUI残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | RAII消去試作済み、製品秘密経路・Manager・ARM静的検査残り | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 履歴・RAM試験適用試作済み、GUI・永続化・採用残り | [0024](0024-local-management.md) |
@@ -78,7 +78,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0052](0052-spec-decisions.md) | A–G | 仕様検討事項（利用者判断） | 作業中 | 子チケットで利用者判断を管理 | — |
 | [0053](0053-manager-platform.md) | D | Managerの実装方式 | 完了 | 本体Web UI・複数モード・FIDO独立を決定、実装は0024/0025等 | [0052](0052-spec-decisions.md) |
 | [0054](0054-manager-auth-choice.md) | D/G | Managerの利用者認証方式 | 完了 | 専用PIN/パスフレーズ・復旧方針を決定、実装は0028 | [0052](0052-spec-decisions.md) |
-| [0055](0055-backup-crypto-choice.md) | D/G | バックアップ暗号化方式・復旧鍵 | 作業中 | 対象・暗号方式・鍵管理・署名方針合意、復旧UIの判断残り | [0052](0052-spec-decisions.md) |
+| [0055](0055-backup-crypto-choice.md) | D/G | バックアップ暗号化方式・復旧鍵 | 完了 | 暗号方式・鍵管理・復旧UI方針決定、実装は0031/0035 | [0052](0052-spec-decisions.md) |
 | [0056](0056-local-storage-choice.md) | D/G | Managerの通常保存時のデータ保護 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0057](0057-oath-choice.md) | G | TOTP/HOTPのシード管理・コード出力 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0058](0058-ss44-permission-choice.md) | D/E | SS44の設定変更許可方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
