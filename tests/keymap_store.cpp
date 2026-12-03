@@ -24,4 +24,23 @@ void testStore(){
 	f.slots[1][20]^=1; CHECK(store.restore(dest) && b[219].usage==4);
 	f.readable=false; CHECK(store.save(src,true,true)==StoreResult::StorageError && f.erases==2); CHECK(!store.restore(dest) && b[219].usage==4);
 }
-int main(){ testStore(); std::cout<<"keymap store tests PASS\n"; }
+void testStagedStore(){
+	using R=StagedStoreResult;
+	Flash f; KeymapStore<220,256,Flash> store(f,0x53533434); Action a[220]{},b[220]{}; DynamicKeymap src(a,44,5),dest(b,44,5);
+	auto allow=[](){ return true; };
+	CHECK(src.set(4,43,key(4))); CHECK(store.save(src,true,true)==StoreResult::Ok);
+	CHECK(store.beginSave(src,false,true)==R::Denied); CHECK(store.beginSave(src,true,false)==R::Busy); CHECK(store.beginSave(src,true,true)==R::Unchanged); CHECK(f.erases==1);
+	CHECK(src.set(4,43,key(7))); CHECK(store.beginSave(src,true,true)==R::Pending && f.erases==1);
+	CHECK(store.beginSave(src,true,true)==R::Busy && store.save(src,true,true)==StoreResult::Busy && !store.restore(dest));
+	CHECK(store.advanceSave(src,allow)==R::Pending && f.erases==2);
+	CHECK(src.set(4,43,key(8))); CHECK(store.advanceSave(src,allow)==R::Conflict && store.restore(dest) && b[219].usage==4);
+	CHECK(store.beginSave(src,true,true)==R::Pending); CHECK(store.advanceSave(src,allow)==R::Pending);
+	const auto before=f.slots; CHECK(store.advanceSave(src,[](){ return false; })==R::Aborted && f.slots==before);
+	CHECK(store.beginSave(src,true,true)==R::Pending); for(unsigned i=0;i<5;++i){ CHECK(store.advanceSave(src,allow)==R::Pending); }
+	CHECK(store.advanceSave(src,allow)==R::Saved && store.restore(dest) && b[219].usage==8);
+	CHECK(store.beginSave(src,true,true)==R::Unchanged && f.erases==4);
+	CHECK(src.set(4,43,key(9))); CHECK(store.beginSave(src,true,true)==R::Pending); store.abortSave(); CHECK(store.stagedState()==R::Aborted && store.restore(dest) && b[219].usage==8);
+	CHECK(store.beginSave(src,true,true)==R::Pending); f.readable=false; CHECK(store.advanceSave(src,allow)==R::Pending); for(unsigned i=0;i<4;++i){ CHECK(store.advanceSave(src,allow)==R::Pending); }
+	CHECK(store.advanceSave(src,allow)==R::StorageError); f.readable=true; CHECK(store.restore(dest) && b[219].usage==8);
+}
+int main(){ testStore(); testStagedStore(); std::cout<<"keymap store tests PASS\n"; }
