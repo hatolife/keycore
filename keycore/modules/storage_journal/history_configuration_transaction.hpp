@@ -25,6 +25,11 @@ public:
 	HistoryConfigurationTransaction& operator=(const HistoryConfigurationTransaction&)=delete;
 	static constexpr std::size_t imageSize(){ return std::tuple_size<Image>::value; }
 	bool active() const{ return active_; }
+	// 予約中は基準画像を書き換えない。未予約時の読取りに既存領域を再利用する。
+	bool read(typename Runtime::Legacy& scratch,std::uint8_t* out,std::size_t capacity){
+		if(active_ || !out || capacity<imageSize() || !runtime_.capture(scratch,baseline_) || !runtime_.valid(baseline_)){ return false; }
+		std::copy(baseline_.begin(),baseline_.end(),out); return true;
+	}
 	void abort(){ active_=false; received_=0; }
 	// capture用の作業領域は呼出し側で確保・再利用する。受信中に別の設定操作を実行しないこと。
 	TransactionResult begin(std::uint32_t board,std::size_t size,std::uint32_t session,std::uint32_t now,bool allowed,bool idle,typename Runtime::Legacy& scratch){
