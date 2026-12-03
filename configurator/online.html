@@ -43,7 +43,7 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id), PAGE=0xff44, USAGE=1, LIMIT=8192;
-let session=null, model=null, selected=-1, busy=false, bulk=null, transportBlocked=false;
+let session=null, model=null, selected=-1, busy=false, bulk=null, transportBlocked=false, opening=null;
 const HID_TIMEOUT_MS=5000;
 const status=s=>$('status').textContent=s;
 // BEGIN GENERATED KCKM CODEC
@@ -66,10 +66,16 @@ function encode(m){
 function same(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
 function isConfig(d){return d.collections.some(c=>c.usagePage===PAGE&&c.usage===USAGE&&(c.featureReports||[]).some(r=>r.reportId===0));}
 // WebHIDには転送の取消APIがないため、時間切れ後はページ内の全通信を停止する。
+function stopTransport(message='HID通信タイムアウト。ページ内の通信を停止しました。実機の保存状態を確認してください。'){transportBlocked=true;saveDisconnected();clear();status(message);return Error(message);}
 async function boundedHid(operation){
- let timer;
- try{return await Promise.race([operation(),new Promise((_,reject)=>{timer=setTimeout(()=>{transportBlocked=true;saveDisconnected();clear();status('HID通信がタイムアウトしました。保存状態を確認するまで再操作しないでください。');reject(Error('HID通信タイムアウト。ページ内の通信を停止しました。'));},HID_TIMEOUT_MS);})]);}
- finally{clearTimeout(timer);}
+ if(transportBlocked)throw Error('通信が停止されています。');
+ const deadline=performance.now()+HID_TIMEOUT_MS;let timer;
+ try{
+  const result=await Promise.race([operation(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(stopTransport()),HID_TIMEOUT_MS);})]);
+  // バックグラウンドでタイマーが遅れても期限を過ぎた完了を採用しない。
+  if(performance.now()>=deadline)throw stopTransport();
+  return result;
+ }finally{clearTimeout(timer);}
 }
 class Client{
  constructor(device){this.device=device;this.seq=0;}
@@ -187,9 +193,11 @@ $('connect').onclick=()=>run(async()=>{
  if(!navigator.hid)throw Error('WebHID対応のChromium系ブラウザで開いてください。');
  const devices=await navigator.hid.requestDevice({filters:[{usagePage:PAGE,usage:USAGE}]});
  if(devices.length!==1||!isConfig(devices[0]))throw Error('設定専用HIDを1台だけ選択してください。');
- const d=devices[0];await d.open();session=new Client(d);$('device').textContent=d.productName||'KeyCore';$('board').value='';$('layout-mode').value='physical';await refresh();
+ const d=devices[0],attempt={device:d,disconnected:false};opening=attempt;
+ try{await boundedHid(()=>d.open());if(attempt.disconnected||!d.opened)throw stopTransport('接続開始中に切断されました。ページ内の通信を停止しました。');}finally{opening=null;}
+ session=new Client(d);$('device').textContent=d.productName||'KeyCore';$('board').value='';$('layout-mode').value='physical';await refresh();
 });
-$('disconnect').onclick=()=>run(async()=>{const c=session;saveDisconnected();session=null;clear();$('device').textContent='未接続';await c.device.close();status('切断しました。');});
+$('disconnect').onclick=()=>run(async()=>{const c=session;saveDisconnected();session=null;clear();$('device').textContent='未接続';await boundedHid(()=>c.device.close());status('切断しました。');});
 $('refresh').onclick=()=>run(refresh);
 $('layer').onchange=()=>{render();if(selected>=0)edit();};
 $('layout-mode').onchange=()=>{if(model&&!busy)render();};
@@ -223,7 +231,16 @@ async function requestFlashSave(){
  $('flash-confirm').checked=false;
  const expected=encode(m),fresh=await c.read();
  if(session!==c||model!==m||!fresh.allowed||!fresh.idle||fresh.board!==m.board||!same(encode(fresh),expected))throw Error('保存前の設定・物理許可・キー解放を確認してください。');
- const job={client:c,board:m.board,token:++saveToken,state:'requesting'};saveJob=job;
+ const token=++saveToken;
+ // 旧ページ・別クライアントの同じ受付番号を新しい保存の結果として採用しない。
+ try{
+  await c.saveReceipt(10,m.board,token);
+  saveJob={client:c,board:m.board,token,state:'uncertain'};saveUncertain('既存の受付番号と衝突しました。保存要求は送信していません。');return;
+ }catch(e){
+  if(e.saveCode===3){saveMessage('このファームウェアは保存HIDに未対応です。');return;}
+  if(e.saveCode!==8||transportBlocked||session!==c||model!==m){saveJob={client:c,board:m.board,token,state:'uncertain'};saveUncertain('受付番号の事前検査に失敗しました。保存要求は送信していません。 '+e.message);return;}
+ }
+ const job={client:c,board:m.board,token,state:'requesting'};saveJob=job;
  try{
   const state=await c.saveReceipt(9,job.board,job.token);
   if(state===1){job.state='pending';saveMessage('保存予約を受け付けました。本体の追加承認が必要な場合は実施し、保存結果を照会してください。');}
@@ -247,7 +264,7 @@ async function queryFlashSave(){
 $('flash-confirm').onchange=saveControls;
 $('flash-request').onclick=()=>run(requestFlashSave);
 $('flash-query').onclick=()=>run(queryFlashSave);
-if(navigator.hid)navigator.hid.addEventListener('disconnect',e=>{if(session&&e.device===session.device){saveDisconnected();session=null;clear();$('device').textContent='未接続';if(!transportBlocked)status('デバイスが切断されました。');controls();}});
+if(navigator.hid)navigator.hid.addEventListener('disconnect',e=>{if(opening&&e.device===opening.device)opening.disconnected=true;if(session&&e.device===session.device){saveDisconnected();session=null;clear();$('device').textContent='未接続';if(!transportBlocked)status('デバイスが切断されました。');controls();}});
 controls();
 </script>
 </body>
