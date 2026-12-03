@@ -1,7 +1,7 @@
 #pragma once
 #include <keycore/manager_access.hpp>
 #include <keycore/manager_http.hpp>
-#include <cstdio>
+#include <keycore/manager_http_response.hpp>
 namespace keycore {
 enum class ManagerUiResult : std::uint8_t { Ok, Denied, Invalid, TooSmall, Unsupported };
 // 検証済みの管理USB経路からだけ呼び出す。認証・変更・永続保存は提供しない。
@@ -39,10 +39,8 @@ button.addEventListener('click',async()=>{
 });
 </script></body></html>)HTML";
 		constexpr std::size_t bodySize=sizeof(before)-1+32+sizeof(after)-1;
-		char header[512];
-		const int n=std::snprintf(header,sizeof(header),"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; script-src 'sha256-21bCfIUz2MPe48ma8QYNSv6bEx7k55JnetxsLbk9AKU='; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",bodySize);
-		if(n<0 || static_cast<std::size_t>(n)>=sizeof(header)){ return R::Invalid; }
-		const auto headerSize=static_cast<std::size_t>(n);
+		char header[ManagerHttpResponse::MaxHeader]; std::size_t headerSize=0;
+		if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,bodySize,"21bCfIUz2MPe48ma8QYNSv6bEx7k55JnetxsLbk9AKU=",header,sizeof(header),headerSize)){ return R::Invalid; }
 		if(capacity<headerSize+bodySize){ return R::TooSmall; }
 		std::memcpy(output,header,headerSize);
 		std::memcpy(output+headerSize,before,sizeof(before)-1);
