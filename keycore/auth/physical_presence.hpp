@@ -66,9 +66,10 @@ public:
 		}
 	}
 	// 承認は要求単位で一度だけ消費し、消費直前にも接続と排他を確認する。
-	bool take(std::uint32_t generation,bool settingActive){
+	bool take(std::uint32_t now,std::uint32_t generation,bool settingActive){
 		if(event_!=PresenceEvent::Accepted || consumed_){ return false; }
 		if(generation!=generation_ || settingActive){ cancel(); return false; }
+		if(now-start_>=timeout_ || now-last_>maxGapMs){ event_=PresenceEvent::TimedOut; return false; }
 		consumed_=true; return true;
 	}
 };
