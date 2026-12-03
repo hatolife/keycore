@@ -42,8 +42,8 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合ホスト試験済み、ボード・動的設定・GUI接続残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 標準/縮小CTAP試験済み、製品パッチ版E2E・全回帰残り | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | SS44明示RAM版ARM成功、移管・一括設定・永続化残り | [0014](0014-prehardware-a-g.md) |
-| [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理ARM成功、保存GUI・統合残り | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | 移管完了・一括RAM設定ホスト試験済み、ARM再生成・永続化残り | [0014](0014-prehardware-a-g.md) |
+| [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico/SS44一括RAM設定ホスト試験済み、SS44 ARM・保存GUI残り | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、仕様0057・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 部分回帰済み、全体回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
@@ -74,7 +74,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0048](0048-ss44-configuration-session.md) | D/E | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0019](0019-ss44-consumer.md) |
 | [0049](0049-usb-set-completion.md) | D/E | 設定HID SET_REPORTの実転送完了検査 (D) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0048](0048-ss44-configuration-session.md) |
 | [0050](0050-runtime-memory.md) | I | 実行時RAMの予算管理・割当制限（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | — |
-| [0051](0051-repository-layout.md) | E | リポジトリ構成整理とSS44の移管 | 作業中 | 共通実装・SS44配置とビルド接続済み、移管後ホスト・ARM検証残り | — |
+| [0051](0051-repository-layout.md) | E | リポジトリ構成整理とSS44の移管 | 完了 | 移管・外部CMake・ホスト試験・ARM生成確認完了、旧ブランチ保持 | — |
 | [0052](0052-spec-decisions.md) | A–G | 仕様検討事項（利用者判断） | 作業中 | 子チケットで利用者判断を管理 | — |
 | [0053](0053-manager-platform.md) | D | Managerの実装方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0054](0054-manager-auth-choice.md) | D/G | Managerの利用者認証方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
@@ -98,3 +98,4 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0072](0072-manager-hardware.md) | D/F/G | Managerと実認証器の連携検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0073](0073-runtime-memory-hardware.md) | F | 初期構成の実行時RAM・安定性評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0074](0074-secret-memory-hardware.md) | A/D/F/G | 秘密情報寿命・消去の実機評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
+| [0075](0075-keyboard-repository-policy.md) | B/E | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |

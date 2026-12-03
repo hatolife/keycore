@@ -1,2 +1,2 @@
-Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
-ss44-ram
+Generate SS44 guarded bulk RAM configuration
+61a2facf1cc1b58fbe31fa72b439c877223c4748

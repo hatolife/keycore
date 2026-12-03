@@ -1,4 +1,7 @@
 #include <configuration.hpp>
+#include <keymap_image.hpp>
+#include "default_keymap.hpp"
+#include <algorithm>
 #include <usb_save_hooks.h>
 #include <hardware/gpio.h>
 #include <hardware/structs/io_bank0.h>
@@ -39,12 +42,12 @@ void restore_interrupts(std::uint32_t prev){ irq=prev; }
 void testRam(){
 	ConfigPacket p{},r{};
 	auto advance=[&](unsigned until){ while(now<until){ ++now; keycore_keyboard_task(); } };
-	auto send=[&](uint8_t op,uint8_t usage,bool proof=true,bool shortOut=false){
-		p={}; p[0]=1; p[1]=op; p[2]=9; p[8]=usage;
+	auto sendPacket=[&](const ConfigPacket& packet,bool proof=true,bool shortOut=false){
 		uint32_t g=0,s=0; keycore_usb_stamp_event(true,false,&g,&s); keycore_usb_setup_event(g,s,0x21,9,0x0300,3,16);
 		if(proof){ keycore_usb_transfer_event(g,s,0,true,shortOut?15:16); keycore_usb_transfer_event(g,s,0x80,true,0); }
-		keycore_config_set(p.data(),p.size()); CHECK(!irq); return keycore_config_get(r.data(),r.size());
+		keycore_config_set(packet.data(),packet.size()); CHECK(!irq); return keycore_config_get(r.data(),r.size());
 	};
+	auto send=[&](uint8_t op,uint8_t usage,bool proof=true,bool shortOut=false){ p={}; p[0]=1; p[1]=op; p[2]=9; p[8]=usage; return sendPacket(p,proof,shortOut); };
 	advance(65); CHECK(send(2,0)==16 && r[3]==0); const auto initial=r[8]; CHECK(initial!=9);
 	CHECK(send(3,9)==16 && r[3]==4); pressed=true; advance(89);
 	CHECK(send(3,9,false)==0); CHECK(send(3,9)==16 && r[3]==4); CHECK(send(2,0)==16 && r[8]==initial);
@@ -59,6 +62,30 @@ void testRam(){
 	pressed=false; advance(233); pressed=true; advance(257); CHECK(send(3,10)==16 && r[3]==0);
 	++generation; keycore_usb_save_invalidate(); CHECK(send(3,11)==0); advance(281); CHECK(send(3,11)==16 && r[3]==4);
 	pressed=false; advance(305); pressed=true; advance(329); CHECK(send(3,11)==16 && r[3]==0);
-	compatible=false; CHECK(send(3,12)==16 && r[3]==4); compatible=true; pressed=false; advance(353); pressed=true; advance(377); CHECK(send(3,12)==16 && r[3]==4); CHECK(send(2,0)==16 && r[8]==11);
+	// SS44全220アクションの実KCKMを使用し、一括適用の中断時は旧設定を保持する。
+	auto keymap=ss44::defaultKeymap(); keymap[0]=key(12);
+	DynamicKeymap imageMap(keymap.data(),ss44::KeyCount,ss44::Layers);
+	std::array<std::uint8_t,16+4*ss44::KeyCount*ss44::Layers> image{};
+	CHECK(saveKeymap(imageMap,ss44::BoardId,image.data(),image.size()));
+	auto request=[](std::uint8_t op){ ConfigPacket packet{}; packet[0]=1; packet[1]=op; packet[2]=9; return packet; };
+	auto begin=request(5); imageWrite32(begin.data()+4,ss44::BoardId); imageWrite32(begin.data()+8,static_cast<std::uint32_t>(image.size()));
+	auto chunk=[&](std::size_t offset){ auto packet=request(6); imageWrite32(packet.data()+4,static_cast<std::uint32_t>(offset)); std::copy_n(image.data()+offset,std::min<std::size_t>(8,image.size()-offset),packet.data()+8); return packet; };
+	auto commit=request(7);
+	auto badBoard=begin; imageWrite32(badBoard.data()+4,0x5049434fu); CHECK(sendPacket(badBoard)==16 && r[3]==2);
+	CHECK(sendPacket(begin)==16 && r[3]==0); CHECK(sendPacket(chunk(0))==16 && r[3]==0);
+	CHECK(sendPacket(chunk(8),false)==0); CHECK(sendPacket(commit)==16 && r[3]==8); CHECK(send(2,0)==16 && r[8]==11);
+	pressed=false; advance(353); pressed=true; advance(377);
+	CHECK(sendPacket(begin)==16 && r[3]==0); CHECK(sendPacket(chunk(0))==16 && r[3]==0);
+	pressed=false; advance(401); pressed=true; advance(425); CHECK(sendPacket(commit)==16 && r[3]==8); CHECK(send(2,0)==16 && r[8]==11);
+	CHECK(sendPacket(begin)==16 && r[3]==0); CHECK(sendPacket(chunk(0))==16 && r[3]==0);
+	remoteRaw=false; advance(437); remoteRaw=true; advance(449); CHECK(sendPacket(commit)==16 && r[3]==8); CHECK(send(2,0)==16 && r[8]==11);
+	CHECK(sendPacket(begin)==16 && r[3]==0); CHECK(sendPacket(chunk(0))==16 && r[3]==0);
+	++generation; keycore_usb_save_invalidate(); CHECK(sendPacket(commit)==0); advance(473); pressed=false; advance(497); pressed=true; advance(521); CHECK(sendPacket(commit)==16 && r[3]==8);
+	CHECK(sendPacket(begin)==16 && r[3]==0); CHECK(send(3,13)==16 && r[3]==5);
+	image.back()^=1; for(std::size_t offset=0;offset<image.size();offset+=8){ CHECK(sendPacket(chunk(offset))==16 && r[3]==0); } CHECK(sendPacket(commit)==16 && r[3]==2); CHECK(send(2,0)==16 && r[8]==11); image.back()^=1;
+	CHECK(sendPacket(begin)==16 && r[3]==0);
+	for(std::size_t offset=0;offset<image.size();offset+=8){ CHECK(sendPacket(chunk(offset))==16 && r[3]==0); }
+	CHECK(sendPacket(commit)==16 && r[3]==0); CHECK(send(2,0)==16 && r[8]==12);
+	compatible=false; CHECK(send(3,13)==16 && r[3]==4); compatible=true; pressed=false; advance(545); pressed=true; advance(569); CHECK(send(3,13)==16 && r[3]==4); CHECK(send(2,0)==16 && r[8]==12);
 }
 int main(){ testRam(); std::cout<<"SS44 guarded RAM configuration PASS\n"; }

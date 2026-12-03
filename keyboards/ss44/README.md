@@ -2,6 +2,8 @@
 
 KeyCoreリポジトリ内のSS44専用ホスト・実機向け実装。従来のVial-QMKソース・UF2・基板は変更しない。新しいmaster/slaveはまだ実機未試験。
 
+SS44はKeyCoreの利用方法を示すサンプルキーボード・参照実装とする。利用者はForkしたリポジトリの `keyboards/` 以下に独自のキーボードを定義する。本家に個別機種を集約しない方針については [0075](../../issue/0075-keyboard-repository-policy.md) を参照。
+
 移管元: hatolife/ss44 の keycore-preview `5e5829116b78734698ccb1a41c78143eaec07e7c`。以後は同一コミットの共通実装を既定で利用する。KEYCORE_ROOTの既定値は同一リポジトリの `keycore/`。明示指定による外部利用も維持する（新リポジトリのルート指定も解決する）。以下のコマンドはKeyCoreリポジトリのルートで実行する。
 
 ```sh

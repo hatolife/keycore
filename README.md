@@ -4,6 +4,8 @@
 
 KeyCore の共通実装は SS44 などの個別キーボードから独立させる。SS44固有実装は `keyboards/ss44/` に移管済み。共通ファームウェアは `keycore/` に配置し、外部プロジェクトからの利用も維持する。詳細は [移管計画0051](issue/0051-repository-layout.md)。
 
+KeyCore本家の `keyboards/` は利用方法を示すサンプル専用とする。SS44は実用的なサンプル・参照実装であり、QMK Firmwareのように多数のキーボードを本家で管理することは目指さない。利用者はKeyCoreをForkし、自分のリポジトリの `keyboards/<キーボード名>/` に固有のボード定義・コード・設定を配置する。本家への登録は不要。詳細は [0075](issue/0075-keyboard-repository-policy.md)。
+
 ## 現在の目標
 
 Raspberry Pi Pico (RP2040) で Pico Fido の FIDO2/U2F 認証機能を単独で動作させる。キーボードとの統合はその後に行う。
@@ -11,7 +13,7 @@ Raspberry Pi Pico (RP2040) で Pico Fido の FIDO2/U2F 認証機能を単独で�
 ## リポジトリ構成
 
 - `keycore/`: 共通CMakeライブラリ・認証・モジュール・プラットフォーム・Pico例。
-- `keyboards/ss44/`: SS44のボード実装と独立ホスト試験。
+- `keyboards/ss44/`: SS44のサンプルボード実装と独立ホスト試験。
 - `scripts/`, `tests/`, `tools/`, `configurator/`: リポジトリ共通の試験、生成、管理・設定ツール。
 - `issue/`, `docs/`, `.github/`: 共通管理。
 
