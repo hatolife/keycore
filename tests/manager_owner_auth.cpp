@@ -24,7 +24,9 @@ void testAuth(){
 	CHECK(auth(id,match)==R::Denied && !calls);
 	id=login(); CHECK(auth(id,match)==R::Accepted && calls==1 && store.record.remaining==8 && session.authenticated(1,time));
 	id=session.beginReauth(1,O::DeletePasskey,42,time); CHECK(id);
-	CHECK(auth(id,match)==R::Accepted && session.admit(1,O::DeletePasskey,42,false,time) && !session.admit(1,O::DeletePasskey,42,false,time));
+	CHECK(auth(id,match)==R::Accepted && !session.admit(1,O::DeletePasskey,42,false,time) && !session.admit(1,O::DeletePasskey,42,true,time));
+	id=session.beginReauth(1,O::DeletePasskey,42,time); CHECK(id);
+	CHECK(auth(id,match)==R::Accepted && session.admit(1,O::DeletePasskey,42,true,time) && !session.admit(1,O::DeletePasskey,42,true,time));
 	id=session.beginReauth(1,O::DeletePasskey,42,time); CHECK(id);
 	CHECK(auth(id,[&](std::uint32_t){ session.channelClosed(1); return V::Match; })==R::Denied && store.record.remaining==7 && !session.authenticated(1,time));
 	id=login(); CHECK(id); CHECK(auth(id,[&](std::uint32_t){ time+=120000; return V::Match; })==R::Denied && store.record.remaining==6 && !session.authenticated(1,time));
