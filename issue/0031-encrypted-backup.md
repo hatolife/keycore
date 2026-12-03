@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 複数レコード・アンカー・台帳Secure保存サービス・復旧/OpenPGP試作済み、実ブラウザ復号・製品接続・固定版試験残り
+進捗: 固定版Mbed TLS・OpenPGP相互運用・単体復旧HTML実装済み、実ブラウザ受入・世代/障害復旧の製品接続残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -198,3 +198,18 @@ GCC/Clang C++14 ASan/UBSanで拡張試験各1/1 PASS。32Bデータ・16B模擬�
 ## 台帳保存サービスの実検証器接続（2026-12-03、0027共通作業）
 
 [0027](0027-passkey-metadata.md) の台帳編集とHTTP/GUI接続を参照。既知値だけの試験用Validatorを共有C++台帳検証・操作別遷移検査へ置換し、所有者認証・保存庫鍵期限・期待保存世代を使う読取/メモ編集HTTP境界とGUIを結合した。GCC/Clang ASan/UBSanの暗号化保存/HTTP・模擬Flash中断検証、Chromium模擬通信試験済み。独立アンカー/容量/実Flash/TLS/製品登録・固定版全体/ARM試験は残る。他の復元操作へメモ編集権限を流用しない。
+
+## 固定版暗号ライブラリ・単体復旧HTML・全形式相互運用（2026-12-03）
+
+- GnuPG側の全方式で暗号文の厳格な外側パケット検査を追加。最大3MiB、PKESK最大8件、SKESK最大1件、単一SEIPD v1、確定長/部分長の範囲、末尾/連結メッセージ禁止。公開鍵/パスフレーズ/併用方式を明確に分離する。暗号学的完全性はGnuPGの復号成功・MDC・状態確認に依存する。実装 1f8efb0 / 7a5f191 / cc2fcaf / 9fd4285、試験 7cad597 / 0fdf651。
+- GitHub Actionsは規約どおり固定版公開上流配布物の取得・アーカイブ化のみを行い、試験はローカルで実施。OpenPGP.js 6.3.3の公式npm tarball SHA-256 6a782f9b5dc0b61ed533caf7cc8b1d42166daee0259b6697e8f1c60ad151de36、実行JS SHA-256 5c2c44a97f16aee9ff1b7bfdc483b63a3139ad830d81ec5f61c1c0c0e5618ba5。取得ワークフロー dcb84df、run 47072562288。Mbed TLSはupstream-lock.shの068ff080b369adfac81509f9b57b2afabaf82dc5を取得しローカルビルド。取得ワークフロー 0f37f5c、run 47074524992。
+- configurator/recovery_crypto.js: 固定版ブラウザー配布JSによる復号・暗号化、生成鍵のパスフレーズ保護、鍵の指紋・暗号化可能性の確認、明示受信者最大8件、独立した復号手段のOR条件、文書検証とサイズ制限、誤鍵・改ざん・余分なメッセージ拒否を実装。初期互換形式をAES256/MDC、iterated salted S2K、v4 ECC鍵に限定する。v6/AEAD・署名付き・ASCII armorメッセージは未対応で受理しない（鍵ファイルarmorは対応）。新規パスフレーズ16文字以上・UTF-8最大256byteは暫定実装上の下限/上限で強度の保証ではない。本人性は別経路確認。秘密値の完全消去は保証しない。実装 6dfc884、相互運用試験 8e64b1a。
+- recovery_template.html / recovery_page.js / scripts/build_recovery_html.py: 外部資源取得・通信・Workerを禁止するハッシュCSP、単体HTMLの再現生成、鍵生成/保護済み秘密鍵/失効証明書の出力、バックアップを開く・閲覧・部分暗号化、選択変更・閉じる・pagehideによる遅延出力破棄、都度の確認を実装。Secure ContextとWebCryptoが利用できない場合は操作無効。公開鍵の実機登録・復元適用は含めない。ライセンス本文MIT/LGPL/GPLv3を同梱。正式配布にはLGPL対応ソース・差替え可能性等を別途確認。実装 096317e / c83b938 / bd2d469 / ba702f5、試験 c55d21c / 6ee8cd2、追加失効/ライセンス 6ae22c5 / f5cd060 / 60eb4a5、実file://試験 dede1b2、生成手順 6e0b017。
+- 実ソースアーカイブ（artifact 15700624079）に今回の変更を反映、変更ファイルはGitHub blob SHA照合。GnuPG 2.4.7実文書を使ったバックアップ/部分選択関連Python 21/21 PASS（公開鍵、パスフレーズ、混合、境界、部分選択）。Node.js 22 WebCryptoで固定版ブラウザー配布JSとGnuPGの双方向相互運用・全3方式・誤鍵/改ざん/保護鍵/文書検証PASS。文書検証JS・復旧プレビュー・台帳UI（7/7）PASS。Chromiumで実HTMLのCSPと模擬暗号アダプターによる画面操作、選択変更中の出力破棄をPASS。実file://試験はPage.gotoでERR_BLOCKED_BY_ADMINISTRATORにより中断。環境の制限を回避せず、実ブラウザー/Windowsの合格とは扱わない。
+- 固定版Mbed TLSの実ヘッダーで定数時間比較関数のCリンケージ問題を発見し修正（a171ee1 / dcd27d2）。scripts/test-manager-credential-host.shの13試験をGCC/Clang各ASan/UBSanで26/26 PASS（外部libmbedcrypto自体はサニタイザー未計装）。通常ホストCMake/CTestは85/85 PASS。旧物理承認期待値の試験のみを現契約に合わせた（1dc0b25、DeletePasskeyの保護緩和なし）。SS44の同時点スナップショットはdefault_keymap.hppからのmod_tap.hppの探索失敗でビルド中断、製品ARM/実機/全体回帰の合格とはしない。
+
+### 残り（今回の作業後）
+
+- [ ] 実file:// Secure Contextでのブラウザー暗号処理・実ダウンロード・無通信の受入試験、Windowsの動作、正式配布要件。tests/test_recovery_file.pyとconfigurator/README.mdに再現手順あり。
+- [ ] 信頼済み最新世代の製品バックエンド、独立保存先の初回登録/DEK更新のコミット整合と再同期、旧Flash残存/DEK漏洩時の再暗号化・再発行、失効の保証範囲。RP2040の通常Flashだけで物理巻戻し耐性を保証しない。成立しない機密機能は無効のままとする。
+- [ ] 0024 I2〜I6に従ったSecure通信・認証/鍵リース・実製品保存・許可範囲のバックアップエクスポート・公開鍵登録・0035の部分復元適用への結合、RAM/Flash予算と製品ARM/全体回帰。実機検証のみを0072で追跡する。未完のソフトウェア作業があるため0031は作業中を維持。
