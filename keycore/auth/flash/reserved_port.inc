@@ -12,7 +12,15 @@ kc_flash_evidence_t keycore_flash_evidence(void){
 	return e;
 }
 // 明示された候補ビルドだけが新領域を操作できる。旧8KiBの設定は読取り専用にする。
-#if defined(KEYCORE_HISTORY_RESERVED_CANDIDATE) && KEYCORE_HISTORY_RESERVED_CANDIDATE == 1
+#if defined(KEYCORE_HISTORY_RESERVED_48K)
+#if KEYCORE_HISTORY_RESERVED_48K != 1 || defined(KEYCORE_HISTORY_RESERVED_CANDIDATE)
+#error Invalid history Flash reservation selection
+#endif
+static const size_t kc_flash_start=0xf4000u, kc_flash_write_end=0xfe000u;
+#elif defined(KEYCORE_HISTORY_RESERVED_CANDIDATE)
+#if KEYCORE_HISTORY_RESERVED_CANDIDATE != 1
+#error Invalid history Flash candidate selection
+#endif
 static const size_t kc_flash_start=0xfa000u, kc_flash_write_end=0xfe000u;
 #else
 static const size_t kc_flash_start=0xfe000u, kc_flash_write_end=0x100000u;
