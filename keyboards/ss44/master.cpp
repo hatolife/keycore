@@ -147,7 +147,9 @@ UsbCompletion completion;
 #ifdef SS44_HISTORY48_PREVIEW
 void historyDiagnostic(ConfigPacket& response){ approvalStore.diagnostic(response); }
 std::uint8_t historyEntryDiagnostic(const ConfigPacket& request,ConfigPacket& response){ if(request[1]==21){ return approvalStore.entryDiagnostic(request,response); } return approvalStore.entryName(request,response); }
-ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic,historyEntryDiagnostic,ConfigApprovalSource,static_cast<std::uint8_t>(ConfigInitialStyle));
+HistoryApplyEvidence historyApplyEvidence();
+bool reserveHistoryCommand(const std::uint8_t* data,std::size_t size,std::uint32_t generation){ return approvalStore.queueHistoryCommand(data,size,generation,historyApplyEvidence); }
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic,historyEntryDiagnostic,ConfigApprovalSource,static_cast<std::uint8_t>(ConfigInitialStyle),reserveHistoryCommand);
 #else
 ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,nullptr,nullptr,ConfigApprovalSource,static_cast<std::uint8_t>(ConfigInitialStyle));
 #endif
@@ -384,6 +386,9 @@ ApprovedSaveEvidence writeEvidence(){
 	if(!writeToken || approvalHid.pendingReceipt(e.context.usb)!=writeToken || !keycore_usb_save_permitted(BoardId,writeToken)){ e.readiness=SaveReadiness::Cancel; }
 	return e;
 }
+#ifdef SS44_HISTORY48_PREVIEW
+HistoryApplyEvidence historyApplyEvidence(){ const auto e=writeEvidence(); return {e.now,e.readiness==SaveReadiness::Ready && e.context.eligible && !e.transactionActive,splitBus().remoteRawReleased(e.now)}; }
+#endif
 // 共有mutex取得後と各物理操作直前にだけ使用する。USB処理・Flash処理を呼ばない。
 bool writeCheck(){
 #if SS44_CONFIG_APPROVAL_SOURCE == 1
