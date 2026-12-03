@@ -12,7 +12,7 @@ template<class Backend,class Cm> class ManagerPasskeyHttpRoute {
 	Cm& cm_;
 	ManagerHttpPeer response_{};
 	std::uint32_t session_=0;
-	std::uint64_t lease_=0;
+	std::uint64_t lease_=0,responseFido_=0;
 	ManagerHttpPeer bound_{};
 	std::uint32_t boundSession_=0;
 	std::uint64_t boundLease_=0;
@@ -24,7 +24,7 @@ public:
 	ManagerPasskeyHttpRoute(const ManagerPasskeyHttpRoute&)=delete;
 	ManagerPasskeyHttpRoute& operator=(const ManagerPasskeyHttpRoute&)=delete;
 	// 応答の許可は要求ごとに消去する。予約の取消とは別の処理とする。
-	void clearResponse(){ response_={}; session_=0; lease_=0; }
+	void clearResponse(){ response_={}; session_=0; lease_=responseFido_=0; }
 	void channelClosed(std::uint64_t channel){ if(response_.channel==channel){ clearResponse(); } if(bound_.channel==channel){ clearBinding(); } service_.channelClosed(channel); cm_.channelClosed(channel); }
 	void invalidate(){ clearResponse(); clearBinding(); cm_.invalidate(); }
 	void poll(std::uint32_t now){ cm_.poll(now); service_.poll(now); if(boundLease_ && cm_.lease(bound_,boundSession_,now)!=boundLease_){ clearResponse(); clearBinding(); } }
@@ -35,7 +35,7 @@ public:
 	// 成功応答の配送まで同じ所有者ログインと独立CM権限に拘束する。
 	bool permit(const ManagerHttpPeer& p,std::uint32_t now){
 		poll(now);
-		if(!same(p) || !session_ || owner_.sessionId(p.channel,now)!=session_ || !lease_ || cm_.lease(p,session_,now)!=lease_){ clearResponse(); clearBinding(); return false; }
+		if(!responseFido_ || responseFido_!=service_.currentFidoGeneration() || !same(p) || !session_ || owner_.sessionId(p.channel,now)!=session_ || !lease_ || cm_.lease(p,session_,now)!=lease_){ clearResponse(); clearBinding(); return false; }
 		return true;
 	}
 	S dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t capacity,std::size_t& written){
@@ -51,14 +51,14 @@ public:
 			now=service_.currentTime(now);
 			const auto fresh=cm_.lease(p,session,now);
 			if(!fresh){ return S::Denied; }
-			response_=bound_=p; session_=boundSession_=session; lease_=boundLease_=fresh;
+			response_=bound_=p; session_=boundSession_=session; lease_=boundLease_=fresh; responseFido_=service_.currentFidoGeneration();
 			return S::Ok;
 		}
 		const auto lease=cm_.lease(p,session,now); if(!lease){ clearBinding(); return S::Denied; }
 		if(bound_.channel!=p.channel || bound_.generation!=p.generation || boundSession_!=session || boundLease_!=lease){ clearBinding(); bound_=p; boundSession_=session; boundLease_=lease; }
 		const auto result=http_.handle(req,p,now,out,capacity,written);
 		if(result!=ManagerPasskeyResult::Ok){ written=0; return http_.status(result); }
-		response_=p; session_=session; lease_=lease;
+		response_=p; session_=session; lease_=lease; responseFido_=service_.currentFidoGeneration();
 		if(!permit(p,service_.currentTime(now))){ if(out){ volatile std::uint8_t* b=out; for(std::size_t i=0;i<written;++i){ b[i]=0; } } written=0; return S::Failed; }
 		return S::Ok;
 	}
