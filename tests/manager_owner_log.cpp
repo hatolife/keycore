@@ -1,12 +1,20 @@
 #include "manager_owner_log.hpp"
+#ifdef KEYCORE_VAULT_TEST_MBEDTLS
+#include <mbedtls/md.h>
+#else
 #include <openssl/hmac.h>
+#endif
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 struct Auth {
 	std::array<unsigned char,32> key{};
+#ifdef KEYCORE_VAULT_TEST_MBEDTLS
+	bool mac(const std::uint8_t* p,std::size_t n,std::uint8_t* out){ const auto* md=mbedtls_md_info_from_type(MBEDTLS_MD_SHA256); return md && mbedtls_md_hmac(md,key.data(),key.size(),p,n,out)==0; }
+#else
 	bool mac(const std::uint8_t* p,std::size_t n,std::uint8_t* out){ unsigned len=0; return HMAC(EVP_sha256(),key.data(),static_cast<int>(key.size()),p,n,out,&len) && len==32; }
+#endif
 };
 struct Flash {
 	std::array<std::uint8_t,1536> bytes;
