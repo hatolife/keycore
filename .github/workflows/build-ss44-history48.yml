@@ -1,0 +1,40 @@
+name: Build experimental SS44 history48 UF2
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/ss44-history48-request.txt]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Fetch pinned upstream sources
+        run: sh scripts/fetch-upstream.sh
+      - name: Build picotool
+        run: |
+          cmake -S third_party/local/picotool -B build/picotool -G Ninja -DPICO_SDK_PATH="$PWD/third_party/local/pico-sdk" -DPICOTOOL_NO_LIBUSB=ON -DCMAKE_INSTALL_PREFIX="$PWD/build/picotool-install"
+          cmake --build build/picotool
+          cmake --install build/picotool
+      - name: Generate SS44 48KiB history master UF2
+        run: |
+          export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
+          export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
+          export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
+          export KEYCORE_BOARD_DIR="$PWD/keyboards/ss44"
+          export KEYCORE_PICO_BOARD=waveshare_rp2040_zero
+          KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 KEYCORE_SS44_HISTORY48_PREVIEW=1 sh scripts/build-auth.sh integrated
+          out=build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48
+          sha256sum "$out/pico_fido.uf2"
+          cat "$out/size.json" "$out/elf-size.json"
+          git rev-parse HEAD
+          git rev-parse HEAD:keyboards/ss44
