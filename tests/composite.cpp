@@ -3,7 +3,7 @@
 #include <array>
 #include <vector>
 #include <iostream>
-#include "../auth/presence.h"
+#include "../keycore/auth/presence.h"
 #include <keymap_image.hpp>
 #include <algorithm>
 #include <device/dcd.h>

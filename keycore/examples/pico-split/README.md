@@ -5,7 +5,7 @@
 Pico 1のGP6を単線に使用する。SS44のGP29はRP2040-Zeroのピン割当であり、通常のPico 1ではVSYS測定用なので使用しない。両側のGNDを共通にする。masterはslaveのGP2の状態を基板LEDに反映する。オープンドレイン方式・38400baud・8N1は暫定。電気特性・プルアップ・ターンアラウンドの評価は未実施。
 
 ```sh
-cmake -S examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico
+cmake -S keycore/examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico
 cmake --build build/pico-split
 ```
 

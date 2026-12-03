@@ -35,7 +35,7 @@ jobs:
           sh scripts/build-auth.sh integrated
           KEYCORE_RESERVE_KEYMAP_FLASH=1 sh scripts/build-auth.sh integrated
           KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 sh scripts/build-auth.sh integrated
-          cmake -S "$KEYCORE_BOARD_DIR/slave" -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$PWD" -DCMAKE_BUILD_TYPE=Release
+          cmake -S "$KEYCORE_BOARD_DIR/slave" -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$PWD/keycore" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/ss44-slave
           mkdir -p artifacts
           cp build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 artifacts/ss44-master.uf2

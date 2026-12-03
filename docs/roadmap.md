@@ -31,6 +31,6 @@ D/Gの後続拡張: [0024 ローカル統合管理ツール](../issue/0024-local
 
 ## リポジトリ構成の整理
 
-- [0051 SS44の移管](../issue/0051-repository-layout.md) — 将来の `keycore/`・`keyboards/ss44/` 構成。次回のSS44固有実装前に移管を優先する。
+- [0051 SS44の移管](../issue/0051-repository-layout.md) — `keycore/`・`keyboards/ss44/` 構成への移管と再検証。
 
 マイルストーンの定義・チケット所属は [issue/milestones.json](../issue/milestones.json)、生成された一覧は [issue/README.md](../issue/README.md) を参照。未確定仕様の利用者判断は [0052](../issue/0052-spec-decisions.md) に集約する。判断待ちだけで独立した実装を止めない。

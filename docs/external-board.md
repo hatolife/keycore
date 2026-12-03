@@ -1,6 +1,6 @@
 # 外部ボードへの認証・キーボード統合
 
-個別キーボードはKeyCoreを固定版参照し、keycore-board.cmake を提供する。KeyCoreはFIDO/TinyUSB/設定HIDの構成を維持し、個別ボードが通常キー処理を実装する。
+個別キーボードはKeyCoreを固定版参照し、keycore-board.cmake を提供する。SS44は同一リポジトリの `keyboards/ss44/` にある。`KEYCORE_ROOT` は共通実装ディレクトリ `keycore/` を指す。外部CMake利用ではルートまたは `keycore/` の `add_subdirectory()` で既存の `keycore::` ターゲットを利用できる。KeyCoreはFIDO/TinyUSB/設定HIDの構成を維持し、個別ボードが通常キー処理を実装する。
 
 ```cmake
 function(keycore_board_attach target)

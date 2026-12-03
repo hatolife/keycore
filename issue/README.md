@@ -74,7 +74,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0048](0048-ss44-configuration-session.md) | D/E | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0019](0019-ss44-consumer.md) |
 | [0049](0049-usb-set-completion.md) | D/E | 設定HID SET_REPORTの実転送完了検査 (D) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0048](0048-ss44-configuration-session.md) |
 | [0050](0050-runtime-memory.md) | I | 実行時RAMの予算管理・割当制限（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | — |
-| [0051](0051-repository-layout.md) | E | リポジトリ構成整理とSS44の移管 | 作業中 | SS44移管・同一repoビルド経路・回帰登録済み、共通配置・実行検証残り | — |
+| [0051](0051-repository-layout.md) | E | リポジトリ構成整理とSS44の移管 | 作業中 | 共通実装・SS44配置とビルド接続済み、移管後ホスト・ARM検証残り | — |
 | [0052](0052-spec-decisions.md) | A–G | 仕様検討事項（利用者判断） | 作業中 | 子チケットで利用者判断を管理 | — |
 | [0053](0053-manager-platform.md) | D | Managerの実装方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0054](0054-manager-auth-choice.md) | D/G | Managerの利用者認証方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
