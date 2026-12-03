@@ -7,6 +7,10 @@
 #include <bus.hpp>
 #include <feature.hpp>
 #include <tusb.h>
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+#include "fido_presence_policy.hpp"
+#include <physical_presence_bridge.h>
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 #ifndef SS44_SPLIT_RAW_EVIDENCE
 #error SS44 entropy evaluation requires split v2 raw release evidence
@@ -41,6 +45,7 @@ extern "C" bool is_req_button_pending(void);
 #include <keycore/manager_access.hpp>
 #include <keycore/config_notice.hpp>
 #include "config_approval_policy.hpp"
+#include "config_notice_settings.hpp"
 #ifndef SS44_CONFIG_NOTICE_STYLE
 #define SS44_CONFIG_NOTICE_STYLE 0
 #endif
@@ -100,6 +105,7 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
 ManagerAccess managerAccess({true,false,false});
+ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
 ConfigGesture entryGesture(ConfigEntryGesture,ConfigAllowedKeys);
 std::uint32_t writeToken=0;
 bool releaseTracked=false;
@@ -133,7 +139,12 @@ struct InterruptLock {
 	const std::uint32_t state=save_and_disable_interrupts();
 	~InterruptLock(){ restore_interrupts(state); }
 };
-bool authIdle(){ return !is_busy() && !is_req_button_pending(); }
+bool authIdle(){
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(presenceActive()){ return false; }
+#endif
+	return !is_busy() && !is_req_button_pending();
+}
 #endif
 #ifdef SS44_SPLIT_RAW_EVIDENCE
 constexpr bool RequestRawEvidence=true;
@@ -174,6 +185,50 @@ void resetFeature(){
 #endif
 }
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+bool fidoCaptureActive=false, fidoSampleValid=false, fidoScanFailed=false;
+std::uint32_t fidoLastScan=0;
+LocalPhysicalSample fidoSample;
+PresenceInput readFidoPresence(){
+	const auto now=to_ms_since_boot(get_absolute_time());
+	bool writing=false;
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	writing=writeToken!=0;
+#endif
+	const bool online=session.matches(keycore_usb_generation(),available());
+	if(!online || writing){ return {0,false,false,writing}; }
+	if(!presenceActive()){
+		// 前の要求と次の要求の間に走査が無い場合でも古い捕捉を再利用しない。
+		master.requestLocalCapture(0); fidoCaptureActive=fidoSampleValid=fidoScanFailed=false;
+		LocalPhysicalSample sample;
+		if(!master.localPresenceSample(now,sample)){ return {}; }
+		// 抑止版では通常出力中のキーを奪わない。要求の再試行で新規操作を行う。
+		if(FidoSuppress && (sample.raw|sample.stable)){ return {}; }
+		return {sample.raw|sample.stable,false,true,false};
+	}
+	if(!fidoCaptureActive || !fidoSampleValid || fidoScanFailed || now-fidoSample.now>5u){ return {}; }
+	return {fidoSample.raw|fidoSample.stable,false,true,false};
+}
+void beforeFidoScan(std::uint32_t now){
+	const bool active=presenceActive();
+	if(!active){
+		if(fidoCaptureActive){ master.requestLocalCapture(0); }
+		fidoCaptureActive=fidoSampleValid=fidoScanFailed=false; return;
+	}
+	if(!fidoCaptureActive){
+		// 先行する設定予約と承認を破棄してから認証の入力を捕捉する。
+		resetFeature(); fidoCaptureActive=true; fidoScanFailed=false;
+	}else if(now-fidoLastScan>5u){ fidoScanFailed=true; }
+	fidoSampleValid=false; fidoLastScan=now;
+	if(FidoSuppress){ master.requestLocalCapture(FidoCaptureMask); }
+}
+void afterFidoScan(std::uint32_t now){
+	if(!fidoCaptureActive || !presenceActive() || fidoScanFailed){ return; }
+	if(FidoSuppress){ fidoSampleValid=master.takeLocalPhysical(now,fidoSample); }
+	else{ fidoSampleValid=master.localPresenceSample(now,fidoSample); }
+	if(!fidoSampleValid){ fidoScanFailed=true; }
+}
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 // 右側の証拠は出力再開にのみ使用し、補助乱数には混合しない。
 bool entropyEligible(){ return syncSession() && linkOk && !is_busy() && !is_req_button_pending(); }
@@ -287,14 +342,27 @@ extern "C" bool keycore_ss44_test_begin_approval(void){
 }
 #endif
 extern "C" void keycore_keyboard_task(void){
-	if(!initialized){ gpio.init(); linkOk=port.init(38400); initialized=true; }
+	if(!initialized){
+		gpio.init(); linkOk=port.init(38400); initialized=true;
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		// 未設定・不正設定ではブリッジが要求を拒否する。BOOTSELへ暗黙に戻さない。
+		configurePresence({FidoPolicy,ConfigAllowedKeys,true,false,readFidoPresence});
+#endif
+	}
 	const auto now=to_ms_since_boot(get_absolute_time());
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	if(master.entropyBlocked()){ const bool eligible=entropyEligible(); entropyCapture.poll(time_us_64(),keycore_usb_generation(),eligible,master.localEntropyReleased(now)); }
 #endif
 #if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
 	syncSession();
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(!presenceActive()){ approvalFlow.beforeScan(approvalEvidence(now)); }
+#else
 	approvalFlow.beforeScan(approvalEvidence(now));
+#endif
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	beforeFidoScan(now);
 #endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 	// 右側の切断取消を左側の新規押下より先に処理する。
@@ -305,7 +373,14 @@ extern "C" void keycore_keyboard_task(void){
 	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
 #endif
 #if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(!presenceActive()){ approvalFlow.afterScan(approvalEvidence(to_ms_since_boot(get_absolute_time()))); }
+#else
 	approvalFlow.afterScan(approvalEvidence(to_ms_since_boot(get_absolute_time())));
+#endif
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	afterFidoScan(to_ms_since_boot(get_absolute_time()));
 #endif
 	master.tick(now);
 	syncSession();
@@ -399,6 +474,8 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 
 // 予約・物理承認・USB応答完了を別々に検査し、外側core0ループで1段階だけ実行する。
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
+// 将来のSecure管理サービスは同一実行文脈でこの設定オブジェクトを使用する。
+keycore::ConfigNoticeSettings& ss44::configNoticeSettings(){ return noticeSettings; }
 // 上流LEDタスク専用。設定承認とは独立し、認証や切断の通知を上書きしない。
 extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
 	if(!color || !brightness || !session.matches(keycore_usb_generation(),available()) || !authIdle()){ return false; }
@@ -411,7 +488,7 @@ extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color
 		else{ state=ConfigNotice::SessionActive; }
 	}
 	ConfigNoticeFrame frame;
-	if(!configNoticeFrame(state,static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE),now,false,frame)){ return false; }
+	if(!configNoticeFrame(state,noticeSettings.policy(),now,false,frame)){ return false; }
 	*color=frame.color; *brightness=frame.brightness; return true;
 }
 extern "C" void keycore_save_outer_task(void){

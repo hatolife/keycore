@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: Basic承認・分割保存・本体通知・ボード別承認定義接続済み（未検証）、Secure/保護設定・製品保存形式残り
+進捗: Basic承認・分割保存・通知・保護通知RAMサービス接続（未検証）、依存機能の製品統合残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -133,3 +133,23 @@ ss44_approval_master CTestを登録し、実MatrixGpio/Master/ConfigApprovalFlow
 - [0a2fa8d](https://github.com/hatolife/keycore/commit/0a2fa8d): GUIの固定操作説明を本体の実際の操作定義の表示へ変更。
 
 今回の非試験残り: Secure認証・保護設定のManager経由変更・押下中/操作単位/時間制限の切替と入力源切替（0025連携）、FIDO物理承認との製品統合（0007）、Tap Danceを含む新しい設定保存（0017/0082、容量判断0084）、通知の保護設定による動的選択と物理単色LEDドライバー。RGB既存ハードウェアへの通知接続とビルド時選択は実装済み。上流との競合や遅延、実表示、ビルドは未検証。試験・ARM生成・実機書込みは実行していない。mainの同時更新は変更パス非重複を確認して再適用し、強制更新していない。
+
+### 保護通知設定と責任範囲の分離（2026-12-03）
+
+[bca8a0e](https://github.com/hatolife/keycore/commit/bca8a0e) でConfigNoticePolicy（通知方式・輝度・状態別色・点滅周期倍率）とSS44のRAM設定オブジェクトを追加。ManagerConfigNoticeは共有ManagerWriteCoordinatorのProtectedSetting予約・Secure所有者の対象別再認証・明示確認・入力停止・排他を要求する。旧HID/Basicへの変更入口は作らない。LED表示はRAM設定を参照する。実TLSディスパッチャー・GUI・保護設定永続化は未接続であり、現SS44のBasic実験版では変更できない。既定値は維持。未ビルド・未試験。
+
+単色専用GPIOの汎用ドライバーは [0085](0085-mono-led-notification.md) に分離し、SS44初期版の完了条件から除外する。SS44の既存WS2812によるRGB/白色/なしは引き続き対象。
+
+現在の非試験完了条件（過去の作業記録より優先）:
+- [x] SS44の既定Basic承認、RAM設定、USB証拠付き分割KCKM保存、ボード別ジェスチャー、既存WS2812通知の接続コード。
+- [x] 通知の動的RAM設定の参照・保護設定サービスとの内部接続口。
+- [ ] 0025のSecure本人認証・保護設定の実通信/永続化とSS44の接続。押下中・操作単位・時間制限、GPIO/BOOTSEL選択、RAM/Flash承認の切替を統合する。共通機能の実装は0025を主担当とし、SS44のボード固有入力と安全条件の接続は0019。
+- [ ] 0007のFIDO物理承認の実入力・排他へのSS44接続。共通認証器側は0007。
+- [ ] 0017/0082/0015の製品統合保存形式（Tap Dance・履歴・プロファイル）へのSS44保存/復元接続。容量決定は0084。
+- [ ] 0019最新変更のホスト/ARM/回帰検証（今回は実行しない）。実機は0065/0067/0068/0069。
+
+他チケットの共通機能はここで重複実装しないが、実接続前に完了扱いにはしない。
+
+### 0020からの引継ぎ（2026-12-03）
+
+承認保存版ARM生成 [47061771562](https://github.com/hatolife/keycore/actions/runs/47061771562) の専用UF2生成ステップが失敗。0015と連携して原因調査・修正・再生成を行う。op19のボード別物理操作定義表示を含む最新online.html（blob fb797635c4ea7f5f3bd32534a3fdc677524ec25b）の新規機能に対するホストGUI回帰も0019の追加実装の検証対象とする。0020の既存GUI 22/22 PASSはこの追加変更以前の結果であり、最新op19の検証成功を意味しない。製品固有統合および実機0069は未完了。

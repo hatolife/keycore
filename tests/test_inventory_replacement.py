@@ -1,5 +1,10 @@
 from pathlib import Path
 import sys
+import os
+import shutil
+import struct
+import tempfile
+import zlib
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from credential_inventory import TIMES, decode, encode, plan_replacement
@@ -69,6 +74,34 @@ class ReplacementTest(unittest.TestCase):
 		self.access.lock()
 		with self.assertRaises(PermissionError):
 			self.manager.edit_replacement(encode(doc), a, b, True)
+
+	def backup_fixture(self):
+		from keymap_history import History
+		from selective_backup import export
+		image = struct.pack('<4sBBHI', b'KCKM', 1, 1, 1, 7) + bytes([4,0,0,0])
+		history = History(image + struct.pack('<I', zlib.crc32(image)), saved_at='2026-12-03T00:00:00Z')
+		linked = plan_replacement(self.raw, self.raw, *self.ids[:2])
+		return history, linked, export(['inventory'], inventory=decode(linked))
+
+	def test_backup_roundtrip(self):
+		from selective_backup import plan_import
+		history, linked, data = self.backup_fixture()
+		plan = plan_import(data, ['inventory'], history, decode(self.raw))
+		self.assertEqual(plan['before'], (history.encode(), self.raw))
+		self.assertEqual(plan['after'], (history.encode(), linked))
+
+	@unittest.skipUnless(os.name == 'posix' and shutil.which('gpg'), 'requires POSIX GnuPG')
+	def test_encrypted_backup_roundtrip(self):
+		from backup_passphrase import PassphraseBackup
+		from selective_backup import plan_import
+		history, linked, data = self.backup_fixture()
+		with tempfile.TemporaryDirectory() as home:
+			backup = PassphraseBackup(home)
+			password = b'isolated-test-passphrase'
+			ciphertext = backup.encrypt(data, password)
+			self.assertNotIn(b'example.invalid', ciphertext)
+			plan = plan_import(backup.decrypt(ciphertext, password), ['inventory'], history, decode(self.raw))
+			self.assertEqual(plan['after'], (history.encode(), linked))
 
 
 if __name__ == '__main__':

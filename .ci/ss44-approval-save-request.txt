@@ -1,2 +1,2 @@
-Issue 0015: regenerate SS44 approval-save UF2 after strict C declarations fix from 29278261a3484e606131baf314f56fb2123cdd5e
+Issue 0015: generate approved-save variants without and with Tap Dance from 2519e2b4431bec826f51a01bf0a5f46147bb3821
 build

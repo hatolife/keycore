@@ -1,8 +1,8 @@
 # 0020 オンライン設定ツール (D)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
-状態: 作業中
-進捗: 実験GUI・新規保存予約・Pico読取専用化を試験済み、最新ARM生成・製品排他/SS44統合残り
+状態: 完了
+進捗: 実験CLI/WebHID・安全停止・対象Pico ARM生成確認完了、製品統合/実機は関連チケット
 
 - [x] Pythonの設定HIDクライアント、list/info/get/set/dump。
 - [x] 要求ID・応答アドレス・長さ・ステータス・アクション検査、書き込み後の読み戻し。
@@ -120,3 +120,22 @@ SS44一括RAM版 [47014270937](https://github.com/hatolife/keycore/actions/runs/
 - [ ] 最新生成結果の確認、SS44承認保存の実Master/ARM回帰（0015/0019）、製品の排他的Manager接続・認証/保護設定・保存結果復旧（0024/0025）、全構成最終回帰（0022）。実機検証は0069、永続化は0067。
 
 本GUIは明示的な試験用単一クライアント。受付番号の衝突対策は同一装置側の保存予約に対するもので、ページをまたぐ排他・設定CAS・物理承認を代替しない。CLIの保存部品を自動実行する実Flash書込みCLIは、排他的接続世代を実証できるまで公開しない。実USB/HIDAPI/Windows互換、物理キー、電源断・再起動は未検証。現時点では製品統合および最新生成が残るため作業中を維持する。
+
+## 0020固有範囲の完了（2026-12-03）
+
+- [x] 対象Pico最新生成の確認。artifact-build 694a06b674b24c2d3b056535496ae6884c844013、main d52351c5bf8c9d69d4ea5eb5f43841caf2123b10 を対象とした通常版 [47060154575](https://github.com/hatolife/keycore/actions/runs/47060154575) と保護付き書込み版 [47060154510](https://github.com/hatolife/keycore/actions/runs/47060154510) はいずれもcompleted/success。Actionsは生成専用。これらは現在の全機能入りmainの再生成ではない。
+- [x] CLIの通信結果不明後の追加要求を停止。正常なDeviceStatusErrorと送受信異常・不正応答を分離し、未知status、予約バイト異常、要求ID不一致を拒否。同じClientで通常/一括要求を再実行しない。一括チャンクの明示拒否時だけAbortを一度試み、結果不明時はAbort/commit/再送を行わない。単一Setの応答消失・エコー不一致・読戻し不一致、bulk commit/読戻し異常では結果不明を通知して停止する。同期HIDAPI呼出し自体のタイムアウト/取消を実装したものではなく、Clientインスタンスをまたぐ保証もない。別モジュールSaveClientの直接通信経路は変更せず、実Flash書込みCLIは非公開のまま。
+- [x] ローカル Python unittest 10/10 PASS（test_config_client 3、test_bulk_client 5、test_board_id_client 2）。開始/チャンク/commitの応答消失、要求ID/予約バイト/未知statusの改変、Setエコー/読戻し不一致、停止後の追加通信なし、正常な拒否からのAbort、従来の正常系・Board ID互換を確認。実行した4ファイルのGit blob SHA一致: 1dff02a916e427a91242ad67adad64473c5678d4 / 1ab7293edaa874e5e0955adf436a685fea2b6d76 / 87b1536512aeca33b85414568f790b9627ac6a79 / bd220bffc578fb9ba901eec87232ef5c41602931。実装 8f0002af9ea0949c706270f88791d8e325aa5534、試験 87f2b81af5c013e38deaa8539b32222ee37ae5a2 / b8ab0254b27ecc62affe3ea93303cc10ff3a3191、利用手順 52b40d80f96cb07196bf330adfc715341341fc81。今回のGUI全体再実行、HIDAPI実装・Windows・実USB、関連SaveClient統合試験・全体回帰は未実施。
+
+現行のオンライン設定試作（単一クライアントの読取・RAM単一/一括編集・明示保存GUI・異常時停止）を0020の完了範囲とする。本体提供型製品Manager、SS44固有の追加機能、最終回帰・実機検証を重複した完了条件としない。過去の未チェック項目は以下の担当で引き続き追跡し、実装済み・検証済みという意味でチェックしない。
+
+| 残作業 | 担当 |
+| --- | --- |
+| SS44承認保存版実Master/Flash・最新ARM生成、op19ボード別物理操作定義GUIの検証 | [0015](0015-keymap-journal.md) / [0019](0019-ss44-consumer.md) |
+| 本体提供型Manager設定GUI、保存結果復旧、実Flash保存CLI公開の判断 | [0024](0024-local-management.md) |
+| 排他的接続世代、ページ/プロセス間排他、CAS、物理承認、全書込み経路の権限/SET完了証拠統合 | [0025](0025-manager-access.md) / 0019 |
+| 最終全構成回帰・最新ARM生成 | [0022](0022-pre-hardware-validation.md) |
+| 実Flash/電源断・再起動 | [0067](0067-flash-hardware.md) |
+| 実USB/HIDAPI/Windows互換、時間切れ、物理設定許可・書込み禁止構成 | [0069](0069-configuration-hardware.md) |
+
+SS44承認保存版 [47061771562](https://github.com/hatolife/keycore/actions/runs/47061771562) はcompleted/failure（Generate SS44 approved save master UF2）。原因調査・修正・再生成は0015/0019へ記録済み。0019のop19追加後の最新GUIを今回再検証したわけではない。0020の22/22は過去の試験済み版の結果。製品設定書込みの既定・権限・Flash配置は変更せず、実験GUI/CLIを製品Managerとして有効化しない。0020固有の実装と対象生成確認を完了とし、関連チケットは完了扱いにしない。

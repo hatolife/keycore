@@ -79,10 +79,22 @@ def run(emulator,swtpm,preload):
         args_make=(challenge,{'id':rp,'name':'KeyCore test'},{'id':b'local-test-user','name':'Test'},[{'type':'public-key','alg':-7}])
         with process(args,root,env,'tpm.log') as tpm:
             time.sleep(.2); assert tpm.poll() is None
+            if preload:
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'set-pin-fault.log') as p:
+                    with connect(p,root/'set-pin-fault.log') as dev:
+                        ctap=Ctap2(dev); pin=ClientPin(ctap)
+                        assert not ctap.info.options.get('clientPin',False)
+                        pin.get_pin_retries()
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,lambda:pin.set_pin(pin_value))
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                        print('source fault refuses initial PIN setting PASS')
             with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'normal.log') as p:
                 with connect(p,root/'normal.log') as dev:
                     ctap=Ctap2(dev); assert 'FIDO_2_0' in ctap.info.versions; print('getInfo PASS')
                     assert dev.call(CTAPHID.PING,bytes(range(256))*3)==bytes(range(256))*3; print('fragmented PING PASS')
+                    assert not ctap.info.options.get('clientPin',False)
                     pin=ClientPin(ctap); pin.set_pin(pin_value); print('setPIN PASS')
                     expect_error(CtapError.ERR.PIN_INVALID,lambda:pin.get_pin_token('87654321',ClientPin.PERMISSION.GET_ASSERTION,rp)); print('wrong PIN rejected PASS')
                     pin.change_pin(pin_value,'24681357'); expect_error(CtapError.ERR.PIN_INVALID,lambda:pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp)); pin_value='24681357'; print('PIN change PASS')
@@ -182,7 +194,7 @@ def run(emulator,swtpm,preload):
                 with connect(p,root/'deleted.log') as dev:
                     ctap=Ctap2(dev); pin=ClientPin(ctap); token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp); expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(rp,challenge,desc,pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION)); print('restart/deleted credential rejected PASS')
             logs=['normal.log','restart.log','deleted.log']
-            if preload: logs.extend(['update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log'])
+            if preload: logs.extend(['set-pin-fault.log','update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log'])
             for name in logs: assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
             print('No TPM fallback warning PASS')
 

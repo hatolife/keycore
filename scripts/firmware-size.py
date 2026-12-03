@@ -6,7 +6,7 @@ import struct
 import sys
 
 BASE = 0x10000000
-BUDGETS = {'auth': 0x100000, 'reserved': 0xfe000, 'split': 0x200000}
+BUDGETS = {'auth': 0x100000, 'reserved': 0xfe000, 'history48': 0xf4000, 'split': 0x200000}
 
 
 def measure(data, profile):

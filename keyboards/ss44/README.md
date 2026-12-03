@@ -84,3 +84,5 @@ Tap Dance RAM併用は `KEYCORE_SS44_TAP_DANCE_PREVIEW=1` の任意構成。Tap 
 ボード定義の `board.hpp` と `config_approval_policy.hpp` でBasic開始・編集/保存承認の物理キーを別々に指定する。編集/保存の承認はSingleHold、Chord、ChordHoldから選択可能。保持時間、同時押し判定窓、初回待機・編集・保存期限もビルド時に指定できる。不正なキー集合、成立しないジェスチャー、期限範囲をstatic_assertで拒否する。Basic開始は1秒以上の複数同時長押しとする。既定値は従来どおり。保護設定のManager経由変更は0025と連携するまで公開しない。
 
 `KEYCORE_SS44_CONFIG_NOTICE=rgb|mono|none`（既定rgb）で承認保存版の本体表示を選択する。rgbはシアン（設定）・マゼンタ（保存）・赤（結果不明）、monoは同じWS2812を白色点滅で使用、noneは設定専用通知なし。待機/許可中/保存処理を点滅周期で区別する。既存GP16のLEDドライバーが適合する場合だけ駆動する。FIDO、USB状態、上流の明示点滅を優先し、通知は権限判定から独立させる。追加GPIOや別PIOは使用しない。単色専用GPIOの物理ドライバー、動的な色/周期変更は未接続。GUIはop19から本体の実際の物理操作定義を取得する。
+
+通知設定はRAM上のConfigNoticePolicyを参照する構成へ変更した。通知方式・輝度・状態別色・周期倍率はManagerConfigNotice経由のSecure再認証付き操作で変更する内部サービスを追加済み。ただし実TLS・GUI・永続化は未接続で、現Basic版からは変更できない。既存WS2812の白色点滅は維持し、物理単色LEDドライバーは [0085](../../issue/0085-mono-led-notification.md) の将来拡張とする。
