@@ -31,6 +31,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/oath_import.js
 	node tests/entropy_supplier.js
 	node tests/entropy_supplier_timeout.js
+	node tests/manager_passkeys.js
 	node tests/backup_document.js
 else
 	printf 'SKIP: OATH, entropy and backup browser helper tests (requires Node.js)\n'
@@ -96,6 +97,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_online_configurator.py
 	python3 tests/test_recovery_inventory_ui.py
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
+	python3 tests/test_manager_passkey_ui.py
 else
 	printf 'SKIP: browser UI test (use all)\n'
 fi
