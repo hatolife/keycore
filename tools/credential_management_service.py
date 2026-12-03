@@ -26,9 +26,12 @@ class CredentialManagementService:
 		self._epoch = None
 
 	def _current(self):
-		if self._epoch is None or self._access.device_epoch() != self._epoch:
+		try:
+			if self._epoch is None or self._access.device_epoch() != self._epoch:
+				raise PermissionError('stale credential session')
+		except Exception:
 			self.invalidate()
-			raise PermissionError('stale credential session')
+			raise
 
 	def refresh(self):
 		self.invalidate()
@@ -37,9 +40,11 @@ class CredentialManagementService:
 			catalog = read_catalog(self._open_cm())
 			if self._access.device_epoch() != epoch:
 				raise PermissionError('stale credential session')
-			rows = self._selection.refresh(self._connection, catalog)
-			self._epoch = epoch
-			return dict(existing=catalog.existing, remaining=catalog.remaining, rows=rows)
+		if self._access.device_epoch() != epoch:
+			raise PermissionError('stale credential session')
+		rows = self._selection.refresh(self._connection, catalog)
+		self._epoch = epoch
+		return dict(existing=catalog.existing, remaining=catalog.remaining, rows=rows)
 
 	def prepare_delete(self, handle, confirmed):
 		self._current()
@@ -55,10 +60,10 @@ class CredentialManagementService:
 				before = read_catalog(manager)
 				selected = self._selection.consume_delete(self._connection, intent, before)
 				self._current()
-				self._access.admit(Action.DELETE_PASSKEY, intent.target)
 				if self._consume_physical(intent) is not True:
 					raise PermissionError('fresh physical approval required')
 				self._current()
+				self._access.admit(Action.DELETE_PASSKEY, intent.target)
 				dispatched = True
 				manager.delete_cred(dict(type='public-key', id=selected.credential_id))
 				after = read_catalog(manager)
