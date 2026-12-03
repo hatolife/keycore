@@ -1,0 +1,67 @@
+#pragma once
+#include "secret_lease.hpp"
+#include <keycore/manager_owner_session.hpp>
+namespace keycore {
+// 保存庫と機密キー機能の鍵を独立管理する。標準FIDO/通常キーからは呼び出さない。
+// 単一実行文脈専用。loadは用途分離された鍵の認証付き取得、permitは信頼済みの個別操作許可を検査する。
+class ManagerSecretLifecycle {
+	ManagerAccess& access_;
+	ManagerOwnerSession& session_;
+	SecretLease<32> manager_, feature_;
+	std::uint64_t managerChannel_=0, featureChannel_=0;
+	std::uint32_t login_=0;
+	bool featureEnabled_=false, lockOnClose_=true;
+	SecretLeaseLimits featureLimits_{900000,1800000};
+	void clearManager(){ manager_.lock(); managerChannel_=0; login_=0; }
+	void clearFeature(){ feature_.lock(); featureChannel_=0; }
+public:
+	ManagerSecretLifecycle(ManagerAccess& access,ManagerOwnerSession& session):access_(access),session_(session){}
+	ManagerSecretLifecycle(const ManagerSecretLifecycle&)=delete;
+	ManagerSecretLifecycle& operator=(const ManagerSecretLifecycle&)=delete;
+	void lockAll(){ clearManager(); clearFeature(); session_.lock(); }
+	void lockFeature(){ clearFeature(); }
+	void logout(){ clearManager(); session_.lock(); if(lockOnClose_){ clearFeature(); } }
+	void channelClosed(std::uint64_t channel){
+		session_.channelClosed(channel);
+		if(channel && channel==managerChannel_){ clearManager(); }
+		if(lockOnClose_ && channel && channel==featureChannel_){ clearFeature(); }
+	}
+	void connectionChanged(){ lockAll(); access_.connectionChanged(); }
+	// 利用者の設定変更を許可された内部処理からだけ呼ぶ。変更時は常に再解除を必要とする。
+	bool configureFeature(bool enabled,bool lockOnClose,SecretLeaseLimits limits){
+		clearFeature(); featureEnabled_=false;
+		if(!limits.valid() || limits.maximum>1800000){ return false; }
+		featureEnabled_=enabled; lockOnClose_=lockOnClose; featureLimits_=limits; return true;
+	}
+	// 入力や通信がない間も本体の周期タスクから呼ぶ。通常キー入力は無操作期限を更新しない。
+	void poll(std::uint32_t now){
+		const auto id=session_.sessionId(managerChannel_,now);
+		if(!id || id!=login_ || !manager_.poll(id,now)){ clearManager(); }
+		if(!featureEnabled_ || access_.mode()!=ManagerMode::Secure || !feature_.poll(access_.generation(),now)){ clearFeature(); }
+	}
+	// 明示解除の許可はログインそのものとは別に確認する。permitは消費済み許可の継続確認とする。
+	template<class Clock,class Permit,class Load> bool unlockManager(std::uint64_t channel,Clock now,Permit permit,Load load){
+		poll(now()); clearManager(); const auto id=session_.sessionId(channel,now());
+		auto guard=[&](){ return id && permit() && session_.sessionId(channel,now())==id; };
+		if(!manager_.unlock(id,{300000,1800000},now,guard,load)){ return false; }
+		managerChannel_=channel; login_=id; return true;
+	}
+	template<class Clock,class Permit,class Load> bool unlockFeature(std::uint64_t channel,Clock now,Permit permit,Load load){
+		poll(now()); clearFeature(); const auto id=session_.sessionId(channel,now()); const auto generation=access_.generation();
+		auto guard=[&](){ return featureEnabled_ && id && permit() && access_.generation()==generation && session_.sessionId(channel,now())==id; };
+		if(!feature_.unlock(generation,featureLimits_,now,guard,load)){ return false; }
+		featureChannel_=channel; return true;
+	}
+	template<class Clock,class Permit,class Use> bool withManagerKey(std::uint64_t channel,Clock now,Permit permit,Use use){
+		poll(now()); if(!login_ || channel!=managerChannel_){ return false; }
+		auto guard=[&](){ return permit() && session_.sessionId(channel,now())==login_; };
+		return manager_.use(login_,now,guard,use);
+	}
+	// 解除状態はManagerログインの代替ではない。OTP等の個別出力承認もpermitで確認する。
+	template<class Clock,class Permit,class Use> bool withFeatureKey(Clock now,Permit permit,Use use){
+		poll(now()); const auto generation=access_.generation();
+		auto guard=[&](){ return featureEnabled_ && permit() && access_.mode()==ManagerMode::Secure && access_.generation()==generation; };
+		return feature_.use(generation,now,guard,use);
+	}
+};
+}
