@@ -4,14 +4,15 @@
 #include <reserved_flash.hpp>
 namespace keycore {
 // 共有排他を各段階で取り直し、物理操作を1回に制限する履歴用サービス。Portは信頼済みの候補専用ポートとする。
-template<class Snapshot,std::size_t Page,std::size_t Sector,class Port> class HistoryReservedService {
+template<class Snapshot,std::size_t Page,std::size_t Sector,class Port,std::size_t LegacyImageBytes=std::tuple_size<typename Snapshot::Image>::value> class HistoryReservedService {
 	using Flash=HistoryBankFlash<Page,Sector,Port>;
-	using Store=HistoryStore<Snapshot,Page,Sector,Flash>;
+	using Store=HistoryStore<Snapshot,Page,Sector,Flash,LegacyImageBytes>;
 	using Manager=HistoryManagerResize<Snapshot,Store>;
 public:
 	using R=HistoryStoreResult;
 	using View=typename Manager::View;
 	using Payload=typename Snapshot::Payload;
+	using LegacyImage=typename Store::LegacyImage;
 private:
 	Port& port_;
 	const HistoryCapacityGeometry geometry_;
@@ -59,6 +60,12 @@ public:
 		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
 		manager_.cancel(); auto old=flash_.legacy();
 		return write([&](){ return store_.beginMigration(legacyJournal_,old,scratch,board,limits,geometry_,validator,guard); });
+	}
+	// 旧画像用の呼出し側作業領域を使い、変換後の固定長画像を原子的に保存する。
+	template<class Validator,class Converter,class Guard> R beginMigrationConverted(Snapshot& scratch,LegacyImage& image,std::uint32_t board,HistoryLimits limits,Validator validator,Converter convert,Guard guard){
+		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
+		manager_.cancel(); auto old=flash_.legacy();
+		return write([&](){ return store_.beginMigrationConverted(legacyJournal_,old,scratch,image,board,limits,geometry_,validator,convert,guard); });
 	}
 	template<class Validator,class Guard> R confirm(Snapshot& scratch,Payload& image,Payload& candidate,std::uint32_t board,HistoryResizeContext context,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t proposal,bool confirmed,Validator validator,Guard guard){
 		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }

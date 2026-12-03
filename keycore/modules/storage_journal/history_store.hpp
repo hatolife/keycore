@@ -4,10 +4,11 @@
 namespace keycore {
 enum class HistoryStoreResult { Idle, Pending, Saved, Unchanged, Denied, Conflict, Invalid, StorageError, Aborted, CommitUncertain };
 // 新旧領域の非重複、単独所有、共有Flash排他、物理許可は呼出し側が毎回保証する。
-template<class Snapshot,std::size_t Page,std::size_t Sector,class Backend> class HistoryStore {
+template<class Snapshot,std::size_t Page,std::size_t Sector,class Backend,std::size_t LegacyImageBytes=std::tuple_size<typename Snapshot::Image>::value> class HistoryStore {
 public:
 	using Payload=typename Snapshot::Payload;
-	using LegacyJournal=StorageJournal<std::tuple_size<typename Snapshot::Image>::value,Page>;
+	using LegacyJournal=StorageJournal<LegacyImageBytes,Page>;
+	using LegacyImage=typename LegacyJournal::Payload;
 	using Journal=StorageJournal<std::tuple_size<Payload>::value,Page>;
 	using R=HistoryStoreResult;
 private:
@@ -34,17 +35,22 @@ public:
 		return geometryMatches(g) && !pending() && journal_.load(backend_,current_) && out.decode(current_,board,g,validator);
 	}
 	// 旧領域は読み取り専用。新領域にコミット痕跡がない場合のみ、明示移行を予約する。
-	template<class LegacyBackend,class Validator,class Guard> R beginMigration(LegacyJournal& legacyJournal,LegacyBackend& legacy,Snapshot& scratch,std::uint32_t board,HistoryLimits limits,const HistoryCapacityGeometry& g,Validator validator,Guard guard){
+	template<class LegacyBackend,class Validator,class Converter,class Guard> R beginMigrationConverted(LegacyJournal& legacyJournal,LegacyBackend& legacy,Snapshot& scratch,LegacyImage& image,std::uint32_t board,HistoryLimits limits,const HistoryCapacityGeometry& g,Validator validator,Converter convert,Guard guard){
 		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
 		if(!guard()){ return finish(R::Denied); }
 		if(!geometryMatches(g)){ return finish(R::Invalid); }
 		if(!noCommit()){ return finish(R::Conflict); }
-		typename Snapshot::Image image{};
 		if(!legacyJournal.load(legacy,image)){ return finish(R::StorageError); }
-		if(!scratch.importLegacy(image,board,limits,g,validator) || !scratch.encode(current_,board,g,validator)){ return finish(R::Invalid); }
+		if(!scratch.importConvertedLegacy(image,board,limits,g,convert,validator) || !scratch.encode(current_,board,g,validator)){ return finish(R::Invalid); }
 		if(!guard()){ return finish(R::Denied); }
 		if(!journal_.beginSave(backend_,current_)){ return finish(R::StorageError); }
 		return finish(R::Pending);
+	}
+	// 同じ画像長を使用する既存の移行APIを維持する。
+	template<class LegacyBackend,class Validator,class Guard> R beginMigration(LegacyJournal& legacyJournal,LegacyBackend& legacy,Snapshot& scratch,std::uint32_t board,HistoryLimits limits,const HistoryCapacityGeometry& g,Validator validator,Guard guard){
+		static_assert(LegacyImageBytes==std::tuple_size<typename Snapshot::Image>::value,"legacy conversion required");
+		LegacyImage image{};
+		return beginMigrationConverted(legacyJournal,legacy,scratch,image,board,limits,g,validator,[](std::uint32_t,const LegacyImage& old,typename Snapshot::Image& next){ next=old; return true; },guard);
 	}
 	// 信頼済みの確認処理が生成した候補を現在の永続画像と比較し、次の改訂だけを受理する。
 	template<class Validator,class Guard> R beginUpdate(const Payload& expected,const Payload& candidate,Snapshot& scratch,std::uint32_t board,const HistoryCapacityGeometry& g,Validator validator,Guard guard){
