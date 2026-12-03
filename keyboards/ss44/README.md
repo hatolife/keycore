@@ -1,13 +1,13 @@
-# SS44 KeyCore preview
+# SS44 KeyCore
 
-KeyCoreを外部プロジェクトとして利用するホスト・実機向け試作。従来のVial-QMKソース・UF2・基板は変更しない。新しいmaster/slaveはまだ実機未試験。
+KeyCoreリポジトリ内のSS44専用ホスト・実機向け実装。従来のVial-QMKソース・UF2・基板は変更しない。新しいmaster/slaveはまだ実機未試験。
 
-KeyCore参照版: 53367a64eb1f5b1421b626618d9ba4f259db4623。別途取得してKEYCORE_ROOTで指定する。
+移管元: hatolife/ss44 の keycore-preview `5e5829116b78734698ccb1a41c78143eaec07e7c`。以後は同一コミットの共通実装を既定で利用する。KEYCORE_ROOTの明示指定による外部利用も維持する。以下のコマンドはKeyCoreリポジトリのルートで実行する。
 
 ```sh
-cmake -S firmware/keycore -B build/keycore-host -G Ninja -DKEYCORE_ROOT=/path/to/keycore
-cmake --build build/keycore-host
-ctest --test-dir build/keycore-host --output-on-failure
+cmake -S keyboards/ss44 -B build/ss44-host -G Ninja
+cmake --build build/ss44-host
+ctest --test-dir build/ss44-host --output-on-failure
 ```
 
 左はキーID0–21、右は22–43。各4行6列、親指行col4/5は不在。Vialの8行行優先インポート順と一致する。GPIOは既存keyboard.jsonに基づく。ボードID 0x53533434 を設定HIDの読取コマンドで返す。物理GPIO走査、GP29半二重PIO1、左/右別ファームウェアを試作。
@@ -23,9 +23,9 @@ KeyCore側チケット: https://github.com/hatolife/keycore/blob/main/issue/0019
 KeyCore側で固定上流を取得した上で、次の構成で生成する。左 masterは認証・キーボード・設定HID、右 slaveは走査と左右通信だけ。UART標準出力はGP0/1のマトリクスとの競合を避けるため無効化。GPIO行の待ち30us、デバウンス50ms、Tap/Hold 300ms、単線38400baudは暫定。公開既定配列を変換し、マウスとQK_BOOTは無効化する。個人設定は含まない。
 
 ```sh
-KEYCORE_BOARD_DIR=/path/to/ss44/firmware/keycore KEYCORE_PICO_BOARD=waveshare_rp2040_zero sh /path/to/keycore/scripts/build-auth.sh integrated
-cmake -S firmware/keycore/slave -B build/keycore-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT=/path/to/keycore
-cmake --build build/keycore-slave
+KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero sh scripts/build-auth.sh integrated
+cmake -S keyboards/ss44/slave -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero
+cmake --build build/ss44-slave
 ```
 
 新規GPIO/既定配列モック試験: GCC/Clang C++14 ASan/UBSan各1/1 PASS。行のHi-Z、欠損セル、JIS割当、遠隔キーID境界を検証。前版の実ARM生成は成功（KeyCore run 46710025169）。今回のBoard ID変更後は再生成待ち。最終実機試験は未実施。
@@ -57,3 +57,7 @@ RP2040用ConfigGpioPortを追加。GP8の機能選択・SIO方向・入力有効
 ## 実験RAM設定版
 
 KEYCORE_EXTERNAL_RAM_CONFIG=1とKEYCORE_SPLIT_RAW_EVIDENCE=1、予約領域指定を組み合わせた版だけ、GP8専用入力と単一キーRAM設定を有効にする。実際のSET_REPORT受信完了証拠を一度だけ消費し、IRQ停止区間内で物理許可・入力停止・USB保留イベント・認証状態を確認する。通常版は読み取り専用、一括設定/Flash保存は未接続。実ボードmaster.cppとKeyCore USBフックを模擬GPIO/PIO/USBに接続したGCC/Clang C++14 ASan/UBSan試験各PASS。実配線・実機・ARM生成は未確認。専用スイッチの配線を行う前に基板実装とLED設定を確認すること。
+
+## 移管後の検証状況
+
+上記の試験記録は移管元の履歴であり、同一リポジトリ構成への移行後の再試験・ARM再生成は未実施。[0051](../../issue/0051-repository-layout.md) で追跡する。

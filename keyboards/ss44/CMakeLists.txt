@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
-project(SS44KeyCorePreview LANGUAGES CXX)
-set(KEYCORE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/keycore" CACHE PATH "KeyCore source checkout")
+project(SS44KeyCore LANGUAGES CXX)
+set(KEYCORE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH "KeyCore source checkout")
 set(KEYCORE_MODULES "debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal" CACHE STRING "SS44 preview modules")
 add_subdirectory("${KEYCORE_ROOT}" keycore)
 add_executable(ss44_host_test test.cpp)

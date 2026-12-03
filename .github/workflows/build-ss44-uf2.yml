@@ -14,12 +14,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: hatolife/ss44
-          ref: b7170dc7015ba361059152c42697d245ffae9e85
-          path: third_party/local/ss44
-          persist-credentials: false
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -36,7 +30,7 @@ jobs:
           export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
           export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
           export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
-          export KEYCORE_BOARD_DIR="$PWD/third_party/local/ss44/firmware/keycore"
+          export KEYCORE_BOARD_DIR="$PWD/keyboards/ss44"
           export KEYCORE_PICO_BOARD=waveshare_rp2040_zero
           sh scripts/build-auth.sh integrated
           KEYCORE_RESERVE_KEYMAP_FLASH=1 sh scripts/build-auth.sh integrated
@@ -58,5 +52,5 @@ jobs:
           python3 scripts/firmware-size.py build/ss44-slave/ss44_slave.uf2 --profile split --output artifacts/size-ss44-slave.json
           cp build/external-waveshare_rp2040_zero-integrated/source-revisions.txt artifacts/
           git rev-parse HEAD > artifacts/keycore-commit.txt
-          git -C third_party/local/ss44 rev-parse HEAD > artifacts/ss44-commit.txt
+          git rev-parse HEAD:keyboards/ss44 > artifacts/ss44-tree.txt
           (cd artifacts && sha256sum ./*.uf2 > SHA256SUMS && cat SHA256SUMS)
