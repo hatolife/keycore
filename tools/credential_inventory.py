@@ -3,7 +3,8 @@ from datetime import date, datetime
 import json
 import re
 
-KINDS = ('fido2-discoverable', 'fido2-nondiscoverable', 'u2f', 'fido-pin', 'manager-pin', 'totp', 'hotp')
+PASSKEY_KINDS = ('fido2-discoverable', 'fido2-nondiscoverable', 'u2f')
+KINDS = PASSKEY_KINDS + ('fido-pin', 'manager-pin', 'totp', 'hotp')
 TIMES = ('created_at', 'registered_at', 'first_seen_at', 'last_verified_at', 'replaced_at', 'deleted_at', 'last_used_at')
 STATES = ('pending', 'registered', 'old-registration-removed', 'deferred', 'not-required')
 SOURCES = ('device', 'user', 'backup', 'host')
@@ -41,11 +42,14 @@ def validate_time(value):
 
 def validate(doc):
 	fields(doc, ('version', 'items'))
-	if type(doc['version']) is not int or doc['version'] != 1 or not isinstance(doc['items'], list) or len(doc['items']) > MAX_ITEMS:
+	if type(doc['version']) is not int or doc['version'] not in (1, 2) or not isinstance(doc['items'], list) or len(doc['items']) > MAX_ITEMS:
 		raise ValueError('invalid inventory version or count')
 	ids = set()
+	item_fields = ('id', 'kind', 'device', 'service', 'rp_id', 'account', 'comment', 'source', 'presence', 'pin_configured', 'recovery', 'times')
+	if doc['version'] == 2:
+		item_fields += ('display_label',)
 	for item in doc['items']:
-		fields(item, ('id', 'kind', 'device', 'service', 'rp_id', 'account', 'comment', 'source', 'presence', 'pin_configured', 'recovery', 'times'))
+		fields(item, item_fields)
 		ident = item['id']
 		if not isinstance(ident, str) or not re.fullmatch(r'[0-9a-f]{32}', ident) or ident in ids:
 			raise ValueError('invalid or duplicate inventory ID')
@@ -54,6 +58,10 @@ def validate(doc):
 			raise ValueError('invalid inventory classification')
 		for key, limit in (('device',128), ('service',256), ('rp_id',253), ('account',256), ('comment',512)):
 			label(item[key], limit, key == 'device')
+		if doc['version'] == 2:
+			label(item['display_label'], 128)
+			if item['kind'] not in PASSKEY_KINDS and item['display_label']:
+				raise ValueError('display label belongs to passkey record')
 		if item['kind'] in ('fido-pin', 'manager-pin'):
 			if item['rp_id'] or item['account'] or (item['pin_configured'] is not None and type(item['pin_configured']) is not bool):
 				raise ValueError('invalid PIN metadata')
