@@ -7,6 +7,16 @@
 #include <bus.hpp>
 #include <feature.hpp>
 #include <tusb.h>
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+#ifndef SS44_SPLIT_RAW_EVIDENCE
+#error SS44 entropy evaluation requires split v2 raw release evidence
+#endif
+#include "entropy/timing_entropy.hpp"
+#include "entropy/capture_mode.hpp"
+#include "entropy/rng_service.h"
+#include "entropy/capture_control.h"
+extern "C" bool is_req_button_pending(void);
+#endif
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifndef SS44_SPLIT_RAW_EVIDENCE
 #error SS44 RAM configuration requires split v2 evidence
@@ -73,6 +83,11 @@ ConfigFeature feature(config);
 #endif
 ConfigSession session;
 bool initialized=false, linkOk=false;
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+TimingEntropy timingEntropy;
+EntropyCaptureMode<TimingEntropy> entropyCapture(timingEntropy);
+void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
+#endif
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
@@ -131,6 +146,9 @@ bool inputsIdle(std::uint32_t now){
 }
 bool available(){ return initialized && tud_mounted() && !tud_suspended() && ITF_HID_KB!=0xff; }
 void resetFeature(){
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	entropyCapture.cancel();
+#endif
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	approvalHid.reset();
 	entryGesture.reset(); saveReleased=false; writeToken=0;
@@ -147,6 +165,10 @@ void resetFeature(){
 #endif
 }
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+// 右側の証拠は出力再開にのみ使用し、補助乱数には混合しない。
+bool entropyEligible(){ return syncSession() && linkOk && !is_busy() && !is_req_button_pending(); }
+#endif
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 bool usbQuiet();
@@ -243,6 +265,9 @@ extern "C" bool keycore_ss44_test_begin_approval(void){
 extern "C" void keycore_keyboard_task(void){
 	if(!initialized){ gpio.init(); linkOk=port.init(38400); initialized=true; }
 	const auto now=to_ms_since_boot(get_absolute_time());
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	if(master.entropyBlocked()){ const bool eligible=entropyEligible(); entropyCapture.poll(time_us_64(),keycore_usb_generation(),eligible,master.localEntropyReleased(now)); }
+#endif
 #if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
 	syncSession();
 	approvalFlow.beforeScan(approvalEvidence(now));
@@ -262,8 +287,20 @@ extern "C" void keycore_keyboard_task(void){
 	syncSession();
 	if(!available()){ return; }
 	auto& queue=master.reports();
-	if(session.connect(available(),resetFeature)){ queue.resync(); }
+	if(session.connect(available(),resetFeature)){
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+		if(!master.entropyBlocked()){ queue.resync(); }
+#else
+		queue.resync();
+#endif
+	}
 	if(!syncSession()){ return; }
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	if(master.entropyBlocked()){
+		if(!entropyCapture.blocked() && entropyEligible() && master.finishEntropyInput(now,splitBus().remoteRawReleased(now))){ queue.resync(); }
+		return;
+	}
+#endif
 #ifdef SS44_RAM_CONFIG_PREVIEW
 	const auto current=to_ms_since_boot(get_absolute_time());
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
@@ -275,8 +312,28 @@ extern "C" void keycore_keyboard_task(void){
 	const auto* r=queue.front();
 	if(r && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_keyboard_report(ITF_HID_KB,0,r->mods,r->keys.data())){ queue.pop(); }
 }
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+// 信頼済みの明示操作からキーボードタスクと同じ実行文脈で呼ぶ。
+extern "C" bool keycore_entropy_capture_begin(void){
+	const auto now=to_ms_since_boot(get_absolute_time());
+	if(master.entropyBlocked() || !entropyEligible() || !inputsIdle(now) || keycore_rng_available()!=0){ return false; }
+	resetFeature();
+	if(!entropyCapture.begin(time_us_64(),keycore_usb_generation(),true,true)){ return false; }
+	if(master.beginEntropyInput(now,splitBus().remoteRawReleased(now),entropyEdge)){ return true; }
+	entropyCapture.cancel(); return false;
+}
+extern "C" bool keycore_entropy_capture_finish(void){
+	const bool eligible=entropyEligible();
+	return entropyCapture.finish(time_us_64(),keycore_usb_generation(),eligible,[](const std::uint8_t* data,std::size_t size){ return keycore_rng_supplement(data,size)==0; });
+}
+extern "C" void keycore_entropy_capture_cancel(void){ entropyCapture.cancel(); }
+extern "C" bool keycore_entropy_capture_blocked(void){ return master.entropyBlocked(); }
+#endif
 // 明示実験版だけ単一設定変更と一括RAM適用を許す。Flash保存は未接続。
 extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	if(master.entropyBlocked()){ feature.reset(); return; }
+#endif
 #ifdef SS44_RAM_CONFIG_PREVIEW
 	InterruptLock lock;
 	if(!keycore_usb_set_consume(ITF_CONFIG,size) || !syncSession()){ resetFeature(); return; }
@@ -298,6 +355,9 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 	syncSession();
 }
 extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	if(master.entropyBlocked()){ return 0; }
+#endif
 	if(!syncSession()){ return 0; }
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	const auto n=approvalHid.get(ITF_CONFIG,data,size,keycore_usb_generation());
