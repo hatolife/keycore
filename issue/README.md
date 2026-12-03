@@ -53,7 +53,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 復旧確定・再ログイン排他・保存形式ホスト試験済み、実Flash・TLS・通常認証変更/限定消去残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
-| [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 製品最小CTAP/U2F20・Pico収集・Manager補助受付のホスト合格、ARM再生成・実配線残り | [0018](0018-ctap-e2e.md) |
+| [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 製品最小CTAP/U2F20・Pico収集/Manager受付ホスト合格、Pico評価ARM2構成生成済、実配線残り | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | パスフレーズ・データAEAD・単一レコード原子的保存試作済み、複数レコード・復旧UI・製品統合残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳・認証付き再登録進捗編集・日時順試験済み、個体照合・暗号化保存・GUI残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | 用途別鍵寿命・PIN一時秘密消去実装、ARM生成成功、製品統合・全経路回帰残り | [0031](0031-encrypted-backup.md) |
