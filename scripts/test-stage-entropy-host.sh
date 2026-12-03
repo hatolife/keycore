@@ -60,3 +60,8 @@ for compiler in gcc clang; do
 	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/pin_pair_fault.c" -o "$work/pin-pair-$compiler"
 	"$work/pin-pair-$compiler"
 done
+# PIN照合後の旧形式移行と乱数・暗号・永続化障害の伝播を検証する。
+for compiler in gcc clang; do
+	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/pin_migration_fault.c" -o "$work/pin-migration-$compiler"
+	"$work/pin-migration-$compiler"
+done
