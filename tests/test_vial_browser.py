@@ -24,7 +24,7 @@ class VialBrowserTest(unittest.TestCase):
 			page=browser.new_page(accept_downloads=True)
 			errors=[]
 			page.on('pageerror',lambda e:errors.append(str(e)))
-			page.goto((ROOT/'configurator/vial-import.html').as_uri())
+			page.set_content((ROOT/'configurator/vial-import.html').read_text(encoding='utf-8'))
 			page.locator('#source').set_input_files(str(source))
 			page.locator('#order').set_input_files(str(order))
 			page.locator('#board').fill('7')
@@ -58,7 +58,7 @@ class VialBrowserTest(unittest.TestCase):
 			source.write_text(json.dumps(data),encoding='utf-8')
 			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
 			page=browser.new_page()
-			page.goto((ROOT/'configurator/vial-import.html').as_uri())
+			page.set_content((ROOT/'configurator/vial-import.html').read_text(encoding='utf-8'))
 			page.locator('#source').set_input_files(str(source))
 			page.locator('#board').fill('7')
 			page.locator('#allow_advanced').check()
