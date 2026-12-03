@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: SS44実Master承認分割保存ホスト統合試験済み、ARM・全体回帰・0084判断・履歴統合残り
+進捗: SS44実Master追加回帰成功、承認保存版ARM生成要求済み、全体回帰・0084判断・履歴統合残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -211,3 +211,9 @@ SS44側の並行作業でSS44_APPROVAL_SAVE_PREVIEWの実Master外側タスク�
 専用のtest_approval_save_master.cppとCTest ss44_approval_save_masterを追加した。実master.cpp、Master/MatrixGpio、ConfigApprovalFlow、ApprovalFeature、実USB SET/GET完了フック、ReservedKeymapStore、StagedRp2040FlashPortを接続し、模擬GPIO・PIO・USB・物理Flash・共有排他・IRQで動作を検証。実験版の既存定義SS44_APPROVAL_SAVE_PREVIEW/KEYCORE_RESERVED_FLASH_PORT等でコンパイルした。初回Basic選択→編集承認→RAM編集→追加保存承認の3段階、Restrictedでの拒否、承認キーの捕捉、完全GET転送完了前の拒否、peer不在/非core0時の拒否、1段階1証拠、消去後100msの鮮度失効・再走査後の再開、旧設定保持・新設定保存、物理操作直前のUSB証拠失効による拒否、明示ロック、USB世代変更を検査した。起動時復元の異ボード/不正配置/非core0拒否も検査した。初回試験では承認待ち後の解放走査を省略したため捕捉試験が失敗したが、仕様どおり解放走査を挟む試験に修正し、製品コードは変更していない。
 
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規試験各1/1 PASS、既存ss44_approved_save_hid各1/1 PASS。固定取得基準 aced46a94bcfcd837c37d78d819f0f58917c79dc、実Masterのblob 121abc8212c4ba0aa06ad7d3730d19f7ba6d728f、修正後試験blob a1916928aa91645ccc099218caf108c2fb361ef4。依存ファイルは同基準のGit treeと照合し、変更試験blobはmainと一致した。試験追加 e9463ba578ac9648cfc78bec9f802ce6e67f2745、CTest登録 aced46a94bcfcd837c37d78d819f0f58917c79dc、試験修正 478cfd1904cf2b66cae79c9f351ab6218ffb8d93。直接clone/ARMツールチェーンは利用できず、取得したソースを個別に展開して直接コンパイルした。全体CMake/CTest、Tap Dance同時構成、実C FlashポートとTinyUSB/SDKのARMリンク・UF2検査、実機は未検証。Flash予約容量は変更せず0084の判断待ち、0082/0034の履歴統合は残る。
+
+### 実Master追加回帰・承認保存版ARM生成要求（2026-12-03）
+
+新規予約専用フラグの旧receipt再利用拒否、op10不正フラグ拒否、追加物理承認後の変更なし保存（Unchanged・物理書込み0回）、承認後の左再押下・右非解放による取消しを実Master試験に追加した。左右通信の応答待ちによるBusyを再現し、診断応答で入力停止を確認してから予約する試験に調整した。製品の判定は緩和していない。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで実Masterと既存保存HID各2/2 PASS。通知LED追加後のMaster（blob a92243f5f0fb30d17c5b17c08dd3fed245750fca）・Flow（4adccf825f3483dd2f212003699e3c2859d1a333）・通知（e38ecf0968e3022c8f31cc21841fd25b4d84a8ef）もSHA照合し、RGB構成の実Masterを両コンパイラで再試験PASS。試験blob 7c53fbfedddfbf670097b0a3f8eed48863fe0af0、コミット 9039da11307170087727922f40e29a25496e6e3c、CTest通知定義修正 2a862f38ecd97e1ede212687cf8f3f4ad84186ff。
+
+承認保存版専用ARM生成workflowを追加（b142aafd70f5f709a0812df160216695d22ae9e3）。既存artifact-build履歴と10件の生成要求を保持した非force更新で生成要求 680879656348e04639c99def7a3ca16fc6f803dc を作成。[run 47061771562](https://github.com/hatolife/keycore/actions/runs/47061771562) は確認時点で実行中、成功未確認。Actionsは生成のみ。既定設定・旧8KiB領域は変更なし。全体CMake/CTest、Tap Dance同時構成、実機通知/Flash検証、0084判断・0082履歴統合は残る。
