@@ -146,5 +146,14 @@ ninja -C "$build" -t commands > "$out/ninja-commands.txt"
 	cmake --version
 	ninja --version
 } > "$out/source-revisions.txt"
+# 製品ELFの最適化後の消去処理を保存する。呼出し数だけで全経路の消去を保証しない。
+if [ "$mode" != baseline ]; then
+	arm-none-eabi-objdump -d --disassemble=cbor_client_pin "$build/pico_fido.elf" > "$out/pin-secret-disassembly.txt"
+	arm-none-eabi-objdump -d --disassemble=mbedtls_platform_zeroize "$build/pico_fido.elf" >> "$out/pin-secret-disassembly.txt"
+	printf 'PIN secret zeroization references (%s):\n' "$name"
+	if ! grep -E '[[:space:]]bl[x]?[[:space:]].*<mbedtls_platform_zeroize[^>]*>' "$out/pin-secret-disassembly.txt"; then
+		printf '%s\n' 'REVIEW REQUIRED: direct calls not found; inspect optimized/inlined implementation'
+	fi
+fi
 cp "$build/pico_fido.uf2" "$out/pico_fido.uf2"
 printf 'UF2: %s/pico_fido.uf2\n' "$out"
