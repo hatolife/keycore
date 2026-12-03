@@ -1,14 +1,9 @@
 #pragma once
 #include <keycore/manager_http.hpp>
+#include <keycore/manager_http_peer.hpp>
 #include <keycore/manager_write_coordinator.hpp>
 #include <keymap_transaction.hpp>
 namespace keycore {
-struct ManagerHttpPeer {
-	std::uint64_t channel=0;
-	std::uint32_t generation=0;
-	ManagerTransport transport=ManagerTransport::Http;
-	bool usbManagement=false;
-};
 enum class ManagerKeymapResult : std::uint8_t { Ok, Invalid, Denied, Busy, Conflict, Unsupported };
 // ManagerHttpSlotで検証済みの要求専用。peerとidleはUSB/TLS・入力処理が作成し、ホスト本文から取得しない。
 // 既存のKCKM形式を利用し、準備とRAM適用を分離する。Flash保存はこの経路から実行しない。
