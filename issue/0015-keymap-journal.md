@@ -93,3 +93,5 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 0046: 実験書込み版ARM生成成功（run 46996671470）。PC側保存操作は [0047](0047-save-workflow.md) で追跡する。
 
 0047: PC側の一回限りの明示保存操作と結果照会を実装。既存Clientを含むローカル24試験PASS。実HIDを排他的に所有するManagerと接続する段階は残る。
+
+0048: SS44の入力停止条件と右側v2証拠・物理設定許可状態管理を準備。読み取り専用v2予約版ARM生成成功（run 47001535414）。物理GPIO許可と外部ボードのFlash接続は未実装。
