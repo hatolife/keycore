@@ -1,6 +1,9 @@
 from test_keymap_history import image, DATE, History
 from keymap_trial import Trial, TrialError
 import unittest
+from test_save_client import Device as HidDevice, image as hid_image
+from config_client import Client
+from save_client import SaveClient
 
 
 class Device:
@@ -224,6 +227,70 @@ class AdoptionTest(unittest.TestCase):
 		self.assertEqual(self.save.calls, [])
 		self.assertEqual(self.h.active, 1)
 
+
+
+class AdoptionHidTest(unittest.TestCase):
+	def setUp(self):
+		self.device = HidDevice()
+		self.connected = True
+		self.now = 0
+		self.client = Client(self.device)
+		self.save = SaveClient(self.client, lambda: self.connected)
+		self.history = History(self.device.live, saved_at=DATE)
+		self.revision = self.history.save(hid_image(), 'Trial', saved_at=DATE)
+		self.trial = Trial(self.client, self.history, self.revision, lambda: self.connected)
+		self.trial.start()
+
+	def adopt(self):
+		return self.trial.adopt(self.save, 1, clock=lambda: self.now)
+
+	def poll(self):
+		self.now += 0.25
+		return self.trial.poll_adoption()
+
+	def save_ops(self):
+		return [op for op in self.device.ops if op >= 9]
+
+	def test_explicit_save(self):
+		self.assertEqual(self.save_ops(), [])
+		self.assertEqual(self.device.live, hid_image())
+		self.assertEqual(self.adopt(), 'saving')
+		self.assertEqual(self.poll(), 'saving')
+		self.assertEqual(self.history.active, 1)
+		self.device.state = 2
+		self.assertEqual(self.poll(), 'adopted')
+		self.assertEqual(self.history.active, self.revision)
+		self.assertEqual(self.save_ops(), [9,10,10])
+
+	def test_permission_lost(self):
+		self.device.allowed = False
+		self.assertEqual(self.adopt(), 'save-uncertain')
+		self.assertEqual(self.save_ops(), [])
+		self.assertEqual(self.history.active, 1)
+
+	def test_lost_request(self):
+		self.device.lost = True
+		self.assertEqual(self.adopt(), 'save-uncertain')
+		self.assertEqual(self.poll(), 'save-uncertain')
+		self.assertEqual(self.save_ops(), [9])
+		self.assertEqual(self.history.active, 1)
+
+	def test_wrong_receipt(self):
+		self.assertEqual(self.adopt(), 'saving')
+		self.device.bad = True
+		self.device.state = 2
+		self.assertEqual(self.poll(), 'save-uncertain')
+		self.assertEqual(self.history.active, 1)
+		self.assertEqual(self.save_ops(), [9,10])
+
+	def test_commit_uncertain(self):
+		self.assertEqual(self.adopt(), 'saving')
+		self.device.state = 10
+		self.assertEqual(self.poll(), 'save-uncertain')
+		with self.assertRaises(TrialError):
+			self.trial.cancel()
+		self.assertEqual(self.history.active, 1)
+		self.assertEqual(self.save_ops(), [9,10])
 
 if __name__ == '__main__':
 	unittest.main()
