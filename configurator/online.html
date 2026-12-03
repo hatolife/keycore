@@ -36,6 +36,7 @@
 <hr>
 <label>KCKMファイル<input id="bulkFile" type="file" accept=".kckm"></label><p id="preview"></p><button id="applyBulk" disabled>確認したファイルをRAMへ一括適用</button>
 </section>
+<section id="ram-approval-panel"><h2>操作単位RAM承認</h2><p id="ram-approval-status" role="status" aria-live="polite"></p><button id="ram-approval-stop" disabled>承認待ちを取消</button></section>
 <section id="flash-panel">
 <h2>本体への確定保存（実験版）</h2>
 <p>現在のRAM設定をFlashへ保存します。対応ファームウェアと物理許可が必要です。結果不明時は追加書込みを停止します。別の設定ツールを同時に使用しないでください。</p>
@@ -51,7 +52,7 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id), PAGE=0xff44, USAGE=1, LIMIT=8192;
-let session=null, model=null, selected=-1, busy=false, bulk=null, transportBlocked=false, opening=null;
+let session=null, model=null, selected=-1, busy=false, bulk=null, transportBlocked=false, opening=null, ramApproval=null;
 const HID_TIMEOUT_MS=5000;
 const status=s=>$('status').textContent=s;
 // BEGIN GENERATED KCKM CODEC
@@ -108,13 +109,20 @@ class Client{
    if(r[3]){if(r.slice(4).some(Boolean))throw Error('物理操作定義のエラー応答が不正です。');const e=Error('物理操作定義 Status '+r[3]);e.code=r[3];throw e;}
    const v=new DataView(r.buffer,r.byteOffset,r.byteLength),keys=v.getUint32(4,true),hold=v.getUint16(8,true),chord=v.getUint16(10,true),kind=r[12];
    const multiple=!!(keys&(keys-1));
-   if(!keys||keys>=2**22||r[13]!==p[4]||r[14]>2||(!p[4]&&r[14])||(r[14]&&(kind!==0||keys!==1))||r[15]>1||(!p[4]&&r[15])||(r[15]&&r[14]!==1)||kind>2||(kind===0?multiple:!multiple)||(kind===1?hold!==0:hold<100||hold>10000)||(kind!==0&&(chord<50||chord>500)))throw Error('物理操作定義が不正です。');
+   if(!keys||keys>=2**22||r[13]!==p[4]||r[14]>2||(!p[4]&&r[14])||(r[14]&&(kind!==0||keys!==1))||r[15]>2||(!p[4]&&r[15])||(r[15]===1&&r[14]!==1)||kind>2||(kind===0?multiple:!multiple)||(kind===1?hold!==0:hold<100||hold>10000)||(kind!==0&&(chord<50||chord>500)))throw Error('物理操作定義が不正です。');
    return r;
   }
   if(op===17){
    if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('承認状態の応答形式が不正です。');
    if(r[3]){if(r.slice(4).some(Boolean))throw Error('承認状態のエラー応答が不正です。');const e=Error('承認状態 Status '+r[3]);e.code=r[3];throw e;}
    if(r[4]>1||r[5]>1||r[6]>1||r[7]>10||r.slice(12).some(Boolean))throw Error('承認状態の値が不正です。');
+   return r;
+  }
+  if(op>=23&&op<=26){
+   if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('RAM承認応答の形式が不正です。');
+   if(r[3]){if(r.slice(4).some(Boolean))throw Error('RAM承認エラー応答が不正です。');const e=Error('RAM承認 Status '+r[3]);e.code=r[3];throw e;}
+   const v=new DataView(r.buffer,r.byteOffset,r.byteLength);
+   if(!v.getUint32(4,true)||!v.getUint32(8,true)||r[12]<1||r[12]>4||r.slice(13).some(Boolean)||(op!==23&&!same(r.slice(4,12),p.slice(4,12)))||(op===23&&r[12]!==1)||(op===25&&r[12]!==3)||(op===26&&r[12]!==4))throw Error('RAM承認受付番号または状態が不正です。');
    return r;
   }
   if(op===9||op===10){
@@ -172,6 +180,43 @@ class Client{
   return data;
  }
  async gesture(which){const r=await this.request(19,which),v=new DataView(r.buffer,r.byteOffset,r.byteLength),mask=v.getUint32(4,true),keys=[];for(let i=0;i<22;i++)if(mask&(1<<i))keys.push(i);return {keys,hold:v.getUint16(8,true),kind:r[12],source:r[14],style:r[15]};}
+ async operationStyle(){try{return (await this.gesture(1)).style;}catch(e){if(e.code===3)return 0;throw e;}}
+ async operationReceipt(op,board,token){
+  const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);const v=new DataView(p.buffer);v.setUint32(4,board,true);v.setUint32(8,token,true);
+  return (await this.exchange(p))[12];
+ }
+ async approveOperation(op,m,k=0,l=0,a=[0,0,0,0]){
+  if(!m.board||ramApproval)throw Error('RAM操作を同時に予約できません。');
+  const p=new Uint8Array(16);p.set([1,23,++this.seq&255,0,op,l]);new DataView(p.buffer).setUint16(6,k,true);p.set(a,8);
+  const job={client:this,stop:false,token:0,commit:false};ramApproval=job;
+  $('ram-approval-status').textContent='RAM適用候補を予約しています。';
+  $('ram-approval-stop').disabled=false;
+  try{
+   const r=await this.exchange(p),v=new DataView(r.buffer,r.byteOffset,r.byteLength);
+   if(v.getUint32(4,true)!==m.board)throw Error('RAM承認機種ID不一致。');
+   job.token=v.getUint32(8,true);
+   const deadline=performance.now()+30000;
+   $('ram-approval-status').textContent='予約 #'+job.token+'：新しい物理承認を行い、通常キーを全て解放してください。';
+   while(!job.stop&&!document.hidden&&performance.now()<deadline&&session===this&&!transportBlocked){
+    const state=await this.operationReceipt(24,m.board,job.token);
+    if(state===4)throw Error('RAM承認は失効または拒否されました。');
+    if(state===2){
+     if(job.stop||document.hidden||performance.now()>=deadline)break;
+     job.commit=true;$('ram-approval-stop').disabled=true;
+     if(await this.operationReceipt(25,m.board,job.token)!==3)throw Error('RAM適用応答が不正です。');
+     $('ram-approval-status').textContent='RAM適用完了。本体設定を読み戻します。';return;
+    }
+    if(state!==1)throw Error('RAM承認状態が不正です。');
+    await new Promise(resolve=>setTimeout(resolve,100));
+   }
+   throw Error('RAM承認待ちを終了しました。');
+  }catch(e){
+   if(!job.commit&&job.token&&session===this&&!transportBlocked){try{await this.operationReceipt(26,m.board,job.token);}catch{}}
+   if(job.commit){const error=stopTransport('RAM適用結果を確定できません。自動再送は行いません。再接続して読み戻してください。 '+e.message);error.operationCommit=true;throw error;}
+   $('ram-approval-status').textContent='RAM適用を確定していません。 '+e.message;
+   throw e;
+  }finally{ramApproval=null;$('ram-approval-stop').disabled=true;}
+ }
  async approval(){const r=await this.request(17);return {basic:!!r[4],waiting:!!r[5],allowed:!!r[6],save:r[7],ms:new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true)};}
  async saveReceipt(op,board,token){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);const v=new DataView(p.buffer);v.setUint32(4,board,true);v.setUint32(8,token,true);if(op===9)p[12]=1;return (await this.exchange(p))[12];}
  async bulkRequest(op,first=0,bytes=[]){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);new DataView(p.buffer).setUint32(4,first,true);p.set(bytes,8);return this.exchange(p);}
@@ -182,14 +227,17 @@ class Client{
  async apply(image,m){
   const fresh=await this.read();if(!fresh.allowed||!fresh.idle||fresh.board===null||fresh.board!==m.board||fresh.keys!==m.keys||fresh.layers!==m.layers||!fresh.actions.every((a,i)=>same(a,m.actions[i])))throw Error('設定許可・キー解放・現在の設定を確認してください。');
   const length=new Uint8Array(4);new DataView(length.buffer).setUint32(0,image.length,true);
+  const style=await this.operationStyle();
   let begun=false,commitSent=false;
   try{
    await this.bulkRequest(5,m.board,length);begun=true;
    for(let off=0;off<image.length;off+=8)await this.bulkRequest(6,off,image.slice(off,off+8));
-   commitSent=true;await this.bulkRequest(7);
+   if(style===2){await this.approveOperation(7,m);commitSent=true;}
+   else{commitSent=true;await this.bulkRequest(7);}
    const actual=await this.read(),expected=decodeBulk(image,m);
    if(actual.board!==m.board||actual.keys!==m.keys||actual.layers!==m.layers||!actual.actions.every((a,i)=>same(a,expected[i])))throw Error('読み戻し不一致。');
   }catch(e){
+   if(e.operationCommit)commitSent=true;
    if(begun&&!commitSent&&!transportBlocked&&session===this){try{await this.bulkRequest(8);}catch{}}
    if(commitSent)throw Error('一括適用結果が不明です。再読み込みして確認してください。 '+e.message);
    throw e;
@@ -198,7 +246,9 @@ class Client{
  async write(k,l,a,m){
   const info=await this.info();if(info.keys!==m.keys||info.layers!==m.layers||!info.allowed||!info.idle||await this.board()!==m.board)throw Error('設定許可・キー解放・デバイス構成を確認してください。');
   if(!validate(a,m.layers)||!same(await this.get(k,l,m.layers),m.actions[l*m.keys+k]))throw Error('現在の設定が変化しました。再読み込みしてください。');
-  const r=Array.from((await this.request(3,k,l,a)).slice(8,12));if(!same(a,r)||!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
+  if(await this.operationStyle()===2){await this.approveOperation(3,m,k,l,a);}
+  else{const r=Array.from((await this.request(3,k,l,a)).slice(8,12));if(!same(a,r))throw Error('書き込み応答が一致しません。');}
+  if(!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
  }
 }
 function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('approval-lock').disabled=$('approval-status').disabled;$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
@@ -310,7 +360,7 @@ $('approval-status').onclick=()=>run(async()=>{
  try{
   const entry=await c.gesture(0),approval=await c.gesture(1);
   const describe=g=>(g.source===1?'専用GP8スイッチ':g.source===2?'BOOTSELボタン':'左物理キーID '+g.keys.join('・'))+' を'+(g.kind===0?'長押し':g.kind===1?'同時押し':'同時長押し')+(g.hold?'（'+g.hold/1000+'秒）':'');
-  detail='\nBasic選択: '+describe(entry)+'\n設定・保存の承認: '+describe(approval)+(approval.style===1?'（押下中のみ。追加保存時は一旦解放して再承認し、保存完了まで保持。）':'（時間制限付き）');
+  detail='\nBasic選択: '+describe(entry)+'\n設定・保存の承認: '+describe(approval)+(approval.style===1?'（押下中のみ。追加保存時は一旦解放して再承認し、保存完了まで保持。）':approval.style===2?'（操作ごとに新規物理承認。候補固定後に単回適用。）':'（時間制限付き）');
  }catch(e){if(e.code!==3)throw e;detail='\n物理操作定義はボードのREADMEを確認してください。';}
  const a=await c.approval();if(session!==c)return;
  $('approval-info').textContent=(a.basic?'Basic':'Restricted / 認証競合中')+' / '+(a.waiting?'物理承認待ち':a.allowed?'設定変更セッション有効':'設定変更未許可')+' / 残り '+Math.ceil(a.ms/1000)+' 秒 / 保存: '+saveLabels[a.save]+(a.waiting?'。全キー解放後に指定された新規操作を行ってください。':'')+detail;
@@ -389,6 +439,7 @@ async function pollFlashSave(){
   if(job.state==='pending')saveMessage('連続照会を停止しました。新規保存要求は行わず、同じ受付番号で照会を再開できます。');
  }finally{job.auto=false;saveControls();}
 }
+$('ram-approval-stop').onclick=()=>{if(ramApproval&&!ramApproval.commit){ramApproval.stop=true;$('ram-approval-stop').disabled=true;}};
 $('flash-confirm').onchange=saveControls;
 $('flash-request').onclick=()=>run(requestFlashSave);
 $('flash-query').onclick=()=>run(queryFlashSave);
