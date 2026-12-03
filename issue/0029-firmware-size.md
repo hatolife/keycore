@@ -71,3 +71,7 @@ KeyCore fbc19a4367f0ccc152f53c93a6c63237cdfcfea7、artifact-build 7b65ed88113e8d
 Pico integrated前回比 Flash +512B、UF2 +1024B、静的RAM +8B。他のPico構成は変化なし。SS44予約版は旧1853ブロックから+1ブロック（256B）。静的RAMは実行時最大使用量ではない。サイズ警告閾値未満。物理Flash保存は未接続、バイナリ保存なし。
 
 ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/runs/46979534393)、artifact-build `9e7189fe5224546078b2ef82731d5c669270a781`、KeyCore `0f7e11c634383d6b08d49eefbbce86ded9fec4b7`。予約版Picoの起動時読取り専用復元、UF2/ELFサイズを対象とする。確認時点で生成中、成功・失敗は未確定。Actionsで試験やバイナリ公開は行わない。
+
+## 初期実装後の実行時RAM管理
+
+[0050](0050-runtime-memory.md) に動的割当の計測・予算・上限、固定プール、スタック保護、割当失敗試験を分離した。0050は初期実装および0014の完了条件には含めない。既存の静的サイズ監視・初期版に必要な安全性評価は維持する。
