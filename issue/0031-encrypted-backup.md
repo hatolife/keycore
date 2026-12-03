@@ -194,3 +194,7 @@ GCC/Clang C++14 ASan/UBSanで拡張試験各1/1 PASS。32Bデータ・16B模擬�
 ## 0027・0032との台帳保存接続（2026-12-03）
 
 [0027](0027-passkey-metadata.md) の本体実装接続を参照。VaultAnchoredSnapshotStore上で台帳/照合表一体型レコードだけを期待世代付きで更新し、同一DEKの他レコードを保存するC++14のVaultInventoryRecordを追加。ManagerVaultInventoryServiceは既存Secure所有者認証・ManagerSecretLifecycle・共通書込み排他を使用する。C++の実ジャーナルと0032のPython生成文書を使ったGCC/Clang ASan/UBSan各PASS、1281書込み境界の検証済み。照合鍵は同一DEKと保存庫IDから用途分離導出する。製品の文書検査・許可された遷移・容量・独立アンカー・鍵更新・実Flash・TLSへの接続は未完了。実機での巻戻し耐性を保証するものではない。詳細/試験制約/コミットは0027。
+
+## 台帳保存サービスの実検証器接続（2026-12-03、0027共通作業）
+
+[0027](0027-passkey-metadata.md) の台帳編集とHTTP/GUI接続を参照。既知値だけの試験用Validatorを共有C++台帳検証・操作別遷移検査へ置換し、所有者認証・保存庫鍵期限・期待保存世代を使う読取/メモ編集HTTP境界とGUIを結合した。GCC/Clang ASan/UBSanの暗号化保存/HTTP・模擬Flash中断検証、Chromium模擬通信試験済み。独立アンカー/容量/実Flash/TLS/製品登録・固定版全体/ARM試験は残る。他の復元操作へメモ編集権限を流用しない。
