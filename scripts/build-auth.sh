@@ -134,6 +134,7 @@ cp "$run/elf-size.json" "$out/elf-size.json"
 cp "$run/size.json" "$out/size.json"
 # コンパイル・インクルード・リンクの調査資料をローカルに保存する。
 cp "$build/compile_commands.json" "$out/compile_commands.json"
+cp "$build/pico_fido.elf.map" "$out/pico_fido.elf.map"
 ninja -C "$build" -t deps > "$out/ninja-deps.txt"
 ninja -C "$build" -t commands > "$out/ninja-commands.txt"
 {
