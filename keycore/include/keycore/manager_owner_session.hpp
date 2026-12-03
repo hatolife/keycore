@@ -5,7 +5,7 @@ namespace keycore {
 class ManagerOwnerSession {
 	using Operation=ManagerOperation;
 	ManagerAccess& access_;
-	std::uint32_t generation_=0, serial_=0, lastClock_=0;
+	std::uint32_t generation_=0, serial_=0, lastClock_=0, sessionId_=0;
 	bool clockSeen_=false, exhausted_=false;
 	std::uint64_t ownerChannel_=0;
 	std::uint32_t opened_=0, activity_=0;
@@ -24,7 +24,7 @@ public:
 	explicit ManagerOwnerSession(ManagerAccess& access):access_(access){}
 	ManagerOwnerSession(const ManagerOwnerSession&)=delete;
 	ManagerOwnerSession& operator=(const ManagerOwnerSession&)=delete;
-	void lock(){ ownerChannel_=0; opened_=activity_=0; attempt_={}; grant_={}; }
+	void lock(){ sessionId_=0; ownerChannel_=0; opened_=activity_=0; attempt_={}; grant_={}; }
 	// 単調ミリ秒時計を使用し、少なくとも2^31ms未満の間隔で呼び出す。
 	void poll(std::uint32_t now){
 		if((clockSeen_ && now-lastClock_>=0x80000000u) || generation_!=access_.generation() || access_.mode()!=ManagerMode::Secure){ lock(); }
@@ -55,11 +55,13 @@ public:
 		if(!id || id!=attempt_.id || channel!=attempt_.channel){ return false; }
 		const auto attempt=attempt_; attempt_={};
 		if(!verified){ return false; }
-		if(attempt.op==Operation::OwnerAuthenticate){ ownerChannel_=channel; opened_=activity_=now; return true; }
+		if(attempt.op==Operation::OwnerAuthenticate){ sessionId_=id; ownerChannel_=channel; opened_=activity_=now; return true; }
 		if(!live(channel) || !critical(attempt.op)){ return false; }
 		grant_={attempt.target,attempt.op,now}; activity_=now; return true;
 	}
 	bool authenticated(std::uint64_t channel,std::uint32_t now){ poll(now); return live(channel); }
+	// 内部鍵保持をログインごとの世代に拘束する。外部へ公開しない。
+	std::uint32_t sessionId(std::uint64_t channel,std::uint32_t now){ poll(now); if(!live(channel)){ return 0; } return sessionId_; }
 	// 重要操作は一度限り。誤対象・物理承認不足の場合も消費し、自動再試行しない。
 	bool admit(std::uint64_t channel,Operation op,std::uint64_t target,bool physical,std::uint32_t now){
 		poll(now);
