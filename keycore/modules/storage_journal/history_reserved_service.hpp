@@ -61,7 +61,7 @@ public:
 	}
 	template<class Validator,class ReadGuard> bool prepare(Snapshot& scratch,Payload& image,std::uint32_t board,HistoryResizeContext context,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,View& view,Validator validator,ReadGuard readGuard){
 		view={}; manager_.cancel();
-		if(pending() || !enter()){ return false; }
+		if(pending() || state_==R::CommitUncertain || !enter()){ return false; }
 		Lease lease{*this}; const bool ok=manager_.prepare(scratch,image,board,context,geometry_,requested,selected,selectedCount,view,validator,readGuard);
 		if(!leave() || !ok){ view={}; manager_.cancel(); return false; }
 		return true;
@@ -80,6 +80,26 @@ public:
 	template<class Validator,class Guard> R confirm(Snapshot& scratch,Payload& image,Payload& candidate,std::uint32_t board,HistoryResizeContext context,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t proposal,bool confirmed,Validator validator,Guard guard){
 		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
 		return write([&](){ return manager_.confirm(scratch,image,candidate,board,context,geometry_,requested,selected,selectedCount,proposal,confirmed,validator,guard); });
+	}
+	// 一覧・個別編集は外側タスクの共有Flash排他区間から実行する。
+	template<class Validator,class ReadGuard> bool listCommitted(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,View& view,Validator validator,ReadGuard readGuard){
+		view={};
+		if(pending() || state_==R::CommitUncertain || !readGuard() || !enter()){ return false; }
+		Lease lease{*this}; const bool ok=manager_.listCommitted(scratch,board,context,geometry_,view,validator,readGuard);
+		if(!leave() || !ok || !readGuard()){ view={}; return false; }
+		return true;
+	}
+	template<class Validator,class ReadGuard> bool prepareEdit(Snapshot& scratch,Payload& image,std::uint32_t board,HistoryResizeContext context,const HistoryEditRequest& request,HistoryEditStatus& status,std::uint64_t& proposal,Validator validator,ReadGuard readGuard){
+		status=HistoryEditStatus::Invalid; proposal=0; manager_.cancel();
+		if(pending() || state_==R::CommitUncertain || !readGuard() || !enter()){ return false; }
+		Lease lease{*this}; const bool ok=manager_.prepareEdit(scratch,image,board,context,geometry_,request,status,proposal,validator,readGuard);
+		if(!leave() || !ok || !readGuard()){ status=HistoryEditStatus::Invalid; proposal=0; manager_.cancel(); return false; }
+		return true;
+	}
+	// 現用画像変更時は呼出し側でRAM反映の整合性も保証する。確認だけでは物理書込みを開始しない。
+	template<class Validator,class Guard> R confirmEdit(Snapshot& scratch,Payload& image,Payload& candidate,std::uint32_t board,HistoryResizeContext context,const HistoryEditRequest& request,std::uint64_t proposal,bool confirmed,Validator validator,Guard guard){
+		if(pending() || state_==R::CommitUncertain){ manager_.cancel(); return R::Conflict; }
+		return write([&](){ return manager_.confirmEdit(scratch,image,candidate,board,context,geometry_,request,proposal,confirmed,validator,guard); });
 	}
 	// HTTP/HIDコールバックからは呼ばない。外側タスクで最新証拠を取得した後に呼ぶ。
 	template<class Guard> R advance(Guard guard){ if(!pending()){ return state_; } return write([&](){ return store_.advance(guard); }); }
