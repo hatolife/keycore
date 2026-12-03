@@ -59,5 +59,6 @@ public:
 	}
 	void finishSave(){ clearSave(); }
 	ConfigSaveApproval saveState() const{ return save_; }
+	std::uint32_t remaining(std::uint32_t now) const{ if(!active_ || now-since_>=sessionMs_){ return 0; } return sessionMs_-(now-since_); }
 };
 }

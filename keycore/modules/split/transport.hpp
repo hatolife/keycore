@@ -51,6 +51,7 @@ public:
 	bool transmitting() const{ return tx_.active(); }
 	bool remoteReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteReleased(now); }
 	bool remoteRawReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteRawReleased(now); }
+	bool remoteRawActive(std::uint32_t now) const{ return master_.remoteRawActive(now); }
 	void reset(){ tx_.abort(); reader_.reset(); master_.cancelPoll(); }
 	bool poll(std::uint32_t now){
 		if(tx_.active()){ return false; }

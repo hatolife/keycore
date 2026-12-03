@@ -37,6 +37,9 @@ class Master {
 #endif
 	keycore::SplitMaster<KeysPerSide> link_;
 	ScanQuiet quiet_;
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	LocalPhysicalInput<KeysPerSide> entryPhysical_;
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	bool entropyBlocked_=false;
 	void (*entropyEdge_)()=nullptr;
@@ -88,6 +91,9 @@ public:
 		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ inputEvent(e,true); });
 #endif
 		quiet_.sample(now,delay,debounce_);
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+		entryPhysical_.capture(now,debounce_);
+#endif
 	}
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 	// 信頼済みの承認待ち制御からのみ指定する。0は新規捕捉の停止とし、捕捉済みキーの解放は継続して消費する。
@@ -98,6 +104,10 @@ public:
 		if(!physical_.take(candidate) || now-candidate.now>5u){ return false; }
 		out=candidate; return true;
 	}
+#endif
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	bool takeEntryPhysical(std::uint32_t now,LocalPhysicalSample& out){ out={}; LocalPhysicalSample s; if(!entryPhysical_.take(s) || now-s.now>5u){ return false; } out=s; return true; }
+	bool localPressed(std::uint32_t now) const{ return quiet_.pressed(now); }
 #endif
 	bool poll(std::uint32_t now,Frame& request){ return link_.poll(now,request); }
 	bool receive(const Frame& frame,std::uint32_t now){ return link_.receive(frame,now,[&](keycore::Event e){ inputEvent(e,false); }); }

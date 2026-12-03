@@ -31,5 +31,6 @@ public:
 	bool allowsSave(const ConfigPermissionContext& c,std::uint32_t now,std::uint64_t target){ return context(c) && permit_.allowsSave(c,now,target); }
 	void finishSave(){ permit_.finishSave(); gesture_.reset(); }
 	ConfigSaveApproval saveState() const{ return permit_.saveState(); }
+	std::uint32_t remaining(std::uint32_t now) const{ return permit_.remaining(now); }
 };
 }
