@@ -1,0 +1,50 @@
+#include <presence.h>
+#include <assert.h>
+#include <stdio.h>
+static struct { bool up_btn_present; uint32_t up_btn; } phy_data;
+static bool req_button_pending=false;
+static volatile bool cancel_button=false;
+static uint32_t now, start, led=7;
+static unsigned scenario, terminal, requested, nested;
+static bool reenter;
+enum { SIGNAL_USER_PRESENCE_REQUEST=1, SIGNAL_USER_PRESENCE_COMPLETED, SIGNAL_USER_PRESENCE_TIMEOUT, SIGNAL_USER_PRESENCE_CANCELLED, MODE_BUTTON=42 };
+typedef struct { uint32_t timeout; } signal_user_presence_request_data_t;
+static uint32_t board_millis(void){ return now; }
+static uint32_t led_get_mode(void){ return led; }
+static void led_set_mode(uint32_t mode){ led=mode; }
+static void signal_emit(unsigned event){ assert(!terminal); terminal=event; }
+static void signal_emit_param(unsigned event,signal_user_presence_request_data_t* data){ assert(event==SIGNAL_USER_PRESENCE_REQUEST && !requested); requested=data->timeout; }
+int button_wait(void);
+static void execute_tasks(void){
+	assert(req_button_pending && led==MODE_BUTTON);
+	if(reenter){ reenter=false; assert(button_wait()==2); ++nested; }
+	now+=2;
+	if(scenario==3 && now-start>=40){ cancel_button=true; }
+}
+static bool picok_board_button_read(void){
+	const uint32_t t=now-start;
+	switch(scenario){
+	case 0: return t>=30 && t<60;
+	case 1: return t<30;
+	case 2: return t<30 || (t>=60 && t<90);
+	case 4: return t>=30 && t<40;
+	default: return false;
+	}
+}
+/* PRODUCT_BUTTON_WAIT */
+static void run(unsigned mode,uint32_t origin,uint32_t seconds,int result,unsigned signal){
+	scenario=mode; start=now=origin; terminal=requested=nested=0; reenter=true; cancel_button=false;
+	phy_data.up_btn_present=seconds!=0; phy_data.up_btn=seconds;
+	assert(button_wait()==result && terminal==signal && !req_button_pending && led==7 && nested==1);
+	assert(requested==(seconds?seconds:30));
+	if(result==0){ assert(now-start>=80); }
+	if(result==1){ assert(now-start>=requested*1000); }
+}
+int main(void){
+	run(0,0,0,0,SIGNAL_USER_PRESENCE_COMPLETED);
+	run(1,0,1,1,SIGNAL_USER_PRESENCE_TIMEOUT);
+	run(2,UINT32_MAX-50,1,0,SIGNAL_USER_PRESENCE_COMPLETED);
+	run(3,0,1,2,SIGNAL_USER_PRESENCE_CANCELLED);
+	run(4,0,1,1,SIGNAL_USER_PRESENCE_TIMEOUT);
+	puts("Product button_wait: 5 scenarios PASS"); return 0;
+}

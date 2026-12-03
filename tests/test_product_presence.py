@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""固定上流の製品パッチ済みbutton_waitをホストで検証する。"""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(os.environ.get('PICO_FIDO_DIR'), 'pinned Pico Fido source required')
+class ProductPresenceTest(unittest.TestCase):
+	def test_button_wait(self):
+		with tempfile.TemporaryDirectory() as temp:
+			root = Path(temp)
+			stage = root / 'product'
+			subprocess.run([sys.executable, str(ROOT/'scripts/prepare-firmware.py'), os.environ['PICO_FIDO_DIR'], str(stage), 'minimal'], check=True)
+			text = (stage/'pico-keys-sdk/src/button.c').read_text()
+			# 実機依存の周辺処理だけを代替し、製品パッチ後の関数本体を変更せずコンパイルする。
+			start = text.index('int button_wait(void) {')
+			end = text.index('\n}\n', start)+3
+			fixture = (ROOT/'tests/product_presence_fixture.c').read_text()
+			self.assertEqual(fixture.count('/* PRODUCT_BUTTON_WAIT */'), 1)
+			source = root/'presence.c'
+			source.write_text(fixture.replace('/* PRODUCT_BUTTON_WAIT */', text[start:end]), encoding='utf-8')
+			for compiler in ('gcc','clang'):
+				with self.subTest(compiler=compiler):
+					self.assertIsNotNone(shutil.which(compiler))
+					exe = root/compiler
+					subprocess.run([compiler,'-std=c11','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer','-fno-pie','-no-pie','-I'+str(ROOT/'keycore/auth'),str(source),'-o',str(exe)], check=True)
+					subprocess.run([str(exe)], check=True, timeout=10)
+
+
+if __name__ == '__main__':
+	unittest.main()

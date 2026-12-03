@@ -27,6 +27,12 @@ else
 	run_cpp clang++ clang-asan '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer' '-DCMAKE_EXE_LINKER_FLAGS='
 fi
 python3 tests/test_prepare_firmware.py
+if [ -n "${PICO_FIDO_DIR:-}" ]; then
+	python3 tests/test_attach_reserved_port.py
+	python3 tests/test_product_presence.py
+else
+	printf 'SKIP: fixed upstream staging and product presence (set PICO_FIDO_DIR)\n'
+fi
 python3 tests/test_stage_tinyusb_save.py
 python3 tests/test_stage_ss44_ram.py
 python3 tests/test_import_vial.py

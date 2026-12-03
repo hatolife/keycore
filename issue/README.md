@@ -27,7 +27,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0001](0001-initialize.md) | A | 初期化とローカルビルド準備 | 完了 | 初期化・ローカルビルド準備完了 | — |
 | [0002](0002-auth-upstream.md) | A | 上流認証実装の調査と版固定 | 作業中 | 一部完了。全依存のライセンス・再現性検証残り | — |
 | [0003](0003-uf2-build.md) | A | 認証単体 UF2 の生成 | 完了 | 生成確認完了 | — |
-| [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 作業中 | 上流CTAP試験済み、製品パッチ版・物理承認経路ホスト試験残り | — |
+| [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 完了 | 製品最小パッチCTAP・実button_wait模擬試験完了、実機0066 | — |
 | [0005](0005-pico-hardware-test.md) | A | Pico 1 実機認証試験 | 未着手 | 最終実機確認へ延期（A〜Cを先行） | [0064](0064-hardware-validation.md) |
 | [0006](0006-keyboard-core.md) | B | モジュール基盤・キーボードエンジン (B) | 作業中 | 基礎実装済み、動的設定・永続化の統合残り | — |
 | [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | ARM・ホスト試験済み、製品版CTAP試験残り | — |
@@ -41,7 +41,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | Pico実験書込み・SS44起動時復元ホスト済み、SS44書込み・ARM残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合ホスト試験済み、ボード・動的設定・GUI接続残り | [0014](0014-prehardware-a-g.md) |
-| [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 標準/縮小CTAP試験済み、製品パッチ版E2E・全回帰残り | [0014](0014-prehardware-a-g.md) |
+| [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小パッチCTAP13/13・物理承認模擬済み、統合回帰残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | 移管・一括RAM ARM成功、起動時復元ホスト済み、Flash書込み残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico/SS44一括RAM設定ホスト試験済み、SS44 ARM・保存GUI残り | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、仕様0057・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
