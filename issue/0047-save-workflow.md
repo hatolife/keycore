@@ -18,3 +18,9 @@ SaveWorkflowを追加。接続所有者が同じSaveClientを供給し、単一�
 ## 既存クライアントとの統合試験
 
 実際のconfig_client.py・save_client.py・test_bulk_client.py・test_save_client.pyのGit blob SHAが固定版と一致することをローカルで確認。SaveWorkflowを含めPython unittest 24/24 PASS（既存8、新規操作層9、新規統合7）。RAM apply後の明示保存、設定不一致、応答消失、接続失効、受付番号不一致、未対応、StorageErrorを確認。接続所有者が世代を保証する前提。Managerの物理HID所有・UIへの接続、全体回帰、実機は未実施。
+
+## 時計・期限・停止の追加防御（2026-12-03）
+
+保存要求・照会の前後で単調時計を検査する。非有限値・型不正・逆行・表現できない期限を拒否し、期限超過後の応答を採用しない。要求/照会コールバック内で停止された場合も遅延応答で結果不明状態を上書きしない。単一実行文脈の契約を維持し、I/Oの強制中断は行わない。自動再送・結果不明後の自動照会は引き続き禁止する。
+
+局所試験: SaveWorkflow 16/16（既存9、追加7）、0034のManager試験9/9、計25/25 PASS。SaveWorkflowと試験はローカル/GitHubのblob SHA一致。Manager側は前回同様、実装・依存のSHA照合済みソースとconfig_clientの必要定義の転記・模擬Clientを使用。全体回帰・実機未実施。実装 c9134f2673f80bcc73c192f12254628cd9007221、試験 9fea08dc9d77e7dc3fb2dd13f6b0d61de0155510。
