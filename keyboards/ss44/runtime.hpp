@@ -79,16 +79,6 @@ public:
 #ifdef SS44_TAP_DANCE_PREVIEW
 	// 信頼済みの設定処理からのみ呼び出し、許可・入力停止を同時に検査する。
 	std::size_t danceCount() const{ return danceTable_.count(); }
-#ifdef SS44_HISTORY48_PREVIEW
-	// 起動時にだけ使用する。全画像検証後、実走査開始前にKCKMとKCTDを一体で復元する。
-	bool restoreConfigurationAtBoot(keycore::DynamicKeymap& map,const std::uint8_t* keys,std::size_t keySize,const std::uint8_t* dance,std::size_t danceSize){
-		if(bindings_ || !engine_.idle() || reports_.front() || map.keys()!=KeyCount || map.layers()!=Layers || !keycore::validateKeymapImage(map,BoardId,keys,keySize)){ return false; }
-		std::size_t count=0;
-		if(!keycore::validateDanceImage(map,BoardId,dance,danceSize,DanceCapacity,count)){ return false; }
-		if(!danceTable_.apply(map,BoardId,dance,danceSize,true,true) || !keycore::loadKeymap(map,BoardId,keys,keySize)){ return false; }
-		dynamicDance_=true; return true;
-	}
-#endif
 	bool exportDanceImage(const keycore::DynamicKeymap& map,std::uint8_t* image,std::size_t size) const{
 		if(map.keys()!=KeyCount || map.layers()!=Layers || (bindings_ && !dynamicDance_)){ return false; }
 		return danceTable_.save(map,BoardId,image,size);
@@ -98,7 +88,7 @@ public:
 		return map.keys()==KeyCount && map.layers()==Layers && (!bindings_ || dynamicDance_) && danceTable_.matchesCaptured(map,BoardId,image,size);
 	}
 	// 起動時の信頼済み復元専用。走査・入力開始後は通常の設定許可を必要とする。
-	bool restoreConfigurationBeforeInput(keycore::DynamicKeymap& map,const std::uint8_t* keymap,std::size_t keymapSize,const std::uint8_t* dance,std::size_t danceSize){
+	bool restoreConfigurationAtBoot(keycore::DynamicKeymap& map,const std::uint8_t* keymap,std::size_t keymapSize,const std::uint8_t* dance,std::size_t danceSize){
 		if(!bootRestoreOpen_ || bindings_ || map.keys()!=KeyCount || map.layers()!=Layers || !keycore::validateKeymapImage(map,BoardId,keymap,keymapSize)){ return false; }
 		std::size_t count=0;
 		if(!keycore::validateDanceImage(map,BoardId,dance,danceSize,DanceCapacity,count)){ return false; }
@@ -106,6 +96,7 @@ public:
 		if(!danceTable_.apply(map,BoardId,dance,danceSize,true,true) || !keycore::loadKeymap(map,BoardId,keymap,keymapSize)){ return false; }
 		dynamicDance_=true; bootRestoreOpen_=false; return true;
 	}
+	bool restoreConfigurationBeforeInput(keycore::DynamicKeymap& map,const std::uint8_t* keys,std::size_t keySize,const std::uint8_t* dance,std::size_t danceSize){ return restoreConfigurationAtBoot(map,keys,keySize,dance,danceSize); }
 	bool applyDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size,std::uint32_t now,bool allowed,bool remoteReleased){
 		if(map.keys()!=KeyCount || map.layers()!=Layers || !danceTable_.apply(map,BoardId,image,size,allowed,inputsReleased(now,remoteReleased))){ return false; }
 		dynamicDance_=true; return true;
