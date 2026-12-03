@@ -34,3 +34,11 @@ Managerのローカルバックエンド内部で使用する操作別権限モ�
 ## 0053決定後の実装範囲（2026-12-03）
 
 [0053](0053-manager-platform.md) が優先仕様。PC側loopbackサーバーではなく本体USBネットワークを主経路とする。Restrictedを既定とし物理操作でモードを選択、モード変更・切断で権限失効。Basicから機密API・設定権限昇格・ペアリングに到達できないこと、他の設定HIDでも同等の制限を強制することを試験する。個体別HTTPSの初回信頼確立、Host/Origin/CSRF/DNS rebinding対策、ネットワーク隔離、厳格なパーサー/同時接続/資源制限、異常入力・Fuzzing、通常HID/FIDOとの競合を検証する。所有者認証の具体方式は0054に残し、PCのOS認証だけに依存しない。0072で実機確認する。
+
+## 本体側モード権限判定（2026-12-03）
+
+C++14のkeycore/include/keycore/manager_access.hppを追加。初期Restricted、信頼された物理経路と実装済みcapabilityによるモード選択、モード変更/接続変更/停止による証拠世代失効、操作と通信経路のallowlistを実装。Basic/ConfigHidから機密操作を拒否。SecureはVerifiedHttps経路のみ、機密閲覧は所有者認証、重要操作は操作別再認証、初期化はさらに物理承認が必要。Secure時の旧ConfigHid経路は暫定で全拒否し、HTTPへの降格を認めない。Pairedは実装済みcapabilityがある場合だけ選択でき、個別OTP/パスワード取得のみを限定権限付きで判定する。標準FIDOはこの管理用判定を通さない。秘密鍵/OTPシード/汎用CTAP中継は全モードで拒否。
+
+GCC/Clang C++14 ASan/UBSan各PASS。4モード、全256操作値、経路不一致、物理操作なし、未実装capability、古い証拠、重要操作再認証、接続変更を試験。実装/試験のblob SHA一致。実装 3e543592b66cdba7f7bf0502c1420ccb849b3b63、試験 78315c35cd564faf89fc3859c70e6ebe44eb6c3a、CTest登録 53900d00b0b7aa68d3bd355000fffa8493de0007。
+
+これは内部の入場判定のみ。HTTP/HID本文から証拠を作成しないこと。実TLS・所有者登録・セッション・操作対象に拘束した一度限り再認証・物理承認・実API・資源制限は未接続。旧ファームウェアの設定HID試作も未変更であり、本体の製品権限強制を完了扱いしない。
