@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 対象拘束付き分割保存・証拠再取得待ち試験済み、SS44外側タスク・実HID統合残り
+進捗: 承認付き保存HID共通試験済み、SS44試験接続の検証・0084容量判断・履歴統合残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -195,3 +195,7 @@ ApprovedSaveAdapter/ApprovedSaveHidを追加。既存SaveFeature（設定HID v1 
 新規ss44_approved_save_hid試験と既存save_hid_completionをGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで各2/2 PASS。実ConfigApprovalFlow、LocalCapture/LocalPhysicalInput/Debounce、SaveFeature/TransactionFeature、UsbSaveEvents、KeymapStore/StorageJournalを使い、Master/実走査・Flash・SET受信は模擬。SS44サイズ220アクションで初回/追加承認前の拒否、編集/一括取引の排他、GETのデータ/ステータス両転送完了、段階ごとの単回性、消去後100msの証拠待ち、時計が進む場合、正常完了、旧世代の復元、USBガード失効・権限/入力/対象変更、中断、コミット結果不確定の保持と再要求禁止を検証。取得済みの依存ヘッダーおよび既存試験のblob SHA一致。新規実装・試験のblob SHA一致、CTest登録済み。全体CMake/CTest・Pico/SS44 ARM・実機は未実施。実装 77200382d48fb2fd731973a92e8cd920f23ce64c、試験 b5b0212a90b1919844544afc85557166e71969a4、登録 8389fe5733b31dc708bd18356060064512b4b26f。
 
 次は実SS44 Master/USBコールバックと外側タスクへの接続、入力停止証拠のReady/Waiting/Cancel分類、実ReservedKeymapStore/IRQ最終ガードとの統合、ARM生成と全体回帰。履歴・プロファイルの実保存統合は0082/0034と連携する。
+
+### 並行実装との整合（2026-12-03）
+
+SS44側の並行作業でSS44_APPROVAL_SAVE_PREVIEWの実Master外側タスク・ApprovalFeature・StagedRp2040FlashPort接続がmainに追加されたことを確認した。ボード専用ApprovalFeatureは今回の共通SaveTransferGateを使用する。ApprovedSaveHidの個別試験成功はこのボード専用経路の試験成功を意味しない。ボード側の並行変更は上書きせず、実Masterの最新構成・ARM・全体回帰の確認を残す。履歴の領域拡大は0084の利用者判断後に0082と連携する。既定の物理Flash配置・書込み有効化は今回変更しない。
