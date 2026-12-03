@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <keymap_image.hpp>
@@ -48,4 +49,30 @@ void testPreview(){
 	set(9,4); CHECK(get()==1); finish(); keycore_usb_stamp_event(true,false,&g,&s); keycore_save_outer_task(); CHECK(query(4)==1); finish();
 	keycore_usb_stamp_event(false,true,&g,&s); tud_event_hook_cb(0,DCD_EVENT_BUS_RESET,true); keycore_save_outer_task(); tick(126); set(10,4); CHECK(keycore_config_get(r.data(),r.size())==16 && r[3]==8);
 }
-int main(){ testPreview(); std::cout<<"Pico save preview tests PASS\n"; }
+void testGuardedRam(){
+	constexpr std::uint32_t board=0x5049434fu;
+	ConfigPacket p{},r{}; uint32_t g=0,s=0; unsigned sequence=0;
+	auto request=[&](uint8_t op){ p={}; p[0]=1; p[1]=op; p[2]=static_cast<uint8_t>(++sequence); };
+	auto send=[&](unsigned length=16,bool ack=true,unsigned interface=3){ keycore_usb_stamp_event(true,false,&g,&s); keycore_usb_setup_event(g,s,0x21,9,0x0300,interface,16); keycore_usb_transfer_event(g,s,0,true,length); if(ack){ keycore_usb_transfer_event(g,s,0x80,true,0); } keycore_config_set(p.data(),p.size()); };
+	auto get=[&](){ keycore_usb_stamp_event(true,false,&g,&s); keycore_usb_setup_event(g,s,0xa1,1,0x0300,3,16); const auto n=keycore_config_get(r.data(),r.size()); keycore_usb_transfer_event(g,s,0x80,true,n); keycore_usb_transfer_event(g,s,0,true,0); return n; };
+	auto exchange=[&](uint8_t status=0){ send(); CHECK(get()==16 && r[0]==1 && r[1]==p[1] && r[2]==p[2] && r[3]==status); };
+	auto arm=[&](){ raw[5]=true; tick(now+1); tick(now+20); raw[5]=false; tick(now+1); tick(now+20); };
+	auto readKey=[&](uint8_t index,uint8_t usage){ request(2); p[4]=index%3; p[6]=index/3; exchange(); CHECK(r[8]==usage); };
+	auto setKey=[&](uint8_t usage){ request(3); encodeAction(p.data()+8,key(usage)); };
+	arm(); setKey(9); exchange(); readKey(0,9);
+	// 証拠のない再送・短い転送・ACK欠落・別インターフェースを拒否する。
+	setKey(10); keycore_config_set(p.data(),p.size()); CHECK(get()==0); readKey(0,9);
+	arm(); setKey(10); send(15); CHECK(get()==0); readKey(0,9);
+	arm(); setKey(10); send(16,false); CHECK(get()==0); readKey(0,9);
+	arm(); setKey(10); send(16,true,2); CHECK(get()==0); readKey(0,9);
+	arm(); setKey(11); send(); keycore_config_set(p.data(),p.size()); CHECK(get()==0); readKey(0,11);
+	// 完了した一括転送だけを適用し、USB世代変更時は途中データを破棄する。
+	std::array<Action,6> actions{{key(4),key(5),key(6),key(7),key(8),key(9)}};
+	DynamicKeymap map(actions.data(),3,2); std::array<uint8_t,40> image{}; CHECK(saveKeymap(map,board,image.data(),image.size()));
+	auto begin=[&](){ request(5); imageWrite32(p.data()+4,board); imageWrite32(p.data()+8,image.size()); exchange(); };
+	auto append=[&](unsigned offset){ request(6); imageWrite32(p.data()+4,offset); std::copy_n(image.data()+offset,8,p.data()+8); exchange(); };
+	arm(); begin(); append(0); keycore_usb_stamp_event(false,true,&g,&s); tud_event_hook_cb(0,DCD_EVENT_BUS_RESET,true); tick(now+1); arm(); request(7); exchange(8); readKey(0,11);
+	begin(); for(unsigned offset=0;offset<image.size();offset+=8){ append(offset); }
+	request(7); exchange(); for(uint8_t i=0;i<6;++i){ readKey(i,actions[i].usage); }
+}
+int main(){ testPreview(); testGuardedRam(); std::cout<<"Pico save preview tests PASS\n"; }
