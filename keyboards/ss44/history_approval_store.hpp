@@ -29,6 +29,14 @@ template<class Master,class Port> class HistoryApprovalStore {
 	std::array<keycore::HistoryManagerEntry,10> committed_{};
 	std::size_t committedCount_=0;
 	bool booted_=false,historyPending_=false;
+	bool queued_=false,prepared_=false,ownedHistory_=false,resize_=false;
+	keycore::HistoryResizeContext commandContext_{};
+	keycore::HistoryEditRequest commandEdit_{};
+	keycore::HistoryLimits commandLimits_{};
+	std::array<std::uint32_t,10> commandSelected_{};
+	std::size_t commandCount_=0;
+	std::uint64_t commandProposal_=0;
+	HistoryApplyEvidence (*current_)()=nullptr;
 	Result state_=Result::Idle;
 	// 途中候補ではなく、起動時または確定済みの情報だけを表示する。
 	void cacheCommitted(){
@@ -69,6 +77,35 @@ template<class Master,class Port> class HistoryApprovalStore {
 		if(result==R::Pending){ nextRevision_=scratch_.revision; historyPending_=true; }
 		return finish(result);
 	}
+	// 候補の全バイトは予約時に固定し、物理承認後の外側タスクでのみ生成・確認する。
+	void clearCommand(){ queued_=prepared_=ownedHistory_=resize_=false; commandContext_={}; commandEdit_={}; commandLimits_={}; commandSelected_={}; commandCount_=0; commandProposal_=0; }
+	template<class Guard> Result prepareCommand(Guard guard){
+		queued_=false;
+		if(resize_){
+			HistoryView view{};
+			if(!prepareHistoryResize(commandContext_,commandLimits_,commandSelected_.data(),commandCount_,view,guard)){ clearCommand(); return finish(R::Denied); }
+			if(view.status==keycore::HistorySnapshotResizeStatus::Unchanged){ clearCommand(); return finish(R::Unchanged); }
+			commandProposal_=view.proposal;
+			if(view.status!=keycore::HistorySnapshotResizeStatus::AwaitingConfirmation || !commandProposal_){ cancelHistory(); clearCommand(); return finish(R::Conflict); }
+		}else{
+			keycore::HistoryEditStatus status;
+			if(!prepareHistoryEdit(commandContext_,commandEdit_,status,commandProposal_,guard)){ clearCommand(); return finish(R::Denied); }
+			if(status==keycore::HistoryEditStatus::Unchanged){ clearCommand(); return finish(R::Unchanged); }
+			if(status!=keycore::HistoryEditStatus::Ready || !commandProposal_){ cancelHistory(); clearCommand(); return finish(R::Conflict); }
+		}
+		prepared_=ownedHistory_=true; return finish(R::Pending);
+	}
+	template<class Guard> Result advanceCommand(Guard guard){
+		if(prepared_){
+			prepared_=false;
+			const auto result=resize_?confirmHistoryResize(commandContext_,commandLimits_,commandSelected_.data(),commandCount_,commandProposal_,true,guard):confirmHistoryEdit(commandContext_,commandEdit_,commandProposal_,true,guard);
+			if(result!=Result::Pending){ cancelHistory(); clearCommand(); }
+			return result;
+		}
+		const auto result=advanceHistory(guard,current_);
+		if(result!=Result::Pending){ clearCommand(); }
+		return result;
+	}
 	auto converter(){ return [this](std::uint32_t board,const typename Codec::Legacy& old,typename Codec::Image& out){ return codec_.fromLegacy(board,old,out); }; }
 public:
 	using HistoryView=typename Service::View;
@@ -104,9 +141,33 @@ public:
 		keycore::imageWrite32(response.data()+4,revision_);
 		std::copy_n(committed_[index].name.data()+part*8,8,response.data()+8); return 0;
 	}
-	bool stagedPending() const{ return service_.pending(); }
+	bool stagedPending() const{ return prepared_ || service_.pending(); }
 	Result stagedState() const{ return state_; }
-	void abortStagedSave(){ if(stagedPending() && !historyPending_){ service_.cancel(); state_=Result::Aborted; } }
+	void abortStagedSave(){
+		if(ownedHistory_){ prepared_=false; cancelHistory(); clearCommand(); state_=Result::Aborted; }
+		else if(stagedPending() && !historyPending_){ service_.cancel(); state_=Result::Aborted; }
+		else if(queued_){ clearCommand(); }
+	}
+	// op9の新規予約からのみ呼ぶ。空要求は以前の未実行候補を消去する。
+	bool queueHistoryCommand(const std::uint8_t* data,std::size_t size,std::uint32_t session,HistoryApplyEvidence (*current)()){
+		if(stagedPending() || historyPending_){ return false; }
+		clearCommand();
+		if(!data && !size){ return true; }
+		if(!data || size!=48 || !session || !current || !ready() || source_!=Source::Current || keycore::imageRead32(data)!=revision_){ return false; }
+		const auto kind=data[4];
+		if(kind==6){
+			const auto count=data[7];
+			if(data[5]>10 || !data[6] || data[6]>10 || data[5]+data[6]>10 || count>10){ return false; }
+			commandLimits_={data[5],data[6]}; commandCount_=count;
+			for(std::size_t i=0;i<10;++i){ const auto id=keycore::imageRead32(data+8+i*4); if((i<count)!=bool(id)){ return false; } commandSelected_[i]=id; }
+			resize_=true;
+		}else{
+			if(kind>5 || data[5]>32 || data[6]>1 || data[7]){ return false; }
+			commandEdit_.kind=static_cast<keycore::HistoryEditKind>(kind); commandEdit_.nameLength=data[5]; commandEdit_.protection=data[6]!=0; commandEdit_.id=keycore::imageRead32(data+8); commandEdit_.evict=keycore::imageRead32(data+12); std::copy_n(data+16,32,commandEdit_.name.begin());
+			if(!commandEdit_.id || !keycore::history_edit_detail::validName(commandEdit_) || (kind!=0 && kind!=2 && commandEdit_.nameLength) || (kind!=1 && commandEdit_.protection) || (kind!=4 && commandEdit_.evict)){ return false; }
+		}
+		commandContext_={BoardId,session,revision_}; current_=current; queued_=true; return true;
+	}
 	std::size_t danceCount() const{ return master_.danceCount(); }
 	bool exportDanceImage(const keycore::DynamicKeymap& map,std::uint8_t* out,std::size_t size) const{ return master_.exportDanceImage(map,out,size); }
 	bool matchesDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* in,std::size_t size) const{ return master_.matchesDanceImage(map,in,size); }
@@ -132,12 +193,14 @@ public:
 		if(!ready() || &map!=&map_ || !allowed){ return finish(R::Denied); }
 		if(!idle){ return Result::Busy; }
 		if(!guard()){ return finish(R::Denied); }
+		if(queued_){ return prepareCommand(guard); }
 		if(!capture()){ return finish(R::Invalid); }
 		const auto result=service_.beginActiveSave(scratch_,legacy_,candidate_,BoardId,{3,3},source_,revision_,codec_,converter(),guard);
 		if(result==R::Pending){ nextRevision_=scratch_.revision; }
 		return finish(result);
 	}
 	template<class Guard> Result advanceStagedSave(const keycore::DynamicKeymap& map,Guard guard){
+		if(ownedHistory_){ if(&map!=&map_){ abortStagedSave(); return finish(R::Conflict); } return advanceCommand(guard); }
 		if(historyPending_){ return Result::Busy; }
 		if(!stagedPending()){ return state_; }
 		if(&map!=&map_){ abortStagedSave(); return finish(R::Conflict); }
