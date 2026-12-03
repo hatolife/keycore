@@ -43,15 +43,21 @@ inline bool saveDanceImage(const DynamicKeymap& map,std::uint32_t board,const Da
 	for(std::size_t i=0;i<count;++i){ encodeDanceEntry(out+12+DanceRecordSize*i,entries[i]); }
 	imageWrite32(out+size-4,keymapCrc(out,size-4)); return true;
 }
-// 全レコード検証後にだけ出力を更新する。適用許可・入力停止・永続化は呼び出し側の責務とする。
-inline bool loadDanceImage(const DynamicKeymap& map,std::uint32_t board,const std::uint8_t* in,std::size_t size,DanceEntry* entries,std::size_t capacity,std::size_t& count){
+// 出力配列を必要とせず全レコードを検証する。成功時にだけ件数を返す。
+inline bool validateDanceImage(const DynamicKeymap& map,std::uint32_t board,const std::uint8_t* in,std::size_t size,std::size_t capacity,std::size_t& count){
 	if(!in || !board || size<16 || (size-16)%DanceRecordSize){ return false; }
 	const auto n=(size-16)/DanceRecordSize;
-	if(size!=danceImageSize(map,n) || n>capacity || (n && !entries)){ return false; }
+	if(size!=danceImageSize(map,n) || n>capacity){ return false; }
 	if(in[0]!='K' || in[1]!='C' || in[2]!='T' || in[3]!='D' || in[4]!=1 || in[5]!=map.layers() || read16(in+6)!=map.keys() || imageRead32(in+8)!=board){ return false; }
 	if(imageRead32(in+size-4)!=keymapCrc(in,size-4)){ return false; }
 	DanceEntry prev{};
 	for(std::size_t i=0;i<n;++i){ DanceEntry e{}; if(!decodeDanceEntry(map,in+12+DanceRecordSize*i,e) || (i && !danceEntryLess(prev,e))){ return false; } prev=e; }
+	count=n; return true;
+}
+// 全レコード検証後にだけ出力を更新する。適用許可・入力停止・永続化は呼び出し側の責務とする。
+inline bool loadDanceImage(const DynamicKeymap& map,std::uint32_t board,const std::uint8_t* in,std::size_t size,DanceEntry* entries,std::size_t capacity,std::size_t& count){
+	std::size_t n=0;
+	if(!validateDanceImage(map,board,in,size,capacity,n) || (n && !entries)){ return false; }
 	for(std::size_t i=0;i<n;++i){ decodeDanceEntry(map,in+12+DanceRecordSize*i,entries[i]); }
 	count=n; return true;
 }
