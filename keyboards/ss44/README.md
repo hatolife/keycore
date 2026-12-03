@@ -63,3 +63,18 @@ KEYCORE_EXTERNAL_RAM_CONFIG=1とKEYCORE_SPLIT_RAW_EVIDENCE=1、予約領域指�
 ## 移管後の検証状況
 
 上記の試験記録は移管元の履歴であり、同一リポジトリ構成への移行後の再試験・ARM再生成は未実施。[0051](../../issue/0051-repository-layout.md) で追跡する。
+
+## 明示承認保存版（未検証）
+
+通常版・従来GP8実験版とは別構成。予約領域と起動時復元、左右v2を必須とし、既存8KiB KCKM領域を使用する。次の生成経路を追加したが、ビルドと動作は未検証であり、実機への書込みを推奨しない。
+
+```sh
+KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero \
+KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 \
+KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 \
+KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 sh scripts/build-auth.sh integrated
+```
+
+左親指行の両端（物理ID18・21）の3秒同時長押しでBasic選択を試みる。初回操作は通常キー入力も発生し得る。その後全キー解放から再度の物理操作で編集セッションを開始する。保存要求後は別の新規操作で30秒以内の追加保存承認を行い、全キーを解放して結果照会を繰り返す。編集セッションは最長5分。GUIの承認状態・残り時間の照会と明示ロックを利用できる。設定HIDからBasic開始や承認生成はできない。FIDO認証承認とは別経路。
+
+Tap Dance RAM併用は `KEYCORE_SS44_TAP_DANCE_PREVIEW=1` の任意構成。Tap Dance割当を含むKCKM保存は拒否する。Secure/保護設定、他の承認ポリシー選択、製品統合保存形式は未接続。通常版の既定権限は変更しない。
