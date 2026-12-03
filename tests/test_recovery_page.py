@@ -50,6 +50,7 @@ def main():
 	package=Path(os.environ['KEYCORE_OPENPGP_PACKAGE'])
 	data=build(package)
 	assert data==build(package)
+	assert 'MIT License' in data.decode('utf-8') and 'GNU GENERAL PUBLIC LICENSE' in data.decode('utf-8')
 	parsed=Document();parsed.feed(data.decode('utf-8'))
 	assert len(parsed.scripts)==7 and len(parsed.style)==1
 	for script in parsed.scripts+parsed.style:
@@ -62,12 +63,12 @@ def main():
 		assert page.locator('#keygen').evaluate("el=>el.disabled")
 		# 非Secureな試験環境では製品暗号機能は無効。画面操作だけを模擬アダプターで試験する。
 		page.evaluate('''()=>{
-			window.testCalls=[];window.delay=false;
+			window.testCalls=[];window.delay=false;window.delayEncrypt=false;
 			const doc={version:1,sections:{inventory:{version:1,items:[]}}};
 			bindRecoveryPage({MAX_CIPHER:100,MAX_KEY:100,
 				decrypt:async(data,method,password,key)=>{testCalls.push([method,password,!!key]);if(delay){await new Promise(resolve=>window.release=resolve);}if(password==='wrong'){throw Error('wrong');}return new TextEncoder().encode(JSON.stringify(doc));},
 				inspectPublic:async data=>({fingerprint:'A'.repeat(40),userIDs:['<img src=x onerror=alert(1)>']}),
-				encrypt:async(plain,keys,pass)=>{testCalls.push([Object.keys(RecoveryBackup.decode(plain).sections),keys.length,pass]);return new Uint8Array([1,2,3]);},
+				encrypt:async(plain,keys,pass)=>{testCalls.push([Object.keys(RecoveryBackup.decode(plain).sections),keys.length,pass]);if(delayEncrypt){await new Promise(resolve=>window.releaseEncrypt=resolve);}return new Uint8Array([1,2,3]);},
 				generate:async(name,pass)=>({fingerprint:'B'.repeat(40),publicKey:'public',privateKey:'encrypted',revocationCertificate:'revocation'})});
 		}''')
 		def set_file(selector,name='test.pgp'):
@@ -83,7 +84,12 @@ def main():
 		page.get_by_role('button',name='選択範囲を暗号化して出力').click();page.locator('#download a').wait_for()
 		assert page.locator('#download a').get_attribute('href').startswith('blob:')
 		assert page.evaluate('testCalls.at(-1)')==[['inventory'],1,'test-long-password']
-		assert page.locator('#new-password').input_value()==''
+		assert page.locator('#new-password').input_value()=='' and not page.locator('#ack').is_checked()
+		page.evaluate('window.delayEncrypt=true');page.locator('#ack').check()
+		page.get_by_role('button',name='選択範囲を暗号化して出力').click();wait(page,'typeof releaseEncrypt==="function"')
+		page.get_by_label('認証情報台帳').uncheck();page.evaluate('releaseEncrypt()');wait(page,'!document.querySelector("#output").disabled')
+		assert page.locator('#download a').count()==0 and not page.locator('#ack').is_checked()
+		page.get_by_label('認証情報台帳').check()
 		page.get_by_label('認証情報台帳').uncheck();assert page.locator('#download a').count()==0
 		page.get_by_role('button',name='閉じる',exact=True).click();assert page.locator('#output').evaluate("el=>el.disabled") and page.locator('#preview').inner_text()==''
 		open_backup('wrong');wait(page,'document.querySelector("#decrypt-status").textContent.includes("失敗")');assert page.locator('#output').evaluate("el=>el.disabled")
