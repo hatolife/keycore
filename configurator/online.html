@@ -34,7 +34,23 @@
 const $=id=>document.getElementById(id), PAGE=0xff44, USAGE=1, LIMIT=8192;
 let session=null, model=null, selected=-1, busy=false, bulk=null;
 const status=s=>$('status').textContent=s;
-function valid(a,layers){const [u,m,l,f]=a;return a.length===4&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)&&l<layers&&f<=2&&!(f===2&&(u||m||l))&&(!u||(u>=4&&u<224))&&!(l&&(m||(u&&f!==1)))&&!(f===1&&(!u||(!m&&!l)));}
+// BEGIN GENERATED KCKM CODEC
+function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
+function validate(a,layers){const [u,m,l,f]=a;return a.length===4&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)&&l<layers&&f<=2&&!(f===2&&(u||m||l))&&(!u||(u>=4&&u<224))&&!(l&&(m||(u&&f!==1)))&&!(f===1&&(!u||(!m&&!l)));}
+function decode(bytes){
+ if(bytes.length<20)throw Error('ファイルが短すぎます。');
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),layers=bytes[5],keys=v.getUint16(6,true),board=v.getUint32(8,true);
+ if(String.fromCharCode(...bytes.slice(0,4))!=='KCKM'||bytes[4]!==1||layers<1||layers>32||keys<1||bytes.length!==16+4*keys*layers)throw Error('未対応の形式またはサイズです。');
+ if(v.getUint32(bytes.length-4,true)!==crc32(bytes.subarray(0,-4)))throw Error('CRCが一致しません。');
+ const actions=[];for(let p=12;p<bytes.length-4;p+=4){const a=Array.from(bytes.subarray(p,p+4));if(!validate(a,layers))throw Error('不正なアクションがあります。');actions.push(a);}
+ return {keys,layers,board,actions};
+}
+function encode(m){
+ if(!Number.isInteger(m.keys)||m.keys<1||m.keys>65535||!Number.isInteger(m.layers)||m.layers<1||m.layers>32||m.actions.length!==m.keys*m.layers||!Number.isInteger(m.board)||m.board<0||m.board>0xffffffff)throw Error('不正な設定です。');
+ const b=new Uint8Array(16+4*m.actions.length),v=new DataView(b.buffer);b.set([75,67,75,77,1,m.layers]);v.setUint16(6,m.keys,true);v.setUint32(8,m.board,true);
+ m.actions.forEach((a,i)=>{if(!validate(a,m.layers))throw Error('不正なアクションです。');b.set(a,12+4*i);});v.setUint32(b.length-4,crc32(b.subarray(0,-4)),true);return b;
+}
+// END GENERATED KCKM CODEC
 function same(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
 function isConfig(d){return d.collections.some(c=>c.usagePage===PAGE&&c.usage===USAGE&&(c.featureReports||[]).some(r=>r.reportId===0));}
 class Client{
@@ -57,7 +73,7 @@ class Client{
  async bulkRequest(op,first=0,bytes=[]){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);new DataView(p.buffer).setUint32(4,first,true);p.set(bytes,8);return this.exchange(p);}
  async info(){const r=await this.request(1),keys=r[4]+256*r[5],layers=r[6];if(!keys||!layers||layers>32||keys*layers>LIMIT||r[8]>1||r[9]>1||r[10]||r[11])throw Error('未対応のデバイス構成です。');return {keys,layers,allowed:!!r[8],idle:!!r[9]};}
  async board(){try{const r=await this.request(4),id=new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true);if(!id)throw Error('Board IDが不正です。');return id;}catch(e){if(e.code===3)return null;throw e;}}
- async get(k,l,layers){const a=Array.from((await this.request(2,k,l)).slice(8,12));if(!valid(a,layers))throw Error('デバイスのアクションが不正です。');return a;}
+ async get(k,l,layers){const a=Array.from((await this.request(2,k,l)).slice(8,12));if(!validate(a,layers))throw Error('デバイスのアクションが不正です。');return a;}
  async read(){const m=await this.info();m.board=await this.board();m.actions=[];for(let l=0;l<m.layers;l++)for(let k=0;k<m.keys;k++)m.actions.push(await this.get(k,l,m.layers));return m;}
  async apply(image,m){
   const fresh=await this.read();if(!fresh.allowed||!fresh.idle||fresh.board===null||fresh.board!==m.board||fresh.keys!==m.keys||fresh.layers!==m.layers||!fresh.actions.every((a,i)=>same(a,m.actions[i])))throw Error('設定許可・キー解放・現在の設定を確認してください。');
@@ -77,7 +93,7 @@ class Client{
  }
  async write(k,l,a,m){
   const info=await this.info();if(info.keys!==m.keys||info.layers!==m.layers||!info.allowed||!info.idle||await this.board()!==m.board)throw Error('設定許可・キー解放・デバイス構成を確認してください。');
-  if(!valid(a,m.layers)||!same(await this.get(k,l,m.layers),m.actions[l*m.keys+k]))throw Error('現在の設定が変化しました。再読み込みしてください。');
+  if(!validate(a,m.layers)||!same(await this.get(k,l,m.layers),m.actions[l*m.keys+k]))throw Error('現在の設定が変化しました。再読み込みしてください。');
   const r=Array.from((await this.request(3,k,l,a)).slice(8,12));if(!same(a,r)||!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
  }
 }
@@ -97,18 +113,16 @@ $('connect').onclick=()=>run(async()=>{
 $('disconnect').onclick=()=>run(async()=>{const c=session;session=null;clear();$('device').textContent='未接続';await c.device.close();status('切断しました。');});
 $('refresh').onclick=()=>run(refresh);
 $('layer').onchange=()=>{render();if(selected>=0)edit();};
-$('write').onclick=()=>run(async()=>{const m=model,c=session,k=selected,l=Number($('layer').value),a=[$('usage').valueAsNumber,$('mods').valueAsNumber,$('hold').valueAsNumber,Number($('flags').value)];if(k<0||!valid(a,m.layers))throw Error('入力値を確認してください。');try{await c.write(k,l,a,m);}catch(e){clear();throw e;}if(session===c){m.actions[l*m.keys+k]=a;clearBulk();render();status('RAMへの書き込み・読み戻し成功。');}});
-function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
+$('write').onclick=()=>run(async()=>{const m=model,c=session,k=selected,l=Number($('layer').value),a=[$('usage').valueAsNumber,$('mods').valueAsNumber,$('hold').valueAsNumber,Number($('flags').value)];if(k<0||!validate(a,m.layers))throw Error('入力値を確認してください。');try{await c.write(k,l,a,m);}catch(e){clear();throw e;}if(session===c){m.actions[l*m.keys+k]=a;clearBulk();render();status('RAMへの書き込み・読み戻し成功。');}});
 function decodeBulk(b,m){
  if(m.board===null||b.length!==16+4*m.keys*m.layers)throw Error('機種IDまたはサイズが一致しません。');
  const v=new DataView(b.buffer,b.byteOffset,b.byteLength);
  if(String.fromCharCode(...b.slice(0,4))!=='KCKM'||b[4]!==1||b[5]!==m.layers||v.getUint16(6,true)!==m.keys||v.getUint32(8,true)!==m.board)throw Error('機種IDまたは構成が一致しません。');
- if(v.getUint32(b.length-4,true)!==crc32(b.subarray(0,-4)))throw Error('CRCが一致しません。');
- const actions=[];for(let off=12;off<b.length-4;off+=4){const a=Array.from(b.slice(off,off+4));if(!valid(a,m.layers))throw Error('不正なアクションです。');actions.push(a);}return actions;
+ return decode(b).actions;
 }
 $('bulkFile').onchange=()=>run(async()=>{bulk=null;$('preview').textContent='';const f=$('bulkFile').files[0],m=model;if(!f||!m)return;if(f.size!==16+4*m.keys*m.layers)throw Error('サイズが一致しません。');const b=new Uint8Array(await f.arrayBuffer());if(model!==m)return;const actions=decodeBulk(b,m),changed=actions.filter((a,i)=>!same(a,m.actions[i])).length;bulk=b;$('preview').textContent='変更対象: '+changed+' / '+actions.length+' キー設定。物理設定許可を維持して適用してください。';});
 $('applyBulk').onclick=()=>run(async()=>{const c=session,m=model,b=bulk;if(!b||!m)return;try{await c.apply(b,m);await refresh();status('RAMへの一括適用・全キー読み戻し成功。');}catch(e){clear();throw e;}});
-$('save').onclick=()=>run(async()=>{if(!/^[0-9a-fA-F]{1,8}$/.test($('board').value))throw Error('Board IDを16進で指定してください。');const b=new Uint8Array(16+4*model.actions.length),v=new DataView(b.buffer);b.set([75,67,75,77,1,model.layers]);v.setUint16(6,model.keys,true);v.setUint32(8,model.board===null?parseInt($('board').value,16):model.board,true);model.actions.forEach((a,i)=>b.set(a,12+4*i));v.setUint32(b.length-4,crc32(b.subarray(0,-4)),true);const url=URL.createObjectURL(new Blob([b],{type:'application/octet-stream'})),a=document.createElement('a');a.href=url;a.download='keycore-read.kckm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('保存用ファイルを生成しました。');});
+$('save').onclick=()=>run(async()=>{if(!/^[0-9a-fA-F]{1,8}$/.test($('board').value))throw Error('Board IDを16進で指定してください。');const b=encode({...model,board:model.board===null?parseInt($('board').value,16):model.board});const url=URL.createObjectURL(new Blob([b],{type:'application/octet-stream'})),a=document.createElement('a');a.href=url;a.download='keycore-read.kckm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('保存用ファイルを生成しました。');});
 if(navigator.hid)navigator.hid.addEventListener('disconnect',e=>{if(session&&e.device===session.device){session=null;clear();$('device').textContent='未接続';status('デバイスが切断されました。');controls();}});
 controls();
 </script>

@@ -49,6 +49,7 @@ function usageName(u){return usageNames.get(u)||'HID '+u;}
 function syncUsageChoice(){const u=$('usage').valueAsNumber;$('usage-choice').value=usageNames.has(u)?String(u):'';}
 $('usage-choice').addEventListener('change',()=>{if($('usage-choice').value!=='')$('usage').value=$('usage-choice').value;});
 $('usage').addEventListener('input',syncUsageChoice);
+// BEGIN GENERATED KCKM CODEC
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 function validate(a,layers){const [u,m,l,f]=a;return a.length===4&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)&&l<layers&&f<=2&&!(f===2&&(u||m||l))&&(!u||(u>=4&&u<224))&&!(l&&(m||(u&&f!==1)))&&!(f===1&&(!u||(!m&&!l)));}
 function decode(bytes){
@@ -64,6 +65,7 @@ function encode(m){
  const b=new Uint8Array(16+4*m.actions.length),v=new DataView(b.buffer);b.set([75,67,75,77,1,m.layers]);v.setUint16(6,m.keys,true);v.setUint32(8,m.board,true);
  m.actions.forEach((a,i)=>{if(!validate(a,m.layers))throw Error('不正なアクションです。');b.set(a,12+4*i);});v.setUint32(b.length-4,crc32(b.subarray(0,-4)),true);return b;
 }
+// END GENERATED KCKM CODEC
 function name(a){const [u,m,l,f]=a;if(f===2)return '透過';if(f===1)return l?'LT '+l+' / '+usageName(u):'MT '+m+' / '+usageName(u);if(l)return 'MO '+l;if(!u&&!m)return '無効';return (m?'M'+m+' + ':'')+(u?usageName(u):'修飾のみ');}
 function render(){
  $('keys').replaceChildren();const offset=Number($('layer').value)*model.keys;

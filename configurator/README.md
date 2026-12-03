@@ -13,3 +13,7 @@ index.html をローカルのブラウザで開き、KCKM v1 ファイルを選�
 Board ID取得op=4対応ファームウェアではIDを自動取得する。旧版のUnsupported応答の場合のみ手動入力する。
 
 一括適用試作: KCKMファイル選択後に変更件数を確認し、物理設定許可を維持して明示的に適用する。Board ID対応かつop5〜8対応ファームウェアが必要。全設定をRAMへ適用し、読み戻しを行う。未対応ファームウェアへの個別Setによる代替は行わない。実USB未確認。
+
+## 共通KCKM Codec
+
+`kckm.js` を編集後、リポジトリルートで `python3 scripts/sync_configurator_codec.py` を実行する。2つの単一HTMLに共通処理を埋め込むため、外部スクリプト読み込みやCSPの緩和は不要。`--check` で同期状態を検査する。

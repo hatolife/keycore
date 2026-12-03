@@ -34,7 +34,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
 | [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | Tap Dance未移行データ・参照検査追加、変換形式・GUI残り | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 作業中 | Pico実験保存版SET完了証拠・ホスト試験済み、ARM再生成・GUI残り | — |
-| [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | キー名称選択・オフライン編集試験済み、物理配置・統合GUI残り | — |
+| [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | KCKM共通Codec統合・GUI試験済み、物理配置・統合画面残り | — |
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 実機は0064に分離、実装・統合・回帰・仕様判断残り | — |
@@ -47,7 +47,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、仕様0057・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 部分回帰済み、全体回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
-| [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 共通台帳・権限・暗号化試作済み、統合GUI・OS認証・永続保存残り | [0020](0020-online-configurator.md) |
+| [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 設定GUI共通Codec統合済み、認証統合画面・OS認証・永続保存残り | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 操作別権限試験済み、通信境界・OS認証・実I/O排他残り | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 標準CTAP列挙・個別削除対象の再照合試験済み、認証付き実接続・削除残り | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
