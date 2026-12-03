@@ -76,6 +76,14 @@ case "$ss44_dance" in
 		set -- "$@" -DKEYCORE_SS44_TAP_DANCE_PREVIEW=ON ;;
 	*) printf 'Invalid KEYCORE_SS44_TAP_DANCE_PREVIEW\n' >&2; exit 2 ;;
 esac
+# 48KiB履歴版は承認保存・Tap Dance・起動復元を必須とする。
+ss44_history=${KEYCORE_SS44_HISTORY48_PREVIEW:-0}
+case "$ss44_history" in
+	0) ;;
+	1) [ "$ss44_save" = 1 ] && [ "$ss44_dance" = 1 ] || { printf 'SS44 history requires approved save and Tap Dance\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_HISTORY48_PREVIEW=ON ;;
+	*) printf 'Invalid KEYCORE_SS44_HISTORY48_PREVIEW\n' >&2; exit 2 ;;
+esac
 # 左側物理キーによるFIDO承認は明示したSS44版だけで生成する。
 ss44_presence=${KEYCORE_SS44_FIDO_LOCAL_PRESENCE:-0}
 case "$ss44_presence" in
@@ -139,7 +147,8 @@ case "$reserve" in
 	1)
 		[ "$mode" = integrated ] || { printf 'Reservation requires integrated mode\n' >&2; exit 2; }
 		case "$board" in pico|waveshare_rp2040_zero) ;; *) printf 'Unsupported Flash layout\n' >&2; exit 2 ;; esac
-		python3 "$root/scripts/reserve-keymap-flash.py" reserve "$PICO_SDK_PATH/src/rp2_common/pico_crt0/rp2040/memmap_default.ld" "$run/keycore-reserved.ld"
+		if [ "$ss44_history" = 1 ]; then history_flag=--history-48; else history_flag=; fi
+		python3 "$root/scripts/reserve-keymap-flash.py" reserve "$PICO_SDK_PATH/src/rp2_common/pico_crt0/rp2040/memmap_default.ld" "$run/keycore-reserved.ld" $history_flag
 		set -- "$@" "-DKEYCORE_RESERVED_LINKER=$run/keycore-reserved.ld"
 		;;
 	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
@@ -157,7 +166,7 @@ cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
 if [ "$reserve" = 1 ]; then
-	python3 "$root/scripts/reserve-keymap-flash.py" verify "$build/pico_fido.uf2"
+	python3 "$root/scripts/reserve-keymap-flash.py" verify "$build/pico_fido.uf2" $history_flag
 	name="$name-reserved"
 fi
 if [ "$port" = 1 ]; then name="$name-port"; fi
@@ -168,9 +177,11 @@ if [ "$ram_config" = 1 ]; then name="$name-ram"; fi
 if [ "$ss44_restore" = 1 ]; then name="$name-restore"; fi
 if [ "$ss44_save" = 1 ]; then name="$name-approval-save"; if [ "$ss44_notice" != rgb ]; then name="$name-notice-$ss44_notice"; fi; fi
 if [ "$ss44_dance" = 1 ]; then name="$name-tap-dance"; fi
+if [ "$ss44_history" = 1 ]; then name="$name-history48"; fi
 if [ "$ss44_presence" = 1 ]; then name="$name-local-presence"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
+if [ "$ss44_history" = 1 ]; then profile=history48; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
 python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json"
 out="$root/build/$name"

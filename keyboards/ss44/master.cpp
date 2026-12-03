@@ -42,6 +42,10 @@ extern "C" bool is_req_button_pending(void);
 #include "approval_feature.hpp"
 #include <flash/staged_reserved_port.hpp>
 #include <reserved_keymap_store.hpp>
+#ifdef SS44_HISTORY48_PREVIEW
+#include "history_approval_store.hpp"
+#include <flash/staged_history_port.hpp>
+#endif
 #include <keycore/manager_access.hpp>
 #include <keycore/config_notice.hpp>
 #include "config_approval_policy.hpp"
@@ -111,9 +115,15 @@ std::uint32_t writeToken=0;
 bool releaseTracked=false;
 std::uint32_t releaseMask=0;
 bool writeCheck();
+#ifdef SS44_HISTORY48_PREVIEW
+StagedRp2040History48Port approvalPort(writeCheck);
+HistoryApprovalStore<Master,StagedRp2040History48Port> approvalStore(master,dynamic,approvalPort);
+ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore),DanceSaveTarget<DanceCapacity>> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ConfigAllowedKeys,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs);
+#else
 StagedRp2040FlashPort approvalPort(writeCheck);
 ReservedKeymapStore<KeyCount*Layers,StagedRp2040FlashPort> approvalStore(approvalPort,BoardId);
 ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore)> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ConfigAllowedKeys,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs);
+#endif
 struct UsbCompletion {
 	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
 	bool consume(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_consume(board,token); }
@@ -270,7 +280,9 @@ bool transactionActive(){
 #endif
 }
 bool saveFormatSupported(){
-#ifdef SS44_TAP_DANCE_PREVIEW
+#ifdef SS44_HISTORY48_PREVIEW
+	return approvalStore.ready();
+#elif defined(SS44_TAP_DANCE_PREVIEW)
 	// KCKMにはTap Danceを含められないため、消失を伴う保存を拒否する。
 	return master.danceCount()==0;
 #else
@@ -355,9 +367,13 @@ bool usbQuiet(){
 // 上流の起動時読取り区間からだけ復元する。設定Flashの書込み経路は接続しない。
 extern "C" bool keycore_restore_at_boot(void){
 	if(initialized || get_core_num()!=0){ return false; }
+#ifdef SS44_HISTORY48_PREVIEW
+	return approvalStore.restoreAtBoot();
+#else
 	static StartupRestore<KeyCount*Layers> restore;
 	Rp2040FlashPort reader;
 	return restore.restore(dynamic,BoardId,reader);
+#endif
 }
 #endif
 #ifdef SS44_APPROVAL_HOST_PREVIEW
