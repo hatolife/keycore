@@ -54,9 +54,33 @@ uint8_t const desc_hid_report_kb[] = {''')
     }''')
 
 
+def add_pin_secret_cleanup(stage):
+    # 固定版のPIN処理で、局所秘密をreturn/gotoによる終了時にも消去する。
+    # 既存の明示消去とCTAPのトークン寿命・永続状態は維持する。
+    path = stage / 'src/fido/cbor_client_pin.c'
+    replace_once(path, '#include "object_authorization.h"', '#include "object_authorization.h"\n#include "pin_secret_cleanup.h"\nKEYCORE_PIN_WIPE_SIZE(padded, 256 + IV_SIZE)')
+    changes = (
+        ('    uint8_t buf[32];', '    uint8_t buf[32] KEYCORE_PIN_WIPE(32);', 1),
+        ('    uint8_t t[32];', '    uint8_t t[32] KEYCORE_PIN_WIPE(32);', 1),
+        ('        uint8_t sharedSecret[64];', '        uint8_t sharedSecret[64] KEYCORE_PIN_WIPE(64);', 3),
+        ('        uint8_t paddedNewPin[256 + IV_SIZE] = { 0 };', '        uint8_t paddedNewPin[256 + IV_SIZE] KEYCORE_PIN_WIPE(padded) = { 0 };', 2),
+        ('        uint8_t hsh[35], dhash[32];', '        uint8_t hsh[35] KEYCORE_PIN_WIPE(35), dhash[32] KEYCORE_PIN_WIPE(32);', 1),
+        ('        uint8_t pin_data[PIN_DATA_LEN];', '        uint8_t pin_data[PIN_DATA_LEN] KEYCORE_PIN_WIPE(35);', 2),
+        ('        uint8_t dhash[32], off = 3;', '        uint8_t dhash[32] KEYCORE_PIN_WIPE(32), off = 3;', 2),
+        ('        uint8_t paddedNewPin[64], poff =', '        uint8_t paddedNewPin[64] KEYCORE_PIN_WIPE(64), poff =', 1),
+    )
+    text = path.read_text()
+    for old, new, count in changes:
+        if text.count(old) != count:
+            raise RuntimeError(f"Unexpected PIN secret declaration: {path}: {old}")
+        text = text.replace(old, new)
+    path.write_text(text)
+
+
 def prepare(source, stage, integrated):
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
+    add_pin_secret_cleanup(stage)
     sdk = stage / 'pico-keys-sdk'
     button = sdk / 'src/button.c'
     replace_once(button, '#include "button.h"', '#include "button.h"\n#include "presence.h"')
