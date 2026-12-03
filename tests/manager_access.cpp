@@ -43,4 +43,34 @@ void testModes(){
 	CHECK(!access.admit(O::ReadPassword,evidence(T::VerifiedHttps,true,false,false,false)) && access.admit(O::ReadPassword,all()));
 	CHECK(access.select(M::Restricted,false) && !access.admit(O::PublicInfo,all()));
 }
-int main(){ testModes(); std::cout<<"manager access tests PASS\n"; }
+void testSettingPolicy(){
+	using A=ManagerSettingApproval;
+	for(unsigned enabled=0;enabled<2;++enabled){
+		for(unsigned value=0;value<5;++value){
+			const auto approval=static_cast<A>(value);
+			ManagerAccess access({true,true,false},{enabled!=0,approval,A::Both});
+			for(auto mode:{M::Basic,M::Secure}){
+				CHECK(access.select(mode,true));
+				auto transport=T::Http;
+				if(mode==M::Secure){ transport=T::VerifiedHttps; }
+				for(unsigned bits=0;bits<8;++bits){
+					const bool owner=bits&1, fresh=bits&2, physical=bits&4;
+					const ManagerEvidence e{transport,owner,fresh,physical,false,access.generation()};
+					bool expected=false;
+					if(mode==M::Basic){ expected=enabled && physical && value<2; }
+					else if(owner && (!enabled || physical)){
+						switch(approval){
+						case A::Session: expected=true; break;
+						case A::Physical: expected=enabled && physical; break;
+						case A::Reauthenticate: expected=fresh; break;
+						case A::Both: expected=enabled && physical && fresh; break;
+						}
+					}
+					CHECK(access.admit(O::ApplyKeymap,e)==expected);
+					CHECK(access.admit(O::SaveKeymap,e)==(mode==M::Secure && enabled && owner && fresh && physical));
+				}
+			}
+		}
+	}
+}
+int main(){ testModes(); testSettingPolicy(); std::cout<<"manager access tests PASS\n"; }
