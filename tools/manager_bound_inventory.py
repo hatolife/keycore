@@ -1,7 +1,9 @@
 """本体保存用台帳の認証付きRAMサービス。実Flash I/Oは上位層が担当する。"""
-from credential_inventory import plan_recovery, plan_replacement
+from hashlib import sha256
+from hmac import compare_digest, new as hmac_new
+from credential_inventory import decode, plan_recovery, plan_replacement
 from credential_selection import CredentialSelection
-from inventory_bindings import MAX_LOCAL_BYTES, pack, unpack, plan_bound_capture, plan_local_edit
+from inventory_bindings import MAX_LOCAL_BYTES, binding_tag, pack, unpack, plan_bound_capture, plan_local_edit
 from inventory_device_metadata import plan_device_metadata
 from inventory_times import plan_reported_time
 from manager_access import Action
@@ -50,7 +52,7 @@ class ManagerBoundInventory:
 			return rows
 		return self._access.run_local(Action.READ_LOCAL, begin)
 
-	def capture(self, connection, device_identity, handle, catalog, key, device, observed_at, confirmed):
+	def capture(self, connection, device_identity, handle, catalog, key, device, observed_at, confirmed, *, comment=None, display_label=None):
 		def edit():
 			pending, self._pending = self._pending, None
 			if pending != (self._access.device_epoch(), device_identity, self._revision):
@@ -58,10 +60,36 @@ class ManagerBoundInventory:
 				raise ValueError('stale capture selection')
 			selected = self._selection.consume_inventory(connection, handle, catalog, confirmed)
 			candidate, ident = plan_bound_capture(self._local, self._local, key, device_identity, selected, catalog, device, observed_at, confirmed)
+			# 明示された付加情報も同じ保存候補へ反映し、失敗時は観測日時も更新しない。
+			if comment is not None or display_label is not None:
+				inventory, _, _ = unpack(candidate)
+				item = next(i for i in decode(inventory)['items'] if i['id'] == ident)
+				candidate = plan_local_edit(candidate, candidate, plan_metadata(inventory, item, comment, display_label))
 			self._local = self._check(candidate)
 			self._revision += 1
 			return ident
 		return self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def resolve(self, connection, device_identity, handle, catalog, key, device, confirmed):
+		def read():
+			# 照合だけでは記録や日時を変更しない。選択は一度限りとする。
+			pending, self._pending = self._pending, None
+			if pending != (self._access.device_epoch(), device_identity, self._revision):
+				self._selection.invalidate()
+				raise ValueError('stale capture selection')
+			selected = self._selection.consume_inventory(connection, handle, catalog, confirmed)
+			inventory, bindings, key_check = unpack(self._local)
+			tag = binding_tag(key, device_identity, selected)
+			if key_check is not None and not compare_digest(key_check, hmac_new(key, b'KeyCore/Inventory/v1/key-check', sha256).hexdigest()):
+				raise ValueError('binding key changed')
+			ident = bindings.get(tag)
+			if ident is None:
+				return None
+			item = next(i for i in decode(inventory)['items'] if i['id'] == ident)
+			if item['presence'] != 'present' or (item['device'], item['rp_id'], item['service'], item['account']) != (device, selected.rp_id, selected.service, selected.account):
+				raise ValueError('bound record changed; explicit review required')
+			return item
+		return self._access.run_local(Action.READ_LOCAL, read)
 
 	def _edit(self, operation):
 		def edit():
