@@ -13,6 +13,7 @@
 #ifdef KEYCORE_USB_SAVE_PREVIEW
 #include "flash/reserved_port.h"
 #include "usb_save_hooks.h"
+#include <hardware/sync.h>
 #include <save_feature.hpp>
 #include <save_hid_completion.hpp>
 extern "C" uint8_t ITF_CONFIG;
@@ -23,7 +24,6 @@ extern "C" uint8_t ITF_CONFIG;
 #endif
 #include "flash/reserved_port.hpp"
 #include <reserved_keymap_store.hpp>
-#include <hardware/sync.h>
 #include <hardware/structs/usb.h>
 #include <hardware/regs/usb.h>
 #endif
@@ -47,6 +47,10 @@ constexpr std::uint32_t boardId=0x5049434fu;
 Configuration config(dynamic,boardId);
 KeymapTransaction<count*2> transaction(dynamic,boardId,30000);
 #ifdef KEYCORE_USB_SAVE_PREVIEW
+struct InterruptLock {
+	const std::uint32_t state=save_and_disable_interrupts();
+	~InterruptLock(){ restore_interrupts(state); }
+};
 #ifdef KEYCORE_USB_SAVE_WRITE
 std::uint32_t writeToken=0;
 bool writeCheck();
@@ -139,6 +143,10 @@ extern "C" void keycore_keyboard_task(void){
 }
 // 設定用HIDのFeature Reportだけから呼び出す。認証用インターフェースとは共有しない。
 extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
+#ifdef KEYCORE_USB_SAVE_PREVIEW
+	InterruptLock lock;
+	if(!keycore_usb_set_consume(ITF_CONFIG,size)){ feature.reset(); gate.reset(); return; }
+#endif
 	syncUsbSession();
 	if(!online()){ disconnect(); return; }
 	const auto now=to_ms_since_boot(get_absolute_time());
