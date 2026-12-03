@@ -12,12 +12,13 @@ class ManagerBoundInventory:
 	def __init__(self, access, local, capacity):
 		if type(capacity) is not int or not 1 <= capacity <= MAX_LOCAL_BYTES:
 			raise ValueError('invalid inventory capacity')
-		inventory, bindings = unpack(local)
+		inventory, bindings, key_check = unpack(local)
 		self._access = access
 		self._capacity = capacity
-		self._local = self._check(pack(inventory, bindings))
+		self._local = self._check(pack(inventory, bindings, key_check))
 		self._selection = CredentialSelection()
 		self._pending = None
+		self._revision = 0
 
 	def _check(self, candidate):
 		if len(candidate) > self._capacity:
@@ -45,27 +46,29 @@ class ManagerBoundInventory:
 			if not isinstance(device_identity, bytes) or len(device_identity) != 32 or not any(device_identity):
 				raise ValueError('invalid verified device identity')
 			rows = self._selection.refresh(connection, catalog)
-			self._pending = (epoch, device_identity, self._local)
+			self._pending = (epoch, device_identity, self._revision)
 			return rows
 		return self._access.run_local(Action.READ_LOCAL, begin)
 
 	def capture(self, connection, device_identity, handle, catalog, key, device, observed_at, confirmed):
 		def edit():
 			pending, self._pending = self._pending, None
-			if pending != (self._access.device_epoch(), device_identity, self._local):
+			if pending != (self._access.device_epoch(), device_identity, self._revision):
 				self._selection.invalidate()
 				raise ValueError('stale capture selection')
 			selected = self._selection.consume_inventory(connection, handle, catalog, confirmed)
 			candidate, ident = plan_bound_capture(self._local, self._local, key, device_identity, selected, catalog, device, observed_at, confirmed)
 			self._local = self._check(candidate)
+			self._revision += 1
 			return ident
 		return self._access.run_local(Action.EDIT_METADATA, edit)
 
 	def _edit(self, operation):
 		def edit():
-			inventory, _ = unpack(self._local)
+			inventory, _, _ = unpack(self._local)
 			candidate = operation(inventory)
 			self._local = self._check(plan_local_edit(self._local, self._local, candidate))
+			self._revision += 1
 		self._access.run_local(Action.EDIT_METADATA, edit)
 
 	def edit_metadata(self, expected, comment, display_label):
@@ -85,8 +88,9 @@ class ManagerBoundInventory:
 		def edit():
 			if type(epoch) is not int or epoch != self._access.device_epoch():
 				raise ValueError('stale device observation')
-			inventory, _ = unpack(self._local)
+			inventory, _, _ = unpack(self._local)
 			candidate, ident = plan_device_metadata(inventory, expected, **observation)
 			self._local = self._check(plan_local_edit(self._local, self._local, candidate))
+			self._revision += 1
 			return ident
 		return self._access.run_local(Action.EDIT_METADATA, edit)
