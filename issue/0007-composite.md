@@ -1,7 +1,7 @@
 # 0007 認証・キーボード統合 (C)
 
 状態: 作業中
-進捗: 共通承認6方式・USB世代拘束BOOTSEL統合と局所試験済み、通常物理キー/HID抑止・Manager・実験モード残り
+進捗: 物理承認ボード接続API・局所試験済み、Pico/SS44走査・HID抑止・Manager・製品回帰残り
 
 - [x] 固定版 Pico Keys SDK の main.c、usb.c、hid.c、usb_descriptors.c、button.c を確認。
 - [x] FIDO HID と Keyboard HID の別インターフェースを利用。execute_tasks の tud_task 後に処理（物理承認待ち中も呼ばれる）。
@@ -40,3 +40,13 @@ BOOTSEL検出は上流を維持し、通常キーと認証承認を分離。上�
 - ARM生成要求: [Pico 47053960063](https://github.com/hatolife/keycore/actions/runs/47053960063)、[SS44 47053959950](https://github.com/hatolife/keycore/actions/runs/47053959950)。対象artifact-build commit `5e4f23a5ef08fb9e17131cf00ca6d33a4d619476`。実機・規格適合性は未確認。
 
 残り: Pico/SS44の信頼済みローカル物理走査からの接続、承認対象キーの通常HID許可/抑止/成立時のみ抑止とTapHold/Tap Danceの整合、通知・ボード能力/既定値・Managerからの保護された変更（0024/0025連携）、非準拠実験構成の明示分離、設定操作との実排他（0019）、複合版の最終ホスト/ARM回帰（0018/0022）。実機は0066。現在は作業中を維持する。
+
+## 物理承認ボード接続API（2026-12-03）
+
+- [x] 既存C ABIを維持し、ボード能力・承認方針・信頼済み入力取得コールバックを共通ブリッジに追加。
+- [x] 設定操作中・非信頼入力・USB世代変更の拒否、認証要求中の方針変更禁止、状態照会、一回限りの承認を局所試験。
+- [x] GCC/Clang C++14（警告エラー化）、Clang ASan/UBSan、C11ヘッダコンパイル成功（取得したソースと模擬TinyUSB）。GitHub上の変更3ファイルは試験時のblob SHAと一致。
+- [ ] Pico/SS44のボード定義・ローカル走査・設定排他・通知・HID抑止を実際のコールバックに接続する。既定は引き続きBOOTSEL。自動承認は未実装。
+- [ ] 全体CTest・製品CTAP回帰・今回の変更を含むARM生成（未実行）。実機は0066。
+
+実装コミット: d8afe9e、b2d81e1、f24f302。並行更新との競合を避け、mainへファイル単位で反映。
