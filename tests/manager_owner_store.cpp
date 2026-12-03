@@ -59,6 +59,13 @@ void testStore(){
 	auto next=record(2); next.binding.vault[0]^=1; CHECK(store.commitRecovery(reserved,next,yes)==C::Failed);
 	next=record(2); CHECK(store.commitRecovery(reserved,next,yes)==C::Saved && store.commitRecovery(reserved,next,yes)==C::Conflict);
 	Log reboot(flash,auth); Store reopened(reboot,permit,factory,8); RecoverySnapshot loaded; CHECK(reopened.loadRecovery(loaded) && loaded.binding.generation==2 && loaded.owner.attempts==next.owner.attempts);
+	auto third=record(3); auto stale=loaded; --stale.owner.attempts.remaining;
+	CHECK(reopened.commitChange(stale,third,yes)==C::Failed);
+	auto invalidNext=third; invalidNext.owner.recoveryAttempts.remaining=7;
+	CHECK(reopened.commitChange(loaded,invalidNext,yes)==C::Failed);
+	CHECK(reopened.commitChange(loaded,third,[](){ return false; })==C::Denied);
+	CHECK(reopened.commitChange(loaded,third,yes)==C::Saved && reopened.commitChange(loaded,third,yes)==C::Conflict);
+	CHECK(reopened.loadRecovery(loaded) && loaded.binding.generation==3);
 	flash.budget=260; auto nextAttempt=loaded.owner.attempts; --nextAttempt.remaining; ++nextAttempt.revision;
 	CHECK(!reopened.replace(loaded.owner.attempts,nextAttempt) && reopened.initialState()==S::Unavailable);
 	Log reboot2(flash,auth); Store damaged(reboot2,permit,factory,8); CHECK(!damaged.loadRecovery(loaded) && damaged.initialState()==S::Unavailable);
