@@ -1,0 +1,91 @@
+#pragma once
+#include <cstdint>
+namespace keycore {
+enum class ManagerMode : std::uint8_t { Restricted, Basic, Secure, Paired };
+enum class ManagerTransport : std::uint8_t { Http, ConfigHid, VerifiedHttps, PairedEncrypted };
+enum class ManagerOperation : std::uint8_t {
+	PublicInfo, ReadKeymap, ApplyKeymap, SaveKeymap, OwnerAuthenticate,
+	ReadPasskeys, EditPasskeyMetadata, DeletePasskey, ReadOtpCode, EditOtp,
+	ExportBackup, ImportBackup, ChangeOwnerAuthentication, FactoryReset,
+	RegisterClient, RevokeClient, ReadPassword, EditPassword,
+	ExportFidoKey, ReadOtpSeed, RawCtap
+};
+struct ManagerCapabilities { bool basic=false, secure=false, paired=false; };
+// 内部の通信・認証・物理入力処理が生成する証拠。HTTP本文やHID要求を直接変換してはならない。
+struct ManagerEvidence {
+	ManagerTransport transport=ManagerTransport::Http;
+	bool owner=false, freshOperationAuth=false, physicalApproval=false, pairedScope=false;
+	std::uint32_t generation=0;
+};
+// 通信・本人確認・操作の実行から独立した入場判定。セッション・再認証の対象拘束と消費は呼出し側の責務とする。
+class ManagerAccess {
+	const ManagerCapabilities caps_;
+	ManagerMode mode_=ManagerMode::Restricted;
+	std::uint32_t generation_=1;
+	void invalidate(){ if(generation_){ ++generation_; } }
+	bool supported(ManagerMode mode) const{
+		switch(mode){
+		case ManagerMode::Restricted: return true;
+		case ManagerMode::Basic: return caps_.basic;
+		case ManagerMode::Secure: return caps_.secure;
+		case ManagerMode::Paired: return caps_.paired;
+		}
+		return false;
+	}
+public:
+	explicit ManagerAccess(ManagerCapabilities caps):caps_(caps){}
+	ManagerMode mode() const{ return mode_; }
+	std::uint32_t generation() const{ return generation_; }
+	void stop(){ mode_=ManagerMode::Restricted; invalidate(); }
+	void connectionChanged(){ stop(); }
+	// モード選択は信頼された物理操作経路からだけ呼ぶ。停止は常に許可する。
+	bool select(ManagerMode mode,bool physical){
+		if(mode==ManagerMode::Restricted){ stop(); return true; }
+		if(!physical || !generation_ || !supported(mode)){ return false; }
+		invalidate(); if(!generation_){ mode_=ManagerMode::Restricted; return false; }
+		mode_=mode; return true;
+	}
+	bool admit(ManagerOperation op,const ManagerEvidence& e) const{
+		if(!generation_ || e.generation!=generation_){ return false; }
+		switch(mode_){
+		case ManagerMode::Restricted: return false;
+		case ManagerMode::Basic:
+			if(e.transport!=ManagerTransport::Http && e.transport!=ManagerTransport::ConfigHid){ return false; }
+			switch(op){
+			case ManagerOperation::PublicInfo:
+			case ManagerOperation::ReadKeymap: return true;
+			case ManagerOperation::ApplyKeymap:
+			case ManagerOperation::SaveKeymap: return e.physicalApproval;
+			default: return false;
+			}
+		case ManagerMode::Secure:
+			if(e.transport!=ManagerTransport::VerifiedHttps){ return false; }
+			switch(op){
+			case ManagerOperation::PublicInfo:
+			case ManagerOperation::ReadKeymap:
+			case ManagerOperation::OwnerAuthenticate: return true;
+			case ManagerOperation::ApplyKeymap:
+			case ManagerOperation::SaveKeymap: return e.physicalApproval;
+			case ManagerOperation::ReadPasskeys:
+			case ManagerOperation::EditPasskeyMetadata:
+			case ManagerOperation::ReadOtpCode: return e.owner;
+			case ManagerOperation::ReadPassword:
+			case ManagerOperation::DeletePasskey:
+			case ManagerOperation::EditOtp:
+			case ManagerOperation::EditPassword:
+			case ManagerOperation::ExportBackup:
+			case ManagerOperation::ImportBackup:
+			case ManagerOperation::ChangeOwnerAuthentication:
+			case ManagerOperation::RegisterClient:
+			case ManagerOperation::RevokeClient: return e.owner && e.freshOperationAuth;
+			case ManagerOperation::FactoryReset: return e.owner && e.freshOperationAuth && e.physicalApproval;
+			default: return false;
+			}
+		case ManagerMode::Paired:
+			if(e.transport!=ManagerTransport::PairedEncrypted || !e.pairedScope){ return false; }
+			return op==ManagerOperation::ReadOtpCode || op==ManagerOperation::ReadPassword;
+		}
+		return false;
+	}
+};
+}
