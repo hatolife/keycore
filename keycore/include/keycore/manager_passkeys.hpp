@@ -58,7 +58,7 @@ template<class Backend> class ManagerPasskeys {
 	ManagerOwnerSession& owner_;
 	ManagerWriteCoordinator& coordinator_;
 	Backend& backend_;
-	std::uint64_t serial_=0,view_=0,channel_=0;
+	std::uint64_t serial_=0,view_=0,channel_=0,fidoGeneration_=0;
 	std::uint32_t generation_=0,session_=0,opened_=0,index_=0;
 	ManagerPasskeyInfo info_{};
 	ManagerPasskeyRecord selected_{};
@@ -66,7 +66,7 @@ template<class Backend> class ManagerPasskeys {
 	ManagerWriteTarget pending_{};
 	static void wipe(ManagerPasskeyRecord& r){ auto* p=reinterpret_cast<volatile unsigned char*>(&r); for(std::size_t i=0;i<sizeof(r);++i){ p[i]=0; } }
 	void clearSelection(){ wipe(selected_); selectedValid_=false; index_=0; }
-	void clear(){ if(pending_.target){ owner_.cancelReauth(pending_.channel,ManagerOperation::DeletePasskey,pending_.target); coordinator_.cancelReservation(pending_); } pending_={}; view_=channel_=0; generation_=session_=opened_=0; info_={}; clearSelection(); }
+	void clear(){ if(pending_.target){ owner_.cancelReauth(pending_.channel,ManagerOperation::DeletePasskey,pending_.target); coordinator_.cancelReservation(pending_); } pending_={}; view_=channel_=fidoGeneration_=0; generation_=session_=opened_=0; info_={}; clearSelection(); }
 	bool peer(const ManagerPasskeyPeer& p,std::uint32_t now){
 		if(!p.usbManagement || !p.channel || p.transport!=ManagerTransport::VerifiedHttps || p.generation!=access_.generation()){ return false; }
 		return owner_.admit(p.channel,ManagerOperation::ReadPasskeys,0,false,now);
@@ -80,7 +80,7 @@ public:
 	~ManagerPasskeys(){ clear(); }
 	std::uint32_t currentTime(std::uint32_t fallback){ return backend_.now(fallback); }
 	void poll(std::uint32_t now){
-		if(view_ && (generation_!=access_.generation() || owner_.sessionId(channel_,now)!=session_ || now-opened_>=60000u || (pending_.target && !coordinator_.reservationValid(pending_,now)))){ clear(); }
+		if(view_ && (fidoGeneration_!=coordinator_.fidoGeneration() || generation_!=access_.generation() || owner_.sessionId(channel_,now)!=session_ || now-opened_>=60000u || (pending_.target && !coordinator_.reservationValid(pending_,now)))){ clear(); }
 	}
 	void channelClosed(std::uint64_t channel){ if(channel && channel==channel_){ clear(); } coordinator_.channelClosed(channel); }
 	void invalidate(){ clear(); }
@@ -89,7 +89,7 @@ public:
 		if(!peer(p,now)){ return R::Denied; }
 		if(pending_.target){ return R::Busy; }
 		clear();
-		if(serial_==UINT64_MAX){ return R::Unavailable; }
+		if(serial_==UINT64_MAX || !coordinator_.fidoGeneration()){ return R::Unavailable; }
 		const auto session=owner_.sessionId(p.channel,now);
 		const auto lock=coordinator_.beginRead(now); if(!lock){ return R::Busy; }
 		ManagerPasskeyInfo current{};
@@ -97,7 +97,7 @@ public:
 		coordinator_.finishRead(lock); now=currentTime(now);
 		if(!ok || !valid(current)){ return R::Unavailable; }
 		if(!session || owner_.sessionId(p.channel,now)!=session || p.generation!=access_.generation()){ return R::Denied; }
-		view_=++serial_; channel_=p.channel; generation_=p.generation; session_=session; opened_=now; info_=current;
+		view_=++serial_; fidoGeneration_=coordinator_.fidoGeneration(); channel_=p.channel; generation_=p.generation; session_=session; opened_=now; info_=current;
 		out={view_,info_.existing,info_.remaining}; return R::Ok;
 	}
 	R read(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,ManagerPasskeyDisplay& out){
