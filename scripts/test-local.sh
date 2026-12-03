@@ -27,6 +27,11 @@ else
 	run_cpp clang++ clang-asan '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer' '-DCMAKE_EXE_LINKER_FLAGS='
 fi
 python3 tests/test_module_selection.py
+if command -v node >/dev/null 2>&1; then
+	node tests/oath_import.js
+else
+	printf 'SKIP: OATH registration parsing test (requires Node.js)\n'
+fi
 python3 tests/test_prepare_firmware.py
 if [ -n "${PICO_FIDO_DIR:-}" ]; then
 	python3 tests/test_attach_reserved_port.py
