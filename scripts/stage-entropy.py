@@ -2,6 +2,7 @@
 """固定上流の作業コピーにだけ隔離乱数評価パッチを適用する。"""
 import argparse
 from pathlib import Path
+from stage_entropy_reset import stage_reset_entropy
 
 
 def replace(path, old, new, count=1):
@@ -215,6 +216,7 @@ void *cbor_thread(void *arg);''')
     replace(path, '        random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len));\n        if (layer_count == 1) {', '        if (random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len)) != 0) { error = CborErrorImproperValue; }\n        else if (layer_count == 1) {')
     replace(path, '        *blob_len = total_len;', '        if (error == CborNoError) { *blob_len = total_len; }')
     replace(path, '        random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge)));', '        if (random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge))) != 0) { vault_enrollment_reset(); VAULT_CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    stage_reset_entropy(fido, replace)
     # 評価済みでない構成を通常ファームウェアと混在させない。
     with (stage / 'CMakeLists.txt').open('a') as f:
         f.write('''\n# KeyCore isolated entropy evaluation\nif(ENABLE_OATH_APP OR ENABLE_OTP_APP OR ENABLE_EDDSA OR ENABLE_PQC OR USB_ITF_LWIP OR ESP_PLATFORM)
