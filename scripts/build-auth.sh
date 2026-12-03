@@ -20,6 +20,17 @@ if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
 	set -- "$@" "-DKEYCORE_BOARD_DIR=$KEYCORE_BOARD_DIR"
 	name="external-$board-$mode"
 fi
+# 未評価のROSCはPico 1の明示評価版だけに接続する。
+entropy_eval=${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}
+case "$entropy_eval" in
+	0) ;;
+	1) [ "$mode" = minimal ] || [ "$mode" = integrated ] || { printf 'Entropy evaluation requires minimal or integrated mode\n' >&2; exit 2; }
+		[ "$board" = pico ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] || { printf 'Entropy evaluation requires isolated Pico 1 without reserved Flash\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_ENTROPY_EXPERIMENTAL_ROSC=ON
+		name="$name-entropy-evaluation"
+		;;
+	*) printf 'Invalid KEYCORE_ENTROPY_EXPERIMENTAL_ROSC\n' >&2; exit 2 ;;
+esac
 # 外部分割ボードの生入力証拠版は通常版と別出力にする。
 split_raw=${KEYCORE_SPLIT_RAW_EVIDENCE:-0}
 case "$split_raw" in
@@ -90,6 +101,7 @@ if [ "$mode" != baseline ]; then
 	source="$run/source"
 	python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode"
 fi
+if [ "$entropy_eval" = 1 ]; then python3 "$root/scripts/stage-entropy.py" "$source"; fi
 # 対象の2MiB RP2040ボードでのみ予約領域を有効にする。
 reserve=${KEYCORE_RESERVE_KEYMAP_FLASH:-0}
 case "$reserve" in
