@@ -14,10 +14,16 @@ ROOT = Path(__file__).resolve().parents[1]
 @unittest.skipUnless(os.environ.get('PICO_FIDO_DIR'), 'pinned Pico Fido source required')
 class ProductPresenceTest(unittest.TestCase):
 	def test_button_wait(self):
+		self.check_button_wait('minimal')
+
+	def test_integrated_button_wait(self):
+		self.check_button_wait('integrated')
+
+	def check_button_wait(self, mode):
 		with tempfile.TemporaryDirectory() as temp:
 			root = Path(temp)
 			stage = root / 'product'
-			subprocess.run([sys.executable, str(ROOT/'scripts/prepare-firmware.py'), os.environ['PICO_FIDO_DIR'], str(stage), 'minimal'], check=True)
+			subprocess.run([sys.executable, str(ROOT/'scripts/prepare-firmware.py'), os.environ['PICO_FIDO_DIR'], str(stage), mode], check=True)
 			text = (stage/'pico-keys-sdk/src/button.c').read_text()
 			# 実機依存の周辺処理だけを代替し、製品パッチ後の関数本体を変更せずコンパイルする。
 			start = text.index('int button_wait(void) {')
@@ -30,7 +36,16 @@ class ProductPresenceTest(unittest.TestCase):
 				with self.subTest(compiler=compiler):
 					self.assertIsNotNone(shutil.which(compiler))
 					exe = root/compiler
-					subprocess.run([compiler,'-std=c11','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer','-fno-pie','-no-pie','-I'+str(ROOT/'keycore/auth'),str(source),'-o',str(exe)], check=True)
+					flags = ['-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer','-fno-pie']
+					include = '-I'+str(ROOT/'keycore/auth')
+					if mode == 'integrated':
+						cxx = {'gcc':'g++','clang':'clang++'}[compiler]
+						self.assertIsNotNone(shutil.which(cxx))
+						obj = root/(compiler+'.o')
+						subprocess.run([compiler,'-std=c11',*flags,include,'-DKEYCORE_TEST_INTEGRATED','-c',str(source),'-o',str(obj)], check=True)
+						subprocess.run([cxx,'-std=c++14',*flags,'-no-pie','-I'+str(ROOT/'tests/fake'),str(obj),str(ROOT/'tests/product_presence_usb_fixture.cpp'),str(ROOT/'keycore/auth/physical_presence_bridge.cpp'),'-o',str(exe)], check=True)
+					else:
+						subprocess.run([compiler,'-std=c11',*flags,'-no-pie',include,str(source),'-o',str(exe)], check=True)
 					subprocess.run([str(exe)], check=True, timeout=10)
 
 
