@@ -29,13 +29,15 @@ template<std::size_t N> bool expand(const SecretBuffer<32>& root,const char (&la
 }
 }
 // 登録用の候補レコードだけを生成する。rngは信頼できる暗号乱数源とし、永続化・登録許可は上位処理が担う。
-template<class Rng> bool createManagerCredential(ManagerCredential& out,std::uint32_t generation,std::uint32_t iterations,const std::uint8_t* password,std::size_t size,Rng rng){
+template<class Rng> bool createManagerCredential(ManagerCredential& out,std::uint32_t generation,std::uint32_t iterations,const std::uint8_t* password,std::size_t size,Rng rng,SecretBuffer<32>* wrapping=nullptr){
 	using namespace manager_credential_detail;
+	if(wrapping){ wrapping->clear(); }
 	if(!validPassword(password,size) || !generation || iterations<ManagerKdfMin || iterations>ManagerKdfMax){ return false; }
 	ManagerCredential candidate{}; candidate.version=1; candidate.generation=generation; candidate.iterations=iterations;
 	if(!rng(candidate.salt.data(),candidate.salt.size()) || !valid(candidate)){ return false; }
 	SecretBuffer<32> material;
 	if(!root(candidate,password,size,material) || !expand(material,"KeyCore/Manager/v1/verify",candidate.verifier.data())){ return false; }
+	if(wrapping && !expand(material,"KeyCore/Manager/v1/wrap",wrapping->data())){ wrapping->clear(); return false; }
 	out=candidate; return true;
 }
 // 必ず試行制限の照合コールバック内から呼ぶ。保存庫保護鍵は結果Acceptedと最終許可が成立するまで公開しない。
