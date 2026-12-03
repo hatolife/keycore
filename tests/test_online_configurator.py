@@ -5,10 +5,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 MOCK = '''() => {
- const d={collections:[{usagePage:0xff44,usage:1,featureReports:[{reportId:0}]}],opened:false,productName:'Mock KeyCore',keys:2,layers:1,actions:[[4,0,0,0],[5,0,0,0]],allowed:true,idle:true,board:0x53533434,writes:0,corrupt:false,staged:null,commits:0,unsupported:false,loseCommit:false,failChunk:false,saveRequests:0,saveQueries:0,tokens:[],saveState:1,saveUnsupported:false,loseSave:false,badReceipt:false,
+ const d={collections:[{usagePage:0xff44,usage:1,featureReports:[{reportId:0}]}],opened:false,productName:'Mock KeyCore',keys:2,layers:1,actions:[[4,0,0,0],[5,0,0,0]],allowed:true,idle:true,board:0x53533434,writes:0,corrupt:false,staged:null,commits:0,unsupported:false,loseCommit:false,failChunk:false,saveRequests:0,saveQueries:0,tokens:[],saveState:1,receipt:0,saveUnsupported:false,loseSave:false,badReceipt:false,
  async open(){this.opened=true;},async close(){this.opened=false;},
  async sendFeatureReport(id,p){if(id!==0||p.length!==16)throw Error('bad report');this.p=p.slice();},
- async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[6]*this.keys+r[4]+256*r[5];if(op===1){new DataView(r.buffer).setUint16(4,this.keys,true);r[8]=+this.allowed;r[9]=+this.idle;r[6]=this.layers;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(op===9||op===10){const v=new DataView(r.buffer);if(op===9){this.saveRequests++;this.tokens.push(v.getUint32(8,true));this.saveState=1;if(this.loseSave)throw Error('lost save reply');}else this.saveQueries++;if(this.saveUnsupported){r.fill(0,4);r[3]=3;}else{r[12]=this.saveState;if(this.badReceipt)r[8]^=1;}}else if(op>=5){r.fill(0,4);if(this.unsupported){r[3]=3;}else if(op===5){this.staged=[];}else if(op===6){if(this.failChunk){this.staged=null;r[3]=4;}else this.staged.push(...this.p.slice(8));}else if(op===7){this.actions=[this.staged.slice(12,16),this.staged.slice(16,20)];this.staged=null;this.commits++;if(this.loseCommit)throw Error('lost reply');}else if(op===8){this.staged=null;}}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
+ async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[6]*this.keys+r[4]+256*r[5];if(op===1){new DataView(r.buffer).setUint16(4,this.keys,true);r[8]=+this.allowed;r[9]=+this.idle;r[6]=this.layers;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(op===9||op===10){const v=new DataView(r.buffer),token=v.getUint32(8,true);if(op===9)this.saveRequests++;else this.saveQueries++;if(this.saveUnsupported){r.fill(0,4);r[3]=3;}else if(op===10&&token!==this.receipt){r.fill(0,4);r[3]=8;}else if(op===9&&token<this.receipt){r.fill(0,4);r[3]=2;}else{if(op===9&&token!==this.receipt){this.tokens.push(token);this.receipt=token;this.saveState=1;if(this.loseSave)throw Error('lost save reply');}r[12]=this.saveState;if(this.badReceipt)r[8]^=1;}}else if(op>=5){r.fill(0,4);if(this.unsupported){r[3]=3;}else if(op===5){this.staged=[];}else if(op===6){if(this.failChunk){this.staged=null;r[3]=4;}else this.staged.push(...this.p.slice(8));}else if(op===7){this.actions=[this.staged.slice(12,16),this.staged.slice(16,20)];this.staged=null;this.commits++;if(this.loseCommit)throw Error('lost reply');}else if(op===8){this.staged=null;}}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
  let listener;const h={async requestDevice(o){if(o.filters[0].usagePage!==0xff44)throw Error('bad filter');return [d];},addEventListener(n,f){listener=f;}};
  Object.defineProperty(navigator,'hid',{value:h});window.mock=d;window.unplug=()=>{d.opened=false;listener({device:d});};
 }'''
@@ -160,7 +160,7 @@ class OnlineTest(unittest.TestCase):
 		p.locator('#flash-query').click()
 		expect(p.locator('#flash-status')).to_contain_text('保存済み')
 		self.assertEqual(p.evaluate('mock.saveRequests'),1)
-		self.assertEqual(p.evaluate('mock.saveQueries'),2)
+		self.assertEqual(p.evaluate('mock.saveQueries'),3)
 		expect(p.locator('#flash-request')).to_be_disabled()
 		self.request_flash()
 		expect(p.locator('#flash-status')).to_contain_text('受け付けました')
@@ -177,7 +177,7 @@ class OnlineTest(unittest.TestCase):
 		p.evaluate('mock.saveUnsupported=true')
 		self.request_flash()
 		expect(p.locator('#flash-status')).to_contain_text('未対応')
-		self.assertEqual(p.evaluate('mock.saveRequests'),1)
+		self.assertEqual(p.evaluate('mock.saveRequests'),0)
 		expect(p.locator('#flash-query')).to_be_disabled()
 		p.evaluate('mock.board=null')
 		p.locator('#refresh').click()
@@ -217,7 +217,139 @@ class OnlineTest(unittest.TestCase):
 		p.evaluate('unplug()')
 		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
 		expect(p.locator('#flash-query')).to_be_disabled()
-		self.assertEqual(p.evaluate('mock.saveQueries'),0)
+		self.assertEqual(p.evaluate('mock.saveQueries'),1)
+
+	def stall(self, stage, op):
+		p=self.page
+		p.clock.install()
+		p.evaluate("""([stage,op])=>{
+		 const send=mock.sendFeatureReport.bind(mock),receive=mock.receiveFeatureReport.bind(mock);
+		 window.sent=[];window.received=[];window.release=null;
+		 mock.sendFeatureReport=async(id,packet)=>{sent.push(packet[1]);if(stage==='set'&&packet[1]===op)await new Promise(resolve=>{window.release=resolve;});return send(id,packet);};
+		 mock.receiveFeatureReport=async(id)=>{const current=mock.p[1];received.push(current);if(stage==='get'&&current===op)await new Promise(resolve=>{window.release=resolve;});return receive(id);};
+		}""",[stage,op])
+
+	def expire_stall(self):
+		p=self.page
+		p.wait_for_function('window.release!==null')
+		p.clock.fast_forward(5001)
+		expect(p.locator('#status')).to_contain_text('タイムアウト')
+		for selector in ['#connect','#disconnect','#refresh','#write','#applyBulk','#flash-request','#flash-query']:
+			expect(p.locator(selector)).to_be_disabled()
+		expect(p.locator('#panel')).to_be_hidden()
+
+	def test_flash_set_timeout(self):
+		p=self.page
+		self.stall('set',9)
+		self.request_flash()
+		self.expire_stall()
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		self.assertEqual(p.evaluate('sent.filter(x=>x===9)'),[9])
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		self.assertEqual(p.evaluate('received.filter(x=>x===9)'),[])
+		p.evaluate('unplug()')
+		expect(p.locator('#connect')).to_be_disabled()
+		p.evaluate("$('connect').onclick();$('flash-request').onclick()")
+		self.assertEqual(p.evaluate('sent.filter(x=>x===9)'),[9])
+
+	def test_flash_get_timeout(self):
+		p=self.page
+		self.stall('get',9)
+		self.request_flash()
+		self.expire_stall()
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		self.assertEqual(p.evaluate('mock.saveRequests'),1)
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		self.assertEqual(p.evaluate('sent.filter(x=>x===9||x===10)'),[10,9])
+
+	def test_bulk_chunk_timeout_no_abort(self):
+		p=self.page
+		self.stall('get',6)
+		self.stage_bulk()
+		p.locator('#applyBulk').click()
+		self.expire_stall()
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		self.assertEqual(p.evaluate('sent.filter(x=>x>=5)'),[5,6])
+		self.assertEqual(p.evaluate('mock.commits'),0)
+
+	def test_flash_query_timeout(self):
+		p=self.page
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('受け付けました')
+		self.stall('get',10)
+		p.locator('#flash-query').click()
+		self.expire_stall()
+		p.evaluate('mock.saveState=2;window.release()')
+		p.clock.run_for(1)
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		self.assertEqual(p.evaluate('sent'),[10])
+
+	def test_flash_receipt_collision(self):
+		p=self.page
+		p.evaluate('mock.receipt=1;mock.saveState=2')
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('衝突')
+		self.assertEqual(p.evaluate('mock.saveRequests'),0)
+		expect(p.locator('#write')).to_be_disabled()
+		expect(p.locator('#flash-request')).to_be_disabled()
+
+	def test_flash_probe_timeout(self):
+		p=self.page
+		self.stall('get',10)
+		self.request_flash()
+		self.expire_stall()
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		expect(p.locator('#flash-status')).to_contain_text('送信していません')
+		self.assertEqual(p.evaluate('sent.filter(x=>x>=9)'),[10])
+
+	def test_open_timeout(self):
+		p=self.page
+		p.locator('#disconnect').click()
+		expect(p.locator('#connect')).to_be_enabled()
+		p.clock.install()
+		p.evaluate("()=>{mock.open=()=>new Promise(resolve=>{window.release=()=>{mock.opened=true;resolve();};});}")
+		p.locator('#connect').click()
+		self.expire_stall()
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		self.assertIsNone(p.evaluate('session'))
+		expect(p.locator('#connect')).to_be_disabled()
+
+	def test_close_timeout(self):
+		p=self.page
+		p.clock.install()
+		p.evaluate("()=>{mock.close=()=>new Promise(resolve=>{window.release=()=>{mock.opened=false;resolve();};});}")
+		p.locator('#disconnect').click()
+		self.expire_stall()
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		expect(p.locator('#connect')).to_be_disabled()
+
+	def test_disconnect_during_open(self):
+		p=self.page
+		p.locator('#disconnect').click()
+		expect(p.locator('#connect')).to_be_enabled()
+		p.evaluate("()=>{mock.open=()=>new Promise(resolve=>{window.release=()=>{mock.opened=true;resolve();};});}")
+		p.locator('#connect').click()
+		p.wait_for_function('window.release!==undefined')
+		p.evaluate('unplug();window.release()')
+		expect(p.locator('#status')).to_contain_text('接続開始中に切断')
+		self.assertIsNone(p.evaluate('session'))
+		expect(p.locator('#panel')).to_be_hidden()
+
+	def test_late_completion_without_timer(self):
+		p=self.page
+		p.evaluate("""()=>{const start=performance.now.bind(performance),receive=mock.receiveFeatureReport.bind(mock);let late=0;Object.defineProperty(performance,'now',{value:()=>start()+late});mock.receiveFeatureReport=async id=>{const r=await receive(id);if(mock.p[1]===9)late=6000;return r;};}""")
+		self.request_flash()
+		expect(p.locator('#status')).to_contain_text('タイムアウト')
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		expect(p.locator('#connect')).to_be_disabled()
+		self.assertEqual(p.evaluate('mock.saveRequests'),1)
 
 if __name__=='__main__':
 	unittest.main()

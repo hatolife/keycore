@@ -20,12 +20,17 @@ if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
 	set -- "$@" "-DKEYCORE_BOARD_DIR=$KEYCORE_BOARD_DIR"
 	name="external-$board-$mode"
 fi
-# 未評価のROSCはPico 1の明示評価版だけに接続する。
+# 未評価のROSCはPico 1とSS44の明示評価版だけに接続する。
 entropy_eval=${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}
 case "$entropy_eval" in
 	0) ;;
 	1) [ "$mode" = minimal ] || [ "$mode" = integrated ] || { printf 'Entropy evaluation requires minimal or integrated mode\n' >&2; exit 2; }
-		[ "$board" = pico ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] || { printf 'Entropy evaluation requires isolated Pico 1 without reserved Flash\n' >&2; exit 2; }
+		[ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] || { printf 'Entropy evaluation requires no reserved Flash\n' >&2; exit 2; }
+		if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
+			[ "$board" = waveshare_rp2040_zero ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] && [ "${KEYCORE_SPLIT_RAW_EVIDENCE:-0}" = 1 ] || { printf 'Entropy evaluation requires the SS44 split v2 board\n' >&2; exit 2; }
+		else
+			[ "$board" = pico ] || { printf 'Entropy evaluation requires Pico 1\n' >&2; exit 2; }
+		fi
 		set -- "$@" -DKEYCORE_ENTROPY_EXPERIMENTAL_ROSC=ON
 		name="$name-entropy-evaluation"
 		;;
@@ -53,6 +58,21 @@ case "$ss44_restore" in
 	0) ;;
 	1) [ "$ram_config" = 1 ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] || { printf 'SS44 restore requires the migrated guarded RAM board\n' >&2; exit 2; } ;;
 	*) printf 'Invalid KEYCORE_EXTERNAL_FLASH_RESTORE\n' >&2; exit 2 ;;
+esac
+# SS44の書込み版は起動復元・固定TinyUSB・予約領域の組合せだけで明示生成する。
+ss44_save=${KEYCORE_SS44_APPROVAL_SAVE_PREVIEW:-0}
+case "$ss44_save" in
+	0) ;;
+	1) [ "$ss44_restore" = 1 ] || { printf 'SS44 approval save requires explicit restore configuration\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_APPROVAL_SAVE_PREVIEW=ON ;;
+	*) printf 'Invalid KEYCORE_SS44_APPROVAL_SAVE_PREVIEW\n' >&2; exit 2 ;;
+esac
+ss44_dance=${KEYCORE_SS44_TAP_DANCE_PREVIEW:-0}
+case "$ss44_dance" in
+	0) ;;
+	1) [ "$ram_config" = 1 ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] || { printf 'SS44 Tap Dance requires migrated guarded RAM configuration\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_TAP_DANCE_PREVIEW=ON ;;
+	*) printf 'Invalid KEYCORE_SS44_TAP_DANCE_PREVIEW\n' >&2; exit 2 ;;
 esac
 # 読取り専用の試作ポートは予約版Pico 1のみ明示的に有効化する。
 port=${KEYCORE_EXPERIMENTAL_RESERVED_PORT:-0}
@@ -136,6 +156,8 @@ if [ "$write_save" = 1 ]; then name="$name-write"; fi
 if [ "$split_raw" = 1 ]; then name="$name-split-v2"; fi
 if [ "$ram_config" = 1 ]; then name="$name-ram"; fi
 if [ "$ss44_restore" = 1 ]; then name="$name-restore"; fi
+if [ "$ss44_save" = 1 ]; then name="$name-approval-save"; fi
+if [ "$ss44_dance" = 1 ]; then name="$name-tap-dance"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"

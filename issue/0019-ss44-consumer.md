@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 承認待ち・キー捕捉・保存予約統合試験済み、実Master/USB/Flash接続残り
+進捗: 実Master承認RAM試験経路追加（未実行）、製品開始/通知・USB/Flash統合残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -98,3 +98,12 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各2/2 PASS（新規test_config_
 ## 現在の範囲（棚卸し）
 
 0051/0075は完了済み。SS44は `keyboards/ss44/` のサンプルとして管理する。本チケットは製品向け物理許可・Master/USB接続の主担当、共通Flash保存・外側タスクは [0015](0015-keymap-journal.md) と連携する。0058/0063は決定済み。実機試験は0065/0067/0068/0069へ分離し、実装・ローカル検証・必要ARM生成が残るため作業中を維持する。
+
+
+### 実Masterへの承認RAM試験経路（2026-12-03）
+
+コミット [7950e10](https://github.com/hatolife/keycore/commit/7950e10fc1327c1e894419912b7d5916c6ad2f79) で master.cpp の走査前後・実設定HID・USB世代管理にConfigApprovalFlowを接続するホスト専用SS44_APPROVAL_HOST_PREVIEWを追加した。信頼済み開始の模擬入口だけで承認待ちを開始し、設定HIDからは直接開始しない。固定Basic世代、試験キー0/1・100ms長押しは試験専用であり、製品既定値ではない。保存実行ポートを持たず、通常版・GP8実験版・ARM構成を変更しない。
+
+ss44_approval_master CTestを登録し、実MatrixGpio/Master/ConfigApprovalFlow/TransactionFeatureとUSB SET完了フックを使う模擬試験を追加。通常キー出力、待機開始前からの押下拒否、捕捉中のHID出力抑止、新規物理承認後のRAM編集、USB完了証拠欠落・認証競合・USB世代変更・走査途絶の拒否、右側入力停止との分離を検査する。**今回の新規試験は未実行**。GitHub連携で取得・更新したが、ローカルに完全なソースツリーを展開できていない。Actionsに試験を移していない。
+
+次: 新規CTestをローカルGCC/Clangで実行し、不具合を修正する。信頼済み製品開始経路・通知・Managerモード/保護設定・追加保存要求・USB完了証拠・Ready分類・IRQガード/外側Flashタスクを接続し、ARM生成と回帰を実施する。実機は0065/0067/0068/0069へ分離済み。

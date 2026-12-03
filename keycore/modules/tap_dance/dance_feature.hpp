@@ -30,6 +30,7 @@ template<std::size_t Actions,std::size_t Capacity,class Store> class DanceFeatur
 	}
 public:
 	DanceFeature(Configuration& config,KeymapTransaction<Actions>& normalTx,const DynamicKeymap& map,Store& store,std::uint32_t board,std::uint32_t timeout):normal_(config,normalTx),normalTx_(normalTx),danceTx_(map,board,timeout),map_(map),store_(store),board_(board){}
+	bool active() const{ return normalTx_.active() || danceTx_.active(); }
 	void reset(){ normal_.reset(); danceTx_.abort(); snapshotSize_=0; pending_=false; observed_=false; response_={}; }
 	void tick(std::uint32_t session,std::uint32_t now,bool allowed,bool idle){ sync(session); normal_.tick(session,now,allowed,idle); if(danceTx_.active()){ danceTx_.tick(session,now,allowed,idle); } }
 	bool set(const std::uint8_t* data,std::size_t size,std::uint32_t session,std::uint32_t now,bool allowed,bool idle){

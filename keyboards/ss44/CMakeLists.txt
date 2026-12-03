@@ -56,6 +56,10 @@ add_executable(ss44_config_approval_flow_test test_config_approval_flow.cpp)
 target_link_libraries(ss44_config_approval_flow_test PRIVATE keycore::storage_journal keycore::matrix)
 add_test(NAME ss44_config_approval_flow COMMAND ss44_config_approval_flow_test)
 
+add_executable(ss44_approved_save_hid_test test_approved_save_hid.cpp)
+target_link_libraries(ss44_approved_save_hid_test PRIVATE keycore::storage_journal keycore::matrix)
+add_test(NAME ss44_approved_save_hid COMMAND ss44_approved_save_hid_test)
+
 add_executable(ss44_config_gpio_pico_test test_config_gpio_pico.cpp)
 target_include_directories(ss44_config_gpio_pico_test PRIVATE fake)
 target_link_libraries(ss44_config_gpio_pico_test PRIVATE keycore::configuration)
@@ -66,6 +70,12 @@ target_include_directories(ss44_ram_config_test PRIVATE fake_ram fake "${KEYCORE
 target_compile_definitions(ss44_ram_config_test PRIVATE SS44_RAM_CONFIG_PREVIEW=1 SS44_SPLIT_RAW_EVIDENCE=1)
 target_link_libraries(ss44_ram_config_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid keycore::storage_journal)
 add_test(NAME ss44_ram_config COMMAND ss44_ram_config_test)
+
+add_executable(ss44_approval_master_test test_ram_config.cpp master.cpp "${KEYCORE_ROOT}/auth/usb_save_hooks.cpp")
+target_include_directories(ss44_approval_master_test PRIVATE fake_ram fake "${KEYCORE_ROOT}/auth" "${KEYCORE_ROOT}/include/keycore")
+target_compile_definitions(ss44_approval_master_test PRIVATE SS44_RAM_CONFIG_PREVIEW=1 SS44_SPLIT_RAW_EVIDENCE=1 SS44_LOCAL_CAPTURE_PREVIEW=1 SS44_APPROVAL_HOST_PREVIEW=1)
+target_link_libraries(ss44_approval_master_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid keycore::storage_journal)
+add_test(NAME ss44_approval_master COMMAND ss44_approval_master_test)
 
 add_executable(ss44_restore_test test_ram_config.cpp master.cpp "${KEYCORE_ROOT}/auth/usb_save_hooks.cpp")
 target_include_directories(ss44_restore_test PRIVATE fake_ram fake "${KEYCORE_ROOT}/auth")
@@ -89,3 +99,8 @@ if(TARGET keycore::tap_dance)
 	target_link_libraries(ss44_dance_feature_test PRIVATE keycore::matrix keycore::split keycore::layer_tap keycore::keyboard_hid keycore::tap_dance keycore::configuration)
 	add_test(NAME ss44_dance_feature COMMAND ss44_dance_feature_test)
 endif()
+
+add_executable(ss44_entropy_input_test test_entropy_input.cpp)
+target_compile_definitions(ss44_entropy_input_test PRIVATE KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1)
+target_link_libraries(ss44_entropy_input_test PRIVATE keycore::matrix keycore::split keycore::layer_tap keycore::keyboard_hid)
+add_test(NAME ss44_entropy_input COMMAND ss44_entropy_input_test)

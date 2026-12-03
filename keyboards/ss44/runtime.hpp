@@ -2,6 +2,9 @@
 #include "slave.hpp"
 #include <layer_tap.hpp>
 #include <keyboard_hid.hpp>
+#if defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC) && (defined(SS44_LOCAL_CAPTURE_PREVIEW) || defined(SS44_RAM_CONFIG_PREVIEW))
+#error Entropy evaluation must not share experimental approval or writable configuration
+#endif
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 #include "local_capture.hpp"
 #endif
@@ -34,6 +37,21 @@ class Master {
 #endif
 	keycore::SplitMaster<KeysPerSide> link_;
 	ScanQuiet quiet_;
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	LocalPhysicalInput<KeysPerSide> entryPhysical_;
+#endif
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	bool entropyBlocked_=false;
+	void (*entropyEdge_)()=nullptr;
+#endif
+	void inputEvent(keycore::Event e,bool local){
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+		if(entropyBlocked_){ if(local && entropyEdge_){ entropyEdge_(); } return; }
+#else
+		(void)local;
+#endif
+		engine_.event(e);
+	}
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 	LocalCapture<KeysPerSide> capture_;
 	LocalPhysicalInput<KeysPerSide> physical_;
@@ -60,19 +78,22 @@ public:
 #endif
 	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,Select select,Read read,End end){
 #ifdef SS44_TAP_DANCE_PREVIEW
-		link_.tick(now,[&](keycore::Event e){ engine_.event(e); });
+		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
 #endif
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 		capture_.begin(now);
-		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ if(capture_.forward(e)){ engine_.event(e); } });
+		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ if(capture_.forward(e)){ inputEvent(e,true); } });
 		physical_.capture(now,debounce_);
 		LocalPhysicalSample sample;
 		if(!physical_.take(sample) || !capture_.finish(sample)){ physical_.reset(); }
 		else{ physical_.capture(now,debounce_); }
 #else
-		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ engine_.event(e); });
+		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ inputEvent(e,true); });
 #endif
 		quiet_.sample(now,delay,debounce_);
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+		entryPhysical_.capture(now,debounce_);
+#endif
 	}
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 	// 信頼済みの承認待ち制御からのみ指定する。0は新規捕捉の停止とし、捕捉済みキーの解放は継続して消費する。
@@ -84,10 +105,34 @@ public:
 		out=candidate; return true;
 	}
 #endif
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	bool takeEntryPhysical(std::uint32_t now,LocalPhysicalSample& out){ out={}; LocalPhysicalSample s; if(!entryPhysical_.take(s) || now-s.now>5u){ return false; } out=s; return true; }
+	bool localPressed(std::uint32_t now) const{ return quiet_.pressed(now); }
+#endif
 	bool poll(std::uint32_t now,Frame& request){ return link_.poll(now,request); }
-	bool receive(const Frame& frame,std::uint32_t now){ return link_.receive(frame,now,[&](keycore::Event e){ engine_.event(e); }); }
-	void remote(keycore::Event e){ if(e.key>=KeysPerSide && e.key<KeyCount){ engine_.event(e); } }
-	void tick(std::uint32_t now){ link_.tick(now,[&](keycore::Event e){ engine_.event(e); }); engine_.tick(now); }
+	bool receive(const Frame& frame,std::uint32_t now){ return link_.receive(frame,now,[&](keycore::Event e){ inputEvent(e,false); }); }
+	void remote(keycore::Event e){ if(e.key>=KeysPerSide && e.key<KeyCount){ inputEvent(e,false); } }
+	void tick(std::uint32_t now){
+		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+		if(entropyBlocked_){ return; }
+#endif
+		engine_.tick(now);
+	}
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	// 通常入力と承認処理から独立した信頼済み専用モードだけが呼ぶ。
+	bool beginEntropyInput(std::uint32_t now,bool remoteReleased,void (*edge)()){
+		if(entropyBlocked_ || !edge || !inputsReleased(now,remoteReleased)){ return false; }
+		entropyBlocked_=true; entropyEdge_=edge; return true;
+	}
+	bool entropyBlocked() const{ return entropyBlocked_; }
+	bool localEntropyReleased(std::uint32_t now) const{ return quiet_.released(now); }
+	// 右側の解放証拠は入力復帰にだけ使い、乱数源には使用しない。
+	bool finishEntropyInput(std::uint32_t now,bool remoteReleased){
+		if(!entropyBlocked_ || !inputsReleased(now,remoteReleased)){ return false; }
+		entropyEdge_=nullptr; entropyBlocked_=false; return true;
+	}
+#endif
 	// 左側の生入力・デバウンス・両側のキー処理・未送信レポートを検査する。
 	// 右側の状態鮮度とUSB IN完了は呼出し側が保証する。設定許可そのものではない。
 	bool inputsReleased(std::uint32_t now,bool remoteReleased) const{

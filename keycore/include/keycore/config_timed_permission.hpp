@@ -59,5 +59,7 @@ public:
 	}
 	void finishSave(){ clearSave(); }
 	ConfigSaveApproval saveState() const{ return save_; }
+	std::uint32_t remaining(std::uint32_t now) const{ if(!active_ || now-since_>=sessionMs_){ return 0; } return sessionMs_-(now-since_); }
+	std::uint32_t saveRemaining(std::uint32_t now) const{ const auto session=remaining(now); if(save_==ConfigSaveApproval::None || now-saveSince_>=saveMs_){ return 0; } const auto save=saveMs_-(now-saveSince_); if(save<session){ return save; } return session; }
 };
 }

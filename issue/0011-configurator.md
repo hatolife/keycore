@@ -1,7 +1,7 @@
 # 0011 Configurator のオフライン編集
 
 状態: 作業中
-進捗: 汎用物理配置JSON・共通表示試験済み、Manager統合・製品保存GUI残り
+進捗: 汎用配置・実験保存GUI試験済み、製品Manager統合残り
 
 - [x] KCKM v1の検証・読み書き、可変キー数/レイヤーのGUI編集。
 - [x] 通常キー/修飾、無効、透過、MO、Mod-Tap、Layer-Tapの編集。
@@ -47,3 +47,5 @@ KCKM v1のCRC・Action検証・復号・生成処理を共通ソース化。単�
 実ローカルChromium/Playwrightで共通JSを読み込んだ専用テスト画面4/4 PASS。配置取込み/リセット・選択保持・モデル不変・不正値と重複拒否・ファイル上限・読込み途中のモデル変更・旧Board ID拒否・SS44既定順を確認。Node構文検査成功。試験したJS/試験ファイルのblob SHAをmainと照合し、実HTMLの生成ブロックと接続箇所をGitHubで検査した。test-local.sh allへ登録。実HTML全体のブラウザ回帰、実USB・ARM・実機は未実施。コミット ba371ddf8eaf06fe89802bad83552b791de1f043。
 
 残り: 0024のManager統合、0020の製品保存GUI、実HTMLを含む最終回帰。状態は作業中を維持する。
+
+0020で実験版保存GUIを追加し、実HTMLのオンライン模擬WebHID試験12/12 PASS。製品Managerの排他・認証・保存結果復旧との接続および実機検証は残る。詳細は [0020](0020-online-configurator.md)。

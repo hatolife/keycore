@@ -16,6 +16,9 @@
 <section>
 <button id="connect">デバイスを選択</button> <button id="disconnect" disabled>切断</button> <button id="refresh" disabled>再読み込み</button>
 <p id="device">未接続</p><p id="status" role="status" aria-live="polite"></p>
+<button id="approval-status" disabled>物理承認状態を確認</button>
+<p id="approval-info" role="status" aria-live="polite"></p>
+<p>SS44承認保存版: 左親指行の両端を3秒同時長押ししてBasic選択、全キーを解放してから同じ操作で設定許可を取得し、再読み込みしてください。最初の操作は通常キーとしても出力されるため、入力先に注意してください。</p>
 </section>
 <section id="panel" hidden>
 <label>レイヤー<select id="layer"></select></label><label id="layout-control" hidden>表示方式<select id="layout-mode"><option value="physical">物理配置</option><option value="id">キーID順</option></select></label>
@@ -43,7 +46,8 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id), PAGE=0xff44, USAGE=1, LIMIT=8192;
-let session=null, model=null, selected=-1, busy=false, bulk=null;
+let session=null, model=null, selected=-1, busy=false, bulk=null, transportBlocked=false, opening=null;
+const HID_TIMEOUT_MS=5000;
 const status=s=>$('status').textContent=s;
 // BEGIN GENERATED KCKM CODEC
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
@@ -64,6 +68,18 @@ function encode(m){
 // END GENERATED KCKM CODEC
 function same(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
 function isConfig(d){return d.collections.some(c=>c.usagePage===PAGE&&c.usage===USAGE&&(c.featureReports||[]).some(r=>r.reportId===0));}
+// WebHIDには転送の取消APIがないため、時間切れ後はページ内の全通信を停止する。
+function stopTransport(message='HID通信タイムアウト。ページ内の通信を停止しました。実機の保存状態を確認してください。'){transportBlocked=true;saveDisconnected();clear();status(message);return Error(message);}
+async function boundedHid(operation){
+ if(transportBlocked)throw Error('通信が停止されています。');
+ const deadline=performance.now()+HID_TIMEOUT_MS;let timer;
+ try{
+  const result=await Promise.race([operation(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(stopTransport()),HID_TIMEOUT_MS);})]);
+  // バックグラウンドでタイマーが遅れても期限を過ぎた完了を採用しない。
+  if(performance.now()>=deadline)throw stopTransport();
+  return result;
+ }finally{clearTimeout(timer);}
+}
 class Client{
  constructor(device){this.device=device;this.seq=0;}
  async request(op,key=0,layer=0,action=[0,0,0,0]){
@@ -72,9 +88,17 @@ class Client{
  }
  async exchange(p){
   const op=p[1];
-  if(session!==this||!this.device.opened)throw Error('接続が失われました。');
-  await this.device.sendFeatureReport(0,p);const view=await this.device.receiveFeatureReport(0);const r=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
-  if(session!==this||!this.device.opened)throw Error('接続が失われました。');
+  if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
+  await boundedHid(()=>this.device.sendFeatureReport(0,p));
+  if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
+  const view=await boundedHid(()=>this.device.receiveFeatureReport(0));const r=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
+  if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
+  if(op===17){
+   if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('承認状態の応答形式が不正です。');
+   if(r[3]){if(r.slice(4).some(Boolean))throw Error('承認状態のエラー応答が不正です。');const e=Error('承認状態 Status '+r[3]);e.code=r[3];throw e;}
+   if(r[4]>1||r[5]>1||r[6]>1||r[7]>10||r.slice(12).some(Boolean))throw Error('承認状態の値が不正です。');
+   return r;
+  }
   if(op===9||op===10){
    if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('保存応答の要求IDまたは長さが不正です。');
    if(r[3]){if(r.slice(4).some(Boolean))throw Error('保存エラー応答が不正です。');const e=Error('保存HID Status '+r[3]);e.saveCode=r[3];throw e;}
@@ -87,6 +111,7 @@ class Client{
   if(op>=2&&op<=4&&!same(Array.from(r.slice(4,7)),Array.from(p.slice(4,7))))throw Error('応答アドレスが不正です。');
   return r;
  }
+ async approval(){const r=await this.request(17);return {basic:!!r[4],waiting:!!r[5],allowed:!!r[6],save:r[7],ms:new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true)};}
  async saveReceipt(op,board,token){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);const v=new DataView(p.buffer);v.setUint32(4,board,true);v.setUint32(8,token,true);return (await this.exchange(p))[12];}
  async bulkRequest(op,first=0,bytes=[]){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);new DataView(p.buffer).setUint32(4,first,true);p.set(bytes,8);return this.exchange(p);}
  async info(){const r=await this.request(1),keys=r[4]+256*r[5],layers=r[6];if(!keys||!layers||layers>32||keys*layers>LIMIT||r[8]>1||r[9]>1||r[10]||r[11])throw Error('未対応のデバイス構成です。');return {keys,layers,allowed:!!r[8],idle:!!r[9]};}
@@ -104,7 +129,7 @@ class Client{
    const actual=await this.read(),expected=decodeBulk(image,m);
    if(actual.board!==m.board||actual.keys!==m.keys||actual.layers!==m.layers||!actual.actions.every((a,i)=>same(a,expected[i])))throw Error('読み戻し不一致。');
   }catch(e){
-   if(begun&&!commitSent&&session===this){try{await this.bulkRequest(8);}catch{}}
+   if(begun&&!commitSent&&!transportBlocked&&session===this){try{await this.bulkRequest(8);}catch{}}
    if(commitSent)throw Error('一括適用結果が不明です。再読み込みして確認してください。 '+e.message);
    throw e;
   }
@@ -115,8 +140,8 @@ class Client{
   const r=Array.from((await this.request(3,k,l,a)).slice(8,12));if(!same(a,r)||!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
  }
 }
-function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('applyBulk').disabled=busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
-async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
+function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
+async function run(fn){if(busy||transportBlocked)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
 function clearBulk(){bulk=null;$('bulkFile').value='';$('preview').textContent='';}
 function clear(){$('flash-confirm').checked=false;clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
 // BEGIN GENERATED KEY LAYOUT
@@ -178,10 +203,17 @@ $('connect').onclick=()=>run(async()=>{
  if(!navigator.hid)throw Error('WebHID対応のChromium系ブラウザで開いてください。');
  const devices=await navigator.hid.requestDevice({filters:[{usagePage:PAGE,usage:USAGE}]});
  if(devices.length!==1||!isConfig(devices[0]))throw Error('設定専用HIDを1台だけ選択してください。');
- const d=devices[0];await d.open();session=new Client(d);$('device').textContent=d.productName||'KeyCore';$('board').value='';$('layout-mode').value='physical';await refresh();
+ const d=devices[0],attempt={device:d,disconnected:false};opening=attempt;
+ try{await boundedHid(()=>d.open());if(attempt.disconnected||!d.opened)throw stopTransport('接続開始中に切断されました。ページ内の通信を停止しました。');}finally{opening=null;}
+ session=new Client(d);$('approval-info').textContent='';$('device').textContent=d.productName||'KeyCore';$('board').value='';$('layout-mode').value='physical';await refresh();
 });
-$('disconnect').onclick=()=>run(async()=>{const c=session;saveDisconnected();session=null;clear();$('device').textContent='未接続';await c.device.close();status('切断しました。');});
+$('disconnect').onclick=()=>run(async()=>{const c=session;saveDisconnected();session=null;clear();$('approval-info').textContent='';$('device').textContent='未接続';await boundedHid(()=>c.device.close());status('切断しました。');});
 $('refresh').onclick=()=>run(refresh);
+$('approval-status').onclick=()=>run(async()=>{
+ const c=session;try{const a=await c.approval();if(session!==c)return;
+ $('approval-info').textContent=(a.basic?'Basic':'Restricted / 認証競合中')+' / '+(a.waiting?'物理承認待ち':a.allowed?'設定変更セッション有効':'設定変更未許可')+' / 残り '+Math.ceil(a.ms/1000)+' 秒 / 保存: '+saveLabels[a.save]+(a.waiting?'。SS44承認保存版では全キー解放後、左親指行の両端を新しく3秒間同時長押ししてください。':'');
+ }catch(e){if(e.code===3){$('approval-info').textContent='このファームウェアは承認状態照会に未対応です。';return;}throw e;}
+});
 $('layer').onchange=()=>{render();if(selected>=0)edit();};
 $('layout-mode').onchange=()=>{if(model&&!busy)render();};
 bindKeyLayoutImport(()=>model,render,()=>busy);
@@ -203,9 +235,9 @@ function saveMessage(message){$('flash-status').textContent=message;}
 function saveUncertain(message){if(saveJob)saveJob.state='uncertain';saveMessage('保存結果が不明です。自動再送・追加書込みは行いません。実機の保存状態を別途確認してください。 '+message);}
 function saveDisconnected(){if(saveLocked())saveUncertain('接続が失われました。');$('flash-confirm').checked=false;}
 function saveControls(){
- const ready=!busy&&!!session&&!!model&&model.board!==null&&!saveLocked()&&saveToken<0xffffffff;
+ const ready=!transportBlocked&&!busy&&!!session&&!!model&&model.board!==null&&!saveLocked()&&saveToken<0xffffffff;
  $('flash-confirm').disabled=!ready;$('flash-request').disabled=!ready||!$('flash-confirm').checked;
- $('flash-query').disabled=busy||!session||!saveJob||saveJob.state!=='pending'||saveJob.client!==session;
+ $('flash-query').disabled=transportBlocked||busy||!session||!saveJob||saveJob.state!=='pending'||saveJob.client!==session;
  if(saveLocked()){$('write').disabled=true;$('applyBulk').disabled=true;}
 }
 async function requestFlashSave(){
@@ -214,14 +246,23 @@ async function requestFlashSave(){
  $('flash-confirm').checked=false;
  const expected=encode(m),fresh=await c.read();
  if(session!==c||model!==m||!fresh.allowed||!fresh.idle||fresh.board!==m.board||!same(encode(fresh),expected))throw Error('保存前の設定・物理許可・キー解放を確認してください。');
- const job={client:c,board:m.board,token:++saveToken,state:'requesting'};saveJob=job;
+ const token=++saveToken;
+ // 旧ページ・別クライアントの同じ受付番号を新しい保存の結果として採用しない。
+ try{
+  await c.saveReceipt(10,m.board,token);
+  saveJob={client:c,board:m.board,token,state:'uncertain'};saveUncertain('既存の受付番号と衝突しました。保存要求は送信していません。');return;
+ }catch(e){
+  if(e.saveCode===3){saveMessage('このファームウェアは保存HIDに未対応です。');return;}
+  if(e.saveCode!==8||transportBlocked||session!==c||model!==m){saveJob={client:c,board:m.board,token,state:'uncertain'};saveUncertain('受付番号の事前検査に失敗しました。保存要求は送信していません。 '+e.message);return;}
+ }
+ const job={client:c,board:m.board,token,state:'requesting'};saveJob=job;
  try{
   const state=await c.saveReceipt(9,job.board,job.token);
   if(state===1){job.state='pending';saveMessage('保存予約を受け付けました。本体の追加承認が必要な場合は実施し、保存結果を照会してください。');}
   else if([4,5,8].includes(state)){job.state='rejected';saveMessage('保存予約: '+saveLabels[state]);}
   else saveUncertain('初回応答: '+saveLabels[state]);
  }catch(e){
-  if(session===c&&[1,2,3,5].includes(e.saveCode)){job.state='rejected';saveMessage(e.saveCode===3?'このファームウェアは保存HIDに未対応です。':'保存要求が拒否されました。Status '+e.saveCode);}
+  if(session===c&&[1,2,3,4,5].includes(e.saveCode)){job.state='rejected';saveMessage(e.saveCode===3?'このファームウェアは保存HIDに未対応です。':'保存要求が拒否されました。Status '+e.saveCode);}
   else saveUncertain(e.message);
  }
 }
@@ -238,7 +279,7 @@ async function queryFlashSave(){
 $('flash-confirm').onchange=saveControls;
 $('flash-request').onclick=()=>run(requestFlashSave);
 $('flash-query').onclick=()=>run(queryFlashSave);
-if(navigator.hid)navigator.hid.addEventListener('disconnect',e=>{if(session&&e.device===session.device){saveDisconnected();session=null;clear();$('device').textContent='未接続';status('デバイスが切断されました。');controls();}});
+if(navigator.hid)navigator.hid.addEventListener('disconnect',e=>{if(opening&&e.device===opening.device)opening.disconnected=true;if(session&&e.device===session.device){saveDisconnected();session=null;clear();$('approval-info').textContent='';$('device').textContent='未接続';if(!transportBlocked)status('デバイスが切断されました。');controls();}});
 controls();
 </script>
 </body>

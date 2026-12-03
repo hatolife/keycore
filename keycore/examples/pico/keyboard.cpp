@@ -83,6 +83,8 @@ struct SaveStore {
 struct UsbCompletion {
 	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
 	bool consume(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_consume(board,token); }
+	bool permitted(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_permitted(board,token); }
+	void revoke(){ keycore_usb_save_revoke(); }
 };
 SaveStore store;
 UsbCompletion completion;

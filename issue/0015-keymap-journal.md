@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 対象拘束付き分割保存・証拠再取得待ち試験済み、SS44外側タスク・実HID統合残り
+進捗: 承認付き保存HID共通試験済み、SS44試験接続の検証・0084容量判断・履歴統合残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -179,3 +179,23 @@ ApprovedStagedSaveを追加し、ConfigPhysicalControllerと既存StagedDeferred
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。実ConfigPhysicalController、DeferredSave/StagedDeferredSave、KeymapStore、StorageJournalとSS44相当220アクションを使用。模擬Store/Flashで承認前の書込み拒否、消去後100msの証拠待ち、旧設定復元、設定差替え・USB/モード世代変更・認証適格性失効・期限切れ・取引競合・Cancel、ガード再検査失敗、旧予約ID拒否、正常完了、コミット書込み後の結果不明と再要求拒否を検証。新規実装・試験および取得した既存依存10ヘッダーのblob SHA照合済み。CTest登録済み（全体CMake/CTestは未実行）。実装 ea9a3471cd3b5c4c291dc38ff93b938d24de53f0、試験 0dd59108ddab88621a28567df59cfd6a256e6f90、登録 4e16e958bf5a0d6fed3ba1e97a2cf36e1920a3d9。
 
 上位の単一実行文脈、controller/storeの排他所有、すべての設定変更経路の予約中排他、内部証拠生成と対象拘束、最新USB完了証拠の単回消費は呼出し側の責務。requestのReadyは予約可能な安全条件、stepのReadyはこれに実転送完了・最新入力停止等を加えた実行可能条件とする。実ReservedKeymapStore/IRQ中の最終ガード・処理時間・ARM生成・実機は未検証。物理操作がないことを走査途絶から推定しない。次はMasterの承認待ち制御、実HID応答状態と証拠待ち/取消しの分類、外側タスク・実Port統合。製品Flash書込み未有効化。
+
+### USB転送完了証拠の共通化（2026-12-03）
+
+SaveTransferGateを追加し、USB完了証拠の記録・単回消費・段階終了時の失効を既存SaveHidCompletionから分離した。保存予約/接続の変更・SET/GET/reset時に既存許可を失効し、外側タスクは一時的な入力停止証拠不足では消費しない。物理書込み直前のガード前後で対象receiptとUSB許可を再検査する。同期版PicoのUsbCompletionにもpermitted/revokeを追加した。新しい承認フローで既存の同期版pollによる一時的な証拠不足時の中断を避け、保存段階の実行とUSB証拠を独立接続するための基盤であり、製品Flash書込みは変更していない。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS（実UsbSaveEvents/UsbSaveCompletion/UsbSetCompletion、設定処理・物理書込みは模擬）。転送完了前、証拠待ち、段階ごとの再取得、旧世代/新SETUP/対象差替え、ガード中の失効、単回性、resetと既存HIDアダプターへの委譲を検証。既存3依存ヘッダー、新規ヘッダー、変更HIDヘッダー、試験のblob SHA照合済み。CTest登録済み。実SaveFeatureの既存回帰・全体CMake/CTest・Pico/SS44 ARM生成・実機は未実施。実装 d0b0ec6e0c56f071585f2e52b9125878b225ebc7 / 270ea79c1a568b3892f569f3c47b1da1b4b5864e / 1eb0ed6d3b42f4ccc083a7c85f765b2e46974552、試験 a2031386309f7a8a2cf057f62329635213cc1f55、登録 2ca6aa78bd069e61328542aebde27ac58e3f31b3。
+
+次: ConfigApprovalFlowと保存HIDの予約/結果照会・証拠待ち状態を接続し、SaveTransferGateで実外側タスクを実行する。SS44の実Master、権限・IRQガード・物理Port・ARM生成と回帰は残る。
+
+### 追加承認付き保存HIDの共通接続（2026-12-03）
+
+ApprovedSaveAdapter/ApprovedSaveHidを追加。既存SaveFeature（設定HID v1 op9/10）とConfigApprovalFlowを接続し、編集用のallowed/idleと保存のWaiting/Ready/Cancelを区別した。初回承認待ちは信頼済み本体制御からだけbeginSessionを呼ぶ。追加承認待ち・入力停止証拠不足ではUSB完了証拠を消費せず、通常pollは予約の検査だけとする。保存段階実行時は接続世代、一括取引状態、実行時証拠、USB完了許可、呼出し側ガードを再取得し、失効時は安全側に中断する。予約/結果照会の既存ワイヤー形式を維持し、即時拒否の結果も同一receiptで照会可能。CommitUncertainをreset・接続変更後も保持し、編集と再保存を拒否する。SET_REPORT完了、信頼済み初回待機開始、実入力停止証拠の分類、IRQ最終ガードは上位ボード制御の責務。製品Flash書込みは未有効化。
+
+新規ss44_approved_save_hid試験と既存save_hid_completionをGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで各2/2 PASS。実ConfigApprovalFlow、LocalCapture/LocalPhysicalInput/Debounce、SaveFeature/TransactionFeature、UsbSaveEvents、KeymapStore/StorageJournalを使い、Master/実走査・Flash・SET受信は模擬。SS44サイズ220アクションで初回/追加承認前の拒否、編集/一括取引の排他、GETのデータ/ステータス両転送完了、段階ごとの単回性、消去後100msの証拠待ち、時計が進む場合、正常完了、旧世代の復元、USBガード失効・権限/入力/対象変更、中断、コミット結果不確定の保持と再要求禁止を検証。取得済みの依存ヘッダーおよび既存試験のblob SHA一致。新規実装・試験のblob SHA一致、CTest登録済み。全体CMake/CTest・Pico/SS44 ARM・実機は未実施。実装 77200382d48fb2fd731973a92e8cd920f23ce64c、試験 b5b0212a90b1919844544afc85557166e71969a4、登録 8389fe5733b31dc708bd18356060064512b4b26f。
+
+次は実SS44 Master/USBコールバックと外側タスクへの接続、入力停止証拠のReady/Waiting/Cancel分類、実ReservedKeymapStore/IRQ最終ガードとの統合、ARM生成と全体回帰。履歴・プロファイルの実保存統合は0082/0034と連携する。
+
+### 並行実装との整合（2026-12-03）
+
+SS44側の並行作業でSS44_APPROVAL_SAVE_PREVIEWの実Master外側タスク・ApprovalFeature・StagedRp2040FlashPort接続がmainに追加されたことを確認した。ボード専用ApprovalFeatureは今回の共通SaveTransferGateを使用する。ApprovedSaveHidの個別試験成功はこのボード専用経路の試験成功を意味しない。ボード側の並行変更は上書きせず、実Masterの最新構成・ARM・全体回帰の確認を残す。履歴の領域拡大は0084の利用者判断後に0082と連携する。既定の物理Flash配置・書込み有効化は今回変更しない。

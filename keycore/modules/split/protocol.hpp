@@ -81,6 +81,8 @@ public:
 	}
 	// v2の生入力解放証拠は要求送信時からの経過時間でも制限する。
 	bool remoteRawReleased(std::uint32_t now) const{ return requestRawRelease_ && rawReleased_ && now-since_<linkTimeout_ && remoteReleased(now); }
+	// 鮮度内の明示的な非解放と、応答欠落・古い証拠を区別する。
+	bool remoteRawActive(std::uint32_t now) const{ return requestRawRelease_ && snapshotValid_ && !rawReleased_ && now-lastSnapshot_<linkTimeout_; }
 	void invalidateSnapshot(){ snapshotValid_=false; rawReleased_=false; }
 	void cancelPoll(){ pending_=false; invalidateSnapshot(); }
 	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ cancelPoll(); } if(now-lastSnapshot_>=linkTimeout_){ invalidateSnapshot(); } remote_.tick(now,linkTimeout_,emit); }
