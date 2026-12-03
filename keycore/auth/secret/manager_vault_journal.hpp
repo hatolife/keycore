@@ -35,6 +35,7 @@ public:
 	VaultStoreStep state() const{ return state_; }
 	// 初回は専用の消去済み領域に世代1を作る。途中で中断された初回書込みは自動消去しない。
 	template<class Aead,class Rng,class Guard> VaultStoreStep beginProvision(const VaultDataBinding& first,const SecretBuffer<32>& dek,const SecretBuffer<N>& plain,Aead& aead,Rng& rng,Guard guard){
+		if(state_==VaultStoreStep::CommitUncertain){ return state_; }
 		if(pending()){ return VaultStoreStep::Busy; }
 		if(!guard()){ return finish(VaultStoreStep::Denied); }
 		if(!vault_data_detail::valid(first) || first.generation!=1){ return finish(VaultStoreStep::Invalid); }
@@ -43,6 +44,7 @@ public:
 	}
 	// 現用レコードの完全性を確認し、同じIDの次世代だけを書き込む。旧世代の上書きや周回を拒否する。
 	template<class Aead,class Rng,class Guard> VaultStoreStep beginUpdate(const VaultDataBinding& current,const VaultDataBinding& next,const SecretBuffer<32>& dek,const SecretBuffer<N>& plain,Aead& aead,Rng& rng,Guard guard){
+		if(state_==VaultStoreStep::CommitUncertain){ return state_; }
 		if(pending()){ return VaultStoreStep::Busy; }
 		if(!guard()){ return finish(VaultStoreStep::Denied); }
 		if(!vault_data_detail::valid(current) || current.generation==0xffffffffu || next.generation!=current.generation+1 || current.record!=next.record || current.vault!=next.vault){ return finish(VaultStoreStep::Invalid); }
@@ -53,6 +55,7 @@ public:
 		if(!guard()){ return finish(VaultStoreStep::Denied); }
 		return stage(next,dek,plain,aead,rng,guard);
 	}
+	// 確定不明の場合は同一インスタンスで再操作せず、外部の信頼済み世代照合を要求する。
 	// ガードは操作に拘束された本体側の生存許可を毎回確認する。コミット直前にも確認される。
 	template<class Guard> VaultStoreStep advance(Guard guard){
 		if(!pending()){ return state_; }
@@ -69,6 +72,7 @@ public:
 	template<class Aead,class Guard> bool restore(SecretBuffer<N>& out,const VaultDataBinding& expected,const SecretBuffer<32>& dek,Aead& aead,Guard guard){
 		if(out.data()==dek.data()){ return false; }
 		out.clear();
+		if(state_==VaultStoreStep::CommitUncertain){ return false; }
 		if(pending() || !guard() || !journal_.load(backend_,image_.bytes) || !openVaultData(out,expected,dek,image_.bytes.data(),image_.bytes.size(),aead)){ return false; }
 		if(!guard()){ out.clear(); return false; }
 		return true;
