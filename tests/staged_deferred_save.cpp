@@ -37,6 +37,12 @@ void testDeferred(){
 	CHECK(save.step(1,1,true,true,false,true)==SaveState::Denied && p.enters==enters);
 	start(); CHECK(step()==SaveState::Pending && p.erases==1); CHECK(step()==SaveState::Pending && p.erases==2);
 	CHECK(save.step(2,2,true,true,false,false)==SaveState::Denied && !store.stagedPending()); old();
+	// 下位予約の外部中断後に同じ上位要求から再開しない。
+	start(); CHECK(step()==SaveState::Pending); CHECK(step()==SaveState::Pending); store.abortStagedSave();
+	const auto stoppedEnters=p.enters; CHECK(step()==SaveState::Denied && p.enters==stoppedEnters); old();
+	// 他の予約を奪わず、中断も行わない。
+	CHECK(store.beginStagedSave(map,true,true,allow)==StagedStoreResult::Pending); start();
+	CHECK(step()==SaveState::Busy && store.stagedPending()); save.reset(); CHECK(store.stagedPending()); store.abortStagedSave(); old();
 	start(); CHECK(step()==SaveState::Pending); CHECK(step()==SaveState::Pending); save.reset(); CHECK(save.state()==SaveState::Idle && !store.stagedPending()); old();
 	start(); CHECK(step()==SaveState::Pending); CHECK(step()==SaveState::Pending); CHECK(save.step(1,100,true,true,false,false)==SaveState::Expired && !store.stagedPending()); old();
 	start(); CHECK(step()==SaveState::Pending); CHECK(step()==SaveState::Pending); CHECK(save.step(1,2,true,false,false,false)==SaveState::Busy && !store.stagedPending()); old();
