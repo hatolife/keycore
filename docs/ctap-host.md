@@ -40,3 +40,10 @@ python3 tests/ctap_smoke.py --emulator build/ctap-host/pico_fido \
 `tests/ctap_smoke.py` に768バイトの複数フレームCTAPHID PING、MakeCredentialの不正PIN/UV認証パラメーター・重複除外、GetAssertionの不正PIN/UV認証パラメーター・別RP拒否を追加した。既存の再起動後署名検証と認証情報列挙・削除・再起動後拒否まで続けて実行する。Pythonの最適化でassertが無効になる場合は起動時に拒否する。
 
 製品最小構成の固定版上流・製品パッチを再現したローカル試験で単体5/5、拡張シナリオ18/18成功。これはTCPによるHIDフレームエミュレーションであり、実USB複合デバイス・物理承認・製品乱数強化後の試験やCTAP適合性認証ではない。詳細は0018。
+
+
+## パスキー管理の個別削除回帰（0026）
+
+`tests/ctap_smoke.py` は2件の別RPのdiscoverable credentialを一時領域に作成し、誤PINおよびGetAssertion専用権限でのCM列挙・削除を拒否することを確認する。CM権限を取得するPython参照サービスで選択した1件を削除し、再起動後に対象が存在しないこと、残存RPを正しく列挙できること、残存鍵の署名を検証できることを確認する。Manager所有者認証と物理承認はテストダブルであり、実機の承認を証明しない。
+
+2026-12-03、固定版上流のOATH/OTP無効ホスト構成（loopback/CCID条件以外は上流のまま）でCTest 5/5、拡張シナリオ22/22 PASS。製品パッチ最新版・USB/TLS・製品CMアダプター・実機は未検証。詳細は [0026](../issue/0026-passkey-management.md)。
