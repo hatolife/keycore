@@ -28,6 +28,7 @@ public:
 		lastClock_=now; clockSeen_=true;
 		if(!validClock || !generation){ invalidate(); return false; }
 		if(pending_.target && now-requested_>=30000u){ clear(); }
+		if(write_ && now-requested_>=30000u){ invalidated_=true; }
 		return true;
 	}
 	bool reserve(const ManagerWriteTarget& t,std::uint32_t generation,std::uint32_t now){
@@ -45,8 +46,8 @@ public:
 	// requirePhysicalは認証済みの本体ポリシーから取得する。対象内容を予約後に差し替えてはならない。
 	std::uint64_t beginWrite(const ManagerWriteTarget& t,bool requirePhysical,std::uint32_t generation,std::uint32_t now){
 		if(!poll(generation,now) || !valid(t) || write_ || fido_){ return 0; }
-		if(requirePhysical){ const bool ok=approved_ && pending_==t; clear(); if(!ok){ return 0; } }
-		else{ clear(); if(t.target<=lastTarget_){ return 0; } lastTarget_=t.target; }
+		const bool ok=pending_==t && (!requirePhysical || approved_);
+		clear(); if(!ok){ return 0; }
 		write_=next(); if(write_){ active_=t; invalidated_=false; } return write_;
 	}
 	// 失効後は新しい不可逆処理を開始しない。既に開始した処理は安全境界まで排他を維持する。
