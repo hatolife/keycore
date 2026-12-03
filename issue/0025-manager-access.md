@@ -120,3 +120,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan、各8/8 PASS。新規5試験�
 ## 0030乱数補強との実通信接続
 
 0030で実DRBG接続と物理収集の管理サービスを実装済み。USBネットワーク/TLSの実ディスパッチャーでは、検証済みManagerHttpSlotからManagerEntropyCapture::dispatchを呼ぶ。PC補助入力はBasic HTTP/Secure HTTPSの64バイトのみ。物理収集開始・終了・取消は暫定的に認証済みSecureの所有者ログイン世代・管理世代・TLSチャネルに拘束する。UIは搭載時のみ操作を表示し、補助入力の自動供給を実際の接続ライフサイクルに連動する。poll/channelClosedを接続管理に接続し、収集を取消して通常入力復帰をボードに任せる。現在のConnection: closeの読取り専用UIを所有者セッションとして流用しない。TLSチャネル維持または同等の信頼済みセッション拘束を設計・検証してから機能を有効化する。未評価ROSCを通常配布に有効化しない。0030と連携して実通信ホスト/ARM検証を行う。
+
+## 保護通知設定の接続口（2026-12-03、0019連携）
+
+[bca8a0e](https://github.com/hatolife/keycore/commit/bca8a0e) でManagerOperation::ChangeProtectedSettingをSecure所有者＋対象別再認証のみに許可し、既存ManagerWriteKind::ProtectedSettingを共有Coordinatorへ接続した。ManagerConfigNoticeは同一接続・予約に拘束したConfigNoticePolicy候補をRAMに固定し、明示確認と入力停止・排他を確認して適用する。Basic/旧HID/Pairedへ開放しない。実HTTP/TLSの認証付きディスパッチャー、GUI、原子的な保護設定保存/復元、既存許可の失効と保護設定全体の統合は0025で実装する。SS44はconfigNoticeSettings()を提供する。未ビルド・未試験。
