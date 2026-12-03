@@ -109,6 +109,12 @@ template<class Master,class Port> class HistoryApprovalStore {
 	auto converter(){ return [this](std::uint32_t board,const typename Codec::Legacy& old,typename Codec::Image& out){ return codec_.fromLegacy(board,old,out); }; }
 public:
 	using HistoryView=typename Service::View;
+	using CommittedPayload=typename Service::Payload;
+	// 外側の認証済み読取り処理専用。HIDやHTTPへ直接公開しない。
+	template<class ReadGuard> bool readCommittedHistory(keycore::HistoryResizeContext context,CommittedPayload& out,ReadGuard guard){
+		if(!ready() || source_!=Source::Current || context.revision!=revision_ || queued_ || stagedPending() || historyPending_){ out.fill(0); return false; }
+		return service_.readCommitted(scratch_,out,BoardId,context,codec_,guard);
+	}
 	HistoryApprovalStore(Master& master,keycore::DynamicKeymap& map,Port& port):master_(master),map_(map),codec_(map),runtime_(master,map),service_(port,{Codec::ImageBytes,64,32,256,4096,40960}){}
 	HistoryApprovalStore(const HistoryApprovalStore&)=delete;
 	HistoryApprovalStore& operator=(const HistoryApprovalStore&)=delete;
