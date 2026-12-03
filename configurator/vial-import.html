@@ -42,6 +42,7 @@ function inspectVial(data,board,order=null,options={}){
 	}
 	if(order===null)order=cells;
 	if(!Array.isArray(order)||order.length!==cells.length||order.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isInteger))||signature(order.map(signature).sort())!==signature(cells.map(signature).sort()))fail('mapping must contain every physical key exactly once');
+	if(board===0x53533434&&(order.length!==44||layout.length!==5))fail('SS44 requires 44 keys and 5 layers');
 	const list=name=>{const v=data[name]??[];if(!Array.isArray(v))fail('invalid '+name);return v;};
 	const rowsOf=name=>{const v=list(name);if(!v.every(Array.isArray))fail('invalid '+name);return v;};
 	const objectsOf=name=>{const v=list(name);if(!v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)))fail('invalid '+name);return v;};
