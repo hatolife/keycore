@@ -17,6 +17,7 @@ private:
 	Journal journal_;
 	Payload current_{};
 	R state_=R::Idle;
+	bool prepared_=false;
 	R finish(R state){ state_=state; return state; }
 	template<class B> static bool noMarker(B& b,std::size_t slotBytes){
 		std::array<std::uint8_t,Page> marker{};
@@ -85,10 +86,10 @@ public:
 			}
 		}
 		if(!scratch.encode(current_,board,g,validator)){ return finish(R::Invalid); }
-		if(!guard()){ return finish(R::Denied); }
+		// ここまでとbeginSaveは読取り/RAM処理のみ。時間のかかる準備後の古い走査証拠で物理操作を行わない。
+		// 最初の消去は別の外側タスクで新しい入力停止・USB証拠・許可を取得してからadvanceする。
 		if(!journal_.beginSave(backend_,current_)){ return finish(R::StorageError); }
-		if(!guard()){ journal_.abortSave(); return finish(R::Denied); }
-		return finish(R::Pending);
+		prepared_=true; return finish(R::Pending);
 	}
 	// 旧領域は読み取り専用。新領域にコミット痕跡がない場合のみ、明示移行を予約する。
 	template<class LegacyBackend,class Validator,class Converter,class Guard> R beginMigrationConverted(LegacyJournal& legacyJournal,LegacyBackend& legacy,Snapshot& scratch,LegacyImage& image,std::uint32_t board,HistoryLimits limits,const HistoryCapacityGeometry& g,Validator validator,Converter convert,Guard guard){
@@ -100,7 +101,7 @@ public:
 		if(!scratch.importConvertedLegacy(image,board,limits,g,convert,validator) || !scratch.encode(current_,board,g,validator)){ return finish(R::Invalid); }
 		if(!guard()){ return finish(R::Denied); }
 		if(!journal_.beginSave(backend_,current_)){ return finish(R::StorageError); }
-		return finish(R::Pending);
+		prepared_=false; return finish(R::Pending);
 	}
 	// 同じ画像長を使用する既存の移行APIを維持する。
 	template<class LegacyBackend,class Validator,class Guard> R beginMigration(LegacyJournal& legacyJournal,LegacyBackend& legacy,Snapshot& scratch,std::uint32_t board,HistoryLimits limits,const HistoryCapacityGeometry& g,Validator validator,Guard guard){
@@ -120,13 +121,16 @@ public:
 		if(revision==0xffffffffu || !scratch.decode(candidate,board,g,validator) || scratch.revision!=revision+1){ return finish(R::Invalid); }
 		if(!guard()){ return finish(R::Denied); }
 		if(!journal_.beginSave(backend_,candidate)){ return finish(R::StorageError); }
-		return finish(R::Pending);
+		prepared_=false; return finish(R::Pending);
 	}
 	void abort(){ if(pending()){ journal_.abortSave(); finish(R::Aborted); } }
 	// 1セクターまたは1ページずつ操作し、コミット直前にも最新の許可を検査する。
 	template<class Guard> R advance(Guard guard){
 		if(!pending()){ return state_; }
-		switch(journal_.template advanceSaveSectorized<Sector>(backend_,guard)){
+		auto result=JournalSaveStep::Failed;
+		if(prepared_){ result=journal_.template advanceSaveSectorizedPrepared<Sector>(backend_,guard); }
+		else{ result=journal_.template advanceSaveSectorized<Sector>(backend_,guard); }
+		switch(result){
 		case JournalSaveStep::Pending: return state_;
 		case JournalSaveStep::Saved: return finish(R::Saved);
 		case JournalSaveStep::Aborted: return finish(R::Aborted);
