@@ -63,5 +63,20 @@ public:
 		if(resize_.confirm(image,scratch,board,context,g,requested,selected,selectedCount,proposal,confirmed,candidate,validator)!=S::Ready){ return R::Conflict; }
 		return store_.beginUpdate(image,candidate,scratch,board,g,validator,writeGuard);
 	}
+	// 個別操作も容量変更と同じ保留枠を使用する。読み取りだけで保存を予約しない。
+	template<class Validator,class ReadGuard> bool prepareEdit(Snapshot& scratch,Payload& image,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,const HistoryEditRequest& request,HistoryEditStatus& status,std::uint64_t& proposal,Validator validator,ReadGuard readGuard){
+		status=HistoryEditStatus::Invalid; proposal=0; cancel();
+		if(!readGuard() || !store_.load(scratch,board,g,validator) || context.revision!=scratch.revision || !scratch.encode(image,board,g,validator)){ return false; }
+		status=resize_.prepareEdit(image,scratch,board,context,g,request,validator); proposal=resize_.pendingId();
+		if(!readGuard()){ status=HistoryEditStatus::Invalid; proposal=0; cancel(); return false; }
+		return true;
+	}
+	// 書込み許可は上位の操作対象に拘束する。現用画像の切替時は別途RAM反映との整合を保証する。
+	template<class Validator,class WriteGuard> R confirmEdit(Snapshot& scratch,Payload& image,Payload& candidate,std::uint32_t board,HistoryResizeContext context,const HistoryCapacityGeometry& g,const HistoryEditRequest& request,std::uint64_t proposal,bool confirmed,Validator validator,WriteGuard writeGuard){
+		if(!writeGuard()){ cancel(); return R::Denied; }
+		if(!store_.load(scratch,board,g,validator) || !scratch.encode(image,board,g,validator)){ cancel(); return R::StorageError; }
+		if(resize_.confirmEdit(image,scratch,board,context,g,request,proposal,confirmed,candidate,validator)!=HistoryEditStatus::Ready){ return R::Conflict; }
+		return store_.beginUpdate(image,candidate,scratch,board,g,validator,writeGuard);
+	}
 };
 }
