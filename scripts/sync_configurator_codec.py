@@ -12,7 +12,7 @@ def main():
 	codec=(root/'kckm.js').read_text(encoding='utf-8')
 	begin='// BEGIN GENERATED KCKM CODEC\n'
 	end='// END GENERATED KCKM CODEC\n'
-	for path in (root/'index.html',root/'online.html'):
+	for path in (root/'index.html',root/'online.html',root/'vial-import.html'):
 		text=path.read_text(encoding='utf-8')
 		if text.count(begin)!=1 or text.count(end)!=1:
 			parser.error(f'invalid generated block: {path}')
