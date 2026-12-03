@@ -20,6 +20,7 @@ public:
 	ApprovedStagedSave(DynamicKeymap& map,Store& store,std::uint32_t board,std::uint32_t timeout,ConfigPhysicalController& controller):save_(map,store,board,timeout),controller_(controller){}
 	SaveState state() const{ return save_.state(); }
 	bool pending() const{ return save_.pending(); }
+	bool configureTimeout(std::uint32_t timeout){ return !pending() && state()!=SaveState::CommitUncertain && save_.configureTimeout(timeout); }
 	std::uint64_t target() const{ return target_; }
 	void reset(){ if(state()!=SaveState::CommitUncertain){ save_.reset(); } controller_.reset(); target_=0; }
 	SaveState request(const ApprovedSaveEvidence& e){

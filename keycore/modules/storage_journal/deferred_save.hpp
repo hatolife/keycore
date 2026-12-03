@@ -9,7 +9,8 @@ protected:
 	DynamicKeymap& map_;
 	Store& store_;
 private:
-	const std::uint32_t board_, timeout_;
+	const std::uint32_t board_;
+	std::uint32_t timeout_;
 	std::array<std::uint8_t,16+4*Actions> snapshot_{};
 	std::uint32_t session_=0, started_=0;
 	SaveState state_=SaveState::Idle;
@@ -26,6 +27,7 @@ public:
 	DeferredSave& operator=(const DeferredSave&)=delete;
 	SaveState state() const{ return state_; }
 	bool pending() const{ return state_==SaveState::Pending; }
+	bool configureTimeout(std::uint32_t timeout){ if(pending() || !timeout || timeout>=0x80000000u){ return false; } timeout_=timeout; return true; }
 	void reset(){ state_=SaveState::Idle; }
 	SaveState request(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool transactionActive){
 		if(pending()){ return SaveState::Busy; }

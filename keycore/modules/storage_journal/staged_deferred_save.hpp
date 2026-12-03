@@ -25,6 +25,7 @@ public:
 	StagedDeferredSave(DynamicKeymap& map,Store& store,std::uint32_t board,std::uint32_t timeout):Base(map,store,board,timeout),target_(board){}
 	using Base::state;
 	using Base::pending;
+	using Base::configureTimeout;
 	SaveState request(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool transactionActive){
 		const auto result=Base::request(session,now,allowed,idle,transactionActive);
 		if(result==SaveState::Pending && !target_.capture(this->map_,this->store_)){ return this->finish(SaveState::Invalid); }
