@@ -11,6 +11,7 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	keycore::SaveTransferGate<Completion> gate_;
 	const std::uint32_t board_;
 	const keycore::ConfigGestureSpec entry_;
+	const std::uint8_t source_;
 	keycore::ConfigGestureSpec approval_;
 	void (*const history_)(keycore::ConfigPacket&);
 	std::uint8_t (*const historyEntry_)(const keycore::ConfigPacket&,keycore::ConfigPacket&);
@@ -36,7 +37,7 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 		return 9;
 	}
 public:
-	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board,keycore::ConfigGestureSpec entry={},keycore::ConfigGestureSpec approval={},void (*history)(keycore::ConfigPacket&)=nullptr,std::uint8_t (*historyEntry)(const keycore::ConfigPacket&,keycore::ConfigPacket&)=nullptr):normal_(normal),flow_(flow),gate_(completion,board),board_(board),entry_(entry),approval_(approval),history_(history),historyEntry_(historyEntry){}
+	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board,keycore::ConfigGestureSpec entry={},keycore::ConfigGestureSpec approval={},void (*history)(keycore::ConfigPacket&)=nullptr,std::uint8_t (*historyEntry)(const keycore::ConfigPacket&,keycore::ConfigPacket&)=nullptr,std::uint8_t source=0):normal_(normal),flow_(flow),gate_(completion,board),board_(board),entry_(entry),source_(source),approval_(approval),history_(history),historyEntry_(historyEntry){}
 	// 保護設定の適用後に診断情報も更新する。HID要求からは呼ばない。
 	void configureApproval(keycore::ConfigGestureSpec spec){ reset(); approval_=spec; }
 	void reset(){ normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); gate_.reset(); pending_=locked_=false; response_={}; }
@@ -70,7 +71,7 @@ public:
 			if(p[4]>1){ response_[3]=2; return true; }
 			const auto& spec=p[4]?approval_:entry_;
 			if(!spec.keys){ response_[3]=3; return true; }
-			keycore::imageWrite32(response_.data()+4,spec.keys); keycore::write16(response_.data()+8,static_cast<std::uint16_t>(spec.holdMs)); keycore::write16(response_.data()+10,static_cast<std::uint16_t>(spec.chordMs)); response_[12]=static_cast<std::uint8_t>(spec.kind); response_[13]=p[4]; return true;
+			keycore::imageWrite32(response_.data()+4,spec.keys); keycore::write16(response_.data()+8,static_cast<std::uint16_t>(spec.holdMs)); keycore::write16(response_.data()+10,static_cast<std::uint16_t>(spec.chordMs)); response_[12]=static_cast<std::uint8_t>(spec.kind); response_[13]=p[4]; response_[14]=p[4]?source_:0; return true;
 		}
 		if(p[1]==18){
 			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
