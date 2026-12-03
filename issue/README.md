@@ -56,7 +56,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | PIN/Reset・PIN組保存/旧形式移行の局所試験済み、全暗号経路・製品通信・結合試験残り | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 複数レコード・アンカー・台帳Secure保存サービス・復旧/OpenPGP試作済み、実ブラウザ復号・製品接続・固定版試験残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り | [0031](0031-encrypted-backup.md) |
-| [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | PIN/OTP/FIDO資格情報の一時秘密消去追加、製品統合・上流監査・全経路回帰残り | [0031](0031-encrypted-backup.md) |
+| [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | PIN・Vault・所有ヒープ消去、設定期限・出力ガード追加済み。継続状態・製品統合・固定版回帰残り | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 個別編集・容量変更の共有Flash結合/省RAM経路試験済み、製品承認/RAM/通信/GUI統合残り | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ・非機密KCKM共有と保護付き取込候補試験済み、GUI・認証・反映残り | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | I | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |

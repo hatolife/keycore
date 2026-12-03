@@ -65,3 +65,24 @@ RAM消去とFlash/SSD削除は別。ウェアレベリング、旧世代、ス�
 固定コミットから取得した上流3ファイルで置換対象の一意性を確認。ローカルで同じcleanup属性・配列宣言・goto/return構造を再現し、システムlibmbedcrypto.so.16にリンクしたGCC/Clangの-O2および-O2 ASan/UBSan、計4構成PASS。32/64/67バイト消去後の全バイトと呼出し回数をラッパーで検証。両コンパイラの最適化済みx86-64逆アセンブルで消去ラッパーへの呼出しを確認。再現プローブの結果であり、追加したリポジトリの試験自体、上流ファイル全体のコンパイル、固定版Mbed TLS・ARM製品・LTOの試験はまだ実行していない。試験フィクスチャとホスト消去試験を拡張し、次の製品生成ではcredential-secret-disassembly.txtに対象5関数を保存する。
 
 残りは起動トークン一時コピー（file_put_dataの所有権確認）、PIN残経路、CTAP応答・継続認証状態の寿命、上流Vault等、製品Manager/OTP統合、製品全回帰。全RAMの完全消去を保証しない。
+
+## 第5段階: PIN・Vault・所有ヒープ・用途別期限（2026-12-03）
+
+- [PR #7](https://github.com/hatolife/keycore/pull/7): PIN検証HMAC、一時秘密鍵、起動認証トークン、Vault一時復号鍵の計7局所配列を消去。初期CBORエラーが宣言を飛び越えないよう配置を調整。
+- [PR #10](https://github.com/hatolife/keycore/pull/10): 所有するaut_data、継続要求datax、credBlobの解放前消去、サイズオーバーフローと割当失敗の検査、assertionのext配列の消去。借用credBlobは消去しない。KEEPALIVEは独立したゼロ初期化フレームに変更し、送信時の古い応答混入を防止。固定版TinyUSBが送信データを同期コピーすることを確認。
+- [PR #12](https://github.com/hatolife/keycore/pull/12): 所有者セッションとManager鍵の無操作/最大期限を同じ設定値で更新し、設定変更で旧セッション・鍵を失効。上限30分・従来初期値を維持する暫定実装。機密キー機能の逐次出力前ガードと失敗後の鍵消去を追加。設定の認可と製品イベント接続は上位側の責務。
+
+ローカルx86-64: PIN/Vaultと所有ヒープの再現プローブ各6構成、リポジトリのManager寿命試験6構成（GCC/Clang、O2・ASan/UBSan・LTO）PASS。システムlibmbedcrypto.so.16と最小ABI宣言を使用。Manager試験・依存ヘッダーはPR #12のblob SHA一致。上流製品全体のコンパイルではない。ソースアーカイブ7ed3768のSHA256確認後、prepare-firmware実ファイルと試験フィクスチャで試験を実行。並行追加のBOOTSEL変換に必要なフィクスチャを補正し1/1 PASS。全体test-local.sh hostはMbed TLS開発ヘッダー不足によりCMakeのmanager_inventory_documentで停止し、全回帰未完了。
+
+### 残存経路と所有権
+
+| 経路 | 監査結果・次の作業 |
+|---|---|
+| 起動時認証トークン | file_put_dataからflash_program_blockまで同期的に dirty sectorへコピーするため、局所元配列の消去は可能。Flashキャッシュ自体は永続化完了まで保持が必要。 |
+| Flashキャッシュの借用 | file_get_data/flash_readの戻り値をpaut.data/ppaut.dataが参照する。借用参照が生きている間はキャッシュ全体をゼロ化しない。所有権と失効を上流認証処理と整合させる。 |
+| CTAP応答・要求 | HID継続フレームおよびAPDU GET RESPONSEの完了と、core1の借用要求バッファの終了を区別する。初期化時の先頭64バイト消去だけでは全寿命を満たさない。送信完了・取消・タイムアウト・切断で安全に消去できる境界を実装・検証する。 |
+| 継続認証状態 | getNextAssertionのcredsx等は有効期間中に必要。要求時の期限検査だけでなく、無通信時にも所有コア上で失効できるよう検討・検証する。 |
+| 製品Manager/OTP | 0024/0025/0028/0031の認証・TLS・鍵取得、0021のOTP登録/出力と結線し、失効・異常終了を結合試験する。 |
+| 検証 | 固定版Mbed TLS/上流のホスト回帰、minimal/integrated ARM生成とリンク済みELF/LTO検査、0018/0029との容量・回帰確認が必要。実機は0074。 |
+
+上記が残るため0033は作業中を維持する。全RAMの完全消去を保証しない。
