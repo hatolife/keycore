@@ -1,5 +1,7 @@
 #include "history_runtime.hpp"
 #include "default_keymap.hpp"
+#include <dance_feature.hpp>
+#include <history_configuration_feature.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -57,4 +59,31 @@ void testLiveApply(){
 	dst.master.remote({KeysPerSide,true,16}); dst.master.remote({KeysPerSide,false,17});
 	CHECK(dst.master.reports().front() && dst.master.reports().front()->keys[0]==20);
 }
-int main(){ testRoundTrip(); testReject(); testLiveApply(); std::cout<<"SS44 history runtime PASS\n"; }
+void testImportFeature(){
+	Fixture src; src.configure(1); HistoryRuntime::Image target{}; CHECK(src.runtime.capture(src.scratch,target));
+	Fixture dst; dst.scan(0); dst.scan(5); HistoryRuntime::Image before{},read{}; CHECK(dst.runtime.capture(dst.scratch,before));
+	Configuration config(dst.map,BoardId); KeymapTransaction<KeyCount*Layers> tx(dst.map,BoardId,100);
+	DanceFeature<KeyCount*Layers,DanceCapacity,Master> dance(config,tx,dst.map,dst.master,BoardId,100);
+	HistoryConfigurationFeature<decltype(dance),HistoryRuntime> feature(dance,dst.runtime,dst.scratch,BoardId,100);
+	auto request=[&](ConfigPacket p,bool remote=true){
+		p[0]=1; ConfigPacket r{}; CHECK(feature.set(p.data(),p.size(),1,5,true,dst.master.inputsReleased(5,remote)));
+		CHECK(feature.get(r.data(),r.size())==r.size()); return r[3];
+	};
+	auto op=[&](std::uint8_t code){ ConfigPacket p{}; p[1]=code; return request(p); };
+	auto begin=[&](){ ConfigPacket p{}; p[1]=30; imageWrite32(p.data()+4,BoardId); imageWrite32(p.data()+8,target.size()); CHECK(request(p)==0); };
+	auto stage=[&](const HistoryRuntime::Image& image){
+		begin();
+		for(std::size_t off=0;off<image.size();off+=8){ ConfigPacket p{}; p[1]=31; imageWrite32(p.data()+4,off); std::copy_n(image.data()+off,8,p.data()+8); CHECK(request(p)==0); }
+	};
+	auto unchanged=[&](){ CHECK(dst.runtime.capture(dst.scratch,read) && read==before); };
+	auto bad=target; bad.back()^=1; stage(bad); CHECK(!feature.prepareCommit(32) && op(32)!=0); unchanged();
+	stage(target); CHECK(op(13)==5 && feature.prepareCommit(32) && feature.verifyCommit(32)); unchanged();
+	CHECK(op(33)==0); unchanged();
+	stage(target); CHECK(dst.map.set(0,0,key(10)) && !feature.verifyCommit(32) && op(32)==7);
+	CHECK(dst.map.set(0,0,defaultKeymap()[0])); unchanged();
+	stage(target); ConfigPacket commit{}; commit[1]=32; CHECK(request(commit,false)!=0); unchanged();
+	stage(target); CHECK(feature.prepareCommit(32) && feature.verifyCommit(32) && op(32)==0 && op(32)==8);
+	CHECK(dst.runtime.capture(dst.scratch,read) && read==target && dst.master.danceCount()==1);
+	dst.master.remote({KeysPerSide,true,6}); dst.master.remote({KeysPerSide,false,7}); CHECK(dst.master.reports().front() && dst.master.reports().front()->keys[0]==20);
+}
+int main(){ testRoundTrip(); testReject(); testLiveApply(); testImportFeature(); std::cout<<"SS44 history runtime PASS\n"; }

@@ -64,7 +64,7 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 			if(candidate[1]==3){
 				candidate[4]=p[6]; candidate[5]=p[7]; candidate[6]=p[5]; std::copy_n(p.data()+8,4,candidate.data()+8);
 				if(!normal_.prepareSet(candidate,baseline)){ response_[3]=2; return true; }
-			}else if(candidate[1]==7 || candidate[1]==15){
+			}else if(candidate[1]==7 || candidate[1]==15 || (historyReserve_ && candidate[1]==32)){
 				for(std::size_t i=5;i<12;++i){ if(p[i]){ response_[3]=2; return true; } }
 				if(!normal_.prepareCommit(candidate[1])){ response_[3]=7; return true; }
 			}else{ response_[3]=2; return true; }
@@ -167,7 +167,7 @@ public:
 			keycore::imageWrite32(response_.data()+8,flow_.remaining(e)); return true;
 		}
 		if(operationState_==1 && p[1]!=10){ response_[3]=5; return true; }
-		if(style_==2 && (p[1]==3 || p[1]==7 || p[1]==15)){ response_[3]=4; return true; }
+		if(style_==2 && (p[1]==3 || p[1]==7 || p[1]==15 || (historyReserve_ && p[1]==32))){ response_[3]=4; return true; }
 		if(p[1]!=9 && p[1]!=10){
 			// Restrictedでは診断情報だけを返し、設定内容はBasic選択後に公開する。
 			if((p[1]==2 || p[1]==11 || p[1]==12) && !readAllowed){ response_[3]=4; return true; }

@@ -44,6 +44,7 @@ extern "C" bool is_req_button_pending(void);
 #include <reserved_keymap_store.hpp>
 #ifdef SS44_HISTORY48_PREVIEW
 #include "history_approval_store.hpp"
+#include <history_configuration_feature.hpp>
 #include <flash/staged_history_port.hpp>
 #endif
 #include <keycore/manager_access.hpp>
@@ -93,7 +94,14 @@ Configuration config(dynamic,BoardId);
 #ifdef SS44_RAM_CONFIG_PREVIEW
 KeymapTransaction<KeyCount*Layers> transaction(dynamic,BoardId,30000);
 #ifdef SS44_TAP_DANCE_PREVIEW
+#ifdef SS44_HISTORY48_PREVIEW
+DanceFeature<KeyCount*Layers,DanceCapacity,Master> danceFeature(config,transaction,dynamic,master,BoardId,30000);
+HistoryRuntime importRuntime(master,dynamic);
+HistoryRuntime::Legacy importScratch{};
+HistoryConfigurationFeature<decltype(danceFeature),HistoryRuntime> feature(danceFeature,importRuntime,importScratch,BoardId,30000);
+#else
 DanceFeature<KeyCount*Layers,DanceCapacity,Master> feature(config,transaction,dynamic,master,BoardId,30000);
+#endif
 #else
 TransactionFeature<KeyCount*Layers> feature(config,transaction);
 #endif

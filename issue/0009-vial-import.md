@@ -1,7 +1,7 @@
 # 0009 Vial設定移行ツール (D/E)
 
 状態: 作業中
-進捗: KCHI移行・一体RAM転送基盤試験済み、製品HID/承認・Manager適用・タイミング設定残り
+進捗: KCHI移行・製品HID/承認接続済み、製品統合試験・Manager適用・タイミング設定残り
 
 - [x] 基本キー、JIS、修飾、MO、Mod-Tap、Layer-TapをKCKM v1に変換。
 - [x] マウス・スクロールおよびQK_BOOTの除外は明示指定。その他の未対応キーは位置を示して変換を中止。
@@ -69,3 +69,5 @@
 
 - 16B設定専用HIDにop30（開始）/31（連続受信）/32（一体RAM反映）/33（取消）を割り当てるHistoryConfigurationFeatureを追加。旧KCKM/KCTDの受信・編集と同時実行を拒否し、操作単位承認用prepareCommit/verifyCommit、接続世代変更・応答未回収時の取消を備える。最終8B未満のパケットは末尾ゼロを要求。
 - 模擬Runtimeと既存TransactionFeatureを使用する独立試験5群をローカルGCC/Clang C++14、-Wall -Wextra -Werror・ASan/UBSanで各PASS。既存設定操作への委譲、排他、順序/長さ異常、競合、再送、取消を検査。新規ソースと既存transaction_feature.hppのblob SHA照合。実Master・実DanceFeature・物理承認・製品通信・全CTestは未検証。
+
+- 48KiB実験構成のMasterにKCHI一体転送を接続し、操作単位承認でop32直接確定を禁止、op23〜26で単回承認する。実Masterによる正常・不正画像・競合・入力停止不足・取消の試験を追加（未実行）。既存構成は変更しない。ARM生成・RAM測定は未実施。
