@@ -1,0 +1,53 @@
+# 秘密情報のRAM寿命・消去方針
+
+関連: [0033](../issue/0033-secret-memory-lifecycle.md)、[0056](../issue/0056-local-storage-choice.md)、[0074](../issue/0074-secret-memory-hardware.md)。
+
+## 所有者と寿命
+
+| 秘密・経路 | 所有者・寿命 | 現状と残作業 |
+|---|---|---|
+| CTAP PIN復号・ECDH共有秘密・PINハッシュ | Pico Fidoの処理中だけ | 固定版cbor_client_pin.cの14個の局所配列にスコープ終了時の消去を追加。既存の明示消去も維持。 |
+| CTAP認証トークン・session_pin・ECDH状態 | 上流認証セッション | Managerとは独立。上流の失効条件を維持する。Flashに保存されるトークン、起動時一時配列、session_pinの全失効経路は追加監査対象。 |
+| FIDO資格情報の秘密鍵・暗号処理 | 上流のcredential、assertion、object_crypto_provider等 | 既存のzeroize、コンテキストfree、秘密鍵解放時消去を確認。全異常経路・Vaultの監査は残る。 |
+| DRBG状態・乱数プール | RNG実装 | 有効な生成器の内部状態を毎回消去しない。0030と整合させる。上流random_bytes_getの静的返却配列に残る旧乱数は別途監査し、独自コードでは呼出し側所有のバッファを優先する。 |
+| Managerパスフレーズ・KDF中間値・ラッピング鍵 | 呼出し元と認証処理のSecretBuffer | 既存のRAII消去を維持。入力・返却バッファの所有者も終了時に消去する。製品TLS/UI接続時に実際の全経路を検証する。 |
+| Manager復号鍵・機密キー機能の鍵 | ManagerSecretLifecycle内の独立したSecretLease | 明示解除、個別期限、全体ロック、USB接続変更、権限変更で消去。共通処理実装済み。実際の鍵取得プロバイダー・製品イベント接続は未完。 |
+| 復旧トークン・バックアップ平文・DEK | 登録・復旧・暗号化操作の呼出し元 | 既存RAII、登録取消・期限による失効を維持。製品の復号ストリームと一時コピーは追加監査する。Python OpenPGP試作は安全な消去を保証しない。 |
+| OTPシード・生成コード | OTP処理・出力先 | 現行OTP計算のダイジェストはSecretBuffer。シード・戻り値は呼出し元所有。必要時のみ復号し、出力終了・取消・異常・ロックで消去する製品統合が残る。上流HID静的出力配列、TinyUSB送信待ちバッファ、QR/URI解析も対象。 |
+
+上流の調査対象はPico Fido 6ffcb81191c7f4e44337e0eaecc788ba6db03b75、pico-keys-sdk 7c5f4d9b95d5c17531a45c74c673822242d4d376、Mbed TLS 068ff080b369adfac81509f9b57b2afabaf82dc5。Pico Fidoのcbor_client_pin.c、fido.c、files.c、credential.c、cbor_make_credential.c、cbor_get_assertion.c、cmd_authenticate.c、oath.c、vault.c、SDKのsrc/fs/object_crypto_provider.c、src/crypto_utils.c、src/rng/random.c、src/usb/hid/hid.cを参照した。上流全経路の監査完了を意味しない。
+
+## 解除状態の管理
+
+Manager認証と機密キー機能は独立。共通実装ではManager鍵の無操作期限5分・最大30分、機密キー機能は既定無効、明示解除後の無操作期限15分・最大30分を暫定値とする。機密キー機能の期限は設定可能（最大30分以内）。既定では対応するTLSチャネル終了で機密キー機能もロックするが、独立運用を選べる。通常キー入力では期限を延長しない。全体ロック、USB接続変更、失効した権限世代で秘密を消去する。製品の確定設定値ではない。
+
+Manager鍵はチャネルだけでなくログイン毎の内部IDに束縛する。同じチャネルの再ログインでも旧鍵を使用できない。内部IDは外部に出す認証トークンではない。期限は本体時計で監視し、ブラウザの終了通知に依存しない。時刻の逆行・最大期限超過は拒否する。
+
+SecretLeaseは使用前後に期限・許可を確認し、取得失敗・処理失敗・例外時に秘密を消去する。呼出し側は非再入・直列実行と定期pollを保証する。コールバックで秘密参照を保持しない。用途別の取得元と鍵分離、信頼済みの操作許可は製品のプロバイダーが保証する。事後検査は既に実行した副作用を巻き戻せないため、送信・保存などは許可を確認して確定する。割込みや別コアから直接操作しない。
+
+## 消去API
+
+C++14のSecretBufferとSecretLeaseは固定長・コピー禁止のRAIIを採用。C側はGCC/Clangのcleanup属性でスコープ終了（return/gotoを含む）を統一し、mbedtls_platform_zeroizeを呼ぶ。通常のmemset、free、delete、clearだけでは最適化後の消去を保証しない。
+
+固定版Mbed TLSのplatform_util.cは環境に応じexplicit_bzero、SecureZeroMemory、memset_s、volatile関数ポインタ等を用いる。新しいGCC/Clangではコンパイラバリアも用いる。代替実装設定やLTOによる差を考慮し、生成されたバイナリで確認する。Windowsネイティブ実装でもSecureZeroMemoryを候補とし、現時点では別実装を追加しない。
+
+## Manager・媒体の限界
+
+秘密処理は本体または信頼済みネイティブ処理に限定する。秘密鍵・DEK・OTPシードを通常のブラウザUIへ渡さず、必要な入力・明示出力だけに限定する。TLSと権限分離が成立しない場合、機密機能を有効にしない。JavaScript文字列、GC、FetchやDOM、ブラウザ/暗号ライブラリ内部コピーは完全消去できない。可変Uint8Arrayのfillは管理する範囲のベストエフォートにすぎない。操作後に入力欄を消去し、機密応答にはCache-Control: no-store、localStorage・IndexedDB・Service Workerキャッシュ・恒久保存を禁止する。明示コピーはOSクリップボード履歴に残り得る。
+
+Python試作もbytes/str、subprocessの入出力、例外などの複製を確実には消去できない。backup_openpgp.pyは診断をログに出さない方針だが、本体の実装の代用として秘密消去を保証しない。ログ、デバッグ出力、平文一時ファイル、キャッシュを避け、ネイティブOSでは利用可能ならページロック・ダンプ抑制を追加対策とする。ブラウザで同じ保護は保証できない。
+
+RAM消去とFlash/SSD削除は別。ウェアレベリング、旧世代、スワップ、クラッシュダンプ等に残り得る。媒体上の平文を避け、暗号化・鍵の管理を優先する。電源断・強制停止で終了処理は実行されず、レジスタ、スタックの複製、DMA、ライブラリ内部、OS侵害、物理読出しには完全消去を保証しない。
+
+## 検証
+
+- GCC/Clang x86-64: secret_lease、manager_secret_lifecycle、pin_secret_cleanupの各3件をASan/UBSan + O2およびO2単独で実行、計12件PASS。システムMbed TLS 3.6.5と最小ABI宣言を使用。ライブラリ自体はサニタイザー未適用。固定版3.6.7のホスト試験とは区別する。
+- C側試験は通常終了・return・gotoを確認。消去関数をラップし、対象配列の寿命内で消去後のバイトを確認する。
+- Clang Cortex-M0+/M33のO2オブジェクトに32バイト消去呼出しのrelocationを確認。リンク済みRP2350製品やLTOの検証ではない。
+- 固定版上流の宣言一致数を確認。prepare-firmwareの全Python試験と変更後のCTAP全回帰は未実施。
+- [Pico 1 UF2生成 #47050803484](https://github.com/hatolife/keycore/actions/runs/47050803484) は成功。対象artifact-build 0923f20408e0e73ff33cf5061bed9a3de79c49c5。baseline/minimal/integratedおよびsplitの生成に成功。minimal/integratedの製品ELFでcbor_client_pinからmbedtls_platform_zeroizeへの直接呼出しを確認。全経路の消去、LTO構成、RP2350製品、容量差分は未確認。
+- 再現用: scripts/test-secret-lifecycle-host.sh、scripts/test-manager-credential-host.sh。固定版ヘッダと同じ版のlibmbedcryptoを用意する。build-auth.shはPIN処理の逆アセンブルを保存する。
+
+## 再開地点
+
+0024/0025/0028/0031の製品Manager認証・TLS・復号処理、0021のOTP登録・出力の統合時に、所有権と失効の全イベントを実配線し、復号後バッファの消去と権限失効を結合試験する。上流の残る秘密経路・LTO・CTAP回帰・0029容量確認を済ませてから0033を完了する。物理実機でのみ確認できる内容は0074で追跡する。
