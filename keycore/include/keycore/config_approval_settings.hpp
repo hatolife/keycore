@@ -19,12 +19,13 @@ class ConfigApprovalSettings {
 	ConfigApprovalPolicy policy_;
 	const std::uint32_t allowed_;
 	bool (*const apply_)(const ConfigApprovalPolicy&);
+	bool (*const accepts_)(const ConfigApprovalPolicy&);
 	friend class ManagerConfigApproval;
 public:
-	ConfigApprovalSettings(ManagerAccess& access,ConfigApprovalPolicy policy,std::uint32_t allowed,bool (*apply)(const ConfigApprovalPolicy&)):access_(access),policy_(policy),allowed_(allowed),apply_(apply){}
+	ConfigApprovalSettings(ManagerAccess& access,ConfigApprovalPolicy policy,std::uint32_t allowed,bool (*apply)(const ConfigApprovalPolicy&),bool (*accepts)(const ConfigApprovalPolicy&)=nullptr):access_(access),policy_(policy),allowed_(allowed),apply_(apply),accepts_(accepts){}
 	ConfigApprovalSettings(const ConfigApprovalSettings&)=delete;
 	ConfigApprovalSettings& operator=(const ConfigApprovalSettings&)=delete;
 	ConfigApprovalPolicy policy() const{ return policy_; }
-	bool accepts(const ConfigApprovalPolicy& p) const{ return apply_ && p.valid(allowed_); }
+	bool accepts(const ConfigApprovalPolicy& p) const{ return apply_ && p.valid(allowed_) && (!accepts_ || accepts_(p)); }
 };
 }
