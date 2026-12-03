@@ -33,7 +33,7 @@ public:
 	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board):normal_(normal),flow_(flow),gate_(completion,board),board_(board){}
 	void reset(){ normal_.reset(); flow_.reset(); gate_.reset(); receipt_=session_=0; pending_=false; response_={}; }
 	std::uint32_t pendingReceipt(std::uint32_t session) const{ if(!pending_ && session && session==session_ && flow_.state()==State::Pending){ return receipt_; } return 0; }
-	bool set(const std::uint8_t* data,std::size_t size,const Evidence& e,bool allowed,bool idle,bool saveAllowed){
+	bool set(const std::uint8_t* data,std::size_t size,const Evidence& e,bool allowed,bool idle,bool saveAllowed,bool readAllowed){
 		gate_.reset();
 		if(!data || size!=response_.size() || pending_){ reset(); return false; }
 		if(session_!=e.context.usb){ receipt_=0; session_=e.context.usb; }
@@ -47,6 +47,8 @@ public:
 			keycore::imageWrite32(response_.data()+8,flow_.remaining(e)); return true;
 		}
 		if(p[1]!=9 && p[1]!=10){
+			// Restrictedでは診断情報だけを返し、設定内容はBasic選択後に公開する。
+			if((p[1]==2 || p[1]==11 || p[1]==12) && !readAllowed){ response_[3]=4; return true; }
 			if(flow_.state()==State::Pending && p[1]!=1 && p[1]!=2 && p[1]!=4){ response_[3]=5; return true; }
 			if(!normal_.set(data,size,e.context.usb,e.now,allowed,idle) || normal_.get(response_.data(),response_.size())!=response_.size()){ reset(); return false; }
 			return true;
@@ -57,15 +59,19 @@ public:
 			if(token<receipt_){ response_[3]=2; return true; }
 			if(flow_.state()==State::Pending || e.transactionActive){ response_[3]=5; return true; }
 			if(!saveAllowed || !idle){ response_[3]=saveAllowed?5:4; return true; }
-			receipt_=token; response_[12]=wire(flow_.requestSave(e));
+			const auto result=flow_.requestSave(e);
+			if(result==State::Denied){ response_[3]=4; return true; }
+			receipt_=token; response_[12]=wire(result);
 		}else{
 			if(token!=receipt_){ response_[3]=8; return true; }
 			response_[12]=wire(flow_.state());
 		}
 		keycore::imageWrite32(response_.data()+4,board_); keycore::imageWrite32(response_.data()+8,token); return true;
 	}
-	std::size_t get(std::uint8_t interfaceNumber,std::uint8_t* data,std::size_t size,std::uint32_t session){
+	std::size_t get(std::uint8_t interfaceNumber,std::uint8_t* data,std::size_t size,std::uint32_t session,bool readAllowed){
 		if(!pending_ || session!=session_ || !data || size<response_.size()){ return 0; }
+		if((response_[1]==2 || response_[1]==11 || response_[1]==12) && !readAllowed){ std::fill(response_.begin()+4,response_.end(),0); response_[3]=4; }
+		if(!response_[3] && response_[12]==1 && (response_[1]==9 || response_[1]==10) && receipt_ && keycore::imageRead32(response_.data()+8)==receipt_){ response_[12]=wire(flow_.state()); }
 		std::copy(response_.begin(),response_.end(),data); pending_=false;
 		gate_.response(interfaceNumber,data,response_.size(),session,pendingReceipt(session)); return response_.size();
 	}

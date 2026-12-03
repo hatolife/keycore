@@ -32,6 +32,9 @@ extern "C" bool is_req_button_pending(void);
 #ifndef KEYCORE_RESERVED_FLASH_PORT
 #error SS44 approval save requires reserved Flash
 #endif
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+#error SS44 approval save and experimental entropy capture require separate builds
+#endif
 #include "approval_feature.hpp"
 #include <flash/staged_reserved_port.hpp>
 #include <reserved_keymap_store.hpp>
@@ -329,7 +332,7 @@ extern "C" bool keycore_entropy_capture_finish(void){
 extern "C" void keycore_entropy_capture_cancel(void){ entropyCapture.cancel(); }
 extern "C" bool keycore_entropy_capture_blocked(void){ return master.entropyBlocked(); }
 #endif
-// 明示実験版だけ単一設定変更と一括RAM適用を許す。Flash保存は未接続。
+// 明示実験版だけ設定変更を許す。承認保存版のFlash操作は外側タスクに限定する。
 extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	if(master.entropyBlocked()){ feature.reset(); return; }
@@ -344,7 +347,7 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 	const auto e=approvalEvidence(now);
 	const bool saveAllowed=saveFormatSupported() && managerAdmits(ManagerOperation::SaveKeymap,approvalFlow.sessionAllowed(e));
 	if(approvalFlow.state()!=SaveState::Pending){ saveReleased=false; }
-	approvalHid.set(data,size,e,allowed,idle,saveAllowed);
+	approvalHid.set(data,size,e,allowed,idle,saveAllowed,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false));
 #else
 	feature.set(data,size,keycore_usb_generation(),now,allowed,idle);
 #endif
@@ -360,7 +363,10 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 #endif
 	if(!syncSession()){ return 0; }
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
-	const auto n=approvalHid.get(ITF_CONFIG,data,size,keycore_usb_generation());
+	InterruptLock lock;
+	const auto e=approvalEvidence(to_ms_since_boot(get_absolute_time()));
+	approvalFlow.sessionAllowed(e);
+	const auto n=approvalHid.get(ITF_CONFIG,data,size,e.context.usb,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false));
 #else
 	const auto n=feature.get(data,size);
 #endif

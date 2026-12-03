@@ -32,5 +32,6 @@ public:
 	void finishSave(){ permit_.finishSave(); gesture_.reset(); }
 	ConfigSaveApproval saveState() const{ return permit_.saveState(); }
 	std::uint32_t remaining(std::uint32_t now) const{ return permit_.remaining(now); }
+	std::uint32_t saveRemaining(std::uint32_t now) const{ return permit_.saveRemaining(now); }
 };
 }
