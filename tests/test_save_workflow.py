@@ -68,13 +68,13 @@ class WorkflowTest(unittest.TestCase):
 		self.assertEqual(len(self.c.calls), 2)
 
 	def test_result(self):
-		for result in ('unchanged','denied','busy','expired','conflict','invalid','idle','storage-error','unexpected'):
+		for result in ('unchanged','denied','busy','expired','conflict','invalid','idle','storage-error','commit-uncertain','unexpected'):
 			with self.subTest(result=result):
 				self.setUp()
 				self.start()
 				self.c.result = result
 				self.now = 0.25
-				expected = result if result not in ('idle','storage-error','unexpected') else 'uncertain'
+				expected = result if result not in ('idle','storage-error','commit-uncertain','unexpected') else 'uncertain'
 				self.assertEqual(self.w.poll(), expected)
 				self.assertEqual(self.w.detail, result)
 				self.assertEqual(len(self.c.calls), 2)
