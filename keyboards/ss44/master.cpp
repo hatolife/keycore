@@ -206,7 +206,14 @@ ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
 	else if(inputsIdle(now) && usbQuiet()){ ready=SaveReadiness::Ready; }
 	return {{generation,managerAccess.generation(),eligible},now,ready,transactionActive()};
 }
-bool samplePermission(std::uint32_t now){ return managerAdmits(ManagerOperation::ApplyKeymap,approvalFlow.mayEdit(approvalEvidence(now))); }
+// HIDコールバックでも期限・競合を確認し、次回走査まで失効を遅らせない。
+void refreshApprovalMode(std::uint32_t now){
+	if(managerAccess.mode()!=ManagerMode::Basic){ return; }
+	const auto e=approvalEvidence(now);
+	const bool allowed=approvalFlow.sessionAllowed(e);
+	if(!e.context.eligible || (!approvalFlow.waiting() && !allowed)){ approvalFlow.cancel(e); managerAccess.stop(); entryGesture.reset(); releaseTracked=false; releaseMask=0; }
+}
+bool samplePermission(std::uint32_t now){ refreshApprovalMode(now); return managerAdmits(ManagerOperation::ApplyKeymap,approvalFlow.mayEdit(approvalEvidence(now))); }
 void updateApproval(std::uint32_t now){
 	const auto e=approvalEvidence(now);
 	// 追加承認に使用した押下は解放方向だけを許し、解放後の再押下・別キーを取り消す。
@@ -356,7 +363,7 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 	const auto e=approvalEvidence(now);
 	const bool saveAllowed=saveFormatSupported() && managerAdmits(ManagerOperation::SaveKeymap,approvalFlow.sessionAllowed(e));
 	if(approvalFlow.state()!=SaveState::Pending){ releaseTracked=false; releaseMask=0; }
-	approvalHid.set(data,size,e,allowed,idle,saveAllowed,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false));
+	if(!approvalHid.set(data,size,e,allowed,idle,saveAllowed,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false))){ resetFeature(); return; }
 	if(approvalHid.takeLock()){ entryGesture.reset(); releaseTracked=false; releaseMask=0; if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); } }
 #else
 	feature.set(data,size,keycore_usb_generation(),now,allowed,idle);
@@ -374,8 +381,9 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 	if(!syncSession()){ return 0; }
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	InterruptLock lock;
-	const auto e=approvalEvidence(to_ms_since_boot(get_absolute_time()));
-	approvalFlow.sessionAllowed(e);
+	const auto now=to_ms_since_boot(get_absolute_time());
+	refreshApprovalMode(now);
+	const auto e=approvalEvidence(now);
 	const auto n=approvalHid.get(ITF_CONFIG,data,size,e.context.usb,e.context.eligible && managerAdmits(ManagerOperation::ReadKeymap,false));
 #else
 	const auto n=feature.get(data,size);
