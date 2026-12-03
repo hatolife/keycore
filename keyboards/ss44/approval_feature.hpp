@@ -20,7 +20,62 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	std::uint32_t receipt_=0,session_=0;
 	bool pending_=false,tracked_=false,locked_=false;
 	State receiptState_=State::Idle;
+	std::uint32_t operationReceipt_=0;
+	std::uint8_t operationState_=0;
+	keycore::ConfigPacket operationRequest_{};
+	std::array<std::uint8_t,4> operationBaseline_{};
 	State result() const{ if(tracked_ || flow_.state()==State::CommitUncertain){ return flow_.state(); } return receiptState_; }
+	void denyOperation(){
+		if(operationState_==1){ operationState_=4; }
+		flow_.cancelOperation(); normal_.reset(); operationRequest_={}; operationBaseline_={};
+	}
+	void syncOperation(const Evidence& e){
+		if(operationState_==1 && (!flow_.operationStatus(e,operationReceipt_) || (operationRequest_[1]!=3 && !normal_.active()))){ denyOperation(); }
+	}
+	void operationReply(std::uint8_t state){
+		keycore::imageWrite32(response_.data()+4,board_); keycore::imageWrite32(response_.data()+8,operationReceipt_); response_[12]=state;
+	}
+	// op23で候補を固定、op24で照会、op25で単回適用、op26で取消。旧書込みopは操作単位構成で拒否する。
+	bool operationSet(const keycore::ConfigPacket& p,const Evidence& e,bool allowed,bool idle,bool operationAllowed){
+		if(style_!=2){ response_[3]=3; return true; }
+		if(p[1]==23){
+			if(operationState_==1 || flow_.state()==State::Pending){ response_[3]=5; return true; }
+			if(!allowed || !operationAllowed){ response_[3]=4; return true; }
+			if(!idle){ response_[3]=5; return true; }
+			keycore::ConfigPacket candidate{}; candidate[0]=1; candidate[1]=p[4];
+			std::array<std::uint8_t,4> baseline{};
+			for(std::size_t i=12;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
+			if(candidate[1]==3){
+				candidate[4]=p[6]; candidate[5]=p[7]; candidate[6]=p[5]; std::copy_n(p.data()+8,4,candidate.data()+8);
+				if(!normal_.prepareSet(candidate,baseline)){ response_[3]=2; return true; }
+			}else if(candidate[1]==7 || candidate[1]==15){
+				for(std::size_t i=5;i<12;++i){ if(p[i]){ response_[3]=2; return true; } }
+				if(!normal_.prepareCommit(candidate[1])){ response_[3]=7; return true; }
+			}else{ response_[3]=2; return true; }
+			const auto id=flow_.requestOperation(e);
+			if(!id){ response_[3]=4; return true; }
+			operationReceipt_=id; operationRequest_=candidate; operationBaseline_=baseline; operationState_=1; operationReply(1); return true;
+		}
+		if(!board_ || keycore::imageRead32(p.data()+4)!=board_ || keycore::imageRead32(p.data()+8)!=operationReceipt_ || !operationReceipt_ || keycore::imageRead32(p.data()+12)){ response_[3]=2; return true; }
+		if(p[1]==24){
+			const auto state=operationState_==1?flow_.operationStatus(e,operationReceipt_):operationState_;
+			if(!state){ denyOperation(); operationReply(4); }else{ operationReply(state); }
+			return true;
+		}
+		if(operationState_!=1){ response_[3]=7; return true; }
+		if(p[1]==26){ denyOperation(); operationReply(4); return true; }
+		if(!operationAllowed || !idle || flow_.operationStatus(e,operationReceipt_)!=2){ denyOperation(); response_[3]=4; return true; }
+		const auto candidate=operationRequest_;
+		std::array<std::uint8_t,4> baseline{};
+		const bool same=candidate[1]==3?(normal_.prepareSet(candidate,baseline) && baseline==operationBaseline_):normal_.verifyCommit(candidate[1]);
+		// 照合失敗や誤った確定要求も予約を消費する。同じ承認で再試行しない。
+		if(!same || !flow_.consumeOperation(e,operationReceipt_)){ denyOperation(); response_[3]=7; return true; }
+		operationRequest_={}; operationBaseline_={}; operationState_=4;
+		keycore::ConfigPacket result{};
+		if(!normal_.set(candidate.data(),candidate.size(),e.context.usb,e.now,true,idle) || normal_.get(result.data(),result.size())!=result.size()){ normal_.reset(); return false; }
+		if(result[3]){ normal_.reset(); response_[3]=result[3]; return true; }
+		operationState_=3; operationReply(3); return true;
+	}
 	static std::uint8_t wire(State state){
 		switch(state){
 		case State::Idle: return 0;
@@ -41,18 +96,27 @@ public:
 	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board,keycore::ConfigGestureSpec entry={},keycore::ConfigGestureSpec approval={},void (*history)(keycore::ConfigPacket&)=nullptr,std::uint8_t (*historyEntry)(const keycore::ConfigPacket&,keycore::ConfigPacket&)=nullptr,std::uint8_t source=0,std::uint8_t style=0):normal_(normal),flow_(flow),gate_(completion,board),board_(board),entry_(entry),source_(source),approval_(approval),style_(style),history_(history),historyEntry_(historyEntry){}
 	// 保護設定の適用後に診断情報も更新する。HID要求からは呼ばない。
 	void configureApproval(keycore::ConfigGestureSpec spec,std::uint8_t style=0){ reset(); approval_=spec; style_=style; }
-	void reset(){ normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); gate_.reset(); pending_=locked_=false; response_={}; }
+	void reset(){ denyOperation(); normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); gate_.reset(); pending_=locked_=false; response_={}; }
+	// 保留中はRAM候補だけを保持する。物理ジェスチャー中の入力停止不足で候補を破棄しない。
+	void tick(const Evidence& e,bool allowed,bool idle){
+		if(style_!=2){ normal_.tick(e.context.usb,e.now,allowed,idle); return; }
+		syncOperation(e);
+		normal_.tick(e.context.usb,e.now,flow_.sessionAllowed(e),operationState_==1 || idle);
+		syncOperation(e);
+	}
 	bool takeLock(){ const bool value=locked_; locked_=false; return value; }
 	std::uint32_t pendingReceipt(std::uint32_t session) const{ if(!pending_ && session && session==session_ && tracked_ && flow_.state()==State::Pending){ return receipt_; } return 0; }
-	bool set(const std::uint8_t* data,std::size_t size,const Evidence& e,bool allowed,bool idle,bool saveAllowed,bool readAllowed){
+	bool set(const std::uint8_t* data,std::size_t size,const Evidence& e,bool allowed,bool idle,bool saveAllowed,bool readAllowed,bool operationAllowed=false){
 		gate_.reset();
 		if(!data || size!=response_.size() || pending_){ reset(); return false; }
 		// 実接続の世代失効はボード側が処理済み。初回要求で成立済み物理承認を消さない。
-		if(session_!=e.context.usb){ receipt_=0; receiptState_=State::Idle; tracked_=false; session_=e.context.usb; }
+		if(session_!=e.context.usb){ denyOperation(); operationReceipt_=0; operationState_=0; receipt_=0; receiptState_=State::Idle; tracked_=false; session_=e.context.usb; }
+		syncOperation(e);
 		keycore::ConfigPacket p{}; std::copy_n(data,size,p.begin());
 		response_={}; pending_=true; response_[0]=1; response_[1]=p[1]; response_[2]=p[2];
 		if(p[0]!=1){ response_[3]=1; return true; }
 		if(p[3]){ response_[3]=2; return true; }
+		if(p[1]>=23 && p[1]<=26){ return operationSet(p,e,allowed,idle,operationAllowed); }
 		if(p[1]==21 || p[1]==22){
 			if(!historyEntry_){ response_[3]=3; return true; }
 			if(!readAllowed){ response_[3]=4; return true; }
@@ -77,13 +141,15 @@ public:
 		if(p[1]==18){
 			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
 			// ホストから許可は発行できない。明示ロックは既存権限の縮小だけを行う。
-			normal_.reset(); flow_.cancel(e); locked_=true; return true;
+			denyOperation(); normal_.reset(); flow_.cancel(e); locked_=true; return true;
 		}
 		if(p[1]==17){
 			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
 			response_[4]=e.context.eligible; response_[5]=flow_.waiting(); response_[6]=flow_.sessionAllowed(e); response_[7]=wire(result());
 			keycore::imageWrite32(response_.data()+8,flow_.remaining(e)); return true;
 		}
+		if(operationState_==1 && p[1]!=10){ response_[3]=5; return true; }
+		if(style_==2 && (p[1]==3 || p[1]==7 || p[1]==15)){ response_[3]=4; return true; }
 		if(p[1]!=9 && p[1]!=10){
 			// Restrictedでは診断情報だけを返し、設定内容はBasic選択後に公開する。
 			if((p[1]==2 || p[1]==11 || p[1]==12) && !readAllowed){ response_[3]=4; return true; }
