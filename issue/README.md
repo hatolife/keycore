@@ -38,11 +38,11 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 実機は0064に分離、実装・統合・回帰・仕様判断残り | — |
-| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | 分割保存・物理許可再検査・IRQガード接続試験済み、SS44外側タスク・再承認残り | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | 分割Port・期限付き追加承認の試験済み、SS44外側タスクと実ボード統合残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | SS44ホスト接続試験済み、製品設定形式・ファームウェア・GUI残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小パッチCTAP13/13・物理承認模擬済み、複合版最終検証残り | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | 移管・RAM・起動時復元ARM成功、Flash書込み・製品物理許可・追加設定残り | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | 物理ジェスチャー・期限付き許可・左走査試験済み、Master/Flash/追加設定残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico/SS44一括RAM設定ARM成功、保存GUI・SS44永続化残り | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、時刻・登録・出力・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
