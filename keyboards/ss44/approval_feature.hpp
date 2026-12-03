@@ -13,6 +13,7 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	const keycore::ConfigGestureSpec entry_;
 	keycore::ConfigGestureSpec approval_;
 	void (*const history_)(keycore::ConfigPacket&);
+	std::uint8_t (*const historyEntry_)(const keycore::ConfigPacket&,keycore::ConfigPacket&);
 	keycore::ConfigPacket response_{};
 	std::uint32_t receipt_=0,session_=0;
 	bool pending_=false,tracked_=false,locked_=false;
@@ -35,7 +36,7 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 		return 9;
 	}
 public:
-	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board,keycore::ConfigGestureSpec entry={},keycore::ConfigGestureSpec approval={},void (*history)(keycore::ConfigPacket&)=nullptr):normal_(normal),flow_(flow),gate_(completion,board),board_(board),entry_(entry),approval_(approval),history_(history){}
+	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board,keycore::ConfigGestureSpec entry={},keycore::ConfigGestureSpec approval={},void (*history)(keycore::ConfigPacket&)=nullptr,std::uint8_t (*historyEntry)(const keycore::ConfigPacket&,keycore::ConfigPacket&)=nullptr):normal_(normal),flow_(flow),gate_(completion,board),board_(board),entry_(entry),approval_(approval),history_(history),historyEntry_(historyEntry){}
 	// 保護設定の適用後に診断情報も更新する。HID要求からは呼ばない。
 	void configureApproval(keycore::ConfigGestureSpec spec){ reset(); approval_=spec; }
 	void reset(){ normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); gate_.reset(); pending_=locked_=false; response_={}; }
@@ -50,6 +51,13 @@ public:
 		response_={}; pending_=true; response_[0]=1; response_[1]=p[1]; response_[2]=p[2];
 		if(p[0]!=1){ response_[3]=1; return true; }
 		if(p[3]){ response_[3]=2; return true; }
+		if(p[1]==21 || p[1]==22){
+			if(!historyEntry_){ response_[3]=3; return true; }
+			if(!readAllowed){ response_[3]=4; return true; }
+			response_[3]=historyEntry_(p,response_);
+			if(response_[3]){ std::fill(response_.begin()+4,response_.end(),0); }
+			return true;
+		}
 		if(p[1]==20){
 			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
 			if(!history_){ response_[3]=3; return true; }
@@ -100,7 +108,7 @@ public:
 	}
 	std::size_t get(std::uint8_t interfaceNumber,std::uint8_t* data,std::size_t size,std::uint32_t session,bool readAllowed){
 		if(!pending_ || session!=session_ || !data || size<response_.size()){ return 0; }
-		if((response_[1]==2 || response_[1]==11 || response_[1]==12 || response_[1]==20) && !readAllowed){ std::fill(response_.begin()+4,response_.end(),0); response_[3]=4; }
+		if((response_[1]==2 || response_[1]==11 || response_[1]==12 || response_[1]==20 || response_[1]==21 || response_[1]==22) && !readAllowed){ std::fill(response_.begin()+4,response_.end(),0); response_[3]=4; }
 		if(!response_[3] && response_[12]==1 && (response_[1]==9 || response_[1]==10) && receipt_ && keycore::imageRead32(response_.data()+8)==receipt_){ response_[12]=wire(result()); }
 		std::copy(response_.begin(),response_.end(),data); pending_=false;
 		gate_.response(interfaceNumber,data,response_.size(),session,pendingReceipt(session)); return response_.size();

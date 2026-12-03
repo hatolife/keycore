@@ -140,7 +140,8 @@ struct UsbCompletion {
 UsbCompletion completion;
 #ifdef SS44_HISTORY48_PREVIEW
 void historyDiagnostic(ConfigPacket& response){ approvalStore.diagnostic(response); }
-ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic);
+std::uint8_t historyEntryDiagnostic(const ConfigPacket& request,ConfigPacket& response){ if(request[1]==21){ return approvalStore.entryDiagnostic(request,response); } return approvalStore.entryName(request,response); }
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic,historyEntryDiagnostic);
 #else
 ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture);
 #endif
