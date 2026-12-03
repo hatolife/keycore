@@ -57,7 +57,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 複数レコード・アンカー・台帳Secure保存サービス・復旧/OpenPGP試作済み、実ブラウザ復号・製品接続・固定版試験残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 個体照合表・C++照合鍵・台帳Secure保存サービス結合試験済み、製品スキーマ/個体ID・容量・復旧HTML残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | PIN/OTP/FIDO資格情報の一時秘密消去追加、製品統合・上流監査・全経路回帰残り | [0031](0031-encrypted-backup.md) |
-| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 認証付き試験適用/採用・履歴診断・個別編集確認/保存予約の局所試験済み、製品Flash/RAM/一覧/GUI接続残り | [0024](0024-local-management.md) |
+| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 個別編集・容量変更の共有Flash結合/省RAM経路試験済み、製品承認/RAM/通信/GUI統合残り | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ・非機密KCKM共有と保護付き取込候補試験済み、GUI・認証・反映残り | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | I | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | F | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
@@ -105,7 +105,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0079](0079-one-shot-module.md) | I | One Shotモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0080](0080-key-override-module.md) | I | Key Overrideモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0081](0081-nkro-module.md) | I | NKROモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
-| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 48KiB KCHI明示SS44保存/復元・旧形式移行・履歴診断接続済み、履歴管理・統合検証残り | [0015](0015-keymap-journal.md) |
+| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 48KiB移行・個別編集/容量変更の模擬Flash境界試験済み、省RAM API追加、製品統合/ARM/実機残り | [0015](0015-keymap-journal.md) |
 | [0083](0083-rp2350-board.md) | H | RP2350移行・新規基板（将来作業） | 未着手 | マイルストーンHの親、初期実装・実機検証とは別管理 | — |
 | [0084](0084-history-flash-budget-choice.md) | D | 初期設定履歴のFlash予約容量 (D) | 完了 | B案48KiB採用決定、実装・検証は0082/0015等 | [0052](0052-spec-decisions.md) |
 | [0085](0085-mono-led-notification.md) | I | 単色LEDの汎用設定通知ドライバー（将来拡張） | 未着手 | 初期SS44には不要、汎用通知バックエンドとして分離 | — |
