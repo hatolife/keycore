@@ -57,6 +57,7 @@ python3 tests/test_credential_inventory.py
 python3 tests/test_passkey_metadata.py
 python3 tests/test_manager_access.py
 python3 tests/test_manager_inventory.py
+python3 tests/test_metadata_atomic.py
 python3 tests/test_inventory_recovery.py
 python3 tests/test_manual_inventory.py
 python3 tests/test_inventory_replacement.py
