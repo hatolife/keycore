@@ -14,6 +14,21 @@ class PrepareTest(unittest.TestCase):
             source = Path(tmp) / 'upstream'
             files = {
                 'CMakeLists.txt': 'project(pico_fido)\n',
+                'src/fido/cbor_client_pin.c': '''#include "object_authorization.h"
+    uint8_t buf[32];
+    uint8_t t[32];
+        uint8_t sharedSecret[64];
+        uint8_t sharedSecret[64];
+        uint8_t sharedSecret[64];
+        uint8_t paddedNewPin[256 + IV_SIZE] = { 0 };
+        uint8_t paddedNewPin[256 + IV_SIZE] = { 0 };
+        uint8_t hsh[35], dhash[32];
+        uint8_t pin_data[PIN_DATA_LEN];
+        uint8_t pin_data[PIN_DATA_LEN];
+        uint8_t dhash[32], off = 3;
+        uint8_t dhash[32], off = 3;
+        uint8_t paddedNewPin[64], poff = 0;
+''',
                 'pico-keys-sdk/src/button.c': '''#include "button.h"
 int button_wait(void) {
     if (button_timeout == 0 && !force_button_wait) {
@@ -41,6 +56,9 @@ int button_wait(void) {
             for integrated in (False, True):
                 stage = Path(tmp) / str(integrated)
                 module.prepare(source, stage, integrated)
+                pin = (stage / 'src/fido/cbor_client_pin.c').read_text()
+                self.assertIn('#include "pin_secret_cleanup.h"', pin)
+                self.assertEqual(pin.count('KEYCORE_PIN_WIPE('), 14)
                 button = (stage / 'pico-keys-sdk/src/button.c').read_text()
                 self.assertNotIn('!force_button_wait', button)
                 self.assertIn('keycore_presence_step', button)
