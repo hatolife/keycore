@@ -33,21 +33,26 @@ public:
 		last_=now;
 		if(state_==State::Collecting && (!eligible || session!=session_ || now-start_>=timeoutUs)){ release(); }
 		if(state_!=State::Releasing){ return; }
-		if(!eligible || !allReleased){ released_=false; return; }
+		// 接続世代が変わった場合は以前の解放時間を引き継がない。
+		if(session!=session_){ session_=session; released_=false; }
+		if(!session || !eligible || !allReleased){ released_=false; return; }
 		if(!released_){ released_=true; releasedAt_=now; return; }
 		if(now-releasedAt_>=releaseUs){ state_=State::Idle; released_=false; }
 	}
 	// ローカル物理スキャンのエッジからだけ呼ぶ。遠隔入力とマクロは混合しない。
 	void localEdge(std::uint64_t now){
 		if(state_!=State::Collecting){ return; }
-		if(now<last_ || now-start_>=timeoutUs){ release(); return; }
+		if(now<last_){ release(); return; }
 		last_=now;
+		if(now-start_>=timeoutUs){ release(); return; }
 		if(collector_.intervals()<maxIntervals){ collector_.physicalEdge(now); }
 		if(!collector_.active()){ release(); }
 	}
 	template<class Sink> bool finish(std::uint64_t now,std::uint32_t session,bool eligible,Sink sink){
 		if(state_!=State::Collecting){ return false; }
-		if(!eligible || session!=session_ || now<last_ || now-start_>=timeoutUs || collector_.intervals()<minIntervals){ release(); return false; }
+		if(now<last_){ release(); return false; }
+		last_=now;
+		if(!eligible || session!=session_ || now-start_>=timeoutUs || collector_.intervals()<minIntervals){ release(); return false; }
 		const bool ok=collector_.finish(sink); release(); return ok;
 	}
 };

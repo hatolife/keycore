@@ -30,7 +30,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 完了 | 製品最小パッチCTAP・実button_wait模擬試験完了、実機0066 | — |
 | [0005](0005-pico-hardware-test.md) | A | Pico 1 実機認証試験 | 未着手 | 最終実機確認へ延期（A〜Cを先行） | [0064](0064-hardware-validation.md) |
 | [0006](0006-keyboard-core.md) | B | モジュール基盤・キーボードエンジン (B) | 作業中 | 基礎実装済み、動的設定・永続化の統合残り | — |
-| [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | 製品最小CTAP・物理承認模擬・ホスト回帰済み、複合版最終検証残り | — |
+| [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | 物理承認ボード接続API・局所試験済み、Pico/SS44走査・HID抑止・Manager・製品回帰残り | — |
 | [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
 | [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | KCKM v1ブラウザ移行・SS44寸法検査追加、Tap Dance製品形式・時間設定移行残り | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 完了 | Pico実験版SET完了証拠・ホスト試験・ARM生成、基本GUI試験完了、実機は0069 | — |
@@ -55,7 +55,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 固定CTR_DRBG・隔離CTAP/U2F20検査合格、通常製品統合・物理収集・Manager・ARM生成残り | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | パスフレーズ・データAEAD・単一レコード原子的保存試作済み、複数レコード・復旧UI・製品統合残り | [0024](0024-local-management.md) |
-| [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳・再登録一覧試験済み、個体照合・暗号化保存・GUI残り | [0031](0031-encrypted-backup.md) |
+| [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳・認証付き再登録進捗編集・日時順試験済み、個体照合・暗号化保存・GUI残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | 用途別鍵寿命・PIN一時秘密消去実装、ARM生成成功、製品統合・全経路回帰残り | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | RAM試験適用試作済み、0061本体履歴・プロファイル・可変容量の実装残り | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ・上書き計画試験済み、選択GUI・反映残り | [0031](0031-encrypted-backup.md) |
@@ -75,7 +75,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0049](0049-usb-set-completion.md) | D/E | 設定HID SET_REPORTの実転送完了検査 (D) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0048](0048-ss44-configuration-session.md) |
 | [0050](0050-runtime-memory.md) | I | 実行時RAMの予算管理・割当制限（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | — |
 | [0051](0051-repository-layout.md) | E | リポジトリ構成整理とSS44の移管 | 完了 | 移管・外部CMake・ホスト試験・ARM生成確認完了、旧ブランチ保持 | — |
-| [0052](0052-spec-decisions.md) | A–G | 仕様検討事項（利用者判断） | 完了 | 全11子チケットの仕様決定・関連実装への反映完了 | — |
+| [0052](0052-spec-decisions.md) | A–G | 仕様検討事項（利用者判断） | 作業中 | 既存11件決定済み、追加0084のFlash予約容量判断待ち | — |
 | [0053](0053-manager-platform.md) | D | Managerの実装方式 | 完了 | 本体Web UI・複数モード・FIDO独立を決定、実装は0024/0025等 | [0052](0052-spec-decisions.md) |
 | [0054](0054-manager-auth-choice.md) | D/G | Managerの利用者認証方式 | 完了 | 専用PIN/パスフレーズ・復旧方針を決定、実装は0028 | [0052](0052-spec-decisions.md) |
 | [0055](0055-backup-crypto-choice.md) | D/G | バックアップ暗号化方式・復旧鍵 | 完了 | 暗号方式・鍵管理・復旧UI方針決定、実装は0031/0035 | [0052](0052-spec-decisions.md) |
@@ -105,5 +105,6 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0079](0079-one-shot-module.md) | I | One Shotモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0080](0080-key-override-module.md) | I | Key Overrideモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0081](0081-nkro-module.md) | I | NKROモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
-| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 移行配置検査・KCH試作・対象拘束付き縮小候補試験済み、領域決定・実保存・Manager接続残り | [0015](0015-keymap-journal.md) |
+| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | KCKM保存・移行・Manager共通処理と24KiB候補ホスト検証済み、0084容量判断・Tap Dance統合・製品接続残り | [0015](0015-keymap-journal.md) |
 | [0083](0083-rp2350-board.md) | H | RP2350移行・新規基板（将来作業） | 未着手 | マイルストーンHの親、初期実装・実機検証とは別管理 | — |
+| [0084](0084-history-flash-budget-choice.md) | D | 初期設定履歴のFlash予約容量 (D) | 未着手 | 40/48KiB候補と容量境界を比較済み、利用者判断待ち | [0052](0052-spec-decisions.md) |

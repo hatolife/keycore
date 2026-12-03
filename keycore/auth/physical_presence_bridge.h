@@ -10,4 +10,21 @@ int keycore_presence_poll(bool bootsel,uint32_t now);
 void keycore_presence_end(void);
 #ifdef __cplusplus
 }
+#include "physical_presence.hpp"
+namespace keycore {
+struct PresenceInput {
+	std::uint64_t localPressed=0;
+	bool dedicated=false, trusted=false, settingActive=false;
+};
+struct PresenceBoard {
+	PresencePolicy policy{};
+	std::uint64_t localKeys=0;
+	bool bootselAvailable=true, dedicatedAvailable=false;
+	PresenceInput (*read)()=nullptr;
+};
+// 信頼済みボードコードからのみ、認証要求の外で設定する。
+bool configurePresence(const PresenceBoard& board);
+bool presenceActive();
+PresenceEvent presenceStatus();
+}
 #endif

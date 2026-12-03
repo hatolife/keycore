@@ -2,7 +2,7 @@
 
 親: [0015](0015-keymap-journal.md)
 状態: 作業中
-進捗: 移行配置検査・KCH試作・対象拘束付き縮小候補試験済み、領域決定・実保存・Manager接続残り
+進捗: KCKM保存・移行・Manager共通処理と24KiB候補ホスト検証済み、0084容量判断・Tap Dance統合・製品接続残り
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -71,3 +71,21 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規試験各1/1 PASS。使
 ### 確認処理の統合
 
 同時進行で追加されていた `HistoryResizeConfirmation` を再利用する形に `HistorySnapshotResize` を修正。独立した予約ID管理は廃止し、既存の個体・接続・revision・容量条件・選択ID・一覧への拘束に、全正規化画像の照合を追加した。保存候補は確認が成功した場合のみ生成し、現在画像の複製1つで保持する（候補画像は呼出し側）。計画値はplan()から取得できる。固定Payloadの最大件数超過は、最小必要容量の算定上収まる場合でも拒否する。製品GUIではこれらを区別して表示する必要がある。GCC/Clang C++14 ASan/UBSan各1/1 PASS。異個体・異セッション・同一revision内の画像変更・上限/選択の差替え・旧予約拒否も追加確認。既存確認ヘッダーと更新2ファイルのblob SHA一致。実装 0eb506e908fe0ceb1b2204343341b8c58f8aab00、試験 f6e1b0e51cb05e8e9d310d62796581432d2bd3ca。実保存・Manager接続・全体回帰は未実施。
+
+## KCKM専用の原子的保存・Manager共通接続（2026-12-03）
+
+StorageJournalへ1ステップ1セクター消去を追加し従来の単一スロットAPIを維持。HistoryStore、実KCKM検証、HistoryBankFlash、HistoryReservedService、HistoryManagerを追加。旧8KiBは読み取り専用、明示移行のみ。新バンクにコミット痕跡が存在する場合は自動旧版復帰・再移行を拒否する。確認時の対象・画像の一致、最新権限と排他、容量、保存前改訂を検証し、完了・中止・コミット不確定を区別。Manager共通APIでは現在/変更後の最小必要容量、固定予約容量、コンパイル時最大数、削除対象と明示確認を扱う。権限・個体/接続世代・操作期限は信頼済み呼出し側から供給する。実USB/HTTP・GUIへの配線は未実施。
+
+24KiB比較候補に限定したRP2040配置検査・リンカー/UF2検査の明示オプション・Cポート・C++アダプターを追加。旧8KiBに対する書込みを拒否し、認証領域の配置を維持する。既定の8KiB予約や製品ビルド設定は変更していない。実ファームウェアからはまだ有効化しない。
+
+GCC/ClangのC++14 ASan/UBSanによるhistory_migration、history_snapshot、history_snapshot_resize、history_store、history_bank_flash、history_rp2040_layout、history_reserved_serviceの個別ホスト試験各7/7 PASS。新8件固定KCKMペイロードの保存34物理操作の全35操作境界・コミット不確定・旧設定保持・確認拒否・領域非重複を検証。C11の既存/候補Flashポート各2/2 PASS、既存タイムアウトモード及びC++アダプター構文検査も両コンパイラでPASS。候補ポートを既存ローカル回帰スクリプトへ登録し実行成功。Pythonリンカー/UF2境界試験5/5 PASS。C++試験はCTest登録済み。ホスト側オブジェクト合計49384B（Service、Scratch、Payload×2、View）でありARMや実行時ピーク値ではない。全リポジトリの回帰、ARM生成、実機試験は未実施。
+
+主な実装コミット: 71f3c9c4725bc7c02d173b3a98b5d46fe9b99444、8e582e4d9491d72feb250ff4c36d1c2c43d9ca14、3760e3f347a2b40ba35558d9f22f88d3fa1bf8c0、eeb86b9b01d0354d5c825b1daf1857e9fa4b263f、8f135ffdaecae6076b5f41f9d817bb9d63238b63、f3ab055ea641ba0f74e7e37fd98ca6399d9e7566、808c2b400e9c684433c6a7a286a11061395c6856。候補ポート回帰登録 f1f6593fde791d7fb701ff9f7e7a95ebaaa7a953。
+
+## 初期Tap Danceを含めた容量再評価
+
+0017のSS44試作32割当ではKCTD最大1040B。KCKM 896Bと仮統合ヘッダー16Bを合計すると1952B/画像。上記管理情報を含め既定3+3には16KiB×2、旧8KiBを合わせ40KiBが必要。40KiB候補は合計7件、48KiB候補（20KiB×2＋旧8KiB）は最大10件を収容可能という固定長モデル上の結果。試験をhistory_capacityへ追加しGCC/Clang C++14 ASan/UBSan各PASS、blob SHA 2f70cde8cafa3b1e5feac95cdd0d40249dff2483。統合形式・メタデータ・暗号化・RAM制約が決まれば再計算する。
+
+製品予約領域を無断拡大しない制約のため、[0084](0084-history-flash-budget-choice.md)を追加。48KiBを比較上の推奨候補とするが採用未決定。現行24KiB候補はKCKM専用試験構成のままとする。
+
+未完了: 0084判断、0017との統合画像・最終件数とRAM予算、選択配置のリンカー/UF2/ARM実測・旧版更新経路の検査、実SS44の外側タスク・最新物理承認と保存権限・通信/Manager GUIへの接続（0015/0019/0024/0034）、寿命の実機評価（0067/0072）と全体回帰。既定値や認証領域は変えていない。実機だけが残っている状態ではないため本チケットは作業中。

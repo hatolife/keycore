@@ -1,2 +1,1 @@
-Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
-keycore-source
+0030 local regression source 805f18f2c95702825196f63853dc91c86dabce8f
