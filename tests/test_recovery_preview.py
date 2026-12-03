@@ -11,10 +11,9 @@ def main():
 		browser=playwright.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
 		page=browser.new_page()
 		page.set_content('<main></main>')
-		for name in ('kckm.js','backup_document.js','recovery_preview.js'):
+		for name in ('kckm.js','backup_document.js','recovery_inventory.js','recovery_preview.js'):
 			page.add_script_tag(path=str(ROOT/'configurator'/name))
 		page.evaluate('''()=>{
-			window.renderRecoveryInventory=(root,data,...callbacks)=>{if(callbacks.length){throw Error('editable inventory');}root.textContent=data.items.map(i=>i.service).join(' ');};
 			const root=document.querySelector('main');
 			window.outputs=[];window.calls=[];window.mode='success';
 			window.preview=createRecoveryPreview(root,async plain=>{
@@ -27,7 +26,9 @@ def main():
 			},cipher=>outputs.push(Array.from(cipher)));
 			window.pack=value=>new TextEncoder().encode(JSON.stringify(value));
 			const revision={id:1,name:'<img src=x onerror=alert(1)>',comment:'秘密情報',saved_at:'2026-12-03T00:00:00Z',protected:true,image:'S0NLTQEBAgAHAAAABAAAAAUAAAAZllLf'};
-			window.backup={version:1,sections:{keyboard:{version:1,active:1,next_id:2,items:[revision]},inventory:{version:1,items:[]}}};
+			const times=Object.fromEntries(['created_at','registered_at','first_seen_at','last_verified_at','replaced_at','deleted_at','last_used_at'].map(key=>[key,null]));
+			const item={id:'0'.repeat(31)+'1',kind:'fido2-discoverable',device:'device',service:'Example',rp_id:'example.invalid',account:'<img src=x onerror=alert(1)>',comment:'台帳メモ',source:'device',presence:'present',pin_configured:null,recovery:'pending',times,display_label:'ラベル'};
+			window.backup={version:1,sections:{keyboard:{version:1,active:1,next_id:2,items:[revision]},inventory:{version:3,items:[item],replacements:{}}}};
 			window.openBackup=()=>{const data=pack(backup);preview.open(data);if(data.some(x=>x)){throw Error('plaintext retained');}};
 			openBackup();
 		}''')
@@ -37,6 +38,11 @@ def main():
 		assert button.is_disabled()
 		assert page.locator('img').count()==0
 		assert '保護済み' in page.locator('main').inner_text()
+		assert page.get_by_role('cell',name='Example / example.invalid').count()==1
+		assert page.get_by_role('button',name='進捗変更').count()==0
+		assert page.get_by_role('button',name='付加情報を更新').count()==0
+		page.locator('summary').click()
+		assert '台帳メモ' in page.locator('main').inner_text()
 		inventory.check();button.click()
 		assert page.evaluate('calls')==[['inventory']]
 		assert page.evaluate('outputs')==[[1,2,3]]
