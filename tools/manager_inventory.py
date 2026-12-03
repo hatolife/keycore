@@ -96,7 +96,7 @@ class ManagerInventory:
 			return rows
 		return self._access.run_local(Action.READ_LOCAL, begin)
 
-	def capture_passkey(self, expected, connection, handle, fresh_catalog, device, observed_at, confirmed):
+	def capture_passkey(self, expected, connection, handle, fresh_catalog, device, observed_at, confirmed, *, comment='', display_label=''):
 		def edit():
 			# 接続オブジェクトとカタログは信頼済み上位層が取得する。
 			epoch, self._capture_epoch = self._capture_epoch, None
@@ -104,6 +104,9 @@ class ManagerInventory:
 				self._capture.invalidate()
 				raise ValueError('stale capture authorization')
 			selected = self._capture.consume_inventory(connection, handle, fresh_catalog, confirmed)
-			self._inventory, ident = plan_capture(self._inventory, expected, selected, fresh_catalog, device, observed_at, confirmed)
+			# 台帳追加と付加情報編集の両方が成功するまで現在の台帳を変更しない。
+			candidate, ident = plan_capture(self._inventory, expected, selected, fresh_catalog, device, observed_at, confirmed)
+			item = next(item for item in decode(candidate)['items'] if item['id'] == ident)
+			self._inventory = plan_metadata(candidate, item, comment, display_label)
 			return ident
 		return self._access.run_local(Action.EDIT_METADATA, edit)
