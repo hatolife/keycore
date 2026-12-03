@@ -40,7 +40,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 0052仕様決定・0051移管完了、実装・統合・最終回帰残り（実機は0064） | — |
 | [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | 対象拘束付き分割保存・証拠再取得待ち試験済み、SS44外側タスク・実HID統合残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
-| [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | 複数回後Hold・設定Codec・SS44動的RAM接続試験済み、製品通信・保存・GUI残り | [0014](0014-prehardware-a-g.md) |
+| [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | SS44動的RAM/HIDホスト試験済み・試験FW接続済み、ARM・保存・GUI/Vial残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小CTAP18/18・単体5/5・物理承認模擬済み、0007/0030統合後回帰残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | E | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | 承認待ち・キー捕捉・保存予約統合試験済み、実Master/USB/Flash接続残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico/SS44一括RAM設定ARM成功、保存GUI・SS44永続化残り | [0014](0014-prehardware-a-g.md) |
