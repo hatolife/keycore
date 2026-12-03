@@ -5,10 +5,11 @@ import hashlib
 import os
 from pathlib import Path
 import socket
+import sys
 import subprocess
 import tempfile
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from fido2.cose import CoseKey
@@ -17,6 +18,10 @@ from fido2.ctap1 import Ctap1, ApduError
 from fido2.ctap2 import ClientPin, CredentialManagement, Ctap2
 from fido2.hid import CTAPHID, CtapHidDevice
 from fido2.hid.base import CtapHidConnection, HidDescriptor
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from credential_management_service import CredentialManagementService
+from manager_access import Action, ManagerAccess
 
 
 class Connection(CtapHidConnection):
@@ -209,8 +214,24 @@ def run(emulator, swtpm):
 					creds = manage.enumerate_creds(rps[0][R.RP_ID_HASH])
 					assert len(creds) == 1 and creds[0][R.CREDENTIAL_ID]['id'] == cred.credential_id
 					print('credential enumeration PASS')
-					manage.delete_cred(creds[0][R.CREDENTIAL_ID])
-					assert manage.get_metadata()[R.EXISTING_CRED_COUNT] == 0
+					# 試験専用の単一接続・模擬所有者認証・模擬物理承認で管理境界を通す。
+					access = ManagerAccess(lambda *_: True)
+					access.connection_changed(True)
+					access.unlock()
+					def open_cm():
+						client = ClientPin(ctap)
+						return CredentialManagement(ctap, client.protocol, client.get_pin_token(pin_value, ClientPin.PERMISSION.CREDENTIAL_MGMT))
+					approved = []
+					def physical(intent):
+						return bool(approved) and approved.pop() is intent
+					service = CredentialManagementService(access, nullcontext, open_cm, physical)
+					view = service.refresh()
+					assert view['existing'] == 1 and view['rows'][0]['rp_id'] == rp
+					intent = service.prepare_delete(view['rows'][0]['handle'], True)
+					access.reauthenticate(Action.DELETE_PASSKEY, intent.target)
+					approved.append(intent)
+					result = service.delete(intent)
+					assert result['existing'] == 0 and not result['rows']
 					print('credential deletion PASS')
 			with process(['stdbuf', '-oL', '-eL', str(emulator)], root, env, 'deleted.log') as p:
 				with connect(p, root/'deleted.log') as dev:
