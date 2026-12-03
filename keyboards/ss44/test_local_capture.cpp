@@ -1,0 +1,57 @@
+#include "runtime.hpp"
+#include <config_physical_controller.hpp>
+#include <mod_tap.hpp>
+#include <cstdlib>
+#include <iostream>
+using namespace ss44;
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+struct Fixture {
+	std::array<Action,KeyCount*Layers> map{};
+	Master master{map,100,10,30};
+	ConfigPhysicalController controller{{ConfigGestureKind::ChordHold,3,100,150},0x3fffffu};
+	ConfigPermissionContext context{1,1,true};
+	std::uint32_t now=0,raw=0;
+	std::size_t row=0;
+	Fixture(){ map[0]=key(4); map[1]=modTap(5,2); map[2]=key(6); map[KeysPerSide]=key(7); }
+	bool scan(){
+		master.scan(now,5,[&](std::size_t r){ row=r; },[&](std::size_t c){ return (raw&(1u<<(row*Cols+c)))!=0; },[](std::size_t){});
+		master.tick(now);
+		LocalPhysicalSample sample;
+		bool result=false;
+		if(master.takeLocalPhysical(now,sample)){ LocalPhysicalSample duplicate; CHECK(!master.takeLocalPhysical(now,duplicate)); result=controller.sample(context,sample.raw,sample.stable,sample.now); }
+		now+=5; return result;
+	}
+	void advance(unsigned n){ for(unsigned i=0;i<n;++i){ CHECK(!scan()); } }
+	void drain(){ while(master.reports().front()){ master.reports().pop(); } }
+};
+void testCapture(){
+	Fixture f;
+	f.raw=1; f.advance(2); CHECK(f.master.report().keys[0]==4); f.drain();
+	f.master.requestLocalCapture(3); f.advance(5); CHECK(f.master.report().keys[0]==4);
+	f.raw=0; f.advance(7); CHECK(f.master.report()==Report{}); f.drain();
+	f.raw=3; f.advance(21); CHECK(f.master.report()==Report{} && !f.master.reports().front()); CHECK(f.scan()); CHECK(f.controller.poll(f.context,f.now));
+	CHECK(!f.master.inputsReleased(f.now-5,true));
+	// 承認待ち終了後も捕捉したキーの解放は通常処理へ送らない。
+	f.master.requestLocalCapture(0); f.advance(5); f.raw=0; f.advance(3); CHECK(f.master.report()==Report{} && !f.master.reports().front()); CHECK(f.master.inputsReleased(f.now-5,true));
+	f.raw=1; f.advance(2); CHECK(f.master.report().keys[0]==4); f.raw=0; f.advance(2); CHECK(f.master.report()==Report{}); f.drain();
+	// 捕捉対象外のローカルキーと遠隔キーは通常処理を維持する。
+	f.master.requestLocalCapture(3); f.advance(5); f.raw=4; f.advance(2); CHECK(f.master.report().keys[0]==6); f.master.remote({KeysPerSide,true,f.now}); CHECK(f.master.report().keys[1]==7); f.master.remote({KeysPerSide,false,f.now}); f.raw=0; f.advance(7); CHECK(f.master.report()==Report{}); f.drain();
+	// 許可取消し・対象変更で捕捉済みの押下を通常出力に戻さない。
+	f.raw=2; f.advance(2); f.master.requestLocalCapture(4); f.advance(30); CHECK(f.master.report()==Report{} && !f.master.reports().front()); f.raw=0; f.advance(7); CHECK(f.master.report()==Report{}); f.master.requestLocalCapture(0);
+	f.raw=2; f.advance(25); CHECK(f.master.report().mods==2); f.raw=0; f.advance(2); CHECK(f.master.report()==Report{});
+}
+void testGap(){
+	Fixture f; f.master.requestLocalCapture(3); f.advance(5); f.raw=1; f.advance(2); CHECK(f.master.report()==Report{}); f.now+=10; f.raw=3; f.advance(2); f.advance(30); CHECK(f.master.report().mods==2 && !f.controller.poll(f.context,f.now));
+	f.raw=0; f.advance(7); CHECK(f.master.report()==Report{}); f.drain();
+	f.raw=3; f.advance(21); CHECK(f.scan());
+}
+void testFreshness(){
+	Fixture f; f.master.requestLocalCapture(3);
+	auto scan=[&](){ f.master.scan(f.now,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){}); };
+	LocalPhysicalSample sample{1,1,1}; scan(); CHECK(!f.master.takeLocalPhysical(f.now+6,sample) && !sample.raw && !sample.stable);
+	CHECK(!f.master.takeLocalPhysical(f.now,sample)); f.now+=5; scan(); CHECK(f.master.takeLocalPhysical(f.now+5,sample));
+	f.now+=5; scan(); f.master.requestLocalCapture(0); CHECK(!f.master.takeLocalPhysical(f.now,sample));
+	f.master.requestLocalCapture(0x400000u); scan(); CHECK(!f.master.takeLocalPhysical(f.now,sample));
+}
+int main(){ testCapture(); testGap(); testFreshness(); std::cout<<"SS44 local capture tests PASS\n"; }
