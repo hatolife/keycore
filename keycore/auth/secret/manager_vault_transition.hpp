@@ -24,8 +24,9 @@ template<std::size_t N,std::size_t Count,class Aead,class Rng,class Guard> bool 
 }
 // DEK漏洩等に備え全レコードを再暗号化する候補を生成する。通常の資格情報変更時のDEK維持とは別操作とする。
 // currentと期待世代は認証済み最新ペアから取得する。oldKey/newKeyは信頼済み所有者認証処理からのみ渡す。
+// transformは全レコードのDEK依存を検査し、必要な移行を行う信頼済み方針とする。無条件の維持を既定にしない。
 // 復旧キー保管確認、資格情報画像の検証/原子的確定、鍵リース失効と旧Flashの扱いは上位層の責務とする。
-template<std::size_t N,std::size_t Count,class Aead,class Rng,class Guard> bool prepareVaultRekeyImages(VaultTransitionImages<N>& out,SecretBuffer<32>& token,const VaultTransitionImages<N>& current,const VaultBinding& owner,const VaultDataBinding& data,const SecretBuffer<32>& oldKey,const SecretBuffer<32>& newKey,const VaultSnapshot<N,Count>& format,Aead& aead,Rng& rng,Guard guard){
+template<std::size_t N,std::size_t Count,class Aead,class Rng,class Transform,class Guard> bool prepareVaultRekeyImages(VaultTransitionImages<N>& out,SecretBuffer<32>& token,const VaultTransitionImages<N>& current,const VaultBinding& owner,const VaultDataBinding& data,const SecretBuffer<32>& oldKey,const SecretBuffer<32>& newKey,const VaultSnapshot<N,Count>& format,Aead& aead,Rng& rng,Transform transform,Guard guard){
 	using namespace vault_transition_detail;
 	if(&token==&oldKey || &token==&newKey){ return false; }
 	token.clear();
@@ -34,6 +35,8 @@ template<std::size_t N,std::size_t Count,class Aead,class Rng,class Guard> bool 
 	if(!decodeVaultSlots(slots,owner,current.slots.data(),current.slots.size()) || !unwrapVaultKey(oldDek,slots.owner,owner,oldKey,aead) || !guard() || !openVaultData(plain,data,oldDek,current.data.bytes.data(),current.data.bytes.size(),aead)){ return false; }
 	{ typename VaultSnapshot<N,Count>::Records views; if(!format.decode(views,plain)){ return false; } }
 	if(!guard() || !vault_recovery_detail::randomSecret(dek,rng) || equal(dek,oldDek) || equal(dek,oldKey) || equal(dek,newKey)){ return false; }
+	if(!guard() || !transform(plain,oldDek,dek) || !guard()){ return false; }
+	{ typename VaultSnapshot<N,Count>::Records views; if(!format.decode(views,plain)){ return false; } }
 	auto nextOwner=owner; auto nextData=data; ++nextOwner.generation; ++nextData.generation;
 	VaultTransitionImages<N> candidate;
 	if(!build(candidate,recovery,nextOwner,nextData,newKey,dek,plain,aead,rng) || equal(recovery,oldDek) || equal(recovery,oldKey) || equal(recovery,newKey) || !deriveRecoveryWrappingKey(recovery,recoveryKey)){ return false; }
