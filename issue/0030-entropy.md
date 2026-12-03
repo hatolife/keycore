@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: 固定CTR_DRBG・隔離CTAP/U2F20検査合格、通常製品統合・物理収集・Manager・ARM生成残り
+進捗: 製品最小CTAP/U2F20・Pico収集・Manager補助受付のホスト合格、ARM再生成・実配線残り
 
 ## 背景
 
@@ -100,3 +100,13 @@ Node.js v22.16.0で既存entropy_supplier.jsと新規entropy_supplier_timeout.js
 生成run 47054482799（9b9a586）では固定Mbed TLSのctr_drbg.c.oは生成されたが、mbedtls_ctr_drbg_init/seed等の未定義参照でリンク失敗。原因は固定Pico Keys SDKのconfig/mbedtls_config.hがMBEDTLS_CTR_DRBG_CをENABLE_EMULATION時にだけ定義していたこと。並行作業によるstage-entropy.pyの修正（blob 3f25670c6f48ebe452131ad8e9b03bfc41f731d9）が隔離評価コピーだけで有効化することを確認。
 
 固定上流アーカイブとKeyCore source artifact 15693637595を使用。修正前の非エミュレーション設定でコンパイルしたctr_drbg.c.oは対象シンボルを持たず、修正後は生成することをnmで確認。新規scripts/test-stage-entropy-host.sh（blob 6799630b727ad0511b43dbbfd2e81e74dbb834a4）でprepare-firmware.py（blob 85128cf8637bd926fe82e2ed7efa6d7ed7e5ee49）との合成、minimal/integrated×GCC/Clangの4構成で必要9シンボル生成、上流設定非変更を確認し全4 PASS。scripts/test-local.shの固定上流試験に登録。再現: PICO_FIDO_DIRに固定上流を指定し `sh scripts/test-stage-entropy-host.sh`。コミット1d336f8、eae4859。ARMの再リンク・実機・CTAP統合回帰はこの検査の対象外で未確認。
+
+## Pico物理収集・Manager補助受付と製品パッチ合成（2026-12-03）
+
+- Pico 1の隔離評価複合版に物理収集の開始・終了・取消C APIを接続（381a234、5e711ae、31e171c）。認証要求・設定許可・設定トランザクション・未送信レポート・押下中は開始拒否。収集時はローカル物理エッジのみSHA256へ入力し、通常キー/設定HID出力を停止。USB切断・世代変更・認証要求時に取消、5ms以内の連続走査と20ms安定解放まで入力復帰を禁止。収集期限30秒、8〜128間隔は暫定値で、エントロピー保証は0。開始/終了は信頼済み管理操作からcore0で呼ぶAPIまでで、実利用者向け操作経路は未接続。
+- tests/pico_entropy_capture.cpp（f828ac172ff1e7d0a1f51ddc7400a1e726b9c328）で実Picoキーボード処理を固定SHA256・模擬GPIO/USB/補助sinkに接続し、ダイジェスト一致・キー漏えいなし・設定HID停止・取消・走査欠落・再接続・再開を確認。scripts/test-entropy-host.sh（3af3fcd732ac48a2bae227e1e22bac82be0f2fbe）のGCC/Clang ASan/UBSan各4試験および最適化後消去呼出し検査に合格。変更したキーボード/fakeヘッダー/試験/scriptのGit blob SHAとローカル一致を確認。
+- ManagerOperation::SupplementEntropyとmanagerHttpEntropyを追加（9e55da0、7fccff3、1163f9c）。既存HTTP検査・USB管理証拠・接続世代の権限判定を前提に、Basic HTTPまたはSecure検証済みHTTPSの64バイトPOSTだけを受理。Restricted・Paired・ConfigHid・未検証HTTPS等は拒否。既存操作権限は付与せず、乱数・内部状態を応答しない。ブラウザ補助供給は同一オリジンWebCryptoのみ、1秒間隔制限・60秒周期・並行要求拒否・取消・消去を実装。GCC/Clangのmanager_access、manager_http_entropy、entropy_capture、Node.jsのentropy_supplierに合格。0024/0025の実HTTPディスパッチャー・UI・セッションライフサイクルへの接続は未完。
+- source artifact 15693637595（9b9a586）の内部SHA256照合。固定上流にprepare-firmware.py minimal → stage-entropy.py → prepare-host-emulator.py --minimalの順で適用して製品物理承認・PIN cleanupパッチ込みのホスト最小構成を生成。上流CTest 5/5、CTAP/U2F正常・拒否・永続化および主要源故障の20/20に合格。故障時MakeCredential拒否・解除だけで復帰しない・再起動後既存認証情報を利用できることを再確認。通常の製品ビルドや実USBの合格とはみなさない。
+- 明示評価ビルドだけでPico 1 minimal/integratedのARM生成を行うworkflowを追加（e505590）。配布用UF2は公開しない。初回run 47054482799のCTR_DRBGリンク失敗を修正（720b6c7）。再生成run 47055259615（e7f8c404）の結果確認が残る。
+
+残り: ARM再生成とFlash/RAM比較、SS44/通常製品の収集・入力復帰経路、実Managerディスパッチャー・UI、RP2350主要源、全製品暗号経路の失敗伝播・永続化監査、安全性評価（実機0071）。通常製品のRNG有効化・安全性の保証は行っていない。状態は作業中。
