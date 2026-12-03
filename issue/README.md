@@ -48,7 +48,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 作業中 | 後続5機能を個別起票、初期版はモジュール境界の整備のみ | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 設定GUI共通Codec統合済み、認証統合画面・OS認証・永続保存残り | [0020](0020-online-configurator.md) |
-| [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 本体C++モード権限試験済み、TLS・通信境界・実I/O排他残り | [0024](0024-local-management.md) |
+| [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 名称・画面設計・Secure書込み権限試験済み、TLS・実通信・排他統合残り | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 標準CTAP列挙・個別削除対象の再照合試験済み、認証付き実接続・削除残り | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録・復旧キー確認ホスト試験済み、復旧確定・原子的実保存・TLS残り | [0024](0024-local-management.md) |
