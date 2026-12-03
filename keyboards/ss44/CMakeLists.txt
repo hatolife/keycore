@@ -91,6 +91,11 @@ target_link_libraries(ss44_restore_test PRIVATE keycore::matrix keycore::split k
 add_test(NAME ss44_restore COMMAND ss44_restore_test)
 
 if(TARGET keycore::tap_dance)
+	add_executable(ss44_approval_save_dance_master_test test_approval_save_master.cpp master.cpp "${KEYCORE_ROOT}/auth/usb_save_hooks.cpp")
+	target_include_directories(ss44_approval_save_dance_master_test PRIVATE fake_ram fake "${KEYCORE_ROOT}/auth" "${KEYCORE_ROOT}/include/keycore")
+	target_compile_definitions(ss44_approval_save_dance_master_test PRIVATE SS44_RAM_CONFIG_PREVIEW=1 SS44_SPLIT_RAW_EVIDENCE=1 SS44_LOCAL_CAPTURE_PREVIEW=1 SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_RESERVED_FLASH_PORT=1 SS44_CONFIG_NOTICE_STYLE=1 SS44_TAP_DANCE_PREVIEW=1)
+	target_link_libraries(ss44_approval_save_dance_master_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid keycore::storage_journal keycore::tap_dance)
+	add_test(NAME ss44_approval_save_dance_master COMMAND ss44_approval_save_dance_master_test)
 	keycore_validate_input_pipeline(matrix split tap_dance tap_hold keyboard_hid)
 	add_executable(ss44_dance_capture_test test_local_capture.cpp)
 	target_compile_definitions(ss44_dance_capture_test PRIVATE SS44_LOCAL_CAPTURE_PREVIEW=1 SS44_TAP_DANCE_PREVIEW=1)
