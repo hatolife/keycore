@@ -79,7 +79,6 @@ class TrialTest(unittest.TestCase):
 		self.assertEqual(self.device.calls,1)
 
 
-
 class SaveDevice:
 	def __init__(self):
 		self.calls = []
@@ -94,12 +93,14 @@ class SaveDevice:
 
 	def status(self):
 		self.calls.append(('status',))
+		if self.result == 'lost':
+			raise OSError('lost status')
 		return self.result
 
 
-class AdoptionTest(TrialTest):
+class AdoptionTest(unittest.TestCase):
 	def setUp(self):
-		super().setUp()
+		TrialTest.setUp(self)
 		self.save = SaveDevice()
 		self.now = 0
 
@@ -187,6 +188,40 @@ class AdoptionTest(TrialTest):
 		self.assertEqual(self.t.stop_adoption(), 'save-uncertain')
 		self.assertEqual(self.finish(), 'save-uncertain')
 		self.assertEqual(len(self.save.calls), 1)
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_timeout(self):
+		self.t.start()
+		self.adopt()
+		self.now = 30
+		self.assertEqual(self.t.poll_adoption(), 'save-uncertain')
+		self.assertEqual(len(self.save.calls), 1)
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_lost_status(self):
+		self.t.start()
+		self.adopt()
+		self.save.result = 'lost'
+		self.assertEqual(self.finish(), 'save-uncertain')
+		self.assertEqual(self.finish(), 'save-uncertain')
+		self.assertEqual(len(self.save.calls), 2)
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_storage_error(self):
+		self.t.start()
+		self.adopt()
+		self.save.result = 'storage-error'
+		self.assertEqual(self.finish(), 'save-uncertain')
+		with self.assertRaises(TrialError):
+			self.t.cancel()
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_history_preflight(self):
+		self.t.start()
+		self.h.protect(1, True)
+		with self.assertRaises(TrialError):
+			self.adopt()
+		self.assertEqual(self.save.calls, [])
 		self.assertEqual(self.h.active, 1)
 
 
