@@ -65,3 +65,8 @@ for compiler in gcc clang; do
 	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/pin_migration_fault.c" -o "$work/pin-migration-$compiler"
 	"$work/pin-migration-$compiler"
 done
+# 乱数故障の前に誤PINの制限状態が確定していることを確認する。
+for compiler in gcc clang; do
+	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/pin_reject_fault.c" -o "$work/pin-reject-$compiler"
+	"$work/pin-reject-$compiler"
+done
