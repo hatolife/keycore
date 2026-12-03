@@ -47,3 +47,22 @@ Pico SDK固定版の .gitmodules とGitツリー、Mbed TLS frameworkのgitlink�
 ## 残件
 
 実ソース全ファイルの条件確認、独自部分の権利帰属の確認とLICENSE適用、全配布構成での実際のリンク対象・対応ソースの確認、固定ツールチェーンによる独立再生成。0002は作業中を維持する。
+
+
+## 実ソース取得・照合（2026-12-03）
+
+GitHub連携で [run 47014790332](https://github.com/hatolife/keycore/actions/runs/47014790332) の公開上流ソースartifact 15676118885を取得した。ZIP SHA256: `37f0fdac458fdacb09df0a1b8457255c411617841bc75818377886380cb34945`。内側tar.gz SHA256: `f51a384490a75cc5d662535129f8e9e0b4ac01f82c8662cd2c9b672bd549250e`。両方一致、安全に展開。各Gitツリーをファイル内容・実行属性・gitlinkから再計算（未追跡依存ディレクトリおよび依存マーカーのみ除外）し、GitHub連携で取得した固定コミットのツリーSHAと一致した。
+
+| リポジトリ | tree SHA |
+|---|---|
+| Pico Fido | 0cd5b62844b05145f851dff0f6845f6c46c31c9d |
+| Pico Keys SDK | a543412d9d98d47242d7ebb451afd15881569614 |
+| Mbed TLS | 3a13c7bc778b6cb79a839bab2dfe5b01883f32ca |
+| Mbed TLS framework | 50e13842aeec74b4164df86fdfcfe4827aff6b13 |
+| TinyCBOR | a4720202b3cf8769b4d7cfaaacdcced89f19e2d4 |
+
+認証側のソース・ビルドスクリプト候補を計935ファイル機械的に走査（Fido 85、Keys SDK 122、Mbed TLS 514、framework 183、TinyCBOR 31）。Fido/SDKの本体は主にAGPL-3.0（version 3）、上位CMakeLists等はGPL-3.0、SDKのtusb_config.hはHa ThachのMIT、mbedtls_config.hはApache-2.0、lwipopts.hはBSD表記。vault.h等に個別のライセンスヘッダーなし。Mbed TLSにEverest等別表示の第三者コードを含む。機械的候補分類は個別の権利確定または全リンク対象確認とは区別する。
+
+KeyCore公開ソース（1eb32285fa75b8faabf6e899d2657503ca05dd2d、run 47013090889、artifact 15675712508）のZIP/内側tar照合後、294ファイルを確認し、明示的な著作権・SPDX表示はSS44既定配列に存在することを確認。SS44の元Vial配列のGPL-2.0-or-later表記と照合した。KeyCoreのコミット履歴とSS44移管元の該当ディレクトリ履歴では著者はhatolife。0062の委任決定に基づき独自著作部分のMIT文書と例外を追加した。履歴情報のみで第三者の権利を確定しない。
+
+実機不要の再生成と監査資料収集は専用ブランチ audit-0002-source で実行。公開依存の調査用ソース、コンパイルDB等のみをartifactにし、UF2自体はアップロードしない。実際の生成結果と最終構成別ライセンス判断は別途記録する。
