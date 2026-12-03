@@ -28,10 +28,10 @@
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 作業中 | 部分回帰試験済み、全体回帰・実機前評価を継続 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 子チケットの台帳・履歴・暗号化バックアップ等の基盤を実装中。Manager本体未着手 | [0020](0020-online-configurator.md) |
-| [0025](0025-manager-access.md) | 管理ツールの名称・ローカルアクセス制御 (D) | 未着手 | 名称・ローカルアクセス制御の設計待ち | [0024](0024-local-management.md) |
+| [0025](0025-manager-access.md) | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | ローカルバックエンドの権限・接続境界を設計中 | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | パスキー管理 (D/G) | 未着手 | パスキー一覧・削除等の実装待ち | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・台帳バックアップ往復試験済み、個体照合・GUI残り | [0024](0024-local-management.md) |
-| [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 未着手 | 認証方式の比較・選定待ち（後続対応） | [0024](0024-local-management.md) |
+| [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 利用者認証から独立したセッション状態管理を実装中 | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 作業中 | Pico/SS44全8構成実測・前回比較済み、動的RAM評価残り | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・キー間隔混合試作ホスト試験済み | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | OpenPGPファイル入出力・独立復旧鍵試験済み | [0024](0024-local-management.md) |
