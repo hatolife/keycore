@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: SS44履歴保存/RAM復元・共通承認・ホスト一覧取得試験済み、製品通信/GUI/バックアップ統合残り
+進捗: SS44履歴保存/RAM復元・Basicコマンド・HTTP承認/照会ホスト試験済み、Secure実通信・バックアップ・製品回帰残り
 
 ## 目的
 
@@ -107,3 +107,9 @@ GCC/Clang C++14 ASan/UBSanで新規確認試験、既存容量変更回帰、Man
 `manager_history_write.hpp` を追加し、同じManagerWriteCoordinatorのSaveKeymap予約・物理承認・Secure再認証・接続世代と不変操作を拘束。外側タスクが最新の許可と時計を供給し保存を進める。Basic/Secure認証、FIDO排他、別チャネル拒否、再認証不足、30秒失効、切断、保存中の権限失効をSS44実装と模擬Flashで検証。GCC/Clang C++14 ASan/UBSanでSS44 runtimeとapproval storeの局所試験PASS。取得した依存ヘッダ・実装・試験はGit blob SHA一致。実装 665802f、試験 e5ec2b7、CTest登録 6b601b6。製品の実USB/TLS、共通Coordinatorの実インスタンスとの配線、操作結果応答、GUI、暗号化バックアップのKCHI対応、全体回帰・ARM・実機は未完了。
 
 0019連携: 505b5b2 / 1d765c6 / 662e1c0 / 2320391 / 48fae78 / 228e5cd で確定一覧・個別編集・容量変更のBasic明示HID/GUI、既存物理承認付き分割保存、切替/復元後RAM適用へ接続した。Secure実通信・最新製品統合試験は未実施。詳細は0019と設定プロトコル。既存試験結果は新しい通信/GUI経路の検証成功を意味しない。
+
+## 第10段階: HTTP履歴操作と最新SS44コマンド回帰（2026-12-03）
+
+`manager_http_history.hpp` に検証済みHTTP論理チャネル専用のprepare/auth-begin/commit/cancel/statusを追加。WebHIDと同じ48B候補形式、サーバー発行64bit対象番号、共通SaveKeymap承認、同一チャネル/認証世代を要求。確定応答を信頼済み通信層が配送完了した後だけ外側タスクで保存を進める。未配送・期限切れ・権限失効時は中止、再送による再実行なし。結果は同一チャネルの照会専用。実通信への配送完了通知の配線・読取り経路・製品UIは0024の結合で残る。
+
+最新並行変更のHistoryApprovalStore (blob 4d611562b73325a66a7be549512243dc1a117449) を取得してGCC/Clang C++14 ASan/UBSanで回帰。実Master/HistoryStore/Journalと模擬Flash・論理チャネルで、HTTP確認応答未配送時の物理操作0回、再送拒否、成功照会、期限失効、WebHIDの48Bコマンド固定・2段階準備・中止・名称更新・上限変更を検証し両方PASS。HTTP実装 fe5be46、試験 a24d4c7、WebHID予約試験 efa4a7f。Git blob SHA照合済み。実HTTP/USB/TLS・ブラウザー・最新ARM・全体CTestは未実施。KCHI全履歴のバックアップ/部分復元・差分/試験適用GUI・結果不明時の確定画像照合とSecure製品接続は残るため完了にしない。
