@@ -23,12 +23,21 @@ template<class Master,class Port> class HistoryApprovalStore {
 	std::array<std::uint8_t,Codec::MaxDanceBytes> dance_{};
 	Source source_=Source::Invalid;
 	std::uint32_t revision_=0,nextRevision_=0;
+	keycore::HistoryLimits limits_{};
+	std::uint8_t historyCount_=0,profileCount_=0;
 	bool booted_=false;
 	Result state_=Result::Idle;
+	// 途中候補ではなく、起動時または確定済みの情報だけを表示する。
+	void cacheCommitted(){
+		limits_=scratch_.limits; historyCount_=profileCount_=0;
+		for(std::size_t i=0;i<scratch_.count;++i){
+			if(scratch_.entries[i].info.kind==keycore::HistoryEntryKind::History){ ++historyCount_; }else{ ++profileCount_; }
+		}
+	}
 	Result finish(R r){
 		switch(r){
 		case R::Pending: state_=Result::Pending; break;
-		case R::Saved: source_=Source::Current; revision_=nextRevision_; state_=Result::Saved; break;
+		case R::Saved: source_=Source::Current; revision_=nextRevision_; cacheCommitted(); state_=Result::Saved; break;
 		case R::Unchanged: state_=Result::Unchanged; break;
 		case R::Denied: state_=Result::Denied; break;
 		case R::Conflict: state_=Result::Conflict; break;
@@ -49,6 +58,11 @@ public:
 	HistoryApprovalStore(const HistoryApprovalStore&)=delete;
 	HistoryApprovalStore& operator=(const HistoryApprovalStore&)=delete;
 	bool ready() const{ return booted_ && source_!=Source::Invalid && !service_.faulted(); }
+	void diagnostic(keycore::ConfigPacket& response) const{
+		response[4]=static_cast<std::uint8_t>(source_); response[5]=static_cast<std::uint8_t>(limits_.history); response[6]=static_cast<std::uint8_t>(limits_.profiles);
+		response[7]=historyCount_; response[8]=profileCount_; response[9]=ready(); response[10]=10; response[11]=48;
+		keycore::imageWrite32(response.data()+12,revision_);
+	}
 	bool stagedPending() const{ return service_.pending(); }
 	Result stagedState() const{ return state_; }
 	void abortStagedSave(){ if(stagedPending()){ service_.cancel(); state_=Result::Aborted; } }
@@ -61,6 +75,7 @@ public:
 		booted_=true;
 		source_=service_.bootProbe(scratch_,legacy_,BoardId,{3,3},codec_,converter());
 		revision_=scratch_.revision;
+		if(source_!=Source::Invalid){ cacheCommitted(); }
 		if(source_==Source::Empty){ return true; }
 		if(source_==Source::Invalid){ return false; }
 		for(std::size_t i=0;i<scratch_.count;++i){

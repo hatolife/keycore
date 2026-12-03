@@ -130,7 +130,12 @@ struct UsbCompletion {
 	void revoke(){ keycore_usb_save_revoke(); }
 };
 UsbCompletion completion;
+#ifdef SS44_HISTORY48_PREVIEW
+void historyDiagnostic(ConfigPacket& response){ approvalStore.diagnostic(response); }
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic);
+#else
 ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture);
+#endif
 #elif defined(SS44_APPROVAL_HOST_PREVIEW)
 // ホスト統合試験専用。保存を実行するポートを持たない。
 struct DisabledSaveStore {
