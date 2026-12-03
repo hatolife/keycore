@@ -79,3 +79,10 @@ TimingEntropy (auth/entropy/timing_entropy.hpp) を試作。明示start後の物
 - Linux最小隔離構成（上流の物理承認・PIN cleanup等の製品パッチは未適用）でビルド成功、上流CTest 5/5、CTAP/U2F正常・拒否・永続化18検査＋主要源障害2検査の計20 PASS。getrandomにEIOを注入し、MakeCredential拒否、障害解除だけでは復旧しないこと、再起動後の既存署名・登録件数・削除/再起動を確認。試験用TPM/loopback/一時HOMEのみ、TPMフォールバック警告なし。tests/ctap_entropy_smoke.py と tests/rng_fault_preload.c。ローカルとGitHubのstage script blob SHA 726ea0e99ddca4240ee95be78a0135413e4ca64f、CTAP試験 e2a97942471a14aa8734f37241a7c7928b2a1836、故障注入378d872cb2e9d18c5efcecff6c443fa0618ec346 が一致。
 - 再現: 固定版公開上流の作業コピーに stage-entropy.py を適用し、従来のloopback限定・CCID無効Linuxエミュレーション試験構成で KEYCORE_ROOT を keycore/ に設定してビルドする。故障注入共有ライブラリは gcc -shared -fPIC tests/rng_fault_preload.c -o fault.so で生成し、ctap_entropy_smoke.py --emulator <pico_fido> --swtpm <swtpm> --preload <fault.so> を隔離依存環境で実行する。
 - 残り: 製品パッチとの合成・全暗号消費経路と永続化途中障害の監査、実行環境での排他・ARM生成/容量、物理収集モードとManager受付の実配線、RP2350主要源。本体の安全性評価は0071。通常製品RNGは未変更、RP2040アダプターは未コンパイル。ローカルにarm-none-eabi-gccなし。実機未試験。作業中を維持する。
+
+## 収集終了後の入力復帰境界（2026-12-03）
+
+- 先行コミット96068baでPico 1の最小/複合版に限定した明示的ROSC評価ビルドのステージ合成経路が追加済み。通常製品に未評価の主要源を有効化しない。ARM生成・合成後回帰は未確認。
+- EntropyCaptureModeでUSB接続世代をまたいで安定解放判定が成立する問題を再現。世代0を拒否し、接続世代変更時に安定解放時間を再計測する。終了要求・タイムアウトしたエッジの時刻も後続判定に反映する。
+- 固定版Mbed TLS SHA256と実TimingEntropyを使用するtests/entropy_release.cppは修正前に失敗し、修正後のGCC/Clang C++14 ASan/UBSan各3試験（timing_entropy、secret_buffer、entropy_release）と最適化済み消去検査が合格。固定上流artifact 15691553748とKeyCoreソースartifact 15675712508の内包SHA256照合済み。変更した3ファイルのローカル/GitHub blob SHA一致を確認。
+- コミット5447083、755ed94、9eb3aaa。再現: MBEDTLS_DIRに固定版Mbed TLSソースを指定し `sh scripts/test-entropy-host.sh`。物理スキャン・USB出力抑止・DRBG sink・Manager受付の製品統合、ARM生成、合成後CTAP回帰、0071は残る。
