@@ -1,6 +1,7 @@
 #include "manager_paired_enrollment.hpp"
 #include "manager_vault_anchored_snapshot.hpp"
 #include "manager_credential_change.hpp"
+#include "manager_credential_auth.hpp"
 #include "manager_vault_mbedtls.hpp"
 #include <mbedtls/md.h>
 #include <cstdlib>
@@ -65,19 +66,26 @@ void testPairedEnrollment(){
 	const auto ownerBefore=of.bytes; const std::uint8_t replacement[]={9,8}; const VaultSnapshot<32,2>::Records updated{{{1,replacement,2},{4,bytes,4}}};
 	CHECK(vault.replace(1,dek,updated,aead,rng,yes)==W::Saved && of.bytes==ownerBefore && anchor.current.data.revision==2);
 	// 通常の資格情報変更は既存状態機械を使い、DEKとデータ画像を維持する。
-	ManagerOwnerSession session(access); const auto login=session.beginLogin(1,ManagerTransport::VerifiedHttps,time); CHECK(login && session.complete(1,login,true,time));
-	const auto reauth=session.beginReauth(1,ManagerOperation::ChangeOwnerAuthentication,1,time); CHECK(reauth && session.complete(1,reauth,true,time));
+	ManagerOwnerSession session(access); const auto login=session.beginLogin(1,ManagerTransport::VerifiedHttps,time); CHECK(login && authenticateManagerCredential(session,budget,1,login,now,live,saved.owner.credential,password,15)==ManagerAttemptResult::Accepted);
+	const auto reauth=session.beginReauth(1,ManagerOperation::ChangeOwnerAuthentication,1,time); CHECK(reauth && authenticateManagerCredential(session,budget,1,reauth,now,live,saved.owner.credential,password,15,&oldKey)==ManagerAttemptResult::Accepted);
 	ManagerCredentialChange<Owner,VaultMbedTlsAead> change(access,owner,aead,8,session); const auto oldData=df.bytes; const auto oldAnchor=anchor.current.data;
 	CHECK(change.begin(1,ManagerTransport::VerifiedHttps,now,live,oldKey,newPassword,15,ManagerKdfMin,rng,[&](){ session.lock(); }));
 	CHECK(change.takeRecovery(1,now,live,token) && change.confirmRecovery(1,now,live,token.data(),token.size()) && change.commit(1,now,live,yes)==C::Saved);
 	CHECK(df.bytes==oldData && anchor.current.data==oldAnchor && owner.loadRecovery(saved) && saved.binding.generation==2);
 	CHECK(verifyManagerCredential(saved.owner.credential,2,newPassword,15,&oldKey)==ManagerVerifyResult::Match && decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()) && unwrapVaultKey(other,slots.owner,saved.binding,oldKey,aead) && mbedtls_ct_memcmp(dek.data(),other.data(),32)==0);
 	CHECK(vault.load(plain,generation,other,aead,yes) && generation==2 && vault.decode(views,plain) && views[0].size==2 && std::equal(replacement,replacement+2,views[0].data));
+	// 独立復旧キーからの認証変更も同じDEKとデータ画像を維持する。
+	ManagerRecovery<Owner,VaultMbedTlsAead> recovery(access,owner,aead,8,session); SecretBuffer<32> recoveredToken;
+	CHECK(recovery.begin(1,ManagerTransport::VerifiedHttps,true,now,live,token,password,15,ManagerKdfMin,rng));
+	CHECK(recovery.takeRecovery(1,now,live,recoveredToken) && recovery.confirmRecovery(1,now,live,recoveredToken.data(),recoveredToken.size()) && recovery.commit(1,now,live,yes)==C::Saved);
+	CHECK(df.bytes==oldData && anchor.current.data==oldAnchor && owner.loadRecovery(saved) && saved.binding.generation==3);
+	CHECK(deriveRecoveryWrappingKey(recoveredToken,oldKey) && decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()) && unwrapVaultKey(other,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),oldKey,aead) && mbedtls_ct_memcmp(dek.data(),other.data(),32)==0);
+	CHECK(vault.load(plain,generation,other,aead,yes) && generation==2);
 	// 保存結果不明は同じPairに接続する両Viewへ伝わる。再構築するまで読出し・更新を拒否する。
 	anchor.result=OwnerAnchorWrite::Uncertain; CHECK(vault.replace(2,dek,records,aead,rng,yes)==W::Uncertain);
 	CHECK(!owner.loadRecovery(saved) && owner.initialState()==S::Unavailable && !vault.load(plain,generation,dek,aead,yes));
 	CHECK(ownerView.append(&ownerImage,ownerImage,yes)==W::Uncertain && dataView.append(&image.data,image.data,yes)==W::Uncertain);
 	Pair reboot(of,oa,df,da,anchor); ManagerPairedOwnerView<Pair> o2(reboot); ManagerPairedDataView<Pair> d2(reboot); Owner reopened(o2,permit,factory,8); VaultPairedSnapshotStore<32,2,Pair,decltype(factory)> v2(d2,factory,specs,saved.binding.vault,7);
-	CHECK(reopened.loadRecovery(saved) && saved.binding.generation==2 && v2.load(plain,generation,dek,aead,yes) && generation==2);
+	CHECK(reopened.loadRecovery(saved) && saved.binding.generation==3 && v2.load(plain,generation,dek,aead,yes) && generation==2);
 }
 int main(){ testPairedEnrollment(); std::cout<<"paired enrollment PASS\n"; }
