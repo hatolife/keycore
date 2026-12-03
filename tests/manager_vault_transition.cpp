@@ -22,7 +22,9 @@ void testTransition(){
 	CHECK(unwrapVaultKey(oldDek,slots.owner,owner,oldKey,aead)); CHECK(deriveRecoveryWrappingKey(token,recoveryKey)); CHECK(unwrapVaultKey(plain,slots.recovery,vault_recovery_detail::recoveryBinding(owner),recoveryKey,aead) && vault_transition_detail::equal(plain,oldDek));
 	CHECK(format.encode(expected,records) && openVaultData(plain,data,oldDek,current.data.bytes.data(),current.data.bytes.size(),aead) && vault_transition_detail::equal(plain,expected));
 	const auto before=current;
-	CHECK(prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,yes) && same(current,before));
+	// この試験の2レコードはDEKに依存する内部情報を持たない。
+	auto independent=[](SecretBuffer<32>&,const SecretBuffer<32>&,const SecretBuffer<32>&){ return true; };
+	CHECK(prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,independent,yes) && same(current,before));
 	CHECK(!vault_transition_detail::equal(token,nextToken)); auto nextOwner=owner; auto nextData=data; ++nextOwner.generation; ++nextData.generation;
 	CHECK(decodeVaultSlots(slots,nextOwner,next.slots.data(),next.slots.size()));
 	CHECK(!unwrapVaultKey(newDek,slots.owner,nextOwner,oldKey,aead)); CHECK(unwrapVaultKey(newDek,slots.owner,nextOwner,newKey,aead) && !vault_transition_detail::equal(newDek,oldDek));
@@ -31,14 +33,17 @@ void testTransition(){
 	CHECK(!openVaultData(plain,data,newDek,current.data.bytes.data(),current.data.bytes.size(),aead));
 	const auto candidate=next;
 	auto checkFailure=[&](){ CHECK(same(next,candidate) && same(current,before) && !vault_wrap_detail::nonzero(nextToken)); };
-	for(unsigned fail=1;fail<=5;++fail){ Rng broken; broken.next=90; broken.fail=fail; fill(nextToken,7); CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,broken,yes)); checkFailure(); }
-	for(unsigned stop=1;stop<=4;++stop){ unsigned calls=0; fill(nextToken,7); CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,[&](){ return ++calls<stop; })); checkFailure(); }
-	fill(nextToken,7); CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,newKey,oldKey,format,aead,rng,yes)); checkFailure();
-	fill(nextToken,7); CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,oldKey,format,aead,rng,yes)); checkFailure();
-	for(std::size_t i=0;i<current.data.bytes.size();++i){ auto bad=current; bad.data.bytes[i]^=1; CHECK(!prepareVaultRekeyImages(next,nextToken,bad,owner,data,oldKey,newKey,format,aead,rng,yes)); checkFailure(); }
+	for(unsigned fail=1;fail<=5;++fail){ Rng broken; broken.next=90; broken.fail=fail; fill(nextToken,7); CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,broken,independent,yes)); checkFailure(); }
+	for(unsigned stop=1;stop<=6;++stop){ unsigned calls=0; fill(nextToken,7); CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,independent,[&](){ return ++calls<stop; })); checkFailure(); }
+	fill(nextToken,7); CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,newKey,oldKey,format,aead,rng,independent,yes)); checkFailure();
+	fill(nextToken,7); CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,oldKey,format,aead,rng,independent,yes)); checkFailure();
+	for(std::size_t i=0;i<current.data.bytes.size();++i){ auto bad=current; bad.data.bytes[i]^=1; CHECK(!prepareVaultRekeyImages(next,nextToken,bad,owner,data,oldKey,newKey,format,aead,rng,independent,yes)); checkFailure(); }
+	// 移行方針の拒否や不正な内部形式を再暗号化しない。
+	CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,[](SecretBuffer<32>&,const SecretBuffer<32>&,const SecretBuffer<32>&){ return false; },yes)); checkFailure();
+	CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,[](SecretBuffer<32>& p,const SecretBuffer<32>&,const SecretBuffer<32>&){ p.data()[0]=0; return true; },yes)); checkFailure();
 	// 世代差替え、他保存庫への移行、上限超過は許可しない。
-	CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,nextData,oldKey,newKey,format,aead,rng,yes)); checkFailure();
-	auto wrong=data; wrong.vault[0]^=1; CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,wrong,oldKey,newKey,format,aead,rng,yes)); checkFailure();
-	wrong=data; wrong.generation=0xffffffffu; CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,wrong,oldKey,newKey,format,aead,rng,yes)); checkFailure();
+	CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,nextData,oldKey,newKey,format,aead,rng,independent,yes)); checkFailure();
+	auto wrong=data; wrong.vault[0]^=1; CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,wrong,oldKey,newKey,format,aead,rng,independent,yes)); checkFailure();
+	wrong=data; wrong.generation=0xffffffffu; CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,wrong,oldKey,newKey,format,aead,rng,independent,yes)); checkFailure();
 }
 int main(){ testTransition(); std::cout<<"manager vault transition PASS\n"; }

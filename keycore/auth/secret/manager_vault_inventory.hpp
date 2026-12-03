@@ -4,9 +4,9 @@ namespace keycore {
 // 台帳・照合表の一体化された内部文書だけを扱う。UIへの公開や生識別子の取得は行わない。
 // Validatorは信頼済みの0032形式検査・遷移検査、GuardはSecure認証・排他・鍵寿命の検査とする。
 // Storeの全操作は呼出し側が同じ排他区間で実行する。独立アンカーなしの代用は認めない。
-template<std::size_t N,std::size_t Count,std::size_t Capacity,std::uint32_t Id,std::size_t Page,class Backend,class Auth,class Anchor,class Virgin> class VaultInventoryRecord {
+namespace vault_inventory_detail {
+template<std::size_t N,std::size_t Capacity,std::uint32_t Id,class Store> class InventoryRecord {
 	static_assert(Capacity>0 && Capacity<=N && Id!=0,"invalid inventory record geometry");
-	using Store=VaultAnchoredSnapshotStore<N,Count,Page,Backend,Auth,Anchor,Virgin>;
 	Store& store_;
 	bool fault_=false;
 	static const VaultSnapshotRecord* find(const typename Store::Records& records){
@@ -14,9 +14,9 @@ template<std::size_t N,std::size_t Count,std::size_t Capacity,std::uint32_t Id,s
 		return nullptr;
 	}
 public:
-	explicit VaultInventoryRecord(Store& store):store_(store){}
-	VaultInventoryRecord(const VaultInventoryRecord&)=delete;
-	VaultInventoryRecord& operator=(const VaultInventoryRecord&)=delete;
+	explicit InventoryRecord(Store& store):store_(store){}
+	InventoryRecord(const InventoryRecord&)=delete;
+	InventoryRecord& operator=(const InventoryRecord&)=delete;
 	// 認証済み最新世代の内部文書を専用一時バッファに返す。失敗時は空にする。
 	template<class Aead,class Validator,class Guard> bool load(SecretBuffer<Capacity>& out,std::size_t& size,std::uint32_t& generation,const SecretBuffer<32>& dek,Aead& aead,Validator& validator,Guard guard){
 		size=0; generation=0;
@@ -45,4 +45,13 @@ public:
 		return result;
 	}
 };
+} // namespace vault_inventory_detail
+// 既存の独立アンカー用APIを維持する。
+template<std::size_t N,std::size_t Count,std::size_t Capacity,std::uint32_t Id,std::size_t Page,class Backend,class Auth,class Anchor,class Virgin> class VaultInventoryRecord:public vault_inventory_detail::InventoryRecord<N,Capacity,Id,VaultAnchoredSnapshotStore<N,Count,Page,Backend,Auth,Anchor,Virgin>> {
+	using Base=vault_inventory_detail::InventoryRecord<N,Capacity,Id,VaultAnchoredSnapshotStore<N,Count,Page,Backend,Auth,Anchor,Virgin>>;
+public:
+	using Base::Base;
+};
+// 所有者と同じペア確定経路で台帳を更新する。
+template<std::size_t N,std::size_t Count,std::size_t Capacity,std::uint32_t Id,class Pair,class Virgin> using VaultPairedInventoryRecord=vault_inventory_detail::InventoryRecord<N,Capacity,Id,VaultPairedSnapshotStore<N,Count,Pair,Virgin>>;
 }

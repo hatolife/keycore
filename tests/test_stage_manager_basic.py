@@ -1,0 +1,55 @@
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location('stage_manager_basic',Path(__file__).resolve().parents[1]/'scripts/stage-manager-basic.py')
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+FILES = {
+	'CMakeLists.txt':'include(pico-keys-sdk/picokeys_sdk_import.cmake)\n',
+	'pico-keys-sdk/src/usb/usb.c': 'enabled_usb_itf = PHY_USB_ITF_HID | PHY_USB_ITF_KB | PHY_USB_ITF_LWIP;\n        ITF_LWIP = ITF_TOTAL++;\nstring_desc_itf[ITF_TOTAL - 1] = string_desc_arr[10];\n',
+	'pico-keys-sdk/src/usb/usb_descriptors.c': '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0,\n    .bDeviceProtocol    = 0,\n',
+	'pico-keys-sdk/src/main.c':'    service_traffic();\n    rest_task();\n',
+}
+
+
+class StageManagerBasicTest(unittest.TestCase):
+	def fixture(self, root, files):
+		for name,text in files.items():
+			path = root/name
+			path.parent.mkdir(parents=True,exist_ok=True)
+			path.write_text(text)
+
+	def test_stage(self):
+		with tempfile.TemporaryDirectory() as directory:
+			root = Path(directory)
+			self.fixture(root,FILES)
+			mod.stage(root)
+			cm = (root/'CMakeLists.txt').read_text()
+			self.assertIn('if(USB_ITF_LWIP OR NOT KEYCORE_MANAGER_NCM_PREVIEW',cm)
+			self.assertIn('add_compile_definitions(USB_ITF_LWIP=1 KEYCORE_MANAGER_NCM_PREVIEW=1)',cm)
+			self.assertNotIn('set(USB_ITF_LWIP',cm)
+			self.assertIn('pico_lwip pico_lwip_nosys pico_unique_id',cm)
+			self.assertIn('manager_ncm_preview.cpp',cm)
+			self.assertIn('ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;', (root/'pico-keys-sdk/src/usb/usb.c').read_text())
+			self.assertIn('.bDeviceClass       = 0xEF,', (root/'pico-keys-sdk/src/usb/usb_descriptors.c').read_text())
+			self.assertEqual((root/'pico-keys-sdk/src/main.c').read_text(),'    service_traffic();\n')
+			with self.assertRaises(ValueError):
+				mod.stage(root)
+
+	def test_reject_unsafe_or_changed_stage(self):
+		for path, suffix in (('pico-keys-sdk/src/usb/usb.c','ITF_HID_CONFIG'),('pico-keys-sdk/src/usb/usb_descriptors.c','desc_hid_report_config'),('pico-keys-sdk/src/main.c','    rest_task();\n')):
+			with tempfile.TemporaryDirectory() as directory:
+				root = Path(directory)
+				files = dict(FILES)
+				files[path] += suffix
+				self.fixture(root,files)
+				with self.assertRaises(ValueError):
+					mod.stage(root)
+				for name,text in files.items():
+					self.assertEqual((root/name).read_text(),text)
+
+
+if __name__ == '__main__':
+	unittest.main()

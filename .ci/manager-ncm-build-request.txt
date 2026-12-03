@@ -1,0 +1,2 @@
+0025 isolated Manager NCM UF2 evaluation
+source=4dc13afe1d0b77ca57cd370c301594746d5ff573

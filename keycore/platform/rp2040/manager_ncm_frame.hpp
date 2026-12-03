@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 namespace keycore {
+struct ManagerNcmLinkState { std::uint32_t generation=0; bool ready=false; };
 // TinyUSBの受信コールバックと外側lwIPタスクを単一実行文脈で接続する。受信バッファを借用しない。
 template<std::size_t Capacity=1514> class ManagerNcmFrame {
 	static_assert(Capacity>=14 && Capacity<=UINT16_MAX,"invalid Ethernet frame capacity");

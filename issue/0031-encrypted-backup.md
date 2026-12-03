@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 固定版暗号・復旧HTML・ペア確定/DEK交換候補試験済み、実ブラウザ受入・製品アンカー/結合残り
+進捗: ペア初回登録・実認証/復旧・台帳保存・DEK依存移行の固定版結合試験済み、製品アンカー/結合・実ブラウザ受入残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -220,3 +220,20 @@ GCC/Clang C++14 ASan/UBSanで拡張試験各1/1 PASS。32Bデータ・16B模擬�
 - manager_vault_transition.hpp: 初回用の鍵スロットと固定長全レコードAEAD画像を一緒に候補生成。DEK交換は現用スロット/データの認証・期待する保存庫と両世代・全レコード検証後に、新規DEK・新所有者保護鍵・新復旧キーで再暗号化候補を生成する。旧DEK/旧鍵の再利用拒否と旧復旧スロットの解除可否検査、世代上限・許可失効・乱数失敗時の候補不変/トークン消去を実装。平文DEKを出力せず、SecretBufferで内部消去。通常の資格情報変更でDEKを維持する方針とは別操作。初回製造状態、復旧キーの配送・保管確認、完全なKCMO資格情報画像作成、原子的確定・鍵リース消去は0024/0028/0033との信頼済み結合境界で行う。旧Flash・既に取得済みの旧画像は暗号化の更新で消去されない。実装 35a53c3、試験 e6a322a。
 - 固定版Mbed TLS実HMAC/AES-GCM/HKDFを使用し、GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで各2/2 PASS、実装・試験のblob SHA照合済み。ペアの初回/更新各769通りの書込みバイト境界、許可失効、結果不明の確定済み/未確定双方、片側だけの更新、半登録・破損・旧画像の拒否を確認。DEK交換では旧DEK/旧所有者鍵/旧復旧キーによる新画像解除拒否、新旧データの独立、全93byte改変拒否、乱数失敗・許可失効・誤鍵・世代/保存庫不一致を検査。試験ランナー登録 05b73d9。既存13試験の両コンパイラ合格と今回の独立2試験の両コンパイラ合格で計30/30（1回の全体ランではなく分割実行）。
 - 残るペア確定関連: ペアアンカーの製品実装と実際のManagerEnrollment/ManagerCredentialChange/ManagerRecovery・鍵リース/Flash排他への結合。これらの前提なしにSecureを有効化しない。実file://ブラウザー受入・製品ARM/全体回帰・旧Flash処理も未完のため状態は作業中を維持。
+
+## ペア保存を既存初回登録・認証・復旧・台帳へ接続（2026-12-03）
+
+- manager_paired_views.hpp: 既存ManagerOwnerStoreの片側更新と保存庫の片側更新を共通ManagerPairedLogへ接続。読み出しは両画像の認証成功を要求し、指定側の比較交換時に他側を保持する。片側の初回登録は禁止。ペア確定結果不明は両Viewで共有して停止する。コミット a0a4380 / faa0090 / 20b6747。
+- ManagerEnrollmentに明示的な初回準備Policyを追加。既定の従来経路を維持し、manager_paired_enrollment.hppでは既存prepareInitialVaultImagesを利用して同一DEKの鍵スロット・初期データを生成し、暗号文候補だけを確認待ち状態に保持する。既存の復旧キー配送・再入力・物理承認・接続確認を経てManagerOwnerStoreのKCMO検査を再利用し、両画像を一括確定する。失敗・取消し時は候補破棄。初期レコードは信頼済み非機密既定値に限定し、Policyの寿命中参照先を有効とする。コミット d01af78 / 45b71eb。
+- manager_paired_enrollment.cpp: 実PBKDF2/HKDF/AES-GCM/HMACでの初回登録（誤復旧キー/許可失効拒否を含む）、実パスワード照合・永続試行回数更新、データだけの更新、既存ManagerCredentialChangeとManagerRecoveryでの資格情報変更/独立復旧・同一DEK維持、結果不明時の両View停止・再構築による確認を検証。固定版Mbed TLS GCC/Clang C++14 ASan/UBSan各PASS。試験 64617be / 0f9c5cc / a103864。
+- 0027の既存台帳保存・Secureサービスを共通実装として抽出し、VaultPairedInventoryRecord / ManagerPairedVaultInventoryServiceを追加。従来の独立アンカー用クラステンプレートと権限を維持。実台帳検証・メモ編集、未認証/未解除拒否、期待世代、他レコード・所有者画像保持、内部bindings/key_check非公開、結果不明時の両側停止を既存manager_vault_inventory.cppで検証。台帳サービス試験の所有者画像・ログイン成功/鍵供給は試験用で、実資格情報保存の試験は上記に分離。コミット 718942b / e54495d / 78a717a。
+
+## DEK交換時の台帳照合鍵移行（2026-12-03）
+
+DEK由来の照合鍵を使用する台帳では旧平文の単純再暗号化は不正なkey_check/照合表を残す。prepareVaultRekeyImagesの試作APIに必須の信頼済みTransformを追加し、全レコードのDEK依存を検査・移行させ、移行前後の形式・許可を検査する。無条件維持を既定にしない。既存試験のDEK非依存レコードは明示的な維持方針を渡す。コミット c32abb8 / e480eb9。
+
+manager_inventory_rekey.hppは旧DEK・保存庫IDからkey_checkを導出して一致を検査し、明示確認された場合だけ旧bindingsとkey_checkを除去した候補を生成する。公開台帳の全バイト（ID・日時・ラベル・コメント・関連付け等）を維持し、他レコードもDEK非依存の明示許可リストに限定する。未確認、誤鍵、未知分類、容量超過、不正文書は拒否。未照合台帳はそのまま維持可能。旧生識別子を保存/復元せず、再照合は0032の認証済み明示操作に分離する。これは候補生成であり、製品の照合表を実際に削除しない。ユーザーに照合関係消失を提示し、対象限定の許可・確認を得る製品操作は未接続。コミット ecdd20a / 3ccdd8d。
+
+固定版Mbed TLSのリビジョンを再確認しReleaseでローカルビルド。生成済み公開ソースアーカイブ（artifact 15700624079および15710372113、後者revision cdf053c00c0b3f6c322fd0954d20f8414f35a538）を使用し、変更ファイル・主要依存のblob SHA照合。manager_paired_enrollment / manager_vault_anchored_snapshot / manager_owner_store / manager_enrollment / manager_vault_inventory / manager_vault_transitionをGCC・Clang C++14 -Wall -Wextra -Werror ASan/UBSanで分割実行し各PASS（manager_enrollmentの長時間試験は一度時間上限に達した後、最適化済み暗号ライブラリを使用し分割再試験。GCCは先のヘッダー構成、Clangは最新アーカイブ）。manager_vault_inventoryの新規鍵移行では従来の架空照合表が独立試験鍵で生成されていたため、Python独立HMAC計算で実DEKに対応するkey_check/タグを追加し、旧試験鍵との不一致拒否も検査。外部暗号ライブラリ自体はサニタイザー未計装。実機Flash/TLS/アンカーを模擬したホスト試験であり、製品ARM/全回帰を実施済みとしない。
+
+残り: 製品用のペアアンカー・MAC鍵・個体識別・実Flashと排他の接続、DEK交換専用の認証/明示確認・新復旧キー配送・全画像の最終確定操作と鍵リース消去、旧Flash残存処理、0032の実再照合、0035の部分復元適用、0024の製品Secure統合・容量/ARM/回帰、実file://ブラウザー受入と正式配布。アンカーが成立しない製品でSecureを有効化しない。状態は作業中。

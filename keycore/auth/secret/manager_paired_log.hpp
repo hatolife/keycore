@@ -40,6 +40,7 @@ private:
 public:
 	// 両方の認証済み最新画像を確認できた場合のみ公開する。半登録や破損はVirginにしない。
 	OwnerLogState load(Payload& out){ ManagerPairAnchor before; return scan(out,before); }
+	bool commitUncertain() const{ return uncertain_; }
 	// 初回は信頼済み製造状態をguardで別途確認する。通常更新では指定したペアとの比較交換を行う。
 	// 画像の意味・資格情報/DEK/データ世代の検証とリース消去は上位処理の責務とする。
 	template<class Guard> OwnerLogWrite append(const Payload* expected,const Payload& next,Guard guard){

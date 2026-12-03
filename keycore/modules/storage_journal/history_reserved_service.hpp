@@ -81,6 +81,19 @@ public:
 		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
 		return write([&](){ return manager_.confirm(scratch,image,candidate,board,context,geometry_,requested,selected,selectedCount,proposal,confirmed,validator,guard); });
 	}
+	// 暗号化バックアップ・確定画像照合の内部専用。共有Coordinatorの読取り排他と権限確認を上位で要求する。
+	// RAM候補は参照せず、読戻し・全画像検証・改訂照合後だけ確定画像を返す。平文の永続保存は行わない。
+	template<class Validator,class ReadGuard> bool readCommitted(Snapshot& scratch,Payload& out,std::uint32_t board,HistoryResizeContext context,Validator validator,ReadGuard readGuard){
+		out.fill(0);
+		if(!context.device || !context.session || !context.revision || pending() || state_==R::CommitUncertain || !readGuard() || !enter()){ return false; }
+		Lease lease{*this};
+		const bool ok=store_.inspectCommitted(scratch,board,geometry_,validator,[&](const Payload& committed){
+			if(scratch.revision!=context.revision || !readGuard()){ return false; }
+			out=committed; return true;
+		});
+		if(!leave() || !ok || !readGuard()){ out.fill(0); return false; }
+		return true;
+	}
 	// 一覧・個別編集は外側タスクの共有Flash排他区間から実行する。
 	template<class Validator,class ReadGuard> bool listCommitted(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,View& view,Validator validator,ReadGuard readGuard){
 		view={};

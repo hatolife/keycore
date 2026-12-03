@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: Basic用lwIPポート・HTTP/排他のホスト試験済み、実USB/TLS・製品統合残り
+進捗: Pico 1 Basic NCM読取り専用評価構成を接続、ARM生成・TLS・製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -169,3 +169,18 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試
 - [b64459f](https://github.com/hatolife/keycore/commit/b64459f6f2d5cc24906929e001a2756280909425): `keycore/platform/rp2040/manager_lwip_basic.hpp` に固定版lwIP raw TCP APIのBasic専用ポートを追加。管理netifとそのIPv4アドレス・80番へbindし、accept/receive時の実入力netifを確認。単一TCP接続、pbuf断片受信、余剰入力拒否、外側pollでサービスを一度処理、send bufferに応じた部分送信、ERR_MEM再試行、ACK全量確認後に配送完了、リンク/USB世代/アドレス変化・期限・送信エラーで中止する。既存ManagerUsbHttp/Exchange/Channelを再利用し、Secureへの昇格や上流RESTの起動は行わない。模擬lwIPのmanager_lwip_basic試験をGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS。実装・試験・模擬ヘッダーのblob SHA一致、CTest登録済み。固定版lwIP 0a0452bの公開APIとコールバック契約を確認したが、実ライブラリとのコンパイル・実通信は未実施。外側のnetif生成、NCM/USB同期、DHCP、送信キュー管理、実サービス合成とTLSは未接続。単一実行文脈と同期順序を守る必要がある。ポートのホスト試験のみでネットワーク隔離やTLSの製品安全性を保証しない。
 
 残り: CDC-NCMディスクリプタ/ネットワークタスクとDHCP等の実装・上流REST/DNS非公開の確認、固定版TLSの実ポート/個体証明書と信頼確立、製品での旧HID/物理承認/FIDO排他・設定保存・保護設定接続、0024-I1/I2の実型統合、ARM生成・容量評価・全体回帰。実機検証だけが残る段階ではない。ローカル環境にARMコンパイラと固定版SDK/lwIP/Mbed TLSの実ライブラリがない。未検証Secureは無効のまま。
+
+## Pico 1 CDC-NCM読取り専用評価構成（2026-12-03）
+
+- [3f97406](https://github.com/hatolife/keycore/commit/3f97406e4dd55a423d27e2e8f10320936a4fdc81): 1514byteの有界Ethernet受信枠と単一PC用DHCP応答。固定192.168.7.1/30（PC .2）、DNS/ゲートウェイ/経路を配布しない。異常ヘッダー・オプション・重複を拒否。
+- [b4a5c62](https://github.com/hatolife/keycore/commit/b4a5c62a2cd619e7618d7105709c2faed65aa0f6): 専用lwIP netif・DHCP受信とBasic TCPポートの接続。IPv6・転送禁止、入力netif照合、有界受信・非ブロッキング送信。
+- [bf02239](https://github.com/hatolife/keycore/commit/bf022395b4b55b52b31e808e891153b2830bd544)（PR #15）: NCM alternate setting、USB世代、suspendの失効連携と一回限りの送信許可。停止後の再開は安全側に倒しドライバーresetを必要とする。
+- [0904d2e](https://github.com/hatolife/keycore/commit/0904d2e14ca67fd7127eb40f6c18f4d357279627)（PR #16）: 固定版TinyUSB NCMソースのblob/アンカーを照合し、別ディレクトリへのコピーにだけreset/alternate通知を追加。
+- [b6afcf8](https://github.com/hatolife/keycore/commit/b6afcf8a3b044d89797145ea655ef9c7923d0d92)（PR #17）: Pico 1評価用ソース合成。GP5長押し3秒でBasic開始/停止、絶対期限5分。既存評価用DRBG・HTTP応答/UI・既存KCKM読出しを接続し、GET /と空本文POST /api/v1/keymapのみ提供。旧設定HIDを除外し、上流REST/TLSをリンクしない独立構成。書込み、機密操作、Secureは無効。通常ビルドでは有効にしない。
+- [a7e3966](https://github.com/hatolife/keycore/commit/a7e396625f5a07fe01875c4a02a59545bdb649cf): Restricted/Secure時のBasic HTTP待受PCBを閉じる修正と回帰試験更新。この最後の変更後のlwIP Basic回帰試験は未実行。
+
+ローカル検証: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各4/4 PASS（manager_ncm_frame、manager_usb_dhcp、manager_ncm_netif、manager_tinyusb_ncm）。Pythonステージ試験各2/2 PASS（test_stage_tinyusb_ncm、test_stage_manager_basic、合計4件）。対応実装/試験のGit blob SHA照合済み。lwIP/TinyUSBは模擬、ステージ試験はfixture、実固定版TinyUSBの対象blobと変更アンカーは別途確認。全体CTest・実SDKリンク・実機は未実行。
+
+評価用生成コマンド（未実行）: `KEYCORE_MANAGER_NCM_PREVIEW=1 KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 sh scripts/build-auth.sh integrated`。Pico 1専用、出力名にmanager-ncm-previewを追加する。未評価ROSCを利用するため、実資格情報を登録する通常配布用ではない。暫定固定IP/単一PC構成であり、複数台同時接続・個体別信頼・OS互換性は未解決。
+
+次の作業: 固定版SDK/ARM環境でのコンパイルとUF2生成・容量評価、更新したlwIP Basic回帰、NCMキュー/停止・再接続・Windowsブラウザー実通信の確認、TLS実ポート/個体証明書と信頼確立、SS44物理操作/設定権限/FIDO排他/保存の製品接続、0024 I1〜I6での実型結合。ローカルにARMコンパイラ・固定版SDK/lwIP/Mbed TLSライブラリがない。実機だけが残る状態ではないため0025は作業中を維持する。

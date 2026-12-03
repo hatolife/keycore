@@ -1,4 +1,5 @@
 #include <manager_http_inventory.hpp>
+#include "manager_inventory_rekey.hpp"
 #include <string>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
@@ -204,4 +205,75 @@ void testKeyGuard(){
 	CHECK(owner.authenticated(1,t));
 	CHECK(!lifecycle.withManagerKeyGuarded(1,now,yes,[](const SecretBuffer<32>&,auto){ CHECK(false); return true; }));
 }
-int main(){ testInventory(); testService(); testRoute(); testKeyGuard(); std::cout<<"vault inventory PASS\n"; }
+// ペア保存のアダプターを介しても台帳サービスの権限・遷移・非公開フィールドを維持する。
+struct PairAnchor {
+	ManagerPairAnchor current{}; OwnerAnchorWrite result=OwnerAnchorWrite::Saved;
+	bool load(ManagerPairAnchor& out){ out=current; return true; }
+	template<class Guard> OwnerAnchorWrite replace(const ManagerPairAnchor& before,const ManagerPairAnchor& after,Guard guard){
+		if(!(before==current)){ return OwnerAnchorWrite::Conflict; }
+		if(!guard()){ return OwnerAnchorWrite::Denied; }
+		if(result==OwnerAnchorWrite::Saved){ current=after; } return result;
+	}
+};
+void testPairedService(){
+	using Pair=ManagerPairedLog<252,N+61,Page,Flash,Auth,Flash,Auth,PairAnchor>;
+	using PairedStore=VaultPairedSnapshotStore<N,2,Pair,Virgin>;
+	using PairedRecord=VaultPairedInventoryRecord<N,2,Capacity,1,Pair,Virgin>;
+	using Service=ManagerPairedVaultInventoryService<N,2,Capacity,1,Pair,Virgin>;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
+	const std::uint8_t unrelated[]={4,5,6,7}; const PairedStore::Records first{{{1,reinterpret_cast<const std::uint8_t*>(beforeDoc),sizeof(beforeDoc)-1},{4,unrelated,sizeof(unrelated)}}};
+	SecretBuffer<32> dek; std::memset(dek.data(),0x11,32); SecretBuffer<N> snapshot; VaultSnapshot<N,2> format(specs); VaultDataImage<N> image;
+	Aead aead; Rng rng; CHECK(format.encode(snapshot,first) && sealVaultData(image,VaultDataBinding{vault,20,1},dek,snapshot,aead,rng)); snapshot.clear();
+	Flash of,df; Auth oa,da; oa.key.fill(0x12); da.key.fill(0x34); PairAnchor anchor; Pair pair(of,oa,df,da,anchor);
+	// この試験では所有者画像の意味検証は行わない。実認証・資格情報保存との結合はmanager_paired_enrollment.cppで検証する。
+	Pair::Payload initial; initial.owner.fill(5); initial.data=image.bytes; auto yes=[](){ return true; }; CHECK(pair.append(nullptr,initial,yes)==W::Saved);
+	const auto ownerBefore=of.slots; const auto ownerAnchor=anchor.current.owner;
+	bool virgin=false; ManagerPairedDataView<Pair> view(pair); PairedStore store(view,{virgin},specs,vault,20); PairedRecord record(store);
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,record);
+	std::uint32_t t=0,generation=0; std::size_t size=0; SecretBuffer<Capacity> out; auto now=[&](){ return t; };
+	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
+	std::array<char,33> id{}; id.fill('1'); id[32]=0; const std::uint8_t note[]="note <tag>",label[]="work";
+	auto edit=[&](std::uint32_t expected){ return service.editMetadata(peer,expected,id,note,sizeof(note)-1,label,sizeof(label)-1,now,aead,rng); };
+	auto read=[&](){ return service.readInventory(peer,out,size,generation,now,aead); };
+	CHECK(!read() && edit(1)==W::Denied); const auto login=owner.beginLogin(1,ManagerTransport::VerifiedHttps,t); CHECK(login && owner.complete(1,login,true,t));
+	CHECK(!read() && edit(1)==W::Denied); CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; }));
+	CHECK(read() && generation==1); const std::string before(reinterpret_cast<const char*>(out.data()),size); CHECK(before.find("key_check")==std::string::npos && before.find("bindings")==std::string::npos);
+	df.budget=Bytes; CHECK(edit(1)==W::Saved && read() && generation==2 && edit(1)==W::Conflict);
+	const std::string after(reinterpret_cast<const char*>(out.data()),size); CHECK(after.find("note <tag>")!=std::string::npos && after.find("key_check")==std::string::npos && after.find("bindings")==std::string::npos);
+	CHECK(of.slots==ownerBefore && anchor.current.owner==ownerAnchor && anchor.current.data.revision==2);
+	PairedStore::Records views{}; CHECK(store.load(snapshot,generation,dek,aead,yes) && store.decode(views,snapshot) && views[1].size==sizeof(unrelated) && !std::memcmp(views[1].data,unrelated,sizeof(unrelated)));
+	df.budget=Bytes; anchor.result=OwnerAnchorWrite::Uncertain; CHECK(edit(2)==W::Uncertain && !read() && zero(out));
+	ManagerPairedOwnerView<Pair> ownerView(pair); decltype(initial.owner) ownerImage{}; CHECK(ownerView.load(ownerImage)==OwnerLogState::Fault && of.slots==ownerBefore);
+}
+// DEK交換時には照合表だけを切り離し、台帳本体と非依存レコードを維持する。
+void testInventoryRekey(){
+	using Images=VaultTransitionImages<N>; using Policy=VaultInventoryRekeyPolicy<N,2,Capacity,1>;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; const std::array<std::uint32_t,1> independent{{4}},unknown{{5}};
+	VaultBinding owner; owner.vault.fill(7); owner.generation=1; VaultDataBinding data{owner.vault,20,1}; const VaultSnapshot<N,2> format(specs);
+	// Pythonの独立HMAC計算でDEK 0x11・保存庫ID 7に対応させた照合表を使う。
+	std::string bound=beforeDoc;
+	bound.replace(bound.find("ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"),64,"862bc8483e4fbb3e880afc2d7d95a58b6b3114aea7150439b15eb8ffaf2c9409");
+	bound.replace(bound.find("10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2"),64,"7a19fd8cb21fa2c38bd9bf61dc2b99b1abb07d237f829213adf91710a76a22cb");
+	const std::uint8_t unrelated[]={4,5,6,7}; const VaultSnapshot<N,2>::Records first{{{1,reinterpret_cast<const std::uint8_t*>(bound.data()),bound.size()},{4,unrelated,sizeof(unrelated)}}};
+	SecretBuffer<32> dek,oldKey,newKey,token,nextToken,newDek,wrong; std::memset(dek.data(),0x11,32); std::memset(oldKey.data(),0x42,32); std::memset(newKey.data(),0x43,32); std::memset(wrong.data(),0x44,32);
+	SecretBuffer<N> plain; Aead aead; Rng rng; auto yes=[](){ return true; }; Images current,next; VaultKeySlots slots;
+	CHECK(vault_recovery_detail::prepare(slots,token,owner,oldKey,dek,nullptr,aead,rng) && encodeVaultSlots(current.slots,slots,owner));
+	CHECK(format.encode(plain,first) && sealVaultData(current.data,data,dek,plain,aead,rng));
+	const auto original=current; const auto untouched=next;
+	auto rejected=[&](){ CHECK(next.slots==untouched.slots && next.data.bytes==untouched.data.bytes && zero(nextToken) && current.slots==original.slots && current.data.bytes==original.data.bytes); };
+	CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,Policy(specs,independent,owner.vault,false),yes)); rejected();
+	CHECK(!prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,Policy(specs,unknown,owner.vault,true),yes)); rejected();
+	SecretBuffer<Capacity> detached; std::size_t size=99;
+	CHECK(!prepareInventoryRekeyDocument(detached,size,first[0].data,first[0].size,wrong,owner.vault,true) && !size && zero(detached));
+	CHECK(!prepareInventoryRekeyDocument(detached,size,reinterpret_cast<const std::uint8_t*>(beforeDoc),sizeof(beforeDoc)-1,dek,owner.vault,true) && !size && zero(detached));
+	CHECK(prepareVaultRekeyImages(next,nextToken,current,owner,data,oldKey,newKey,format,aead,rng,Policy(specs,independent,owner.vault,true),yes));
+	++owner.generation; ++data.generation; CHECK(decodeVaultSlots(slots,owner,next.slots.data(),next.slots.size()) && unwrapVaultKey(newDek,slots.owner,owner,newKey,aead));
+	CHECK(!openVaultData(plain,data,dek,next.data.bytes.data(),next.data.bytes.size(),aead)); CHECK(openVaultData(plain,data,newDek,next.data.bytes.data(),next.data.bytes.size(),aead));
+	VaultSnapshot<N,2>::Records views{}; CHECK(format.decode(views,plain) && views[1].size==sizeof(unrelated) && !std::memcmp(views[1].data,unrelated,sizeof(unrelated)));
+	using namespace inventory_schema_detail; Document before(first[0].data,first[0].size),after(views[0].data,views[0].size);
+	CHECK(before.read() && schema(before) && after.read() && schema(after) && before.rawEqual(before.get(1,"inventory"),after,after.get(1,"inventory")));
+	CHECK(!after.count(after.get(1,"bindings")) && after.type(after.get(1,"key_check"))=='n');
+	// 未照合の台帳は再交換時にそのまま維持する。
+	CHECK(prepareInventoryRekeyDocument(detached,size,views[0].data,views[0].size,newDek,owner.vault,false) && size==views[0].size && !std::memcmp(detached.data(),views[0].data,size));
+}
+int main(){ testInventory(); testService(); testRoute(); testKeyGuard(); testPairedService(); testInventoryRekey(); std::cout<<"vault inventory PASS\n"; }

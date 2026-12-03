@@ -164,8 +164,42 @@ void testApprovalSave(){
 		for(unsigned i=0;i<150;++i){ advance(150); const auto r=exchange(request(10,token)); CHECK(!r[3]); if(r[12]!=1){ CHECK(r[12]==expected); CHECK(writes-before==(expected==2?85u:0u)); return; } const auto old=writes; step(); CHECK(writes-old<=1); step(); CHECK(writes-old<=1); checkLegacy(); }
 		CHECK(false);
 	};
-	advance(150); CHECK(exchange(request(2))[3]==4); gesture(); gesture();
-	auto edit=request(3); edit[8]=9; CHECK(!exchange(edit)[3]); setDance(20); save(1,2); readCurrent(9,1,20);
+	// 実HID経路からKCHIを一体適用し、承認・取消・読戻し・保存を検証する。
+	Keymap desired=defaultKeymap(); desired[0]=key(9); DynamicKeymap desiredMap(desired.data(),KeyCount,Layers); Codec codec(desiredMap);
+	Codec::Legacy keys{}; Codec::Image imported{}; std::array<std::uint8_t,48> dances{}; DanceEntry binding{KeysPerSide,0,{{key(20),{},{}},key(21),1}};
+	CHECK(saveKeymap(desiredMap,BoardId,keys.data(),keys.size()) && saveDanceImage(desiredMap,BoardId,&binding,1,dances.data(),dances.size()) && codec.pack(BoardId,keys,dances.data(),dances.size(),imported));
+	auto beginImport=[&](){ auto p=request(30); imageWrite32(p.data()+4,BoardId); imageWrite32(p.data()+8,imported.size()); return exchange(p)[3]; };
+	auto stageImport=[&](const Codec::Image& image){
+		waitIdle(); CHECK(!beginImport());
+		for(std::size_t i=0;i<image.size();i+=8){ auto p=request(31); imageWrite32(p.data()+4,i); std::copy_n(image.data()+i,8,p.data()+8); CHECK(!exchange(p)[3]); }
+	};
+	auto readRam=[&](const Codec::Legacy& keyImage,const std::uint8_t* danceImage,std::size_t size){
+		for(std::size_t l=0;l<Layers;++l){ for(std::size_t k=0;k<KeyCount;++k){ auto p=request(2); write16(p.data()+4,k); p[6]=l; const auto r=exchange(p); CHECK(!r[3] && std::equal(r.begin()+8,r.begin()+12,keyImage.begin()+12+4*(l*KeyCount+k))); } }
+		const auto info=exchange(request(11)); CHECK(!info[3] && imageRead32(info.data()+4)==size);
+		for(std::size_t i=0;i<size;i+=8){ auto p=request(12); imageWrite32(p.data()+4,i); const auto r=exchange(p); CHECK(!r[3] && std::equal(r.begin()+8,r.end(),danceImage+i)); }
+	};
+	advance(150); CHECK(exchange(request(2))[3]==4 && beginImport()==4); gesture(); gesture();
+	auto oldMap=defaultKeymap(); oldMap[0]=key(14); DynamicKeymap oldDynamic(oldMap.data(),KeyCount,Layers); Codec::Legacy oldKeys{}; std::array<std::uint8_t,16> empty{};
+	CHECK(saveKeymap(oldDynamic,BoardId,oldKeys.data(),oldKeys.size()) && saveDanceImage(oldDynamic,BoardId,nullptr,0,empty.data(),empty.size()));
+	auto policy=request(19); policy[4]=1; const auto style=exchange(policy); CHECK(!style[3] && (style[15]==0 || style[15]==2));
+	auto reserve=[&](){ auto p=request(23); p[4]=32; return exchange(p); };
+	auto receipt=[&](std::uint8_t op,std::uint32_t token){ auto p=request(op); imageWrite32(p.data()+4,BoardId); imageWrite32(p.data()+8,token); return exchange(p); };
+	stageImport(imported); CHECK(exchange(request(9,1))[3]==5 && exchange(request(13))[3]==5); CHECK(!exchange(request(33))[3]); readRam(oldKeys,empty.data(),empty.size());
+	auto bad=imported; bad.back()=1; stageImport(bad);
+	if(style[15]==2){ CHECK(reserve()[3]==7); CHECK(!exchange(request(33))[3]); }
+	else{ CHECK(exchange(request(32))[3]==2); }
+	readRam(oldKeys,empty.data(),empty.size());
+	stageImport(imported);
+	if(style[15]==2){
+		CHECK(exchange(request(32))[3]==4); auto r=reserve(); CHECK(!r[3] && r[12]==1); auto token=imageRead32(r.data()+8); CHECK(token && receipt(24,token)[12]==1);
+		CHECK(receipt(25,token)[3]==4); readRam(oldKeys,empty.data(),empty.size());
+		stageImport(imported); r=reserve(); CHECK(!r[3] && r[12]==1); token=imageRead32(r.data()+8); CHECK(token && receipt(26,token)[12]==4); readRam(oldKeys,empty.data(),empty.size());
+		stageImport(imported); r=reserve(); CHECK(!r[3] && r[12]==1); token=imageRead32(r.data()+8); const auto reports=nonemptyReports;
+		gesture(); CHECK(nonemptyReports==reports); r=receipt(24,token); CHECK(!r[3] && r[12]==2); r=receipt(25,token); CHECK(!r[3] && r[12]==3 && receipt(25,token)[3]==7);
+	}else{ CHECK(!exchange(request(32))[3] && exchange(request(32))[3]==8); }
+	CHECK(!writes && flash==legacy); readRam(keys,dances.data(),dances.size()); save(1,2); readCurrent(9,1,20);
+	if(style[15]==2){ return; }
+	auto edit=request(3);
 	const auto first=exchange(request(20)); CHECK(!first[3] && first[4]==3 && first[7]==1 && first[8]==1 && imageRead32(first.data()+12)==2);
 	save(2,3); readCurrent(9,1,20);
 	setDance(22); save(3,2); readCurrent(9,2,22);

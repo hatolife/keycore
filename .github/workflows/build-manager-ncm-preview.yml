@@ -1,0 +1,46 @@
+name: Build isolated Pico 1 Manager NCM preview UF2
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/manager-ncm-build-request.txt]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Fetch pinned sources
+        run: sh scripts/fetch-upstream.sh
+      - name: Build picotool
+        run: |
+          cmake -S third_party/local/picotool -B build/picotool -G Ninja -DPICO_SDK_PATH="$PWD/third_party/local/pico-sdk" -DPICOTOOL_NO_LIBUSB=ON -DCMAKE_INSTALL_PREFIX="$PWD/build/picotool-install"
+          cmake --build build/picotool
+          cmake --install build/picotool
+      - name: Generate isolated evaluation UF2 (not for distribution)
+        run: |
+          export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
+          export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
+          export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
+          KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 KEYCORE_MANAGER_NCM_PREVIEW=1 sh scripts/build-auth.sh integrated
+          dir=build/pico-integrated-entropy-evaluation-manager-ncm-preview
+          mkdir -p artifacts
+          cp "$dir/pico_fido.uf2" artifacts/keycore-pico-manager-ncm-evaluation.uf2
+          cp "$dir/size.json" "$dir/elf-size.json" "$dir/source-revisions.txt" "$dir/pico_fido.elf.map" "$dir/compile_commands.json" artifacts/
+          git rev-parse HEAD > artifacts/keycore-commit.txt
+          (cd artifacts && sha256sum ./*.uf2 > SHA256SUMS)
+          cat artifacts/size.json artifacts/elf-size.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keycore-manager-ncm-evaluation-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7

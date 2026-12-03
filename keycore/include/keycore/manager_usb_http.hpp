@@ -24,6 +24,7 @@ public:
 	ManagerUsbHttp(const ManagerUsbHttp&)=delete;
 	ManagerUsbHttp& operator=(const ManagerUsbHttp&)=delete;
 	~ManagerUsbHttp(){ invalidateTransport(); }
+	bool httpAllowed() const{ return online_ && access_.admit(ManagerOperation::PublicInfo,{ManagerTransport::Http,false,false,false,false,access_.generation()}); }
 	// USB世代の変化、suspend、unmountで論理チャネルごと失効する。物理モード選択は同期後に行う。
 	bool syncLink(std::uint32_t generation,bool available){
 		const bool online=generation && available && netif_ && exchange_.usesAccess(access_);
