@@ -13,7 +13,7 @@
 | [0054](0054-manager-auth-choice.md) | Managerの利用者認証 | 0028 |
 | [0055](0055-backup-crypto-choice.md) | バックアップの暗号化・鍵管理 | 0031/0035 |
 | [0056](0056-local-storage-choice.md) | 通常保存時の保護 | 0031/0033/0034/0035 |
-| [0057](0057-oath-choice.md) | TOTP/HOTPの運用 | 0021 |
+| [0057](0057-oath-choice.md) | TOTP/HOTPの運用 | 0021/0031/0033/0035 |
 | [0058](0058-ss44-permission-choice.md) | SS44の設定変更許可 | 0019/0048 |
 | [0059](0059-entropy-choice.md) | 乱数生成・補強 | 0030 |
 | [0060](0060-keyboard-modules-choice.md) | 追加キーボード機能 | 0017/0023 |
