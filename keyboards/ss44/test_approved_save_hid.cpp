@@ -1,5 +1,6 @@
 #include "config_approval_flow.hpp"
 #include "local_capture.hpp"
+#include "approval_feature.hpp"
 #include <approved_save_hid.hpp>
 #include <usb_save_events.hpp>
 #include <cstdlib>
@@ -100,4 +101,54 @@ void testUncertain(){
 void testTransaction(){
 	Fixture f; f.session(); ConfigPacket p{}; p[0]=1; p[1]=5; imageWrite32(p.data()+4,7); imageWrite32(p.data()+8,KeymapTransaction<Actions>::imageSize()); CHECK(!f.exchange(p)[3] && f.tx.active()); CHECK(f.request(9,1)[3]==5 && f.tx.active()); p={}; p[0]=1; p[1]=8; CHECK(!f.exchange(p)[3] && !f.tx.active()); f.status(9,1,1); CHECK(f.flow.waiting());
 }
-int main(){ testHid(); testCancel(); testUncertain(); testTransaction(); std::cout<<"approved save HID tests PASS\n"; }
+// 実Masterで使うApprovalFeatureと同じ予約・USB証拠・最終ガードを検証する。
+struct BoardFixture : Fixture {
+	TransactionFeature<Actions> normal{config,tx};
+	ApprovalFeature<decltype(normal),decltype(flow),UsbSaveEvents> board{normal,flow,events,7};
+	void session(){ CHECK(flow.beginSession(current.e)); gesture(); repeat(0,3); CHECK(flow.mayEdit(current.e)); }
+	ConfigPacket command(unsigned op,unsigned token=0){ ConfigPacket p{}; p[0]=1; p[1]=static_cast<std::uint8_t>(op); if(op==9 || op==10){ imageWrite32(p.data()+4,7); imageWrite32(p.data()+8,token); } return p; }
+	bool send(const ConfigPacket& p){
+		events.observe(true,false); auto& e=current.e; e.transactionActive=tx.active(); const bool allowed=flow.mayEdit(e); const bool saveAllowed=flow.sessionAllowed(e);
+		return board.set(p.data(),p.size(),e,allowed,e.readiness==R::Ready,saveAllowed,e.context.eligible);
+	}
+	ConfigPacket receive(bool finish=true,bool readAllowed=true){
+		const auto stamp=events.observe(true,false); events.setup(stamp,{0xa1,1,0x0300,3,16}); ConfigPacket r{};
+		flow.sessionAllowed(current.e); CHECK(board.get(3,r.data(),r.size(),current.e.context.usb,readAllowed)==16); events.transfer(stamp,0x80,true,16); if(finish){ events.transfer(stamp,0,true,0); } return r;
+	}
+	ConfigPacket exchange(unsigned op,unsigned token=0,bool finish=true){ CHECK(send(command(op,token))); return receive(finish); }
+	void status(unsigned op,unsigned token,unsigned wire,bool finish=true){ const auto r=exchange(op,token,finish); CHECK(!r[3] && imageRead32(r.data()+4)==7 && imageRead32(r.data()+8)==token && r[12]==wire); }
+	bool step(bool revoke=false){
+		auto& e=current.e; flow.sessionAllowed(e); if(!flow.readyToSave() || e.readiness!=R::Ready){ return false; }
+		const auto token=board.pendingReceipt(e.context.usb); if(!board.take(e.context.usb,token,true)){ return false; }
+		if(revoke){ events.observe(true,false); }
+		flow.step([&](){ auto proof=current(); if(!events.permitted(7,token) || board.pendingReceipt(proof.context.usb)!=token){ proof.readiness=R::Cancel; } return proof; }); events.revoke(); return true;
+	}
+};
+void testBoardSave(){
+	BoardFixture f; const auto writes=f.flash.writes;
+	f.session(); f.status(9,1,1); CHECK(f.flow.waiting() && !f.step()); // 最初のHID要求が承認を取り消さないこと。
+	f.approve(); f.status(10,1,1,false); CHECK(!f.step()); f.status(10,1,1); CHECK(f.step() && !f.step());
+	f.status(10,1,1); CHECK(f.step() && f.flash.writes==writes+1); f.restore(4);
+	f.current.e.readiness=R::Waiting; f.current.e.now+=100; f.status(10,1,1); CHECK(!f.step() && f.flow.state()==S::Pending);
+	f.current.e.readiness=R::Ready; CHECK(f.step()); for(unsigned i=0;i<4;++i){ f.status(10,1,1); CHECK(f.step()); }
+	f.status(10,1,2); f.restore(9); CHECK(f.flash.writes==writes+6);
+	f.board.reset(); f.status(10,1,2); CHECK(!f.step()); // 確定結果は同じ接続のリセットで失わないこと。
+	CHECK(f.exchange(9,0)[3]==2);
+}
+void testBoardCancel(){
+	for(unsigned i=0;i<4;++i){ BoardFixture f; f.session(); f.status(9,1,1); f.approve(); f.status(10,1,1); const auto writes=f.flash.writes;
+		if(i==0){ CHECK(f.exchange(18)[3]==0 && f.board.takeLock() && !f.board.takeLock()); }
+		if(i==1){ CHECK(f.step(true)); }
+		if(i==2){ f.board.reset(); }
+		if(i==3){ f.current.e.context.eligible=false; CHECK(!f.step()); }
+		CHECK(!f.step() && f.flash.writes==writes); f.restore(4); unsigned expected=4; if(i==1){ expected=5; } f.status(10,1,expected);
+	}
+	BoardFixture f; f.session(); f.status(9,1,1); f.approve(); f.status(10,1,1); ++f.current.e.context.usb; f.events.observe(false,true); CHECK(!f.step()); CHECK(f.exchange(10,1)[3]==8); f.restore(4); f.session(); f.status(9,1,1);
+}
+void testBoardReadAndStatus(){
+	BoardFixture f; f.session(); auto p=f.command(2); write16(p.data()+4,43); p[6]=4; CHECK(f.send(p)); const auto r=f.receive(true,false); CHECK(r[3]==4); for(std::size_t i=4;i<r.size();++i){ CHECK(!r[i]); }
+	f.status(9,1,1); f.approve(); CHECK(f.send(f.command(10,1))); f.flow.cancel(f.current.e); CHECK(f.receive()[12]==4 && !f.step());
+	BoardFixture u; u.session(); u.status(9,1,1); u.approve(); u.flash.failCommit=true; for(unsigned i=0;i<7;++i){ u.status(10,1,1); CHECK(u.step()); }
+	u.status(10,1,10); u.board.reset(); ++u.current.e.context.usb; u.events.observe(false,true); u.status(9,1,10); CHECK(!u.step()); u.restore(9);
+}
+int main(){ testHid(); testCancel(); testUncertain(); testTransaction(); testBoardSave(); testBoardCancel(); testBoardReadAndStatus(); std::cout<<"approved save HID tests PASS\n"; }

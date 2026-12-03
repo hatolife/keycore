@@ -1,2 +1,2 @@
-Issue 0007 USB-bound presence build: d13617372620cebef060333c52a7f6a296b3ddd2
+Issue 0020: regenerate guarded and read-only Pico from aced46a94bcfcd837c37d78d819f0f58917c79dc
 build

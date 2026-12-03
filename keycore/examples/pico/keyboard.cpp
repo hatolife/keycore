@@ -124,7 +124,15 @@ bool entropyEligible(){ return online() && !is_busy() && !is_req_button_pending(
 bool entropyReleased(){ for(std::size_t i=0;i<count;++i){ if(!gpio_get(pins[i]) || debounce[i].stable){ return false; } } return true; }
 #endif
 // タスクとHIDコールバックで同じ物理許可を検査する。
-bool allowed(std::uint32_t now){ const bool pressed=!gpio_get(configPin); gate.sample(pressed,now); return gate.allowed(pressed); }
+bool allowed(std::uint32_t now){
+#ifdef KEYCORE_USB_SAVE_PREVIEW
+	const bool pressed=!gpio_get(configPin); gate.sample(pressed,now); return gate.allowed(pressed);
+#else
+	// SET_REPORT実転送完了を検査しない通常版は読取り専用とする。
+	(void)now;
+	return false;
+#endif
+}
 #ifdef KEYCORE_USB_SAVE_WRITE
 // IRQ停止中の短い検査。USBタスク・共有キューのロック・Flash操作を呼ばない。
 bool writeCheck(){

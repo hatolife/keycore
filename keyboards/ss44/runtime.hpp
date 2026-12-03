@@ -107,7 +107,11 @@ public:
 #endif
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	bool takeEntryPhysical(std::uint32_t now,LocalPhysicalSample& out){ out={}; LocalPhysicalSample s; if(!entryPhysical_.take(s) || now-s.now>5u){ return false; } out=s; return true; }
-	bool localPressed(std::uint32_t now) const{ return quiet_.pressed(now); }
+	bool localRawMask(std::uint32_t now,std::uint32_t& mask) const{
+		mask=0; if(!quiet_.fresh(now)){ return false; }
+		for(std::size_t i=0;i<debounce_.size();++i){ if(debounce_[i].candidate){ mask|=std::uint32_t{1}<<i; } }
+		return true;
+	}
 #endif
 	bool poll(std::uint32_t now,Frame& request){ return link_.poll(now,request); }
 	bool receive(const Frame& frame,std::uint32_t now){ return link_.receive(frame,now,[&](keycore::Event e){ inputEvent(e,false); }); }

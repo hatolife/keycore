@@ -40,6 +40,8 @@ public:
 		controller_.reset(); initial_=e.context; began_=last_=e.now; waiting_=true; capture(keys_); return true;
 	}
 	void reset(){ waiting_=scanArmed_=false; capture(0); save_.reset(); }
+	// 明示ロックは未完了予約を拒否し、確定結果やCommitUncertainを消さない。
+	void cancel(Evidence e){ e.context.eligible=false; refresh(e); scanArmed_=false; }
 	bool waiting() const{ return waiting_ || (save_.pending() && controller_.saveState()==Approval::Waiting); }
 	State state() const{ return save_.state(); }
 	bool readyToSave() const{ return save_.pending() && !waiting_ && (controller_.saveState()==Approval::Approved || controller_.saveState()==Approval::Active); }

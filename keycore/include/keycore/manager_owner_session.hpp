@@ -2,10 +2,12 @@
 #include <keycore/manager_access.hpp>
 namespace keycore {
 template<class Store,class Aead> class ManagerRecovery;
+template<class Store,class Aead> class ManagerCredentialChange;
 // 認証プロバイダーとサーバー内部でのみ使用する単一所有者セッション。番号を外部認証トークンとして使用しない。
 class ManagerOwnerSession {
 	using Operation=ManagerOperation;
 	template<class Store,class Aead> friend class ManagerRecovery;
+	template<class Store,class Aead> friend class ManagerCredentialChange;
 	ManagerAccess& access_;
 	std::uint32_t generation_=0, serial_=0, lastClock_=0, sessionId_=0;
 	bool clockSeen_=false, exhausted_=false, recoveryActive_=false;
@@ -22,7 +24,7 @@ class ManagerOwnerSession {
 		if(++serial_==0){ exhausted_=true; lock(); }
 		return serial_;
 	}
-// 復旧処理だけが所有者認証を一時停止する。lockや接続変更では停止を解除しない。
+// 復旧・認証変更処理だけが所有者認証を一時停止する。lockや接続変更では停止を解除しない。
 	bool suspendRecovery(){ if(recoveryActive_){ return false; } lock(); recoveryActive_=true; return true; }
 	void resumeRecovery(){ lock(); recoveryActive_=false; }
 public:

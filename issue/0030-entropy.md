@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: 製品最小CTAP/U2F20・Pico収集/Manager受付ホスト合格、Pico評価ARM2構成生成済、実配線残り
+進捗: Pico/SS44評価ARM3構成成功・収集/Manager実DRBGホスト合格、製品通信・全暗号経路監査残り
 
 ## 背景
 
@@ -121,3 +121,25 @@ Node.js v22.16.0で既存entropy_supplier.jsと新規entropy_supplier_timeout.js
 - minimal: Flashロード461056バイト（予算1MiBの43.97%）、RAM割当セクション91940バイト、UF2 SHA256 4fb9efb3d7bf0e73014b86b1005459e20d7a612a670f6dd5b823a0df3a2ff8c6。
 - integrated: Flashロード472064バイト（45.02%）、RAM割当セクション94232バイト、UF2 SHA256 7a53580a0a2d39bd260feb26f416a9b16b610556d51fa3b5b79935d9effff23b。
 - 容量警告なし。静的RAM割当であってスタック/ヒープ実行時最大値ではない。同一コミットの通常版との差分・実機は未測定。実利用者の収集開始/終了経路・Manager実通信接続・SS44・RP2350・全経路監査は残る。リンク成功は暗号学的安全性や実機合格を意味しない。
+
+## RP2040収集・管理サービスの統合（2026-12-03）
+
+- RP2350専用TRNGは利用者承認により0083へ移管（ace2a9c、f820f0f、da5163c）。0030と0071はRP2040を対象とする。
+- SS44の実マスターにTimingEntropyとEntropyCaptureMode、開始/終了/取消C API、DRBG補助sinkを接続した。左側デバウンス済み物理エッジだけを混合し、収集中・復帰待ちの左右入力を通常処理に通さない。右側split v2の生入力解放証拠は復帰判定だけに用いる。USB世代・認証要求・設定HIDを分離し、解放完了まで出力停止、復帰時に空レポートを再同期。Pico/SS44評価版では収集中のFIDO物理承認を拒否する。未評価ROSCは明示評価構成（予約Flash・書込み・承認試作との併用禁止）だけに接続。6bb00e6、45be19d、7d69d86、63cdb1f、59f3682、848017c、76947f4、e583a13、485a8c8、0246ccb、4929915。
+- Managerの検証済みHTTP受信枠を実keycore_rng_supplementへ接続し、受信枠の一回限り取得・終了消去、管理世代・通信番号・USB/TLS証拠、64バイト制限、未初期化拒否、再供給制限を検証。2581885、4948290、0ca2042。
+- 物理収集の明示操作を所有者認証済みSecureのみに限定する暫定方針を採用。ManagerEntropyCaptureは/api/v1/entropy-capture-begin、-finish、-cancel（空本文）と補助入力受付を扱う。同一TLS接続・管理世代・所有者ログイン世代に拘束し、ログアウト・切断・モード変更で取消。BasicにはPC補助入力だけを許可。生データを返さない。2a3f221、872d47e、3d74f60、d216ad8。実USB/TLS・本体Web UIへの配線は0024/0025の共通基盤が未完成なので未接続。
+- source artifact 15695631039（生成コミット0f58237、main d216ad8を含む）を取得し、内部SHA256一致を確認。固定版Mbed TLSを使用し、scripts/test-entropy-host.shのGCC/Clang各6試験・最適化消去検査各1、test-ctr-drbg-host.sh各5、test-drbg-policy-host.sh各1、SS44入力隔離各1、Node.js既存/期限試験各1をローカル実行し全合格。合計28機能試験＋2最適化検査。SS44実マスター（blob a2d87fa39a46ebb51388b3926646998465e7f68a）と共通runtime（ad0764f7aa445bd21065afd97644bdcb5b910623）の並行変更合成後も合格。固定上流stagingのminimal/integrated×GCC/Clangシンボル検査4/4も合格。
+- 最新の評価用Pico/SS44生成とソース取得をartifact-build 0f58237で要求。ソース取得済み、ARM run 47057777922は確認時実行中。旧Pico評価版run 47055259615は生成成功済み。実機・乱数品質・通常製品での有効化は未評価。
+- 残り: 最新ARM生成結果/容量、0024/0025で提供する実USB/TLS・UI・接続ライフサイクルへの配線、通常製品の全暗号消費経路・永続化途中故障の監査と統合回帰、0071実機評価。未評価主要源を通常製品に有効化しない。0030は作業中を維持する。
+
+### 最新ARM生成結果
+
+run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/integratedおよびSS44 RP2040-Zero split v2の隔離評価版3構成を生成。
+
+| 構成 | Flashロード | RAM割当セクション | UF2 SHA256 |
+|---|---:|---:|---|
+| Pico minimal | 461056 | 91940 | 1bf923220845437748e1bc869aeaf110f4593894d02e8975baffdfc5bcb5c675 |
+| Pico integrated | 472064 | 94232 | b04a80875c2b586ff4b78ce3b819c698ea526539168417d912c8e244c4476c1c |
+| SS44 integrated split v2 | 483072 | 96296 | 49e3a91490d516607d8c03ff904acbcb76e4069d897a48159ff060d7a9c0c878 |
+
+容量警告なし、配布用UF2未公開。実行時RAM最大値・実機乱数品質は未評価。実ManagerのHTTP/TLS・UI・ライフサイクルと有効な全暗号経路の失敗伝播/永続化途中障害は未完。通常製品への暗黙有効化は禁止。
