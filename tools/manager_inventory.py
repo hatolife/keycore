@@ -5,18 +5,30 @@ from credential_selection import CredentialSelection
 from inventory_capture import plan_capture
 from inventory_times import plan_reported_time
 from manager_access import Action
+from passkey_binding import plan_binding, resolve_binding, validate_bindings
 from passkey_metadata import plan_comment, plan_label, plan_metadata, records
 
 
 class ManagerInventory:
-	def __init__(self, access, inventory):
+	def __init__(self, access, inventory, *, bindings=None):
 		self._access = access
 		self._inventory = encode(decode(inventory))
+		if bindings is not None:
+			validate_bindings(self._inventory, bindings)
+		self._bindings = bindings
 		self._capture = CredentialSelection()
 		self._capture_epoch = None
 
 	def snapshot(self):
 		return self._access.run_local(Action.READ_LOCAL, lambda: self._inventory)
+
+	def bound_snapshot(self):
+		# 暗号化保存庫への内部引渡し専用。GUIや復旧用バックアップに公開しない。
+		def read():
+			if self._bindings is None:
+				raise ValueError('binding store not configured')
+			return self._inventory, self._bindings
+		return self._access.run_local(Action.READ_LOCAL, read)
 
 	def passkeys(self):
 		return self._access.run_local(Action.READ_LOCAL, lambda: records(self._inventory))
@@ -96,7 +108,7 @@ class ManagerInventory:
 			return rows
 		return self._access.run_local(Action.READ_LOCAL, begin)
 
-	def capture_passkey(self, expected, connection, handle, fresh_catalog, device, observed_at, confirmed, *, comment='', display_label=''):
+	def capture_passkey(self, expected, connection, handle, fresh_catalog, device, observed_at, confirmed, *, comment='', display_label='', binding_key=None, device_identity=None):
 		def edit():
 			# 接続オブジェクトとカタログは信頼済み上位層が取得する。
 			epoch, self._capture_epoch = self._capture_epoch, None
@@ -107,6 +119,25 @@ class ManagerInventory:
 			# 台帳追加と付加情報編集の両方が成功するまで現在の台帳を変更しない。
 			candidate, ident = plan_capture(self._inventory, expected, selected, fresh_catalog, device, observed_at, confirmed)
 			item = next(item for item in decode(candidate)['items'] if item['id'] == ident)
-			self._inventory = plan_metadata(candidate, item, comment, display_label)
+			candidate = plan_metadata(candidate, item, comment, display_label)
+			bindings = self._bindings
+			if bindings is not None:
+				bindings = plan_binding(candidate, bindings, ident, binding_key, device_identity, selected)
+			elif binding_key is not None or device_identity is not None:
+				raise ValueError('binding store not configured')
+			self._inventory, self._bindings = candidate, bindings
 			return ident
 		return self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def resolve_bound_passkey(self, connection, handle, fresh_catalog, confirmed, *, binding_key, device_identity):
+		def read():
+			# 同一接続の再列挙と認証世代を確認してから、一度限りの照合を行う。
+			epoch, self._capture_epoch = self._capture_epoch, None
+			if epoch is None or epoch != self._access.device_epoch():
+				self._capture.invalidate()
+				raise ValueError('stale capture authorization')
+			selected = self._capture.consume_inventory(connection, handle, fresh_catalog, confirmed)
+			if self._bindings is None:
+				raise ValueError('binding store not configured')
+			return resolve_binding(self._inventory, self._bindings, binding_key, device_identity, selected)
+		return self._access.run_local(Action.READ_LOCAL, read)
