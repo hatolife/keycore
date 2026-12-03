@@ -1,0 +1,34 @@
+#pragma once
+#include "config_gesture.hpp"
+#include "config_timed_permission.hpp"
+namespace keycore {
+// ローカル走査からのみ操作を発行する。保存予約の開始時には、それまでの押下を承認に流用しない。
+class ConfigPhysicalController {
+	ConfigGesture gesture_;
+	ConfigTimedPermission permit_;
+	std::uint32_t usb_=0,mode_=0;
+	bool context(const ConfigPermissionContext& c){
+		if(!c.eligible || !c.usb || !c.mode || c.usb!=usb_ || c.mode!=mode_){ reset(); usb_=c.usb; mode_=c.mode; }
+		return c.eligible && c.usb && c.mode;
+	}
+public:
+	ConfigPhysicalController(ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):gesture_(spec,allowed),permit_(sessionMs,saveMs){}
+	bool valid() const{ return gesture_.valid() && permit_.valid(); }
+	void reset(){ gesture_.reset(); permit_.reset(); usb_=mode_=0; }
+	// rawとstableは同じローカル走査の生入力と安定状態とする。遠隔入力や論理イベントを渡さない。
+	bool sample(const ConfigPermissionContext& c,std::uint32_t raw,std::uint32_t stable,std::uint32_t now){
+		if(!context(c) || !valid()){ return false; }
+		permit_.poll(c,now);
+		return gesture_.sample(c.usb,true,raw,stable,now) && permit_.physicalGesture(c,now);
+	}
+	bool poll(const ConfigPermissionContext& c,std::uint32_t now){ return context(c) && permit_.poll(c,now); }
+	bool requestSave(const ConfigPermissionContext& c,std::uint32_t now,std::uint64_t target){
+		if(!context(c) || !permit_.requestSave(c,now,target)){ return false; }
+		gesture_.reset(); return true;
+	}
+	bool claimSave(const ConfigPermissionContext& c,std::uint32_t now,std::uint64_t target){ return context(c) && permit_.claimSave(c,now,target); }
+	bool allowsSave(const ConfigPermissionContext& c,std::uint32_t now,std::uint64_t target){ return context(c) && permit_.allowsSave(c,now,target); }
+	void finishSave(){ permit_.finishSave(); gesture_.reset(); }
+	ConfigSaveApproval saveState() const{ return permit_.saveState(); }
+};
+}
