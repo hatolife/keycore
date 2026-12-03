@@ -1,7 +1,7 @@
 # 0007 認証・キーボード統合 (C)
 
 状態: 作業中
-進捗: 物理承認API局所試験済み、SS44明示ローカル入力接続（未検証）、Pico・条件付き抑止・Manager・回帰残り
+進捗: SS44明示ローカル入力3方式・通知接続（未検証）、Pico・Manager・非準拠実験分離・回帰残り
 
 - [x] 固定版 Pico Keys SDK の main.c、usb.c、hid.c、usb_descriptors.c、button.c を確認。
 - [x] FIDO HID と Keyboard HID の別インターフェースを利用。execute_tasks の tud_task 後に処理（物理承認待ち中も呼ばれる）。
@@ -56,3 +56,7 @@ BOOTSEL検出は上流を維持し、通常キーと認証承認を分離。上�
 [477e5c7](https://github.com/hatolife/keycore/commit/477e5c7) / [f136710](https://github.com/hatolife/keycore/commit/f136710) で実Masterのローカル走査・捕捉・接続世代・設定承認との排他を接続。通常BOOTSEL版を維持し、別構成のみ `KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1`。既定候補は物理ID20・1秒長押し・解放・通常入力抑止。ボード定義で任意/指定/長押し/同時押し、許可/抑止を選べる。抑止版では開始時に押下中のキーがあれば保守的に拒否する。走査間隔上限5msと新鮮なサンプル、捕捉の単一所有、切断失効、異常時の暗黙フォールバックなしを要求する。承認済みキーの解放整合は既存LocalCaptureが担当。設定Flash実行中は新規FIDO承認を拒否する。上流のLED承認待ち表示は維持。
 
 未ビルド・未試験。Pico側・成立時のみ抑止・認証通知拡張・Managerの保護された変更・完全自動非準拠実験版の分離・最終共通排他/製品回帰は残る。実機は0066。
+
+## SS44条件付き入力抑止・物理承認通知（0019連携、2026-12-03）
+
+[055a403](https://github.com/hatolife/keycore/commit/055a403) / [ab633f7](https://github.com/hatolife/keycore/commit/ab633f7) / [263baaf](https://github.com/hatolife/keycore/commit/263baaf) でSS44明示版の通常入力許可/抑止/成立時抑止の3方式を接続。成立時抑止は長押しまたは最大2キー同時押しに限定し、対象候補だけを保留する。論理エンジンが空いている場合のみ開始し、他入力や短押しで承認を失効させ、接続と走査証拠が有効なら元のイベント時刻順に再生する。切断・走査失効時は再生しない。通知は待機・物理承認成立・取消・失敗・期限切れを区別する。上流の優先通知を維持。通常版のBOOTSELは維持し、明示ローカル版の承認待ちではBOOTSELを読まない。未ビルド・未試験。Pico側の接続、保護設定による動的選択、非準拠実験版の明示分離と製品回帰は残る。
