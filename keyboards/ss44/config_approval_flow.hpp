@@ -47,6 +47,12 @@ public:
 	bool readyToSave() const{ return save_.pending() && !waiting_ && (controller_.saveState()==Approval::Approved || controller_.saveState()==Approval::Active); }
 	// IRQ停止中にも予約対象と現在の証拠を検査する。保存処理や予約解除は呼ばない。
 	bool writePermitted(const Evidence& e){ return save_.permitted(e,save_.target()); }
+	// 通知専用の参照。許可更新や予約操作を行わない。
+	std::uint32_t noticeRemaining(std::uint32_t now) const{
+		if(waiting_){ if(now-began_>=waitMs_){ return 0; } return waitMs_-(now-began_); }
+		if(save_.pending()){ return controller_.saveRemaining(now); }
+		return controller_.remaining(now);
+	}
 	std::uint32_t remaining(const Evidence& e){ refresh(e); if(waiting_){ return waitMs_-(e.now-began_); } if(save_.pending()){ return controller_.saveRemaining(e.now); } return controller_.remaining(e.now); }
 	bool sessionAllowed(const Evidence& e){ refresh(e); return eligible(e) && controller_.poll(e.context,e.now); }
 	// 編集権限のみを返す。入力停止・通信完了・一括取引の排他は呼出し側で別途検査する。

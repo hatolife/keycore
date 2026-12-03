@@ -64,7 +64,9 @@ ss44_save=${KEYCORE_SS44_APPROVAL_SAVE_PREVIEW:-0}
 case "$ss44_save" in
 	0) ;;
 	1) [ "$ss44_restore" = 1 ] || { printf 'SS44 approval save requires explicit restore configuration\n' >&2; exit 2; }
-		set -- "$@" -DKEYCORE_SS44_APPROVAL_SAVE_PREVIEW=ON ;;
+		ss44_notice=${KEYCORE_SS44_CONFIG_NOTICE:-rgb}
+		case "$ss44_notice" in none|rgb|mono) ;; *) printf 'Invalid KEYCORE_SS44_CONFIG_NOTICE\n' >&2; exit 2 ;; esac
+		set -- "$@" -DKEYCORE_SS44_APPROVAL_SAVE_PREVIEW=ON "-DKEYCORE_SS44_CONFIG_NOTICE=$ss44_notice" ;;
 	*) printf 'Invalid KEYCORE_SS44_APPROVAL_SAVE_PREVIEW\n' >&2; exit 2 ;;
 esac
 ss44_dance=${KEYCORE_SS44_TAP_DANCE_PREVIEW:-0}
@@ -156,7 +158,7 @@ if [ "$write_save" = 1 ]; then name="$name-write"; fi
 if [ "$split_raw" = 1 ]; then name="$name-split-v2"; fi
 if [ "$ram_config" = 1 ]; then name="$name-ram"; fi
 if [ "$ss44_restore" = 1 ]; then name="$name-restore"; fi
-if [ "$ss44_save" = 1 ]; then name="$name-approval-save"; fi
+if [ "$ss44_save" = 1 ]; then name="$name-approval-save"; if [ "$ss44_notice" != rgb ]; then name="$name-notice-$ss44_notice"; fi; fi
 if [ "$ss44_dance" = 1 ]; then name="$name-tap-dance"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
