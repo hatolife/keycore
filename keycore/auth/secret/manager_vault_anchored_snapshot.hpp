@@ -1,14 +1,15 @@
 #pragma once
 #include "manager_owner_anchored_log.hpp"
+#include "manager_paired_views.hpp"
 #include "manager_vault_data.hpp"
 #include "manager_vault_snapshot.hpp"
 namespace keycore {
 // 独立した巻戻し拒否アンカーを持つ認証済みLog専用。通常Flashだけのログを代用しない。
 // 保存庫ID・レコードIDは信頼済み設定から与え、排他・許可・乱数・未登録確認は呼出し側が保証する。
-template<std::size_t N,std::size_t Count,std::size_t Page,class Backend,class Auth,class Anchor,class Virgin> class VaultAnchoredSnapshotStore {
+namespace vault_snapshot_detail {
+template<std::size_t N,std::size_t Count,class Log,class Virgin> class AnchoredStore {
 	using Image=VaultDataImage<N>;
 	using Snapshot=VaultSnapshot<N,Count>;
-	using Log=ManagerOwnerAnchoredLog<N+vault_data_detail::HeaderSize+vault_data_detail::NonceSize+vault_data_detail::TagSize,Page,Backend,Auth,Anchor>;
 	using Payload=typename Log::Payload;
 	Log& log_;
 	Virgin virgin_;
@@ -32,9 +33,9 @@ template<std::size_t N,std::size_t Count,std::size_t Page,class Backend,class Au
 	}
 public:
 	using Records=typename Snapshot::Records;
-	VaultAnchoredSnapshotStore(Log& log,Virgin virgin,const std::array<VaultSnapshotSpec,Count>& specs,const std::array<std::uint8_t,16>& vault,std::uint32_t record):log_(log),virgin_(virgin),format_(specs),vault_(vault),record_(record){}
-	VaultAnchoredSnapshotStore(const VaultAnchoredSnapshotStore&)=delete;
-	VaultAnchoredSnapshotStore& operator=(const VaultAnchoredSnapshotStore&)=delete;
+	AnchoredStore(Log& log,Virgin virgin,const std::array<VaultSnapshotSpec,Count>& specs,const std::array<std::uint8_t,16>& vault,std::uint32_t record):log_(log),virgin_(virgin),format_(specs),vault_(vault),record_(record){}
+	AnchoredStore(const AnchoredStore&)=delete;
+	AnchoredStore& operator=(const AnchoredStore&)=delete;
 	// 空のLogだけでは初回登録を許可しない。保存の確定直前にも製造状態を照合する。
 	template<class Aead,class Rng,class Guard> OwnerLogWrite provision(const SecretBuffer<32>& dek,const Records& records,Aead& aead,Rng& rng,Guard guard){
 		if(fault_){ return OwnerLogWrite::Uncertain; }
@@ -70,4 +71,13 @@ public:
 	}
 	bool decode(Records& records,const SecretBuffer<N>& snapshot) const{ return format_.decode(records,snapshot); }
 };
+} // namespace vault_snapshot_detail
+// 独立アンカー版の既存APIを維持する。
+template<std::size_t N,std::size_t Count,std::size_t Page,class Backend,class Auth,class Anchor,class Virgin> class VaultAnchoredSnapshotStore:public vault_snapshot_detail::AnchoredStore<N,Count,ManagerOwnerAnchoredLog<N+vault_data_detail::HeaderSize+vault_data_detail::NonceSize+vault_data_detail::TagSize,Page,Backend,Auth,Anchor>,Virgin> {
+	using Base=vault_snapshot_detail::AnchoredStore<N,Count,ManagerOwnerAnchoredLog<N+vault_data_detail::HeaderSize+vault_data_detail::NonceSize+vault_data_detail::TagSize,Page,Backend,Auth,Anchor>,Virgin>;
+public:
+	using Base::Base;
+};
+// ペア版の初回登録は専用経路だけが行う。Viewは片側の初回登録を拒否する。
+template<std::size_t N,std::size_t Count,class Pair,class Virgin> using VaultPairedSnapshotStore=vault_snapshot_detail::AnchoredStore<N,Count,ManagerPairedDataView<Pair>,Virgin>;
 }
