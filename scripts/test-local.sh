@@ -38,6 +38,7 @@ python3 tests/test_keymap_trial.py
 python3 tests/test_credential_inventory.py
 python3 tests/test_passkey_metadata.py
 python3 tests/test_manager_access.py
+python3 tests/test_manager_inventory.py
 python3 tests/test_selective_backup.py
 if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 	python3 tests/test_backup_openpgp.py

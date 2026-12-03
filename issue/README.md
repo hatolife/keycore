@@ -27,10 +27,10 @@
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算共通処理・RFCベクトル試験済み、認証・保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 作業中 | 部分回帰試験済み、全体回帰・実機前評価を継続 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
-| [0024](0024-local-management.md) | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 子チケットの台帳・履歴・暗号化バックアップ等の基盤を実装中。Manager本体未着手 | [0020](0020-online-configurator.md) |
-| [0025](0025-manager-access.md) | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 操作別権限・接続失効のホスト試験済み、実API接続残り | [0024](0024-local-management.md) |
+| [0024](0024-local-management.md) | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 台帳・履歴・暗号化バックアップと認証付きRAM台帳API試作済み、統合GUI残り | [0020](0020-online-configurator.md) |
+| [0025](0025-manager-access.md) | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 操作別権限・RAM台帳API試験済み、OS認証・通信境界残り | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | パスキー管理 (D/G) | 未着手 | パスキー一覧・削除等の実装待ち | [0024](0024-local-management.md) |
-| [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・台帳バックアップ往復試験済み、個体照合・GUI残り | [0024](0024-local-management.md) |
+| [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・暗号化バックアップ・認証付きRAM台帳API試験済み、個体照合・GUI残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 短命セッション・重要操作の単回再認証試験済み、OS認証接続残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 作業中 | Pico/SS44全8構成実測・前回比較済み、動的RAM評価残り | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・キー間隔混合試作ホスト試験済み | [0018](0018-ctap-e2e.md) |
