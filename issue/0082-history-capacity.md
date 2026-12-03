@@ -2,7 +2,7 @@
 
 親: [0015](0015-keymap-journal.md)
 状態: 作業中
-進捗: 48KiB KCHI明示SS44保存/復元・旧形式移行・履歴診断接続済み、履歴管理・統合検証残り
+進捗: 48KiB移行・個別編集/容量変更の模擬Flash境界試験済み、省RAM API追加、製品統合/ARM/実機残り
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -121,3 +121,7 @@ GitHub反映競合は再試行で解消。次は新規移行試験と既存保�
 ## SS44明示48KiB構成への接続（2026-12-03、0019）
 
 [c0abf00](https://github.com/hatolife/keycore/commit/c0abf00)、[4246bed](https://github.com/hatolife/keycore/commit/4246bed)、[3aae625](https://github.com/hatolife/keycore/commit/3aae625)、[6df2ce2](https://github.com/hatolife/keycore/commit/6df2ce2) で実Masterの明示構成を接続。旧8KiB読取り専用、新40KiBの二重バンク、KCHI固定長、起動時の新旧選択、追加物理承認後の明示移行、前確定画像の履歴化、満杯時の拒否、分割比較とコミット、op20確定情報診断を追加した。既定8KiBビルドは維持する。履歴一覧/編集/プロファイル選択・縮小確認の製品通信/GUI、全48KiB統合ホスト/ARM/RAM時間・電源断/ダウングレード検証は残る。今回の試験は未実行。
+
+## 48KiB模擬Flash結合検証・省RAM化（2026-12-03）
+
+上記未実行だった旧形式移行試験をGCC/Clang C++14 ASan/UBSanで各PASS。全86操作境界で再起動後の確定画像を確認した。0034連携で実HistoryStore/StorageJournal/HistoryReservedServiceの省RAM編集・容量変更経路を追加（ed61b2f、73e8e2a、e4a9920、0fac307）。KCHI形式で全106中断境界、権限失効・競合・中断・コミット不確定、再起動照合、旧領域および認証領域保持を検証し両コンパイラでPASS（e5ca2b1）。外部Payload 2個の40,384Bを削減し、関連ホストオブジェクト合計125,216B→84,832B。ARM実測/ピークRAMとは異なる。既存CTest登録の試験を拡張し、必要ファイルのGit blob SHAを照合。全CTest、ARM、製品承認/通信/GUI統合、実機電源断・ダウングレード検証は未実施。既定8KiBビルドと認証領域は変更していない。
