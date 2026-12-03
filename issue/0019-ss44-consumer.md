@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: Basic承認・分割保存・FIDO入力3方式/通知接続済み（最新未検証）、Secure/製品保存統合残り
+進捗: 48KiB KCHI保存/復元・履歴診断GUI・時間制限型保護設定内部接続済み、Secure実通信/他許可方式/履歴管理/検証残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -169,3 +169,12 @@ ss44_approval_master CTestを登録し、実MatrixGpio/Master/ConfigApprovalFlow
 - [ab633f7](https://github.com/hatolife/keycore/commit/ab633f7)、[263baaf](https://github.com/hatolife/keycore/commit/263baaf): 走査途絶・USB世代失効・古い走査証拠で保留入力を破棄し、押下済みの解放を漏らさない。共通ブリッジに物理承認待機/成立/取消/期限切れ/失敗の通知参照を追加。SS44明示版のGP16 WS2812でRGB/白色/追加通知なしを選択する。上流の明示点滅・USB状態・処理中表示を優先し、結果表示は最大1500ms。緑は物理承認成立のみで認証全体の成功やUVを表さない。ローカル承認中のBOOTSEL読取りを除去し、通常構成は従来の経路を維持する。RP2040-Zero以外の明示版を拒否する。
 - 0084は48KiB採用決定済み（完了）。0082の新形式・0015/0017との製品保存/復元接続が残る。
 - 0019の残りは0025の実Secure・保護設定・物理許可方式/入力源の接続、0007の共通製品統合（Managerによる変更を含む）、新保存形式の統合、ホスト/ARM/全体回帰。今回追加したコードのビルド・試験は未実施であり、製品安全性や規格適合を保証しない。0085は将来拡張。
+
+## 48KiB統合保存と保護設定接続（2026-12-03）
+
+- [c0abf00](https://github.com/hatolife/keycore/commit/c0abf00)、[4246bed](https://github.com/hatolife/keycore/commit/4246bed): 明示48KiB構成でKCHI（KCKM＋KCTD）を保存対象に固定し、起動時の一体復元と旧KCKMからの移行を接続。新バンクA/B各20KiB、旧8KiBは読取り専用。新形式のコミット痕跡がある破損時に旧設定へ暗黙に戻さない。移行は追加物理承認付き明示保存時のみ。現用プロファイル変更前の確定画像を履歴へ追加し、満杯・保護・復帰必須時は無断削除せず拒否する。初期履歴3・プロファイル3、合計上限10。
+- [3aae625](https://github.com/hatolife/keycore/commit/3aae625): 大容量画像の準備・コミット前全ページ比較を読取り専用段階に分離。消去/書込みは各段階で新しいUSB完了証拠・入力停止・期限・物理許可・共有Flash排他を要求し、最後のマーカー後も読戻す。最大85物理操作に準備1段階・コミット前比較20段階が加わる。30秒以内の実時間・RAM/スタックは未評価。
+- [6df2ce2](https://github.com/hatolife/keycore/commit/6df2ce2)、[32e8d66](https://github.com/hatolife/keycore/commit/32e8d66): op20で確定済み履歴の状態・件数・上限・改訂・48KiB予約を照会（Basic読取り権限必須）。オンラインGUIのKCTD内容表示と保存直前比較、同一受付番号の明示連続照会（100ms間隔、最大35秒、停止可能）を追加。新規予約の自動再送なし。履歴一覧・名称・削除・容量変更・プロファイル選択/復元の製品操作は未接続。
+- [749f41f](https://github.com/hatolife/keycore/commit/749f41f)、[0720f5f](https://github.com/hatolife/keycore/commit/0720f5f)、[e674aa2](https://github.com/hatolife/keycore/commit/e674aa2): 時間制限型ローカル設定承認のキー定義・初回待機/セッション/追加保存期限を検証し一体更新する内部RAMサービスを追加。ManagerConfigApprovalは同じManagerAccessを持つCoordinator、検証済みSecure接続、対象別所有者再認証、明示確認・入力停止を要求する。更新時に旧承認・予約・モード/認証世代を失効し、使用済み対象番号を再利用しない。指定型FIDO物理キーとの重複を拒否、任意キー方式は従来の実行時排他。旧HIDは診断のみ。SS44の現行ManagerAccessはBasic専用であり、このSecureサービスの実通信・共有Coordinator・保護ストアの接続は未完了。押下中/操作単位方式、専用GPIO/BOOTSEL入力源、RAM/Flash権限の選択は残る。
+
+0015側の並行作業で共通HistoryRuntimeAdapterと専用UF2生成経路が追加されている。今回の変更についてホスト試験・ARM生成・実機試験は実施していない。個別の別チケット試験結果をこの差分の検証成功として扱わない。残りは0024/0025/0028/0031との製品Secure/保護設定・共通排他、0007との認証最終統合、0058の他許可方式と入力源、0034/0082の履歴管理操作/GUI、容量/時間/電源断を含む回帰・実機検証。状態は作業中。

@@ -259,3 +259,5 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでdance_save_target、SS44実�
 0082並行実装の48KiBポート・HistoryApprovalStore・製品Master接続に合わせたが、統合後HistoryApprovalStoreを含む全48KiB実Masterホスト試験・ARMリンク・実行時RAM/時間評価は未完了。保存ストアの新規原子的移行試験、履歴管理コマンド/GUI、旧版ダウングレード保護、最終回帰、実機0067/0069を残す。既定8KiBビルドは変更していない。並行更新のため非force ref更新が一時失敗したが最新mainを再取得し差分だけpushした。
 
 48KiB構成の専用UF2生成workflowを追加（746c15b6c3e178fe7f3d0e555a8b324fedb8006f）。既存11件の生成要求・履歴を保持した非force更新で生成要求269310223d8dc425818a137afb232a20ae2ca4fcをpush。[run 47067962362](https://github.com/hatolife/keycore/actions/runs/47067962362) は確認時点で実行中、リンク・UF2容量検査成功は未確認。Actionsでは生成のみ行い、ホスト/実機試験は実行しない。
+
+0019の追加接続: [c0abf00](https://github.com/hatolife/keycore/commit/c0abf00)、[4246bed](https://github.com/hatolife/keycore/commit/4246bed)、[3aae625](https://github.com/hatolife/keycore/commit/3aae625) で48KiB実Masterの明示保存と起動復元、読取り専用準備段階、1KiB以下のコミット前比較段階を接続。旧8KiBには書き込まない。設定期限の保護更新は [749f41f](https://github.com/hatolife/keycore/commit/749f41f)、[0720f5f](https://github.com/hatolife/keycore/commit/0720f5f) で既存予約なし・結果不明なしの条件に限定。最新差分の試験/ARM結果は0015側の専用検証と区別する。詳細は0019/0082。

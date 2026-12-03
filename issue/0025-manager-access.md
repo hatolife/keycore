@@ -138,3 +138,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan、各8/8 PASS。新規5試験�
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試験および依存する既存ManagerAccess/ManagerHttp/ManagerHttpSlotのGit blob SHAを照合した。別TCP・同時接続拒否・古い接続番号・旧CSRF・別Origin・未登録POST・再GET・乱数失敗/全ゼロ・初回配送失敗・受信期限・無操作/絶対期限・時計周回/逆行・物理リンク世代変更・TLS降格拒否・通知一回性を検査。CTest登録済み（全体CTest・既存キーマップ試験の再実行は未実施）。乱数/TLS/USBはテストダブルであり実通信は未検証。
 
 担当境界: 0025は通信チャネル、CSRFと受信制限、信頼済み通信証拠の生成。0028は所有者認証・対象別再認証、0031は暗号化/永続化、0033は秘密リース。0024-I1/I2で閉鎖通知を既存認証・書込み予約・乱数収集・秘密寿命管理に一元配送し、実サービスを組み合わせる。製品でのUSBネットワーク/TLS/証明書信頼確立、HTTP応答、旧HID共通排他、保護設定保存、実DRBG接続、容量・ARM/全体回帰は引き続き未完了。Secureを有効化したわけではない。
+
+## SS44時間制限型承認設定の内部接続（2026-12-03、0019）
+
+[749f41f](https://github.com/hatolife/keycore/commit/749f41f)、[0720f5f](https://github.com/hatolife/keycore/commit/0720f5f)、[e674aa2](https://github.com/hatolife/keycore/commit/e674aa2): ConfigApprovalSettings/ManagerConfigApprovalでローカルジェスチャー・待機/セッション/保存期限を対象別再認証付き保護設定のRAM候補として固定し、同一ManagerAccess/Coordinatorで適用する。適用直前にSS44側の入力停止、USB世代、core0、FIDO/保存/取引排他を再検査し、既存承認・モード世代を失効する。旧HIDには変更入口を追加しない。現行Basic専用構成では変更不可。0024共通結合境界によるSecure実通信、単一Coordinatorと全経路の接続、保護ストアへの確定保存、他許可方式/入力源/RAM・Flash権限設定は残る。今回未試験。
