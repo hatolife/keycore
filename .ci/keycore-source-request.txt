@@ -1,2 +1,2 @@
-0009 KCHI import integration verification
-main 3f97406e4dd55a423d27e2e8f10320936a4fdc81
+0025 local regression source archive
+source=f97979bc0d4898781813b3f70ece38dfde3df0f4
