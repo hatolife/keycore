@@ -38,6 +38,12 @@ public:
 		if(!responseFido_ || responseFido_!=service_.currentFidoGeneration() || !same(p) || !session_ || owner_.sessionId(p.channel,now)!=session_ || !lease_ || cm_.lease(p,session_,now)!=lease_){ clearResponse(); clearBinding(); return false; }
 		return true;
 	}
+	// 台帳の内部取込み・照合専用。HTTPパスとして公開せず、現在のCM世代と選択を確認する。
+	template<class Visit> ManagerPasskeyResult inspectSelected(const ManagerHttpPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,Visit visit){
+		poll(now);
+		if(!peer(p) || p.channel!=bound_.channel || p.generation!=bound_.generation || !boundLease_ || owner_.sessionId(p.channel,now)!=boundSession_ || cm_.lease(p,boundSession_,now)!=boundLease_){ return ManagerPasskeyResult::Denied; }
+		return service_.inspectSelected(p,view,index,now,visit);
+	}
 	S dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t capacity,std::size_t& written){
 		clearResponse(); written=0; poll(now);
 		if(!matches(req)){ return S::NotFound; }
