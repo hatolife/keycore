@@ -15,6 +15,7 @@ public:
 	ConfigPhysicalController(ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):gesture_(spec,allowed),permit_(sessionMs,saveMs){}
 	bool valid() const{ return gesture_.valid() && permit_.valid(); }
 	void reset(){ gesture_.reset(); permit_.reset(); usb_=mode_=0; }
+	void interruptGesture(){ gesture_.reset(); }
 	// rawとstableは同じローカル走査の生入力と安定状態とする。遠隔入力や論理イベントを渡さない。
 	bool sample(const ConfigPermissionContext& c,std::uint32_t raw,std::uint32_t stable,std::uint32_t now){
 		if(!context(c) || !valid()){ return false; }
