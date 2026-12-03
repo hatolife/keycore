@@ -43,7 +43,8 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id), PAGE=0xff44, USAGE=1, LIMIT=8192;
-let session=null, model=null, selected=-1, busy=false, bulk=null;
+let session=null, model=null, selected=-1, busy=false, bulk=null, transportBlocked=false;
+const HID_TIMEOUT_MS=5000;
 const status=s=>$('status').textContent=s;
 // BEGIN GENERATED KCKM CODEC
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
@@ -64,6 +65,12 @@ function encode(m){
 // END GENERATED KCKM CODEC
 function same(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
 function isConfig(d){return d.collections.some(c=>c.usagePage===PAGE&&c.usage===USAGE&&(c.featureReports||[]).some(r=>r.reportId===0));}
+// WebHIDには転送の取消APIがないため、時間切れ後はページ内の全通信を停止する。
+async function boundedHid(operation){
+ let timer;
+ try{return await Promise.race([operation(),new Promise((_,reject)=>{timer=setTimeout(()=>{transportBlocked=true;saveDisconnected();clear();status('HID通信がタイムアウトしました。保存状態を確認するまで再操作しないでください。');reject(Error('HID通信タイムアウト。ページ内の通信を停止しました。'));},HID_TIMEOUT_MS);})]);}
+ finally{clearTimeout(timer);}
+}
 class Client{
  constructor(device){this.device=device;this.seq=0;}
  async request(op,key=0,layer=0,action=[0,0,0,0]){
@@ -72,9 +79,11 @@ class Client{
  }
  async exchange(p){
   const op=p[1];
-  if(session!==this||!this.device.opened)throw Error('接続が失われました。');
-  await this.device.sendFeatureReport(0,p);const view=await this.device.receiveFeatureReport(0);const r=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
-  if(session!==this||!this.device.opened)throw Error('接続が失われました。');
+  if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
+  await boundedHid(()=>this.device.sendFeatureReport(0,p));
+  if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
+  const view=await boundedHid(()=>this.device.receiveFeatureReport(0));const r=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
+  if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
   if(op===9||op===10){
    if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('保存応答の要求IDまたは長さが不正です。');
    if(r[3]){if(r.slice(4).some(Boolean))throw Error('保存エラー応答が不正です。');const e=Error('保存HID Status '+r[3]);e.saveCode=r[3];throw e;}
@@ -104,7 +113,7 @@ class Client{
    const actual=await this.read(),expected=decodeBulk(image,m);
    if(actual.board!==m.board||actual.keys!==m.keys||actual.layers!==m.layers||!actual.actions.every((a,i)=>same(a,expected[i])))throw Error('読み戻し不一致。');
   }catch(e){
-   if(begun&&!commitSent&&session===this){try{await this.bulkRequest(8);}catch{}}
+   if(begun&&!commitSent&&!transportBlocked&&session===this){try{await this.bulkRequest(8);}catch{}}
    if(commitSent)throw Error('一括適用結果が不明です。再読み込みして確認してください。 '+e.message);
    throw e;
   }
@@ -115,8 +124,8 @@ class Client{
   const r=Array.from((await this.request(3,k,l,a)).slice(8,12));if(!same(a,r)||!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
  }
 }
-function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('applyBulk').disabled=busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
-async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
+function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
+async function run(fn){if(busy||transportBlocked)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
 function clearBulk(){bulk=null;$('bulkFile').value='';$('preview').textContent='';}
 function clear(){$('flash-confirm').checked=false;clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
 // BEGIN GENERATED KEY LAYOUT
@@ -203,9 +212,9 @@ function saveMessage(message){$('flash-status').textContent=message;}
 function saveUncertain(message){if(saveJob)saveJob.state='uncertain';saveMessage('保存結果が不明です。自動再送・追加書込みは行いません。実機の保存状態を別途確認してください。 '+message);}
 function saveDisconnected(){if(saveLocked())saveUncertain('接続が失われました。');$('flash-confirm').checked=false;}
 function saveControls(){
- const ready=!busy&&!!session&&!!model&&model.board!==null&&!saveLocked()&&saveToken<0xffffffff;
+ const ready=!transportBlocked&&!busy&&!!session&&!!model&&model.board!==null&&!saveLocked()&&saveToken<0xffffffff;
  $('flash-confirm').disabled=!ready;$('flash-request').disabled=!ready||!$('flash-confirm').checked;
- $('flash-query').disabled=busy||!session||!saveJob||saveJob.state!=='pending'||saveJob.client!==session;
+ $('flash-query').disabled=transportBlocked||busy||!session||!saveJob||saveJob.state!=='pending'||saveJob.client!==session;
  if(saveLocked()){$('write').disabled=true;$('applyBulk').disabled=true;}
 }
 async function requestFlashSave(){
@@ -238,7 +247,7 @@ async function queryFlashSave(){
 $('flash-confirm').onchange=saveControls;
 $('flash-request').onclick=()=>run(requestFlashSave);
 $('flash-query').onclick=()=>run(queryFlashSave);
-if(navigator.hid)navigator.hid.addEventListener('disconnect',e=>{if(session&&e.device===session.device){saveDisconnected();session=null;clear();$('device').textContent='未接続';status('デバイスが切断されました。');controls();}});
+if(navigator.hid)navigator.hid.addEventListener('disconnect',e=>{if(session&&e.device===session.device){saveDisconnected();session=null;clear();$('device').textContent='未接続';if(!transportBlocked)status('デバイスが切断されました。');controls();}});
 controls();
 </script>
 </body>

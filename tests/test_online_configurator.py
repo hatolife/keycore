@@ -219,5 +219,74 @@ class OnlineTest(unittest.TestCase):
 		expect(p.locator('#flash-query')).to_be_disabled()
 		self.assertEqual(p.evaluate('mock.saveQueries'),0)
 
+	def stall(self, stage, op):
+		p=self.page
+		p.clock.install()
+		p.evaluate("""([stage,op])=>{
+		 const send=mock.sendFeatureReport.bind(mock),receive=mock.receiveFeatureReport.bind(mock);
+		 window.sent=[];window.received=[];window.release=null;
+		 mock.sendFeatureReport=async(id,packet)=>{sent.push(packet[1]);if(stage==='set'&&packet[1]===op)await new Promise(resolve=>{window.release=resolve;});return send(id,packet);};
+		 mock.receiveFeatureReport=async(id)=>{const current=mock.p[1];received.push(current);if(stage==='get'&&current===op)await new Promise(resolve=>{window.release=resolve;});return receive(id);};
+		}""",[stage,op])
+
+	def expire_stall(self):
+		p=self.page
+		p.wait_for_function('window.release!==null')
+		p.clock.fast_forward(5001)
+		expect(p.locator('#status')).to_contain_text('タイムアウト')
+		for selector in ['#connect','#disconnect','#refresh','#write','#applyBulk','#flash-request','#flash-query']:
+			expect(p.locator(selector)).to_be_disabled()
+		expect(p.locator('#panel')).to_be_hidden()
+
+	def test_flash_set_timeout(self):
+		p=self.page
+		self.stall('set',9)
+		self.request_flash()
+		self.expire_stall()
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		self.assertEqual(p.evaluate('sent.filter(x=>x===9)'),[9])
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		self.assertEqual(p.evaluate('received.filter(x=>x===9)'),[])
+		p.evaluate('unplug()')
+		expect(p.locator('#connect')).to_be_disabled()
+		p.evaluate("$('connect').onclick();$('flash-request').onclick()")
+		self.assertEqual(p.evaluate('sent.filter(x=>x===9)'),[9])
+
+	def test_flash_get_timeout(self):
+		p=self.page
+		self.stall('get',9)
+		self.request_flash()
+		self.expire_stall()
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		self.assertEqual(p.evaluate('mock.saveRequests'),1)
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		self.assertEqual(p.evaluate('sent.filter(x=>x===9||x===10)'),[9])
+
+	def test_bulk_chunk_timeout_no_abort(self):
+		p=self.page
+		self.stall('get',6)
+		self.stage_bulk()
+		p.locator('#applyBulk').click()
+		self.expire_stall()
+		p.evaluate('window.release()')
+		p.clock.run_for(1)
+		self.assertEqual(p.evaluate('sent.filter(x=>x>=5)'),[5,6])
+		self.assertEqual(p.evaluate('mock.commits'),0)
+
+	def test_flash_query_timeout(self):
+		p=self.page
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('受け付けました')
+		self.stall('get',10)
+		p.locator('#flash-query').click()
+		self.expire_stall()
+		p.evaluate('mock.saveState=2;window.release()')
+		p.clock.run_for(1)
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		self.assertEqual(p.evaluate('sent'),[10])
+
 if __name__=='__main__':
 	unittest.main()
