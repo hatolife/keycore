@@ -1,4 +1,6 @@
 #include "manager_entropy_capture_dispatch.hpp"
+#include <keycore/manager_http_exchange.hpp>
+#include <keycore/manager_http_ui.hpp>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -27,4 +29,24 @@ void testCapture(){
 	login(); CHECK(run("capture-begin")==R::Ok); capture.channelClosed(8); CHECK(cancels==2); capture.channelClosed(7); CHECK(cancels==3); blocked=false;
 	CHECK(run("capture-begin")==R::Ok); CHECK(access.select(ManagerMode::Basic,true)); capture.poll(++now); CHECK(cancels==4 && starts==5); blocked=false;
 }
-int main(){ testCapture(); std::cout<<"Manager entropy capture authorization PASS\n"; }
+void testExchange(){
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerEntropyCapture capture(access,owner);
+	ManagerHttpChannel<> channel(access,"keycore.local","http://keycore.local","https://keycore.local",64,[](void* ctx,std::uint64_t id){ static_cast<ManagerEntropyCapture*>(ctx)->channelClosed(id); },&capture);
+	ManagerHttpExchange<> exchange(channel);
+	std::uint32_t now=1; std::uint64_t connection=0,logical=0; std::string csrf; T transport=T::Http;
+	using S=ManagerHttpStatus;
+	auto prepare=[&](){ return exchange.prepare(connection,[&](){ return now; },[](std::uint8_t* p,std::size_t n){ std::memset(p,1,n); return true; },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* token,char* out,std::size_t cap,std::size_t& written){ logical=p.channel; csrf=token; return ManagerHttpUi::render(r,access,p.transport,p.usbManagement,p.channel,p.generation,token,out,cap,written)==ManagerUiResult::Ok; },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t*,std::size_t,std::size_t& written){
+		written=0; switch(capture.handle(r,p,time)){ case R::Ok: return S::Ok; case R::Denied: return S::Denied; case R::Invalid: return S::Invalid; case R::Unavailable: return S::Busy; default: return S::NotFound; }
+	}); };
+	auto run=[&](const std::string& request,const char* status){ CHECK(exchange.begin(++connection,transport,true,++now)); CHECK(exchange.append(connection,now,request.data(),request.size())==ManagerHttpResult::Ok && prepare()); CHECK(!prepare()); ManagerHttpView response; CHECK(exchange.view(connection,now,[](const ManagerHttpPeer&){ return true; },response)); CHECK(std::string(response.data,response.size).find(status)==0); CHECK(exchange.finish(connection,now,true)); };
+	auto get=[&](){ run("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n","HTTP/1.1 200"); };
+	auto post=[&](const char* op,unsigned size=0){ const char* origin="http://keycore.local"; if(transport==T::VerifiedHttps){ origin="https://keycore.local"; } return std::string("POST /api/v1/entropy-")+op+" HTTP/1.1\r\nHost: keycore.local\r\nOrigin: "+origin+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\nContent-Length: "+std::to_string(size)+"\r\n\r\n"+std::string(size,'x'); };
+	const auto previousMixes=mixes,previousStarts=starts,previousCancels=cancels;
+	CHECK(access.select(ManagerMode::Basic,true)); get(); run(post("supplement",64),"HTTP/1.1 200"); CHECK(mixes==previousMixes+1);
+	run(post("capture-begin"),"HTTP/1.1 403"); CHECK(starts==previousStarts);
+	CHECK(access.select(ManagerMode::Secure,true)); transport=T::VerifiedHttps; get(); run(post("capture-begin"),"HTTP/1.1 403");
+	const auto login=owner.beginLogin(logical,transport,++now); CHECK(login && owner.complete(logical,login,true,++now));
+	run(post("capture-begin"),"HTTP/1.1 200"); CHECK(starts==previousStarts+1 && blocked);
+	exchange.close(); CHECK(cancels==previousCancels+1); blocked=false;
+}
+int main(){ testCapture(); testExchange(); std::cout<<"Manager entropy capture authorization PASS\n"; }
