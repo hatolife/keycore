@@ -7,6 +7,7 @@
 #endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 #include <dance_pipeline.hpp>
+#include <dance_table.hpp>
 #endif
 namespace ss44 {
 class Master {
@@ -20,7 +21,9 @@ class Master {
 	keycore::ReportQueue reports_;
 #ifdef SS44_TAP_DANCE_PREVIEW
 	const keycore::DanceBinding* bindings_;
-	struct ResolveDance { Master* self; keycore::DanceBinding operator()(std::size_t i) const{ if(self->bindings_){ return self->bindings_[i]; } return {}; } };
+	keycore::DanceTable<32> danceTable_;
+	bool dynamicDance_=false;
+	struct ResolveDance { Master* self; keycore::DanceBinding operator()(std::size_t i) const{ if(self->dynamicDance_){ return self->danceTable_.resolve(self->layers_,i); } if(self->bindings_){ return self->bindings_[i]; } return {}; } };
 	std::array<keycore::DanceState,KeyCount> dancing_{};
 	keycore::DancePipeline<Resolve,ResolveDance,Emit> engine_;
 #else
@@ -40,6 +43,13 @@ public:
 #endif
 	Master(const Master&)=delete;
 	Master& operator=(const Master&)=delete;
+#ifdef SS44_TAP_DANCE_PREVIEW
+	// 信頼済みの設定処理からのみ呼び出し、許可・入力停止を同時に検査する。
+	bool applyDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size,std::uint32_t now,bool allowed,bool remoteReleased){
+		if(map.keys()!=KeyCount || map.layers()!=Layers || !danceTable_.apply(map,BoardId,image,size,allowed,inputsReleased(now,remoteReleased))){ return false; }
+		dynamicDance_=true; return true;
+	}
+#endif
 	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,Select select,Read read,End end){
 #ifdef SS44_TAP_DANCE_PREVIEW
 		link_.tick(now,[&](keycore::Event e){ engine_.event(e); });
