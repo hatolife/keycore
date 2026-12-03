@@ -8,8 +8,8 @@ namespace keycore {
 // 検証済みUSB/HTTPS経路・所有者・保存庫解除・共通書込み排他を接続する内部サービス。
 // Validatorとcandidateは0032の信頼済み内部処理が供給する。平文や照合表をHTTPへ直接返さない。
 // 全依存は同じManagerAccessと所有者セッションに属し、単一実行文脈でコールバックを再入させない。
-template<std::size_t N,std::size_t Count,std::size_t Capacity,std::uint32_t Id,std::size_t Page,class Backend,class Auth,class Anchor,class Virgin> class ManagerVaultInventoryService {
-	using Record=VaultInventoryRecord<N,Count,Capacity,Id,Page,Backend,Auth,Anchor,Virgin>;
+namespace vault_inventory_detail {
+template<std::size_t Capacity,class Record> class InventoryService {
 	ManagerAccess& access_;
 	ManagerOwnerSession& owner_;
 	ManagerWriteCoordinator& coordinator_;
@@ -17,9 +17,9 @@ template<std::size_t N,std::size_t Count,std::size_t Capacity,std::uint32_t Id,s
 	Record& record_;
 	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && access_.mode()==ManagerMode::Secure && p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation(); }
 public:
-	ManagerVaultInventoryService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Record& record):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),record_(record){}
-	ManagerVaultInventoryService(const ManagerVaultInventoryService&)=delete;
-	ManagerVaultInventoryService& operator=(const ManagerVaultInventoryService&)=delete;
+	InventoryService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Record& record):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),record_(record){}
+	InventoryService(const InventoryService&)=delete;
+	InventoryService& operator=(const InventoryService&)=delete;
 	// 平文の返却先は内部の一時バッファに限定し、事後の失効も含めて失敗時に消去する。
 	template<class Clock,class Aead,class Validator> bool load(const ManagerHttpPeer& p,SecretBuffer<Capacity>& out,std::size_t& size,std::uint32_t& generation,Clock now,Aead& aead,Validator& validator){
 		out.clear(); size=0; generation=0;
@@ -94,4 +94,13 @@ public:
 		return result;
 	}
 };
+} // namespace vault_inventory_detail
+// 既存サービスのAPIを維持する。
+template<std::size_t N,std::size_t Count,std::size_t Capacity,std::uint32_t Id,std::size_t Page,class Backend,class Auth,class Anchor,class Virgin> class ManagerVaultInventoryService:public vault_inventory_detail::InventoryService<Capacity,VaultInventoryRecord<N,Count,Capacity,Id,Page,Backend,Auth,Anchor,Virgin>> {
+	using Base=vault_inventory_detail::InventoryService<Capacity,VaultInventoryRecord<N,Count,Capacity,Id,Page,Backend,Auth,Anchor,Virgin>>;
+public:
+	using Base::Base;
+};
+// ペア保存用でも既存の権限・排他・鍵寿命・文書検証をそのまま使用する。
+template<std::size_t N,std::size_t Count,std::size_t Capacity,std::uint32_t Id,class Pair,class Virgin> using ManagerPairedVaultInventoryService=vault_inventory_detail::InventoryService<Capacity,VaultPairedInventoryRecord<N,Count,Capacity,Id,Pair,Virgin>>;
 }
