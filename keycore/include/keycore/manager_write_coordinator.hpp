@@ -19,6 +19,7 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::Save: op=ManagerOperation::SaveKeymap; return true;
 		case ManagerWriteKind::ProtectedSetting: op=ManagerOperation::ChangeProtectedSetting; return true;
 		case ManagerWriteKind::DeletePasskey: op=ManagerOperation::DeletePasskey; return true;
+		case ManagerWriteKind::EditPasskeyMetadata: op=ManagerOperation::EditPasskeyMetadata; return true;
 		case ManagerWriteKind::Reset: op=ManagerOperation::FactoryReset; return true;
 		default: return false;
 		}
