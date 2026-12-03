@@ -49,7 +49,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 台帳・履歴・暗号化バックアップと認証付きRAM台帳API試作済み、統合GUI残り | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 操作別権限・RAM台帳API試験済み、OS認証・通信境界残り | [0024](0024-local-management.md) |
-| [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 標準CTAP列挙の読み取り専用アダプターを実装中 | [0024](0024-local-management.md) |
+| [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 標準CTAP列挙・応答整合検査の模擬試験済み、実接続・削除残り | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・暗号化バックアップ・認証付きRAM台帳API試験済み、個体照合・GUI残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 短命セッション・重要操作の単回再認証試験済み、OS認証接続残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 作業中 | Pico/SS44全8構成実測・前回比較済み、動的RAM評価残り | [0022](0022-pre-hardware-validation.md) |
