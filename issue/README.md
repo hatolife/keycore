@@ -44,7 +44,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小パッチCTAP13/13・物理承認模擬済み、複合版最終検証残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | 移管・一括RAM・起動時復元ARM成功、Flash書込み・追加設定残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico/SS44一括RAM設定ARM成功、保存GUI・SS44永続化残り | [0014](0014-prehardware-a-g.md) |
-| [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、仕様0057・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
+| [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、時刻・登録・出力・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 設定GUI共通Codec統合済み、認証統合画面・OS認証・永続保存残り | [0020](0020-online-configurator.md) |
@@ -80,7 +80,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0054](0054-manager-auth-choice.md) | D/G | Managerの利用者認証方式 | 完了 | 専用PIN/パスフレーズ・復旧方針を決定、実装は0028 | [0052](0052-spec-decisions.md) |
 | [0055](0055-backup-crypto-choice.md) | D/G | バックアップ暗号化方式・復旧鍵 | 完了 | 暗号方式・鍵管理・復旧UI方針決定、実装は0031/0035 | [0052](0052-spec-decisions.md) |
 | [0056](0056-local-storage-choice.md) | D/G | Managerの通常保存時のデータ保護 | 完了 | 本体保存・機能別ロック・共有出力方針を決定、実装は0031/0033/0034/0035 | [0052](0052-spec-decisions.md) |
-| [0057](0057-oath-choice.md) | G | TOTP/HOTPのシード管理・コード出力 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
+| [0057](0057-oath-choice.md) | G | TOTP/HOTPのシード管理・コード出力 | 完了 | モジュール・移行・出力・承認・時刻・登録・選択を決定、実装は0021等 | [0052](0052-spec-decisions.md) |
 | [0058](0058-ss44-permission-choice.md) | D/E | SS44の設定変更許可方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0059](0059-entropy-choice.md) | A/C | 認証器の乱数生成・再シード方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0060](0060-keyboard-modules-choice.md) | G | 追加キーボード機能の採用範囲 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
