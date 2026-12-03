@@ -1,0 +1,68 @@
+#pragma once
+#include "local_physical.hpp"
+#include <approved_staged_save.hpp>
+namespace ss44 {
+// 信頼済みの本体制御から使用する。初回待機の開始をホスト要求へ直接公開しない。
+// beforeScan/afterScanは実走査の前後に単一実行文脈で呼ぶ。物理証拠以外で承認を発行しない。
+template<class Master,std::size_t Actions,class Store> class ConfigApprovalFlow {
+	using Evidence=keycore::ApprovedSaveEvidence;
+	using State=keycore::SaveState;
+	using Approval=keycore::ConfigSaveApproval;
+	Master& master_;
+	const std::uint32_t keys_, allowed_, waitMs_;
+	keycore::ConfigPhysicalController controller_;
+	keycore::ApprovedStagedSave<Actions,Store> save_;
+	keycore::ConfigPermissionContext initial_{};
+	std::uint32_t began_=0,last_=0,capture_=0,scanTime_=0;
+	bool waiting_=false,scanArmed_=false;
+	void capture(std::uint32_t mask){ if(mask!=capture_){ master_.requestLocalCapture(mask); capture_=mask; scanArmed_=false; } }
+	void stopInitial(){ waiting_=false; controller_.interruptGesture(); capture(0); }
+	bool eligible(const Evidence& e) const{ return e.context.eligible && e.context.usb && e.context.mode; }
+	void refresh(const Evidence& e){
+		if(!eligible(e)){
+			stopInitial(); auto denied=e; denied.context.eligible=false; save_.poll(denied); controller_.reset(); capture(0); return;
+		}
+		if(waiting_){
+			if(e.transactionActive || e.context.usb!=initial_.usb || e.context.mode!=initial_.mode || e.now-last_>=0x80000000u || e.now-began_>=waitMs_){ stopInitial(); return; }
+			last_=e.now; capture(keys_); return;
+		}
+		if(save_.pending()){ save_.poll(e); }
+		else{ controller_.poll(e.context,e.now); }
+		if(save_.pending() && controller_.saveState()==Approval::Waiting){ capture(keys_); }
+		else{ capture(0); }
+	}
+public:
+	ConfigApprovalFlow(Master& master,keycore::DynamicKeymap& map,Store& store,std::uint32_t board,keycore::ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t waitMs=30000):master_(master),keys_(spec.keys),allowed_(allowed),waitMs_(waitMs),controller_(spec,allowed),save_(map,store,board,30000,controller_){}
+	bool valid() const{ return allowed_ && !(keys_&~allowed_) && waitMs_>=1000u && waitMs_<=30000u && controller_.valid(); }
+	bool beginSession(const Evidence& e){
+		refresh(e);
+		if(!valid() || !eligible(e) || e.transactionActive || waiting_ || save_.pending() || save_.state()==State::CommitUncertain || controller_.poll(e.context,e.now)){ return false; }
+		controller_.reset(); initial_=e.context; began_=last_=e.now; waiting_=true; capture(keys_); return true;
+	}
+	void reset(){ waiting_=scanArmed_=false; capture(0); save_.reset(); }
+	bool waiting() const{ return waiting_ || (save_.pending() && controller_.saveState()==Approval::Waiting); }
+	State state() const{ return save_.state(); }
+	bool sessionAllowed(const Evidence& e){ refresh(e); return eligible(e) && controller_.poll(e.context,e.now); }
+	// 編集権限のみを返す。入力停止・通信完了・一括取引の排他は呼出し側で別途検査する。
+	bool mayEdit(const Evidence& e){ return sessionAllowed(e) && !waiting_ && !save_.pending() && save_.state()!=State::CommitUncertain; }
+	State requestSave(const Evidence& e){
+		refresh(e); if(!eligible(e) || waiting_){ return State::Denied; }
+		const auto result=save_.request(e); refresh(e); return result;
+	}
+	void beforeScan(const Evidence& e){ refresh(e); master_.requestLocalCapture(capture_); scanTime_=e.now; scanArmed_=capture_!=0; }
+	bool afterScan(const Evidence& e){
+		const bool armed=scanArmed_; scanArmed_=false; refresh(e);
+		if(!armed || !capture_ || e.now-scanTime_>5u){ controller_.interruptGesture(); return false; }
+		LocalPhysicalSample sample;
+		if(!master_.takeLocalPhysical(e.now,sample) || sample.now!=scanTime_){ controller_.interruptGesture(); return false; }
+		const bool accepted=controller_.sample(e.context,sample.raw,sample.stable,e.now);
+		if(accepted && waiting_){ stopInitial(); }
+		refresh(e); return accepted;
+	}
+	// Flash実行はUSB転送完了等の証拠を持つ外側タスクからだけ呼ぶ。
+	template<class Current> State step(Current current){
+		refresh(current()); if(waiting_ || scanArmed_){ return state(); }
+		const auto result=save_.step(current); refresh(current()); return result;
+	}
+};
+}
