@@ -19,6 +19,7 @@ class MixedBackup(PassphraseBackup):
 		result, status = self._symmetric(options + ['--symmetric', '--encrypt'], data, passphrase)
 		if b'END_ENCRYPTION' not in status or not 0 < len(result) <= MAX_CIPHERTEXT:
 			raise BackupCryptoError('invalid encrypted backup')
+		self._check_envelope(result, True, True)
 		return result
 
 	def _verified(self, result, status, symmetric):
@@ -31,6 +32,7 @@ class MixedBackup(PassphraseBackup):
 	def decrypt(self, data, passphrase):
 		if not isinstance(data, bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:
 			raise ValueError('invalid encrypted backup size')
+		self._check_envelope(data, True, True)
 		# 秘密鍵による代替復号をパスフレーズ検証の成功とはみなさない。
 		result, status = self._symmetric(['--max-output', str(MAX_BYTES), '--decrypt'], data, passphrase)
 		return self._verified(result, status, True)
@@ -38,6 +40,7 @@ class MixedBackup(PassphraseBackup):
 	def decrypt_with_key(self, data, key_passphrase=None):
 		if not isinstance(data, bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:
 			raise ValueError('invalid encrypted backup size')
+		self._check_envelope(data, True, True)
 		# GnuPGは対称鍵試行を先に行うため、非空の入力を渡し、秘密鍵による復号をstatusで確認する。
 		if key_passphrase is None:
 			key_passphrase = secrets.token_hex(32).encode('ascii')
