@@ -76,6 +76,14 @@ case "$ss44_dance" in
 		set -- "$@" -DKEYCORE_SS44_TAP_DANCE_PREVIEW=ON ;;
 	*) printf 'Invalid KEYCORE_SS44_TAP_DANCE_PREVIEW\n' >&2; exit 2 ;;
 esac
+# 左側物理キーによるFIDO承認は明示したSS44版だけで生成する。
+ss44_presence=${KEYCORE_SS44_FIDO_LOCAL_PRESENCE:-0}
+case "$ss44_presence" in
+	0) ;;
+	1) [ "${KEYCORE_BOARD_DIR:-}" = "$root/keyboards/ss44" ] && [ "$entropy_eval" = 0 ] && { [ "$ram_config" = 0 ] || [ "$ss44_save" = 1 ]; } || { printf 'SS44 local FIDO presence requires isolated or local-approval board\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_FIDO_LOCAL_PRESENCE=ON ;;
+	*) printf 'Invalid KEYCORE_SS44_FIDO_LOCAL_PRESENCE\n' >&2; exit 2 ;;
+esac
 # 読取り専用の試作ポートは予約版Pico 1のみ明示的に有効化する。
 port=${KEYCORE_EXPERIMENTAL_RESERVED_PORT:-0}
 case "$port" in
@@ -160,6 +168,7 @@ if [ "$ram_config" = 1 ]; then name="$name-ram"; fi
 if [ "$ss44_restore" = 1 ]; then name="$name-restore"; fi
 if [ "$ss44_save" = 1 ]; then name="$name-approval-save"; if [ "$ss44_notice" != rgb ]; then name="$name-notice-$ss44_notice"; fi; fi
 if [ "$ss44_dance" = 1 ]; then name="$name-tap-dance"; fi
+if [ "$ss44_presence" = 1 ]; then name="$name-local-presence"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"

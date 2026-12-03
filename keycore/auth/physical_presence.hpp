@@ -18,7 +18,7 @@ class PhysicalPresence {
 	bool sampled_=false, consumed_=false;
 	enum class Phase { Release, Press, Holding, Finish } phase_=Phase::Release;
 public:
-	static bool valid(const PresencePolicy& p,std::uint64_t localKeys){
+	static constexpr bool valid(const PresencePolicy& p,std::uint64_t localKeys){
 		if(p.keys & ~localKeys){ return false; }
 		const bool single=p.keys && !(p.keys & (p.keys-1));
 		switch(p.mode){

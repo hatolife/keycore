@@ -7,6 +7,10 @@
 #include <bus.hpp>
 #include <feature.hpp>
 #include <tusb.h>
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+#include "fido_presence_policy.hpp"
+#include <physical_presence_bridge.h>
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 #ifndef SS44_SPLIT_RAW_EVIDENCE
 #error SS44 entropy evaluation requires split v2 raw release evidence
@@ -135,7 +139,12 @@ struct InterruptLock {
 	const std::uint32_t state=save_and_disable_interrupts();
 	~InterruptLock(){ restore_interrupts(state); }
 };
-bool authIdle(){ return !is_busy() && !is_req_button_pending(); }
+bool authIdle(){
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(presenceActive()){ return false; }
+#endif
+	return !is_busy() && !is_req_button_pending();
+}
 #endif
 #ifdef SS44_SPLIT_RAW_EVIDENCE
 constexpr bool RequestRawEvidence=true;
@@ -176,6 +185,48 @@ void resetFeature(){
 #endif
 }
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+bool fidoCaptureActive=false, fidoSampleValid=false, fidoScanFailed=false;
+std::uint32_t fidoLastScan=0;
+LocalPhysicalSample fidoSample;
+PresenceInput readFidoPresence(){
+	const auto now=to_ms_since_boot(get_absolute_time());
+	bool writing=false;
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	writing=writeToken!=0;
+#endif
+	const bool online=session.matches(keycore_usb_generation(),available());
+	if(!online || writing){ return {0,false,false,writing}; }
+	if(!presenceActive()){
+		LocalPhysicalSample sample;
+		if(!master.localPresenceSample(now,sample)){ return {}; }
+		// 抑止版では通常出力中のキーを奪わない。要求の再試行で新規操作を行う。
+		if(FidoSuppress && (sample.raw|sample.stable)){ return {}; }
+		return {sample.raw|sample.stable,false,true,false};
+	}
+	if(!fidoCaptureActive || !fidoSampleValid || fidoScanFailed || now-fidoSample.now>5u){ return {}; }
+	return {fidoSample.raw|fidoSample.stable,false,true,false};
+}
+void beforeFidoScan(std::uint32_t now){
+	const bool active=presenceActive();
+	if(!active){
+		if(fidoCaptureActive){ master.requestLocalCapture(0); }
+		fidoCaptureActive=fidoSampleValid=fidoScanFailed=false; return;
+	}
+	if(!fidoCaptureActive){
+		// 先行する設定予約と承認を破棄してから認証の入力を捕捉する。
+		resetFeature(); fidoCaptureActive=true; fidoScanFailed=false;
+	}else if(now-fidoLastScan>5u){ fidoScanFailed=true; }
+	fidoSampleValid=false; fidoLastScan=now;
+	if(FidoSuppress){ master.requestLocalCapture(FidoCaptureMask); }
+}
+void afterFidoScan(std::uint32_t now){
+	if(!fidoCaptureActive || !presenceActive() || fidoScanFailed){ return; }
+	if(FidoSuppress){ fidoSampleValid=master.takeLocalPhysical(now,fidoSample); }
+	else{ fidoSampleValid=master.localPresenceSample(now,fidoSample); }
+	if(!fidoSampleValid){ fidoScanFailed=true; }
+}
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 // 右側の証拠は出力再開にのみ使用し、補助乱数には混合しない。
 bool entropyEligible(){ return syncSession() && linkOk && !is_busy() && !is_req_button_pending(); }
@@ -289,7 +340,13 @@ extern "C" bool keycore_ss44_test_begin_approval(void){
 }
 #endif
 extern "C" void keycore_keyboard_task(void){
-	if(!initialized){ gpio.init(); linkOk=port.init(38400); initialized=true; }
+	if(!initialized){
+		gpio.init(); linkOk=port.init(38400); initialized=true;
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		// 未設定・不正設定ではブリッジが要求を拒否する。BOOTSELへ暗黙に戻さない。
+		configurePresence({FidoPolicy,ConfigAllowedKeys,true,false,readFidoPresence});
+#endif
+	}
 	const auto now=to_ms_since_boot(get_absolute_time());
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	if(master.entropyBlocked()){ const bool eligible=entropyEligible(); entropyCapture.poll(time_us_64(),keycore_usb_generation(),eligible,master.localEntropyReleased(now)); }
@@ -297,6 +354,9 @@ extern "C" void keycore_keyboard_task(void){
 #if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
 	syncSession();
 	approvalFlow.beforeScan(approvalEvidence(now));
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	beforeFidoScan(now);
 #endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 	// 右側の切断取消を左側の新規押下より先に処理する。
@@ -308,6 +368,9 @@ extern "C" void keycore_keyboard_task(void){
 #endif
 #if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
 	approvalFlow.afterScan(approvalEvidence(to_ms_since_boot(get_absolute_time())));
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	afterFidoScan(to_ms_since_boot(get_absolute_time()));
 #endif
 	master.tick(now);
 	syncSession();

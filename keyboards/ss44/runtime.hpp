@@ -105,6 +105,14 @@ public:
 		out=candidate; return true;
 	}
 #endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	// 現在の左側実走査の証拠だけを返す。右側・論理入力を含めない。
+	bool localPresenceSample(std::uint32_t now,LocalPhysicalSample& out) const{
+		out={}; if(!quiet_.fresh(now)){ return false; }
+		for(std::size_t i=0;i<debounce_.size();++i){ const auto bit=std::uint32_t{1}<<i; if(debounce_[i].candidate){ out.raw|=bit; } if(debounce_[i].stable){ out.stable|=bit; } }
+		out.now=now; return true;
+	}
+#endif
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	bool takeEntryPhysical(std::uint32_t now,LocalPhysicalSample& out){ out={}; LocalPhysicalSample s; if(!entryPhysical_.take(s) || now-s.now>5u){ return false; } out=s; return true; }
 	bool localRawMask(std::uint32_t now,std::uint32_t& mask) const{

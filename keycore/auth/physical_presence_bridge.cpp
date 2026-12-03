@@ -8,6 +8,9 @@ namespace {
 keycore::PhysicalPresence presence;
 keycore::PresenceBoard board;
 bool active=false;
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+bool boardConfigured=false;
+#endif
 bool online(){ return tud_mounted() && !tud_suspended(); }
 keycore::PresenceInput input(){
 	if(board.read){ return board.read(); }
@@ -21,6 +24,9 @@ bool configurePresence(const PresenceBoard& next){
 	if(next.policy.mode==PresenceMode::Dedicated && !next.dedicatedAvailable){ return false; }
 	if(next.policy.mode!=PresenceMode::Bootsel && !next.read){ return false; }
 	board=next;
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	boardConfigured=true;
+#endif
 	return true;
 }
 bool presenceActive(){ return active; }
@@ -28,6 +34,9 @@ PresenceEvent presenceStatus(){ return presence.event(); }
 }
 extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
 	if(active || !online()){ return false; }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(!boardConfigured){ return false; }
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	if(keycore_entropy_capture_blocked()){ return false; }
 #endif
