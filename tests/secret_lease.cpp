@@ -43,6 +43,11 @@ void testLease(){
 	t=1; CHECK(!manager.poll(generation,t)); cleared();
 	CHECK(manager.unlock(generation,{10,30},now,guard,load)); CHECK(manager.use(generation,now,guard,use));
 	CHECK(!manager.use(generation,now,guard,[&](const SecretBuffer<32>&){ t+=10; return true; })); cleared();
+	CHECK(manager.unlock(generation,{10,30},now,guard,load)); CHECK(manager.use(generation,now,guard,use));
+	bool called=false;
+	CHECK(!manager.use(generation,now,[&](){ t+=10; return true; },[&](const SecretBuffer<32>&){ called=true; return true; })); CHECK(!called); cleared();
+	CHECK(manager.unlock(generation,{10,30},now,guard,load)); CHECK(manager.use(generation,now,guard,use));
+	try{ manager.use(generation,now,guard,[](const SecretBuffer<32>&)->bool{ throw 1; }); CHECK(false); }catch(int){ cleared(); }
 	CHECK(manager.unlock(generation,{10,30},now,guard,load)); CHECK(manager.use(generation,now,guard,use)); manager.lock(); cleared();
 }
 int main(){ testLease(); std::cout<<"secret lease tests PASS\n"; }
