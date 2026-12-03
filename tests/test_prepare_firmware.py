@@ -15,6 +15,11 @@ class PrepareTest(unittest.TestCase):
             files = {
                 'CMakeLists.txt': 'project(pico_fido)\n',
                 'src/fido/cbor_client_pin.c': '''#include "object_authorization.h"
+int cbor_client_pin(const uint8_t *data, size_t len) {
+    if (error) { goto err; }
+    uint8_t keydev[32] = {0};
+    uint8_t hmac[32];
+    uint8_t hmac[32];
     uint8_t buf[32];
     uint8_t t[32];
         uint8_t sharedSecret[64];
@@ -28,6 +33,9 @@ class PrepareTest(unittest.TestCase):
         uint8_t dhash[32], off = 3;
         uint8_t dhash[32], off = 3;
         uint8_t paddedNewPin[64], poff = 0;
+err:
+    return 0;
+}
 ''',
                 'pico-keys-sdk/src/button.c': '''#include "button.h"
 int button_wait(void) {
@@ -69,6 +77,12 @@ int button_wait(void) {
     uint8_t hmac[32], d[32];
     uint8_t outk[67] = { 0 };
     uint8_t cert[2048], outk[32];
+            uint8_t t[32];
+            uint8_t t[32];
+'''
+            files['src/fido/vault.c'] = '''#include "vault.h"
+        uint8_t kvault[VAULT_KEY_BYTES] = {0};
+        uint8_t kvault[VAULT_KEY_BYTES] = {0};
 '''
             for name, value in files.items():
                 path = source / name
@@ -79,8 +93,9 @@ int button_wait(void) {
                 module.prepare(source, stage, integrated)
                 pin = (stage / 'src/fido/cbor_client_pin.c').read_text()
                 self.assertIn('#include "pin_secret_cleanup.h"', pin)
-                self.assertEqual(pin.count('KEYCORE_PIN_WIPE('), 14)
-                for filename, count in (('cbor_make_credential.c', 6), ('cbor_get_assertion.c', 5), ('fido.c', 3)):
+                self.assertEqual(pin.count('KEYCORE_PIN_WIPE('), 17)
+                self.assertLess(pin.index('keydev[32]'), pin.index('goto err;'))
+                for filename, count in (('cbor_make_credential.c', 6), ('cbor_get_assertion.c', 5), ('fido.c', 5), ('vault.c', 2)):
                     text = (stage / 'src/fido' / filename).read_text()
                     self.assertEqual(text.count('KEYCORE_PIN_WIPE('), count)
                     if filename.startswith('cbor_'):
