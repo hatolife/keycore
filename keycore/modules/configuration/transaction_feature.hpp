@@ -21,6 +21,10 @@ template<std::size_t Actions> class TransactionFeature {
 	static bool zeros(const ConfigPacket& p,std::size_t start){ for(std::size_t i=start;i<p.size();++i){ if(p[i]){ return false; } } return true; }
 public:
 	TransactionFeature(Configuration& config,KeymapTransaction<Actions>& tx):config_(config),tx_(tx){}
+	bool active() const{ return tx_.active(); }
+	bool prepareSet(const ConfigPacket& p,std::array<std::uint8_t,4>& baseline) const{ return !active() && config_.prepareSet(p,baseline); }
+	bool prepareCommit(std::uint8_t op) const{ return op==7 && tx_.readyToCommit(); }
+	bool verifyCommit(std::uint8_t op) const{ return prepareCommit(op); }
 	void reset(){ tx_.abort(); pending_=false; response_={}; }
 	void tick(std::uint32_t session,std::uint32_t now,bool allowed,bool idle){ if(tx_.active()){ tx_.tick(session,now,allowed,idle); } }
 	bool set(const std::uint8_t* data,std::size_t size,std::uint32_t session,std::uint32_t now,bool allowed,bool idle){
