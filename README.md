@@ -68,4 +68,4 @@ GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/bu
 
 ## ライセンス
 
-独自著作部分は [MIT](LICENSE)。SS44既定配列・上流由来コードは元のライセンスを維持する。適用範囲は [NOTICE.md](NOTICE.md)、外部依存と統合ファームウェアの監査は [docs/license-audit.md](docs/license-audit.md)。統合UF2をMIT単独で配布せず、監査完了まで公式配布は保留する。
+独自著作部分は [MIT](LICENSE)。SS44既定配列・上流由来コードは元のライセンスを維持する。適用範囲は [NOTICE.md](NOTICE.md)、外部依存と統合ファームウェアの監査は [docs/license-audit.md](docs/license-audit.md)。統合UF2をMIT単独で配布しない。固定上流の初期構成監査（0002）は完了、最終製品構成の確認（0022）まで公式配布は保留する。外部ライセンス本文は [LICENSES](LICENSES/README.md)。
