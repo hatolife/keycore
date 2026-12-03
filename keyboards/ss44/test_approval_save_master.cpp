@@ -117,7 +117,7 @@ void testApprovalSave(){
 	};
 	auto status=[&](std::uint8_t op,std::uint32_t token,std::uint8_t expected,bool complete=true){ const auto r=exchange(request(op,token),complete); CHECK(!r[3] && imageRead32(r.data()+4)==BoardId && imageRead32(r.data()+8)==token && r[12]==expected); };
 	auto step=[&](){ keycore_save_outer_task(); CHECK(!irq && !leased && !writeGuard); };
-	auto gesture=[&](){ localRaw=ConfigApprovalKeys; advance(3200); localRaw=0; advance(150); };
+	auto gesture=[&](){ advance(150); localRaw=ConfigApprovalKeys; advance(3200); localRaw=0; advance(150); };
 	auto restore=[&](std::uint8_t expected){ Keymap map=defaultKeymap(); DynamicKeymap d(map.data(),KeyCount,Layers); StorageJournal<16+4*KeyCount*Layers,256> j; decltype(j)::Payload image{}; BootFixture b; CHECK(j.load(b,image) && loadKeymap(d,BoardId,image.data(),image.size()) && map[0].usage==expected); };
 	advance(150); CHECK(exchange(request(2))[3]==4); status(9,1,4); step(); CHECK(!writes); restore(14);
 	gesture(); CHECK(exchange(request(17))[5]==1); gesture(); CHECK(exchange(request(17))[6]==1);
