@@ -2,6 +2,7 @@
 #include "manager_entropy_dispatch.hpp"
 #include "capture_control.h"
 #include <keycore/manager_owner_session.hpp>
+#include <keycore/manager_http_peer.hpp>
 namespace keycore {
 // 信頼済みのUSB/TLSディスパッチャーから同じ実行文脈で使用する。
 class ManagerEntropyCapture {
@@ -29,8 +30,17 @@ public:
 		ManagerHttpRequest request{};
 		if(!slot.take(channel,evidence.generation,now,request)){ return R::Denied; }
 		struct Release { ManagerHttpSlot<Capacity>& slot; std::uint64_t channel; ~Release(){ slot.finish(channel); } } release{slot,channel};
+		return handle(request,{channel,evidence.generation,evidence.transport,usbManagement},now);
+	}
+	// 共通HTTP交換枠で取得済みの要求を処理する。受信枠の寿命は交換枠が管理する。
+	ManagerEntropyResult handle(const ManagerHttpRequest& request,const ManagerHttpPeer& peer,std::uint32_t now){
+		using R=ManagerEntropyResult;
+		poll(now);
+		if(!peer.usbManagement || !peer.channel || !peer.generation || peer.generation!=access_.generation()){ return R::Denied; }
+		const auto channel=peer.channel;
+		const ManagerEvidence evidence{peer.transport,false,false,false,false,peer.generation};
 		if(request.path.equals("/api/v1/entropy-supplement")){
-			return managerHttpEntropy(request,access_,evidence,usbManagement,channel,[](const std::uint8_t* data,std::size_t size){ return keycore_rng_supplement(data,size)==0; });
+			return managerHttpEntropy(request,access_,evidence,peer.usbManagement,channel,[](const std::uint8_t* data,std::size_t size){ return keycore_rng_supplement(data,size)==0; });
 		}
 		const bool begin=request.path.equals("/api/v1/entropy-capture-begin"), finish=request.path.equals("/api/v1/entropy-capture-finish"), abort=request.path.equals("/api/v1/entropy-capture-cancel");
 		if(!request.post || (!begin && !finish && !abort)){ return R::Unsupported; }
