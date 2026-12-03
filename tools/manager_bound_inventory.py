@@ -1,9 +1,10 @@
 """本体保存用台帳の認証付きRAMサービス。実Flash I/Oは上位層が担当する。"""
 from hashlib import sha256
+from secrets import token_hex
 from hmac import compare_digest, new as hmac_new
 from credential_inventory import decode, plan_recovery, plan_replacement
 from credential_selection import CredentialSelection
-from inventory_bindings import MAX_LOCAL_BYTES, binding_tag, pack, unpack, plan_bound_capture, plan_local_edit
+from inventory_bindings import MAX_LOCAL_BYTES, binding_tag, pack, unpack, plan_bound_capture, plan_local_edit, plan_local_import, plan_rebind
 from inventory_device_metadata import plan_device_metadata
 from inventory_times import plan_reported_time
 from manager_access import Action
@@ -21,6 +22,7 @@ class ManagerBoundInventory:
 		self._selection = CredentialSelection()
 		self._pending = None
 		self._revision = 0
+		self._import_pending = None
 
 	def _check(self, candidate):
 		if len(candidate) > self._capacity:
@@ -38,6 +40,7 @@ class ManagerBoundInventory:
 	def clear_selection(self):
 		# 上位層の切断・ロック通知で選択を失効させる。
 		self._pending = None
+		self._import_pending = None
 		self._selection.invalidate()
 
 	def begin_capture(self, connection, device_identity, catalog):
@@ -122,3 +125,43 @@ class ManagerBoundInventory:
 			self._revision += 1
 			return ident
 		return self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def rebind(self, connection, device_identity, handle, catalog, key, device, observed_at, confirmed, record):
+		def edit():
+			pending, self._pending = self._pending, None
+			if pending != (self._access.device_epoch(), device_identity, self._revision):
+				self._selection.invalidate()
+				raise ValueError('stale capture selection')
+			selected = self._selection.consume_inventory(connection, handle, catalog, confirmed)
+			candidate, ident = plan_rebind(self._local, self._local, record, key, device_identity, selected, catalog, device, observed_at, confirmed)
+			self._local = self._check(candidate)
+			self._revision += 1
+			return ident
+		return self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def prepare_import(self, expected, inventory):
+		# 完全性検証済みの台帳を信頼済み復旧サービスから受け取る。候補の平文は保持しない。
+		def prepare():
+			self._import_pending = None
+			epoch = self._access.device_epoch()
+			if not isinstance(expected, bytes) or unpack(self._local)[0] != expected:
+				raise ValueError('stale import selection')
+			candidate = self._check(plan_local_import(self._local, self._local, inventory, True))
+			target = token_hex(32)
+			self._import_pending = (target, epoch, self._revision, sha256(candidate).digest())
+			return target
+		return self._access.run_local(Action.READ_LOCAL, prepare)
+
+	def apply_import(self, target, inventory, confirmed):
+		# 再認証の対象とプレビュー時の候補・現在の世代を照合してからRAMだけを置換する。
+		def apply():
+			pending, self._import_pending = self._import_pending, None
+			if pending is None or pending[:3] != (target, self._access.device_epoch(), self._revision):
+				raise ValueError('stale import selection')
+			candidate = self._check(plan_local_import(self._local, self._local, inventory, confirmed))
+			if not compare_digest(pending[3], sha256(candidate).digest()):
+				raise ValueError('import candidate changed')
+			self._local = candidate
+			self._revision += 1
+			self.clear_selection()
+		return self._access.run_local_critical(Action.IMPORT_BACKUP, target, apply)
