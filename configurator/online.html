@@ -7,6 +7,7 @@
 <title>KeyCore Online Configurator</title>
 <style>
 :root{color-scheme:light dark;font:15px system-ui}body{max-width:800px;margin:24px auto;padding:0 16px}section{border:1px solid #8886;border-radius:8px;padding:16px;margin:16px 0}button,input,select{font:inherit;padding:6px}label{display:inline-grid;gap:4px;margin:4px}input[type=number]{width:85px}#status{white-space:pre-wrap}#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:5px;margin:12px 0}#keys button[aria-pressed=true]{outline:2px solid #438bed}[hidden]{display:none!important}
+#key-scroll{overflow-x:auto;padding:3px}#keys.ss44-layout{grid-template-columns:repeat(56,minmax(15px,1fr));grid-template-rows:repeat(18,15px);gap:0;min-width:840px}#keys.ss44-layout button{min-width:0;min-height:0;margin:3px;padding:3px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -17,7 +18,9 @@
 <p id="device">未接続</p><p id="status" role="status" aria-live="polite"></p>
 </section>
 <section id="panel" hidden>
-<label>レイヤー<select id="layer"></select></label><div id="keys"></div>
+<label>レイヤー<select id="layer"></select></label><label id="layout-control" hidden>表示方式<select id="layout-mode"><option value="physical">SS44 物理配置</option><option value="id">キーID順</option></select></label>
+<p id="layout-note"></p>
+<div id="key-scroll"><div id="keys" aria-label="キー一覧"></div></div>
 <div id="editor" hidden>
 <h2 id="selection"></h2>
 <label>Usage<input id="usage" type="number" min="0" max="223"></label><label>修飾ビット<input id="mods" type="number" min="0" max="255"></label><label>Hold Layer<input id="hold" type="number" min="0" max="31"></label><label>種類<select id="flags"><option value="0">通常 / MO / 無効</option><option value="1">Mod-Tap / Layer-Tap</option><option value="2">透過</option></select></label>
@@ -97,22 +100,43 @@ class Client{
   const r=Array.from((await this.request(3,k,l,a)).slice(8,12));if(!same(a,r)||!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
  }
 }
-function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('applyBulk').disabled=busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;}
+function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('applyBulk').disabled=busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
 function clearBulk(){bulk=null;$('bulkFile').value='';$('preview').textContent='';}
 function clear(){clearBulk();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
-function render(){const l=Number($('layer').value);$('keys').replaceChildren();for(let k=0;k<model.keys;k++){const b=document.createElement('button');b.textContent=k+' · '+model.actions[l*model.keys+k].join('/');b.setAttribute('aria-pressed',String(k===selected));b.disabled=busy;b.onclick=()=>{selected=k;render();edit();};$('keys').append(b);}}
+// BEGIN GENERATED KEY LAYOUT
+// SS44の公開keyboard.jsonとboard.hppに基づく座標。左側は列順を反転し、IDは行優先のまま保持する。
+function ss44Positions(){
+ const positions=[];
+ for(let row=0;row<3;row++){
+  for(let col=0;col<6;col++){const x=5-col,y=row+(col===5?.5:col===0?.25:0);positions.push({id:row*6+col,x,y});}
+  for(let col=0;col<6;col++){const x=8+col,y=row+(col===5?.5:col===0?.25:0);positions.push({id:22+row*6+col,x,y});}
+ }
+ for(let col=0;col<4;col++){const y=3+(col===0?.5:col===1?.25:0);positions.push({id:18+col,x:6.5-col,y});positions.push({id:40+col,x:7.5+col,y});}
+ return positions.sort((a,b)=>Math.floor(a.y)-Math.floor(b.y)||a.x-b.x);
+}
+function hasPhysicalLayout(model){return model.board===0x53533434&&model.keys===44&&model.layers===5;}
+function renderKeyLayout(model,layer,selected,label,onSelect,disabled=false){
+ const keys=$('keys'),supported=hasPhysicalLayout(model),physical=supported&&$('layout-mode').value==='physical';
+ $('layout-control').hidden=!supported;$('layout-note').textContent=physical?'SS44の物理配置（上面視）。番号はキーIDです。':model.board===0x53533434&&!supported?'SS44の寸法と一致しないため、キーID順で表示します。':'キーID順で表示します。';
+ keys.replaceChildren();keys.classList.toggle('ss44-layout',physical);const offset=layer*model.keys;
+ const positions=physical?ss44Positions():Array.from({length:model.keys},(_,id)=>({id}));
+ for(const p of positions){const k=p.id,b=document.createElement('button');b.type='button';b.disabled=disabled;b.dataset.keyId=String(k);b.textContent=k+' · '+label(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));if(physical){b.style.gridColumn=(p.x*4+1)+' / span 4';b.style.gridRow=(p.y*4+1)+' / span 4';}b.addEventListener('click',()=>{onSelect(k);keys.querySelector('[data-key-id="'+k+'"]').focus();});keys.append(b);}
+}
+// END GENERATED KEY LAYOUT
+function render(){renderKeyLayout(model,Number($('layer').value),selected,a=>a.join('/'),k=>{selected=k;render();edit();},busy);}
 function edit(){const a=model.actions[Number($('layer').value)*model.keys+selected];$('selection').textContent='キー '+selected;['usage','mods','hold','flags'].forEach((id,i)=>$(id).value=a[i]);$('editor').hidden=false;}
 async function refresh(){const c=session;clear();const m=await c.read();if(session!==c)return;model=m;selected=-1;$('layer').replaceChildren();for(let l=0;l<m.layers;l++)$('layer').add(new Option('Layer '+l,l));$('hold').max=m.layers-1;$('board').value=m.board===null?'':m.board.toString(16);$('board').readOnly=m.board!==null;$('panel').hidden=false;render();status('読み込み完了。');}
 $('connect').onclick=()=>run(async()=>{
  if(!navigator.hid)throw Error('WebHID対応のChromium系ブラウザで開いてください。');
  const devices=await navigator.hid.requestDevice({filters:[{usagePage:PAGE,usage:USAGE}]});
  if(devices.length!==1||!isConfig(devices[0]))throw Error('設定専用HIDを1台だけ選択してください。');
- const d=devices[0];await d.open();session=new Client(d);$('device').textContent=d.productName||'KeyCore';$('board').value='';await refresh();
+ const d=devices[0];await d.open();session=new Client(d);$('device').textContent=d.productName||'KeyCore';$('board').value='';$('layout-mode').value='physical';await refresh();
 });
 $('disconnect').onclick=()=>run(async()=>{const c=session;session=null;clear();$('device').textContent='未接続';await c.device.close();status('切断しました。');});
 $('refresh').onclick=()=>run(refresh);
 $('layer').onchange=()=>{render();if(selected>=0)edit();};
+$('layout-mode').onchange=()=>{if(model&&!busy)render();};
 $('write').onclick=()=>run(async()=>{const m=model,c=session,k=selected,l=Number($('layer').value),a=[$('usage').valueAsNumber,$('mods').valueAsNumber,$('hold').valueAsNumber,Number($('flags').value)];if(k<0||!validate(a,m.layers))throw Error('入力値を確認してください。');try{await c.write(k,l,a,m);}catch(e){clear();throw e;}if(session===c){m.actions[l*m.keys+k]=a;clearBulk();render();status('RAMへの書き込み・読み戻し成功。');}});
 function decodeBulk(b,m){
  if(m.board===null||b.length!==16+4*m.keys*m.layers)throw Error('機種IDまたはサイズが一致しません。');

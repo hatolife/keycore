@@ -71,6 +71,7 @@ function encode(m){
 }
 // END GENERATED KCKM CODEC
 function name(a){const [u,m,l,f]=a;if(f===2)return '透過';if(f===1)return l?'LT '+l+' / '+usageName(u):'MT '+m+' / '+usageName(u);if(l)return 'MO '+l;if(!u&&!m)return '無効';return (m?'M'+m+' + ':'')+(u?usageName(u):'修飾のみ');}
+// BEGIN GENERATED KEY LAYOUT
 // SS44の公開keyboard.jsonとboard.hppに基づく座標。左側は列順を反転し、IDは行優先のまま保持する。
 function ss44Positions(){
  const positions=[];
@@ -81,14 +82,16 @@ function ss44Positions(){
  for(let col=0;col<4;col++){const y=3+(col===0?.5:col===1?.25:0);positions.push({id:18+col,x:6.5-col,y});positions.push({id:40+col,x:7.5+col,y});}
  return positions.sort((a,b)=>Math.floor(a.y)-Math.floor(b.y)||a.x-b.x);
 }
-function hasPhysicalLayout(){return model.board===0x53533434&&model.keys===44&&model.layers===5;}
-function render(){
- const keys=$('keys'),supported=hasPhysicalLayout(),physical=supported&&$('layout-mode').value==='physical';
+function hasPhysicalLayout(model){return model.board===0x53533434&&model.keys===44&&model.layers===5;}
+function renderKeyLayout(model,layer,selected,label,onSelect,disabled=false){
+ const keys=$('keys'),supported=hasPhysicalLayout(model),physical=supported&&$('layout-mode').value==='physical';
  $('layout-control').hidden=!supported;$('layout-note').textContent=physical?'SS44の物理配置（上面視）。番号はキーIDです。':model.board===0x53533434&&!supported?'SS44の寸法と一致しないため、キーID順で表示します。':'キーID順で表示します。';
- keys.replaceChildren();keys.classList.toggle('ss44-layout',physical);const offset=Number($('layer').value)*model.keys;
+ keys.replaceChildren();keys.classList.toggle('ss44-layout',physical);const offset=layer*model.keys;
  const positions=physical?ss44Positions():Array.from({length:model.keys},(_,id)=>({id}));
- for(const p of positions){const k=p.id,b=document.createElement('button');b.type='button';b.dataset.keyId=String(k);b.textContent=k+' · '+name(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));if(physical){b.style.gridColumn=(p.x*4+1)+' / span 4';b.style.gridRow=(p.y*4+1)+' / span 4';}b.addEventListener('click',()=>{selected=k;render();edit();keys.querySelector('[data-key-id="'+k+'"]').focus();});keys.append(b);}
+ for(const p of positions){const k=p.id,b=document.createElement('button');b.type='button';b.disabled=disabled;b.dataset.keyId=String(k);b.textContent=k+' · '+label(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));if(physical){b.style.gridColumn=(p.x*4+1)+' / span 4';b.style.gridRow=(p.y*4+1)+' / span 4';}b.addEventListener('click',()=>{onSelect(k);keys.querySelector('[data-key-id="'+k+'"]').focus();});keys.append(b);}
 }
+// END GENERATED KEY LAYOUT
+function render(){renderKeyLayout(model,Number($('layer').value),selected,name,k=>{selected=k;render();edit();});}
 function edit(){
  const a=model.actions[Number($('layer').value)*model.keys+selected],[u,m,l,f]=a;$('selected').textContent='キー '+selected;$('editor').hidden=false;
  $('kind').value=f===2?'transparent':f===1?(l?'layertap':'modtap'):l?'mo':(u||m)?'normal':'none';$('usage').value=u;syncUsageChoice();$('mods').value=m;$('hold').value=l||1;syncFields();
