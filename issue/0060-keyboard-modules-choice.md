@@ -70,3 +70,5 @@ Aを先行。B〜Gは現在のVial配列で実際に使用する機能を優先�
 ## 確定方針
 
 全9問はB/C/C/C/C/C/D/D/D。初期版はTap Danceの動的設定・Vial移行までを0017/0009/0024で実装する。Combo、Macro、One Shot、Key Override、NKROは初期版後の個別実装チケットに分け、マイルストーンIとして0023で追跡する。その他は必要時に個別起票し、全QMK/Vial機能の再現を目標としない。各機能の依存関係・処理段階・設定のバージョン互換・非搭載構成を検証し、物理承認経路と論理処理を分離する。具体的な上限・処理順序・設定形式・操作感は実装時に評価する。仕様判断のみ完了、製品実装・試験は未完了。
+
+後続チケット: [0077 Combo](0077-combo-module.md)、[0078 Macro](0078-macro-module.md)、[0079 One Shot](0079-one-shot-module.md)、[0080 Key Override](0080-key-override-module.md)、[0081 NKRO](0081-nkro-module.md)。すべてマイルストーンI、初期版完了条件から除外する。
