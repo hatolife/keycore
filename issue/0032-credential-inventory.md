@@ -122,3 +122,7 @@ ManagerInventoryに非discoverable FIDO2/U2Fの手動登録・訂正を追加。
 残り: 製品の安定個体IDとCTAP/PIN/OATH取得経路、OATH追加非秘密パラメータ、製品の取込み/復元/再登録進捗等の操作別候補生成・権限接続、独立アンカーと本体容量/実Flash、鍵更新時の再照合、実Secure通信・製品GUI・独立復旧HTMLとの結合、平文寿命、全体回帰。コメント/ラベル用のC++遷移検査だけを他の操作へ流用しない。通常Flashだけで独立アンカーが成立すると仮定しない。0032の状態は作業中を維持し、実機は0072で追跡する。
 
 コミット: ffbf3c7 / 6e8804c / 04d9f8d / 79b7d44 / cd77ca5 / 1005e8b / 691c4e8 / 0d33f82 / 5961b8f / c334d67 / c1b4591。
+
+## 0027の共有台帳HTTP・GUI・CM照合（2026-12-03）
+
+[0027](0027-passkey-metadata.md) を参照。共有C++スキーマ/メモ編集候補生成を暗号化台帳サービスとHTTPルートに接続し、照合表・key_checkを公開台帳応答から除外。共有JS厳格デコーダーとメモ編集GUI接続、模擬通信Chromium 4/4 PASS。 `manager_inventory_cm_lookup.hpp` にCM権限検証済みの借用行と認証済み個体IDによる永続照合関数を追加し、Python HMAC既知値との整合、同名別ID・別個体・別user handle・誤鍵・削除済み記録の拒否をGCC/Clang ASan/UBSanで検証。実CMの選択処理・権限寿命・台帳の同一排他結合、製品個体ID、取込み/復元/再登録の操作別実装と実Flash/TLS/GUI配信は残る。状態は作業中。
