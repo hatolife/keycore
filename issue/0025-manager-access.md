@@ -152,3 +152,13 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試
 試験: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各3/3 PASS（manager_http_response、manager_http_ui、manager_http_exchange）。新規2試験をCTest登録。既存UIソース・依存ManagerAccess/ManagerHttp/ManagerHttpSlot/ManagerHttpPeer、変更後の全実装・新規試験のGit blob SHAをローカル再構成ソースと照合。UIの改修前後の応答をcmpで完全一致確認。固定ステータス全8種、長さ境界、出力不足、CSP文字列改変、エラー本文拒否、未登録POST、単回ディスパッチ、別TCP、未知経路、過大出力、未定義ステータス、送信権限失効、切断、期限、世代変更、初回GET配送失敗、処理中期限切れ、応答消去を検証。実ブラウザー再試験、全体CTest、ARM、実TLS/USBは未実施。
 
 担当: 0025は受信/応答交換と送信前の通信境界。0024-I1/I2が実際のルート・サービスの選択と機能別送信許可を注入し、0028の認証、0031の保存、0033の鍵寿命、0030の乱数、0026のパスキー処理を接続する。今回のAPIは試験ダブルであり、Secureの機密APIを新規公開していない。未検証の機能は有効化しない。次は旧HIDの共通アクセス・排他の接続口、USB/TLSアダプターを進める。
+
+## 管理経路の排他・予約取消・USBストリーム境界（2026-12-03）
+
+- [29d910f](https://github.com/hatolife/keycore/commit/29d910f46b11f9064c4f476022822818c1a76b54)（PR #8）: Basicの通信経路をビルド構成でHTTPまたはConfigHidの一方に固定する。既定HTTP、SS44既存承認保存試作は明示的にConfigHidを選択。その他の経路指定は不正としてBasicを開始しない。同じ管理世代の別経路による迂回を拒否する。Secure/Pairedの既存条件は維持する。
+- [42a81b3](https://github.com/hatolife/keycore/commit/42a81b3387099235d8cc957803e408606ceba5cb)（PR #9）: ManagerWriteCoordinatorの予約取消・期限切れ・FIDO開始・確定失敗/成功で対象別再認証を取消す。0028の既存cancelReauthを再利用し、別対象の再認証や所有者ログインは不用意に取消さない。確定時は再認証消費後に予約を解放する。
+- [7f581f0](https://github.com/hatolife/keycore/commit/7f581f0ecb885291ddeae91fd06480386219483a)（PR #11）: manager_usb_http.hppにUSBネットワーク/TCP・TLSのストリーム境界を追加。既存ManagerHttpChannel/Exchange/Accessを再利用する。管理netifとUSB世代を検査し、切断・suspend・信頼喪失で失効/Restricted化する。単調接続番号、単一接続、断片受信、要求一回実行、最大512byte（既定）の部分送信、再試行、配送完了待ちを実装。送信中/配送待ちも用途別許可を再検査する。ポート側は拒否時の接続終了・送信キュー破棄とTLSの再試行契約を守る。実netif/TCP/TLSのコールバックはまだ接続していない。
+
+試験: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各7/7 PASS（manager_basic_route、manager_write_coordinator、manager_http_channel、manager_http_exchange、manager_http_response、manager_http_ui、manager_usb_http）。新規2試験はCTest登録済み。実装/試験のGit blob SHAをローカル再構成ソースと照合。Basic経路と操作値256通り・証拠の組合せ、予約取消7条件×再認証保留/確認済み、別対象保持、再予約、旧HID専用判定、別netif/USB世代、部分受信/送信、送信待ち失効、配送失敗、単一実行を検証。更新した既存manager_access試験の再実行、全体CTest、SS44/ARMビルド・実通信・実機試験は未実施。
+
+固定版Pico Keys SDKにはCDC-NCM/lwIP/REST/TLSが存在することを確認した。ただし上流のlwip_itf_initはREST_CONN_ALLとDNSサービスを起動し、独自セッション処理を持つため、そのままManagerとして公開しない。0025の管理専用netif・共通アクセス境界を通すポートのみ使用する。0024-I1/I2と接続し、0028/0031/0033/0030の既存機能を流用する。残りは実USB/TCP/TLSポートと証明書信頼確立、実FIDO/物理操作・全設定経路接続、保護設定永続化、製品ビルド/容量評価/全体回帰。未検証Secureは引き続き無効とする。
