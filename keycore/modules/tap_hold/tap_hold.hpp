@@ -15,9 +15,12 @@ public:
 	void tick(std::uint32_t now){ for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(s.down && !s.held && now-s.since>=term_){ hold(s); } } }
 	// 新規の物理押下によって保留中のHoldを確定する。
 	void interrupt(){ for(std::size_t i=0;i<count_;++i){ auto& p=states_[i]; if(p.down && !p.held){ hold(p); } } }
+	bool idle() const{ for(std::size_t i=0;i<count_;++i){ if(states_[i].down || states_[i].held){ return false; } } return true; }
+	void cancelRange(std::size_t first,std::size_t count,std::uint32_t now){ cancelInputRange(count_,first,count,now,[this](Event e){ event(e); }); }
+	void cancelAll(std::uint32_t now){ cancelRange(0,count_,now); }
 	void event(Event e){
 		if(e.key>=count_){ return; }
-		if(!e.cancel){ tick(e.ms); }
+		if(e.cancel){ e.down=false; }else{ tick(e.ms); }
 		auto& s=states_[e.key];
 		if(s.down==e.down){ return; }
 		if(e.down){

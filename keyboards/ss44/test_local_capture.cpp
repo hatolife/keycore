@@ -46,6 +46,18 @@ void testGap(){
 	f.raw=0; f.advance(7); CHECK(f.master.report()==Report{}); f.drain();
 	f.raw=3; f.advance(21); CHECK(f.scan());
 }
+void testLogicalOutput(){
+	Fixture f; f.map[KeysPerSide]=key(4); f.map[KeysPerSide+1]=key(5);
+	f.master.requestLocalCapture(3); f.advance(5);
+	// 遠隔イベントと同じHID出力はローカル物理承認にならない。
+	f.master.remote({0,true,f.now});
+	CHECK(f.master.report()==Report{});
+	f.master.remote({KeysPerSide,true,f.now}); f.master.remote({KeysPerSide+1,true,f.now});
+	CHECK(f.master.report().keys[0]==4 && f.master.report().keys[1]==5);
+	f.advance(40); CHECK(!f.controller.poll(f.context,f.now));
+	f.master.remote({KeysPerSide,false,f.now,true}); f.master.remote({KeysPerSide+1,false,f.now,true});
+	CHECK(f.master.report()==Report{});
+}
 void testFreshness(){
 	Fixture f; f.master.requestLocalCapture(3);
 	auto scan=[&](){ f.master.scan(f.now,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){}); };
@@ -54,4 +66,4 @@ void testFreshness(){
 	f.now+=5; scan(); f.master.requestLocalCapture(0); CHECK(!f.master.takeLocalPhysical(f.now,sample));
 	f.master.requestLocalCapture(0x400000u); scan(); CHECK(!f.master.takeLocalPhysical(f.now,sample));
 }
-int main(){ testCapture(); testGap(); testFreshness(); std::cout<<"SS44 local capture tests PASS\n"; }
+int main(){ testCapture(); testGap(); testLogicalOutput(); testFreshness(); std::cout<<"SS44 local capture tests PASS\n"; }

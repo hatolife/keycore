@@ -29,9 +29,8 @@ public:
 	}
 	// 通信断では既に離されたキーの保留中Danceも破棄する。
 	void cancelRange(std::size_t first,std::size_t count,std::uint32_t now){
-		if(first>=count_){ return; }
-		if(count>count_-first){ count=count_-first; }
-		for(std::size_t i=0;i<count;++i){ event({first+i,false,now,true}); }
+		cancelInputRange(count_,first,count,now,[this](Event e){ event(e); });
 	}
+	void cancelAll(std::uint32_t now){ cancelRange(0,count_,now); }
 };
 }
