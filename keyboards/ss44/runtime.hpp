@@ -31,7 +31,7 @@ class Master {
 #ifdef SS44_TAP_DANCE_PREVIEW
 	const keycore::DanceBinding* bindings_;
 	keycore::DanceTable<DanceCapacity> danceTable_;
-	bool dynamicDance_=false;
+	bool dynamicDance_=false,bootRestoreOpen_=true;
 	struct ResolveDance { Master* self; keycore::DanceBinding operator()(std::size_t i) const{ if(self->dynamicDance_){ return self->danceTable_.resolve(self->layers_,i); } if(self->bindings_){ return self->bindings_[i]; } return {}; } };
 	std::array<keycore::DanceState,KeyCount> dancing_{};
 	keycore::DancePipeline<Resolve,ResolveDance,Emit> engine_;
@@ -51,6 +51,9 @@ class Master {
 	ConditionalPresenceCapture conditionalPresence_;
 #endif
 	void inputEvent(keycore::Event e,bool local){
+#ifdef SS44_TAP_DANCE_PREVIEW
+		bootRestoreOpen_=false;
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 		if(entropyBlocked_){ if(local && entropyEdge_){ entropyEdge_(); } return; }
 #else
@@ -84,6 +87,15 @@ public:
 	bool matchesDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size) const{
 		return map.keys()==KeyCount && map.layers()==Layers && (!bindings_ || dynamicDance_) && danceTable_.matchesCaptured(map,BoardId,image,size);
 	}
+	// 起動時の信頼済み復元専用。走査・入力開始後は通常の設定許可を必要とする。
+	bool restoreConfigurationBeforeInput(keycore::DynamicKeymap& map,const std::uint8_t* keymap,std::size_t keymapSize,const std::uint8_t* dance,std::size_t danceSize){
+		if(!bootRestoreOpen_ || bindings_ || map.keys()!=KeyCount || map.layers()!=Layers || !keycore::validateKeymapImage(map,BoardId,keymap,keymapSize)){ return false; }
+		std::size_t count=0;
+		if(!keycore::validateDanceImage(map,BoardId,dance,danceSize,DanceCapacity,count)){ return false; }
+		// 同一実行文脈の不変画像を両方検証済み。入力処理を挟まずに反映する。
+		if(!danceTable_.apply(map,BoardId,dance,danceSize,true,true) || !keycore::loadKeymap(map,BoardId,keymap,keymapSize)){ return false; }
+		dynamicDance_=true; bootRestoreOpen_=false; return true;
+	}
 	bool applyDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size,std::uint32_t now,bool allowed,bool remoteReleased){
 		if(map.keys()!=KeyCount || map.layers()!=Layers || !danceTable_.apply(map,BoardId,image,size,allowed,inputsReleased(now,remoteReleased))){ return false; }
 		dynamicDance_=true; return true;
@@ -91,6 +103,7 @@ public:
 #endif
 	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,Select select,Read read,End end){
 #ifdef SS44_TAP_DANCE_PREVIEW
+		bootRestoreOpen_=false;
 		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
 #endif
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
@@ -143,6 +156,9 @@ public:
 	bool receive(const Frame& frame,std::uint32_t now){ return link_.receive(frame,now,[&](keycore::Event e){ inputEvent(e,false); }); }
 	void remote(keycore::Event e){ if(e.key>=KeysPerSide && e.key<KeyCount){ inputEvent(e,false); } }
 	void tick(std::uint32_t now){
+#ifdef SS44_TAP_DANCE_PREVIEW
+		bootRestoreOpen_=false;
+#endif
 		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 		if(entropyBlocked_){ return; }
