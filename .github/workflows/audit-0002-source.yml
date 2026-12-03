@@ -1,0 +1,57 @@
+name: Generate 0002 audit evidence
+on:
+  push:
+    branches: [audit-0002-source]
+    paths: [.ci/audit-0002-request.txt]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Fetch pinned sources
+        run: sh scripts/fetch-upstream.sh
+      - name: Build picotool
+        run: |
+          cmake -S third_party/local/picotool -B build/picotool -G Ninja -DPICO_SDK_PATH="$PWD/third_party/local/pico-sdk" -DPICOTOOL_NO_LIBUSB=ON -DCMAKE_INSTALL_PREFIX="$PWD/build/picotool-install"
+          cmake --build build/picotool
+          cmake --install build/picotool
+      - name: Generate firmware and audit inputs
+        run: |
+          export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
+          export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
+          export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
+          mkdir -p audit-evidence
+          for mode in baseline minimal integrated; do
+            sh scripts/build-auth.sh "$mode"
+            mkdir -p "audit-evidence/pico-$mode"
+            cp build/pico-"$mode"/{source-revisions.txt,compile_commands.json,ninja-deps.txt,ninja-commands.txt,elf-size.json,size.json} "audit-evidence/pico-$mode/"
+            sha256sum "build/pico-$mode/pico_fido.uf2" > "audit-evidence/pico-$mode/uf2.sha256"
+          done
+          export KEYCORE_BOARD_DIR="$PWD/keyboards/ss44"
+          export KEYCORE_PICO_BOARD=waveshare_rp2040_zero
+          sh scripts/build-auth.sh integrated
+          mkdir -p audit-evidence/ss44
+          cp build/external-waveshare_rp2040_zero-integrated/{source-revisions.txt,compile_commands.json,ninja-deps.txt,ninja-commands.txt,elf-size.json,size.json} audit-evidence/ss44/
+          sha256sum build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 > audit-evidence/ss44/uf2.sha256
+          git rev-parse HEAD > audit-evidence/keycore-commit.txt
+          dpkg-query -W gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib cmake ninja-build > audit-evidence/toolchain.txt
+      - name: Package public audit source and evidence (no UF2)
+        run: |
+          git archive --format=tar.gz --prefix=KeyCore/ HEAD > audit-evidence/keycore-source.tar.gz
+          tar --exclude=.git --exclude=pico-sdk/lib/btstack --exclude=pico-sdk/lib/cyw43-driver --exclude=pico-sdk/lib/lwip --exclude=pico-sdk/lib/mbedtls -czf audit-evidence/pico-sdk-tools.tar.gz -C third_party/local pico-sdk picotool
+          (cd audit-evidence && sha256sum *.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keycore-0002-audit-evidence
+          path: audit-evidence/
+          retention-days: 1
+          if-no-files-found: error
