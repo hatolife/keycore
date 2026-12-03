@@ -123,3 +123,9 @@ Pico実験書込み版のSET証拠検査追加後の生成 [47014519030](https:/
 KeymapStoreにも分割保存APIを追加し、各ステップとコミット直前に予約時の全KCKMイメージと現在のRAM設定を比較する。変更時はConflict、許可失効時はAborted、コミット結果不確定はCommitUncertainとして区別する。同一設定なら消去なし。従来の同期APIは維持。SS44実サイズ220アクションで、重複予約・同期保存との排他、設定変更・許可失効・明示中断、読み戻し失敗、正常完了を追加試験。GCC/Clang C++14 ASan/UBSanでjournal/keymap_store各2/2 PASS。今回は依存4ヘッダーのblob SHAもGitHubと一致し、実コードで限定試験した。実装 78b8a5bab81b6113c9d75db882e5858956bc7ac4、試験 c4f60aa9cab31631f1336eb6fcb767466fc742d2。
 
 残り: ReservedKeymapStoreの分割排他、DeferredSave/USB完了証拠の寿命・結果不確定の通信表現、SS44外側タスク接続、ARM・全回帰・実機検証。実機Flashはまだ書込み不可。
+
+### 予約Flashの分割排他
+
+ReservedKeymapStoreにbeginStagedSave/advanceStagedSave/abortStagedSaveを追加。各ステップごとに上流共有排他を取得・解除し、実容量・境界を再検査する。排他を再取得できない場合は安全側に中断し、同じ予約を自動再開しない。コミット済みの可能性がある状態で排他解除に失敗した場合はCommitUncertainを維持する。SS44相当の220アクションで排他取得・解除回数、1ページ限定書込み、認証キャッシュ使用時の中断、配置失効、コミット直前の許可失効、正常保存、解除失敗を検証。GCC/Clang C++14 ASan/UBSan各PASS、使用ヘッダーのblob SHA一致。実装 c5a79276f1bae2810a23905f1f044a3e7f4a6b91、試験 b8fe4fdd6506a8f28bf74f55d59546e307000d12、CTest登録 fa91ebc557d7b9a7fdb0f04f94d7fafe27c624f3。CTest全体・ARM未実施。
+
+次はDeferredSave/USB完了証拠とボードの実行文脈の分割接続。物理許可の鮮度制限を超える消去では安全に失効するため、そのままでは保存を完遂できない可能性がある。物理操作直前の実Portガード、再承認/証拠取得方式を検証してからSS44実行時Flash書込みを有効にする。
