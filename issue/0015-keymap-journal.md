@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: Pico実験書込み版・PC保存共通処理済み、SS44・FIDO回帰残り
+進捗: Pico実験書込み・SS44起動時復元ホスト済み、SS44書込み・ARM残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -99,3 +99,9 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 実機検証の分離（2026-12-03）
 
 実機での合否確認は [0067](0067-flash-hardware.md) で追跡する。本チケットは実機以外の残作業を継続する。0046/0047のARM生成・共通保存操作は完了。実Manager接続、SS44のFlash実装、FIDO回帰は未完了。
+
+## SS44起動時復元（2026-12-03）
+
+一括RAM版のARM生成 [47014270937](https://github.com/hatolife/keycore/actions/runs/47014270937) 成功。明示オプション KEYCORE_EXTERNAL_FLASH_RESTORE=1 を既存の予約/v2/実験RAM版かつ移管済みSS44に限定して追加。起動時だけ共通StartupRestoreで全220アクションを復元する。未保存・異機種・容量不一致・core1・初期化後を拒否、正常復元、Flash変更なしを通常/GCC/Clang ASan・UBSan CTest各10/10で確認。通常版と従来RAM版を維持。ARM生成・固定版ステージング試験は残る。
+
+SS44の物理許可は5ms以内の継続サンプル、左右入力停止証拠も鮮度制限がある。Flash消去中の停止による証拠失効を無視して書込みを許可してはならない。消去後の安全な再検査・実行分割の設計/模擬検証は残るため書込み経路は未接続。実機は0067。

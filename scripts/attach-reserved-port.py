@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""作成済みのKeyCore統合ステージへ予約版Pico専用の試作ポートを追加する。"""
+"""作成済みのKeyCore統合ステージへ予約版の試作ポートを追加する。"""
 import argparse
 import hashlib
 from pathlib import Path
@@ -8,7 +8,7 @@ import sys
 LOW_FLASH_BLOB = '3b6ad9ad10cb60bb22bf8108162603fc5ce2c22e'
 
 
-def attach(stage):
+def attach(stage, ss44_restore=False):
 	# 元の上流ソースではなく、prepare-firmware.pyで作成した統合ステージだけを変更する。
 	cmake = stage / 'CMakeLists.txt'
 	low = stage / 'pico-keys-sdk/src/fs/low_flash.c'
@@ -27,7 +27,7 @@ def attach(stage):
 		raise ValueError('unexpected staged main source')
 	if 'keycore_flash_peer_available' in source or 'KEYCORE_RESERVED_FLASH_PORT' in build or 'keycore_flash_boot_restore' in entry:
 		raise ValueError('reserved port already attached')
-	# 未予約版・外部ボード・他のSoC向けのビルドではリンクさせない。
+	# 未予約版・未対応ボード・他のSoC向けのビルドではリンクさせない。
 	build += '''\n# Experimental reserved Flash port (writes require explicit opt-in)
 if(NOT KEYCORE_RESERVED_LINKER OR KEYCORE_BOARD_DIR OR NOT PICO_BOARD STREQUAL "pico")
     message(FATAL_ERROR "Reserved Flash port requires the reserved Pico 1 prototype")
@@ -50,6 +50,9 @@ if(KEYCORE_EXPERIMENTAL_USB_COMPLETION)
     endif()
 endif()
 '''
+	if ss44_restore:
+		build = build.replace('if(NOT KEYCORE_RESERVED_LINKER OR KEYCORE_BOARD_DIR OR NOT PICO_BOARD STREQUAL "pico")','if(NOT KEYCORE_RESERVED_LINKER OR NOT KEYCORE_BOARD_DIR OR NOT KEYCORE_EXTERNAL_RAM_CONFIG OR NOT KEYCORE_SPLIT_RAW_EVIDENCE OR NOT PICO_BOARD STREQUAL "waveshare_rp2040_zero" OR KEYCORE_EXPERIMENTAL_USB_COMPLETION OR KEYCORE_EXPERIMENTAL_SAVE_WRITE)',1)
+		build = build.replace('Reserved Flash port requires the reserved Pico 1 prototype','SS44 restore requires reserved guarded RAM configuration',1)
 	source += '''\n#if defined(PICO_RP2040) && defined(KEYCORE_RESERVED_FLASH_PORT)
 #include "flash/reserved_port.h"
 /* Called only from the outer core 0 loop, not from a USB callback. */
@@ -75,9 +78,10 @@ bool keycore_flash_peer_available(void) {
 def main():
 	p = argparse.ArgumentParser(description=__doc__)
 	p.add_argument('stage', type=Path)
+	p.add_argument('--ss44-restore', action='store_true')
 	a = p.parse_args()
 	try:
-		attach(a.stage)
+		attach(a.stage, a.ss44_restore)
 	except (OSError, ValueError) as error:
 		print(error, file=sys.stderr)
 		return 1

@@ -39,6 +39,31 @@ bool tud_hid_n_keyboard_report(std::uint8_t,std::uint8_t,std::uint8_t,const std:
 bool tud_task_event_ready(){ return queued; }
 std::uint32_t save_and_disable_interrupts(){ auto prev=irq; irq=1; return prev; }
 void restore_interrupts(std::uint32_t prev){ irq=prev; }
+#ifdef KEYCORE_RESERVED_FLASH_PORT
+#include <flash/reserved_port.h>
+#include <storage_journal.hpp>
+extern "C" bool keycore_restore_at_boot(void);
+static unsigned core=0;
+unsigned get_core_num(){ return core; }
+static bool validLayout=true;
+static std::array<std::uint8_t,8192> flash{};
+extern "C" kc_flash_evidence_t keycore_flash_evidence(void){ return {validLayout?0x200000u:0u,0x10000000,0x100fe000,0x100fe000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000}; }
+extern "C" bool keycore_flash_read(size_t offset,uint8_t* out,size_t n){ CHECK(offset>=0xfe000 && offset<0x100000 && n<=0x100000-offset); std::copy_n(flash.begin()+offset-0xfe000,n,out); return true; }
+struct BootFixture {
+	bool read(unsigned slot,std::size_t offset,std::uint8_t* out,std::size_t n){ CHECK(slot<2 && offset+n<=4096); std::copy_n(flash.begin()+slot*4096+offset,n,out); return true; }
+	bool erase(unsigned slot){ CHECK(slot<2); std::fill_n(flash.begin()+slot*4096,4096,0xff); return true; }
+	bool program(unsigned slot,std::size_t offset,const std::uint8_t* in,std::size_t n){ CHECK(slot<2 && offset+n<=4096); std::copy_n(in,n,flash.begin()+slot*4096+offset); return true; }
+};
+void testBoot(){
+	flash.fill(0xff); CHECK(!keycore_restore_at_boot());
+	auto map=ss44::defaultKeymap(); map[0]=key(14); DynamicKeymap dynamic(map.data(),ss44::KeyCount,ss44::Layers);
+	StorageJournal<16+4*ss44::KeyCount*ss44::Layers,256> journal; decltype(journal)::Payload image{}; BootFixture fixture;
+	CHECK(saveKeymap(dynamic,0x5049434fu,image.data(),image.size()) && journal.save(fixture,image)); CHECK(!keycore_restore_at_boot());
+	CHECK(saveKeymap(dynamic,ss44::BoardId,image.data(),image.size()) && journal.save(fixture,image));
+	core=1; CHECK(!keycore_restore_at_boot()); core=0; validLayout=false; CHECK(!keycore_restore_at_boot()); validLayout=true;
+	const auto before=flash; CHECK(keycore_restore_at_boot()); CHECK(flash==before);
+}
+#endif
 void testRam(){
 	ConfigPacket p{},r{};
 	auto advance=[&](unsigned until){ while(now<until){ ++now; keycore_keyboard_task(); } };
@@ -49,6 +74,9 @@ void testRam(){
 	};
 	auto send=[&](uint8_t op,uint8_t usage,bool proof=true,bool shortOut=false){ p={}; p[0]=1; p[1]=op; p[2]=9; p[8]=usage; return sendPacket(p,proof,shortOut); };
 	advance(65); CHECK(send(2,0)==16 && r[3]==0); const auto initial=r[8]; CHECK(initial!=9);
+#ifdef KEYCORE_RESERVED_FLASH_PORT
+	CHECK(initial==14 && !keycore_restore_at_boot());
+#endif
 	CHECK(send(3,9)==16 && r[3]==4); pressed=true; advance(89);
 	CHECK(send(3,9,false)==0); CHECK(send(3,9)==16 && r[3]==4); CHECK(send(2,0)==16 && r[8]==initial);
 	pressed=false; advance(113); pressed=true; advance(137); CHECK(send(1,0)==16 && r[8]==1 && r[9]==1);
@@ -88,4 +116,9 @@ void testRam(){
 	CHECK(sendPacket(commit)==16 && r[3]==0); CHECK(send(2,0)==16 && r[8]==12);
 	compatible=false; CHECK(send(3,13)==16 && r[3]==4); compatible=true; pressed=false; advance(545); pressed=true; advance(569); CHECK(send(3,13)==16 && r[3]==4); CHECK(send(2,0)==16 && r[8]==12);
 }
-int main(){ testRam(); std::cout<<"SS44 guarded RAM configuration PASS\n"; }
+int main(){
+#ifdef KEYCORE_RESERVED_FLASH_PORT
+	testBoot();
+#endif
+	testRam(); std::cout<<"SS44 guarded RAM configuration PASS\n";
+}

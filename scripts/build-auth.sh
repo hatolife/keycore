@@ -36,6 +36,13 @@ case "$ram_config" in
 		set -- "$@" -DKEYCORE_EXTERNAL_RAM_CONFIG=ON ;;
 	*) printf 'Invalid KEYCORE_EXTERNAL_RAM_CONFIG\n' >&2; exit 2 ;;
 esac
+# SS44の起動時復元はRAM設定実験に追加する。書込み経路は接続しない。
+ss44_restore=${KEYCORE_EXTERNAL_FLASH_RESTORE:-0}
+case "$ss44_restore" in
+	0) ;;
+	1) [ "$ram_config" = 1 ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] || { printf 'SS44 restore requires the migrated guarded RAM board\n' >&2; exit 2; } ;;
+	*) printf 'Invalid KEYCORE_EXTERNAL_FLASH_RESTORE\n' >&2; exit 2 ;;
+esac
 # 読取り専用の試作ポートは予約版Pico 1のみ明示的に有効化する。
 port=${KEYCORE_EXPERIMENTAL_RESERVED_PORT:-0}
 case "$port" in
@@ -99,6 +106,7 @@ case "$reserve" in
 	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
 esac
 if [ "$port" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source"; fi
+if [ "$ss44_restore" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source" --ss44-restore; fi
 if [ "$usb_completion" = 1 ] || [ "$ram_config" = 1 ]; then
 	python3 "$root/scripts/stage-tinyusb-save.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
 	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb"
@@ -118,6 +126,7 @@ if [ "$usb_completion" = 1 ]; then name="$name-usb"; fi
 if [ "$write_save" = 1 ]; then name="$name-write"; fi
 if [ "$split_raw" = 1 ]; then name="$name-split-v2"; fi
 if [ "$ram_config" = 1 ]; then name="$name-ram"; fi
+if [ "$ss44_restore" = 1 ]; then name="$name-restore"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"

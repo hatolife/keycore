@@ -1,2 +1,2 @@
-Generate SS44 guarded bulk RAM configuration
-61a2facf1cc1b58fbe31fa72b439c877223c4748
+Generate SS44 guarded RAM and read-only restore
+fdc8298bff08b4371049aee5e6c618060f6de48b

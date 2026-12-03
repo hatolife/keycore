@@ -20,6 +20,13 @@
 extern "C" uint8_t ITF_CONFIG;
 extern "C" bool is_req_button_pending(void);
 #endif
+#ifdef KEYCORE_RESERVED_FLASH_PORT
+#ifndef SS44_RAM_CONFIG_PREVIEW
+#error SS44 restore requires guarded RAM configuration
+#endif
+#include <flash/reserved_port.hpp>
+#include <startup_restore.hpp>
+#endif
 using namespace keycore;
 using namespace ss44;
 extern "C" uint8_t ITF_HID_KB;
@@ -83,6 +90,15 @@ bool usbQuiet(){
 }
 #endif
 }
+#ifdef KEYCORE_RESERVED_FLASH_PORT
+// 上流の起動時読取り区間からだけ復元する。設定Flashの書込み経路は接続しない。
+extern "C" bool keycore_restore_at_boot(void){
+	if(initialized || get_core_num()!=0){ return false; }
+	static StartupRestore<KeyCount*Layers> restore;
+	Rp2040FlashPort reader;
+	return restore.restore(dynamic,BoardId,reader);
+}
+#endif
 extern "C" void keycore_keyboard_task(void){
 	if(!initialized){ gpio.init(); linkOk=port.init(38400); initialized=true; }
 	const auto now=to_ms_since_boot(get_absolute_time());
