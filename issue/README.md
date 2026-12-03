@@ -34,7 +34,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
 | [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | KCKM v1ブラウザ移行・SS44寸法検査追加、Tap Dance製品形式・時間設定移行残り | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 完了 | Pico実験版SET完了証拠・ホスト試験・ARM生成、基本GUI試験完了、実機は0069 | — |
-| [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | KCKM共通Codec統合・GUI試験済み、物理配置・統合画面残り | — |
+| [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | SS44物理配置・ID順切替・GUI試験済み、オンライン/Manager統合残り | — |
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 0052仕様決定・0051移管完了、実装・統合・最終回帰残り（実機は0064） | — |
