@@ -56,6 +56,9 @@ static struct driver {void (*init)(void); void (*set_color)(uint8_t,uint32_t,flo
 #define LED_COLOR_MAGENTA 2
 #define LED_COLOR_RED 3
 #define LED_COLOR_WHITE 4
+#define LED_COLOR_YELLOW 5
+#define LED_COLOR_GREEN 6
+#define LED_COLOR_BLUE 7
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 static uint32_t led_mode=MODE_MOUNTED;
 #endif
