@@ -35,6 +35,7 @@ class ManagerWriteCoordinator {
 	}
 public:
 	ManagerWriteCoordinator(ManagerAccess& access,ManagerOwnerSession& owner):access_(access),owner_(owner){}
+	bool usesAccess(const ManagerAccess& access) const{ return &access_==&access; }
 	bool reserve(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now){
 		ManagerOperation op{};
 		if(!poll(now) || pending_.target || !operation(t.kind,op) || t.generation!=access_.generation()){ return false; }
