@@ -37,6 +37,7 @@ public:
 	ManagerCmBackend(ManagerCmSession<Provider>& cm,Provider& provider,Clock& clock,Digest& digest):cm_(cm),provider_(provider),clock_(clock),digest_(digest){}
 	ManagerCmBackend(const ManagerCmBackend&)=delete;
 	ManagerCmBackend& operator=(const ManagerCmBackend&)=delete;
+	std::uint32_t now(std::uint32_t){ return clock_(); }
 	bool info(std::uint32_t session,ManagerPasskeyInfo& out){
 		out={}; const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo candidate{};
 		if(!grant || !provider_.info(grant,candidate) || !candidate.revision || candidate.existing>1024 || !authorized(session,grant)){ return false; }
@@ -61,7 +62,7 @@ public:
 		if(!info(session,after) || !(before==after) || !authorized(session,grant)){ return false; }
 		found=matches==1; return true;
 	}
-	bool erase(std::uint32_t session,std::uint64_t revision,std::uint32_t index,const std::uint8_t* identity){
+	template<class Permit> bool erase(std::uint32_t session,std::uint64_t revision,std::uint32_t index,const std::uint8_t* identity,Permit permit){
 		if(!identity || !revision){ return false; }
 		const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo before{};
 		if(!grant || !info(session,before) || before.revision!=revision || index>=before.existing){ return false; }
@@ -69,7 +70,7 @@ public:
 		const bool ok=provider_.erase(grant,revision,index,[&](const ManagerCmRecord& raw){
 			if(seen){ approved=false; return false; }
 			seen=true; ManagerPasskeyRecord candidate{};
-			approved=raw.valid() && digest_(raw,candidate.identity) && std::memcmp(candidate.identity,identity,32)==0 && authorized(session,grant);
+			approved=raw.valid() && digest_(raw,candidate.identity) && std::memcmp(candidate.identity,identity,32)==0 && cm_.stillAuthorized(session,grant,clock_()) && permit();
 			wipe(candidate); return approved;
 		});
 		return ok && seen && approved && authorized(session,grant);
