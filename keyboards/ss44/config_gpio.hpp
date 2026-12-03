@@ -22,7 +22,9 @@ public:
 			if(!port_.unclaimed()){ return fail(); }
 			port_.configure(); state_=State::Owned;
 		}
-		return readOwned();
+		if(!port_.owned()){ return fail(); }
+		if(port_.pressed()){ return ConfigPinState::Pressed; }
+		return ConfigPinState::Released;
 	}
 };
 }
