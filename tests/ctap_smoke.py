@@ -122,7 +122,7 @@ def check_assertion(ctap, pin, pin_value, rp, challenge, cred):
 	print('getAssertion wrong RP rejected PASS')
 
 
-def run(emulator, swtpm):
+def run(emulator, swtpm, cm_library=None):
 	# ポートが使用中なら既存のサービスに接続せず中止する。
 	for port in (23211, 23212, 35962):
 		with socket.socket() as probe:
@@ -270,6 +270,27 @@ def run(emulator, swtpm):
 					rps = manage.enumerate_rps()
 					assert len(rps) == 1 and rps[0][R.RP]['id'] == other_rp
 					print('restart/retained catalog PASS')
+					if cm_library is not None:
+						from ctap_cm_bridge import run_bridge
+						bridge_rp = 'manager-cm-test.invalid'
+						token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.MAKE_CREDENTIAL, bridge_rp)
+						bridge_cred = ctap.make_credential(challenge, {'id':bridge_rp,'name':'Manager CM test'}, {'id':b'bridge-user','name':'Bridge'}, [{'type':'public-key','alg':-7}], options={'rk':True}, pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION).auth_data.credential_data
+						assert bridge_cred is not None
+						run_bridge(ctap, pin_value, cm_library, bridge_rp)
+						print('C++ HTTP/CM backend selective deletion PASS')
+			if cm_library is not None:
+				with process(['stdbuf', '-oL', '-eL', str(emulator)], root, env, 'cm-deleted.log') as p:
+					with connect(p, root/'cm-deleted.log') as dev:
+						ctap = Ctap2(dev)
+						pin = ClientPin(ctap)
+						token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, bridge_rp)
+						expect_error(CtapError.ERR.NO_CREDENTIALS, lambda: ctap.get_assertion(bridge_rp, challenge, [{'type':'public-key','id':bridge_cred.credential_id}], pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION))
+						token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, other_rp)
+						result = ctap.get_assertion(other_rp, challenge, [{'type':'public-key','id':retained.credential_id}], pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION)
+						CoseKey.parse(dict(retained.public_key)).verify(bytes(result.auth_data)+challenge,result.signature)
+						print('C++ CM restart/deleted credential rejected and retained signature PASS')
+				if 'TPM path unavailable' in (root/'cm-deleted.log').read_text(errors='replace'):
+					raise RuntimeError('TPM fallback is not allowed')
 			for name in ('emulator.log','restart.log','deleted.log'):
 				if 'TPM path unavailable' in (root/name).read_text(errors='replace'):
 					raise RuntimeError('TPM fallback is not allowed')
@@ -282,8 +303,9 @@ def main():
 	p = argparse.ArgumentParser()
 	p.add_argument('--emulator', required=True, type=Path, help='locally built loopback-only emulator')
 	p.add_argument('--swtpm', required=True, type=Path)
+	p.add_argument('--manager-cm-library', type=Path, help='test-only C++ bridge shared library')
 	a = p.parse_args()
-	run(a.emulator.resolve(strict=True), a.swtpm.resolve(strict=True))
+	run(a.emulator.resolve(strict=True), a.swtpm.resolve(strict=True), a.manager_cm_library.resolve(strict=True) if a.manager_cm_library else None)
 
 
 if __name__ == '__main__':
