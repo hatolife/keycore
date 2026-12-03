@@ -27,12 +27,12 @@ class BindingsTest(unittest.TestCase):
 
 	def test_persistent_capture(self):
 		local, ident = self.capture()
-		inventory, bindings = unpack(local)
+		inventory, bindings, key_check = unpack(local)
 		self.assertEqual(len(bindings), 1)
 		self.assertNotIn(b'credential-id', local)
 		self.assertNotIn(b'user-handle', local)
 		self.assertNotIn(next(iter(bindings)).encode(), inventory)
-		new, again = self.capture(pack(inventory, bindings), observed_at='2026-12-04T00:00:00Z')
+		new, again = self.capture(pack(inventory, bindings, key_check), observed_at='2026-12-04T00:00:00Z')
 		self.assertEqual(again, ident)
 		items = decode(unpack(new)[0])['items']
 		self.assertEqual(len(items), 1)
@@ -51,18 +51,18 @@ class BindingsTest(unittest.TestCase):
 
 	def test_stale_and_conflicting(self):
 		local, ident = self.capture()
-		for change in (dict(expected=self.local), dict(confirmed=False), dict(fresh_catalog=Catalog(0, 1, ())), dict(observed_at='2026-12-02T00:00:00Z'), dict(device='other'), dict(key=b'\0'*32)):
+		for change in (dict(expected=self.local), dict(confirmed=False), dict(fresh_catalog=Catalog(0, 1, ())), dict(observed_at='2026-12-02T00:00:00Z'), dict(device='other'), dict(key=b'\0'*32), dict(key=b'z'*32)):
 			with self.assertRaises(ValueError):
 				self.capture(local, **change)
-		inventory, bindings = unpack(local)
+		inventory, bindings, key_check = unpack(local)
 		doc = decode(inventory)
 		doc['items'][0]['presence'] = 'removed'
 		with self.assertRaises(ValueError):
-			self.capture(pack(encode(doc), bindings))
+			self.capture(pack(encode(doc), bindings, key_check))
 
 	def test_edit_import_and_invalid_storage(self):
 		local, ident = self.capture()
-		inventory, bindings = unpack(local)
+		inventory, bindings, key_check = unpack(local)
 		doc = decode(inventory)
 		doc['items'][0]['comment'] = 'note'
 		edited = plan_local_edit(local, local, encode(doc))
@@ -71,7 +71,7 @@ class BindingsTest(unittest.TestCase):
 		doc['items'][0]['account'] = 'other'
 		with self.assertRaises(ValueError):
 			plan_local_edit(local, local, encode(doc))
-		for data in (inventory, b'{"version":1,"version":1}', json.dumps(dict(version=1, inventory=decode(inventory), bindings={'0'*64:'9'*32})).encode()):
+		for data in (inventory, b'{"version":1,"version":1}', json.dumps(dict(version=1, inventory=decode(inventory), bindings={'0'*64:'9'*32}, key_check=key_check)).encode()):
 			with self.assertRaises(ValueError):
 				unpack(data)
 		with self.assertRaises(ValueError):
