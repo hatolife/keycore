@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 承認保存版ARM・Tap Dance併用ホスト成功、48KiB履歴製品統合・最新構成回帰残り
+進捗: SS44承認保存・Tap Dance併用のホスト/ARM成功、48KiB履歴製品統合・最終回帰残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -233,3 +233,16 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規試験各1/1 PASS、既
 再生成 [run 47062672304](https://github.com/hatolife/keycore/actions/runs/47062672304) SUCCESS。生成基準main 29278261a3484e606131baf314f56fb2123cdd5e、artifact-build 7d958acae8eab0587a1bd5ed8f0ed32c3fe3bdb4、SS44 tree e7d65ebc5aaa96a4212d6b5b5d0b05cae6be9918。旧8KiB予約・Tap Dance非併用承認保存版: UF2 1029632B、2011ブロック、Flash 514816/1040384B（49.483%、余裕525568B、最高アドレス0x1007daff、警告なし）、RAM ELF割当106388/270336B（未割当163948B、実行時ピークではない）。UF2 SHA256 f995258510065f4e1e3fe37e771c8c280be596bdc1c380825c1cad98f6a38fa2。生成・境界検査・リンクのみ、実機試験なし。ログ確認済み、UF2自体をActions artifactとして保存する設定は当該runにはない。
 
 Tap Dance併用Master回帰にKCTD転送中の保存拒否・KCTD読戻しの全バイト一致・非空割当の保存拒否・空割当適用後の保存再開・保存中のKCTD転送拒否を追加。旧KCKM確定画像を維持し、物理Flash操作の増加がないことを確認。試験 1da987dcd8263e2267944e408b145ba7ed681d01（blob 835361980bd06327d8275c4a4a75f71c2238e1b3）、CTest登録 baa85d37c5203241fd7933427b1ed07e4087af24。GCC/Clang C++14 ASan/UBSan -Wall -Wextra -Werrorで併用/非併用各2/2 PASS。Masterは前回取得済みのblob a92243f5f0fb30d17c5b17c08dd3fed245750fca、ApprovalFeature cc51d6a4de84fe0acc3bfe8eb32786ebea142544、Flow 4adccf825f3483dd2f212003699e3c2859d1a333。新規試験とTap Dance関連6ヘッダーのblob SHAを照合。並行変更後の最新Master/CMake全体/併用ARM生成は未検証。48KiB採用決定を確認済みであり、現行8KiB試作の動作は変更せず0082/0017/0034との統合を残す。
+
+### 最新の生成基準によるTap Dance併用ARM確認（2026-12-03）
+
+workflow 2519e2b4431bec826f51a01bf0a5f46147bb3821 で既定OFFのTap Dance併用構成を追加生成対象にした。生成要求 31eb5b78975491c8dc618a9212017d1050523702、[run 47063726925](https://github.com/hatolife/keycore/actions/runs/47063726925) SUCCESS。基準main 2519e2b4431bec826f51a01bf0a5f46147bb3821、SS44 tree f8265fe1fd1d50152ee1b25b52564872124c75a2。実生成ログ:
+
+| 構成 | Flash使用量/余裕 (B) | RAM ELF割当/未割当 (B) | UF2 (B) |
+|---|---:|---:|---:|
+| 承認保存 | 514816 / 525568 | 106396 / 163940 | 1029632 |
+| 承認保存+Tap Dance | 529152 / 511232 | 112096 / 158240 | 1058304 |
+
+旧8KiB予約（ファームウェア上限1040384B）、双方境界検査PASS・警告なし。併用増分Flash 14336B、RAM 5700B。併用版最高アドレス0x100812ff、UF2 SHA256 edab2ccbe5e1d8ead9fb6092f152f040e3dacc0a3a05094e459fae6945318a7b。非併用版 98253f69420785960f7ad17f531c2717e14b34a579dccf23254a4635bbd90b16。48KiB採用後の上限0xf4000に対する併用版の単純差は470272Bだが、履歴統合後の生成/実行時RAM評価が別途必要。生成物自体のartifact保存なし、正式配布・実機未実施。
+
+並行追加された承認ジェスチャーポリシー、通知設定、ローカルFIDO承認の条件付きソースを含む同じ生成基準の実Master (blob 6e53adac235debbfbd800333b086b4faadeb0696) と依存ファイルを取得し直し、-MMの実依存と基準treeのblob SHAを照合。新規試験835361980bd06327d8275c4a4a75f71c2238e1b3をGCC/Clang C++14 ASan/UBSan -Wall -Wextra -WerrorでTap Dance有無各2/2 PASS（計4実行）。FIDOローカル承認有効構成は0007担当、今回選択なし。全体CMake/CTestや最新全構成回帰ではない。0015の現行KCKM保存試験経路の非実機単独検証は一区切り。48KiB履歴・統合画像の製品接続、旧版移行・ダウングレード保護、実機0067/0069、最終回帰を残す。
