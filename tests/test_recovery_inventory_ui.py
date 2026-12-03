@@ -16,7 +16,7 @@ class RecoveryInventoryUiTest(unittest.TestCase):
 		self.addCleanup(self.pw.stop)
 		self.browser=self.pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
 		self.addCleanup(self.browser.close)
-		self.page=self.browser.new_page()
+		self.page=self.browser.new_page(timezone_id='Asia/Tokyo')
 		self.page.set_content('<div id="inventory"></div>')
 		self.page.add_script_tag(content=(ROOT/'configurator/recovery_inventory.js').read_text())
 		self.items=[record('1','old'),record('2','new')]
@@ -39,7 +39,7 @@ class RecoveryInventoryUiTest(unittest.TestCase):
 
 	def test_explicit_edit_and_clear(self):
 		self.render(True)
-		self.page.locator('select').first.select_option('registered')
+		self.page.get_by_label('再登録の進捗').first.select_option('registered')
 		self.page.locator('button').first.click()
 		self.assertEqual(self.page.evaluate('window.change'),[self.items[0],'registered'])
 		self.assertIn('未対応',self.page.locator('tbody tr').first.locator('td').nth(5).inner_text())
@@ -50,10 +50,27 @@ class RecoveryInventoryUiTest(unittest.TestCase):
 
 	def test_legacy_versions(self):
 		for version in (1,2):
-			self.doc=dict(version=version,items=self.items)
+			self.doc=dict(version=version,items=[{k:v for k,v in i.items() if version!=1 or k!='display_label'} for i in self.items])
 			self.render()
 			self.assertEqual(self.page.locator('tbody tr').count(),2)
 			self.assertIn('なし',self.page.locator('tbody tr').first.inner_text())
+
+	def test_time_zone_and_sort(self):
+		for item,value,precision in ((self.items[0],'2026-12-01','day'),(self.items[1],'2026-12-01T23:00:00Z','second')):
+			item['times']['registered_at']=dict(value=value,precision=precision,source='user',confidence='reported')
+		self.items.append(record('3','unknown'))
+		self.render()
+		rows=self.page.locator('tbody tr')
+		self.assertIn('new',rows.first.inner_text())
+		self.assertIn('unknown',rows.last.inner_text())
+		self.page.locator('summary').first.click()
+		self.assertIn('2026/12/02 08:00:00',rows.first.inner_text())
+		self.assertIn('2026-12-01T23:00:00Z',rows.first.inner_text())
+		self.page.get_by_label('並べ替え順').select_option('asc')
+		self.assertIn('new',rows.first.inner_text())
+		self.assertIn('unknown',rows.last.inner_text())
+		self.page.get_by_label('日時の並べ替え').select_option('created_at')
+		self.assertIn('old',rows.first.inner_text())
 
 
 if __name__ == '__main__':
