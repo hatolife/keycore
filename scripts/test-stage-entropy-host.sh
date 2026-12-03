@@ -55,3 +55,8 @@ for compiler in gcc clang; do
 	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/reset_entropy_fault.c" -o "$work/reset-entropy-$compiler"
 	"$work/reset-entropy-$compiler"
 done
+# PINと鍵の永続化途中・復旧途中の障害境界を試験する。
+for compiler in gcc clang; do
+	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/pin_pair_fault.c" -o "$work/pin-pair-$compiler"
+	"$work/pin-pair-$compiler"
+done
