@@ -88,6 +88,42 @@ class BulkTest(unittest.TestCase):
 		self.assertNotIn(8,d.ops)
 		self.assertEqual(d.live,image())
 
+	def test_uncertain_chunk_stops_communication(self):
+		for mode in ('lost','sequence','reserved','status'):
+			with self.subTest(mode=mode):
+				d=Mock(); original=d.live
+				def exchange(p):
+					r=bytearray(d(p))
+					if p[1]==6:
+						if mode=='lost': raise OSError('lost response')
+						if mode=='sequence': r[2]^=1
+						if mode=='reserved': r[4]=1
+						if mode=='status': r[3]=255
+					return bytes(r)
+				c=Client(exchange)
+				with self.assertRaisesRegex(ProtocolError,'uncertain'): c.apply(image())
+				self.assertEqual(d.live,original)
+				self.assertEqual([o for o in d.ops if o>=5],[5,6])
+				count=len(d.ops)
+				with self.assertRaisesRegex(ProtocolError,'stopped'): c.info()
+				self.assertEqual(len(d.ops),count)
+
+	def test_uncertain_begin_and_commit_stop_communication(self):
+		for op in (5,7):
+			with self.subTest(op=op):
+				d=Mock()
+				def exchange(p):
+					r=d(p)
+					if p[1]==op: raise OSError('lost response')
+					return r
+				c=Client(exchange)
+				with self.assertRaisesRegex(ProtocolError,'uncertain'): c.apply(image())
+				self.assertEqual(d.ops.count(op),1)
+				self.assertNotIn(8,d.ops)
+				count=len(d.ops)
+				with self.assertRaisesRegex(ProtocolError,'stopped'): c.apply(image())
+				self.assertEqual(len(d.ops),count)
+
 
 if __name__ == '__main__':
 	unittest.main()
