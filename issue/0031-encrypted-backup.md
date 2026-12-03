@@ -177,6 +177,8 @@ GCC/Clang C++14 ASan/UBSanで拡張試験各1/1 PASS。32Bデータ・16B模擬�
 - `tests/test_recovery_preview.py`: Chromium/PlaywrightローカルPASS（暗号アダプターと台帳レンダラーは模擬、実KCKM/文書デコーダー使用）。未選択、部分/複数分類、HTML注入、暗号処理失敗、同一バッファ/過大出力、閉鎖後の遅延完了、再表示、pagehide、破棄、バッファゼロ化を検証。Node.js文書試験も再PASS。`scripts/test-local.sh all`に登録。実暗号ライブラリ/実台帳レンダラーとの結合・単一HTML化は未完了。
 - コミット: `4975a4be09d49793c5b0b131306fd5de568ff687` / `d90e70160c87863b111662c231f970b62ca554b5` / `7f9bdf7afd2b4113e9dc273150e7d918e1df2898`。追加2ファイルのローカル試験済みblob SHA一致。
 
+- 追加結合検証: `tests/test_recovery_preview.py` を既存 `recovery_inventory.js` 実装（blob `569371a2ba84f0e77b97e3e21e1c58e6b309b61c`）に切り替え、台帳v3の実表示・メモ閲覧・編集不可・HTML注入防止・従来の寿命試験がChromium/PlaywrightでPASS。暗号アダプターのみ模擬。試験blob `57620e51aa413b252f891c04be08292e4e4e807b` 一致、コミット `d07d4ed1ba6fb7faea43bf0a0f15969bb2453a27`。
+
 ## 二重スロット保存の確定不明時停止（2026-12-03）
 
 - `VaultDataJournal` と `VaultSnapshotJournal` の `CommitUncertain` を同一インスタンスの停止状態とし、初期化・更新・復元を拒否する。advance/abortで解除せず、平文出力はゼロ化する。アンカー付き実装の停止方針と揃える。外部で信頼済み期待世代を再照合した後のインスタンス再構築を前提とし、再起動だけで物理巻戻し耐性が成立するものではない。
