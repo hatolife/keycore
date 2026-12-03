@@ -5,7 +5,7 @@ from credential_selection import CredentialSelection
 from inventory_capture import plan_capture
 from inventory_times import plan_reported_time
 from manager_access import Action
-from passkey_metadata import plan_comment, plan_label, records
+from passkey_metadata import plan_comment, plan_label, plan_metadata, records
 
 
 class ManagerInventory:
@@ -30,6 +30,12 @@ class ManagerInventory:
 	def edit_label(self, expected, display_label):
 		def edit():
 			self._inventory = plan_label(self._inventory, expected, display_label)
+		self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def edit_metadata(self, expected, comment, display_label):
+		def edit():
+			# 両項目を同じ認証・排他区間で検証し、成功時のみ置換する。
+			self._inventory = plan_metadata(self._inventory, expected, comment, display_label)
 		self._access.run_local(Action.EDIT_METADATA, edit)
 
 	def recovery_records(self, sort_by='registered_at', newest_first=True):
