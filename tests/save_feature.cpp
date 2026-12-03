@@ -36,6 +36,13 @@ void testSaveFeature(){
 	op(9,7); CHECK(set()); ++session; CHECK(feature.get(r.data(),r.size(),session)==0); tick(true); op(10,7); CHECK(exchange()==8 && flash.erases==1);
 	op(9,1); CHECK(set()); CHECK(!set()); tick(true); CHECK(flash.erases==1); status(1,0); op(9,1); CHECK(exchange()==0 && r[12]==0); tick(true); CHECK(flash.erases==1);
 	op(9,2); CHECK(exchange()==0); flash.fail=true; tick(true); status(2,9); CHECK(flash.erases==2); tick(true); CHECK(flash.erases==2 && store.restore(restored) && b[0].usage==4);
-	op(9,3); p[12]=1; CHECK(exchange()==2); op(9,3); p[4]=8; CHECK(exchange()==2);
+	op(9,3); p[12]=2; CHECK(exchange()==2); op(9,3); p[4]=8; CHECK(exchange()==2);
+	// 新規予約専用要求では過去の結果や進行中の予約を返さない。
+	op(9,2); p[12]=1; CHECK(exchange()==2 && r[12]==0);
+	op(9,3); p[12]=1; CHECK(exchange()==0 && r[12]==1);
+	op(9,3); p[12]=1; CHECK(exchange()==2 && r[12]==0);
+	op(9,4); p[12]=1; CHECK(exchange()==5 && r[12]==0);
+	op(10,3); p[12]=1; CHECK(exchange()==2); status(3,1);
+	CHECK(flash.erases==2);
 }
 int main(){ testSaveFeature(); std::cout<<"save feature tests PASS\n"; }

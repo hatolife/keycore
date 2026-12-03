@@ -63,7 +63,9 @@ public:
 			return true;
 		}
 		const auto token=keycore::imageRead32(p.data()+8);
-		if(!board_ || keycore::imageRead32(p.data()+4)!=board_ || !token || keycore::imageRead32(p.data()+12)){ response_[3]=2; return true; }
+		const auto flags=keycore::imageRead32(p.data()+12);
+		// 新規予約専用要求は旧受付番号への応答や保存の再開を許さない。
+		if(!board_ || keycore::imageRead32(p.data()+4)!=board_ || !token || flags>(p[1]==9?1u:0u) || (flags && token<=receipt_)){ response_[3]=2; return true; }
 		if(p[1]==9 && token!=receipt_){
 			if(token<receipt_){ response_[3]=2; return true; }
 			if(flow_.state()==State::Pending || e.transactionActive){ response_[3]=5; return true; }
