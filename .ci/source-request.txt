@@ -1,2 +1,1 @@
-Prepare local CTAP product verification
-c929d4934783afb901e69e08c04159163477feac
+0030 fixed upstream entropy source archive 2026-12-03 15:26 JST
