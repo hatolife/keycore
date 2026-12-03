@@ -34,7 +34,7 @@
 <label>Board ID（16進）<input id="board" value="" placeholder="53533434" maxlength="8"></label><button id="save">読み込んだ設定を保存</button>
 <p>Board IDはデバイスから取得します。旧ファームウェアの場合のみ手動指定します。一括書き込みは対応ファームウェアでのみ利用できます。</p>
 <hr>
-<label>KCKMファイル<input id="bulkFile" type="file" accept=".kckm"></label><p id="preview"></p><button id="applyBulk" disabled>確認したファイルをRAMへ一括適用</button>
+<label>KCKM / KCHIファイル<input id="bulkFile" type="file" accept=".kckm,.kchi"></label><p id="preview" style="white-space:pre-wrap"></p><button id="applyBulk" disabled>確認したファイルをRAMへ一括適用</button>
 </section>
 <section id="ram-approval-panel"><h2>操作単位RAM承認</h2><p id="ram-approval-status" role="status" aria-live="polite"></p><button id="ram-approval-stop" disabled>承認待ちを取消</button></section>
 <section id="flash-panel">
@@ -208,6 +208,26 @@ class Client{
    if(e.operationCommit)commit=true;
    if(begun&&!commit&&!transportBlocked&&session===this){try{await this.bulkRequest(16);}catch(_){}}
    if(commit)throw stopTransport('Tap Dance適用結果を確定できません。再接続して読み戻してください。 '+e.message);
+   throw e;
+  }
+ }
+ async applyHistory(image,m){
+  const expected=decodeHistoryBulk(image,m);
+  const fresh=await this.read(),old=await this.readDance(m),history=await this.historyInfo(),info=await this.info();
+  if(fresh.board!==m.board||fresh.keys!==m.keys||fresh.layers!==m.layers||!same(encode(fresh),encode(m))||!same(old,m.dance)||JSON.stringify(history)!==JSON.stringify(m.history)||!info.allowed||!info.idle)throw Error('現在の設定・履歴・物理許可・全キー解放を確認してください。');
+  const length=new Uint8Array(4);new DataView(length.buffer).setUint32(0,image.length,true);
+  const style=await this.operationStyle();let begun=false,commit=false;
+  try{
+   await this.bulkRequest(30,m.board,length);begun=true;
+   for(let off=0;off<image.length;off+=8)await this.bulkRequest(31,off,image.slice(off,off+8));
+   if(style===2){await this.approveOperation(32,m);commit=true;}
+   else{commit=true;await this.bulkRequest(32);}
+   const actual=await this.read();
+   if(actual.board!==m.board||actual.keys!==m.keys||actual.layers!==m.layers||!same(encode(actual),expected.keymap)||!same(await this.readDance(m),expected.dance))throw Error('KCHI読み戻し不一致。');
+  }catch(e){
+   if(e.operationCommit)commit=true;
+   if(begun&&!commit&&!transportBlocked&&session===this){try{await this.bulkRequest(33);}catch(_){}}
+   if(commit)throw stopTransport('KCHI適用結果を確定できません。再接続して両設定を読み戻してください。 '+e.message);
    throw e;
   }
  }
@@ -501,8 +521,24 @@ function decodeBulk(b,m){
  if(String.fromCharCode(...b.slice(0,4))!=='KCKM'||b[4]!==1||b[5]!==m.layers||v.getUint16(6,true)!==m.keys||v.getUint32(8,true)!==m.board)throw Error('機種IDまたは構成が一致しません。');
  return decode(b).actions;
 }
-$('bulkFile').onchange=()=>run(async()=>{bulk=null;$('preview').textContent='';const f=$('bulkFile').files[0],m=model;if(!f||!m)return;if(f.size!==16+4*m.keys*m.layers)throw Error('サイズが一致しません。');const b=new Uint8Array(await f.arrayBuffer());if(model!==m)return;const actions=decodeBulk(b,m),changed=actions.filter((a,i)=>!same(a,m.actions[i])).length;bulk=b;$('preview').textContent='変更対象: '+changed+' / '+actions.length+' キー設定。物理設定許可を維持して適用してください。';});
-$('applyBulk').onclick=()=>run(async()=>{if(saveLocked())return;$('flash-confirm').checked=false;const c=session,m=model,b=bulk;if(!b||!m)return;try{await c.apply(b,m);await refresh();status('RAMへの一括適用・全キー読み戻し成功。');}catch(e){clear();throw e;}});
+function isHistoryBulk(b){return String.fromCharCode(...b.slice(0,4))==='KCHI';}
+function decodeHistoryBulk(b,m){
+ if(m.board!==0x53533434||m.keys!==44||m.layers!==5||!m.dance||!m.history||!m.history.ready||m.history.kib!==48)throw Error('KCHIには対応するSS44 48KiB履歴構成が必要です。');
+ if(b.length!==1952||!isHistoryBulk(b)||b[4]!==1||b.slice(5,8).some(Boolean))throw Error('KCHI形式またはサイズが不正です。');
+ const v=new DataView(b.buffer,b.byteOffset,b.byteLength),keySize=v.getUint32(8,true),danceSize=v.getUint32(12,true);
+ if(keySize!==896||danceSize<16||danceSize>1040||(danceSize-16)%32||b.slice(16+keySize+danceSize).some(Boolean))throw Error('KCHIの内部長または予約領域が不正です。');
+ const keymap=b.slice(16,16+keySize),dance=b.slice(16+keySize,16+keySize+danceSize),actions=decodeBulk(keymap,m);
+ const description=describeDance(dance,m);
+ return {keymap,dance,actions,description};
+}
+$('bulkFile').onchange=()=>run(async()=>{
+ bulk=null;$('preview').textContent='';const f=$('bulkFile').files[0],m=model;if(!f||!m)return;
+ if(f.size!==16+4*m.keys*m.layers&&f.size!==1952)throw Error('サイズが一致しません。');
+ const b=new Uint8Array(await f.arrayBuffer());if(model!==m||$('bulkFile').files[0]!==f)return;
+ const history=isHistoryBulk(b)?decodeHistoryBulk(b,m):null,actions=history?history.actions:decodeBulk(b,m),changed=actions.filter((a,i)=>!same(a,m.actions[i])).length;
+ bulk=b;$('preview').textContent='変更対象: '+changed+' / '+actions.length+' キー設定。'+(history?'\n現在のTap Dance割当を全置換します。'+(same(history.dance,m.dance)?'（変更なし）':'')+'\n'+history.description+'\n':'')+'物理設定許可を維持して適用してください。Flashへの保存は別操作です。';
+});
+$('applyBulk').onclick=()=>run(async()=>{if(saveLocked())return;$('flash-confirm').checked=false;const c=session,m=model,b=bulk;if(!b||!m)return;try{const history=isHistoryBulk(b);if(history)await c.applyHistory(b,m);else await c.apply(b,m);await refresh();status(history?'KCHI一体RAM適用・KCKM/KCTD読み戻し成功。':'RAMへの一括適用・全キー読み戻し成功。');}catch(e){clear();throw e;}});
 $('save').onclick=()=>run(async()=>{if(!/^[0-9a-fA-F]{1,8}$/.test($('board').value))throw Error('Board IDを16進で指定してください。');const b=encode({...model,board:model.board===null?parseInt($('board').value,16):model.board});const url=URL.createObjectURL(new Blob([b],{type:'application/octet-stream'})),a=document.createElement('a');a.href=url;a.download='keycore-read.kckm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('保存用ファイルを生成しました。');});
 // 保存予約は明示操作で一度だけ送信する。結果照会は同一接続・同一番号に限定する。
 let saveJob=null,saveToken=0;
