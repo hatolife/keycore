@@ -30,7 +30,7 @@
 | [0024](0024-local-management.md) | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 子チケットの台帳・履歴・暗号化バックアップ等の基盤を実装中。Manager本体未着手 | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | 管理ツールの名称・ローカルアクセス制御 (D) | 未着手 | 名称・ローカルアクセス制御の設計待ち | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | パスキー管理 (D/G) | 未着手 | パスキー一覧・削除等の実装待ち | [0024](0024-local-management.md) |
-| [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 未着手 | コメント・付加情報管理の実装待ち | [0024](0024-local-management.md) |
+| [0027](0027-passkey-metadata.md) | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント編集・誤適用防止のホスト試験済み、ラベル・個体照合・GUI残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 未着手 | 認証方式の比較・選定待ち（後続対応） | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 作業中 | Pico/SS44全8構成実測・前回比較済み、動的RAM評価残り | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・キー間隔混合試作ホスト試験済み | [0018](0018-ctap-e2e.md) |
@@ -51,5 +51,5 @@
 | [0045](0045-usb-control-completion.md) | 設定HIDのUSB制御転送完了の検出 (D) | 完了 | USB完了検出・ホスト試験・予約版ARM生成完了 | [0015](0015-keymap-journal.md) |
 | [0046](0046-save-task-integration.md) | 予約版Picoの保存HIDと外側タスクの接続 (D) | 完了 | 明示実験書込み版の実装・ARM生成確認済み、実機は親チケット | [0015](0015-keymap-journal.md) |
 | [0047](0047-save-workflow.md) | PC側の明示保存操作と結果照会 (D) | 完了 | 一回限りの保存操作層・既存Client統合試験完了 | [0015](0015-keymap-journal.md) |
-| [0048](0048-ss44-configuration-session.md) | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 作業中 | 専用GPIO・明示RAM設定版のホスト統合試験済み、ARM生成残り | [0019](0019-ss44-consumer.md) |
-| [0049](0049-usb-set-completion.md) | 設定HID SET_REPORTの実転送完了検査 (D) | 作業中 | SET完了証拠・SS44 RAM接続のホスト検証済み、ARM生成残り | [0048](0048-ss44-configuration-session.md) |
+| [0048](0048-ss44-configuration-session.md) | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 作業中 | 専用GPIO・明示RAM版ホスト検証済み、ARM警告修正・再生成残り | [0019](0019-ss44-consumer.md) |
+| [0049](0049-usb-set-completion.md) | 設定HID SET_REPORTの実転送完了検査 (D) | 作業中 | SET完了証拠・SS44 RAMホスト検証済み、ARM警告修正・再生成残り | [0048](0048-ss44-configuration-session.md) |

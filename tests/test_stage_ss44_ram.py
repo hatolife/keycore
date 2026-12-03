@@ -27,6 +27,7 @@ class StageTest(unittest.TestCase):
 		self.assertIn('phy_data.led_driver != PHY_LED_DRIVER_WS2812 || phy_data.led_gpio != 16',text)
 		self.assertLess(text.index('led_driver = &led_driver_dummy;'),text.index('led_driver->init();'))
 		self.assertIn('led_driver == &led_driver_ws2812',text)
+		self.assertLess(text.index('bool keycore_ss44_led_compatible(void);'),text.index('bool keycore_ss44_led_compatible(void) {'))
 		self.assertNotIn('phy_data.led_gpio = 16',text)
 		self.assertNotIn('phy_save(',text)
 		with self.assertRaises(ValueError): module.stage(self.root)
