@@ -60,6 +60,7 @@ function inspectVial(data,board,order=null,options={}){
 	for(const [k,v] of [['KC_RO',0x87],['KC_HENK',0x8a],['KC_MHEN',0x8b],['KC_JYEN',0x89]])keys.set(k,v);
 	const mods=new Map([['LCTL',1],['LSFT',2],['LALT',4],['LGUI',8],['RCTL',16],['RSFT',32],['RALT',64],['RGUI',128],['SGUI',10]]);
 	const action=value=>{
+		if(value.endsWith('\n')||value.endsWith('\r'))return null;
 		if(value==='KC_NO')return [0,0,0,0];
 		if(value==='KC_TRNS')return [0,0,0,2];
 		if(keys.has(value))return [keys.get(value),0,0,0];
@@ -77,8 +78,8 @@ function inspectVial(data,board,order=null,options={}){
 		const key=layout[l][r][c],pos={layer:l,row:r,col:c,key};
 		if(typeof key!=='string'){unsupported.push({...pos,reason:'non-string key'});continue;}
 		const m=/^TD\((\d+)\)$/.exec(key);
-		if(m){const slot=Number(m[1]);refs.push({layer:l,row:r,col:c,slot,defined:slot<dance.length});}
-		if((options.drop_mouse&&/^KC_(MS_[LRUD]|WH_[LRUD]|BTN[1-8])$/.test(key))||(options.drop_boot&&key==='QK_BOOT')){
+		if(m&&m[0]===key){const slot=Number(m[1]);refs.push({layer:l,row:r,col:c,slot,defined:slot<dance.length});}
+		if((options.drop_mouse&&/^KC_(MS_[LRUD]|WH_[LRUD]|BTN[1-8])$/.test(key)&&!/[\r\n]$/.test(key))||(options.drop_boot&&key==='QK_BOOT')){
 			dropped.push(pos);actions.push([0,0,0,0]);continue;
 		}
 		const result=action(key);
@@ -88,6 +89,7 @@ function inspectVial(data,board,order=null,options={}){
 	const report={keys:order.length,layers:layout.length,board_id:board,matrix_order:order,dropped,ignored_advanced:options.allow_advanced?active:[],unconverted_settings:data.settings??{},unconverted_layout_options:data.layout_options??null,unconverted_tap_dance:dance,tap_dance_references:refs,blocked_advanced:blocked,unsupported_keys:unsupported,convertible:!blocked.length&&!unsupported.length};
 	return {report,model:report.convertible?{keys:order.length,layers:layout.length,board,actions}:null};
 }
+// BEGIN GENERATED KCKM CODEC
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 function validate(a,layers){const [u,m,l,f]=a;return a.length===4&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)&&l<layers&&f<=2&&!(f===2&&(u||m||l))&&(!u||(u>=4&&u<224))&&!(l&&(m||(u&&f!==1)))&&!(f===1&&(!u||(!m&&!l)));}
 function decode(bytes){
@@ -103,6 +105,7 @@ function encode(m){
  const b=new Uint8Array(16+4*m.actions.length),v=new DataView(b.buffer);b.set([75,67,75,77,1,m.layers]);v.setUint16(6,m.keys,true);v.setUint32(8,m.board,true);
  m.actions.forEach((a,i)=>{if(!validate(a,m.layers))throw Error('不正なアクションです。');b.set(a,12+4*i);});v.setUint32(b.length-4,crc32(b.subarray(0,-4)),true);return b;
 }
+// END GENERATED KCKM CODEC
 
 const $=id=>document.getElementById(id);
 let image=null,generation=0;
