@@ -1,0 +1,58 @@
+#include "manager_owner_store.hpp"
+#include <openssl/hmac.h>
+#include <cstdlib>
+#include <iostream>
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+struct Auth {
+	std::array<unsigned char,32> key{};
+	bool mac(const std::uint8_t* p,std::size_t n,std::uint8_t* out){ unsigned len=0; return HMAC(EVP_sha256(),key.data(),static_cast<int>(key.size()),p,n,out,&len) && len==32; }
+};
+struct Flash {
+	std::array<std::uint8_t,8192> bytes;
+	std::size_t budget=bytes.size();
+	Flash(){ bytes.fill(0xff); }
+	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ if(off+n>bytes.size() || n!=256 || off%256){ return false; } std::copy_n(bytes.data()+off,n,out); return true; }
+	bool program(std::size_t off,const std::uint8_t* p,std::size_t n){
+		if(off+n>bytes.size() || n!=256 || off%256){ return false; }
+		for(std::size_t i=0;i<n;++i){ if(!budget || (bytes[off+i]&p[i])!=p[i]){ return false; } --budget; bytes[off+i]&=p[i]; } return true;
+	}
+};
+using Log=ManagerOwnerLog<252,256,16,Flash,Auth>;
+using C=EnrollmentCommit; using S=EnrollmentStoreState;
+// 保存層だけの検証用構造。暗号文の復号可能性はここでは検証しない。
+RecoverySnapshot record(std::uint32_t generation){
+	RecoverySnapshot r; r.binding.generation=generation; r.binding.vault.fill(3);
+	r.owner.credential.generation=generation; r.owner.credential.version=1; r.owner.credential.iterations=ManagerKdfMin; r.owner.credential.salt.fill(4); r.owner.credential.verifier.fill(5);
+	r.owner.attempts={generation,1,8}; r.owner.recoveryAttempts={generation,1,8};
+	VaultKeySlots slots; slots.owner.version=slots.recovery.version=1; slots.owner.binding=r.binding; slots.recovery.binding=vault_recovery_detail::recoveryBinding(r.binding);
+	slots.owner.nonce.fill(6); slots.recovery.nonce.fill(7); CHECK(encodeVaultSlots(r.owner.keys,slots,r.binding)); return r;
+}
+void testStore(){
+	Flash flash; Auth auth; auth.key.fill(0x42); Log log(flash,auth);
+	bool permitted=true, virgin=false; auto permit=[&](){ return permitted; }; auto factory=[&](){ return virgin; }; auto yes=[](){ return true; };
+	using Store=ManagerOwnerStore<Log,decltype(permit),decltype(factory)>;
+	Store store(log,permit,factory,8); const auto initial=record(1);
+	CHECK(store.initialState()==S::Unavailable && store.commitInitial(initial.owner,yes)==C::Conflict);
+	virgin=true; CHECK(store.initialState()==S::Virgin); permitted=false;
+	CHECK(store.commitInitial(initial.owner,yes)==C::Denied && store.initialState()==S::Virgin);
+	permitted=true; CHECK(store.commitInitial(initial.owner,yes)==C::Saved && store.initialState()==S::Occupied);
+	virgin=false; CHECK(store.commitInitial(initial.owner,yes)==C::Conflict);
+	ManagerAttemptRecord a; CHECK(store.load(a) && a==initial.owner.attempts);
+	auto invalid=a; invalid.remaining=0; ++invalid.revision; CHECK(!store.replace(a,invalid));
+	ManagerAttemptBudget<Store> budget(store,8); CHECK(budget.attempt(yes,[](std::uint32_t){ return ManagerVerifyResult::Mismatch; })==ManagerAttemptResult::Rejected);
+	CHECK(store.load(a) && a.remaining==7 && a.revision==2);
+	CHECK(budget.attempt(yes,[](std::uint32_t){ return ManagerVerifyResult::Match; })==ManagerAttemptResult::Accepted);
+	CHECK(store.load(a) && a.remaining==8 && a.revision==4);
+	RecoverySnapshot before; CHECK(store.loadRecovery(before)); CHECK(before.owner.recoveryAttempts==initial.owner.recoveryAttempts);
+	auto reserved=before; --reserved.owner.recoveryAttempts.remaining; ++reserved.owner.recoveryAttempts.revision;
+	auto tampered=reserved; tampered.owner.credential.verifier[0]^=1; CHECK(store.reserveRecovery(before,tampered,yes)==C::Failed);
+	CHECK(store.reserveRecovery(before,reserved,yes)==C::Saved && store.reserveRecovery(before,reserved,yes)==C::Conflict);
+	auto next=record(2); next.binding.vault[0]^=1; CHECK(store.commitRecovery(reserved,next,yes)==C::Failed);
+	next=record(2); CHECK(store.commitRecovery(reserved,next,yes)==C::Saved && store.commitRecovery(reserved,next,yes)==C::Conflict);
+	Log reboot(flash,auth); Store reopened(reboot,permit,factory,8); RecoverySnapshot loaded; CHECK(reopened.loadRecovery(loaded) && loaded.binding.generation==2 && loaded.owner.attempts==next.owner.attempts);
+	flash.budget=260; auto nextAttempt=loaded.owner.attempts; --nextAttempt.remaining; ++nextAttempt.revision;
+	CHECK(!reopened.replace(loaded.owner.attempts,nextAttempt) && reopened.initialState()==S::Unavailable);
+	Log reboot2(flash,auth); Store damaged(reboot2,permit,factory,8); CHECK(!damaged.loadRecovery(loaded) && damaged.initialState()==S::Unavailable);
+}
+int main(){ testStore(); std::cout<<"owner store PASS\n"; }
