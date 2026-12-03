@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 分割Port・期限付き追加承認の試験済み、SS44外側タスクと実ボード統合残り
+進捗: 対象拘束付き分割保存・証拠再取得待ち試験済み、SS44外側タスク・実HID統合残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -171,3 +171,11 @@ RAM試験適用とFlash確定保存の承認条件を独立設定可能とする
 詳細は0034/0061。既存実験版のFlash配置・コードは未変更。
 
 0061に伴う本体履歴・プロファイル容量算定と保存設計は [0082](0082-history-capacity.md) で追跡する。二重バンクの比較用概算を実装・個別ホスト試験済み。既存8KiBは変更していない。
+
+### 追加承認付き分割保存（2026-12-03）
+
+ApprovedStagedSaveを追加し、ConfigPhysicalControllerと既存StagedDeferredSaveを接続した。要求時に全KCKM設定を固定し、内部の単調増加64bit予約IDへ追加物理承認を拘束する。追加承認前はFlash操作を行わず、承認済み・最新証拠Readyの場合だけ承認を消費して同一予約の分割保存を実行する。Waitingは一時的な入力停止証拠の不足（追加承認操作後の解放待ちや消去後の走査再取得等）に限定し、確実な通常入力再開や競合はCancelに分類する。待機中も設定一致・接続/モード世代・適格状態・期限・競合を検査する。WaitingをReadyとみなさず、証拠再検査が失敗した場合は中断する。コミット結果不確定はreset後も同一インスタンス内で保持して再保存を拒否する。通常のStagedDeferredSave・GP8実験構成は変更しない。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。実ConfigPhysicalController、DeferredSave/StagedDeferredSave、KeymapStore、StorageJournalとSS44相当220アクションを使用。模擬Store/Flashで承認前の書込み拒否、消去後100msの証拠待ち、旧設定復元、設定差替え・USB/モード世代変更・認証適格性失効・期限切れ・取引競合・Cancel、ガード再検査失敗、旧予約ID拒否、正常完了、コミット書込み後の結果不明と再要求拒否を検証。新規実装・試験および取得した既存依存10ヘッダーのblob SHA照合済み。CTest登録済み（全体CMake/CTestは未実行）。実装 ea9a3471cd3b5c4c291dc38ff93b938d24de53f0、試験 0dd59108ddab88621a28567df59cfd6a256e6f90、登録 4e16e958bf5a0d6fed3ba1e97a2cf36e1920a3d9。
+
+上位の単一実行文脈、controller/storeの排他所有、すべての設定変更経路の予約中排他、内部証拠生成と対象拘束、最新USB完了証拠の単回消費は呼出し側の責務。requestのReadyは予約可能な安全条件、stepのReadyはこれに実転送完了・最新入力停止等を加えた実行可能条件とする。実ReservedKeymapStore/IRQ中の最終ガード・処理時間・ARM生成・実機は未検証。物理操作がないことを走査途絶から推定しない。次はMasterの承認待ち制御、実HID応答状態と証拠待ち/取消しの分類、外側タスク・実Port統合。製品Flash書込み未有効化。
