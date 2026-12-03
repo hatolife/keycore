@@ -8,7 +8,7 @@ MOCK = '''() => {
  const d={collections:[{usagePage:0xff44,usage:1,featureReports:[{reportId:0}]}],opened:false,productName:'Mock KeyCore',keys:2,layers:1,actions:[[4,0,0,0],[5,0,0,0]],allowed:true,idle:true,board:0x53533434,writes:0,corrupt:false,staged:null,commits:0,unsupported:false,loseCommit:false,failChunk:false,saveRequests:0,saveQueries:0,tokens:[],saveState:1,receipt:0,saveUnsupported:false,legacySave:false,loseSave:false,badReceipt:false,
  async open(){this.opened=true;},async close(){this.opened=false;},
  async sendFeatureReport(id,p){if(id!==0||p.length!==16)throw Error('bad report');this.p=p.slice();},
- async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[6]*this.keys+r[4]+256*r[5];if(op===1){new DataView(r.buffer).setUint16(4,this.keys,true);r[8]=+this.allowed;r[9]=+this.idle;r[6]=this.layers;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(op===9||op===10){const v=new DataView(r.buffer),token=v.getUint32(8,true);if(op===9)this.saveRequests++;else this.saveQueries++;if(this.saveUnsupported){r.fill(0,4);r[3]=3;}else if(op===10&&token!==this.receipt){r.fill(0,4);r[3]=8;}else if(op===9&&(token<this.receipt||(r[12]===1&&(token===this.receipt||this.legacySave)))){r.fill(0,4);r[3]=2;}else{if(op===9&&token!==this.receipt){this.tokens.push(token);this.receipt=token;this.saveState=1;if(this.loseSave)throw Error('lost save reply');}r[12]=this.saveState;if(this.badReceipt)r[8]^=1;}}else if(op>=5){r.fill(0,4);if(this.unsupported){r[3]=3;}else if(op===5){this.staged=[];}else if(op===6){if(this.failChunk){this.staged=null;r[3]=4;}else this.staged.push(...this.p.slice(8));}else if(op===7){this.actions=[this.staged.slice(12,16),this.staged.slice(16,20)];this.staged=null;this.commits++;if(this.loseCommit)throw Error('lost reply');}else if(op===8){this.staged=null;}}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
+ async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[6]*this.keys+r[4]+256*r[5];if(op===1){new DataView(r.buffer).setUint16(4,this.keys,true);r[8]=+this.allowed;r[9]=+this.idle;r[6]=this.layers;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(op===9||op===10){const v=new DataView(r.buffer),token=v.getUint32(8,true);if(op===9)this.saveRequests++;else this.saveQueries++;if(this.saveUnsupported){r.fill(0,4);r[3]=3;}else if(op===10&&token!==this.receipt){r.fill(0,4);r[3]=8;}else if(op===9&&(token<this.receipt||(r[12]===1&&(token===this.receipt||this.legacySave)))){r.fill(0,4);r[3]=2;}else{if(op===9&&token!==this.receipt){this.tokens.push(token);this.receipt=token;this.saveState=1;if(this.loseSave)throw Error('lost save reply');}r[12]=this.saveState;if(this.badReceipt)r[8]^=1;}}else if(op>=5){r.fill(0,4);if(this.unsupported){r[3]=3;}else if(op===5){this.staged=[];}else if(op===6){if(this.failChunk){this.staged=null;r[3]=4;}else this.staged.push(...this.p.slice(8));}else if(op===7){this.actions=[this.staged.slice(12,16),this.staged.slice(16,20)];this.staged=null;this.commits++;if(this.loseCommit)throw Error('lost reply');}else if(op===8){this.staged=null;}else{r[3]=3;}}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
  let listener;const h={async requestDevice(o){if(o.filters[0].usagePage!==0xff44)throw Error('bad filter');return [d];},addEventListener(n,f){listener=f;}};
  Object.defineProperty(navigator,'hid',{value:h});window.mock=d;window.unplug=()=>{d.opened=false;listener({device:d});};
 }'''
@@ -112,6 +112,47 @@ class OnlineTest(unittest.TestCase):
 		expect(p.locator('#status')).to_contain_text('結果が不明')
 		self.assertEqual(p.evaluate('mock.commits'),1)
 		expect(p.locator('#panel')).to_be_hidden()
+
+	def test_history_bulk_apply(self):
+		p=self.page
+		p.evaluate("""()=>{
+		 const d=mock;d.keys=44;d.layers=5;d.actions=Array.from({length:220},()=>[4,0,0,0]);d.dance=encodeDance([],d);
+		 const receive=d.receiveFeatureReport.bind(d);
+		 d.receiveFeatureReport=async id=>{
+		  const op=d.p[1];if(![11,12,20,30,31,32,33].includes(op))return receive(id);
+		  const r=d.p.slice(),v=new DataView(r.buffer),off=v.getUint32(4,true),size=v.getUint32(8,true);r.fill(0,4);
+		  if(op===20)r.set([1,3,3,0,0,1,10,48],4);
+		  else if(op===11){v.setUint32(4,d.dance.length,true);v.setUint32(8,32,true);v.setUint32(12,d.board,true);}
+		  else if(op===12){v.setUint32(4,off,true);r.set(d.dance.slice(off,off+8),8);}
+		  else if(op===30){if(off!==d.board||size!==1952)throw Error('bad history begin');d.staged=[];}
+		  else if(op===31){if(off!==d.staged.length)throw Error('bad history offset');d.staged.push(...d.p.slice(8));}
+		  else if(op===32){if(d.staged.length!==1952)throw Error('bad history length');const b=Uint8Array.from(d.staged),w=new DataView(b.buffer),n=w.getUint32(8,true),m=w.getUint32(12,true);d.actions=Array.from({length:220},(_,i)=>Array.from(b.slice(28+i*4,32+i*4)));d.dance=b.slice(16+n,16+n+m);d.staged=null;d.commits++;}
+		  else d.staged=null;
+		  return new DataView(r.buffer);
+		 };
+		}""")
+		p.locator('#refresh').click()
+		expect(p.locator('#status')).to_have_text('読み込み完了。')
+		keys=struct.pack('<4sBBHI',b'KCKM',1,5,44,0x53533434)+bytes([9,0,0,0]+[4,0,0,0]*219)
+		keys+=struct.pack('<I',zlib.crc32(keys))
+		dance=struct.pack('<4sBBHI',b'KCTD',1,5,44,0x53533434)+struct.pack('<HBBBBH',22,0,0,1,0,175)+bytes([20,0,0,0]+[0]*8+[21,0,0,0]+[0]*8)
+		dance+=struct.pack('<I',zlib.crc32(dance))
+		data=(struct.pack('<4sB3xII',b'KCHI',1,len(keys),len(dance))+keys+dance).ljust(1952,b'\0')
+		def stage(image):
+			p.locator('#bulkFile').set_input_files({'name':'test.kchi','mimeType':'application/octet-stream','buffer':image})
+		stage(data[:-1]+b'\1')
+		expect(p.locator('#status')).to_contain_text('予約領域')
+		expect(p.locator('#applyBulk')).to_be_disabled()
+		stage(data)
+		expect(p.locator('#preview')).to_contain_text('1 / 220')
+		expect(p.locator('#preview')).to_contain_text('Tap Dance')
+		self.assertEqual(p.evaluate('mock.commits+mock.writes+mock.saveRequests'),0)
+		p.locator('#applyBulk').click()
+		expect(p.locator('#status')).to_contain_text('KCHI一体RAM適用・KCKM/KCTD読み戻し成功')
+		self.assertEqual(p.evaluate('mock.actions'),[[9,0,0,0]]+[[4,0,0,0]]*219)
+		self.assertEqual(p.evaluate('Array.from(mock.dance)'),list(dance))
+		self.assertEqual(p.evaluate('mock.commits'),1)
+		self.assertEqual(p.evaluate('mock.saveRequests'),0)
 
 	def test_ss44_layout_write(self):
 		p=self.page
@@ -273,7 +314,7 @@ class OnlineTest(unittest.TestCase):
 		self.expire_stall()
 		p.evaluate('window.release()')
 		p.clock.run_for(1)
-		self.assertEqual(p.evaluate('sent.filter(x=>x>=5)'),[5,6])
+		self.assertEqual(p.evaluate('sent.filter(x=>x>=5&&x<=8)'),[5,6])
 		self.assertEqual(p.evaluate('mock.commits'),0)
 
 	def test_flash_query_timeout(self):
