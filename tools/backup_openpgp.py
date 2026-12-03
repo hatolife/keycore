@@ -4,7 +4,7 @@ import re
 import subprocess
 from selective_backup import decode, MAX_BYTES
 
-MAX_CIPHERTEXT = 3 * 1024 * 1024
+from backup_packets import MAX_CIPHERTEXT, validate_envelope
 
 
 class BackupCryptoError(RuntimeError):
@@ -31,6 +31,13 @@ class OpenPGP:
 			raise BackupCryptoError('OpenPGP operation failed')
 		return result.stdout, status
 
+	@staticmethod
+	def _check_envelope(data, public, symmetric):
+		try:
+			validate_envelope(data, public, symmetric)
+		except ValueError:
+			raise BackupCryptoError('invalid OpenPGP backup envelope') from None
+
 	def encrypt(self, data, recipients):
 		decode(data)
 		# 受信者は本人確認済みの完全なv4フィンガープリントを明示する。
@@ -42,14 +49,16 @@ class OpenPGP:
 		result, status = self._run(options + ['--encrypt'], data)
 		if b'END_ENCRYPTION' not in status or not 0 < len(result) <= MAX_CIPHERTEXT:
 			raise BackupCryptoError('invalid encrypted backup')
+		self._check_envelope(result, True, False)
 		return result
 
 	def decrypt(self, data):
 		if not isinstance(data,bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:
 			raise ValueError('invalid encrypted backup size')
+		self._check_envelope(data, True, False)
 		# MDC確認済みのOpenPGP暗号文だけを受理する。復号済みデータを先に反映しない。
 		result, status = self._run(['--max-output',str(MAX_BYTES),'--decrypt'],data)
-		if not {b'DECRYPTION_OKAY',b'GOODMDC'} <= status or status & {b'BADMDC',b'DECRYPTION_FAILED'}:
+		if not {b'DECRYPTION_KEY',b'DECRYPTION_OKAY',b'GOODMDC'} <= status or status & {b'BADMDC',b'DECRYPTION_FAILED'}:
 			raise BackupCryptoError('backup integrity not verified')
 		decode(result)
 		return result
