@@ -1,7 +1,18 @@
 #include "../keycore/auth/oath/access.hpp"
 #include <cassert>
+#include <type_traits>
 using namespace keycore;
+static_assert(!std::is_copy_constructible<OathCodeCleanup>::value && !std::is_move_constructible<OathCodeCleanup>::value,"cleanup must not be copied or moved");
+void testCleanup(){
+	std::uint32_t code=123456;
+	{ OathCodeCleanup cleanup(code); }
+	assert(code==0);
+	auto fail=[&](){ OathCodeCleanup cleanup(code); code=12345678; return false; };
+	assert(!fail() && code==0);
+	try{ OathCodeCleanup cleanup(code); code=12345678; throw 1; }catch(int){ assert(code==0); }
+}
 int main(){
+	testCleanup();
 	OathOutputGate gate;
 	OathEvidence evidence;
 	bool grant=true, active=true, calculated=true;
