@@ -39,7 +39,8 @@ public:
 	bool set(const std::uint8_t* data,std::size_t size,const Evidence& e,bool allowed,bool idle,bool saveAllowed,bool readAllowed){
 		gate_.reset();
 		if(!data || size!=response_.size() || pending_){ reset(); return false; }
-		if(session_!=e.context.usb){ reset(); receipt_=0; receiptState_=State::Idle; session_=e.context.usb; }
+		// 実接続の世代失効はボード側が処理済み。初回要求で成立済み物理承認を消さない。
+		if(session_!=e.context.usb){ receipt_=0; receiptState_=State::Idle; tracked_=false; session_=e.context.usb; }
 		keycore::ConfigPacket p{}; std::copy_n(data,size,p.begin());
 		response_={}; pending_=true; response_[0]=1; response_[1]=p[1]; response_[2]=p[2];
 		if(p[0]!=1){ response_[3]=1; return true; }
