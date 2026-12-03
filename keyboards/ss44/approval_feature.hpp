@@ -33,7 +33,7 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	}
 public:
 	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board):normal_(normal),flow_(flow),gate_(completion,board),board_(board){}
-	void reset(){ normal_.reset(); flow_.reset(); gate_.reset(); if(tracked_){ receiptState_=flow_.state(); tracked_=false; } pending_=locked_=false; response_={}; }
+	void reset(){ normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); gate_.reset(); pending_=locked_=false; response_={}; }
 	bool takeLock(){ const bool value=locked_; locked_=false; return value; }
 	std::uint32_t pendingReceipt(std::uint32_t session) const{ if(!pending_ && session && session==session_ && tracked_ && flow_.state()==State::Pending){ return receipt_; } return 0; }
 	bool set(const std::uint8_t* data,std::size_t size,const Evidence& e,bool allowed,bool idle,bool saveAllowed,bool readAllowed){
