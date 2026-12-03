@@ -73,6 +73,13 @@ public:
 		if(!decrement(before.owner.recoveryAttempts,next.owner.recoveryAttempts) || !encodeManagerOwner(expected,before,limit_) || !encodeManagerOwner(image,next,limit_) || !encodeManagerOwner(only,reserved,limit_) || image!=only){ return EnrollmentCommit::Failed; }
 		return write(&expected,image,guard);
 	}
+	// 通常変更は成功した所有者再認証後だけ内部から呼ぶ。復旧キーの試行回数は新しいキーの発行時に初期化する。
+	template<class Guard> EnrollmentCommit commitChange(const RecoverySnapshot& before,const RecoverySnapshot& next,Guard guard){
+		const auto g=before.binding.generation; const ManagerAttemptRecord first{next.binding.generation,1,limit_};
+		ManagerOwnerImage expected,image;
+		if(g==0xffffffffu || next.binding.generation!=g+1 || before.binding.vault!=next.binding.vault || before.owner.attempts.remaining!=limit_ || !(next.owner.attempts==first) || !(next.owner.recoveryAttempts==first) || !encodeManagerOwner(expected,before,limit_) || !encodeManagerOwner(image,next,limit_)){ return EnrollmentCommit::Failed; }
+		return write(&expected,image,guard);
+	}
 	template<class Guard> EnrollmentCommit commitRecovery(const RecoverySnapshot& before,const RecoverySnapshot& next,Guard guard){
 		const auto g=before.binding.generation; const ManagerAttemptRecord first{next.binding.generation,1,limit_};
 		ManagerOwnerImage expected,image;
