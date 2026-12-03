@@ -44,6 +44,7 @@
 <p id="history-summary"></p>
 <pre id="history-entries" style="white-space:pre-wrap"></pre>
 <pre id="history-dance" style="white-space:pre-wrap"></pre>
+<section id="dance-panel" hidden><h3>Tap Dance 編集（RAM）</h3><p>key / layer / term(ms、0は既定)、taps（1〜3個）、hold、multiHolds（2・3回目、未指定はnull）。Actionは[Usage,Mod,Layer,Flags]。最大32割当。空配列で全削除。</p><textarea id="dance-json" rows="14" style="width:100%" spellcheck="false"></textarea><button id="dance-preview">変更確認</button><pre id="dance-change" style="white-space:pre-wrap"></pre><button id="dance-apply" disabled>確認済み候補をRAMに適用</button></section>
 <button id="flash-request" disabled>保存を予約</button> <button id="flash-query" disabled>保存結果を照会</button>
 <button id="flash-auto" disabled>連続照会（保存を進める）</button> <button id="flash-stop" disabled>連続照会停止</button>
 <p>連続照会は同一受付番号の状態照会だけを行います。本体の追加承認後に保存が進みます。停止は新しい照会の停止で、既に開始した物理操作の取消ではありません。</p>
@@ -179,6 +180,25 @@ class Client{
   describeDance(data,m);
   return data;
  }
+ async applyDance(image,m){
+  describeDance(image,m);
+  const fresh=await this.read(),old=await this.readDance(m),info=await this.info();
+  if(fresh.board!==m.board||fresh.keys!==m.keys||fresh.layers!==m.layers||!same(encode(fresh),encode(m))||!same(old,m.dance)||!info.allowed||!info.idle)throw Error('現在の設定・物理許可・全キー解放を確認してください。');
+  const length=new Uint8Array(4);new DataView(length.buffer).setUint32(0,image.length,true);
+  const style=await this.operationStyle();let begun=false,commit=false;
+  try{
+   await this.bulkRequest(13,m.board,length);begun=true;
+   for(let off=0;off<image.length;off+=8)await this.bulkRequest(14,off,image.slice(off,off+8));
+   if(style===2){await this.approveOperation(15,m);commit=true;}
+   else{commit=true;await this.bulkRequest(15);}
+   if(!same(await this.readDance(m),image))throw Error('Tap Dance読み戻し不一致。');
+  }catch(e){
+   if(e.operationCommit)commit=true;
+   if(begun&&!commit&&!transportBlocked&&session===this){try{await this.bulkRequest(16);}catch(_){}}
+   if(commit)throw stopTransport('Tap Dance適用結果を確定できません。再接続して読み戻してください。 '+e.message);
+   throw e;
+  }
+ }
  async gesture(which){const r=await this.request(19,which),v=new DataView(r.buffer,r.byteOffset,r.byteLength),mask=v.getUint32(4,true),keys=[];for(let i=0;i<22;i++)if(mask&(1<<i))keys.push(i);return {keys,hold:v.getUint16(8,true),kind:r[12],source:r[14],style:r[15]};}
  async operationStyle(){try{return (await this.gesture(1)).style;}catch(e){if(e.code===3)return 0;throw e;}}
  async operationReceipt(op,board,token){
@@ -251,10 +271,12 @@ class Client{
   if(!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
  }
 }
-function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('approval-lock').disabled=$('approval-status').disabled;$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
+let danceCandidate=null;
+function danceControls(){const enabled=!transportBlocked&&!busy&&!!session&&!!model&&!!model.dance&&!saveLocked();$('dance-json').disabled=!enabled;$('dance-preview').disabled=!enabled;$('dance-apply').disabled=!enabled||!danceCandidate;}
+function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('approval-lock').disabled=$('approval-status').disabled;$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();danceControls();}
 async function run(fn){if(busy||transportBlocked)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
 function clearBulk(){bulk=null;$('bulkFile').value='';$('preview').textContent='';}
-function clear(){$('flash-confirm').checked=false;$('history-summary').textContent='';$('history-entries').textContent='';$('history-dance').textContent='';clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
+function clear(){$('flash-confirm').checked=false;$('history-summary').textContent='';$('history-entries').textContent='';$('history-dance').textContent='';$('dance-panel').hidden=true;$('dance-json').value='';$('dance-change').textContent='';danceCandidate=null;clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
 // BEGIN GENERATED KEY LAYOUT
 // SS44の公開keyboard.jsonとboard.hppに基づく座標。左側は列順を反転し、IDは行優先のまま保持する。
 function ss44Positions(){
@@ -325,6 +347,49 @@ function describeDance(data,m){
  }
  return rows.length?'Tap Dance '+rows.length+'割当（Usage/Mod/Layer/Flags）\n'+rows.join('\n'):'Tap Dance 割当なし';
 }
+function danceRows(data,m){
+ describeDance(data,m);const v=new DataView(data.buffer,data.byteOffset,data.byteLength),rows=[];
+ for(let off=12;off<data.length-4;off+=32){
+  const action=n=>Array.from(data.slice(off+n,off+n+4)),count=data[off+4],mask=data[off+5];
+  rows.push({key:v.getUint16(off,true),layer:data[off+2],term:v.getUint16(off+6,true),taps:Array.from({length:count},(_,i)=>action(8+4*i)),hold:action(20),multiHolds:[mask&1?action(24):null,mask&2?action(28):null]});
+ }
+ return rows;
+}
+function encodeDance(rows,m){
+ const integer=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max,action=a=>Array.isArray(a)&&validate(a,m.layers)&&a[3]===0;
+ if(!Array.isArray(rows)||rows.length>32||!m.board)throw Error('Tap Danceの割当数または機種が不正です。');
+ const ids=new Set();
+ for(const r of rows){
+  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).sort().join(',')!=='hold,key,layer,multiHolds,taps,term'||!integer(r.key,m.keys-1)||!integer(r.layer,m.layers-1)||!integer(r.term,65535)||!Array.isArray(r.taps)||r.taps.length<1||r.taps.length>3||!r.taps.every(action)||!action(r.hold)||!Array.isArray(r.multiHolds)||r.multiHolds.length!==2||!r.multiHolds.every((a,i)=>a===null||(i+2<=r.taps.length&&action(a))))throw Error('Tap Dance割当の形式が不正です。');
+  const id=r.layer*m.keys+r.key;if(ids.has(id))throw Error('Tap Dance割当が重複しています。');ids.add(id);
+ }
+ const data=new Uint8Array(16+32*rows.length),v=new DataView(data.buffer);data.set([75,67,84,68,1,m.layers]);v.setUint16(6,m.keys,true);v.setUint32(8,m.board,true);
+ [...rows].sort((a,b)=>a.layer-b.layer||a.key-b.key).forEach((r,i)=>{
+  const off=12+32*i;v.setUint16(off,r.key,true);data[off+2]=r.layer;data[off+4]=r.taps.length;v.setUint16(off+6,r.term,true);
+  r.taps.forEach((a,j)=>data.set(a,off+8+4*j));data.set(r.hold,off+20);
+  r.multiHolds.forEach((a,j)=>{if(a!==null){data[off+5]|=1<<j;data.set(a,off+24+4*j);}});
+ });
+ v.setUint32(data.length-4,crc32(data.subarray(0,-4)),true);describeDance(data,m);return data;
+}
+function showDance(m){
+ if(!m.dance)return;
+ $('dance-panel').hidden=false;$('dance-json').value=JSON.stringify(danceRows(m.dance,m),null,2);
+ $('history-dance').textContent=describeDance(m.dance,m);danceCandidate=null;
+}
+$('dance-json').oninput=()=>{danceCandidate=null;$('dance-change').textContent='再確認が必要です。';danceControls();};
+$('dance-preview').onclick=()=>run(async()=>{
+ danceCandidate=null;const m=model;if(!m||!m.dance||saveLocked())return;
+ const raw=$('dance-json').value;if(raw.length>65536)throw Error('入力が長すぎます。');
+ const candidate=encodeDance(JSON.parse(raw),m);
+ if(same(candidate,m.dance)){$('dance-change').textContent='変更なし。';return;}
+ $('dance-change').textContent='現在：\n'+describeDance(m.dance,m)+'\n\n候補：\n'+describeDance(candidate,m);
+ danceCandidate=candidate;
+});
+$('dance-apply').onclick=()=>run(async()=>{
+ const c=session,m=model,candidate=danceCandidate;danceCandidate=null;
+ if(!c||!m||!candidate||saveLocked())return;$('flash-confirm').checked=false;
+ try{await c.applyDance(candidate,m);await refresh();status('Tap DanceのRAM適用・全割当読み戻し成功。Flash保存は別途必要です。');}catch(e){clear();throw e;}
+});
 function showHistory(m){
  const a=m.history;if(!a)return;
  const names=['異常/結果不明','未保存','旧KCKM（移行前）','KCHI保存済み'];
@@ -339,7 +404,7 @@ function showHistory(m){
  $('history-entries').textContent=a.ready&&m.entries?m.entries.map(e=>((e.flags&1)?'プロファイル':'履歴')+' #'+e.id+' '+(e.name||'（名称なし）')+((e.flags&2)?' [現用]':'')+((e.flags&4)?' [保護]':'')+((e.flags&8)?' [復帰必須]':'')).join('\n'):'';
  $('history-dance').textContent=describeDance(m.dance,m);
 }
-async function refresh(){const c=session;clear();const m=await c.read();m.history=await c.historyInfo();if(m.history){m.dance=await c.readDance(m);try{m.entries=await c.historyEntries(m.history);}catch(e){if(e.code!==3)throw e;m.entries=null;}}if(session!==c)return;model=m;showHistory(m);selected=-1;$('layer').replaceChildren();for(let l=0;l<m.layers;l++)$('layer').add(new Option('Layer '+l,l));$('hold').max=m.layers-1;$('board').value=m.board===null?'':m.board.toString(16);$('board').readOnly=m.board!==null;$('panel').hidden=false;render();status('読み込み完了。');}
+async function refresh(){const c=session;clear();const m=await c.read();m.history=await c.historyInfo();try{m.dance=await c.readDance(m);}catch(e){if(e.code!==3||m.history)throw e;m.dance=null;}if(m.history){try{m.entries=await c.historyEntries(m.history);}catch(e){if(e.code!==3)throw e;m.entries=null;}}if(session!==c)return;model=m;showHistory(m);showDance(m);selected=-1;$('layer').replaceChildren();for(let l=0;l<m.layers;l++)$('layer').add(new Option('Layer '+l,l));$('hold').max=m.layers-1;$('board').value=m.board===null?'':m.board.toString(16);$('board').readOnly=m.board!==null;$('panel').hidden=false;render();status('読み込み完了。');}
 $('connect').onclick=()=>run(async()=>{
  if(!navigator.hid)throw Error('WebHID対応のChromium系ブラウザで開いてください。');
  const devices=await navigator.hid.requestDevice({filters:[{usagePage:PAGE,usage:USAGE}]});
@@ -387,7 +452,7 @@ function saveMessage(message){$('flash-status').textContent=message;}
 function saveUncertain(message){if(saveJob)saveJob.state='uncertain';saveMessage('保存結果が不明です。自動再送・追加書込みは行いません。実機の保存状態を別途確認してください。 '+message);}
 function saveDisconnected(){if(saveLocked())saveUncertain('接続が失われました。');$('flash-confirm').checked=false;}
 function saveControls(){
- const ready=!transportBlocked&&!busy&&!!session&&!!model&&model.board!==null&&(!model.history||model.history.ready)&&!saveLocked()&&saveToken<0xffffffff;
+ const ready=!transportBlocked&&!busy&&!!session&&!!model&&model.board!==null&&(!model.history||model.history.ready)&&(!model.dance||model.history||model.dance.length===16)&&!saveLocked()&&saveToken<0xffffffff;
  $('flash-confirm').disabled=!ready;$('flash-request').disabled=!ready||!$('flash-confirm').checked;
  $('flash-query').disabled=transportBlocked||busy||!session||!saveJob||saveJob.state!=='pending'||saveJob.client!==session;
  $('flash-auto').disabled=$('flash-query').disabled;$('flash-stop').disabled=!saveJob||!saveJob.auto;
@@ -399,6 +464,7 @@ async function requestFlashSave(){
  $('flash-confirm').checked=false;
  const expected=encode(m),fresh=await c.read();
  if(session!==c||model!==m||!fresh.allowed||!fresh.idle||fresh.board!==m.board||!same(encode(fresh),expected))throw Error('保存前の設定・物理許可・キー解放を確認してください。');
+ if(m.dance&&!m.history&&!same(await c.readDance(m),m.dance))throw Error('Tap Danceが変化しました。再読み込みしてください。');
  if(m.history){
   const dance=await c.readDance(m),history=await c.historyInfo(),info=await c.info();
   if(session!==c||model!==m||!history||!history.ready||JSON.stringify(history)!==JSON.stringify(m.history)||!same(dance,m.dance)||!info.allowed||!info.idle)throw Error('履歴・Tap Dance・物理許可が変化しました。再読み込みしてください。');
