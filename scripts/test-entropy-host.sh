@@ -11,7 +11,7 @@ for compiler in gcc clang; do
 	for source in sha256 platform_util; do
 		"$compiler" -std=c11 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR/library" -c "$MBEDTLS_DIR/library/$source.c" -o "$work/$source.o"
 	done
-	for test in timing_entropy secret_buffer; do
+	for test in timing_entropy secret_buffer entropy_release; do
 		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/entropy" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$work/sha256.o" "$work/platform_util.o" -o "$work/test"
 		"$work/test"
 	done
