@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: RAM試験適用・明示採用・Manager認証接続の局所試験済み、本体履歴/プロファイル・GUI残り
+進捗: 認証付き試験適用/採用・本体履歴診断/容量表示APIの局所試験済み、一覧/編集・GUI残り
 
 ## 目的
 
@@ -73,3 +73,11 @@
 `tools/manager_keymap_trial.py` を追加。既存のManagerAccess、Trial、SaveClientを接続し、履歴のRAMコピー、接続/認証世代の照合、試験ごとの一回限りのSAVE_KEYMAP承認対象、単調増加する保存受領番号、同一サービス内の排他と再入拒否を実装した。候補の登録・RAM適用だけではFlash保存を要求しない。採用保留中や結果不明時には次の試験や履歴編集を拒否する。再接続・再認証による世代変更時は以前のサービスを再利用しない。上位が信頼済みの排他接続とセッション判定を供給する前提であり、他サービスや別プロセスとの排他、物理許可、装置側の原子的反映は代替しない。
 
 局所Python試験9/9 PASS。実装・試験、ManagerAccess、History、Trial、SaveClient、SaveWorkflowはローカル転記とGitHubのblob SHAが一致。config_clientは利用する定数/型/validate_actionを転記し、Clientは模擬装置を使用したため全ファイル同一性は未確認。scripts/test-local.shに登録。製品Secure/GUI、実USB、実機Flash、全体回帰、結果不明後の永続状態照合は未接続。
+
+## 第5段階: 本体履歴診断のホスト側接続（2026-12-03）
+
+SS44 ApprovalFeatureの読み取り専用op20を `tools/history_diagnostic.py` に接続。BoardId、応答版/操作番号/シーケンス/エラー形式、Managerの認証・接続世代、48KiB・最大10件の既知レイアウト、状態と件数の整合を照合する。Restricted等の明示拒否は通信破損と区別し、不正応答・途中の失効時は同じClientを停止する。異常状態のキャッシュされた件数・改訂番号は確定情報として公開しない。読み取りだけで保存・変更・移行は行わない。
+
+KCHI 1952B、KCH管理情報64B/32B、KCJの12B/コミットページ、256Bページ/4KiBセクターに基づく概算を追加。既定3+3では最小40KiB（旧8KiB込み）、物理固定予約48KiB、最小必要量との差8KiB。最大合計10件の固定上限を維持する。余裕は物理的に解放されるFlashや実測空き容量を意味しない。診断情報の版・配置が未知の場合は拒否する。
+
+局所Python試験11/11 PASS。実装・試験・ManagerAccessはGitHubのblob SHA一致、config_clientは使用定数/例外型のみ転記し模擬Clientで検証。scripts/test-local.sh登録済み。実USB、ファームウェアとの相互試験、全体回帰、実機、履歴個別一覧/名称・復元/変更操作・認証付き製品GUI・永続状態の完全画像による照合は未実施。改訂番号だけでは保存画像の一致や不確定保存の解消を証明しない。
