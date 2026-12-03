@@ -38,4 +38,8 @@ jobs:
             sha256sum "$dir/pico_fido.uf2"
             cat "$dir/size.json" "$dir/elf-size.json"
           done
+          KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero KEYCORE_SPLIT_RAW_EVIDENCE=1 sh scripts/build-auth.sh integrated
+          dir="build/external-waveshare_rp2040_zero-integrated-entropy-evaluation-split-v2"
+          sha256sum "$dir/pico_fido.uf2"
+          cat "$dir/size.json" "$dir/elf-size.json"
           git rev-parse HEAD
