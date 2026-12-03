@@ -5,10 +5,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 MOCK = '''() => {
- const d={collections:[{usagePage:0xff44,usage:1,featureReports:[{reportId:0}]}],opened:false,productName:'Mock KeyCore',keys:2,layers:1,actions:[[4,0,0,0],[5,0,0,0]],allowed:true,idle:true,board:0x53533434,writes:0,corrupt:false,staged:null,commits:0,unsupported:false,loseCommit:false,failChunk:false,
+ const d={collections:[{usagePage:0xff44,usage:1,featureReports:[{reportId:0}]}],opened:false,productName:'Mock KeyCore',keys:2,layers:1,actions:[[4,0,0,0],[5,0,0,0]],allowed:true,idle:true,board:0x53533434,writes:0,corrupt:false,staged:null,commits:0,unsupported:false,loseCommit:false,failChunk:false,saveRequests:0,saveQueries:0,tokens:[],saveState:1,saveUnsupported:false,loseSave:false,badReceipt:false,
  async open(){this.opened=true;},async close(){this.opened=false;},
  async sendFeatureReport(id,p){if(id!==0||p.length!==16)throw Error('bad report');this.p=p.slice();},
- async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[6]*this.keys+r[4]+256*r[5];if(op===1){new DataView(r.buffer).setUint16(4,this.keys,true);r[8]=+this.allowed;r[9]=+this.idle;r[6]=this.layers;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(op>=5){r.fill(0,4);if(this.unsupported){r[3]=3;}else if(op===5){this.staged=[];}else if(op===6){if(this.failChunk){this.staged=null;r[3]=4;}else this.staged.push(...this.p.slice(8));}else if(op===7){this.actions=[this.staged.slice(12,16),this.staged.slice(16,20)];this.staged=null;this.commits++;if(this.loseCommit)throw Error('lost reply');}else if(op===8){this.staged=null;}}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
+ async receiveFeatureReport(id){const r=this.p.slice(),op=r[1],k=r[6]*this.keys+r[4]+256*r[5];if(op===1){new DataView(r.buffer).setUint16(4,this.keys,true);r[8]=+this.allowed;r[9]=+this.idle;r[6]=this.layers;}else if(op===4){if(this.board===null)r[3]=3;else new DataView(r.buffer).setUint32(8,this.board,true);}else if(op===2){r.set(this.actions[k],8);}else if(op===3){this.writes++;if(!this.allowed)r[3]=4;else this.actions[k]=Array.from(r.slice(8,12));}if(op===9||op===10){const v=new DataView(r.buffer);if(op===9){this.saveRequests++;this.tokens.push(v.getUint32(8,true));this.saveState=1;if(this.loseSave)throw Error('lost save reply');}else this.saveQueries++;if(this.saveUnsupported){r.fill(0,4);r[3]=3;}else{r[12]=this.saveState;if(this.badReceipt)r[8]^=1;}}else if(op>=5){r.fill(0,4);if(this.unsupported){r[3]=3;}else if(op===5){this.staged=[];}else if(op===6){if(this.failChunk){this.staged=null;r[3]=4;}else this.staged.push(...this.p.slice(8));}else if(op===7){this.actions=[this.staged.slice(12,16),this.staged.slice(16,20)];this.staged=null;this.commits++;if(this.loseCommit)throw Error('lost reply');}else if(op===8){this.staged=null;}}if(this.corrupt)r[2]^=1;const b=new Uint8Array(20);b.set(r,2);return new DataView(b.buffer,2,16);}};
  let listener;const h={async requestDevice(o){if(o.filters[0].usagePage!==0xff44)throw Error('bad filter');return [d];},addEventListener(n,f){listener=f;}};
  Object.defineProperty(navigator,'hid',{value:h});window.mock=d;window.unplug=()=>{d.opened=false;listener({device:d});};
 }'''
@@ -141,6 +141,83 @@ class OnlineTest(unittest.TestCase):
 		p.locator('#board').fill('53533434')
 		expect(p.locator('#layout-control')).to_be_hidden()
 		self.assertEqual(keys.evaluate_all('(bs)=>bs.map(b=>Number(b.dataset.keyId))'),list(range(44)))
+
+	def request_flash(self):
+		p=self.page
+		p.locator('#flash-confirm').check()
+		p.locator('#flash-request').click()
+
+	def test_flash_success(self):
+		p=self.page
+		expect(p.locator('#flash-request')).to_be_disabled()
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('受け付けました')
+		expect(p.locator('#flash-request')).to_be_disabled()
+		expect(p.locator('#write')).to_be_disabled()
+		p.locator('#flash-query').click()
+		expect(p.locator('#flash-status')).to_contain_text('保存待ち')
+		p.evaluate('mock.saveState=2')
+		p.locator('#flash-query').click()
+		expect(p.locator('#flash-status')).to_contain_text('保存済み')
+		self.assertEqual(p.evaluate('mock.saveRequests'),1)
+		self.assertEqual(p.evaluate('mock.saveQueries'),2)
+		expect(p.locator('#flash-request')).to_be_disabled()
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('受け付けました')
+		self.assertEqual(p.evaluate('mock.tokens'),[1,2])
+
+	def test_flash_preflight_and_unsupported(self):
+		p=self.page
+		p.evaluate('mock.actions[0]=[9,0,0,0]')
+		self.request_flash()
+		expect(p.locator('#status')).to_contain_text('保存前')
+		self.assertEqual(p.evaluate('mock.saveRequests'),0)
+		p.locator('#refresh').click()
+		expect(p.locator('#status')).to_have_text('読み込み完了。')
+		p.evaluate('mock.saveUnsupported=true')
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('未対応')
+		self.assertEqual(p.evaluate('mock.saveRequests'),1)
+		expect(p.locator('#flash-query')).to_be_disabled()
+		p.evaluate('mock.board=null')
+		p.locator('#refresh').click()
+		expect(p.locator('#status')).to_have_text('読み込み完了。')
+		expect(p.locator('#flash-confirm')).to_be_disabled()
+
+	def test_flash_lost_request(self):
+		p=self.page
+		p.evaluate('mock.loseSave=true')
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		expect(p.locator('#flash-request')).to_be_disabled()
+		p.locator('#refresh').click()
+		expect(p.locator('#status')).to_have_text('読み込み完了。')
+		expect(p.locator('#flash-request')).to_be_disabled()
+		expect(p.locator('#write')).to_be_disabled()
+		p.locator('#disconnect').click()
+		p.locator('#connect').click()
+		expect(p.locator('#status')).to_have_text('読み込み完了。')
+		expect(p.locator('#flash-confirm')).to_be_disabled()
+		self.assertEqual(p.evaluate('mock.saveRequests'),1)
+
+	def test_flash_bad_receipt(self):
+		p=self.page
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('受け付けました')
+		p.evaluate('mock.badReceipt=true')
+		p.locator('#flash-query').click()
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		expect(p.locator('#flash-query')).to_be_disabled()
+		self.assertEqual(p.evaluate('mock.saveRequests'),1)
+
+	def test_flash_disconnect(self):
+		p=self.page
+		self.request_flash()
+		expect(p.locator('#flash-status')).to_contain_text('受け付けました')
+		p.evaluate('unplug()')
+		expect(p.locator('#flash-status')).to_contain_text('結果が不明')
+		expect(p.locator('#flash-query')).to_be_disabled()
+		self.assertEqual(p.evaluate('mock.saveQueries'),0)
 
 if __name__=='__main__':
 	unittest.main()
