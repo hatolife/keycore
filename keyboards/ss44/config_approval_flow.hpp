@@ -32,7 +32,7 @@ template<class Master,std::size_t Actions,class Store> class ConfigApprovalFlow 
 		else{ capture(0); }
 	}
 public:
-	ConfigApprovalFlow(Master& master,keycore::DynamicKeymap& map,Store& store,std::uint32_t board,keycore::ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t waitMs=30000):master_(master),keys_(spec.keys),allowed_(allowed),waitMs_(waitMs),controller_(spec,allowed),save_(map,store,board,30000,controller_){}
+	ConfigApprovalFlow(Master& master,keycore::DynamicKeymap& map,Store& store,std::uint32_t board,keycore::ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t waitMs=30000,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):master_(master),keys_(spec.keys),allowed_(allowed),waitMs_(waitMs),controller_(spec,allowed,sessionMs,saveMs),save_(map,store,board,saveMs,controller_){}
 	bool valid() const{ return allowed_ && !(keys_&~allowed_) && waitMs_>=1000u && waitMs_<=30000u && controller_.valid(); }
 	bool beginSession(const Evidence& e){
 		refresh(e);

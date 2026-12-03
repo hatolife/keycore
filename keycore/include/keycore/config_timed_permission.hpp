@@ -22,7 +22,8 @@ public:
 	explicit ConfigTimedPermission(std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):sessionMs_(sessionMs),saveMs_(saveMs){}
 	ConfigTimedPermission(const ConfigTimedPermission&)=delete;
 	ConfigTimedPermission& operator=(const ConfigTimedPermission&)=delete;
-	bool valid() const{ return sessionMs_>=1000u && sessionMs_<=300000u && saveMs_>=1000u && saveMs_<=30000u && saveMs_<=sessionMs_; }
+	static constexpr bool validDurations(std::uint32_t sessionMs,std::uint32_t saveMs){ return sessionMs>=1000u && sessionMs<=300000u && saveMs>=1000u && saveMs<=30000u && saveMs<=sessionMs; }
+	bool valid() const{ return validDurations(sessionMs_,saveMs_); }
 	void reset(){ active_=false; context_={}; since_=last_=0; clearSave(); }
 	bool poll(const ConfigPermissionContext& c,std::uint32_t now){
 		if(!active_){ return false; }
