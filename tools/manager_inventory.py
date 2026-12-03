@@ -1,6 +1,7 @@
 """認証済みManager向けのRAM内台帳API。永続化と認証器操作は行わない。"""
 from uuid import uuid4
 from credential_inventory import TIMES, decode, encode, plan_recovery, plan_replacement, recovery_records
+from inventory_times import plan_reported_time
 from manager_access import Action
 from passkey_metadata import plan_comment, plan_label, records
 
@@ -69,4 +70,9 @@ class ManagerInventory:
 	def edit_replacement(self, expected, old, new, remove=False):
 		def edit():
 			self._inventory = plan_replacement(self._inventory, expected, old, new, remove)
+		self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def edit_reported_time(self, expected, field, value, precision=None, estimated=False):
+		def edit():
+			self._inventory = plan_reported_time(self._inventory, expected, field, value, precision, estimated)
 		self._access.run_local(Action.EDIT_METADATA, edit)
