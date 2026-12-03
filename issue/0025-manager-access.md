@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 操作別権限試験済み、通信境界・OS認証・実I/O排他残り
+進捗: 本体C++モード権限試験済み、TLS・通信境界・実I/O排他残り
 
 - [ ] KeyCore Manager / KeyCore Control Center / KeyCore Studio / KeyCore Consoleを比較し、名称・画面構成・ファイル名と移行経路を決定する。
 - [ ] キーマップ編集、パスキー管理、将来のTOTP/HOTP等のモジュール別画面を設計する。ファイル編集と有線USB接続を区別する。
