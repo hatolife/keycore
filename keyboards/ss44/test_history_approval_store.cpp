@@ -1,3 +1,4 @@
+#include <manager_http_history.hpp>
 #include <manager_history_write.hpp>
 #include "history_approval_store.hpp"
 #include "default_keymap.hpp"
@@ -112,4 +113,44 @@ void testSecureHistoryApproval(){
 	CHECK(prepare() && target); now+=30000; writer.poll(now); CHECK(!writer.pending() && confirm()==R::Denied);
 	CHECK(prepare() && target); writer.channelClosed(peer.channel); CHECK(!writer.pending() && !prepare());
 }
-int main(){ testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
+void testHistoryHttp(){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false; f.save();
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHistoryWrite<Store> writer(f.store,access,coordinator,77); ManagerHttpHistory<Store> http(writer,access,owner);
+	using S=ManagerHttpStatus;
+	std::uint32_t now=5; auto clock=[&](){ return now; }; auto yes=[](){ return true; }; auto evidence=[&](){ return HistoryApplyEvidence{now,true,true}; };
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true}; std::array<std::uint8_t,48> edit{}; std::array<std::uint8_t,8> token{},out{}; std::size_t written=0;
+	imageWrite32(edit.data(),f.revision()); edit[5]=1; imageWrite32(edit.data()+8,f.entry(0)); edit[16]='x';
+	auto dispatch=[&](const char* path,const std::uint8_t* body,std::size_t size,ManagerHttpPeer who,std::size_t cap=8){
+		ManagerHttpRequest req{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(body),size}};
+		return http.dispatch(req,who,clock,yes,out.data(),cap,written);
+	};
+	auto prepare=[&](){ const auto r=dispatch("/api/v1/history-prepare",edit.data(),edit.size(),peer); if(r==S::Ok){ CHECK(written==8); token=out; } return r; };
+	auto send=[&](const char* path){ return dispatch(path,token.data(),token.size(),peer); };
+	auto id=[&](){ std::uint64_t v=0; for(unsigned i=0;i<8;++i){ v|=std::uint64_t(token[i])<<(8*i); } return v; };
+	CHECK(prepare()==S::Denied); CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation();
+	CHECK(dispatch("/api/v1/history-prepare",edit.data(),47,peer)==S::Invalid && !writer.pending());
+	CHECK(dispatch("/api/v1/history-prepare",edit.data(),48,peer,7)==S::Invalid && !writer.pending());
+	edit[17]=1; CHECK(prepare()==S::Invalid); edit[17]=0;
+	CHECK(prepare()==S::Ok && writer.pending() && coordinator.physical(1,now)); auto other=peer; other.channel=2;
+	CHECK(dispatch("/api/v1/history-commit",token.data(),8,other)==S::Denied);
+	CHECK(dispatch("/api/v1/history-commit",token.data(),8,peer,0)==S::Invalid && !writer.writing());
+	const auto operations=p.operations;
+	CHECK(send("/api/v1/history-commit")==S::Ok && written==1 && out[0]==1 && writer.writing());
+	for(unsigned i=0;i<5;++i){ http.advance(clock,yes,evidence); } CHECK(p.operations==operations);
+	CHECK(send("/api/v1/history-commit")==S::Conflict);
+	CHECK(!http.responseComplete(peer,id(),false,now) && !writer.pending());
+	CHECK(send("/api/v1/history-status")==S::Ok && out[0]==8 && p.operations==operations);
+	CHECK(prepare()==S::Ok && coordinator.physical(2,now) && send("/api/v1/history-commit")==S::Ok && out[0]==1);
+	CHECK(http.responseComplete(peer,id(),true,now) && !http.responseComplete(peer,id(),true,now));
+	for(unsigned i=0;i<110 && writer.writing();++i){ http.advance(clock,yes,evidence); }
+	CHECK(!writer.pending() && f.revision()==2 && send("/api/v1/history-status")==S::Ok && out[0]==2);
+	CHECK(dispatch("/api/v1/history-status",token.data(),8,other)==S::Denied);
+	CHECK(send("/api/v1/history-commit")==S::Conflict);
+	imageWrite32(edit.data(),f.revision()); edit[16]='y'; CHECK(prepare()==S::Ok && send("/api/v1/history-cancel")==S::Ok && !writer.pending());
+	CHECK(send("/api/v1/history-status")==S::Ok && out[0]==8);
+	CHECK(prepare()==S::Ok && coordinator.physical(3,now) && send("/api/v1/history-commit")==S::Ok && out[0]==1);
+	now+=30000; http.advance(clock,yes,evidence); CHECK(!writer.pending() && send("/api/v1/history-status")==S::Ok && out[0]==8 && f.revision()==2);
+	http.channelClosed(peer.channel); CHECK(send("/api/v1/history-status")==S::Denied);
+}
+int main(){ testHistoryHttp(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
