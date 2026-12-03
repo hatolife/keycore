@@ -99,6 +99,22 @@ class MetadataTest(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			encode(doc)
 
+	def test_backup_roundtrip(self):
+		import struct
+		import zlib
+		from keymap_history import History
+		from selective_backup import export, decode as decode_backup, plan_import
+		image = struct.pack('<4sBBHI', b'KCKM', 1, 1, 1, 7) + bytes([4,0,0,0])
+		history = History(image + struct.pack('<I', zlib.crc32(image)), saved_at='2026-12-03T00:00:00Z')
+		updated = plan_label(self.raw, records(self.raw)[0], '仕事用')
+		updated = plan_comment(updated, records(updated)[0], '備考')
+		data = export(['inventory'], inventory=decode(updated))
+		self.assertEqual(decode_backup(data)['inventory'], decode(updated))
+		plan = plan_import(data, ['inventory'], history, self.doc)
+		self.assertEqual(plan['before'], (history.encode(), self.raw))
+		self.assertEqual(plan['after'], (history.encode(), updated))
+		self.assertEqual(encode(self.doc), self.raw)
+
 	def test_corrupt_inventory(self):
 		for raw in (b'{', b'{"version":1,"version":1,"items":[]}'):
 			with self.assertRaises(ValueError):
