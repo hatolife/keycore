@@ -30,7 +30,7 @@ public:
 	void poll(std::uint32_t now){ cm_.poll(now); service_.poll(now); }
 	static bool matches(const ManagerHttpRequest& req){
 		if(!req.post){ return false; }
-		return req.path.equals("/api/v1/passkeys-open") || req.path.equals("/api/v1/passkeys-read") || req.path.equals("/api/v1/passkeys-delete-prepare") || req.path.equals("/api/v1/passkeys-delete-auth-begin") || req.path.equals("/api/v1/passkeys-delete-commit") || req.path.equals("/api/v1/passkeys-delete-cancel");
+		return req.path.equals("/api/v1/passkeys-cm-authenticate") || req.path.equals("/api/v1/passkeys-open") || req.path.equals("/api/v1/passkeys-read") || req.path.equals("/api/v1/passkeys-delete-prepare") || req.path.equals("/api/v1/passkeys-delete-auth-begin") || req.path.equals("/api/v1/passkeys-delete-commit") || req.path.equals("/api/v1/passkeys-delete-cancel");
 	}
 	// 成功応答の配送まで同じ所有者ログインと独立CM権限に拘束する。
 	bool permit(const ManagerHttpPeer& p,std::uint32_t now){
@@ -43,6 +43,17 @@ public:
 		if(!matches(req)){ return S::NotFound; }
 		if(!peer(p)){ return S::Denied; }
 		const auto session=owner_.sessionId(p.channel,now); if(!session){ return S::Denied; }
+		if(req.path.equals("/api/v1/passkeys-cm-authenticate")){
+			// PINは検証済みHTTPS受信枠の借用だけ。交換層が処理終了時に消去する。
+			if(!req.body.data || !req.body.size || req.body.size>63){ return S::Invalid; }
+			clearBinding();
+			if(!cm_.authenticate(p,reinterpret_cast<const std::uint8_t*>(req.body.data),req.body.size,[&](){ return service_.currentTime(now); })){ return S::Denied; }
+			now=service_.currentTime(now);
+			const auto fresh=cm_.lease(p,session,now);
+			if(!fresh){ return S::Denied; }
+			response_=bound_=p; session_=boundSession_=session; lease_=boundLease_=fresh;
+			return S::Ok;
+		}
 		const auto lease=cm_.lease(p,session,now); if(!lease){ clearBinding(); return S::Denied; }
 		if(bound_.channel!=p.channel || bound_.generation!=p.generation || boundSession_!=session || boundLease_!=lease){ clearBinding(); bound_=p; boundSession_=session; boundLease_=lease; }
 		const auto result=http_.handle(req,p,now,out,capacity,written);
