@@ -18,4 +18,6 @@ for compiler in gcc clang; do
 	done
 	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -pthread -DENABLE_EMULATION -I"$root/keycore/auth/entropy" -I"$MBEDTLS_DIR/include" "$root/tests/rng_service.cpp" "$root/keycore/auth/entropy/rng_service.cpp" "$@" -o "$work/test"
 	"$work/test"
+	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -pthread -DENABLE_EMULATION -I"$root/keycore/include" -I"$root/keycore/auth/entropy" -I"$MBEDTLS_DIR/include" "$root/tests/manager_entropy_dispatch.cpp" "$root/keycore/auth/entropy/rng_service.cpp" "$@" -o "$work/test"
+	"$work/test"
 done
