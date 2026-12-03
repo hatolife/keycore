@@ -2,6 +2,9 @@
 #include "slave.hpp"
 #include <layer_tap.hpp>
 #include <keyboard_hid.hpp>
+#ifdef SS44_LOCAL_CAPTURE_PREVIEW
+#include "local_capture.hpp"
+#endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 #include <dance_pipeline.hpp>
 #endif
@@ -25,6 +28,10 @@ class Master {
 #endif
 	keycore::SplitMaster<KeysPerSide> link_;
 	ScanQuiet quiet_;
+#ifdef SS44_LOCAL_CAPTURE_PREVIEW
+	LocalCapture<KeysPerSide> capture_;
+	LocalPhysicalInput<KeysPerSide> physical_;
+#endif
 public:
 #ifdef SS44_TAP_DANCE_PREVIEW
 	Master(const std::array<keycore::Action,KeyCount*Layers>& map,std::uint32_t tappingTerm,std::uint32_t replyTimeout,std::uint32_t linkTimeout,const keycore::DanceBinding* bindings=nullptr,std::uint32_t danceTerm=175):layers_(map.data(),KeyCount,Layers),bindings_(bindings),engine_(states_.data(),dancing_.data(),KeyCount,tappingTerm,danceTerm,Resolve{this},ResolveDance{this},Emit{this}),link_(KeysPerSide,replyTimeout,linkTimeout,0,false,true){}
@@ -37,9 +44,28 @@ public:
 #ifdef SS44_TAP_DANCE_PREVIEW
 		link_.tick(now,[&](keycore::Event e){ engine_.event(e); });
 #endif
+#ifdef SS44_LOCAL_CAPTURE_PREVIEW
+		capture_.begin(now);
+		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ if(capture_.forward(e)){ engine_.event(e); } });
+		physical_.capture(now,debounce_);
+		LocalPhysicalSample sample;
+		if(!physical_.take(sample) || !capture_.finish(sample)){ physical_.reset(); }
+		else{ physical_.capture(now,debounce_); }
+#else
 		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ engine_.event(e); });
+#endif
 		quiet_.sample(now,delay,debounce_);
 	}
+#ifdef SS44_LOCAL_CAPTURE_PREVIEW
+	// 信頼済みの承認待ち制御からのみ指定する。0は新規捕捉の停止とし、捕捉済みキーの解放は継続して消費する。
+	void requestLocalCapture(std::uint32_t mask){ physical_.reset(); capture_.request(mask); }
+	// 左側の実走査が完了した直後にだけ取得し、承認処理へ渡す。
+	bool takeLocalPhysical(std::uint32_t now,LocalPhysicalSample& out){
+		out={}; LocalPhysicalSample candidate;
+		if(!physical_.take(candidate) || now-candidate.now>5u){ return false; }
+		out=candidate; return true;
+	}
+#endif
 	bool poll(std::uint32_t now,Frame& request){ return link_.poll(now,request); }
 	bool receive(const Frame& frame,std::uint32_t now){ return link_.receive(frame,now,[&](keycore::Event e){ engine_.event(e); }); }
 	void remote(keycore::Event e){ if(e.key>=KeysPerSide && e.key<KeyCount){ engine_.event(e); } }
