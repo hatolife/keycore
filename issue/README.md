@@ -76,7 +76,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0050](0050-runtime-memory.md) | I | 実行時RAMの予算管理・割当制限（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | — |
 | [0051](0051-repository-layout.md) | E | リポジトリ構成整理とSS44の移管 | 完了 | 移管・外部CMake・ホスト試験・ARM生成確認完了、旧ブランチ保持 | — |
 | [0052](0052-spec-decisions.md) | A–G | 仕様検討事項（利用者判断） | 作業中 | 子チケットで利用者判断を管理 | — |
-| [0053](0053-manager-platform.md) | D | Managerの実装方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
+| [0053](0053-manager-platform.md) | D | Managerの実装方式 | 完了 | 本体Web UI・複数モード・FIDO独立を決定、実装は0024/0025等 | [0052](0052-spec-decisions.md) |
 | [0054](0054-manager-auth-choice.md) | D/G | Managerの利用者認証方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0055](0055-backup-crypto-choice.md) | D/G | バックアップ暗号化方式・復旧鍵 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0056](0056-local-storage-choice.md) | D/G | Managerの通常保存時のデータ保護 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
