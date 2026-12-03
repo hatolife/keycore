@@ -19,6 +19,7 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	bool (*const historyReserve_)(const std::uint8_t*,std::size_t,std::uint32_t);
 	std::array<std::uint8_t,48> historyCommand_{};
 	std::size_t historyReceived_=0;
+	std::uint32_t historyMode_=0,historySince_=0;
 	bool historyReceiving_=false;
 	keycore::ConfigPacket response_{};
 	std::uint32_t receipt_=0,session_=0;
@@ -36,14 +37,15 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	void syncOperation(const Evidence& e){
 		if(operationState_==1 && (!flow_.operationStatus(e,operationReceipt_) || (operationRequest_[1]!=3 && !normal_.active()))){ denyOperation(); }
 	}
-	void clearHistoryCommand(){ historyCommand_.fill(0); historyReceived_=0; historyReceiving_=false; }
+	void clearHistoryCommand(){ historyCommand_.fill(0); historyReceived_=0; historyReceiving_=false; historyMode_=historySince_=0; }
+	void expireHistory(const Evidence& e,bool allowed,bool idle){ if(historyReceiving_ && (!e.context.eligible || !allowed || !idle || e.transactionActive || e.context.mode!=historyMode_ || e.now-historySince_>=30000u)){ clearHistoryCommand(); } }
 	bool historySet(const keycore::ConfigPacket& p,const Evidence& e,bool allowed,bool idle){
 		if(!historyReserve_){ response_[3]=3; return true; }
 		if(!allowed || !idle || e.transactionActive || operationState_==1 || flow_.state()==State::Pending){ clearHistoryCommand(); response_[3]=4; return true; }
 		if(p[1]==27 || p[1]==29){
 			clearHistoryCommand();
 			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ response_[3]=2; return true; } }
-			historyReceiving_=p[1]==27; return true;
+			historyReceiving_=p[1]==27; if(historyReceiving_){ historyMode_=e.context.mode; historySince_=e.now; } return true;
 		}
 		if(!historyReceiving_ || historyReceived_>=historyCommand_.size() || keycore::imageRead32(p.data()+4)!=historyReceived_){ clearHistoryCommand(); response_[3]=2; return true; }
 		std::copy_n(p.data()+8,8,historyCommand_.data()+historyReceived_); historyReceived_+=8; return true;
@@ -115,6 +117,7 @@ public:
 	void reset(){ denyOperation(); normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); clearHistoryCommand(); if(historyReserve_){ historyReserve_(nullptr,0,session_); } gate_.reset(); pending_=locked_=false; response_={}; }
 	// 保留中はRAM候補だけを保持する。物理ジェスチャー中の入力停止不足で候補を破棄しない。
 	void tick(const Evidence& e,bool allowed,bool idle){
+		expireHistory(e,allowed,idle);
 		if(style_!=2){ normal_.tick(e.context.usb,e.now,allowed,idle); return; }
 		syncOperation(e);
 		normal_.tick(e.context.usb,e.now,flow_.sessionAllowed(e),operationState_==1 || idle);
@@ -127,11 +130,11 @@ public:
 		if(!data || size!=response_.size() || pending_){ reset(); return false; }
 		// 実接続の世代失効はボード側が処理済み。初回要求で成立済み物理承認を消さない。
 		if(session_!=e.context.usb){ clearHistoryCommand(); if(historyReserve_){ historyReserve_(nullptr,0,session_); } denyOperation(); operationReceipt_=0; operationState_=0; receipt_=0; receiptState_=State::Idle; tracked_=false; session_=e.context.usb; }
-		syncOperation(e);
+		syncOperation(e); expireHistory(e,allowed,idle);
 		keycore::ConfigPacket p{}; std::copy_n(data,size,p.begin());
 		response_={}; pending_=true; response_[0]=1; response_[1]=p[1]; response_[2]=p[2];
-		if(p[0]!=1){ response_[3]=1; return true; }
-		if(p[3]){ response_[3]=2; return true; }
+		if(p[0]!=1){ clearHistoryCommand(); response_[3]=1; return true; }
+		if(p[3]){ clearHistoryCommand(); response_[3]=2; return true; }
 		if(p[1]>=27 && p[1]<=29){ return historySet(p,e,allowed,idle); }
 		if(historyReceiving_ && p[1]!=9){ clearHistoryCommand(); }
 		if(p[1]>=23 && p[1]<=26){ return operationSet(p,e,allowed,idle,operationAllowed); }
@@ -178,10 +181,10 @@ public:
 		const auto token=keycore::imageRead32(p.data()+8);
 		const auto flags=keycore::imageRead32(p.data()+12);
 		// 新規予約専用要求は旧受付番号への応答や保存の再開を許さない。
-		if(!board_ || keycore::imageRead32(p.data()+4)!=board_ || !token || flags>(p[1]==9?(historyReserve_?2u:1u):0u) || (flags && token<=receipt_)){ response_[3]=2; return true; }
+		if(!board_ || keycore::imageRead32(p.data()+4)!=board_ || !token || flags>(p[1]==9?(historyReserve_?2u:1u):0u) || (flags && token<=receipt_)){ clearHistoryCommand(); response_[3]=2; return true; }
 		if(p[1]==9 && token!=receipt_){
 			if(token<receipt_){ response_[3]=2; return true; }
-			if(flow_.state()==State::Pending || e.transactionActive){ response_[3]=5; return true; }
+			if(flow_.state()==State::Pending || e.transactionActive){ clearHistoryCommand(); response_[3]=5; return true; }
 			auto value=State::Denied;
 			if(flow_.state()==State::CommitUncertain){ value=State::CommitUncertain; }
 			else if(saveAllowed){
@@ -196,6 +199,7 @@ public:
 			if(value!=State::Pending && historyReserve_){ historyReserve_(nullptr,0,e.context.usb); }
 			receipt_=token; receiptState_=value; tracked_=value==State::Pending; response_[12]=wire(value);
 		}else{
+			clearHistoryCommand();
 			if(token!=receipt_){ response_[3]=8; return true; }
 			response_[12]=wire(result());
 		}
