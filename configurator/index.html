@@ -24,6 +24,7 @@
 <h2 id="selected">キーを選択してください。</h2>
 <div id="editor" hidden>
 <label>動作<select id="kind"><option value="normal">通常キー / 修飾キー</option><option value="none">無効</option><option value="transparent">透過</option><option value="mo">Momentary Layer</option><option value="modtap">Mod-Tap</option><option value="layertap">Layer-Tap</option></select></label>
+<label>キー名称<select id="usage-choice"><option value="">数値指定</option></select></label>
 <label>HID Usage (10進)<input id="usage" type="number" min="0" max="223" step="1"></label>
 <label>修飾ビット (10進)<input id="mods" type="number" min="0" max="255" step="1"></label>
 <label>Hold Layer<input id="hold" type="number" min="1" max="31" step="1"></label>
@@ -35,6 +36,19 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let model=null, selected=-1;
+// 一般キーとJISキーの名称を表示する。未掲載のUsageも数値指定できる。
+const usageNames=new Map([[0,'なし（修飾のみ）'],[0x87,'ろ'],[0x89,'円 / ¥'],[0x8a,'変換'],[0x8b,'無変換'],[0x88,'かな']]);
+function addUsageNames(start,names){names.forEach((name,i)=>usageNames.set(start+i,name));}
+addUsageNames(4,Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ'));
+addUsageNames(30,Array.from('1234567890'));
+addUsageNames(40,['Enter','Esc','Backspace','Tab','Space','-','=','[',']','Backslash','Non-US #',';','Quote','Grave',',','.','/','Caps Lock']);
+addUsageNames(58,Array.from({length:12},(_,i)=>'F'+(i+1)));
+addUsageNames(70,['Print Screen','Scroll Lock','Pause','Insert','Home','Page Up','Delete','End','Page Down','Right','Left','Down','Up']);
+for(const [usage,label] of [...usageNames].sort((a,b)=>a[0]-b[0])){const o=document.createElement('option');o.value=String(usage);o.textContent=label+' ('+usage+')';$('usage-choice').append(o);}
+function usageName(u){return usageNames.get(u)||'HID '+u;}
+function syncUsageChoice(){const u=$('usage').valueAsNumber;$('usage-choice').value=usageNames.has(u)?String(u):'';}
+$('usage-choice').addEventListener('change',()=>{if($('usage-choice').value!=='')$('usage').value=$('usage-choice').value;});
+$('usage').addEventListener('input',syncUsageChoice);
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 function validate(a,layers){const [u,m,l,f]=a;return a.length===4&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)&&l<layers&&f<=2&&!(f===2&&(u||m||l))&&(!u||(u>=4&&u<224))&&!(l&&(m||(u&&f!==1)))&&!(f===1&&(!u||(!m&&!l)));}
 function decode(bytes){
@@ -50,16 +64,16 @@ function encode(m){
  const b=new Uint8Array(16+4*m.actions.length),v=new DataView(b.buffer);b.set([75,67,75,77,1,m.layers]);v.setUint16(6,m.keys,true);v.setUint32(8,m.board,true);
  m.actions.forEach((a,i)=>{if(!validate(a,m.layers))throw Error('不正なアクションです。');b.set(a,12+4*i);});v.setUint32(b.length-4,crc32(b.subarray(0,-4)),true);return b;
 }
-function name(a){const [u,m,l,f]=a;if(f===2)return '透過';if(f===1)return l?'LT '+l+' / '+u:'MT '+m+' / '+u;if(l)return 'MO '+l;if(!u&&!m)return '無効';return (m?'M'+m+' + ':'')+(u>=4&&u<=29?String.fromCharCode(61+u):'HID '+u);}
+function name(a){const [u,m,l,f]=a;if(f===2)return '透過';if(f===1)return l?'LT '+l+' / '+usageName(u):'MT '+m+' / '+usageName(u);if(l)return 'MO '+l;if(!u&&!m)return '無効';return (m?'M'+m+' + ':'')+(u?usageName(u):'修飾のみ');}
 function render(){
  $('keys').replaceChildren();const offset=Number($('layer').value)*model.keys;
  for(let k=0;k<model.keys;k++){const b=document.createElement('button');b.type='button';b.textContent=k+' · '+name(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));b.addEventListener('click',()=>{selected=k;render();edit();});$('keys').append(b);}
 }
 function edit(){
  const a=model.actions[Number($('layer').value)*model.keys+selected],[u,m,l,f]=a;$('selected').textContent='キー '+selected;$('editor').hidden=false;
- $('kind').value=f===2?'transparent':f===1?(l?'layertap':'modtap'):l?'mo':(u||m)?'normal':'none';$('usage').value=u;$('mods').value=m;$('hold').value=l||1;syncFields();
+ $('kind').value=f===2?'transparent':f===1?(l?'layertap':'modtap'):l?'mo':(u||m)?'normal':'none';$('usage').value=u;syncUsageChoice();$('mods').value=m;$('hold').value=l||1;syncFields();
 }
-function syncFields(){const k=$('kind').value;$('usage').disabled=!['normal','modtap','layertap'].includes(k);$('mods').disabled=!['normal','modtap'].includes(k);$('hold').disabled=!['mo','layertap'].includes(k);}
+function syncFields(){const k=$('kind').value;$('usage').disabled=!['normal','modtap','layertap'].includes(k);$('usage-choice').disabled=$('usage').disabled;$('mods').disabled=!['normal','modtap'].includes(k);$('hold').disabled=!['mo','layertap'].includes(k);}
 $('kind').addEventListener('change',syncFields);
 $('file').addEventListener('change',async()=>{
  try{const file=$('file').files[0];if(!file)return;const next=decode(new Uint8Array(await file.arrayBuffer()));model=next;selected=-1;$('meta').textContent=model.keys+' キー / '+model.layers+' レイヤー / Board 0x'+model.board.toString(16);$('layer').replaceChildren();for(let i=0;i<model.layers;i++){const o=document.createElement('option');o.value=i;o.textContent='Layer '+i;$('layer').append(o);}$('panel').hidden=false;$('editor').hidden=true;$('selected').textContent='キーを選択してください。';$('hold').max=model.layers-1;$('download').disabled=false;render();$('status').textContent='読み込み完了。';}
