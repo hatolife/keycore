@@ -52,3 +52,4 @@
 | [0046](0046-save-task-integration.md) | 予約版Picoの保存HIDと外側タスクの接続 (D) | 完了 | 明示実験書込み版の実装・ARM生成確認済み、実機は親チケット | [0015](0015-keymap-journal.md) |
 | [0047](0047-save-workflow.md) | PC側の明示保存操作と結果照会 (D) | 完了 | 一回限りの保存操作層・既存Client統合試験完了 | [0015](0015-keymap-journal.md) |
 | [0048](0048-ss44-configuration-session.md) | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 作業中 | v1/v2 ARM生成・入力停止・許可状態管理試験済み、専用GPIO接続残り | [0019](0019-ss44-consumer.md) |
+| [0049](0049-usb-set-completion.md) | 設定HID SET_REPORTの実転送完了検査 (D) | 作業中 | 固定版TinyUSBのSET_REPORT実転送完了証拠を実装予定 | [0048](0048-ss44-configuration-session.md) |

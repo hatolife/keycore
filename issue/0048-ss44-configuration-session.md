@@ -38,3 +38,5 @@ SS44 [d600b51](https://github.com/hatolife/ss44/commit/d600b5119de0d8c2e4114b21f
 ## ARM生成と追加回帰
 
 [run 47001535414](https://github.com/hatolife/keycore/actions/runs/47001535414) 成功。artifact-build `3b1dd5ca059e5fbf54d977e1c3f07f344be465ae`、KeyCore `04743fd68a968a0f9beb73091ad14736e3dedd11`、SS44 `b7170dc7015ba361059152c42697d245ffae9e85`（ConfigPermissionはこの生成後の別変更）。通常/予約/v2予約masterはいずれもFlash span 476160 B、RAM割当96888 B。両予約版1860 UF2ブロックはすべて許可範囲。slave 15104 B/1908 B。v2予約master SHA256 `eb59d7c91667af15b810a85cf2d0af078f5d92bab94bfb0b9ffbfc4e2980b703`、slave `7e4b7b2017cfe645fc58e8dfb8d0f1d951b8b2bf16c553f1d76e9453d38c2ad3`。追加の既存split_protocol/transport/busは3ファイルのblob SHA一致後、GCC/Clang ASan/UBSan各3/3 PASS。今回の対象8試験（KeyCore split 5、SS44 3）各コンパイラで成功。全体CMake/全体回帰、チケット一覧スクリプトの全件照合は未実施。書込みなし、実機未試験。次は専用GPIOの明示実験構成、上流LED設定競合検査とRAM設定許可、予約領域の外部ボード接続。現時点で物理保存を有効にしない。
+
+SS44 f5d2c99でConfigGpioを追加。初期競合・所有喪失時は再取得せず、再起動まで拒否する。GCC/Clang C++14 ASan/UBSan模擬試験各PASS、追加ソースのblob照合済み。固定TinyUSBのSET_REPORT受信完了の検証が必要と判明したため、[0049](0049-usb-set-completion.md) を先行し、実験RAM設定許可への接続はその後に行う。
