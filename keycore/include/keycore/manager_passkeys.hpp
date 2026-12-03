@@ -1,15 +1,11 @@
 #pragma once
 #include <keycore/manager_write_coordinator.hpp>
+#include <keycore/manager_http_peer.hpp>
 #include <cstddef>
 #include <cstring>
 namespace keycore {
 enum class ManagerPasskeyResult : std::uint8_t { Ok, Denied, Busy, Invalid, Conflict, Unavailable, Unknown, Unsupported };
-struct ManagerPasskeyPeer {
-	std::uint64_t channel=0;
-	std::uint32_t generation=0;
-	ManagerTransport transport=ManagerTransport::Http;
-	bool usbManagement=false;
-};
+using ManagerPasskeyPeer=ManagerHttpPeer;
 // 保存領域の単調世代は内部専用。標準CTAPを含む全変更で更新する。
 struct ManagerPasskeyInfo {
 	std::uint64_t revision=0;
