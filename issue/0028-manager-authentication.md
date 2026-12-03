@@ -158,3 +158,8 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。tests/manager_enrollm
 実装 aadb76bd3b1279df8a86d63d6a4cef5aa750ab56 / cde00994c21ff9135e440a1bbdf4817772fda4bc / 792504fbf9a5ac9ad0d1c4009bdebcfaa5c77fb6、試験 989e39984be2fc86a1f043377f9044d68adf4b1e / a3546cc51c16780078f34d81f5fc763b905ef843。
 
 残り: RP2040での安全な最新記録・耐久性・Flash実装、全認証手段喪失時のManager保護対象限定消去と再登録、認証解除仕様（機密機能を認証なしにしない）、TLS/HTTP APIと認証の接続、製品乱数・物理承認・秘密消去との統合、KDF性能・RAM/Flash評価、固定版/ARM/全体回帰/実機0072。実装の一部は完成したが製品認証は未有効化であり、作業中を維持する。
+
+
+## 0015回帰からの確認事項（2026-12-03）
+
+固定505b5b22a88b24668acf8ea3633f2ce5fca6d62dの共通CTestでGCC/Clangともmanager_owner_auth（tests/manager_owner_auth.cpp:27、DeletePasskeyのadmit条件）が失敗した。現在の認証・物理承認仕様との照合および最新固定版での再検証を行う。0015側では認証条件・期待値を変更していない。詳細は0015/0022。
