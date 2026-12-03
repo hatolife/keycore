@@ -115,6 +115,19 @@ public:
 		if(owner_.sessionId(p.channel,now)!=session_ || p.generation!=access_.generation() || now-opened_>=60000u){ clear(); return R::Denied; }
 		index_=index; selectedValid_=true; out=selected_.display; return R::Ok;
 	}
+	// 0032等の信頼済み内部処理専用。表示済みの同一行だけを共有読取り排他下で借用する。
+	// visitは同期の読取り/候補生成だけを行う。別の排他を取得せず、失敗時の候補や識別子を保持しない。
+	template<class Visit> R inspectSelected(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,Visit visit){
+		poll(now);
+		if(!peer(p,now) || !same(p) || view!=view_){ return R::Denied; }
+		if(pending_.target){ return R::Busy; }
+		if(!selectedValid_ || index!=index_){ return R::Invalid; }
+		const auto lock=coordinator_.beginRead(now); if(!lock){ return R::Busy; }
+		const bool ok=backend_.withVerifiedRecord(session_,info_,index,selected_,visit);
+		const bool finished=coordinator_.finishRead(lock); now=currentTime(now); poll(now);
+		if(!ok || !finished || !same(p) || view!=view_){ clear(); return R::Conflict; }
+		return R::Ok;
+	}
 	// 削除対象は直前に表示した1件に限る。対象を選択した後で別のレコードに差し替えない。
 	R prepare(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t index,bool confirmed,std::uint32_t now,std::uint64_t& target){
 		target=0; poll(now);
