@@ -2,11 +2,11 @@
 
 親: [0019 SS44外部プロジェクト導入](0019-ss44-consumer.md)
 状態: 作業中
-進捗: v1/v2 ARM生成・入力停止・許可状態管理試験済み、専用GPIO接続残り
+進捗: 専用GPIO・明示RAM設定版のホスト統合試験済み、ARM生成残り
 
 - [x] USBリセット、切断、サスペンドによる保留中設定応答の失効を接続世代で管理する。
 - [x] 模擬接続で世代変更・再接続・古い応答拒否を試験する。
-- [ ] 左側物理設定許可と認証物理承認を分離し、GPIOとキー処理の競合を整理する。
+- [x] 左側物理設定許可と認証物理承認を分離し、GPIOとキー処理の競合を整理する。
 - [x] 左右生入力・デバウンス・Tap/Hold・通信断・未送信レポートの停止条件を設計する。
 
 SS44 keycore-preview b21af9a6e84fa575ce68bdad0063e8764c45c104 を基準とする。GP5は既存列GPIO、GP29は左右通信。Pico専用の設定許可・予約ポートをそのまま有効化しない。既存main/Vial/PCBに変更を加えず、読み取り専用動作を維持して接続世代を先行する。実Flash接続はこのチケットの対象外。
@@ -42,3 +42,5 @@ SS44 [d600b51](https://github.com/hatolife/ss44/commit/d600b5119de0d8c2e4114b21f
 SS44 f5d2c99でConfigGpioを追加。初期競合・所有喪失時は再取得せず、再起動まで拒否する。GCC/Clang C++14 ASan/UBSan模擬試験各PASS、追加ソースのblob照合済み。固定TinyUSBのSET_REPORT受信完了の検証が必要と判明したため、[0049](0049-usb-set-completion.md) を先行し、実験RAM設定許可への接続はその後に行う。
 
 SS44 c041732でRP2040 ConfigGpioPortを追加し、実SDK固定版のio_bank0/pads_bank0レジスタ・ビット定義を確認。模擬レジスタ試験GCC/Clang ASan/UBSan各PASS。初期割当、方向、pull、入力有効、LED互換を検査し、所有喪失後は再取得しない。KeyCore stage-ss44-ram.pyは固定LEDソースのblob検査後に、実験構成のみGP16 WS2812を許可し、それ以外ではdummy LEDを選ぶ。Pimoroni等の隣接GPIO出力も拒否する。永続LED設定を書き換えない。Pythonステージング模擬4/4 PASS。ARM・実機未確認。
+
+SS44 5e58291でGP8/ConfigPermission/SET実転送証拠を実ボードのRAM単一設定へ接続し、模擬統合試験各PASS。KEYCORE_EXTERNAL_RAM_CONFIG=1を予約版外部RP2040-Zero/v2に限定し、固定TinyUSBステージとLED競合対策を適用。通常版・既存v2読取版は維持。Flash・一括適用は未接続。GPIO配線とLED競合検査は実機未確認。ARM生成を要求する。

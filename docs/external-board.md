@@ -20,3 +20,5 @@ sh scripts/build-auth.sh integrated
 出力は build/external-waveshare_rp2040_zero-integrated。外部プロジェクトのCMakeは信頼できる作業コピーのみ指定する。通常のPico試作版との出力混在を避ける。ボードに固有のピン競合、設定許可、Flash領域は別途確認する。
 
 外部分割ボードが対応する場合、`KEYCORE_SPLIT_RAW_EVIDENCE=1` を明示指定するとCMake変数 `KEYCORE_SPLIT_RAW_EVIDENCE=ON` が渡され、生成先に `-split-v2` を付加する。対応ボード固有のCMakeが実際のv2を選択する。標準のPicoビルドでは拒否する。SS44では通常版v1と任意の読み取り専用v2を分け、物理設定許可やFlash書込みは有効化しない。
+
+SS44の実験RAM版は `KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1` を同時指定する。RP2040-Zero外部ボードに限定し、`-reserved-split-v2-ram` の別出力先を使用する。固定TinyUSBの実SET転送証拠とGP8物理設定許可を要求する。LEDはGP16の既定WS2812構成以外でdummyに切り替え、設定変更を拒否する（永続LED設定は変更しない）。単一キーRAM変更のみでFlash書込みを許可しない。実機未確認。

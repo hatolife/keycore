@@ -28,6 +28,14 @@ case "$split_raw" in
 		set -- "$@" -DKEYCORE_SPLIT_RAW_EVIDENCE=ON ;;
 	*) printf 'Invalid KEYCORE_SPLIT_RAW_EVIDENCE\n' >&2; exit 2 ;;
 esac
+# SS44のRAM設定実験は予約版・v2の外部RP2040-Zeroに限定する。
+ram_config=${KEYCORE_EXTERNAL_RAM_CONFIG:-0}
+case "$ram_config" in
+	0) ;;
+	1) [ "$split_raw" = 1 ] && [ "$board" = waveshare_rp2040_zero ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 1 ] || { printf 'RAM configuration requires reserved external RP2040-Zero split v2\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_EXTERNAL_RAM_CONFIG=ON ;;
+	*) printf 'Invalid KEYCORE_EXTERNAL_RAM_CONFIG\n' >&2; exit 2 ;;
+esac
 # 読取り専用の試作ポートは予約版Pico 1のみ明示的に有効化する。
 port=${KEYCORE_EXPERIMENTAL_RESERVED_PORT:-0}
 case "$port" in
@@ -68,7 +76,7 @@ verify "$PICO_FIDO_DIR/pico-keys-sdk" "$PICO_KEYS_REV"
 verify "$PICO_SDK_PATH" "$PICO_SDK_REV"
 verify "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$MBEDTLS_REV"
 verify "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor" "$TINYCBOR_REV"
-if [ "$usb_completion" = 1 ]; then verify "$PICO_SDK_PATH/lib/tinyusb" "$TINYUSB_REV"; fi
+if [ "$usb_completion" = 1 ] || [ "$ram_config" = 1 ]; then verify "$PICO_SDK_PATH/lib/tinyusb" "$TINYUSB_REV"; fi
 # 前回のCMakeキャッシュや生成物を再利用しない。
 mkdir -p "$root/build"
 run=$(mktemp -d "$root/build/$name.XXXXXX")
@@ -91,10 +99,12 @@ case "$reserve" in
 	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
 esac
 if [ "$port" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source"; fi
-if [ "$usb_completion" = 1 ]; then
+if [ "$usb_completion" = 1 ] || [ "$ram_config" = 1 ]; then
 	python3 "$root/scripts/stage-tinyusb-save.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
-	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON
+	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb"
 fi
+if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON; fi
+if [ "$ram_config" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
 if [ "$write_save" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_SAVE_WRITE=ON; fi
 cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root" "$@"
 cmake --build "$build"
@@ -107,6 +117,7 @@ if [ "$port" = 1 ]; then name="$name-port"; fi
 if [ "$usb_completion" = 1 ]; then name="$name-usb"; fi
 if [ "$write_save" = 1 ]; then name="$name-write"; fi
 if [ "$split_raw" = 1 ]; then name="$name-split-v2"; fi
+if [ "$ram_config" = 1 ]; then name="$name-ram"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
