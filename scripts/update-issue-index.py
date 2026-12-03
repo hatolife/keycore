@@ -1,11 +1,51 @@
 #!/usr/bin/env python3
 """作業チケット一覧を生成・検査する。"""
 import argparse
+import json
 from pathlib import Path
 import re
 import sys
 
 STATES = ('未着手', '作業中', '完了')
+
+
+def load_milestones(directory, rows):
+	# 定義とチケットの所属を一元管理し、全件の所属を検証する。
+	def unique_object(pairs):
+		result = {}
+		for key, value in pairs:
+			if key in result:
+				raise ValueError(f'duplicate milestone JSON key: {key}')
+			result[key] = value
+		return result
+
+	data = json.loads((directory / 'milestones.json').read_text(encoding='utf-8'), object_pairs_hook=unique_object)
+	if not isinstance(data, dict) or set(data) != {'milestones', 'tickets'}:
+		raise ValueError('invalid milestone manifest')
+	definitions, assignments = data['milestones'], data['tickets']
+	if not isinstance(definitions, list) or not definitions or not isinstance(assignments, dict):
+		raise ValueError('invalid milestone definitions or assignments')
+	known = []
+	for item in definitions:
+		if not isinstance(item, dict) or set(item) != {'id', 'title', 'description'} or any(not isinstance(value, str) or not value.strip() or '\n' in value or '\r' in value for value in item.values()):
+			raise ValueError('invalid milestone definition')
+		if not re.fullmatch(r'[A-Z][0-9]*', item['id']) or item['id'] in known:
+			raise ValueError('invalid or duplicate milestone ID')
+		known.append(item['id'])
+	if set(assignments) != set(rows):
+		raise ValueError(f'milestone assignment mismatch: missing={sorted(set(rows) - set(assignments))}, extra={sorted(set(assignments) - set(rows))}')
+	for issue_id, values in assignments.items():
+		if not isinstance(values, list) or not values or any(not isinstance(value, str) or value not in known for value in values) or len(set(values)) != len(values):
+			raise ValueError(f'{issue_id}: invalid milestone assignment')
+		assignments[issue_id] = sorted(values, key=known.index)
+	return definitions, assignments
+
+
+def milestone_label(values):
+	# A〜Gにまたがる親チケットは短い表記にする。
+	if values == list('ABCDEFG'):
+		return 'A–G'
+	return '/'.join(values)
 
 
 def render(directory):
@@ -44,15 +84,21 @@ def render(directory):
 				raise ValueError(f'{issue_id}: invalid or cyclic parent')
 			seen.add(pid)
 			parent = rows[pid][4]
+	definitions, assignments = load_milestones(directory, rows)
 	# Markdownの表を毎回同じ順序・書式で出力する。
-	output = ['# 作業チケット一覧', '', '状態は未着手・作業中・完了の3種類。進捗・残作業は別列に記載する。ホスト試験完了と実機試験完了は区別する。詳細は各チケットを参照。', '', '| ID | タイトル | 状態 | 進捗・残作業 | 親 |', '|---|---|---|---|---|']
+	output = ['# 作業チケット一覧', '', '状態は未着手・作業中・完了の3種類。進捗・残作業は別列に記載する。ホスト試験完了と実機試験完了は区別する。詳細は各チケットを参照。', '', '## マイルストーン', '', 'A〜Gは既存ロードマップの先行作業、Hは新規基板、Iは初期実装後の拡張。所属は複数指定可能であり、完了状態とは別。実機試験は最終段階に集約する。詳細は[ロードマップ](../docs/roadmap.md)。', '', '| ID | マイルストーン | 目標 |', '|---|---|---|']
+	for item in definitions:
+		title = item['title'].replace('|', r'\|')
+		description = item['description'].replace('|', r'\|')
+		output.append(f"| {item['id']} | {title} | {description} |")
+	output.extend(['', '## チケット一覧', '', 'M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべて。定義と所属は milestones.json で管理する。', '', '| ID | M | タイトル | 状態 | 進捗・残作業 | 親 |', '|---|:---:|---|---|---|---|'])
 	for issue_id, (filename, title, state, progress, parent) in sorted(rows.items()):
 		title = title.replace('|', r'\|')
 		progress = progress.replace('|', r'\|')
 		parent_link = '—'
 		if parent:
 			parent_link = f'[{parent[0]}]({parent[1]})'
-		output.append(f'| [{issue_id}]({filename}) | {title} | {state} | {progress} | {parent_link} |')
+		output.append(f'| [{issue_id}]({filename}) | {milestone_label(assignments[issue_id])} | {title} | {state} | {progress} | {parent_link} |')
 	return '\n'.join(output) + '\n'
 
 
