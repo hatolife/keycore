@@ -91,6 +91,9 @@ def _inspect(data, board_id, order=None, drop_mouse=False, drop_boot=False, allo
         order = [tuple(p) for p in order]
         if sorted(order) != sorted(cells):
             raise ValueError('mapping must contain every physical key exactly once')
+    # SS44の現行製品定義と不一致のイメージを拒否する。
+    if board_id == 0x53533434 and (len(order) != 44 or len(layout) != 5):
+        raise ValueError('SS44 requires 44 keys and 5 layers')
     active = advanced_features(data)
     dance_slots = data.get('tap_dance',[])
     dance_references = []
@@ -155,6 +158,10 @@ def main():
             print(json.dumps(report,ensure_ascii=False,indent=2))
             return 0 if report['convertible'] else 1
         image,report=convert(data,args.board_id,order,args.drop_mouse,args.drop_boot,args.allow_advanced)
+        # 原本やキーID順序表を出力先として上書きしない。
+        for source in (args.input,args.matrix_order):
+            if source is not None and (args.output.resolve() == source.resolve() or (args.output.exists() and args.output.samefile(source))):
+                raise ValueError('output must not overwrite an input file')
         args.output.write_bytes(image)
         print(json.dumps(report,ensure_ascii=False,indent=2))
     except (ValueError,KeyError,TypeError,OSError) as e:
