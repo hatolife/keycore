@@ -26,6 +26,11 @@ public:
 		auto* dance=out.data()+Codec::HeaderBytes+scratch.size();
 		return size && master_.exportDanceImage(map_,dance,size) && codec_.pack(BoardId,scratch,dance,size,out);
 	}
+	// 現用設定の切替は外側タスクで認証・物理許可・USB完了を確認した後だけ実行する。
+	bool apply(const Image& image,std::uint32_t now,bool allowed,bool remoteReleased){
+		typename Codec::View v{};
+		return allowed && remoteReleased && codec_.view(BoardId,image.data(),image.size(),v) && master_.applyConfigurationImage(map_,v.keymap,v.keymapSize,v.dance,v.danceSize,now,allowed,remoteReleased);
+	}
 	// 起動時の信頼済み読み取り処理専用。両画像の検証後、通常入力開始前のMasterにだけ反映する。
 	bool restoreAtBoot(const Image& image){
 		Codec::View v{};
