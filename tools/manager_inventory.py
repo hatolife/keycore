@@ -1,5 +1,6 @@
 """認証済みManager向けのRAM内台帳API。永続化と認証器操作は行わない。"""
-from credential_inventory import decode, encode, plan_recovery, recovery_records
+from uuid import uuid4
+from credential_inventory import TIMES, decode, encode, plan_recovery, recovery_records
 from manager_access import Action
 from passkey_metadata import plan_comment, plan_label, records
 
@@ -32,4 +33,35 @@ class ManagerInventory:
 	def edit_recovery(self, expected, recovery):
 		def edit():
 			self._inventory = plan_recovery(self._inventory, expected, recovery)
+		self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def add_manual_passkey(self, kind, device, service, rp_id, account, comment=''):
+		def edit():
+			if kind not in ('fido2-nondiscoverable', 'u2f'):
+				raise ValueError('invalid manual passkey kind')
+			doc = decode(self._inventory)
+			# 手動登録は存在確認や作成日時の証明ではない。
+			item = dict(id=uuid4().hex, kind=kind, device=device, service=service, rp_id=rp_id, account=account, comment=comment, source='user', presence='unknown', pin_configured=None, recovery='pending', times=dict.fromkeys(TIMES))
+			if doc['version'] == 2:
+				item['display_label'] = ''
+			doc['items'].append(item)
+			self._inventory = encode(doc)
+			return item['id']
+		return self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def correct_manual_passkey(self, expected, service, rp_id, account):
+		def edit():
+			doc = decode(self._inventory)
+			if not isinstance(expected, dict):
+				raise ValueError('invalid selected record')
+			for item in doc['items']:
+				if item['id'] != expected.get('id'):
+					continue
+				# 実機確認済みの記録や古い選択は訂正しない。
+				if item != expected or item['kind'] not in ('fido2-nondiscoverable', 'u2f') or item['source'] != 'user' or item['presence'] != 'unknown' or item['times']['last_verified_at'] is not None:
+					raise ValueError('selected record cannot be corrected')
+				item.update(service=service, rp_id=rp_id, account=account)
+				self._inventory = encode(doc)
+				return
+			raise ValueError('selected record not found')
 		self._access.run_local(Action.EDIT_METADATA, edit)
