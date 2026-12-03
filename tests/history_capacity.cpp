@@ -51,6 +51,7 @@ void testCombinedCandidate(){
 	g.reservedBytes=40960;
 	CHECK(estimateHistoryCapacity(g,5,3).status==HistoryCapacityStatus::Fits);
 	CHECK(estimateHistoryCapacity(g,6,3).status==HistoryCapacityStatus::Fits);
-	CHECK(estimateHistoryCapacity(g,7,3).status==HistoryCapacityStatus::Insufficient);
+	CHECK(estimateHistoryCapacity(g,7,3).status==HistoryCapacityStatus::Fits);
+	CHECK(estimateHistoryCapacity(g,8,3).status==HistoryCapacityStatus::Insufficient);
 }
 int main(){ testCombinedCandidate(); testGeometry(); testOverflow(); testMonotonic(); }
