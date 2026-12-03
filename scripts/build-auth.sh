@@ -207,6 +207,10 @@ ninja -C "$build" -t commands > "$out/ninja-commands.txt"
 if [ "$mode" != baseline ]; then
 	arm-none-eabi-objdump -d --disassemble=cbor_client_pin "$build/pico_fido.elf" > "$out/pin-secret-disassembly.txt"
 	arm-none-eabi-objdump -d --disassemble=mbedtls_platform_zeroize "$build/pico_fido.elf" >> "$out/pin-secret-disassembly.txt"
+	: > "$out/credential-secret-disassembly.txt"
+	for symbol in cbor_make_credential cbor_get_assertion verify_key derive_key scan_files_fido; do
+		arm-none-eabi-objdump -d --disassemble="$symbol" "$build/pico_fido.elf" >> "$out/credential-secret-disassembly.txt"
+	done
 	printf 'PIN secret zeroization references (%s):\n' "$name"
 	if ! grep -E '[[:space:]]bl[x]?[[:space:]].*<mbedtls_platform_zeroize[^>]*>' "$out/pin-secret-disassembly.txt"; then
 		printf '%s\n' 'REVIEW REQUIRED: direct calls not found; inspect optimized/inlined implementation'
