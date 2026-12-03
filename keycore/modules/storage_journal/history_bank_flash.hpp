@@ -28,6 +28,10 @@ template<std::size_t Page,std::size_t Sector,class Device> class HistoryBankFlas
 		for(std::size_t off=0;off<size;off+=Page){ if(!device_.read(address+off,page_.data(),Page) || !std::all_of(page_.begin(),page_.end(),[](std::uint8_t v){ return v==0xff; })){ return false; } }
 		return true;
 	}
+	bool readRange(std::size_t address,std::uint8_t* out,std::size_t size){
+		while(size){ const auto n=std::min(size,Sector-address%Sector); if(!device_.read(address,out,n)){ return false; } address+=n; out+=n; size-=n; }
+		return true;
+	}
 	bool address(unsigned slot,std::size_t off,std::size_t size,bool old,std::size_t& result){
 		FlashLayout legacy{},target{};
 		const auto limit=old?legacyRequired_:bankBytes_;
@@ -38,8 +42,8 @@ public:
 	HistoryBankFlash(Device& device,std::size_t legacyRequired,std::size_t bankBytes,HistoryCapacityGeometry geometry,HistoryLimits limits):device_(device),legacyRequired_(legacyRequired),bankBytes_(bankBytes),geometry_(geometry),limits_(limits){}
 	HistoryBankFlash(const HistoryBankFlash&)=delete;
 	HistoryBankFlash& operator=(const HistoryBankFlash&)=delete;
-	bool read(unsigned slot,std::size_t off,std::uint8_t* out,std::size_t size){ std::size_t a=0; return out && address(slot,off,size,false,a) && device_.read(a,out,size); }
-	bool readLegacy(unsigned slot,std::size_t off,std::uint8_t* out,std::size_t size){ std::size_t a=0; return out && address(slot,off,size,true,a) && device_.read(a,out,size); }
+	bool read(unsigned slot,std::size_t off,std::uint8_t* out,std::size_t size){ std::size_t a=0; return out && address(slot,off,size,false,a) && readRange(a,out,size); }
+	bool readLegacy(unsigned slot,std::size_t off,std::uint8_t* out,std::size_t size){ std::size_t a=0; return out && address(slot,off,size,true,a) && readRange(a,out,size); }
 	bool eraseSector(unsigned slot,std::size_t off){
 		std::size_t a=0;
 		return off%Sector==0 && address(slot,off,Sector,false,a) && device_.erase(a,Sector) && blank(a,Sector);
