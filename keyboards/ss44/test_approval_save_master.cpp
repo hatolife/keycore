@@ -1,6 +1,9 @@
 #include <configuration.hpp>
 #include <keymap_image.hpp>
 #include "default_keymap.hpp"
+#ifdef SS44_TAP_DANCE_PREVIEW
+#include <tap_dance_image.hpp>
+#endif
 #include <algorithm>
 #include <usb_save_hooks.h>
 #include <hardware/gpio.h>
@@ -150,6 +153,24 @@ void testApprovalSave(){
 	for(unsigned i=0;i<20 && !exchange(request(1))[9];++i){ advance(1); }
 	CHECK(exchange(request(1))[9]); status(9,6,1); gesture(); status(10,6,1); step(); remoteRaw=false; advance(150); remoteRaw=true; advance(150);
 	const auto remote=exchange(request(10,6)); CHECK(!remote[3] && remote[12]!=1 && remote[12]!=2); step(); CHECK(writes==6); restore(9);
+#ifdef SS44_TAP_DANCE_PREVIEW
+	// KCTDを含まない現行KCKM形式では、割当の消失につながる保存を拒否する。
+	auto waitIdle=[&](){ for(unsigned i=0;i<20 && !exchange(request(1))[9];++i){ advance(1); } CHECK(exchange(request(1))[9]); };
+	Keymap danceMap=defaultKeymap(); DynamicKeymap danceDynamic(danceMap.data(),KeyCount,Layers);
+	DanceEntry binding{KeysPerSide,0,{{key(20),{},{}},key(21),1}};
+	std::array<std::uint8_t,48> danceImage{}; CHECK(saveDanceImage(danceDynamic,BoardId,&binding,1,danceImage.data(),danceImage.size()));
+	auto beginDance=[&](std::size_t size){ auto p=request(13); imageWrite32(p.data()+4,BoardId); imageWrite32(p.data()+8,static_cast<std::uint32_t>(size)); return p; };
+	auto finishDance=[&](const auto& image){ for(std::size_t i=0;i<image.size();i+=8){ auto p=request(14); imageWrite32(p.data()+4,static_cast<std::uint32_t>(i)); std::copy_n(image.data()+i,8,p.data()+8); CHECK(exchange(p)[3]==0); } CHECK(exchange(request(15))[3]==0); };
+	waitIdle(); CHECK(exchange(beginDance(danceImage.size()))[3]==0); CHECK(exchange(request(9,7))[3]==5); step(); CHECK(writes==6);
+	finishDance(danceImage); const auto info=exchange(request(11)); CHECK(!info[3] && imageRead32(info.data()+4)==danceImage.size());
+	for(std::size_t i=0;i<danceImage.size();i+=8){ auto p=request(12); imageWrite32(p.data()+4,static_cast<std::uint32_t>(i)); const auto r=exchange(p); CHECK(!r[3] && std::equal(r.begin()+8,r.end(),danceImage.begin()+i)); }
+	status(9,7,4); step(); CHECK(writes==6); restore(9);
+	std::array<std::uint8_t,16> emptyDance{}; CHECK(saveDanceImage(danceDynamic,BoardId,nullptr,0,emptyDance.data(),emptyDance.size()));
+	waitIdle(); CHECK(exchange(beginDance(emptyDance.size()))[3]==0); finishDance(emptyDance);
+	const auto emptyInfo=exchange(request(11)); CHECK(!emptyInfo[3] && imageRead32(emptyInfo.data()+4)==emptyDance.size());
+	edit[8]=9; CHECK(exchange(edit)[3]==0); status(9,8,1); CHECK(exchange(beginDance(danceImage.size()))[3]==5);
+	gesture(); status(10,8,1); step(); status(10,8,3); CHECK(writes==6); restore(9);
+#endif
 	CHECK(exchange(request(18))[3]==0); CHECK(exchange(request(2))[3]==4);
 	++generation; keycore_usb_save_invalidate(); advance(150); CHECK(exchange(request(10,3))[3]==8); step(); CHECK(writes==6);
 }
