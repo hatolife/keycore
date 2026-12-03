@@ -53,3 +53,5 @@
 | [0047](0047-save-workflow.md) | PC側の明示保存操作と結果照会 (D) | 完了 | 一回限りの保存操作層・既存Client統合試験完了 | [0015](0015-keymap-journal.md) |
 | [0048](0048-ss44-configuration-session.md) | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 作業中 | 専用GPIO・明示RAM版ホスト検証済み、ARM警告修正・再生成残り | [0019](0019-ss44-consumer.md) |
 | [0049](0049-usb-set-completion.md) | 設定HID SET_REPORTの実転送完了検査 (D) | 作業中 | SET完了証拠・SS44 RAMホスト検証済み、ARM警告修正・再生成残り | [0048](0048-ss44-configuration-session.md) |
+| [0050](0050-runtime-memory.md) | 実行時RAMの予算管理・割当制限（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | — |
+| [0051](0051-repository-layout.md) | リポジトリ構成整理とSS44の移管 | 未着手 | 移管方針決定・実際の移動は後続 | — |
