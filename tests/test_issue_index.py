@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -16,15 +17,24 @@ class IndexTest(unittest.TestCase):
 		self.temp = tempfile.TemporaryDirectory()
 		self.addCleanup(self.temp.cleanup)
 		self.directory = Path(self.temp.name)
+		self.manifest = self.directory / 'milestones.json'
+		self.milestones = {'milestones': [{'id': i, 'title': f'目標{i}', 'description': f'説明{i}'} for i in 'ABCDEFGHI'], 'tickets': {'0001': list('ABCDEFG'), '0002': ['D', 'A']}}
+		self.write_manifest()
 		self.parent = self.directory / '0001-parent.md'
 		self.child = self.directory / '0002-child.md'
 		self.parent.write_text('# 0001 親\n\n状態: 作業中\n進捗: 検証中\n', encoding='utf-8')
 		self.child.write_text('# 0002 子 | 検証\n\n親: [0001 親](0001-parent.md)\n状態: 未着手\n進捗: 設計 | 実装待ち\n', encoding='utf-8')
 
+	def write_manifest(self):
+		self.manifest.write_text(json.dumps(self.milestones, ensure_ascii=False), encoding='utf-8')
+
 	def test_render(self):
 		result = MODULE.render(self.directory)
-		self.assertIn('| ID | タイトル | 状態 | 進捗・残作業 | 親 |', result)
-		self.assertIn('| [0002](0002-child.md) | 子 \\| 検証 | 未着手 | 設計 \\| 実装待ち | [0001](0001-parent.md) |', result)
+		self.assertIn('## マイルストーン', result)
+		self.assertIn('| I | 目標I | 説明I |', result)
+		self.assertIn('| ID | M | タイトル | 状態 | 進捗・残作業 | 親 |', result)
+		self.assertIn('| [0001](0001-parent.md) | A–G |', result)
+		self.assertIn('| [0002](0002-child.md) | A/D | 子 \\| 検証 | 未着手 | 設計 \\| 実装待ち | [0001](0001-parent.md) |', result)
 		self.assertLess(result.index('[0001]'), result.index('[0002]'))
 
 	def test_invalid(self):
@@ -45,10 +55,31 @@ class IndexTest(unittest.TestCase):
 				with self.assertRaises(ValueError):
 					MODULE.render(self.directory)
 
+	def test_milestone_assignments(self):
+		for assignments in ({'0001': ['A']}, {'0001': ['A'], '0002': ['Z']}, {'0001': ['A'], '0002': []}, {'0001': ['A'], '0002': ['D', 'D']}, {'0001': ['A'], '0002': ['D'], '0003': ['B']}, {'0001': ['A'], '0002': 'D'}):
+			with self.subTest(assignments=assignments):
+				self.milestones['tickets'] = assignments
+				self.write_manifest()
+				with self.assertRaises(ValueError):
+					MODULE.render(self.directory)
+
+	def test_milestone_definitions(self):
+		self.milestones['milestones'].append(self.milestones['milestones'][0])
+		self.write_manifest()
+		with self.assertRaises(ValueError):
+			MODULE.render(self.directory)
+		self.manifest.write_text('{"milestones": [], "tickets": {}, "tickets": {}}', encoding='utf-8')
+		with self.assertRaises(ValueError):
+			MODULE.render(self.directory)
+
 	def test_check(self):
 		command = [sys.executable, str(SCRIPT), '--directory', str(self.directory)]
 		self.assertEqual(subprocess.run(command).returncode, 0)
 		self.assertEqual(subprocess.run(command + ['--check']).returncode, 0)
+		self.milestones['tickets']['0002'] = ['I']
+		self.write_manifest()
+		self.assertEqual(subprocess.run(command + ['--check'], capture_output=True).returncode, 1)
+		self.assertEqual(subprocess.run(command).returncode, 0)
 		self.child.write_text('# 0002 子\n親: [0001 親](0001-parent.md)\n状態: 完了\n進捗: 検証完了\n', encoding='utf-8')
 		self.assertEqual(subprocess.run(command + ['--check'], capture_output=True).returncode, 1)
 		self.assertEqual(subprocess.run(command).returncode, 0)
