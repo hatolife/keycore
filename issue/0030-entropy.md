@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: Pico/SS44評価ARM3構成成功・収集/Manager実DRBGホスト合格、製品通信・全暗号経路監査残り
+進捗: Pico/SS44評価ARM3構成成功・PIN乱数失敗対策局所試験済み、Reset後半・全暗号経路・製品通信残り
 
 ## 背景
 
@@ -151,3 +151,12 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 - tests/ctap_entropy_smoke.pyを拡張（6250ae4、e5c562e）。登録失敗では既存とは異なる利用者IDを使い、件数検査の識別力を上げる。利用者情報更新時の主要源故障を独立したエミュレーター起動で注入し、失敗のラッチと再起動後の元情報・認証情報ID保持を確認する試験を追加。正常な利用者情報更新・再列挙も対照として追加。故障注入で起動した全プロセスをTPMフォールバック検査に含める。
 - 今回の追加試験は未実行。実行環境のGitHub直接取得がDNS解決失敗、固定上流・エミュレーター・python-fido2が未取得。GitHubへのテストコード反映のみ確認済み。前回の20/20を今回の試験の合格とみなさない。
 - 残り: 最新ステージのCTAP故障注入回帰、PIN/初期化/Reset等を含む永続化途中障害・全暗号経路監査、0024/0025の実通信・UI接続、最新ARM生成と0071。0030は作業中。
+
+## PIN・初期化の乱数失敗と永続化境界（2026-12-03）
+
+- 固定Pico Fido 6ffcb81191c7f4e44337e0eaecc788ba6db03b75 のPIN処理を確認。初回PIN設定は必須再シードと形式3の鍵暗号化をRAMで完了してからPIN・鍵の順に保存する。PIN変更は新PINの方針検査と通常/永続トークン更新を先行し、新セッション鍵と形式3を生成してから鍵とPINを保存する。通常のPIN変更で中間形式1をFlashへ書かない。旧形式移行の戻り値も確認する。cf2451f、00963f9、3886d04。
+- 認証初期化で必須ファイル欠落、証明書生成結果0、証明書/カウンタ保存失敗、認証トークンの不正長を成功扱いしない。証明書生成の一時鍵を使用後消去。隔離評価のステージに限定し、通常製品に未評価ROSCを接続しない。
+- tests/ctap_entropy_smoke.py に初回PIN設定、PIN変更、Reset開始前の主要源障害と再起動後の既存PIN/認証情報保持試験を追加（2927826、ac05238）。Resetの消去前再シードは既存実装。消去後の新規鍵生成途中の乱数障害は別途対策が必要。PINの複数レコード更新も電源断/Flash書込み故障に対する原子性を保証しない。
+- 固定上流artifact 15691553748、KeyCore source artifact 15695631039 をGitHub連携で取得し、両内包tarのSHA256照合に成功。ローカルのstage-entropy.pyを最新変更と同一blob（8a274a46f74367f459be1d075ff680fb52bae94b）に再構成。test-stage-entropy-host.sh（f3ec0618186a07c5f2b7bf2281df52b24ebe3285）、pin_wrap_fault.c（2215648dfd5e1bd3020586c3b2ea3afce0157e94）もGitHubと一致。minimal/integrated×GCC/ClangのCTR_DRBGシンボル4/4、実ステージfido.c・cbor_client_pin.c・cbor_reset.c・crypto_utils.cのGCCコンパイル、実鍵保存関数の模擬暗号/Flash障害4ケースが合格。局所試験はアプリ登録constructorを除いた試験用オブジェクトに限り、正常・CBC失敗・AEAD失敗・保存失敗を確認する（354e6ce、688a852）。実暗号強度・複数レコードの原子性を検証するものではない。
+- 取得済みソースの固定版Mbed TLSでtest-ctr-drbg-host.shのGCC/Clang各5試験、test-drbg-policy-host.sh各1試験も合格。最新版のエミュレーター全体ビルドはTPMヘッダー tss2/tss2_esys.h 不足で停止。swtpm、python-fido2も未導入。TPMフォールバックで試験合格扱いしない。追加CTAP回帰・最新ARM生成は未実施。
+- 残り: Reset消去後の新規乱数失敗対策、PIN/認証情報の複数レコード保存の整合性、全暗号消費経路監査、最新CTAP故障注入回帰とARM生成、0024/0025の実通信・UI、0071実機。0030は作業中。
