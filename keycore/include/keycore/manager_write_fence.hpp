@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 namespace keycore {
-enum class ManagerWriteKind : std::uint8_t { Apply, Save, ProtectedSetting, Reset };
+enum class ManagerWriteKind : std::uint8_t { Apply, Save, ProtectedSetting, Reset, DeletePasskey };
 struct ManagerWriteTarget {
 	std::uint32_t generation=0;
 	std::uint64_t channel=0,target=0;
@@ -15,7 +15,7 @@ class ManagerWriteFence {
 	ManagerWriteTarget pending_{},active_{};
 	bool clockSeen_=false,approved_=false,invalidated_=false;
 	void clear(){ pending_={}; approved_=false; }
-	bool valid(const ManagerWriteTarget& t) const{ return t.generation && t.generation==generation_ && t.channel && t.target && static_cast<unsigned>(t.kind)<=static_cast<unsigned>(ManagerWriteKind::Reset); }
+	bool valid(const ManagerWriteTarget& t) const{ return t.generation && t.generation==generation_ && t.channel && t.target && static_cast<unsigned>(t.kind)<=static_cast<unsigned>(ManagerWriteKind::DeletePasskey); }
 	std::uint64_t next(){ if(serial_==UINT64_MAX){ return 0; } return ++serial_; }
 public:
 	ManagerWriteFence()=default;
@@ -53,6 +53,8 @@ public:
 	// 失効後は新しい不可逆処理を開始しない。既に開始した処理は安全境界まで排他を維持する。
 	bool canContinue(std::uint64_t id,std::uint32_t generation,std::uint32_t now){ return poll(generation,now) && id && id==write_ && !invalidated_ && active_.generation==generation_; }
 	bool finishWrite(std::uint64_t id){ if(!id || id!=write_){ return false; } write_=0; active_={}; invalidated_=false; return true; }
+	// 読取りも保存領域を排他するが、他の操作の予約は取り消さない。
+	std::uint64_t beginRead(){ if(write_ || fido_ || pending_.target){ return 0; } fido_=next(); return fido_; }
 	std::uint64_t beginFido(){ if(write_ || fido_){ return 0; } clear(); fido_=next(); return fido_; }
 	bool finishFido(std::uint64_t id){ if(!id || id!=fido_){ return false; } fido_=0; return true; }
 };
