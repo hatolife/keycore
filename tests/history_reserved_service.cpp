@@ -89,4 +89,30 @@ void testEdit(){
 	CHECK(std::equal(p.data.begin(),p.data.begin()+0xfa000,original.begin()) && std::equal(p.data.begin()+0xfe000,p.data.end(),original.begin()+0xfe000));
 	CHECK(p.entries==p.leaves && !p.active);
 }
-int main(){ testService(); testEdit(); std::cout<<"history reserved service tests PASS\n"; }
+void testCommittedRead(){
+	Port p; LegacyFlash old{p}; StorageJournal<896,256> journal; std::array<Action,220> actions{}; DynamicKeymap map(actions.data(),44,5); HistoryKckmValidator validator(map); Snapshot::Image legacy{};
+	CHECK(saveKeymap(map,42,legacy.data(),legacy.size()) && journal.save(old,legacy));
+	Service service(p,g); Snapshot scratch{},decoded{}; Snapshot::Payload out{},expected{};
+	const HistoryResizeContext context{77,1,1};
+	auto yes=[](){ return true; }; auto no=[](){ return false; };
+	auto zero=[&](){ return std::all_of(out.begin(),out.end(),[](std::uint8_t b){ return !b; }); };
+	CHECK(!service.readCommitted(scratch,out,42,context,validator,yes) && zero());
+	CHECK(service.beginMigration(scratch,42,{3,3},validator,yes)==R::Pending);
+	CHECK(!service.readCommitted(scratch,out,42,context,validator,yes) && zero());
+	while(service.pending()){ service.advance(yes); }
+	CHECK(service.state()==R::Saved);
+	const auto operations=p.operations,leases=p.entries;
+	out.fill(0x5a); CHECK(!service.readCommitted(scratch,out,42,context,validator,no) && zero() && p.entries==leases);
+	CHECK(!service.readCommitted(scratch,out,42,{0,1,1},validator,yes) && zero());
+	CHECK(!service.readCommitted(scratch,out,42,{77,1,2},validator,yes) && zero());
+	CHECK(!service.readCommitted(scratch,out,43,context,validator,yes) && zero());
+	for(unsigned limit:{2u,3u}){ unsigned calls=0; out.fill(0x5a); CHECK(!service.readCommitted(scratch,out,42,context,validator,[&](){ return ++calls<limit; }) && zero()); }
+	CHECK(service.readCommitted(scratch,out,42,context,validator,yes) && decoded.decode(out,42,g,validator) && decoded.entries[0].image==legacy);
+	expected=out; CHECK(map.set(0,0,key(9)));
+	CHECK(service.readCommitted(scratch,out,42,context,validator,yes) && out==expected);
+	p.failLeave=true; CHECK(!service.readCommitted(scratch,out,42,context,validator,yes) && zero() && service.faulted());
+	p.failLeave=false; Service reboot(p,g);
+	CHECK(reboot.readCommitted(scratch,out,42,{77,2,1},validator,yes) && out==expected);
+	CHECK(p.operations==operations && p.entries==p.leaves && !p.active);
+}
+int main(){ testService(); testEdit(); testCommittedRead(); std::cout<<"history reserved service tests PASS\n"; }
