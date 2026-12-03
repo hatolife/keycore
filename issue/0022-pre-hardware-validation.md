@@ -101,3 +101,5 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 - Pico実験書込み版 [47014519030](https://github.com/hatolife/keycore/actions/runs/47014519030)、SS44一括RAM版 [47014270937](https://github.com/hatolife/keycore/actions/runs/47014270937)、起動時読取り専用復元版 [47014980012](https://github.com/hatolife/keycore/actions/runs/47014980012) のARM生成成功。Tap Danceの実装はホスト選択式で製品未有効化。これらの生成は最新main全構成の再生成ではない。
 
 現時点の実装の試験は全て成功。SS44実行時Flash書込み・動的Tap Dance設定・Manager統合が未完了のため、最終回帰は未完了とする。依存/ライセンス、0064実機も残る。Actions上で試験は行っていない。
+
+0023: CMake構成選択3/3（内部15構成）、GCC/Clang C++14 ASan/UBSan付き関連部分CTestはTap Dance非搭載各2/2、搭載各4/4、計12実行PASS。対象ソースはGit blob SHAを照合。部分回帰用CMakeプロジェクトでの結果であり、全リポジトリの回帰・最新ARM生成・上流CTAP・実機は未実施。追加試験はscripts/test-local.shおよびSS44 CTestに登録済み。

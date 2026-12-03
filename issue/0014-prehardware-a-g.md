@@ -15,7 +15,7 @@
 - [ ] [0020 オンライン設定ツール (D)](0020-online-configurator.md)
 - [ ] [0021 TOTP/HOTP拡張 (G)](0021-oath-expansion.md)
 - [ ] [0022 実機前の回帰・評価 (F)](0022-pre-hardware-validation.md)
-- [ ] [0023 その他の追加モジュール (G)](0023-additional-modules.md)
+- [x] [0023 その他の追加モジュール (G)](0023-additional-modules.md)
 
 ## 完了条件
 
@@ -69,7 +69,7 @@
 |---|---|---|---|
 | 1 | [0015](0015-keymap-journal.md) / [0019](0019-ss44-consumer.md) | 0008/0010/0020 | 設定保存・物理許可・実Master/USB/Flash・外側タスク統合、GUI保存接続 |
 | 2 | [0018](0018-ctap-e2e.md) / [0030](0030-entropy.md) | 0007 | 複合製品CTAP最終検証・物理承認・製品RNG/再シード |
-| 3 | [0017](0017-tap-dance.md) / [0009](0009-vial-import.md) / [0023](0023-additional-modules.md) | 0006 | 動的設定、Vial移行、モジュール境界と回帰 |
+| 3 | [0017](0017-tap-dance.md) / [0009](0009-vial-import.md) | 0006 | 動的設定、Vial移行、製品統合と回帰 |
 | 4 | [0082](0082-history-capacity.md) / [0034](0034-keymap-history.md) | 0015/0024 | 本体保存形式・移行・履歴/プロファイル操作・容量表示 |
 | 5 | [0025](0025-manager-access.md) / [0028](0028-manager-authentication.md) | 0024 | 本体Web UI、通信/TLS、権限・利用者認証・復旧と排他 |
 | 6 | [0031](0031-encrypted-backup.md) / [0033](0033-secret-memory-lifecycle.md) / [0035](0035-selective-backup.md) | 0011/0024/0026/0027/0032 | 保存庫・秘密寿命・個体照合・CTAP管理・部分反映・GUI |
@@ -82,3 +82,5 @@
 ## 0060決定後の初期版範囲（2026-12-03）
 
 Tap Danceは動的設定・Vial移行を含め初期版に含める。0023は共通モジュール境界の整備までを初期版完了条件とし、0077〜0081のCombo/Macro/One Shot/Key Override/NKROはマイルストーンI（初期実装後）に分離し、0014の完了条件に含めない。その他の候補は必要時に個別起票する。
+
+0023: 共通モジュール選択・入力段階検査・取消境界・物理承認分離を関連ホスト試験で確認して完了。後続5機能はIのまま。全体回帰は0022、Tap Dance動的設定・製品接続は0017等で継続。
