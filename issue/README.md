@@ -50,12 +50,12 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 本体用読み取り専用Web UI試作・ホスト試験済み、USB/HTTP統合・設定/認証GUI・永続保存残り | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | HTTP論理チャネル・応答交換のホスト統合済み、製品USB/TLS・旧HID共通排他残り | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | C++共通権限・個別削除・HTTP/GUI試作と固定版CTAP実通信試験済み、製品CMバックエンド・Secure実通信接続残り | [0024](0024-local-management.md) |
-| [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | 永続照合モデル・付加情報一括登録・GUI部品のホスト試験済み、本体Secure/暗号化保存接続残り | [0024](0024-local-management.md) |
+| [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | 付加情報GUI・永続照合・C++暗号化保存/Secureサービス結合試験済み、本体スキーマ検証・実製品接続残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 再利用型保存試作・通常認証変更ホスト試験済み、RP2040最新記録/実Flash・TLS・限定消去残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | PIN/Reset・PIN組保存/旧形式移行の局所試験済み、全暗号経路・製品通信・結合試験残り | [0018](0018-ctap-e2e.md) |
-| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 複数レコード・アンカー・復旧プレビュー・OpenPGP併用試作済み、実ブラウザ復号・製品接続・固定版試験残り | [0024](0024-local-management.md) |
-| [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 個体照合表・PIN/OATH非秘密情報・認証付きRAMサービス・暗号化保存形式モデル試験済み、製品接続・容量/鍵管理・復旧HTML残り | [0031](0031-encrypted-backup.md) |
+| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 複数レコード・アンカー・台帳Secure保存サービス・復旧/OpenPGP試作済み、実ブラウザ復号・製品接続・固定版試験残り | [0024](0024-local-management.md) |
+| [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 個体照合表・C++照合鍵・台帳Secure保存サービス結合試験済み、製品スキーマ/個体ID・容量・復旧HTML残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | PIN/OTP/FIDO資格情報の一時秘密消去追加、製品統合・上流監査・全経路回帰残り | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 認証付き試験適用/採用・履歴診断・個別編集確認/保存予約の局所試験済み、製品Flash/RAM/一覧/GUI接続残り | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ・非機密KCKM共有と保護付き取込候補試験済み、GUI・認証・反映残り | [0031](0031-encrypted-backup.md) |
