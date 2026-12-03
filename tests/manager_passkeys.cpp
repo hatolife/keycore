@@ -115,6 +115,9 @@ void testRead(){
 	CHECK(f.coordinator.reservationValid(reservation,f.now) && f.coordinator.cancelReservation(reservation));
 	auto fid=f.coordinator.beginFido(); CHECK(fid && f.service.open(f.peer,f.now,f.catalog)==R::Busy && f.coordinator.finishFido(fid));
 	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok);
+	const auto oldView=f.catalog.view; fid=f.coordinator.beginFido(); CHECK(fid && f.coordinator.finishFido(fid));
+	CHECK(f.service.read(f.peer,oldView,0,f.now,f.display)==R::Denied);
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok);
 	++f.backend.state.revision; CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Conflict && !f.display.rp.size);
 	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok);
 	f.backend.rows[0].display.rp={2,"\xc0\x80"}; CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Conflict);
