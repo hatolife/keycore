@@ -71,6 +71,7 @@ python3 tests/test_inventory_bindings.py
 python3 tests/test_bound_metadata.py
 python3 tests/test_inventory_native_vectors.py
 python3 tests/test_manager_bound_inventory.py
+python3 tests/test_inventory_rebind.py
 python3 tests/test_inventory_vault_roundtrip.py
 python3 tests/test_capture_metadata.py
 python3 tests/test_credential_catalog.py
