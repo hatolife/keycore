@@ -1,0 +1,27 @@
+name: Package pinned OpenPGP.js upstream
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/openpgp-source-request.txt]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Package unmodified public upstream distribution
+        run: |
+          mkdir -p openpgp-source
+          cd openpgp-source
+          npm view openpgp@6.3.3 dist.integrity --json --registry=https://registry.npmjs.org > integrity.json
+          npm pack openpgp@6.3.3 --ignore-scripts --registry=https://registry.npmjs.org
+          node -e 'const fs=require("fs"),crypto=require("crypto");const expected=JSON.parse(fs.readFileSync("integrity.json","utf8"));const actual="sha512-"+crypto.createHash("sha512").update(fs.readFileSync("openpgp-6.3.3.tgz")).digest("base64");if(actual!==expected)process.exit(1);'
+          sha256sum openpgp-6.3.3.tgz integrity.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-openpgp-js-6.3.3
+          path: openpgp-source/
+          if-no-files-found: error
+          retention-days: 1
