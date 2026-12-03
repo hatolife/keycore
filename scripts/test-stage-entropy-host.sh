@@ -50,3 +50,8 @@ PY
 objcopy --remove-section=.init_array --remove-section=.rela.init_array "$work/build/$fido_object" "$work/fido-test.o"
 gcc -Wl,--gc-sections "$work/test.o" "$work/fido-test.o" "$work/build/$platform_object" -o "$work/pin-wrap-test"
 "$work/pin-wrap-test"
+# 消去前の全準備失敗と消去後の保存失敗を実Reset実装の模擬境界で検証する。
+for compiler in gcc clang; do
+	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -no-pie "$root/tests/reset_entropy_fault.c" -o "$work/reset-entropy-$compiler"
+	"$work/reset-entropy-$compiler"
+done
