@@ -27,17 +27,19 @@ public:
 	void clearResponse(){ response_={}; session_=0; lease_=0; }
 	void channelClosed(std::uint64_t channel){ if(response_.channel==channel){ clearResponse(); } if(bound_.channel==channel){ clearBinding(); } service_.channelClosed(channel); cm_.channelClosed(channel); }
 	void invalidate(){ clearResponse(); clearBinding(); cm_.invalidate(); }
+	void poll(std::uint32_t now){ cm_.poll(now); service_.poll(now); }
 	static bool matches(const ManagerHttpRequest& req){
 		if(!req.post){ return false; }
 		return req.path.equals("/api/v1/passkeys-open") || req.path.equals("/api/v1/passkeys-read") || req.path.equals("/api/v1/passkeys-delete-prepare") || req.path.equals("/api/v1/passkeys-delete-auth-begin") || req.path.equals("/api/v1/passkeys-delete-commit") || req.path.equals("/api/v1/passkeys-delete-cancel");
 	}
 	// 成功応答の配送まで同じ所有者ログインと独立CM権限に拘束する。
 	bool permit(const ManagerHttpPeer& p,std::uint32_t now){
+		poll(now);
 		if(!same(p) || !session_ || owner_.sessionId(p.channel,now)!=session_ || !lease_ || cm_.lease(p,session_,now)!=lease_){ clearResponse(); clearBinding(); return false; }
 		return true;
 	}
 	S dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t capacity,std::size_t& written){
-		clearResponse(); written=0;
+		clearResponse(); written=0; poll(now);
 		if(!matches(req)){ return S::NotFound; }
 		if(!peer(p)){ return S::Denied; }
 		const auto session=owner_.sessionId(p.channel,now); if(!session){ return S::Denied; }
