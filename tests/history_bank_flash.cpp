@@ -30,6 +30,7 @@ void testFlash(){
 	d.actual=0x400000; CHECK(!f.eraseSector(0,0)); d.actual=0x200000;
 	const auto next=d.next; d.next.slots[1]={0xfe000,0x100000}; CHECK(!f.eraseSector(0,0)); d.next=next;
 	d.next.auth.begin=0x110000; CHECK(!f.eraseSector(0,0)); d.next=next;
+	std::swap(d.next.slots[0],d.next.slots[1]); CHECK(!f.eraseSector(0,0)); d.next=next;
 	CHECK(d.writes==writes && d.data[0xfe000]==7 && d.data[0x100000]==9);
 	d.corrupt=true; CHECK(!f.eraseSector(1,0)); d.corrupt=false; CHECK(f.eraseSector(1,0));
 	d.corrupt=true; CHECK(!f.program(1,0,p.data(),p.size()));
