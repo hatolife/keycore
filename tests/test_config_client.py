@@ -57,6 +57,27 @@ class TestClient(unittest.TestCase):
         mock.corrupt=True
         with self.assertRaisesRegex(ProtocolError,'mismatch'): c.info()
 
+
+    def test_uncertain_single_write_stops_communication(self):
+        for mode in ('lost','echo','readback'):
+            with self.subTest(mode=mode):
+                mock=Mock()
+                ops=[]
+                def exchange(p):
+                    ops.append(p[1])
+                    r=bytearray(mock(p))
+                    if p[1]==3:
+                        if mode=='lost': raise OSError('lost response')
+                        if mode=='echo': r[8]^=1
+                    if p[1]==2 and mode=='readback': r[8]=4
+                    return bytes(r)
+                c=Client(exchange)
+                with self.assertRaisesRegex(ProtocolError,'uncertain'): c.set(0,0,(6,0,0,0))
+                self.assertEqual(mock.writes,1)
+                count=len(ops)
+                with self.assertRaisesRegex(ProtocolError,'stopped'): c.info()
+                self.assertEqual(len(ops),count)
+
     def test_transport(self):
         class Device:
             response=bytes(17)
