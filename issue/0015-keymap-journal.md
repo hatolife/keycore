@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: SS44実Master追加回帰成功、承認保存版ARM生成要求済み、全体回帰・0084判断・履歴統合残り
+進捗: SS44実Master追加回帰成功、承認保存版ARM生成要求済み、全体回帰・48KiB履歴統合残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -217,3 +217,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規試験各1/1 PASS、既
 新規予約専用フラグの旧receipt再利用拒否、op10不正フラグ拒否、追加物理承認後の変更なし保存（Unchanged・物理書込み0回）、承認後の左再押下・右非解放による取消しを実Master試験に追加した。左右通信の応答待ちによるBusyを再現し、診断応答で入力停止を確認してから予約する試験に調整した。製品の判定は緩和していない。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで実Masterと既存保存HID各2/2 PASS。通知LED追加後のMaster（blob a92243f5f0fb30d17c5b17c08dd3fed245750fca）・Flow（4adccf825f3483dd2f212003699e3c2859d1a333）・通知（e38ecf0968e3022c8f31cc21841fd25b4d84a8ef）もSHA照合し、RGB構成の実Masterを両コンパイラで再試験PASS。試験blob 7c53fbfedddfbf670097b0a3f8eed48863fe0af0、コミット 9039da11307170087727922f40e29a25496e6e3c、CTest通知定義修正 2a862f38ecd97e1ede212687cf8f3f4ad84186ff。
 
 承認保存版専用ARM生成workflowを追加（b142aafd70f5f709a0812df160216695d22ae9e3）。既存artifact-build履歴と10件の生成要求を保持した非force更新で生成要求 680879656348e04639c99def7a3ca16fc6f803dc を作成。[run 47061771562](https://github.com/hatolife/keycore/actions/runs/47061771562) は確認時点で実行中、成功未確認。Actionsは生成のみ。既定設定・旧8KiB領域は変更なし。全体CMake/CTest、Tap Dance同時構成、実機通知/Flash検証、0084判断・0082履歴統合は残る。
+
+## 0084の仕様決定（2026-12-03）
+
+利用者回答Bにより初期履歴用48KiB（20KiB×2＋旧8KiB）を採用する。詳細配置・検証・移行条件は0082/0084に従う。旧領域と認証領域を維持し、実製品への適用はリンカー/UF2・容量・権限・安全な移行・旧版更新経路の検証後に行う。過去の0084判断待ちは解消したが、現行の物理Flash配置・書込み有効化・試験結果は変更していない。
