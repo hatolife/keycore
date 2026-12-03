@@ -6,6 +6,13 @@
 #include <layer_tap.hpp>
 #include <feature.hpp>
 #include <transaction_feature.hpp>
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+#include "entropy/timing_entropy.hpp"
+#include "entropy/capture_mode.hpp"
+#include "entropy/rng_service.h"
+#include "entropy/capture_control.h"
+extern "C" bool is_req_button_pending(void);
+#endif
 #ifdef KEYCORE_RESERVED_FLASH_PORT
 #include "flash/reserved_port.hpp"
 #include <startup_restore.hpp>
@@ -86,6 +93,10 @@ SaveHidCompletion<decltype(saveFeature),UsbCompletion> feature(saveFeature,compl
 TransactionFeature<count*2> feature(config,transaction);
 #endif
 SettingGate gate;
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+TimingEntropy timingEntropy;
+EntropyCaptureMode<TimingEntropy> entropyCapture(timingEntropy);
+#endif
 std::uint32_t session=0, observedGeneration=0;
 bool initialized=false, connected=false;
 Action resolve(std::size_t i){ return layers.resolve(i); }
@@ -97,8 +108,18 @@ bool idle(){
 	for(std::size_t i=0;i<count;++i){ if(!gpio_get(pins[i]) || states[i].down || debounce[i].stable){ return false; } }
 	return true;
 }
-void disconnect(){ connected=false; gate.reset(); feature.reset(); }
+void disconnect(){
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	entropyCapture.cancel();
+#endif
+	connected=false; gate.reset(); feature.reset();
+}
 void syncUsbSession(){ const auto current=keycore_usb_generation(); if(current!=observedGeneration){ observedGeneration=current; disconnect(); } }
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+// 認証要求・設定許可・設定トランザクションと収集操作を兼用しない。
+bool entropyEligible(){ return online() && !is_busy() && !is_req_button_pending() && !transaction.active() && gpio_get(configPin); }
+bool entropyReleased(){ for(std::size_t i=0;i<count;++i){ if(!gpio_get(pins[i]) || debounce[i].stable){ return false; } } return true; }
+#endif
 // タスクとHIDコールバックで同じ物理許可を検査する。
 bool allowed(std::uint32_t now){ const bool pressed=!gpio_get(configPin); gate.sample(pressed,now); return gate.allowed(pressed); }
 #ifdef KEYCORE_USB_SAVE_WRITE
@@ -133,6 +154,17 @@ extern "C" void keycore_keyboard_task(void){
 	syncUsbSession();
 	if(!initialized){ for(auto pin:pins){ gpio_init(pin); gpio_set_dir(pin,GPIO_IN); gpio_pull_up(pin); } gpio_init(configPin); gpio_set_dir(configPin,GPIO_IN); gpio_pull_up(configPin); initialized=true; }
 	const auto now=to_ms_since_boot(get_absolute_time());
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	if(entropyCapture.blocked()){
+		if(!tud_mounted() || tud_suspended() || ITF_HID_KB==0xff){ disconnect(); }
+		else if(!connected){ queue.resync(); connected=true; ++session; gate.reset(); feature.reset(); }
+	}
+	entropyCapture.poll(time_us_64(),session,entropyEligible(),entropyReleased());
+	if(entropyCapture.blocked()){
+		for(std::size_t i=0;i<count;++i){ if(debounce[i].update(!gpio_get(pins[i]),now,5)){ entropyCapture.localEdge(time_us_64()); } }
+		return;
+	}
+#endif
 	for(std::size_t i=0;i<count;++i){ if(debounce[i].update(!gpio_get(pins[i]),now,5)){ engine.event({i,debounce[i].stable,now}); } }
 	engine.tick(now);
 	if(!tud_mounted() || tud_suspended() || ITF_HID_KB==0xff){ disconnect(); return; }
@@ -141,8 +173,26 @@ extern "C" void keycore_keyboard_task(void){
 	const auto* r=queue.front();
 	if(r && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_keyboard_report(ITF_HID_KB,0,r->mods,r->keys.data())){ queue.pop(); }
 }
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+// 明示的な管理操作から同じcore0文脈で呼ぶ。通常のキー操作やCTAPからは開始しない。
+extern "C" bool keycore_entropy_capture_begin(void){
+	syncUsbSession();
+	if(!entropyEligible() || !idle() || !tud_hid_n_ready(ITF_HID_KB) || keycore_rng_available()!=0){ return false; }
+	gate.reset(); feature.reset();
+	return entropyCapture.begin(time_us_64(),session,true,true);
+}
+extern "C" bool keycore_entropy_capture_finish(void){
+	syncUsbSession();
+	return entropyCapture.finish(time_us_64(),session,entropyEligible(),[](const std::uint8_t* data,std::size_t size){ return keycore_rng_supplement(data,size)==0; });
+}
+extern "C" void keycore_entropy_capture_cancel(void){ entropyCapture.cancel(); }
+extern "C" bool keycore_entropy_capture_blocked(void){ return entropyCapture.blocked(); }
+#endif
 // 設定用HIDのFeature Reportだけから呼び出す。認証用インターフェースとは共有しない。
 extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	if(entropyCapture.blocked()){ feature.reset(); gate.reset(); return; }
+#endif
 #ifdef KEYCORE_USB_SAVE_PREVIEW
 	InterruptLock lock;
 	if(!keycore_usb_set_consume(ITF_CONFIG,size)){ feature.reset(); gate.reset(); return; }
@@ -154,6 +204,9 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 	syncUsbSession();
 }
 extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
+#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
+	if(entropyCapture.blocked()){ return 0; }
+#endif
 	syncUsbSession();
 	if(!online()){ disconnect(); return 0; }
 	const auto now=to_ms_since_boot(get_absolute_time());
