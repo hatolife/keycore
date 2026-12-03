@@ -193,7 +193,31 @@ def run(emulator,swtpm,preload):
             with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'deleted.log') as p:
                 with connect(p,root/'deleted.log') as dev:
                     ctap=Ctap2(dev); pin=ClientPin(ctap); token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp); expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(rp,challenge,desc,pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION)); print('restart/deleted credential rejected PASS')
-            logs=['normal.log','restart.log','deleted.log']
+            with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'reset-success.log') as p:
+                with connect(p,root/'reset-success.log') as dev:
+                    ctap=Ctap2(dev); pin=ClientPin(ctap)
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.MAKE_CREDENTIAL,rp)
+                    result=ctap.make_credential(challenge,*args_make[1:],options={'rk':True},pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION)
+                    reset_cred=result.auth_data.credential_data; assert reset_cred is not None
+                    ctap.reset()
+                    ctap=Ctap2(dev); assert not ctap.info.options.get('clientPin',False)
+                    pin=ClientPin(ctap); pin.set_pin(pin_value)
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT)
+                    assert CredentialManagement(ctap,pin.protocol,token).get_metadata()[CredentialManagement.RESULT.EXISTING_CRED_COUNT]==0
+                    u2f=Ctap1(dev)
+                    try: u2f.authenticate(challenge,app,reg.key_handle)
+                    except ApduError as err: assert err.code==0x6a80
+                    else: raise AssertionError('old U2F credential accepted after reset')
+                    new_reg=u2f.register(challenge,app); new_reg.verify(app,challenge)
+                    print('Reset clears credentials and permits new registration PASS')
+            with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'reset-restart.log') as p:
+                with connect(p,root/'reset-restart.log') as dev:
+                    ctap=Ctap2(dev); pin=ClientPin(ctap)
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp)
+                    expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(rp,challenge,[{'type':'public-key','id':reset_cred.credential_id}],pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION))
+                    u2f=Ctap1(dev); sig=u2f.authenticate(challenge,app,new_reg.key_handle); sig.verify(app,challenge,new_reg.public_key)
+                    print('Reset/new key survives restart and old credential remains rejected PASS')
+            logs=['normal.log','restart.log','deleted.log','reset-success.log','reset-restart.log']
             if preload: logs.extend(['set-pin-fault.log','update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log'])
             for name in logs: assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
             print('No TPM fallback warning PASS')
