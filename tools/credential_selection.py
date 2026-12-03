@@ -67,3 +67,16 @@ class CredentialSelection:
 				raise SelectionError('selected credential changed')
 			# 内部呼出し側だけに返す。実削除は別途cm権限・再認証・必要な承認を確認する。
 			return selected
+
+	def consume_inventory(self, connection, handle, fresh_catalog, confirmed):
+		# 台帳への取込みでも一覧の再利用や異なる接続への流用を拒否する。
+		with self._mutex:
+			current = self._connection
+			selected = self._items.get(handle) if isinstance(handle, str) else None
+			self.invalidate()
+			if current is None or connection is not current or selected is None or confirmed is not True or not isinstance(fresh_catalog, Catalog):
+				raise SelectionError('stale inventory selection')
+			matches = [item for item in fresh_catalog.credentials if item.credential_id == selected.credential_id]
+			if len(matches) != 1 or matches[0] != selected:
+				raise SelectionError('selected credential changed')
+			return selected
