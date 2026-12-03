@@ -60,3 +60,27 @@ sh scripts/test-manager-cm-ctap.sh
 ```
 
 試験用C++共有ライブラリを一時ディレクトリに構築し、Python fido2の標準CMクライアントをProviderとしてC++ HTTP交換・独立CMセッション・個別削除を検証する。2026-12-03、固定版上流のOATH/OTP無効ホスト構成で24/24 PASS。誤PIN拒否、CM取得、対象のみ削除、再送拒否、再起動後の対象不在と残存鍵署名を確認した。製品のネイティブProviderではない。所有者認証・物理承認・TLS/USB境界・ストレージ変更世代は試験用であり、製品の実装と検証は残る。実機や実アカウントには使用しない。
+
+## ネイティブCMの隔離実験（0026）
+
+固定版原本の作業コピーにだけ以下を適用する。通常製品の作成手順ではない。試験は上記の依存環境を用い、実機へ接続しない。試験専用PINと内部呼出しを含むため、生成バイナリは配布しない。
+
+```sh
+# ORIGINAL: 照合済み固定版原本、STAGE/SRC: 新規の作業ディレクトリ。
+cp -a "$ORIGINAL" "$STAGE"
+python3 scripts/prepare-manager-cm.py "$STAGE" --native
+python3 scripts/prepare-host-emulator.py "$STAGE" "$SRC" --minimal
+python3 tests/prepare_native_cm_pin_test.py "$SRC"
+cmake -S "$SRC" -B build/ctap-native-cm -G Ninja \
+    -DENABLE_EMULATION=ON -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF \
+    -DENABLE_OATH_APP=OFF -DENABLE_OTP_APP=OFF \
+    -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DCMAKE_BUILD_TYPE=Debug \
+    -DCMAKE_C_FLAGS="-I$DEPS/include -I$PWD/keycore/auth -I$PWD/tests" \
+    -DCMAKE_LIBRARY_PATH="$DEPS/runtime"
+cmake --build build/ctap-native-cm
+ctest --test-dir build/ctap-native-cm --output-on-failure
+python3 tests/ctap_native_cm_pin.py --emulator build/ctap-native-cm/pico_fido \
+    --swtpm "$DEPS/sysroot/usr/bin/swtpm"
+```
+
+2026-12-03、同等の隔離ステージで上流5/5、ネイティブPIN/現用読取り実CTAP試験7/7 PASS。従来の標準CTAPスモーク全件の再実行ではない。現用形式の内部読取りまでで、製品Provider・削除・Secure権限・電源断・実機の検証は残る。
