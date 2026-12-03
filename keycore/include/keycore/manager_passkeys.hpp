@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstring>
 namespace keycore {
-enum class ManagerPasskeyResult : std::uint8_t { Ok, Denied, Busy, Invalid, Conflict, Unavailable, Unknown };
+enum class ManagerPasskeyResult : std::uint8_t { Ok, Denied, Busy, Invalid, Conflict, Unavailable, Unknown, Unsupported };
 struct ManagerPasskeyPeer {
 	std::uint64_t channel=0;
 	std::uint32_t generation=0;
@@ -69,7 +69,7 @@ template<class Backend> class ManagerPasskeys {
 	ManagerWriteTarget pending_{};
 	static void wipe(ManagerPasskeyRecord& r){ auto* p=reinterpret_cast<volatile unsigned char*>(&r); for(std::size_t i=0;i<sizeof(r);++i){ p[i]=0; } }
 	void clearSelection(){ wipe(selected_); selectedValid_=false; index_=0; }
-	void clear(){ if(pending_.target){ coordinator_.cancelReservation(pending_); } pending_={}; view_=channel_=0; generation_=session_=opened_=0; info_={}; clearSelection(); }
+	void clear(){ if(pending_.target){ owner_.cancelReauth(pending_.channel,ManagerOperation::DeletePasskey,pending_.target); coordinator_.cancelReservation(pending_); } pending_={}; view_=channel_=0; generation_=session_=opened_=0; info_={}; clearSelection(); }
 	bool peer(const ManagerPasskeyPeer& p,std::uint32_t now){
 		if(!p.usbManagement || !p.channel || p.transport!=ManagerTransport::VerifiedHttps || p.generation!=access_.generation()){ return false; }
 		return owner_.admit(p.channel,ManagerOperation::ReadPasskeys,0,false,now);
@@ -136,7 +136,7 @@ public:
 	R commit(const ManagerPasskeyPeer& p,std::uint64_t target,std::uint32_t now){
 		poll(now);
 		if(!peer(p,now) || !same(p) || !target || target!=pending_.target){ return R::Denied; }
-		const auto lock=coordinator_.beginWrite(pending_,p.transport,now); pending_={};
+		const auto lock=coordinator_.beginWrite(pending_,p.transport,now); owner_.cancelReauth(p.channel,ManagerOperation::DeletePasskey,pending_.target); pending_={};
 		if(!lock){ clear(); return R::Denied; }
 		ManagerPasskeyInfo before{},after{}; ManagerPasskeyRecord current{};
 		R result=R::Conflict;
