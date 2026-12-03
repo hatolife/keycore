@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 分割保存・HID・PC側試験済み、SS44実Port・物理許可再取得残り
+進捗: 分割保存・物理許可再検査・IRQガード接続試験済み、SS44外側タスク・再承認残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -137,3 +137,17 @@ StagedDeferredSaveを追加し、既存DeferredSaveの予約条件検査を共�
 SS44相当220アクション、模擬予約Flash、実UsbSaveEvents/SaveFeature/SaveHidCompletionで、GCC/Clang C++14 ASan/UBSan各PASS。完了前・新通信後・同一証拠再利用拒否、コミット前失効、旧設定復元、正常保存、排他解除異常の結果不確定を確認。PCのbulk/save client unittest 10/10 PASS。ローカル使用ソースとGitHub blob SHA一致。新規CTest登録済み。全体回帰、追加したWorkflow試験、ARM生成は未実施。実装 96412c2a5a8e14afe5d9c1224d6535fddc3461a9 / 3fb37e51c4abf453e05823d8fdbc8e98a789085a / 2f0aa3ee0f0f8d6930941ba540876df8e3fa0614 / addc7f2bc68b5349f16431fb49cba5d60a929a8b、統合試験 5e6b49c0fe16d9e9a39f1dcc63175e07ff778055。
 
 SS44実Portへの接続はまだ行わない。消去中に5ms連続物理サンプルや生入力証拠が失効すると現在の設計は予約を中断する。許可を継続扱いする変更は0058の判断を待つ。再承認方式、実PortのIRQ停止中の最終ガード、生成・回帰・実機が残る。
+
+### SS44書込み直前の許可検査と分割Port接続（2026-12-03）
+
+StagedDeferredSaveで自身が開始した下位予約を明示的に追跡し、途中で下位予約が消失しても同じ上位要求で再開始しない。下位がSaved/CommitUncertainなら結果不確定とし、他の下位予約が既にある場合はBusyで拒否して中断しない。単一実行文脈とStoreの排他所有は引き続き必要。外部中断後に再開始されて置き換わった予約の識別までは保証しない。
+
+SS44のConfigPermission::checkとConfigGpio::readOwnedを追加。既存のGPIO・通常サンプル処理を維持し、直前検査ではGPIOの初期化や物理許可の発行・期限更新を行わない。接続、USB世代、認証非処理、物理押下、最終サンプルから5ms以内、GPIO所有を検査し、失効時には新たな通常サンプルによる許可取得を要求する。0058の未決定の操作方式を変更しない。
+
+StagedRp2040FlashPortを追加。ReservedKeymapStoreの各分割ステップの共有排他中、消去またはページ書込み直前に既存Cポートのkeycore_flash_arm_writeを一度登録する。CポートのIRQ停止中の最終ガードを使用し、読取り段階では書込みガードを登録しない。登録失敗や同一排他区間の二回目の物理操作は拒否する。コミットページ操作の失敗は保守的にCommitUncertainとなる。
+
+ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各5/5 PASS（staged_deferred_save、SS44 config_permission/config_gpio/save_permission、staged_flash_port）。下位予約消失・既存予約への非介入・旧設定復元、期限境界・時計周回・世代・切断・認証開始・GPIO競合/所有喪失・許可を更新しない検査、分割Portの1操作1登録、最終ガード失効、登録失敗、コミット結果不確定を確認。変更ソースのローカルとGitHubのblob SHA一致。Cポートの試験は既存C ABIの模擬実装（IRQは模擬フラグ）。実PortのARMビルド・実ハードウェア・全体CTestは未実施。新規2試験はCTest登録済み。
+
+実装 b5a81791775a1526ab94d03e1ff5a86a8f49d685 / 8d38b6ef326f18ecb09cf2a6d73ae388ef92535d / 5c3251776b0cc8aec46314329aadcb0f395c089d / 0d311411dc0ced6df5f7f9623422e23995d1467d / 76c6ae762667b03d39c2fb60e408b141318341b7、試験 79045c4914c7896e8c8a7d12771b10fdf84b300e / 98e344cbed2f31e9fab46f06cf2f93e2838c11c4 / 6e5d72e5b472962b61e62cb706e3c92e7235db49。
+
+残り: 0058の物理許可方式・Flash消去後の許可再取得の決定、SS44外側タスク・USB完了証拠・左右入力停止・認証状態・予約期限とIRQガードの実ボード統合、ARM生成と最終回帰。現行の鮮度制限では消去後に安全側に中断し得るため、実SS44のFlash書込みは未有効化のまま。実機は0067/0069。
