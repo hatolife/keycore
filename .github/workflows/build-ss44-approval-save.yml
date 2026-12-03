@@ -38,3 +38,16 @@ jobs:
           cat "$out/size.json" "$out/elf-size.json"
           git rev-parse HEAD
           git rev-parse HEAD:keyboards/ss44
+      - name: Generate SS44 approved save and Tap Dance master UF2
+        run: |
+          export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
+          export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
+          export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
+          export KEYCORE_BOARD_DIR="$PWD/keyboards/ss44"
+          export KEYCORE_PICO_BOARD=waveshare_rp2040_zero
+          KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 sh scripts/build-auth.sh integrated
+          out=build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance
+          sha256sum "$out/pico_fido.uf2"
+          cat "$out/size.json" "$out/elf-size.json"
+          git rev-parse HEAD
+          git rev-parse HEAD:keyboards/ss44
