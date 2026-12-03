@@ -2,7 +2,7 @@
 
 認証機能を基本機能として備える、組み合わせ可能なキーボードファームウェアフレームワーク。
 
-KeyCore は SS44 などの個別キーボードとは独立して開発する。個別プロジェクトは KeyCore を参照し、ボード定義と必要なモジュールを追加する。
+KeyCore の共通実装は SS44 などの個別キーボードから独立させる。将来は同一リポジトリ内の `keycore/` と `keyboards/ss44/` に整理し、外部プロジェクトからの利用も維持する。詳細は [移管計画0051](issue/0051-repository-layout.md)。
 
 ## 現在の目標
 
@@ -51,4 +51,4 @@ GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/bu
 
 上流ソース取得後のローカル単体試験: `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-auth-host.sh unit` または `sanitized`。TPM2-TSSがない環境でも独立した5試験を実行できる。`full` は完全エミュレーターもビルドする（TPM2-TSS開発用ライブラリ必要）。どのモードもCTAP E2Eは別工程。
 
-実機不要作業の進捗: [0014](issue/0014-prehardware-a-g.md)。上流基本CTAP2のホスト試験手順: [docs/ctap-host.md](docs/ctap-host.md)。設定HIDのPC側CLIは tools/config_client.py (hidapi必要、RAM編集のみ)。SS44側のホスト試作は [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore)。
+実機不要作業の進捗: [0014](issue/0014-prehardware-a-g.md)。上流基本CTAP2のホスト試験手順: [docs/ctap-host.md](docs/ctap-host.md)。設定HIDのPC側CLIは tools/config_client.py (hidapi必要、RAM編集のみ)。SS44側のホスト試作の移管元は [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore)。
