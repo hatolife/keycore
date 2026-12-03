@@ -146,7 +146,16 @@ def run(emulator,swtpm,preload):
                     except ApduError as err: assert err.code==0x6a80
                     else: raise AssertionError('wrong app accepted')
                     print('U2F wrong app rejected PASS')
-                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT); manage=CredentialManagement(ctap,pin.protocol,token); R=CredentialManagement.RESULT; assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==1; rps=manage.enumerate_rps(); assert len(rps)==1 and rps[0][R.RP]['id']==rp; creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(creds)==1 and creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id; print('credential enumeration PASS'); manage.delete_cred(creds[0][R.CREDENTIAL_ID]); assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==0; print('credential deletion PASS')
+                    token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.CREDENTIAL_MGMT); manage=CredentialManagement(ctap,pin.protocol,token); R=CredentialManagement.RESULT; assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==1; rps=manage.enumerate_rps(); assert len(rps)==1 and rps[0][R.RP]['id']==rp; creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(creds)==1 and creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id; print('credential enumeration PASS')
+                    # 正常系でも同じ更新操作が成功することを確認し、故障試験の偽陽性を防ぐ。
+                    descriptor=creds[0][R.CREDENTIAL_ID]
+                    updated_user=dict(creds[0][R.USER],name='Updated',displayName='Updated')
+                    manage.update_user_info(descriptor,updated_user)
+                    updated_creds=manage.enumerate_creds(rps[0][R.RP_ID_HASH]); assert len(updated_creds)==1
+                    assert updated_creds[0][R.CREDENTIAL_ID]['id']==cred.credential_id
+                    assert updated_creds[0][R.USER]['id']==updated_user['id'] and updated_creds[0][R.USER]['name']=='Updated'
+                    print('credential user information update PASS')
+                    manage.delete_cred(descriptor); assert manage.get_metadata()[R.EXISTING_CRED_COUNT]==0; print('credential deletion PASS')
             with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'deleted.log') as p:
                 with connect(p,root/'deleted.log') as dev:
                     ctap=Ctap2(dev); pin=ClientPin(ctap); token=pin.get_pin_token(pin_value,ClientPin.PERMISSION.GET_ASSERTION,rp); expect_error(CtapError.ERR.NO_CREDENTIALS,lambda:ctap.get_assertion(rp,challenge,desc,pin_uv_param=pin.protocol.authenticate(token,challenge),pin_uv_protocol=pin.protocol.VERSION)); print('restart/deleted credential rejected PASS')
