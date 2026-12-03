@@ -9,7 +9,6 @@
 #error Manager NCM requires isolated IPv4 NO_SYS lwIP without forwarding
 #endif
 namespace keycore {
-struct ManagerNcmLinkState { std::uint32_t generation=0; bool ready=false; };
 // lwip_init後の専用netif。LinkはUSB/alternate settingを含む失効世代、即時コピー送信、受信再開を提供する。
 // HttpはManagerLwipBasic等。netif/Link/Httpは本オブジェクトより長寿命、全操作はcore0の単一実行文脈とする。
 template<class Link,class Http> class ManagerNcmNetif {
@@ -30,7 +29,8 @@ template<class Link,class Http> class ManagerNcmNetif {
 		auto& self=*static_cast<ManagerNcmNetif*>(n->state);
 		if(!self.live() || !p || p->tot_len<14 || p->tot_len>1514){ return ERR_IF; }
 		if(!self.link_.canTransmit(p->tot_len)){ return ERR_MEM; }
-		self.link_.transmit(p,p->tot_len); return ERR_OK;
+		if(!self.link_.transmit(p,p->tot_len)){ return ERR_IF; }
+		return ERR_OK;
 	}
 	static void receiveDhcp(void* ctx,struct udp_pcb* pcb,struct pbuf* p,const ip_addr_t*,u16_t port){
 		auto& self=*static_cast<ManagerNcmNetif*>(ctx);
