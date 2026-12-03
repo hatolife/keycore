@@ -1,7 +1,7 @@
 #pragma once
 #include "board.hpp"
 #include <keycore/config_gesture.hpp>
-#include <keycore/config_timed_permission.hpp>
+#include <keycore/config_approval_settings.hpp>
 namespace ss44 {
 // フォーク側のボード定義で変更する。ホストから書き換えない。
 constexpr keycore::ConfigGestureSpec ConfigEntryGesture{keycore::ConfigGestureKind::ChordHold,ConfigEntryKeys,3000u,150u};
@@ -9,7 +9,12 @@ constexpr keycore::ConfigGestureSpec ConfigEntryGesture{keycore::ConfigGestureKi
 #ifndef SS44_CONFIG_APPROVAL_SOURCE
 #define SS44_CONFIG_APPROVAL_SOURCE 0
 #endif
+#ifndef SS44_CONFIG_APPROVAL_STYLE
+#define SS44_CONFIG_APPROVAL_STYLE 0
+#endif
 constexpr unsigned ConfigApprovalSource=SS44_CONFIG_APPROVAL_SOURCE;
+constexpr auto ConfigInitialStyle=static_cast<keycore::ConfigApprovalStyle>(SS44_CONFIG_APPROVAL_STYLE);
+static_assert(SS44_CONFIG_APPROVAL_STYLE<=1 && (ConfigInitialStyle!=keycore::ConfigApprovalStyle::Held || ConfigApprovalSource==1),"held approval requires dedicated GP8");
 static_assert(ConfigApprovalSource<=2,"invalid SS44 approval source");
 constexpr bool ConfigExternalApproval=ConfigApprovalSource!=0;
 constexpr std::uint32_t ConfigSourceKeys=ConfigExternalApproval?1u:ConfigAllowedKeys;
