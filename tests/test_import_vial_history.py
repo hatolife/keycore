@@ -1,4 +1,8 @@
 import copy
+import json
+import os
+import subprocess
+import tempfile
 import struct
 import sys
 from pathlib import Path
@@ -60,6 +64,40 @@ class HistoryImportTest(unittest.TestCase):
 		_, report = convert_history(data, allow_advanced=True)
 		self.assertEqual(report['unconverted_tap_dance'], [{'slot': 1, 'definition': data['tap_dance'][1]}])
 		self.assertEqual(report['ignored_advanced'], ['macro'])
+
+	def test_cli(self):
+		script = Path(__file__).resolve().parents[1] / 'tools' / 'import_vial_history.py'
+		with tempfile.TemporaryDirectory() as root:
+			src, order, output = (Path(root) / name for name in ('layout.vil', 'order.json', 'layout.kchi'))
+			src.write_text(json.dumps(example()))
+			order.write_text(json.dumps([(0, k) for k in reversed(range(44))]))
+			before = src.read_bytes(), order.read_bytes()
+			cmd = [sys.executable, str(script), str(src), '--matrix-order', str(order)]
+			def run(*args):
+				return subprocess.run(cmd + list(args), capture_output=True, text=True)
+			result = run('--inspect')
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertTrue(json.loads(result.stdout)['tap_dance_behavior_differences'])
+			self.assertFalse(output.exists())
+			self.assertEqual(run('--output', str(output)).returncode, 1)
+			self.assertFalse(output.exists())
+			for target in (src, order):
+				self.assertEqual(run('--output', str(target), '--accept-dance-differences').returncode, 1)
+			result = run('--output', str(output), '--accept-dance-differences')
+			self.assertEqual(result.returncode, 0, result.stderr)
+			expected, _ = convert_history(example(), [(0, k) for k in reversed(range(44))])
+			self.assertEqual(output.read_bytes(), expected)
+			self.assertEqual(run('--output', str(output), '--accept-dance-differences').returncode, 1)
+			self.assertEqual(output.read_bytes(), expected)
+			self.assertEqual((src.read_bytes(), order.read_bytes()), before)
+
+	@unittest.skipUnless(os.environ.get('KEYCORE_VIAL_HISTORY_DECODER'), 'C++ decoder not configured')
+	def test_cpp_codec(self):
+		image, _ = convert_history(example(), [(0, k) for k in reversed(range(44))])
+		with tempfile.TemporaryDirectory() as root:
+			path = Path(root) / 'layout.kchi'
+			path.write_bytes(image)
+			subprocess.run([os.environ['KEYCORE_VIAL_HISTORY_DECODER'], str(path)], check=True)
 
 
 if __name__ == '__main__':

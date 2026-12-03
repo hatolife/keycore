@@ -45,3 +45,9 @@
 - 既存KCKM変換を再利用し、`tools/import_vial_history.py` でKCTD v1（最大32割当）とKCHI v1（1952バイト）を一体生成する。Vialの明示ダブルタップ・単押し・Hold・2回目Hold・個別判定時間を対応範囲とする。
 - Vial上流の `quantum/vial.c` の動作を確認。暗黙の単押し2回出力は現在のKCTDで表現できないため拒否する。未定義・不正動作・容量超過も拒否し、未使用スロットは報告する。3回以上・割込み等の挙動差は確認を要求。原本と既存出力を上書きしない。
 - ローカルPython単体試験3/3 PASS（取得した既存import_vial.pyのblob SHA一致、再構成した追加ファイルで実行）。C++実デコーダーとの突合、CLI追加試験、ブラウザ移行、一般タイミング設定、Manager接続、全体回帰は未完了。実機未実施。
+
+### CLIと製品Codecの相互検証（2026-12-03）
+
+- CLI事前検査・明示確認・原本/順序表/既存出力保護の試験を追加。Python出力を実際のC++ HistoryConfigurationImage<896,32>・loadKeymap・loadDanceImageで復号し、割当・判定時間と再エンコード一致・非ゼロパディング拒否を検証。
+- 取得した実装と依存ヘッダー7件をローカルに再構成しblob SHA一致を確認。GCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanの各構成でPython/CLI/実Codec試験5/5 PASS。CMakeターゲット・test-local.shへ追加。全体CMake/回帰・実機は未実行。
+- 残り: ブラウザ移行、一般Tap/Hold・デバウンス設定移行、Manager適用、全体回帰。
