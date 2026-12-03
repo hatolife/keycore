@@ -34,7 +34,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
 | [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | KCKM v1ブラウザ移行・SS44寸法検査追加、Tap Dance製品形式・時間設定移行残り | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 完了 | Pico実験版SET完了証拠・ホスト試験・ARM生成、基本GUI試験完了、実機は0069 | — |
-| [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | 汎用物理配置JSON・共通表示試験済み、Manager統合・製品保存GUI残り | — |
+| [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | 汎用配置・実験保存GUI試験済み、製品Manager統合残り | — |
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 0052仕様決定・0051移管完了、実装・統合・最終回帰残り（実機は0064） | — |
@@ -43,7 +43,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | SS44動的RAM/HIDホスト試験済み・試験FW接続済み、ARM・保存・GUI/Vial残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小CTAP18/18・単体5/5・物理承認模擬済み、0007/0030統合後回帰残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | E | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | 承認待ち・キー捕捉・保存予約統合試験済み、実Master/USB/Flash接続残り | [0014](0014-prehardware-a-g.md) |
-| [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico/SS44一括RAM設定ARM成功、保存GUI・SS44永続化残り | [0014](0014-prehardware-a-g.md) |
+| [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | 実験保存GUI・WebHID模擬試験済み、製品排他・SS44永続化残り | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | 計算・時刻・保存順序・権限/登録解析・独立選択を試験済み、製品保存/通信・GUI/実HID・ARM残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
