@@ -15,6 +15,7 @@
 | F | 日常使用・回帰試験 | ホスト回帰試験先行、実機は最終段階 (0022) |
 | G | Tap Dance/TOTP 等の拡張 | Tap Dance単体試験成功、OATH設計中 (0017/0021/0023) |
 | H | RP2350 移行・新規基板 | 後続 |
+| I | 初期実装後の拡張 | 0036・0050等。初期実装条件外 |
 
 原則ローカル試験。Actions は生成物作成専用。実機試験とホスト試験の結果を分ける。
 
@@ -31,3 +32,5 @@ D/Gの後続拡張: [0024 ローカル統合管理ツール](../issue/0024-local
 ## リポジトリ構成の整理
 
 - [0051 SS44の移管](../issue/0051-repository-layout.md) — 将来の `keycore/`・`keyboards/ss44/` 構成。次回のSS44固有実装前に移管を優先する。
+
+マイルストーンの定義・チケット所属は [issue/milestones.json](../issue/milestones.json)、生成された一覧は [issue/README.md](../issue/README.md) を参照。未確定仕様の利用者判断は [0052](../issue/0052-spec-decisions.md) に集約する。判断待ちだけで独立した実装を止めない。
