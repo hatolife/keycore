@@ -26,6 +26,19 @@ public:
 		auto* dance=out.data()+Codec::HeaderBytes+scratch.size();
 		return size && master_.exportDanceImage(map_,dance,size) && codec_.pack(BoardId,scratch,dance,size,out);
 	}
+	// 内部でcapture済みの正規画像に対する比較。未検証の外部画像には使用しない。
+	bool matchesCaptured(const Image& image) const{
+		if(map_.keys()!=KeyCount || map_.layers()!=Layers){ return false; }
+		const auto* keys=image.data()+Codec::HeaderBytes;
+		for(std::size_t layer=0;layer<Layers;++layer){ for(std::size_t key=0;key<KeyCount;++key){
+			keycore::Action action{}; std::array<std::uint8_t,4> bytes{};
+			if(!map_.get(layer,key,action)){ return false; }
+			keycore::encodeAction(bytes.data(),action);
+			if(!std::equal(bytes.begin(),bytes.end(),keys+12+4*(layer*KeyCount+key))){ return false; }
+		} }
+		const auto size=keycore::imageRead32(image.data()+12);
+		return size>=16 && size<=Codec::MaxDanceBytes && master_.matchesDanceImage(map_,keys+std::tuple_size<Legacy>::value,size);
+	}
 	// 現用設定の切替は外側タスクで認証・物理許可・USB完了を確認した後だけ実行する。
 	bool apply(const Image& image,std::uint32_t now,bool allowed,bool remoteReleased){
 		typename Codec::View v{};
