@@ -14,7 +14,7 @@ struct ManagerHttpPolicy {
 	const char* csrf;
 	std::size_t maxBody;
 };
-enum class ManagerHttpResult : std::uint8_t { Ok, Invalid, TooLarge, Forbidden };
+enum class ManagerHttpResult : std::uint8_t { Ok, Invalid, TooLarge, Forbidden, Incomplete };
 struct ManagerHttpRequest {
 	bool post=false;
 	ManagerHttpView path{},body{};
@@ -34,17 +34,21 @@ class ManagerHttp {
 		return true;
 	}
 	static bool ascii(ManagerHttpView v){ for(std::size_t i=0;i<v.size;++i){ const auto c=static_cast<unsigned char>(v.data[i]); if(c<32 || c>126){ return false; } } return true; }
-	static bool line(const char* p,std::size_t n,std::size_t& at,ManagerHttpView& v){
+	static ManagerHttpResult line(const char* p,std::size_t n,std::size_t& at,ManagerHttpView& v){
+		using R=ManagerHttpResult;
 		const auto start=at;
 		while(at<n && at<MaxHeader && at-start<=MaxLine){
 			if(p[at]=='\r'){
-				if(at+1>=n || at+1>=MaxHeader || p[at+1]!='\n'){ return false; }
-				v={p+start,at-start}; at+=2; return ascii(v);
+				if(at+1>=MaxHeader){ return R::TooLarge; }
+				if(at+1>=n){ return R::Incomplete; }
+				if(p[at+1]!='\n'){ return R::Invalid; }
+				v={p+start,at-start}; at+=2; if(!ascii(v)){ return R::Invalid; } return R::Ok;
 			}
-			if(p[at]=='\n'){ return false; }
+			if(p[at]=='\n'){ return R::Invalid; }
 			++at;
 		}
-		return false;
+		if(at>=MaxHeader || at-start>MaxLine){ return R::TooLarge; }
+		return R::Incomplete;
 	}
 	static bool decimal(ManagerHttpView v,std::size_t& out){
 		if(!v.size || v.size>5 || (v.size>1 && v.data[0]=='0')){ return false; }
@@ -59,13 +63,13 @@ class ManagerHttp {
 		return diff==0;
 	}
 public:
-	static ManagerHttpResult parse(const char* p,std::size_t n,const ManagerHttpPolicy& policy,ManagerHttpRequest& out){
+	static ManagerHttpResult inspect(const char* p,std::size_t n,const ManagerHttpPolicy& policy,ManagerHttpRequest& out,std::size_t* expected=nullptr){
 		using R=ManagerHttpResult;
-		out={};
+		out={}; if(expected){ *expected=0; }
 		if(!p || !policy.host || !*policy.host || !policy.origin || !*policy.origin || policy.maxBody>MaxBody){ return R::Invalid; }
 		if(n>MaxHeader+policy.maxBody){ return R::TooLarge; }
 		std::size_t at=0; ManagerHttpView v{};
-		if(!line(p,n,at,v)){ return R::Invalid; }
+		const auto first=line(p,n,at,v); if(first!=R::Ok){ return first; }
 		std::size_t prefix=0; bool post=false;
 		if(v.size>=4 && std::memcmp(v.data,"GET ",4)==0){ prefix=4; }
 		else if(v.size>=5 && std::memcmp(v.data,"POST ",5)==0){ prefix=5; post=true; }
@@ -78,7 +82,7 @@ public:
 		if(post && (path.size<=8 || std::memcmp(path.data,"/api/v1/",8)!=0)){ return R::Forbidden; }
 		unsigned seen=0; std::size_t length=0; unsigned headers=0;
 		for(;;){
-			if(!line(p,n,at,v)){ return R::Invalid; }
+			const auto next=line(p,n,at,v); if(next!=R::Ok){ return next; }
 			if(!v.size){ break; }
 			if(++headers>32){ return R::TooLarge; }
 			std::size_t colon=0; while(colon<v.size && v.data[colon]!=':'){ ++colon; }
@@ -99,8 +103,16 @@ public:
 		if(!(seen&1)){ return R::Forbidden; }
 		if(post && (seen&31)!=31){ return R::Forbidden; }
 		if(!post && ((seen&24) || length)){ return R::Invalid; }
-		if(n-at!=length){ return R::Invalid; }
+		if(expected){ *expected=at+length; }
+		if(n-at<length){ return R::Incomplete; }
+		if(n-at>length){ return R::Invalid; }
 		out={post,path,{p+at,length}}; return R::Ok;
+	}
+	// 完全なフレームを要求する既存呼出しでは途中入力も不正扱いにする。
+	static ManagerHttpResult parse(const char* p,std::size_t n,const ManagerHttpPolicy& policy,ManagerHttpRequest& out){
+		const auto result=inspect(p,n,policy,out);
+		if(result==ManagerHttpResult::Incomplete){ return ManagerHttpResult::Invalid; }
+		return result;
 	}
 };
 }
