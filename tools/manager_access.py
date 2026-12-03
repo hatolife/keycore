@@ -130,3 +130,11 @@ class ManagerAccess:
 		with self._mutex:
 			self.admit(Action.READ_DEVICE)
 			return self._epoch
+
+	def run_local_critical(self, action, target, operation):
+		# インポート・エクスポートの短いRAM処理のみ、再認証の消費と同じ排他区間で行う。
+		if action not in (Action.IMPORT_BACKUP, Action.EXPORT_BACKUP):
+			raise PermissionError('not a local backup operation')
+		with self._mutex:
+			self.admit(action, target)
+			return operation()
