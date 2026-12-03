@@ -1,8 +1,8 @@
 # 0049 設定HID SET_REPORTの実転送完了検査 (D)
 
 親: [0048 SS44設定HIDの接続世代管理と永続化準備](0048-ss44-configuration-session.md)
-状態: 作業中
-進捗: SET完了証拠・SS44 RAMホスト検証済み、ARM警告修正・再生成残り
+状態: 完了
+進捗: ホスト検証・修正版ARM生成成功、実機は0069
 
 - [x] 固定版TinyUSBのSET_REPORTに対し、正しいSETUP・OUT 16byte・IN status 0byteの成功を同じ接続世代で確認する。
 - [x] 新SETUP・切断・失敗・短い受信・別IF・重複で証拠を失効させる。
@@ -19,3 +19,7 @@ ARM生成 [run 47003966036](https://github.com/hatolife/keycore/actions/runs/470
 既存UsbSaveCompletion/Events/C ABIの3試験をGCC/Clang C++14 ASan/UBSanで各3/3 PASS。通常・v2読み取り専用masterの構文検査も各PASS。全49チケットのメタデータを取得し一覧生成スクリプトで再生成・--check成功、変更前一覧とblob SHA一致を確認。全体回帰は未実施。
 
 修正版再生成 [run 47004607991](https://github.com/hatolife/keycore/actions/runs/47004607991)、artifact-build `73b30fc9b34eb588171c84f9dff681d42b7d2ebb`、KeyCore `2563d087517454f0db7dd4d08d1366cd76b754a6`、SS44 `5e5829116b78734698ccb1a41c78143eaec07e7c`。確認時点で生成中、実機は未実施。
+
+## 生成結果・実機検証分離（2026-12-03）
+
+[run 47004607991](https://github.com/hatolife/keycore/actions/runs/47004607991) のbuildジョブとSS44 guarded RAM configuration master UF2生成ステップの成功を確認した。明示RAM版の実装・ホスト試験・ARM生成を完了とする。実機・実USBは [0069](0069-configuration-hardware.md)。SS44一括設定・Flash永続化は0019/0015、全体回帰は0022。既存Pico側のSET完了証拠接続は0010で追跡する。 通常版は読取専用を維持する。

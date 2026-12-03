@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 専用GPIOとRAM設定のホスト統合試験済み、ARM再生成・永続化残り
+進捗: SS44明示RAM版ARM成功、移管・一括設定・永続化残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -34,3 +34,7 @@ Board ID対応版 b21af9a6e84fa575ce68bdad0063e8764c45c104 で通常master/slave
 ## 移管方針
 
 [0051](0051-repository-layout.md) に従い、今後SS44のKeyCore版はKeyCoreリポジトリの `keyboards/ss44/` で管理する。次回のSS44固有実装前に移管を優先する。既存の試作ブランチと生成記録は移管元として維持する。専用認証ボタンは必須としない（設定許可用スイッチとは別の話）。既存のBOOTSEL承認は当面維持する。
+
+## 残作業の整理（2026-12-03）
+
+run 47004607991修正版SS44明示RAM版生成成功。0048/0049完了。0051移管・一括設定・Flash永続化を継続する。実機は [0065](0065-keyboard-hardware.md)、[0067](0067-flash-hardware.md)、[0068](0068-split-hardware.md)、[0069](0069-configuration-hardware.md)。
