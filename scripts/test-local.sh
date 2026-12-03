@@ -29,8 +29,9 @@ fi
 python3 tests/test_module_selection.py
 if command -v node >/dev/null 2>&1; then
 	node tests/oath_import.js
+	node tests/entropy_supplier.js
 else
-	printf 'SKIP: OATH registration parsing test (requires Node.js)\n'
+	printf 'SKIP: OATH and entropy browser helper tests (requires Node.js)\n'
 fi
 python3 tests/test_prepare_firmware.py
 if [ -n "${PICO_FIDO_DIR:-}" ]; then
