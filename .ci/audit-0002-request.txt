@@ -1,1 +1,2 @@
 Generate license audit sources and compiler evidence only (0002).
+Request: 2026-12-03 audit build.
