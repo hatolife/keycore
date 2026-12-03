@@ -1,12 +1,14 @@
 #pragma once
 #include <keymap_store.hpp>
 namespace keycore {
-enum class SaveState:std::uint8_t { Idle, Pending, Saved, Unchanged, Denied, Busy, Expired, Conflict, Invalid, StorageError };
+enum class SaveState:std::uint8_t { Idle, Pending, Saved, Unchanged, Denied, Busy, Expired, Conflict, Invalid, StorageError, CommitUncertain };
 // USBコールバックでは保存を予約し、単一の安全な実行文脈からだけ実際に保存する。
 template<std::size_t Actions,class Store> class DeferredSave {
 	static_assert(Actions>0,"invalid keymap geometry");
+protected:
 	DynamicKeymap& map_;
 	Store& store_;
+private:
 	const std::uint32_t board_, timeout_;
 	std::array<std::uint8_t,16+4*Actions> snapshot_{};
 	std::uint32_t session_=0, started_=0;
@@ -16,6 +18,7 @@ template<std::size_t Actions,class Store> class DeferredSave {
 		for(std::size_t l=0;l<map_.layers();++l){ for(std::size_t k=0;k<map_.keys();++k){ Action a{}; std::uint8_t bytes[4]; if(!map_.get(l,k,a) || !map_.validAction(a)){ return false; } encodeAction(bytes,a); if(!std::equal(bytes,bytes+4,snapshot_.data()+12+4*(l*map_.keys()+k))){ return false; } } }
 		return true;
 	}
+protected:
 	SaveState finish(SaveState result){ state_=result; return result; }
 public:
 	DeferredSave(DynamicKeymap& map,Store& store,std::uint32_t board,std::uint32_t timeout):map_(map),store_(store),board_(board),timeout_(timeout){}
