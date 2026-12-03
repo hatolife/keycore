@@ -176,9 +176,18 @@ void *cbor_thread(void *arg);''')
     path = fido / 'credential.c'
     include_api(path)
     replace(path, '    random_fill_buffer(BYTE_ARRAY(iv, sizeof(iv)));', '    if (keycore_rng_reseed() != 0 || random_fill_buffer(BYTE_ARRAY(iv, sizeof(iv))) != 0) { mbedtls_platform_zeroize(key, sizeof(key)); *cred_id_len = 0; CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
-    replace(path, '        dev_state_update(DEV_STATE_CRED_STATE);\n        flash_commit();', '        ret = dev_state_update(DEV_STATE_CRED_STATE);\n        if (ret == PICOKEYS_OK) { flash_commit(); }')
-    replace(fido / 'cbor_make_credential.c', '        dev_state_update(DEV_STATE_CRED_STATE);', '        if (dev_state_update(DEV_STATE_CRED_STATE) != PICOKEYS_OK) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
-    replace(fido / 'cbor_cred_mgmt.c', '                dev_state_update(DEV_STATE_CRED_STATE);', '                if (dev_state_update(DEV_STATE_CRED_STATE) != PICOKEYS_OK) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }', 2)
+    # 変更世代の乱数を永続化の前に確保する。失敗時に認証情報を変更しない。
+    # 世代が先に変化して保存が失敗した場合は保守的にキャッシュを無効化する。
+    replace(fido / 'fido.c', 'int dev_state_update(dev_state_t state) {', 'int dev_state_update(dev_state_t state) {\n    if (keycore_rng_reseed() != 0) { return PICOKEYS_EXEC_ERROR; }')
+    replace(path, '    if (ret == PICOKEYS_OK) {\n        ret = resident_container_create_imported(', '    if (ret == PICOKEYS_OK) { ret = dev_state_update(DEV_STATE_CRED_STATE); }\n    if (ret == PICOKEYS_OK) {\n        ret = resident_container_create_imported(')
+    replace(path, '        dev_state_update(DEV_STATE_CRED_STATE);\n        flash_commit();', '        flash_commit();')
+    path = fido / 'cbor_make_credential.c'
+    replace(path, '        if (credential_store(cred_id, cred_id_len, rp_id_hash, cbor_buf, rs) != 0) {', '        if (dev_state_update(DEV_STATE_CRED_STATE) != PICOKEYS_OK) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }\n        if (credential_store(cred_id, cred_id_len, rp_id_hash, cbor_buf, rs) != 0) {')
+    replace(path, '        dev_state_update(DEV_STATE_CRED_STATE);\n', '')
+    path = fido / 'cbor_cred_mgmt.c'
+    for operation in ('credential_resident_delete(ef)', 'credential_resident_update(ef, newcred, newcred_len)'):
+        replace(path, f'                if ({operation} != PICOKEYS_OK) {{', f'                if (dev_state_update(DEV_STATE_CRED_STATE) != PICOKEYS_OK) {{ CBOR_ERROR(CTAP2_ERR_PROCESSING); }}\n                if ({operation} != PICOKEYS_OK) {{')
+    replace(path, '                dev_state_update(DEV_STATE_CRED_STATE);\n', '', 2)
     path = fido / 'vault.c'
     replace(path, '        random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len));\n        if (layer_count == 1) {', '        if (random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len)) != 0) { error = CborErrorImproperValue; }\n        else if (layer_count == 1) {')
     replace(path, '        *blob_len = total_len;', '        if (error == CborNoError) { *blob_len = total_len; }')
