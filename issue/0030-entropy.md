@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: 乱数経路調査・キー間隔混合試作ホスト試験済み
+進捗: 乱数経路調査・混合試作済み、仕様0059・製品乱数接続残り
 
 ## 背景
 
@@ -45,3 +45,7 @@ TimingEntropy (auth/entropy/timing_entropy.hpp) を試作。明示start後の物
 再現手順: `MBEDTLS_DIR=/path/to/pinned/mbedtls sh scripts/test-entropy-host.sh`。GCC・Clangの2構成でスクリプト実行済み。生成用CIには追加しない。
 
 0033のSecretBufferを間隔/ダイジェスト一時バッファに接続し、last_もmbedtls_platform_zeroizeで消去する。既存の既知ダイジェスト試験をGCC/Clangで再実行し成功。製品の乱数生成器は未変更。
+
+## 実機検証の分離（2026-12-03）
+
+実機との連携・実機での合否確認は [0071](0071-entropy-hardware.md) で追跡する。DRBG・再シード・収集モード・異常時拒否を実装してから実機評価する。実機未試験。

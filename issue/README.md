@@ -47,18 +47,18 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、仕様0057・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 部分回帰済み、全体回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
-| [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 台帳・履歴・暗号化バックアップと認証付きRAM台帳API試作済み、統合GUI残り | [0020](0020-online-configurator.md) |
-| [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 操作別権限・RAM台帳API試験済み、OS認証・通信境界残り | [0024](0024-local-management.md) |
+| [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 共通台帳・権限・暗号化試作済み、統合GUI・OS認証・永続保存残り | [0020](0020-online-configurator.md) |
+| [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 操作別権限試験済み、通信境界・OS認証・実I/O排他残り | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 標準CTAP列挙・個別削除対象の再照合試験済み、認証付き実接続・削除残り | [0024](0024-local-management.md) |
-| [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・暗号化バックアップ・認証付きRAM台帳API試験済み、個体照合・GUI残り | [0024](0024-local-management.md) |
-| [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 短命セッション・重要操作の単回再認証試験済み、OS認証接続残り | [0024](0024-local-management.md) |
+| [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
+| [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | セッション試験済み、仕様0054・OS認証/復旧接続残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
-| [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・キー間隔混合試作ホスト試験済み | [0018](0018-ctap-e2e.md) |
-| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | OpenPGPファイル入出力・独立復旧鍵試験済み | [0024](0024-local-management.md) |
-| [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳スキーマ・日時・再登録一覧のホスト試験済み | [0031](0031-encrypted-backup.md) |
-| [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | RAII消去バッファ試作・ホスト最適化検証済み | [0031](0031-encrypted-backup.md) |
-| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 世代管理・RAM試験適用/復帰のホスト試験済み | [0024](0024-local-management.md) |
-| [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ内部形式・上書き計画ホスト試験済み | [0031](0031-encrypted-backup.md) |
+| [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・混合試作済み、仕様0059・製品乱数接続残り | [0018](0018-ctap-e2e.md) |
+| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 暗号化ファイル試験済み、仕様0055/0056・保存庫・反映残り | [0024](0024-local-management.md) |
+| [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳・再登録一覧試験済み、個体照合・暗号化保存・GUI残り | [0031](0031-encrypted-backup.md) |
+| [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | RAII消去試作済み、製品秘密経路・Manager・ARM静的検査残り | [0031](0031-encrypted-backup.md) |
+| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 履歴・RAM試験適用試作済み、GUI・永続化・採用残り | [0024](0024-local-management.md) |
+| [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | 部分バックアップ・上書き計画試験済み、選択GUI・反映残り | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | I | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | F | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
 | [0038](0038-save-feature.md) | D | 設定保存要求・結果確認のHID拡張 (D) | 完了 | 保存HID・PCクライアント・模擬試験完了 | [0015](0015-keymap-journal.md) |

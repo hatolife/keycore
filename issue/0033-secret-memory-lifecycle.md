@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: RAII消去バッファ試作・ホスト最適化検証済み
+進捗: RAII消去試作済み、製品秘密経路・Manager・ARM静的検査残り
 
 ## 目的
 
@@ -23,3 +23,7 @@ KeyCoreファームウェアとManagerの秘密情報について、使用時に
 ## 第1段階: 固定長の秘密バッファ
 
 `auth/secret/secret_buffer.hpp` を追加。C++14の固定長RAIIバッファ、コピー/ムーブ禁止、ゼロ初期化、明示clearとデストラクタでmbedtls_platform_zeroizeを呼ぶ。0030のTimingEntropyの間隔バッファとダイジェストに接続し、最後の時刻も明示消去する。固定版公開ソースのMbed TLSを使用したGCC/ClangのASan/UBSan各2/2 PASS（既存timing_entropy含む）、-O2各1/1 PASS。objdumpでdestroy_secretから32バイトのmbedtls_platform_zeroize呼出しが残ることを両コンパイラで確認。再現: scripts/test-entropy-host.sh。ホストx86-64の非LTO試験であり、実ARM・LTO・Windows・上流の全秘密保持経路は未評価。生ポインタを呼び出し側が別バッファへコピーすること、レジスタやライブラリ内部の残留までは防げない。製品の認証経路には未接続。
+
+## 実機検証の分離（2026-12-03）
+
+実機との連携・実機での合否確認は [0074](0074-secret-memory-hardware.md) で追跡する。秘密経路監査、ARM最適化/LTOの逆アセンブル確認、Managerのランタイム保護は実機前に継続する。実機未試験。
