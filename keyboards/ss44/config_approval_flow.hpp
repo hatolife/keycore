@@ -9,7 +9,8 @@ template<class Master,std::size_t Actions,class Store,class Target=keycore::NoAd
 	using State=keycore::SaveState;
 	using Approval=keycore::ConfigSaveApproval;
 	Master& master_;
-	const std::uint32_t keys_, allowed_, waitMs_;
+	std::uint32_t keys_, waitMs_;
+	const std::uint32_t allowed_;
 	keycore::ConfigPhysicalController controller_;
 	keycore::ApprovedStagedSave<Actions,Store,Target> save_;
 	keycore::ConfigPermissionContext initial_{};
@@ -32,8 +33,13 @@ template<class Master,std::size_t Actions,class Store,class Target=keycore::NoAd
 		else{ capture(0); }
 	}
 public:
-	ConfigApprovalFlow(Master& master,keycore::DynamicKeymap& map,Store& store,std::uint32_t board,keycore::ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t waitMs=30000,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):master_(master),keys_(spec.keys),allowed_(allowed),waitMs_(waitMs),controller_(spec,allowed,sessionMs,saveMs),save_(map,store,board,saveMs,controller_){}
+	ConfigApprovalFlow(Master& master,keycore::DynamicKeymap& map,Store& store,std::uint32_t board,keycore::ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t waitMs=30000,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):master_(master),keys_(spec.keys),waitMs_(waitMs),allowed_(allowed),controller_(spec,allowed,sessionMs,saveMs),save_(map,store,board,30000u,controller_){}
 	bool valid() const{ return allowed_ && !(keys_&~allowed_) && waitMs_>=1000u && waitMs_<=30000u && controller_.valid(); }
+	// 保護設定変更の適用境界。予約中と結果不明時の変更は禁止し、全承認を失効させる。
+	bool configure(keycore::ConfigGestureSpec spec,std::uint32_t waitMs,std::uint32_t sessionMs,std::uint32_t saveMs){
+		if(save_.pending() || state()==State::CommitUncertain || !keycore::ConfigGesture::validSpec(spec,allowed_) || !keycore::ConfigTimedPermission::validDurations(sessionMs,saveMs) || waitMs<1000u || waitMs>30000u || waitMs<=spec.holdMs+100u || saveMs<=spec.holdMs+100u){ return false; }
+		reset(); keys_=spec.keys; waitMs_=waitMs; return controller_.configure(spec,sessionMs,saveMs);
+	}
 	bool beginSession(const Evidence& e){
 		refresh(e);
 		if(!valid() || !eligible(e) || e.transactionActive || waiting_ || save_.pending() || save_.state()==State::CommitUncertain || controller_.poll(e.context,e.now)){ return false; }

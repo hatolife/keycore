@@ -10,7 +10,8 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	Flow& flow_;
 	keycore::SaveTransferGate<Completion> gate_;
 	const std::uint32_t board_;
-	const keycore::ConfigGestureSpec entry_,approval_;
+	const keycore::ConfigGestureSpec entry_;
+	keycore::ConfigGestureSpec approval_;
 	void (*const history_)(keycore::ConfigPacket&);
 	keycore::ConfigPacket response_{};
 	std::uint32_t receipt_=0,session_=0;
@@ -35,6 +36,8 @@ template<class Normal,class Flow,class Completion> class ApprovalFeature {
 	}
 public:
 	ApprovalFeature(Normal& normal,Flow& flow,Completion& completion,std::uint32_t board,keycore::ConfigGestureSpec entry={},keycore::ConfigGestureSpec approval={},void (*history)(keycore::ConfigPacket&)=nullptr):normal_(normal),flow_(flow),gate_(completion,board),board_(board),entry_(entry),approval_(approval),history_(history){}
+	// 保護設定の適用後に診断情報も更新する。HID要求からは呼ばない。
+	void configureApproval(keycore::ConfigGestureSpec spec){ reset(); approval_=spec; }
 	void reset(){ normal_.reset(); if(tracked_){ receiptState_=flow_.state(); if(receiptState_==State::Pending){ receiptState_=State::Denied; } tracked_=false; } flow_.reset(); gate_.reset(); pending_=locked_=false; response_={}; }
 	bool takeLock(){ const bool value=locked_; locked_=false; return value; }
 	std::uint32_t pendingReceipt(std::uint32_t session) const{ if(!pending_ && session && session==session_ && tracked_ && flow_.state()==State::Pending){ return receipt_; } return 0; }

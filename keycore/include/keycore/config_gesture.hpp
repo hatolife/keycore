@@ -8,7 +8,7 @@ struct ConfigGestureSpec {
 };
 // 左側等の信頼済み生物理入力専用。論理キー・遠隔入力・USB要求は入力源にしない。
 class ConfigGesture {
-	const ConfigGestureSpec spec_;
+	ConfigGestureSpec spec_;
 	const std::uint32_t allowed_;
 	enum class State { Release, Armed, Collect, Holding, Fired } state_=State::Release;
 	std::uint32_t generation_=0,last_=0,since_=0,seen_=0;
@@ -27,6 +27,7 @@ public:
 		}
 	}
 	bool valid() const{ return validSpec(spec_,allowed_); }
+	bool configure(ConfigGestureSpec spec){ if(!validSpec(spec,allowed_)){ return false; } spec_=spec; reset(); return true; }
 	void reset(){ resetState(); sampled_=false; }
 	// 連続走査・安定解放後にだけ新規操作を認識する。操作成立は一度だけ通知する。
 	bool sample(std::uint32_t generation,bool eligible,std::uint32_t raw,std::uint32_t stable,std::uint32_t now){

@@ -7,13 +7,18 @@ class ConfigPhysicalController {
 	ConfigGesture gesture_;
 	ConfigTimedPermission permit_;
 	std::uint32_t usb_=0,mode_=0;
+	const std::uint32_t allowed_;
 	bool context(const ConfigPermissionContext& c){
 		if(!c.eligible || !c.usb || !c.mode || c.usb!=usb_ || c.mode!=mode_){ reset(); usb_=c.usb; mode_=c.mode; }
 		return c.eligible && c.usb && c.mode;
 	}
 public:
-	ConfigPhysicalController(ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):gesture_(spec,allowed),permit_(sessionMs,saveMs){}
+	ConfigPhysicalController(ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):gesture_(spec,allowed),permit_(sessionMs,saveMs),allowed_(allowed){}
 	bool valid() const{ return gesture_.valid() && permit_.valid(); }
+	bool configure(ConfigGestureSpec spec,std::uint32_t sessionMs,std::uint32_t saveMs){
+		if(!ConfigGesture::validSpec(spec,allowed_) || !ConfigTimedPermission::validDurations(sessionMs,saveMs)){ return false; }
+		reset(); return gesture_.configure(spec) && permit_.configure(sessionMs,saveMs);
+	}
 	void reset(){ gesture_.reset(); permit_.reset(); usb_=mode_=0; }
 	void interruptGesture(){ gesture_.reset(); }
 	// rawとstableは同じローカル走査の生入力と安定状態とする。遠隔入力や論理イベントを渡さない。
