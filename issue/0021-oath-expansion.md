@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 計算・同期時刻・HOTP保存順序のホスト試験済み、製品権限・保存庫・登録/出力・ARM生成残り
+進捗: 計算・時刻・保存順序・権限/登録解析・独立選択を試験済み、製品保存/通信・GUI/実HID・ARM残り
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -55,3 +55,18 @@ TOTP/HOTPのissuer・アカウント名・方式等の非秘密情報は [0032 �
 - [ ] 0053〜0057のSecure通信、保存庫、権限、回数制限、物理承認、秘密寿命、登録解析・GUI・固定ID割当・各出力経路、ビルド組合せとARM生成を接続する。通常版OATH/OTPを無効のまま維持し、HOTPを有効にしない。
 
 ローカルにリポジトリ全体を取得できないため、今回の試験は新規共通処理と専用テストに限定した。全体回帰と実機試験は未実施。0070は実機試験の追跡先であり、製品統合の未完了事項は0021に残す。
+
+## OATH権限・登録解析・個別選択の拡張（2026-12-03）
+
+- [x] `auth/oath/access.hpp`: 個別出力の入場判定と全項目共通5秒間隔の取得制限（項目別制限も満たす保守的な暫定値）。ロック、方式別の所有者/物理承認、追加再認証、並行/再入、途中切断の再確認を要求する。Pairedは初期無効。取得証拠の一回限り消費・固定ID/操作/接続世代への拘束・保存庫生存確認は信頼済み呼出し元の責務。再起動を越える取得制限は未実装。
+- [x] `configurator/oath-import.js`: ローカルBase32/otpauth URI解析。重複/未知パラメータ、不正なBase32末尾・桁数・方式・カウンター・issuer不一致を拒否。暫定シード16〜128B、周期15〜120秒、入力4096文字。QRデコード・明示登録UI・重複項目の確認・実保存は未接続。返却Uint8Arrayの消去は呼出し側、JS文字列の物理消去は保証しない。
+- [x] `auth/oath/selection.hpp` と `keycore/CMakeLists.txt`: oath_totp/oath_hotpを独立した明示選択のINTERFACEターゲットとして追加。既定選択は変更しない。両方、片方、無効の4組合せを外部CMakeプロジェクトから実際にリンク・コンパイル・実行した。これは共通部の選択であり製品UF2の有効化とは異なる。上流OATH/OTPの製品無効化は維持。
+- [x] `auth/oath/format.hpp`: 6/8桁のゼロ埋め、数字キーHID usageへの変換（Enter/修飾キーなし）。実送信の排他、配列/フォーカス確認、送信完了・中断と秘密バッファ寿命は未接続。
+- [x] ManagerAccessにSynchronizeOtpTime、ReadOtpCodeFresh、RequestOtpHid、RequestOtpHidFresh、RegisterOtp、DeleteOtp、ChangeOtpPolicyを追加。既存ManagerOwnerSessionで操作と対象に拘束した一回限り再認証、物理承認不足、期限切れ、切断時拒否を試験。表示/コピーの対象・方式の拘束、時刻同期の提案内容拘束、実物理証拠発行、実通信は上位統合に残る。
+- [x] 新規ホスト試験: oath_access/oath_format/oath_managerのGCC・Clang C++14 -Wall -Wextra -Werror -pedantic ASan/UBSan各PASS（計6実行）。oath_selectionはGCC/Clang各4組合せ（8実行）と実CMake外部構成4組合せPASS。Node.jsのoath_import試験PASS。直接取得した関連ファイルのblob SHAと試験対象のSHA一致。CTestおよびローカル回帰への登録済み。全体回帰・実機・製品ARM生成は未実施。
+
+コミット: 26f77ae / bc03506 / 9225da8 / 548a0e8 / 5ef213a / f52bcc9 / 46eb9db / 6c68d08 / 3d3866c / 178f09b / 52fe65a / c0c897a / a175f33 / 0a23f4c / 463841b / dd8c260。
+
+### 製品統合の残作業と依存
+
+0025の実Secure/TLS通信・権限境界、0028の実所有者認証、0031の保存庫世代管理・物理Flash/秘密保持、0033の秘密経路を利用する。これらの未接続部分を仮の許可や平文保存で代替しない。OATH側の暗号化レコード形式・固定IDと削除済みID管理、実保存とカウンターの確定不明時処理、Manager登録/時刻同期/出力UI、QRファイル/クリップボード画像、キー割当・物理入力・HID送信、全計算経路の統合、ARM生成と全体回帰が残る。0070は実機検証のみを追跡し、製品未実装項目は0021に残す。初期RP2040でSecureまたは容量条件が成立しない場合は0057の延期方針に従うが、現時点で成立不能とは断定しない。
