@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 永続照合モデル・付加情報一括登録・GUI部品のホスト試験済み、本体Secure/暗号化保存接続残り
+進捗: 付加情報GUI・永続照合・C++暗号化保存/Secureサービス結合試験済み、本体スキーマ検証・実製品接続残り
 
 - [ ] パスキーごとに任意のコメント、表示用ラベルを付けられるようにする。タグは追加候補とする。鍵作成日時・登録日時は必須管理項目とし、取得元・精度・確度とともに0032の日時情報仕様に従う。値が不明なら不明と表示する。初回確認日時やインポート日時を作成日時として扱わない。最終使用日時は信頼できる取得経路がある場合のみ記録する。
 - [x] 標準CTAPのユーザー情報更新と独自メモの意味を分離する。RP ID・user handle・credential ID・鍵をコメント編集によって変更しない。
@@ -55,3 +55,15 @@
 ローカル実行結果: `test_bound_metadata.py` 6/6 PASS、`test_recovery_inventory_ui.py` 7/7 PASS（既存4、新規3、Chromium）。実行した変更後ソースのblob SHA: manager_bound_inventory.py 5f9b686113859c629a5edc409ae2e1379d2273f3、test_bound_metadata.py 5eae8f1449ff37a7c05efa249620d310db0cdd41、recovery_inventory.js 569371a2ba84f0e77b97e3e21e1c58e6b309b61c、test_recovery_inventory_ui.py b06c9f7a6db097e70b7a865f9d4dfbd8e19b6dec。個体照合試験はtest-local.shに登録済み。全体回帰・Windows・実機は今回未実施。
 
 残作業: 0032の検証済み永続個体ID供給と照合鍵管理、0031の本体暗号化保存庫・容量/原子的更新、0024/0025/0028のSecure通信と認証、0033の機密RAM寿命管理に接続し、製品GUIから更新・再表示できることを確認する。実機確認は0072で追跡する。ホストモデルとGUI部品は製品上での永続化を保証しないため、統合が終わるまで状態は作業中を維持する。
+
+## 0031・0032との本体実装接続（2026-12-03）
+
+- `keycore/auth/secret/manager_vault_inventory.hpp`: 0032の台帳/照合表一体型文書を0031のVaultAnchoredSnapshotStoreに接続。認証済み最新世代の確認・容量・旧新の形式と遷移検査・他レコードの保持・期待世代比較交換を行う。保存候補はSecretBufferで扱い、確定不明時は同じインスタンスを停止する。独立アンカーなしの代替保存を許さない。
+- `manager_inventory_binding.hpp`: ランダムDEKと16B保存庫IDからHKDF-SHA256 Expand（info = ASCII "KeyCore/Inventory/v1/binding-key" + vault ID）で32B照合専用鍵を導出。PIN変更時の同一DEK再ラッピングやデータ世代に依存しない。DEK変更時には旧照合表の明示再照合/移行が必要。個体ID/RP/credential ID/user handleの長さ付きHMACとkey_checkは0032のPythonと同じ値。RP IDは製品カタログと同じ最大253byte。生識別子の結合コピーを作らず、検証済みCTAP内部処理のみから受け取る。
+- `manager_vault_inventory_service.hpp`: 既存ManagerAccess・ManagerOwnerSession・ManagerWriteCoordinator・ManagerSecretLifecycleを接続。VerifiedHttps/USB管理/接続世代/所有者/保存庫解除を要求し、共通排他でFIDOと保存操作を競合させない。EditPasskeyMetadataの既存権限だけを使用し、他操作の権限を変更しない。各不可逆境界で同一許可・鍵期限を検査し、確定直後の失効では成功応答を返さず再読込みを要求する。読み込み失敗時は出力をゼロ化する。HTTPに照合表を直接公開する経路は追加しない。
+
+ローカル検証: C++14 GCC/Clang各5バイナリ（新規/拡張のmanager_vault_inventory、manager_inventory_bindingと既存manager_write_fence、manager_write_coordinator、manager_secret_lifecycle）を -Wall -Wextra -Werror ASan/UBSanで実行し10/10 PASS。実OpenSSL AES-GCM/HMACとシステムMbed TLS 3.6.5のHKDF/HMAC/消去を使用（開発ヘッダー不足のためローカルで必要ABI宣言のみ再現、外部ライブラリは未計装）。0032の実Pythonから生成した821B/854Bの更新前後文書を1024Bスナップショットに格納し、1280B模擬Flash画像の全1281書込み境界で旧/新の一方と他レコードを保持することを確認。誤鍵・古い世代・容量超過・遷移拒否・改ざん・アンカー確定不明、Basic/非HTTPS/非USB/別接続/未解除/FIDO競合・保存中期限切れ・確定直後失効・鍵期限消去を確認。Python再生成/既知値2/2 PASS。試験済み実装/試験のblob SHA一致。固定版ホスト試験ランナーと通常Python回帰に登録。
+
+実装・試験コミット: f528380 / 8ca5a4a / 94e9724 / c16fe07 / 96360a5 / a293695 / 0351abc / f7bfab3 / 7f0b06c / 15c2cbe。
+
+残り: C++の0032文書スキーマ検証・操作別遷移生成/検証を実装し、Validator/candidateへ接続する（現試験はPython生成の既知値を厳密比較する試験専用Validator）。安定個体IDの認証済み供給・生識別子取得内部経路・照合結果とUIの結合、鍵変更時の移行、製品RAM/Flash容量・本体Flash/独立アンカー・所有者鍵解除・TLS/HTTPディスパッチ、平文寿命、固定版/ARM/全体回帰が残る。試験用960B台帳容量・鍵・個体ID・乱数・アンカーは製品値ではない。RP2040の通常Flashだけで巻戻し耐性が成立すると仮定せず、未成立時は機密機能を有効にしない。製品上の実装完了ではないため作業中を維持する。実機は0072。
