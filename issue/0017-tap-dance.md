@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 複数回後Hold・設定Codec・SS44動的RAM接続試験済み、製品通信・保存・GUI残り
+進捗: SS44動的RAM/HIDホスト試験済み・試験FW接続済み、ARM・保存・GUI/Vial残り
 
 - [x] 1〜3回タップ、長押し、割り込み時の確定、通信断キャンセル。
 - [x] モジュール独立、静的選択可能。通常Actionのみ出力。
@@ -45,3 +45,15 @@ Tap Danceは初期版に含め、単押し・複数回（3回以上を含む）�
 - [x] KCTD Codec、DanceTable、SS44新旧Tap Dance試験を取得ソース/依存ヘッダーを再構成したローカルGCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanでそれぞれPASS。CMake試験へ登録済み。全体回帰は未実行。
 
 KCTDは試験用。32割当で1040バイトのファイルとなる（実際のRAM/Flash増分はARM生成・測定が必要）。通常キーマップと追加設定を一体として永続化・復元する形式、製品設定HID、Manager・Vial移行、容量と遅延評価、ARM生成は残る。試作を製品の保存互換性確定扱いしない。実機は0065。
+
+## 分割転送と試験ファームウェア接続（2026-12-03）
+
+- [x] DanceTransactionによる固定容量の分割受信、順序・長さ・接続世代・期限・設定許可・入力停止の検査と全件一括反映。
+- [x] DanceFeatureによる設定HID op11〜16試験拡張。通常設定トランザクションとの排他、読取スナップショット、取消・異常時の旧設定保持。
+- [x] SS44 Masterへ読取・反映を接続。試験用HID要求/応答からRAM設定変更・読戻し・キー出力までホストで検証。
+- [x] 試験用ファームウェア接続コードを追加。既定OFF、明示選択時も保護付きRAM設定・split v2・転送証拠・tap_danceモジュールを要求。右側切断取消を左側新規入力より先に処理。実ファームウェアビルドは未検証。
+- [x] [試験用KCTD/HID仕様](../docs/tap-dance-preview.md) を記載。
+- [x] 対象ファイル・依存ヘッダーを再構成した環境でGCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanによる対象7試験（Tap Dance、Codec、Table、Transaction、Feature、SS44 Tap Dance、SS44 Dance Feature）を各7/7 PASS。CMakeへ登録。全リポジトリ回帰およびチケット索引検査は未実施。
+- [ ] KCKMとKCTDの製品用一体保存・復元、Manager編集/適用・Vial移行（0009/0024連携）、ARM生成・容量/遅延評価・全体回帰。
+
+同時更新によるmain競合は最新blobを取得し個別コミットで反映。ローカル環境ではGitHubの直接取得ができず、全リポジトリビルド・ARM生成を実行できていない。試験HID・設定上限は暫定仕様であり、実機試験0065への移管だけで残作業を完了扱いしない。
