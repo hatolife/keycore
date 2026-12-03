@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 物理ジェスチャー・期限付き許可・左走査試験済み、Master/Flash/追加設定残り
+進捗: Master左走査・物理許可キー捕捉試験済み、承認待ち制御・Flash統合残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -70,3 +70,15 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各4/4 PASS（config_gesture、
 実装 b03ba08753faa13a45a7e348d736ca2ac925cdea / cfba5011a980f0738aa4fc8d90f309bf110a6ea2 / 82762179e95ef5b867bd8dc2252443a0943b1346 / 86f9b4bdd631e316e1e25194a6db68d643a12b27、試験 bb99b716fc0a2fd7c41e06a9790d39e4a81dd412 / bc0c3ff47c376ef96d9ee717737628535c87649a / 653c6403885ec16fe3af0a60ea0a50b37ef17331 / dff41b45fc36a9bc88c3afaf85493a3f7cb96cd8。
 
 残り: Master走査と物理許可、Manager共通権限（0025）、FIDOとの排他、追加保存予約と全KCKMイメージ、物理操作時の通常キー出力抑止、Flash外側タスクと直前検査（0015）、明示実験版生成・回帰。実機書込みは未有効化。0067/0069で実機検証する。
+
+### Masterのローカル承認キー捕捉（2026-12-03）
+
+keyboards/ss44/local_capture.hppとruntime.hppのSS44_LOCAL_CAPTURE_PREVIEWを追加。信頼済み内部処理が承認待ちに入ると、指定された左側の物理キーだけを新規押下から解放まで捕捉する。捕捉開始時は新しい走査で全ローカルキーの生入力・安定状態が解放されるまで待つ。既に通常HIDへ渡した押下の解放は奪わず、捕捉した押下は途中の承認取消し・対象変更・走査途絶後も解放まで通常処理へ流さない。無効マスクでは新規捕捉を停止。対象外ローカルキー・右側入力は通常処理を維持する。捕捉した操作が不成立でも通常HIDへの遡及送信は行わないため、承認待ちに入る際の明示的な表示・時間制限が必要。上位からの捕捉要求は内部の信頼済み承認待ち制御に限定し、ホスト入力のみで捕捉を始めない。
+
+実MasterのMatrix/Debounce走査を使用し、TapHold/LayerMap/Hidへ渡すローカルイベントを分離する。捕捉中の物理状態は通常HIDに送らなくてもScanQuietで検査されるため、押下中にFlash用入力停止条件を満たさない。takeLocalPhysicalは5ms以内の同一走査の証拠を一度だけ返し、無効・古いサンプルでは出力を空にする。右側イベントは捕捉経路を通らない。通常構成では追加メンバーと捕捉処理をビルドしない。SS44_LOCAL_CAPTURE_PREVIEWは現時点でホスト試験ターゲットだけに定義し、master.cpp/ARM生成・製品動作は変更しない。
+
+ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各3/3 PASS（新規test_local_capture、既存test.cppの通常構成、同試験の捕捉対応構成）。既存通常押下からの解放、ModTapの保持と解放、捕捉中のHID/レイヤー処理への非送信、対象変更・取消し・走査途絶、右側通常入力、5ms鮮度と単回取得、物理解放後の入力停止条件、実ConfigPhysicalControllerでの承認成立を検証。新規2ヘッダー/試験および使用した既存ヘッダー/既存試験のblob SHAを照合した。新規CTest登録済み。全体CTest・Tap Dance同時構成・ARM・実機は未試験。
+
+実装 bbc9085298f07c8a841a17a16bea89076de2818f / 7354d6e0ade09a2ade0d18611778fff817ee4e5e、試験 055e8c02d15d6fc59f2870345c448d6e48462708、登録 e98a33a72ee3318114cdc694b15c578b6bc4ead2。
+
+次: 承認待ち制御からrequestLocalCapture/takeLocalPhysicalとConfigPhysicalControllerを接続し、切断・モード変更・FIDO要求で保留を取り消す。実Managerモード選択・保護設定・通知・具体キー選択との接続、承認済み保存予約の一時的な走査証拠待ちと失効の区別、実外側保存タスクは未完了。通常版/GP8実験版・製品Flash書込みの既定は変更しない。
