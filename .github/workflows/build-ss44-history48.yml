@@ -35,6 +35,18 @@ jobs:
           KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 KEYCORE_SS44_HISTORY48_PREVIEW=1 sh scripts/build-auth.sh integrated
           out=build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48
           sha256sum "$out/pico_fido.uf2"
+          python3 scripts/reserve-keymap-flash.py verify-history48-update "$out/pico_fido.uf2" "$out/history48-manifest.json"
+          cat "$out/history48-manifest.json"
           cat "$out/size.json" "$out/elf-size.json"
           git rev-parse HEAD
           git rev-parse HEAD:keyboards/ss44
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ss44-history48
+          path: |
+            build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48/pico_fido.uf2
+            build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48/history48-manifest.json
+            build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48/size.json
+            build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48/elf-size.json
+          if-no-files-found: error
+          retention-days: 7
