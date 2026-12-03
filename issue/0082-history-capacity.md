@@ -2,7 +2,7 @@
 
 親: [0015](0015-keymap-journal.md)
 状態: 作業中
-進捗: 48KiB配置・専用Flashポートと局所境界試験済み、Tap Dance統合・製品接続残り
+進捗: 48KiB配置・KCHI統合画像と局所試験済み、原子的移行・製品接続残り
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -103,3 +103,9 @@ GCC/ClangのC++14 ASan/UBSanによるhistory_migration、history_snapshot、hist
 局所試験: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `history_rp2040_layout` 各PASS。1952B画像の10件配置成立・11件拒否、異配置/容量/境界証拠拒否を確認。C11 ASan/UBSanで `history_reserved_port` 24/48KiB各2コンパイラ、計4/4 PASS。旧領域保持、認証・ファームウェア範囲拒否、許可取消後の再許可拒否を確認。Python実装を使用した別途のローカル境界試験で8/24/48KiB各GNU ld/nmとUF2境界PASS、モード競合拒否を確認。使用したC/C++実装・依存・試験とPython実装のblob SHAはGitHubと一致。登録済みPython全試験、C++ポートアダプター構文検査、全体回帰、ARM、実機は未実行。
 
 実装コミット: 1a5e3154ff10fd7bc31707023ee66c0376eebdd2。次は固定長KCKM+KCTD画像と旧KCKMの変換（旧ジャーナルは896Bで新画像長とは異なるため旧サイズを分離）、20KiBバンクの原子的保存、RAM評価、製品ビルド/保存・Manager統合。旧ファームウェアの任意UF2書込みをこの境界検査だけで防止できるわけではないため、更新経路制約を別途検証する。状態は作業中。
+
+## KCKM・KCTD統合画像（2026-12-03）
+
+`history_configuration_image.hpp` にKCHI v1固定長形式を追加。16Bヘッダー、896B KCKM、最大1040B KCTD、未使用部分ゼロ埋めで1952B。旧KCKMはそのまま保持し空KCTDを付加する変換を提供。機種・寸法・アクション・内側CRC・長さ・予約領域・パディングを検査。`tap_dance_image.hpp` の検証を分離し動的確保なしで利用する。32割当・最大10件、33割当・11件拒否を確認。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `history_configuration_image` 各PASS、依存含むblob SHA一致。CTest登録済み。実装 e48b8b66d27fb4dc4018221e653cb13533a12710。
+
+旧896Bジャーナルと新1952B画像のサイズ分離、原子的移行の保存接続、電源断試験、ARM/RAM評価、製品とManagerへの接続は未完了。移行差分のGitHub反映時に一時エラーが発生し、main上では未反映と確認。全体回帰と実機試験は未実施。既定8KiB製品ビルド・認証領域は変更していない。
