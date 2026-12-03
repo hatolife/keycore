@@ -24,7 +24,12 @@ class ManagerWriteCoordinator {
 		default: return false;
 		}
 	}
-	void clear(){ pending_={}; pendingSession_=0; physicalRequired_=false; }
+	// 予約の消費・取消と同じ対象の再認証を一緒に失効させる。
+	void clear(){
+		ManagerOperation op{};
+		if(pending_.target && pendingSession_ && operation(pending_.kind,op)){ owner_.cancelReauth(pending_.channel,op,pending_.target); }
+		pending_={}; pendingSession_=0; physicalRequired_=false;
+	}
 	bool sameOwner(const ManagerWriteTarget& t,std::uint32_t session,std::uint32_t now){
 		if(!session){ return access_.mode()==ManagerMode::Basic; }
 		return access_.mode()==ManagerMode::Secure && owner_.sessionId(t.channel,now)==session;
@@ -72,12 +77,13 @@ public:
 		if(active_.target){ return 0; }
 		ManagerOperation op{};
 		if(!poll(now) || !(pending_==t) || transport!=transport_ || !operation(t.kind,op)){ fence_.invalidate(); clear(); return 0; }
-		const bool physical=physicalRequired_; const auto session=pendingSession_; clear();
+		const bool physical=physicalRequired_; const auto session=pendingSession_;
 		const auto id=fence_.beginWrite(t,physical,access_.generation(),now);
-		if(!id){ return 0; }
+		if(!id){ clear(); return 0; }
 		bool allowed=false;
 		if(session){ allowed=owner_.admit(t.channel,op,t.target,physical,now); }
 		else{ allowed=access_.admit(op,{transport,false,false,physical,false,t.generation}); }
+		clear();
 		if(!allowed){ fence_.finishWrite(id); return 0; }
 		active_=t; activeSession_=session; return id;
 	}
