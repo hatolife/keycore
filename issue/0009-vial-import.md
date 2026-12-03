@@ -1,7 +1,7 @@
 # 0009 Vial設定移行ツール (D/E)
 
 状態: 作業中
-進捗: SS44 KCHIへのTap Dance限定CLI/ブラウザ変換・製品Codec検証済み、タイミング設定・Manager適用残り
+進捗: KCHI移行・一体RAM転送基盤試験済み、製品HID/承認・Manager適用・タイミング設定残り
 
 - [x] 基本キー、JIS、修飾、MO、Mod-Tap、Layer-TapをKCKM v1に変換。
 - [x] マウス・スクロールおよびQK_BOOTの除外は明示指定。その他の未対応キーは位置を示して変換を中止。
@@ -57,3 +57,10 @@
 - 既存オフライン移行ページにSS44用KCHI選択を追加。通常KCKM経路は維持し、KCHIでは位置付き未対応理由・未使用スロット・挙動差を確認した場合だけ出力する。入力や出力方式の変更で承認を失効させる。
 - Python CLIとブラウザの成功レポート・KCHIバイナリが一致。Chromium/Playwright 4/4 PASS（旧2件、新2件）。未定義・暗黙連打・容量超過・不正判定時間・他Board IDの拒否、原本不変、明示確認・失効を検証。
 - 一般Tap/Hold・デバウンス設定移行、Manager適用、全体回帰・実機は残る。
+
+### KCHIの一体RAM適用に向けた受信トランザクション（2026-12-03）
+
+- 既存のKCKM/KCTD個別適用を連続実行する方法は採用しない。片方だけ反映された状態を防ぐため、HistoryRuntimeの一体反映へ接続するHistoryConfigurationTransactionを追加。全画像受信、基準画像の完全一致、接続世代、期限、入力停止、許可、全画像検証を確認し、確定は一度限り。Flashには触れない。
+- SS44 HistoryRuntimeAdapterに承認前の製品Codec検証を追加。共通トランザクションは基準/候補各1952Bを保持し、896Bのcapture作業領域は呼出し側で再利用する。実製品のRAM増分は未測定。
+- ローカルLinuxで再構成した依存ヘッダーを使い、模擬RuntimeのC++14単体試験5群がGCC/Clangの-Wall -Wextra -Werror・ASan/UBSanで各PASS。依存のdynamic_keymap.hppは取得時blob SHAとの一致未確認（他4ヘッダーは一致）。新規ヘッダー・試験ソースのblob SHAを照合。CMake/CTestへ登録したが全体ビルド、実Master接続、HID/操作単位承認、Manager/ブラウザ適用、ARM、実機は未検証。
+- 一般タイミング設定は現SS44のMaster構築時300ms、左右走査の固定値を使用しており、KCHI v1には格納欄がない。保存互換性と左右同期を別途設計し、未移行値を黙って反映しない。
