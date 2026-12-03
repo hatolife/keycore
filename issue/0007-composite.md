@@ -1,7 +1,7 @@
 # 0007 認証・キーボード統合 (C)
 
 状態: 作業中
-進捗: 物理承認ボード接続API・局所試験済み、Pico/SS44走査・HID抑止・Manager・製品回帰残り
+進捗: 物理承認API局所試験済み、SS44明示ローカル入力接続（未検証）、Pico・条件付き抑止・Manager・回帰残り
 
 - [x] 固定版 Pico Keys SDK の main.c、usb.c、hid.c、usb_descriptors.c、button.c を確認。
 - [x] FIDO HID と Keyboard HID の別インターフェースを利用。execute_tasks の tud_task 後に処理（物理承認待ち中も呼ばれる）。
@@ -50,3 +50,9 @@ BOOTSEL検出は上流を維持し、通常キーと認証承認を分離。上�
 - [ ] 全体CTest・製品CTAP回帰・今回の変更を含むARM生成（未実行）。実機は0066。
 
 実装コミット: d8afe9e、b2d81e1、f24f302。並行更新との競合を避け、mainへファイル単位で反映。
+
+## SS44の明示ローカル承認接続（0019連携、2026-12-03）
+
+[477e5c7](https://github.com/hatolife/keycore/commit/477e5c7) / [f136710](https://github.com/hatolife/keycore/commit/f136710) で実Masterのローカル走査・捕捉・接続世代・設定承認との排他を接続。通常BOOTSEL版を維持し、別構成のみ `KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1`。既定候補は物理ID20・1秒長押し・解放・通常入力抑止。ボード定義で任意/指定/長押し/同時押し、許可/抑止を選べる。抑止版では開始時に押下中のキーがあれば保守的に拒否する。走査間隔上限5msと新鮮なサンプル、捕捉の単一所有、切断失効、異常時の暗黙フォールバックなしを要求する。承認済みキーの解放整合は既存LocalCaptureが担当。設定Flash実行中は新規FIDO承認を拒否する。上流のLED承認待ち表示は維持。
+
+未ビルド・未試験。Pico側・成立時のみ抑止・認証通知拡張・Managerの保護された変更・完全自動非準拠実験版の分離・最終共通排他/製品回帰は残る。実機は0066。
