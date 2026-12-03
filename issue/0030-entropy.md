@@ -86,3 +86,11 @@ TimingEntropy (auth/entropy/timing_entropy.hpp) を試作。明示start後の物
 - EntropyCaptureModeでUSB接続世代をまたいで安定解放判定が成立する問題を再現。世代0を拒否し、接続世代変更時に安定解放時間を再計測する。終了要求・タイムアウトしたエッジの時刻も後続判定に反映する。
 - 固定版Mbed TLS SHA256と実TimingEntropyを使用するtests/entropy_release.cppは修正前に失敗し、修正後のGCC/Clang C++14 ASan/UBSan各3試験（timing_entropy、secret_buffer、entropy_release）と最適化済み消去検査が合格。固定上流artifact 15691553748とKeyCoreソースartifact 15675712508の内包SHA256照合済み。変更した3ファイルのローカル/GitHub blob SHA一致を確認。
 - コミット5447083、755ed94、9eb3aaa。再現: MBEDTLS_DIRに固定版Mbed TLSソースを指定し `sh scripts/test-entropy-host.sh`。物理スキャン・USB出力抑止・DRBG sink・Manager受付の製品統合、ARM生成、合成後CTAP回帰、0071は残る。
+
+## Manager補助乱数の無応答対策（2026-12-03）
+
+ブラウザの同一オリジン補助乱数送信で、応答を返さない接続が以後の要求を占有し続ける問題を修正。暫定10秒の送信期限を設け、AbortControllerで中断し、成功・失敗・停止時に期限タイマーを解除して送信バッファを消去する。既存の1秒間隔制限・並行要求拒否・60秒の定期供給・通信境界は維持する。補助乱数を必須乱数源にしない。
+
+Node.js v22.16.0で既存entropy_supplier.jsと新規entropy_supplier_timeout.jsを実行し各PASS。新規試験は修正前のblob d65c10eefc0b19d81fdce362f5e83251bd93eabcで失敗、修正後のblob 3aa3101e5e4c234592b7ad3fd8d23013fa60ff6aで合格。試験blob bbb7ffa3929a393cf3f3aee9a6a0f2e33345c7beと既存試験blob 9a9f688b43daae7d8a00ceb7c125deb5c04208abの一致を確認。無応答・中断・再試行・送信バッファ消去を模擬検証。scripts/test-local.shに登録。実ブラウザ・USB/TLS・ファームウェア上のディスパッチャー統合は未検証。
+
+コミット2357669、7ab785c、9a9823e。0030は作業中。

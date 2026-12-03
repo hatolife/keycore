@@ -7,3 +7,4 @@ void gpio_pull_up(unsigned);
 bool gpio_get(unsigned);
 std::uint32_t get_absolute_time();
 inline std::uint32_t to_ms_since_boot(std::uint32_t n){ return n; }
+std::uint64_t time_us_64();

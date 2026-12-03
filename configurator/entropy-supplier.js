@@ -9,12 +9,15 @@ function createEntropySupplier(csrf, intervalMs=60000){
 		last=now;
 		const bytes=new Uint8Array(64),controller=new AbortController();
 		pending=controller;
+		let deadline=null;
 		try{
 			globalThis.crypto.getRandomValues(bytes);
+			// 応答のない接続が以後の補強要求を占有し続けないようにする。
+			deadline=setTimeout(()=>controller.abort(),10000);
 			const response=await fetch('/api/v1/entropy-supplement',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:bytes,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
 			return active&&!controller.signal.aborted&&response.ok;
 		}catch(_){return false;}
-		finally{bytes.fill(0);pending=null;}
+		finally{if(deadline!==null){clearTimeout(deadline);}bytes.fill(0);pending=null;}
 	}
 	function start(){
 		if(active){return false;}

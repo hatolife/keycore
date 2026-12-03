@@ -18,6 +18,10 @@ def include_api(path):
 def stage_entropy(stage):
     fido = stage / 'src/fido'
     sdk = stage / 'pico-keys-sdk/src'
+    # 上流はCTR_DRBGをホスト専用にしている。隔離評価用の作業コピーでのみ有効化する。
+    replace(stage / 'pico-keys-sdk/config/mbedtls_config.h',
+            '#ifdef ENABLE_EMULATION\n#define MBEDTLS_CTR_DRBG_C\n#endif',
+            '#define MBEDTLS_CTR_DRBG_C')
     random = sdk / 'rng/random.c'
     include_api(random)
     replace(random, '#include "random.h"', '#include "random.h"\n#include <mbedtls/platform_util.h>')

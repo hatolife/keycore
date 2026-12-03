@@ -15,6 +15,13 @@ for compiler in gcc clang; do
 		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/entropy" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$work/sha256.o" "$work/platform_util.o" -o "$work/test"
 		"$work/test"
 	done
+	# 実Picoキーボード処理に固定版SHA256と模擬GPIO/USBを接続する。
+	set --
+	for module in debounce keyboard_hid layer tap_hold mod_tap layer_tap dynamic_keymap configuration; do
+		set -- "$@" -I"$root/keycore/modules/$module"
+	done
+	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 -I"$root/tests/fake" -I"$root/keycore/auth" -I"$root/keycore/include" -I"$MBEDTLS_DIR/include" "$@" "$root/tests/pico_entropy_capture.cpp" "$root/keycore/examples/pico/keyboard.cpp" "$root/keycore/auth/usb_generation.cpp" "$work/sha256.o" "$work/platform_util.o" -o "$work/pico-capture"
+	"$work/pico-capture"
 	# ホストの最適化済みバイナリで消去呼出しが残ることを検査する。
 	"$compiler" -std=c11 -O2 -I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR/library" -c "$MBEDTLS_DIR/library/platform_util.c" -o "$work/zero.o"
 	"$cxx" -std=c++14 -O2 -Wall -Wextra -Werror -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/secret_buffer.cpp" "$work/zero.o" -o "$work/release"

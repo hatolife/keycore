@@ -30,6 +30,7 @@ python3 tests/test_module_selection.py
 if command -v node >/dev/null 2>&1; then
 	node tests/oath_import.js
 	node tests/entropy_supplier.js
+	node tests/entropy_supplier_timeout.js
 else
 	printf 'SKIP: OATH and entropy browser helper tests (requires Node.js)\n'
 fi
@@ -59,6 +60,7 @@ python3 tests/test_inventory_recovery.py
 python3 tests/test_credential_catalog.py
 python3 tests/test_credential_selection.py
 python3 tests/test_selective_backup.py
+python3 tests/test_shared_keymap.py
 if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 	python3 tests/test_backup_openpgp.py
 else

@@ -96,6 +96,7 @@ SettingGate gate;
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 TimingEntropy timingEntropy;
 EntropyCaptureMode<TimingEntropy> entropyCapture(timingEntropy);
+std::uint64_t lastEntropyScan=0;
 #endif
 std::uint32_t session=0, observedGeneration=0;
 bool initialized=false, connected=false;
@@ -159,7 +160,10 @@ extern "C" void keycore_keyboard_task(void){
 		if(!tud_mounted() || tud_suspended() || ITF_HID_KB==0xff){ disconnect(); }
 		else if(!connected){ queue.resync(); connected=true; ++session; gate.reset(); feature.reset(); }
 	}
-	entropyCapture.poll(time_us_64(),session,entropyEligible(),entropyReleased());
+	const auto entropyNow=time_us_64();
+	const bool continuous=entropyNow>=lastEntropyScan && entropyNow-lastEntropyScan<=5000;
+	lastEntropyScan=entropyNow;
+	entropyCapture.poll(entropyNow,session,entropyEligible(),continuous && entropyReleased());
 	if(entropyCapture.blocked()){
 		for(std::size_t i=0;i<count;++i){ if(debounce[i].update(!gpio_get(pins[i]),now,5)){ entropyCapture.localEdge(time_us_64()); } }
 		return;
@@ -179,7 +183,8 @@ extern "C" bool keycore_entropy_capture_begin(void){
 	syncUsbSession();
 	if(!entropyEligible() || !idle() || !tud_hid_n_ready(ITF_HID_KB) || keycore_rng_available()!=0){ return false; }
 	gate.reset(); feature.reset();
-	return entropyCapture.begin(time_us_64(),session,true,true);
+	lastEntropyScan=time_us_64();
+	return entropyCapture.begin(lastEntropyScan,session,true,true);
 }
 extern "C" bool keycore_entropy_capture_finish(void){
 	syncUsbSession();
