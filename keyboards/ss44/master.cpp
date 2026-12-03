@@ -198,6 +198,8 @@ PresenceInput readFidoPresence(){
 	const bool online=session.matches(keycore_usb_generation(),available());
 	if(!online || writing){ return {0,false,false,writing}; }
 	if(!presenceActive()){
+		// 前の要求と次の要求の間に走査が無い場合でも古い捕捉を再利用しない。
+		master.requestLocalCapture(0); fidoCaptureActive=fidoSampleValid=fidoScanFailed=false;
 		LocalPhysicalSample sample;
 		if(!master.localPresenceSample(now,sample)){ return {}; }
 		// 抑止版では通常出力中のキーを奪わない。要求の再試行で新規操作を行う。
@@ -353,7 +355,11 @@ extern "C" void keycore_keyboard_task(void){
 #endif
 #if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
 	syncSession();
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(!presenceActive()){ approvalFlow.beforeScan(approvalEvidence(now)); }
+#else
 	approvalFlow.beforeScan(approvalEvidence(now));
+#endif
 #endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 	beforeFidoScan(now);
@@ -367,7 +373,11 @@ extern "C" void keycore_keyboard_task(void){
 	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
 #endif
 #if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(!presenceActive()){ approvalFlow.afterScan(approvalEvidence(to_ms_since_boot(get_absolute_time()))); }
+#else
 	approvalFlow.afterScan(approvalEvidence(to_ms_since_boot(get_absolute_time())));
+#endif
 #endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 	afterFidoScan(to_ms_since_boot(get_absolute_time()));

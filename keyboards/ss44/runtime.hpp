@@ -110,7 +110,7 @@ public:
 	bool localPresenceSample(std::uint32_t now,LocalPhysicalSample& out) const{
 		out={}; if(!quiet_.fresh(now)){ return false; }
 		for(std::size_t i=0;i<debounce_.size();++i){ const auto bit=std::uint32_t{1}<<i; if(debounce_[i].candidate){ out.raw|=bit; } if(debounce_[i].stable){ out.stable|=bit; } }
-		out.now=now; return true;
+		out.now=quiet_.sampleTime(); return true;
 	}
 #endif
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
