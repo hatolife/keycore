@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: PIN/Reset乱数失敗・PIN組保存の局所試験済み、旧形式移行・全暗号経路・製品通信残り
+進捗: PIN/Reset・PIN組保存/旧形式移行の局所試験済み、全暗号経路・製品通信・結合試験残り
 
 ## 背景
 
@@ -178,3 +178,12 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 - ローカル試験対象とGitHub blob一致: pin_pair.inc 69439a7fce7e1430499322322f6165b5b5b31f29、stage_entropy_pin_pair.py d76daa9064812562e760702e3d6066182254fd61、stage-entropy.py 0b25f459de7e0cfa3a00602fdf800f613d387f02、pin_pair_fault.c 268a423917fc447a88285ba87c545fe3490af5c7、pin_wrap_fault.c cc9898453e4c25b5466937d2eb38e74770547a7a、test-stage-entropy-host.sh 06a774ff363ff0bc68f46f5549654e8c7a74b8c3。再現: PICO_FIDO_DIRに固定上流を指定し sh scripts/test-stage-entropy-host.sh。
 - これは同期境界をモデル化した局所試験。HMACは実装では固定Mbed TLSを使用し、試験側は模擬タグ。ジャーナルも上流と同じFlashプールにあり、セクタ消去途中の電源断・ファイルチェーン破損・ジャーナル消失・古いイメージの再注入を防ぐ保証はない。OTPなしのkbaseによるタグは物理攻撃者への改竄耐性を保証しない。消去済み物理Flashの残留・旧形式PIN移行、PIN以外の複数レコード、トークン更新とPINポリシーの同一トランザクション化も未対応。最新版CTAP結合・ARM生成は未実施。
 - 残り: 上流旧形式PIN移行と認証情報の保存経路を監査し、乱数失敗対策と汎用Flash原子性の責務を整理する。全暗号消費経路、0024/0025の実通信/UI、最新CTAP/ARM、0071実機評価は未完。通常製品には未評価ROSCを有効化しない。0030は作業中。
+
+## 旧形式PIN・デバイス鍵の移行（2026-12-03）
+
+- 固定上流のPIN変更/認証トークン取得では、34バイト旧PIN検証レコードからの移行時に鍵を一度形式1へ保存し、PIN検証レコード・形式3鍵を別々に更新していた。load_keydevにも読込み時の形式2→3暗黙書込みがあった。隔離評価版ではこの中間保存と暗黙書込みを除去し、PIN照合成功後に旧KDFで読込み、新KDF/形式3の鍵をRAMで準備して前回の132バイト組保存ジャーナルへ渡す。現行PINで形式1/2の鍵が残る場合も同じ処理を使用する。通常形式3では試行回数の同期保存のみ。準備失敗時はトークン権限・セッションPINを破棄し、新規のPIN/鍵組を保存しない（照合前に同期した試行回数減少は保持）。7d63646、8f6de7c、d0fc63c。
+- load_keydevの33/61バイト形式と長さの不整合・未知長を拒否。旧式外部鍵バックアップの32バイト前提バッファに対し、新形式の鍵が渡る経路を検出。AUT_ENABLEおよびBACKUP importで互換性のない長さを拒否し、UNLOCKで60バイト暗号化レコード長を検査、復号失敗時にキャッシュを消去する（358723c）。新形式対応の外部鍵機能は未実装で、従来の外部鍵の移行を無条件に許可しない。旧PINと外部鍵のみの組は自動移行せず拒否。外部鍵の複数レコード原子性・互換性の結合試験は残り。
+- tests/pin_migration_fault.cは正常/障害を25ケースずつGCC/Clang C11 ASan/UBSanで実行。旧PIN+形式2、現行PIN+形式2/1、旧PIN+32バイト鍵、現行形式3、外部鍵のみの処理を模擬。再シード・鍵読込み・鍵ラップ・組保存失敗、試行回数保存失敗を検査。局所試験の暗号・Flash・組保存は模擬境界であり実鍵での互換性を保証しない。dbaf6c8、fb11967。
+- PICO_FIDO_DIR=/tmp/kc-up/pico-fido（固定上流取得済み）でscripts/test-stage-entropy-host.shを実行、終了コード0。CTR_DRBGシンボル4構成、PINラップ準備3、Reset 20×2、PIN組保存16×2、旧形式移行25×2の計129ケース合格。実ステージCソース7ファイル（fido、client_pin、reset、management、config、vendor、crypto_utils）もGCCコンパイル成功（f74b534）。config/vendorの追加ガードは合成・コンパイルのみで実コマンド試験未実施。
+- ローカル試験対象とGitHub blob一致: pin_migration.inc d29392fb7680282c7ddf642deba88908a93998cd、stage_entropy_pin_migration.py f0dbbee7188ddafcec394d5c1e5a3247517db17a、pin_migration_fault.c 5dd5db1ce913847a6ec62aab0561112bd10ef3ec、stage-entropy.py 77efdf67456d3df02ca77c0ba97d77cf38afc58b、test-stage-entropy-host.sh 8d0775c37ce44da625bac5e1041daa40911ea88c。
+- 残り: 誤PIN時の乱数による再鍵生成と試行回数/電源再投入要求の順序監査、認証情報/外部鍵/トークンの複数レコード保存と全暗号経路の失敗伝播、実旧形式移行を含むCTAP結合回帰、最新ARM生成、0024/0025実通信/UI、0071実機。CMakeはTPM開発ライブラリ不足を警告しておりCTAP結合・ARM・実機は今回未実施。汎用Flashの物理電源断耐性は別途必要。通常製品には未評価ROSCを有効化しない。0030は作業中。
