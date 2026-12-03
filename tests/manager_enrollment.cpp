@@ -1,5 +1,6 @@
 #include <manager_enrollment.hpp>
 #include <manager_recovery.hpp>
+#include <manager_owner_record_format.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #else
@@ -129,6 +130,24 @@ void testRecovery(){
 	CHECK(e.takeRecovery(1,now,live,previous) && e.confirmRecovery(1,now,live,previous.data(),32) && e.commit(1,now,live,permit)==C::Saved);
 	store.current.owner=initial.saved; store.current.binding.generation=1; std::copy_n(initial.saved.keys.data()+6,16,store.current.binding.vault.begin());
 	CHECK(validRecoverySnapshot(store.current,8)); CHECK(store.current.owner.recoveryAttempts.remaining==8);
+	ManagerOwnerImage image; CHECK(encodeManagerOwner(image,store.current,8));
+	RecoverySnapshot decoded; CHECK(decodeManagerOwner(decoded,store.current.binding,image.data(),image.size(),8) && sameSnapshot(decoded,store.current));
+	for(const auto offset:{0u,4u,5u,6u,13u,62u,70u,71u,79u,80u,85u,102u}){
+		auto corrupt=image; corrupt[offset]^=0x80;
+		CHECK(!decodeManagerOwner(decoded,store.current.binding,corrupt.data(),corrupt.size(),8) && sameSnapshot(decoded,store.current));
+	}
+	for(const auto offset:{66u,75u}){
+		auto corrupt=image; corrupt[offset]=0;
+		CHECK(!decodeManagerOwner(decoded,store.current.binding,corrupt.data(),corrupt.size(),8) && sameSnapshot(decoded,store.current));
+	}
+	// 形式検査のみでは検証値の改変を検出できない。
+	auto tampered=image; tampered[30]^=1;
+	CHECK(decodeManagerOwner(decoded,store.current.binding,tampered.data(),tampered.size(),8) && !sameSnapshot(decoded,store.current));
+	CHECK(!decodeManagerOwner(decoded,store.current.binding,image.data(),image.size()-1,8));
+	auto otherBinding=store.current.binding; ++otherBinding.generation;
+	CHECK(!decodeManagerOwner(decoded,otherBinding,image.data(),image.size(),8));
+	auto invalid=store.current; invalid.owner.recoveryAttempts.remaining=9;
+	const auto unchanged=image; CHECK(!encodeManagerOwner(image,invalid,8) && image==unchanged);
 	// 所有者側の試行数枯渇からも独立して復旧できる。
 	store.current.owner.attempts.remaining=0;
 	const auto original=store.current;
