@@ -3,7 +3,9 @@
 #include <keycore/manager_attempt_budget.hpp>
 #include <mbedtls/pkcs5.h>
 #include <mbedtls/hkdf.h>
+extern "C" {
 #include <mbedtls/constant_time.h>
+}
 #include <array>
 namespace keycore {
 // 試作用の論理レコード。永続化時は構造体の生バイトを使用せず、版付き形式で検証する。
