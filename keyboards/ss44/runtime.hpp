@@ -80,6 +80,10 @@ public:
 		if(map.keys()!=KeyCount || map.layers()!=Layers || (bindings_ && !dynamicDance_)){ return false; }
 		return danceTable_.save(map,BoardId,image,size);
 	}
+	// 保存予約で全検証済みのKCTDと現在の割当を比較する。
+	bool matchesDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size) const{
+		return map.keys()==KeyCount && map.layers()==Layers && (!bindings_ || dynamicDance_) && danceTable_.matchesCaptured(map,BoardId,image,size);
+	}
 	bool applyDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size,std::uint32_t now,bool allowed,bool remoteReleased){
 		if(map.keys()!=KeyCount || map.layers()!=Layers || !danceTable_.apply(map,BoardId,image,size,allowed,inputsReleased(now,remoteReleased))){ return false; }
 		dynamicDance_=true; return true;
