@@ -1,4 +1,5 @@
-#include <manager_vault_inventory_service.hpp>
+#include <manager_http_inventory.hpp>
+#include <string>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/md.h>
@@ -161,6 +162,38 @@ void testService(){
 	CHECK(load() && generation==2 && Validator::equal(out.data(),size,afterDoc));
 	CHECK(edit()==W::Conflict); lifecycle.logout(); CHECK(!load() && zero(out)); CHECK(!service.readInventory(peer,out,size,generation,now,aead) && zero(out));
 }
+void testRoute(){
+	using Service=ManagerVaultInventoryService<N,2,Capacity,1,Page,Flash,Auth,Anchor,Virgin>; using S=ManagerHttpStatus;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
+	const Store::Records first{{{1,reinterpret_cast<const std::uint8_t*>(beforeDoc),sizeof(beforeDoc)-1},{4,nullptr,0}}};
+	SecretBuffer<32> dek; std::memset(dek.data(),0x11,32); Aead aead; Auth auth; auth.key.fill(0x42); Rng rng; Flash flash; Anchor anchor; bool virgin=true;
+	Log log(flash,auth,anchor); Store store(log,{virgin},specs,vault,20); Inventory inventory(store);
+	std::uint32_t t=0; auto now=[&](){ return t; }; auto yes=[](){ return true; };
+	CHECK(store.provision(dek,first,aead,rng,yes)==W::Saved); virgin=false; flash.budget=Bytes;
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,inventory);
+	ManagerInventoryHttpRoute<Capacity,Service,decltype(now),Aead,Rng> route(access,owner,lifecycle,service,now,aead,rng);
+	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
+	const auto login=owner.beginLogin(1,peer.transport,t); CHECK(login && owner.complete(1,login,true,t));
+	auto unlock=[&](){ CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; })); };
+	std::array<std::uint8_t,Capacity+4> output{}; std::size_t written=0;
+	const char csrf[]="11111111111111111111111111111111"; ManagerHttpPolicy policy{"keycore.invalid","https://keycore.invalid",csrf,2600};
+	auto call=[&](const char* path,const std::string& body,std::size_t capacity=Capacity+4){
+		const auto raw=std::string("POST ")+path+" HTTP/1.1\r\nHost: keycore.invalid\r\nOrigin: https://keycore.invalid\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\nContent-Length: "+std::to_string(body.size())+"\r\n\r\n"+body;
+		ManagerHttpRequest req{}; CHECK(ManagerHttp::parse(raw.data(),raw.size(),policy,req)==ManagerHttpResult::Ok);
+		return route.dispatch(req,peer,t,output.data(),capacity,written);
+	};
+	const char* read="/api/v1/inventory-read"; const char* edit="/api/v1/inventory-metadata-edit";
+	CHECK(call(read,"")==S::Denied); unlock(); CHECK(call(read,"",4)==S::Invalid); CHECK(call(read,"x")==S::Invalid);
+	CHECK(call(read,"")==S::Ok && written>4 && output[0]==1 && route.permit(peer,t));
+	const std::string publicDoc(reinterpret_cast<const char*>(output.data()+4),written-4); CHECK(publicDoc.find("bindings")==std::string::npos && publicDoc.find("key_check")==std::string::npos);
+	unlock(); CHECK(!route.permit(peer,t)); CHECK(call(read,"")==S::Ok && route.permit(peer,t));
+	std::string body(40,'\0'); body[0]=1; body.replace(4,32,32,'1'); body[36]=10; body[38]=4; body+="note <tag>work";
+	for(std::size_t cut=0;cut<body.size();++cut){ CHECK(call(edit,body.substr(0,cut))==S::Invalid && !written); }
+	auto bad=body; bad[4]='z'; CHECK(call(edit,bad)==S::Invalid); bad=body; bad[40]=0; CHECK(call(edit,bad)==S::Invalid);
+	CHECK(call(edit,body)==S::Ok && !written && route.permit(peer,t)); CHECK(call(edit,body)==S::Conflict && !written);
+	CHECK(call(read,"")==S::Ok && output[0]==2 && std::string(reinterpret_cast<const char*>(output.data()+4),written-4).find("note <tag>")!=std::string::npos);
+	lifecycle.logout(); CHECK(!route.permit(peer,t) && call(read,"")==S::Denied); CHECK(call("/api/v1/other","")==S::NotFound);
+}
 void testKeyGuard(){
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerSecretLifecycle lifecycle(access,owner);
 	std::uint32_t t=0; auto now=[&](){ return t; }; auto yes=[](){ return true; };
@@ -171,4 +204,4 @@ void testKeyGuard(){
 	CHECK(owner.authenticated(1,t));
 	CHECK(!lifecycle.withManagerKeyGuarded(1,now,yes,[](const SecretBuffer<32>&,auto){ CHECK(false); return true; }));
 }
-int main(){ testInventory(); testService(); testKeyGuard(); std::cout<<"vault inventory PASS\n"; }
+int main(){ testInventory(); testService(); testRoute(); testKeyGuard(); std::cout<<"vault inventory PASS\n"; }
