@@ -69,7 +69,8 @@ void testAuthorization(){
 	Fixture f; CHECK(f.request("/api/v1/passkeys-open")==S::Denied && !f.written);
 	const auto fid=f.coordinator.beginFido(); CHECK(fid && !f.auth() && !f.provider.attempts && f.coordinator.finishFido(fid));
 	CHECK(!f.auth("9999") && f.provider.attempts==1 && f.request("/api/v1/passkeys-open")==S::Denied);
-	CHECK(f.auth()); const auto view=f.open(); f.read(view); const auto first=f.cm.lease(f.peer,f.session(),f.clock()); CHECK(first);
+	CHECK(f.auth()); f.open(); const auto fid2=f.coordinator.beginFido(); CHECK(fid2 && f.coordinator.finishFido(fid2) && !f.route.permit(f.peer,f.clock()));
+	const auto view=f.open(); f.read(view); const auto first=f.cm.lease(f.peer,f.session(),f.clock()); CHECK(first);
 	CHECK(f.auth()); CHECK(f.cm.lease(f.peer,f.session(),f.clock())!=first && !f.route.permit(f.peer,f.clock()));
 	f.set(view); CHECK(f.request("/api/v1/passkeys-read",12)==S::Denied);
 	f.open(); f.provider.invalidate(); CHECK(!f.route.permit(f.peer,f.clock())); CHECK(f.request("/api/v1/passkeys-open")==S::Denied);
@@ -91,6 +92,18 @@ void testDelete(){
 		CHECK(f.request("/api/v1/passkeys-delete-commit",8)!=S::Ok && f.provider.deletes==(mode==0?1u:0u));
 	}
 }
+void testInventorySelection(){
+	using R=ManagerPasskeyResult;
+	Fixture f; CHECK(f.auth()); const auto view=f.open(); f.read(view); unsigned calls=0;
+	auto visit=[&](const ManagerCmRecord& row){ ++calls; CHECK(row.credentialSize==2 && row.credential[0]==1 && !f.coordinator.beginFido()); return true; };
+	CHECK(f.route.inspectSelected(f.peer,view,1,f.clock(),visit)==R::Invalid && !calls);
+	CHECK(f.route.inspectSelected(f.peer,view,0,f.clock(),visit)==R::Ok && calls==1);
+	++f.provider.ids[0][0]; CHECK(f.route.inspectSelected(f.peer,view,0,f.clock(),visit)==R::Conflict && calls==1);
+	--f.provider.ids[0][0]; const auto next=f.open(); f.read(next); CHECK(f.auth());
+	CHECK(f.route.inspectSelected(f.peer,next,0,f.clock(),visit)==R::Denied && calls==1);
+	const auto fresh=f.open(); f.read(fresh);
+	CHECK(f.route.inspectSelected(f.peer,fresh,0,f.clock(),[&](const ManagerCmRecord&){ f.owner.lock(); return true; })==R::Conflict);
+}
 void testIdentity(){
 	Fixture f; CHECK(f.auth()); const auto view=f.open(); f.set(view); f.provider.badRecord=true; CHECK(f.request("/api/v1/passkeys-read",12)==S::Conflict && !f.written);
 	f.provider.badRecord=false; f.set(f.open()); f.provider.doubleVisit=true; CHECK(f.request("/api/v1/passkeys-read",12)==S::Conflict && !f.written);
@@ -102,4 +115,4 @@ void testIdentity(){
 	--f.provider.users[0]; raw.display.rp.data[0]='c'; CHECK(f.digest(raw,b) && std::memcmp(a,b,32)!=0);
 	raw.userSize=65; CHECK(!f.digest(raw,b)); for(auto v:b){ CHECK(!v); }
 }
-int main(){ testAuthorization(); testDelete(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }
+int main(){ testAuthorization(); testDelete(); testInventorySelection(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }

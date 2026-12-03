@@ -38,6 +38,10 @@ err:
 }
 ''',
                 'pico-keys-sdk/src/button.c': '''#include "button.h"
+void button_task(void) {
+        multicore_lockout_end_timeout_us(1000);
+        button_last_poll = now;
+}
 int button_wait(void) {
     if (button_timeout == 0 && !force_button_wait) {
         signal_emit(SIGNAL_USER_PRESENCE_COMPLETED);
@@ -121,6 +125,7 @@ int button_wait(void) {
                 self.assertEqual('keycore_presence_poll' in button, integrated)
                 self.assertEqual('keycore_presence_end' in button, integrated)
                 self.assertIn('req_button_pending', button)
+                self.assertIn('keycore_ss44_config_bootsel_sample(now, current_button_state);', button)
                 usb = (stage / 'pico-keys-sdk/src/usb/usb.c').read_text()
                 self.assertEqual('PHY_USB_ITF_KB' in usb, integrated)
                 main = (stage / 'pico-keys-sdk/src/main.c').read_text()

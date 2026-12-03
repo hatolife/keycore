@@ -27,6 +27,10 @@ public:
 		permit_.poll(c,now);
 		return gesture_.sample(c.usb,true,raw,stable,now) && permit_.physicalGesture(c,now);
 	}
+	// 対象別RAM承認では既存セッションの期限を延長せず、ジェスチャー成立だけを通知する。
+	bool sampleOperation(const ConfigPermissionContext& c,std::uint32_t raw,std::uint32_t stable,std::uint32_t now){
+		return context(c) && valid() && permit_.poll(c,now) && gesture_.sample(c.usb,true,raw,stable,now);
+	}
 	bool poll(const ConfigPermissionContext& c,std::uint32_t now){ return context(c) && permit_.poll(c,now); }
 	bool requestSave(const ConfigPermissionContext& c,std::uint32_t now,std::uint64_t target){
 		if(!context(c) || !permit_.requestSave(c,now,target)){ return false; }

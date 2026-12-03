@@ -23,6 +23,7 @@ class ManagerBoundInventory:
 		self._pending = None
 		self._revision = 0
 		self._import_pending = None
+		self._export_pending = None
 
 	def _check(self, candidate):
 		if len(candidate) > self._capacity:
@@ -41,6 +42,7 @@ class ManagerBoundInventory:
 		# 上位層の切断・ロック通知で選択を失効させる。
 		self._pending = None
 		self._import_pending = None
+		self._export_pending = None
 		self._selection.invalidate()
 
 	def begin_capture(self, connection, device_identity, catalog):
@@ -165,3 +167,24 @@ class ManagerBoundInventory:
 			self._revision += 1
 			self.clear_selection()
 		return self._access.run_local_critical(Action.IMPORT_BACKUP, target, apply)
+
+	def prepare_export(self, expected):
+		# 台帳のエクスポート対象は選択時のRAM世代に固定する。
+		def prepare():
+			self._export_pending = None
+			epoch = self._access.device_epoch()
+			if not isinstance(expected, bytes) or unpack(self._local)[0] != expected:
+				raise ValueError('stale export selection')
+			target = token_hex(32)
+			self._export_pending = (target, epoch, self._revision)
+			return target
+		return self._access.run_local(Action.READ_LOCAL, prepare)
+
+	def export_inventory(self, target, confirmed):
+		# 信頼済み暗号化サービス専用。照合表やkey_checkを含めず、平文ファイルは作らない。
+		def export():
+			pending, self._export_pending = self._export_pending, None
+			if confirmed is not True or pending is None or pending != (target, self._access.device_epoch(), self._revision):
+				raise ValueError('stale or unconfirmed export')
+			return unpack(self._local)[0]
+		return self._access.run_local_critical(Action.EXPORT_BACKUP, target, export)

@@ -3,14 +3,14 @@
 #include <keycore/config_timed_permission.hpp>
 #include <keycore/manager_access.hpp>
 namespace keycore {
-enum class ConfigApprovalStyle : std::uint8_t { Timed, Held };
+enum class ConfigApprovalStyle : std::uint8_t { Timed, Held, Operation };
 // ローカル承認の保護設定。入力源ごとの成立性はボード側でも検証する。
 struct ConfigApprovalPolicy {
 	ConfigGestureSpec gesture{};
 	std::uint32_t waitMs=30000u,sessionMs=300000u,saveMs=30000u;
 	ConfigApprovalStyle style=ConfigApprovalStyle::Timed;
 	bool valid(std::uint32_t allowed) const{
-		return static_cast<unsigned>(style)<=1 && ConfigGesture::validSpec(gesture,allowed) && ConfigTimedPermission::validDurations(sessionMs,saveMs) && waitMs>=1000u && waitMs<=30000u && waitMs>gesture.holdMs+100u && saveMs>gesture.holdMs+100u;
+		return static_cast<unsigned>(style)<=2 && ConfigGesture::validSpec(gesture,allowed) && ConfigTimedPermission::validDurations(sessionMs,saveMs) && waitMs>=1000u && waitMs<=30000u && waitMs>gesture.holdMs+100u && saveMs>gesture.holdMs+100u;
 	}
 };
 class ManagerConfigApproval;

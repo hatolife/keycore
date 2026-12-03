@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: HTTP論理チャネル・応答交換のホスト統合済み、製品USB/TLS・旧HID共通排他残り
+進捗: Basic用lwIPポート・HTTP/排他のホスト試験済み、実USB/TLS・製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -152,3 +152,20 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試
 試験: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各3/3 PASS（manager_http_response、manager_http_ui、manager_http_exchange）。新規2試験をCTest登録。既存UIソース・依存ManagerAccess/ManagerHttp/ManagerHttpSlot/ManagerHttpPeer、変更後の全実装・新規試験のGit blob SHAをローカル再構成ソースと照合。UIの改修前後の応答をcmpで完全一致確認。固定ステータス全8種、長さ境界、出力不足、CSP文字列改変、エラー本文拒否、未登録POST、単回ディスパッチ、別TCP、未知経路、過大出力、未定義ステータス、送信権限失効、切断、期限、世代変更、初回GET配送失敗、処理中期限切れ、応答消去を検証。実ブラウザー再試験、全体CTest、ARM、実TLS/USBは未実施。
 
 担当: 0025は受信/応答交換と送信前の通信境界。0024-I1/I2が実際のルート・サービスの選択と機能別送信許可を注入し、0028の認証、0031の保存、0033の鍵寿命、0030の乱数、0026のパスキー処理を接続する。今回のAPIは試験ダブルであり、Secureの機密APIを新規公開していない。未検証の機能は有効化しない。次は旧HIDの共通アクセス・排他の接続口、USB/TLSアダプターを進める。
+
+## 管理経路の排他・予約取消・USBストリーム境界（2026-12-03）
+
+- [29d910f](https://github.com/hatolife/keycore/commit/29d910f46b11f9064c4f476022822818c1a76b54)（PR #8）: Basicの通信経路をビルド構成でHTTPまたはConfigHidの一方に固定する。既定HTTP、SS44既存承認保存試作は明示的にConfigHidを選択。その他の経路指定は不正としてBasicを開始しない。同じ管理世代の別経路による迂回を拒否する。Secure/Pairedの既存条件は維持する。
+- [42a81b3](https://github.com/hatolife/keycore/commit/42a81b3387099235d8cc957803e408606ceba5cb)（PR #9）: ManagerWriteCoordinatorの予約取消・期限切れ・FIDO開始・確定失敗/成功で対象別再認証を取消す。0028の既存cancelReauthを再利用し、別対象の再認証や所有者ログインは不用意に取消さない。確定時は再認証消費後に予約を解放する。
+- [7f581f0](https://github.com/hatolife/keycore/commit/7f581f0ecb885291ddeae91fd06480386219483a)（PR #11）: manager_usb_http.hppにUSBネットワーク/TCP・TLSのストリーム境界を追加。既存ManagerHttpChannel/Exchange/Accessを再利用する。管理netifとUSB世代を検査し、切断・suspend・信頼喪失で失効/Restricted化する。単調接続番号、単一接続、断片受信、要求一回実行、最大512byte（既定）の部分送信、再試行、配送完了待ちを実装。送信中/配送待ちも用途別許可を再検査する。ポート側は拒否時の接続終了・送信キュー破棄とTLSの再試行契約を守る。実netif/TCP/TLSのコールバックはまだ接続していない。
+
+試験: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各7/7 PASS（manager_basic_route、manager_write_coordinator、manager_http_channel、manager_http_exchange、manager_http_response、manager_http_ui、manager_usb_http）。新規2試験はCTest登録済み。実装/試験のGit blob SHAをローカル再構成ソースと照合。Basic経路と操作値256通り・証拠の組合せ、予約取消7条件×再認証保留/確認済み、別対象保持、再予約、旧HID専用判定、別netif/USB世代、部分受信/送信、送信待ち失効、配送失敗、単一実行を検証。更新した既存manager_access試験の再実行、全体CTest、SS44/ARMビルド・実通信・実機試験は未実施。
+
+固定版Pico Keys SDKにはCDC-NCM/lwIP/REST/TLSが存在することを確認した。ただし上流のlwip_itf_initはREST_CONN_ALLとDNSサービスを起動し、独自セッション処理を持つため、そのままManagerとして公開しない。0025の管理専用netif・共通アクセス境界を通すポートのみ使用する。0024-I1/I2と接続し、0028/0031/0033/0030の既存機能を流用する。残りは実USB/TCP/TLSポートと証明書信頼確立、実FIDO/物理操作・全設定経路接続、保護設定永続化、製品ビルド/容量評価/全体回帰。未検証Secureは引き続き無効とする。
+
+## 0030受付のHTTP交換枠接続・Basic用lwIPポート（2026-12-03）
+
+- [2d8a718](https://github.com/hatolife/keycore/commit/2d8a718fa605d57ca71140f01691b7c55c1e9ad3)（PR #14）: 既存ManagerEntropyCaptureにManagerHttpExchangeで取得済みの要求を渡すhandleを追加し、旧dispatchも同処理へ委譲。受信枠の二重取得や認可ロジックの複製を避ける。認証済みSecureの物理収集、Basic/Secureの64byte補助入力、切断時取消を従来どおり強制する。0030の乱数源・認証処理は変更しない。GCC/Clang C++14 ASan/UBSanのmanager_entropy_capture_dispatch試験PASS、既存受信枠経路と共通HTTP交換経路を検証。実装・試験・依存ソースのblob SHA照合済み。並行更新されたManagerOwnerSession（10f46ad）でも同試験およびmanager_write_coordinatorを各PASS。模擬乱数・認証・USB/TLSであり製品DRBG接続の試験ではない。
+- [b64459f](https://github.com/hatolife/keycore/commit/b64459f6f2d5cc24906929e001a2756280909425): `keycore/platform/rp2040/manager_lwip_basic.hpp` に固定版lwIP raw TCP APIのBasic専用ポートを追加。管理netifとそのIPv4アドレス・80番へbindし、accept/receive時の実入力netifを確認。単一TCP接続、pbuf断片受信、余剰入力拒否、外側pollでサービスを一度処理、send bufferに応じた部分送信、ERR_MEM再試行、ACK全量確認後に配送完了、リンク/USB世代/アドレス変化・期限・送信エラーで中止する。既存ManagerUsbHttp/Exchange/Channelを再利用し、Secureへの昇格や上流RESTの起動は行わない。模擬lwIPのmanager_lwip_basic試験をGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS。実装・試験・模擬ヘッダーのblob SHA一致、CTest登録済み。固定版lwIP 0a0452bの公開APIとコールバック契約を確認したが、実ライブラリとのコンパイル・実通信は未実施。外側のnetif生成、NCM/USB同期、DHCP、送信キュー管理、実サービス合成とTLSは未接続。単一実行文脈と同期順序を守る必要がある。ポートのホスト試験のみでネットワーク隔離やTLSの製品安全性を保証しない。
+
+残り: CDC-NCMディスクリプタ/ネットワークタスクとDHCP等の実装・上流REST/DNS非公開の確認、固定版TLSの実ポート/個体証明書と信頼確立、製品での旧HID/物理承認/FIDO排他・設定保存・保護設定接続、0024-I1/I2の実型統合、ARM生成・容量評価・全体回帰。実機検証だけが残る段階ではない。ローカル環境にARMコンパイラと固定版SDK/lwIP/Mbed TLSの実ライブラリがない。未検証Secureは無効のまま。

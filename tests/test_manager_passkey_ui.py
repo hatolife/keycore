@@ -68,6 +68,39 @@ def main():
 		page.evaluate('ui.clear();resume()')
 		expect(root).to_be_empty()
 		assert page.evaluate('calls.at(-1)') == 'invalidate'
+		# 新規PIN認証画面は一覧を初期無効化し、PINを送信直後に消去する。
+		page.evaluate("""() => {
+			window.authOk=false;window.authCalls=0;window.timerCallback=null;
+			const oldTimer=window.setTimeout;
+			window.setTimeout=(fn,ms,...args)=>{if(ms===115000){timerCallback=fn;return 99999;}return oldTimer(fn,ms,...args);};
+			window.ui=mountPasskeyManager(document.getElementById('root'),{
+				authenticate:async pin=>{authCalls++;if(pin!=='12345678')throw Error('wrong fixture');return authOk;},
+				refresh:async()=>({existing:1,remaining:7,rows:[{index:0,rp:'test.invalid',service:'',account:'',name:''}]}),
+				remove:async()=>({status:'unknown',catalog:null}),invalidate:()=>{}
+			});
+		}""")
+		pin = root.get_by_label('CTAP PIN', exact=True)
+		refresh = root.get_by_role('button', name='一覧を取得')
+		auth = root.get_by_role('button', name='CTAP PINで認証')
+		expect(refresh).to_be_disabled()
+		pin.fill('12345678')
+		auth.click()
+		expect(pin).to_have_value('')
+		expect(root.get_by_role('status')).to_contain_text('CTAP認証に失敗')
+		expect(refresh).to_be_disabled()
+		page.evaluate('authOk=true')
+		pin.fill('12345678')
+		auth.click()
+		expect(refresh).to_be_enabled()
+		refresh.click()
+		expect(root.locator('tbody tr')).to_contain_text('test.invalid')
+		page.evaluate('timerCallback()')
+		expect(refresh).to_be_disabled()
+		expect(root.get_by_role('status')).to_contain_text('CTAP認証の期限切れ')
+		assert root.locator('tbody tr').count() == 0
+		assert page.evaluate('authCalls') == 2
+		page.evaluate('ui.clear()')
+		expect(root).to_be_empty()
 		browser.close()
 	print('manager passkey UI tests PASS')
 

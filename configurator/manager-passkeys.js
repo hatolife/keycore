@@ -1,4 +1,26 @@
-// Secureの認証済み通信層へ接続するための試作。直接通信や認証情報の保存は行わない。
+// 個体認証済みHTTPSのManager画面だけで構築する。外部通信・リダイレクト・再送を禁止する。
+function createPasskeyHttpRequest(csrf){
+	if(globalThis.location?.protocol!=='https:'||!globalThis.isSecureContext||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)){throw Error('Secure Manager required');}
+	const paths=new Set(['cm-authenticate','open','read','delete-prepare','delete-auth-begin','delete-commit','delete-cancel'].map(x=>'/api/v1/passkeys-'+x));
+	let pending=null;
+	async function request(path,body){
+		if(pending||!paths.has(path)||!(body instanceof Uint8Array)||body.length>63){throw Error('Invalid request');}
+		const controller=new AbortController();pending=controller;
+		const timer=setTimeout(()=>controller.abort(),5000);
+		try{
+			const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+			if(controller.signal.aborted||response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'){throw Error('Unavailable');}
+			const length=response.headers.get('Content-Length');
+			if(!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||Number(length)>1032){throw Error('Invalid response');}
+			const data=new Uint8Array(await response.arrayBuffer());
+			if(controller.signal.aborted||data.length!==Number(length)){data.fill(0);throw Error('Invalid response');}
+			return data;
+		}finally{clearTimeout(timer);pending=null;}
+	}
+	request.abort=()=>{if(pending){pending.abort();}};
+	return request;
+}
+// Secureの認証済み通信層へ接続する。認証情報の保存は行わない。
 function createPasskeyManager(request, reauthenticate, approvePhysical){
 	if([request,reauthenticate,approvePhysical].some(x=>typeof x!=='function')){throw Error('Invalid passkey manager configuration');}
 	const prefix='/api/v1/passkeys-',fields=['rp','service','account','name'],decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
@@ -48,7 +70,18 @@ function createPasskeyManager(request, reauthenticate, approvePhysical){
 		catch(_){return null;}
 		finally{busy=false;}
 	}
-	function invalidate(){++epoch;snapshot=null;}
+	function invalidate(){++epoch;snapshot=null;if(typeof request.abort==='function'){request.abort();}}
+	async function authenticate(pin){
+		if(busy||typeof pin!=='string'){return false;}
+		const bytes=new TextEncoder().encode(pin);
+		try{
+			if(!bytes.length||bytes.length>63||pin.includes('\0')||decoder.decode(bytes)!==pin){return false;}
+			pin='';busy=true;snapshot=null;const e=++epoch;
+			try{await send(e,'cm-authenticate',bytes,0);return true;}
+			catch(_){return false;}
+			finally{busy=false;}
+		}finally{bytes.fill(0);}
+	}
 	async function remove(selected,confirmed){
 		if(busy||confirmed!==true||!snapshot||!snapshot.rows.includes(selected)){return {status:'denied',catalog:null};}
 		busy=true;const e=epoch,view=snapshot.view;snapshot=null;
@@ -75,7 +108,7 @@ function createPasskeyManager(request, reauthenticate, approvePhysical){
 			return {status:'denied',catalog:null};
 		}finally{busy=false;}
 	}
-	return {refresh,remove,invalidate};
+	return {refresh,remove,invalidate,authenticate};
 }
 // Secure認証済み画面専用。ログアウト・切断・画面終了時は上位層からclearを呼ぶ。
 function mountPasskeyManager(root,client){
@@ -85,6 +118,22 @@ function mountPasskeyManager(root,client){
 	const section=el('section'),refresh=button('一覧を取得'),status=el('p','未取得'),search=el('input'),filter=el('select'),table=el('table'),details=el('div');
 	search.type='search';search.setAttribute('aria-label','パスキー検索');filter.setAttribute('aria-label','RP IDで絞り込み');status.setAttribute('role','status');
 	let catalog=null,selected=null,active=true,busy=false;
+	const pin=el('input'),authenticate=button('CTAP PINで認証');
+	const hasCm=typeof client.authenticate==='function';let cmReady=!hasCm,cmTimer=null,cmGeneration=0;
+	function stopCmTimer(){if(cmTimer!==null){clearTimeout(cmTimer);cmTimer=null;}}
+	function expireCm(){stopCmTimer();++cmGeneration;cmReady=false;pin.value='';client.invalidate();reset();controls();status.textContent='CTAP認証の期限切れ。削除中だった場合は結果不明です。再認証して一覧を取得してください。';}
+	pin.type='password';pin.autocomplete='off';pin.setAttribute('aria-label','CTAP PIN');pin.maxLength=63;
+	function controls(){refresh.disabled=busy||!cmReady;pin.disabled=authenticate.disabled=busy;}
+	authenticate.onclick=async()=>{
+		if(!active||busy||!hasCm){return;}
+		busy=true;cmReady=false;stopCmTimer();++cmGeneration;reset();controls();status.textContent='CTAP認証中';
+		try{
+			const pending=client.authenticate(pin.value);pin.value='';
+			const ok=await pending;if(!active){return;}
+			cmReady=ok===true;if(cmReady){cmTimer=setTimeout(expireCm,115000);}status.textContent=cmReady?'CTAP認証済み。一覧を取得できます。':'CTAP認証に失敗しました。PINと試行制限を確認してください。';
+		}catch(_){if(active){status.textContent='CTAP認証に失敗しました。';}}
+		finally{pin.value='';busy=false;if(active){controls();}}
+	};
 	function reset(){
 		catalog=null;selected=null;search.value='';filter.replaceChildren();table.replaceChildren();details.replaceChildren();search.disabled=filter.disabled=true;
 	}
@@ -123,31 +172,31 @@ function mountPasskeyManager(root,client){
 		cancel.onclick=()=>{if(active&&!busy){selected=null;details.replaceChildren();}};
 		go.onclick=async()=>{
 			if(!active||busy||selected!==row||!check.checked||!root.contains(go)){return;}
-			busy=true;refresh.disabled=true;reset();status.textContent='再認証・物理承認後に削除します。';
+			busy=true;const cm=cmGeneration;controls();reset();status.textContent='再認証・物理承認後に削除します。';
 			try{
 				const result=await client.remove(row,true);
-				if(!active){return;}
+				if(!active||cm!==cmGeneration){return;}
 				setCatalog(result.catalog);
 				if(result.status==='deleted'){status.textContent=result.catalog?'削除完了。 '+summary(result.catalog):'削除完了。一覧を手動で再取得してください。';}
 				else if(result.status==='unknown'){status.textContent='削除結果不明。再送せず一覧を手動で再取得してください。';}
 				else{status.textContent='削除は確認できませんでした。一覧を再取得してください。';}
-			}catch(_){if(active){status.textContent='結果不明。再送せず一覧を手動で再取得してください。';}}
-			finally{busy=false;if(active){refresh.disabled=false;draw();}}
+			}catch(_){if(active&&cm===cmGeneration){status.textContent='結果不明。再送せず一覧を手動で再取得してください。';}}
+			finally{busy=false;if(active){controls();draw();}}
 		};
 	}
 	function summary(value){return '登録済み '+value.existing+' 件 / 空き '+value.remaining+' 件';}
 	refresh.onclick=async()=>{
-		if(!active||busy){return;}
-		busy=true;refresh.disabled=true;reset();status.textContent='取得中';
+		if(!active||busy||!cmReady){return;}
+		busy=true;const cm=cmGeneration;controls();reset();status.textContent='取得中';
 		try{
 			const value=await client.refresh();
-			if(!active){return;}
-			setCatalog(value);status.textContent=value?summary(value):'取得できませんでした。再接続または再取得してください。';
-		}catch(_){if(active){status.textContent='取得できませんでした。';}}
-		finally{busy=false;if(active){refresh.disabled=false;draw();}}
+			if(!active||cm!==cmGeneration){return;}
+			setCatalog(value);if(!value&&hasCm){cmReady=false;stopCmTimer();}status.textContent=value?summary(value):'取得できませんでした。再認証または再接続してください。';
+		}catch(_){if(active&&cm===cmGeneration){if(hasCm){cmReady=false;stopCmTimer();}status.textContent='取得できませんでした。';}}
+		finally{busy=false;if(active){controls();draw();}}
 	};
 	search.oninput=filter.onchange=()=>{if(active&&!busy){draw();}};
-	section.append(el('h2','パスキー管理'),el('p','このKeyCore本体のdiscoverable credentialだけが対象です。他の認証器、クラウド、非discoverable credentialは一覧化されません。'),refresh,status,search,filter,table,details);root.replaceChildren(section);reset();
-	return {clear(){active=false;client.invalidate();reset();root.replaceChildren();}};
+	section.append(el('h2','パスキー管理'),el('p','このKeyCore本体のdiscoverable credentialだけが対象です。他の認証器、クラウド、非discoverable credentialは一覧化されません。'));if(hasCm){section.append(el('p','Managerの所有者認証とは別にCTAP PIN認証が必要です。'),pin,authenticate);}section.append(refresh,status,search,filter,table,details);root.replaceChildren(section);reset();controls();
+	return {clear(){active=false;stopCmTimer();++cmGeneration;pin.value='';client.invalidate();reset();root.replaceChildren();}};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={createPasskeyManager,mountPasskeyManager};}
+if(typeof module!=='undefined'&&module.exports){module.exports={createPasskeyHttpRequest,createPasskeyManager,mountPasskeyManager};}

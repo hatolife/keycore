@@ -62,6 +62,22 @@ public:
 		if(!info(session,after) || !(before==after) || !authorized(session,grant)){ return false; }
 		found=matches==1; return true;
 	}
+	// 台帳照合等の内部処理専用。借用行はコールバック外へ保持せず、失敗時の候補は呼出し側が破棄する。
+	template<class Visit> bool withVerifiedRecord(std::uint32_t session,const ManagerPasskeyInfo& expected,std::uint32_t index,const ManagerPasskeyRecord& selected,Visit visit){
+		const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo before{},after{};
+		if(!grant || !info(session,before) || !(before==expected) || index>=before.existing || !selected.valid()){ return false; }
+		bool seen=false,valid=false;
+		const bool ok=provider_.withRecord(grant,index,[&](const ManagerCmRecord& raw){
+			if(seen){ valid=false; return false; }
+			seen=true; ManagerPasskeyRecord candidate{};
+			valid=raw.valid() && digest_(raw,candidate.identity);
+			if(valid){ candidate.display=raw.display; valid=candidate==selected && cm_.stillAuthorized(session,grant,clock_()); }
+			wipe(candidate);
+			if(valid){ valid=visit(raw); }
+			return valid;
+		});
+		return ok && seen && valid && info(session,after) && before==after && authorized(session,grant);
+	}
 	template<class Permit> bool erase(std::uint32_t session,std::uint64_t revision,std::uint32_t index,const std::uint8_t* identity,Permit permit){
 		if(!identity || !revision){ return false; }
 		const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo before{};

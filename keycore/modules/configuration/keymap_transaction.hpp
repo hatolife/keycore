@@ -34,6 +34,7 @@ public:
 	KeymapTransaction& operator=(const KeymapTransaction&)=delete;
 	static constexpr std::size_t imageSize(){ return Size; }
 	bool active() const{ return active_; }
+	bool readyToCommit() const{ return active_ && received_==Size && unchanged() && validateKeymapImage(map_,board_,staged_.data(),Size); }
 	void abort(){ active_=false; received_=0; }
 	// 切断、権限失効、入力再開、期限切れを通常タスクからも通知する。
 	TransactionResult tick(std::uint32_t session,std::uint32_t now,bool allowed,bool idle){ return check(session,now,allowed,idle); }

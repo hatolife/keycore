@@ -11,7 +11,7 @@ class ManagerSecretLifecycle {
 	std::uint64_t managerChannel_=0, featureChannel_=0, managerSerial_=0, managerLease_=0;
 	std::uint32_t login_=0;
 	bool featureEnabled_=false, lockOnClose_=true;
-	SecretLeaseLimits featureLimits_{900000,1800000};
+	SecretLeaseLimits managerLimits_{300000,1800000}, featureLimits_{900000,1800000};
 	void clearManager(){ manager_.lock(); managerChannel_=0; login_=0; managerLease_=0; }
 	void clearFeature(){ feature_.lock(); featureChannel_=0; }
 public:
@@ -27,6 +27,12 @@ public:
 		if(lockOnClose_ && channel && channel==featureChannel_){ clearFeature(); }
 	}
 	void connectionChanged(){ lockAll(); access_.connectionChanged(); }
+	// 信頼済み保護設定からだけ呼ぶ。期限変更で既存の所有者セッションと鍵を失効させる。
+	bool configureManager(SecretLeaseLimits limits){
+		logout();
+		if(!limits.valid() || !session_.configureTimeouts(limits.idle,limits.maximum)){ return false; }
+		managerLimits_=limits; return true;
+	}
 	// 利用者の設定変更を許可された内部処理からだけ呼ぶ。変更時は常に再解除を必要とする。
 	bool configureFeature(bool enabled,bool lockOnClose,SecretLeaseLimits limits){
 		clearFeature(); featureEnabled_=false;
@@ -45,7 +51,7 @@ public:
 	template<class Clock,class Permit,class Load> bool unlockManager(std::uint64_t channel,Clock now,Permit permit,Load load){
 		poll(now()); clearManager(); if(managerSerial_==UINT64_MAX){ return false; } const auto id=session_.sessionId(channel,now());
 		auto guard=[&](){ return id && permit() && session_.sessionId(channel,now())==id; };
-		if(!manager_.unlock(id,{300000,1800000},now,guard,load)){ return false; }
+		if(!manager_.unlock(id,managerLimits_,now,guard,load)){ return false; }
 		managerChannel_=channel; login_=id; managerLease_=++managerSerial_; return true;
 	}
 	template<class Clock,class Permit,class Load> bool unlockFeature(std::uint64_t channel,Clock now,Permit permit,Load load){
@@ -71,6 +77,12 @@ public:
 		poll(now()); const auto generation=access_.generation();
 		auto guard=[&](){ return featureEnabled_ && permit() && access_.mode()==ManagerMode::Secure && access_.generation()==generation; };
 		return feature_.use(generation,now,guard,use);
+	}
+	// 連続HID出力等では各送信直前に期限と操作許可を再確認する。失効後は出力を中断する。
+	template<class Clock,class Permit,class Use> bool withFeatureKeyGuarded(Clock now,Permit permit,Use use){
+		poll(now()); const auto generation=access_.generation(); bool live=true;
+		auto guard=[&](){ if(live){ live=featureEnabled_ && permit() && access_.mode()==ManagerMode::Secure && access_.generation()==generation && feature_.poll(generation,now()); } return live; };
+		return feature_.use(generation,now,guard,[&](const SecretBuffer<32>& key){ return use(key,guard); });
 	}
 };
 }

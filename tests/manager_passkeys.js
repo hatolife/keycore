@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {createPasskeyManager}=require('../configurator/manager-passkeys.js');
+const {createPasskeyManager,createPasskeyHttpRequest}=require('../configurator/manager-passkeys.js');
 const fields=['rp','service','account','name'];
 function fixture(){
 	const rows=[{rp:'a.invalid',service:'<b>試験</b>',account:'same',name:'表示名'},{rp:'b.invalid',service:'B',account:'same',name:''}];
@@ -40,7 +40,31 @@ function fixture(){
 	const client=createPasskeyManager(request,async(id,t)=>{assert.equal(id,7);assert.equal(t,target);auth=reauth;return auth;},async t=>{assert.equal(t,target);physical=approve;return physical;});
 	return {client,rows,calls,request,set mode(value){mode=value;},set reauth(value){reauth=value;},set physical(value){approve=value;}};
 }
+async function testCmHttp(){
+	const csrf='0123456789abcdef0123456789abcdef';
+	Object.defineProperty(globalThis,'location',{configurable:true,value:{protocol:'http:'}});
+	Object.defineProperty(globalThis,'isSecureContext',{configurable:true,value:true});
+	assert.throws(()=>createPasskeyHttpRequest(csrf));
+	globalThis.location.protocol='https:';
+	assert.throws(()=>createPasskeyHttpRequest('wrong'));
+	let body,options,calls=0,mode='ok',resume;
+	globalThis.fetch=async(path,opts)=>{
+		++calls;assert.equal(path,'/api/v1/passkeys-cm-authenticate');assert.equal(opts.headers['X-KeyCore-CSRF'],csrf);
+		assert.equal(opts.method,'POST');assert.equal(opts.mode,'same-origin');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');assert.equal(opts.referrerPolicy,'no-referrer');
+		body=opts.body;options=opts;assert.equal(new TextDecoder().decode(body),'12345678');
+		if(mode==='delay'){await new Promise(r=>resume=r);}
+		return new Response(new Uint8Array(0),{status:mode==='denied'?403:200,headers:{'Content-Type':'application/octet-stream','Content-Length':mode==='oversize'?'1033':'0'}});
+	};
+	const request=createPasskeyHttpRequest(csrf),client=createPasskeyManager(request,async()=>true,async()=>true);
+	assert.equal(await client.authenticate(''),false);assert.equal(await client.authenticate('a'.repeat(64)),false);assert.equal(await client.authenticate('x\0y'),false);assert.equal(calls,0);
+	assert.equal(await client.authenticate('12345678'),true);assert.ok(body.every(x=>x===0));
+	for(const value of ['denied','oversize']){mode=value;assert.equal(await client.authenticate('12345678'),false);assert.ok(body.every(x=>x===0));}
+	mode='delay';const pending=client.authenticate('12345678');while(!resume){await Promise.resolve();}
+	assert.equal(await client.authenticate('12345678'),false);client.invalidate();assert.equal(options.signal.aborted,true);resume();assert.equal(await pending,false);assert.ok(body.every(x=>x===0));assert.equal(calls,4);
+	await assert.rejects(()=>request('/api/v1/raw-ctap',new Uint8Array(0)));assert.equal(calls,4);
+}
 async function test(){
+	await testCmHttp();
 	{
 		const f=fixture(),catalog=await f.client.refresh();assert.equal(catalog.existing,2);assert.equal(catalog.remaining,6);assert.equal(catalog.rows[0].service,'<b>試験</b>');assert.ok(Object.isFrozen(catalog.rows[0]));
 		assert.equal((await f.client.remove({...catalog.rows[0]},true)).status,'denied');

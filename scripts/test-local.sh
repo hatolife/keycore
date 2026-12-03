@@ -15,6 +15,7 @@ run_cpp(){
 	cmake -S . -B "build/test-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DBUILD_TESTING=ON "$@"
 	cmake --build "build/test-$name"
 	ctest --test-dir "build/test-$name" --output-on-failure --no-tests=error
+	KEYCORE_VIAL_HISTORY_DECODER="$root/build/test-$name/keycore_vial_history_decode_tests" python3 tests/test_import_vial_history.py
 	cmake -S keyboards/ss44 -B "build/test-ss44-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DKEYCORE_ROOT="$root/keycore" "$@"
 	cmake --build "build/test-ss44-$name"
 	ctest --test-dir "build/test-ss44-$name" --output-on-failure --no-tests=error
@@ -33,6 +34,12 @@ if command -v node >/dev/null 2>&1; then
 	node tests/entropy_supplier_timeout.js
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
+	node tests/history_import_online.js
+	if [ -n "${KEYCORE_OPENPGP_JS:-}" ] && command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
+		node tests/recovery_crypto.js
+	else
+		printf 'SKIP: OpenPGP.js interoperability (set KEYCORE_OPENPGP_JS; requires gpg and gpgconf)\n'
+	fi
 else
 	printf 'SKIP: OATH, entropy and backup browser helper tests (requires Node.js)\n'
 fi
@@ -101,7 +108,13 @@ if [ "$mode" = all ]; then
 	python3 tests/test_vial_browser.py
 	python3 tests/test_online_configurator.py
 	python3 tests/test_recovery_inventory_ui.py
+	python3 tests/test_manager_inventory_ui.py
 	python3 tests/test_recovery_preview.py
+	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
+		python3 tests/test_recovery_page.py
+	else
+		printf 'SKIP: standalone recovery HTML test (set KEYCORE_OPENPGP_PACKAGE)\n'
+	fi
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 	python3 tests/test_manager_passkey_ui.py
 else

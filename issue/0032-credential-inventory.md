@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: 個体照合表・C++照合鍵・台帳Secure保存サービス結合試験済み、製品スキーマ/個体ID・容量・復旧HTML残り
+進捗: 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り
 
 ## 目的
 
@@ -111,3 +111,18 @@ ManagerInventoryに非discoverable FIDO2/U2Fの手動登録・訂正を追加。
 ## 0027・0031とのC++保存・照合接続（2026-12-03）
 
 [0027](0027-passkey-metadata.md) に詳細。既存の本体専用JSONを変更せず、C++のmanager_inventory_binding.hppでDEKと保存庫IDから用途専用鍵を導出し、Pythonのbinding_tag/key_checkと同一のHMACを生成する。RP IDは製品カタログに合わせて253byte以下。実際のPythonのplan_bound_capture/plan_local_editで生成した文書をC++のVaultAnchoredSnapshotStoreに接続した試験がGCC/Clang ASan/UBSanでPASS。ManagerVaultInventoryServiceで所有者認証・鍵期限・FIDO排他・期待世代を確認。Python/C++の既知値再生成回帰を追加。照合表を公開台帳/バックアップに混入させない。C++側のJSON形式検査、操作別の旧新遷移検査・候補生成、信頼済み安定個体IDとCTAP内部識別子供給、DEK変更時の明示再照合、製品容量/アンカー/通信/GUI/復旧HTMLは残る。現試験のValidatorは既知値比較に限定し、任意台帳を検証済みとして製品で受け入れない。
+
+## 明示再照合・認証付き復元/出力・共有C++検証（2026-12-03）
+
+- `inventory_bindings.plan_rebind` と `ManagerBoundInventory.rebind` を追加。既存の未照合discoverable記録と同一接続の再列挙済みcredentialを利用者が明示選択する。台帳の全記録、認証/接続/RAM世代、専用鍵、RP/サービス/アカウント/個体表示名を照合し、重複・削除済み・別個体表示名・古い選択・時計逆行を拒否する。元の台帳ID・日時・コメント等を保持し、確認日時と照合表を更新する。旧鍵の失効や実物理個体の同一性は上位の認証済み個体ID供給が必要。同名からの自動再照合はしない。別認証器への再登録は新規台帳IDと明示関連付けを使用する。
+- `ManagerAccess.run_local_critical` と `ManagerBoundInventory.prepare_import/apply_import/prepare_export/export_inventory` を追加。認証済み台帳スナップショット・RAM編集世代・接続/認証世代・一度限りの操作対象を拘束する。復元候補は容量検査し、候補ハッシュと対象に対する再認証を検査してRAM内でのみ適用する。復元は照合表を破棄し、認証器の実登録状態を変更しない。出力は検証済み台帳部分だけで、信頼済み暗号化サービス専用。暗号化処理そのものと実Flashの確定は別。未認証の失敗後に正当な再認証を行う場合を除き、消費した操作対象を再利用できない。復号・完全性検証済みデータの供給、利用者への差分提示、ロック通知による参照破棄、製品I/Oは上位層の責務。
+- `tests/test_inventory_rebind.py`: 新規8/8 PASS。元デバイスを切断し、独立したGnuPGホームでパスフレーズ復号した台帳を移行先の認証付きRAMサービスへ復元し、新しいパスキーを別IDで登録して旧記録と関連付ける試験を含む。GnuPG 2.4.7/libgcrypt 1.11.0。既存の照合/PIN/OATH 5、認証付きRAM 4、独立AEAD 2も再PASS、計19/19。config_client.pyはvalidate_actionの同内容抜粋を使用。実CTAP機器・実サービス・実利用者の認証情報は変更していない。
+- 並行0027の `manager_inventory_schema.hpp` とSecure HTTPサービスを共通実装として採用。独立に追加した重複C++パーサーは削除し、追加異常系試験 `tests/manager_inventory_document.cpp` を共有Validatorへ接続。Pythonで生成したv1/v2/v3文書、全切詰め位置、不正UTF-8・非正規エスケープ・重複フィールド・日時・PIN・照合表・自己参照、別ID/複数項目への編集、変更候補のPythonとの完全一致をGCC/Clang C++14 -Wall -Wextra -Werror -pedantic ASan/UBSanで各PASS。共有schema・SecretBuffer・新規試験のblob SHA一致。システムMbed TLSの消去関数を使用し開発ヘッダー不足のためplatform_util.hの必要宣言のみ再現。固定版試験ランナーに登録済み、固定版全試験・製品ARM・実機は未実施。
+
+残り: 製品の安定個体IDとCTAP/PIN/OATH取得経路、OATH追加非秘密パラメータ、製品の取込み/復元/再登録進捗等の操作別候補生成・権限接続、独立アンカーと本体容量/実Flash、鍵更新時の再照合、実Secure通信・製品GUI・独立復旧HTMLとの結合、平文寿命、全体回帰。コメント/ラベル用のC++遷移検査だけを他の操作へ流用しない。通常Flashだけで独立アンカーが成立すると仮定しない。0032の状態は作業中を維持し、実機は0072で追跡する。
+
+コミット: ffbf3c7 / 6e8804c / 04d9f8d / 79b7d44 / cd77ca5 / 1005e8b / 691c4e8 / 0d33f82 / 5961b8f / c334d67 / c1b4591。
+
+## 0027の共有台帳HTTP・GUI・CM照合（2026-12-03）
+
+[0027](0027-passkey-metadata.md) を参照。共有C++スキーマ/メモ編集候補生成を暗号化台帳サービスとHTTPルートに接続し、照合表・key_checkを公開台帳応答から除外。共有JS厳格デコーダーとメモ編集GUI接続、模擬通信Chromium 4/4 PASS。 `manager_inventory_cm_lookup.hpp` にCM権限検証済みの借用行と認証済み個体IDによる永続照合関数を追加し、Python HMAC既知値との整合、同名別ID・別個体・別user handle・誤鍵・削除済み記録の拒否をGCC/Clang ASan/UBSanで検証。実CMの選択処理・権限寿命・台帳の同一排他結合、製品個体ID、取込み/復元/再登録の操作別実装と実Flash/TLS/GUI配信は残る。状態は作業中。

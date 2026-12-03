@@ -39,6 +39,8 @@ public:
 		const auto size=keycore::imageRead32(image.data()+12);
 		return size>=16 && size<=Codec::MaxDanceBytes && master_.matchesDanceImage(map_,keys+std::tuple_size<Legacy>::value,size);
 	}
+	// 外部から受信した候補は承認前にも製品Codecで全検証する。
+	bool valid(const Image& image) const{ return codec_(BoardId,image.data(),image.size()); }
 	// 現用設定の切替は外側タスクで認証・物理許可・USB完了を確認した後だけ実行する。
 	bool apply(const Image& image,std::uint32_t now,bool allowed,bool remoteReleased){
 		typename Codec::View v{};

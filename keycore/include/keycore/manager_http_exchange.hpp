@@ -19,10 +19,12 @@ public:
 	ManagerHttpExchange(const ManagerHttpExchange&)=delete;
 	ManagerHttpExchange& operator=(const ManagerHttpExchange&)=delete;
 	~ManagerHttpExchange(){ abort(); }
+	bool usesAccess(const ManagerAccess& access) const{ return channel_.usesAccess(access); }
 	void poll(std::uint32_t now){
 		if(connection_){ if(!channel_.responseValid(connection_,now)){ clear(); } }
 		else{ channel_.poll(now); }
 	}
+	bool connectionValid(std::uint64_t connection,std::uint32_t now){ poll(now); return channel_.connectionValid(connection,now); }
 	bool begin(std::uint64_t connection,ManagerTransport transport,bool usbManagement,std::uint32_t now){ poll(now); return !connection_ && channel_.begin(connection,transport,usbManagement,now); }
 	ManagerHttpResult append(std::uint64_t connection,std::uint32_t now,const char* data,std::size_t size){
 		poll(now); const auto result=channel_.append(connection,now,data,size); poll(now); return result;

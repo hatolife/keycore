@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@CSP@">
+<meta name="referrer" content="no-referrer">
+<title>KeyCore オフライン復旧</title>
+<style>body{font:16px system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem}fieldset,section{margin:1rem 0;padding:1rem;border:1px solid #888;border-radius:6px}label{display:block;margin:.5rem 0}input,select,button{font:inherit;max-width:100%}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:.4rem;overflow-wrap:anywhere}a{display:block;margin:.4rem 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}p{line-height:1.5}</style>
+</head>
+<body>
+<h1>KeyCore オフライン復旧</h1>
+<p>本体への接続や外部通信は行いません。秘密鍵・PIN・OTPシードそのものはバックアップに含まれません。暗号文の完全性検証は作成者の本人性を保証しません。</p>
+<p>信頼できる配布元から取得し、配布時のSHA-256を照合してから使用してください。復号した内容は画面に表示されます。ブラウザ・OS上の秘密の完全消去は保証できません。</p>
+<p id="startup" role="status">暗号機能は無効です。安全なローカルブラウザ環境が必要です。</p>
+<button id="clear" type="button">すべて閉じる・入力を消去</button>
+<fieldset id="input" disabled><legend>暗号化バックアップを開く</legend>
+<label>バックアップファイル <input id="backup" type="file" accept=".pgp,.gpg,application/octet-stream"></label>
+<label>復号方式 <select id="method"><option value="passphrase">パスフレーズ</option><option value="key">秘密鍵</option></select></label>
+<label>秘密鍵ファイル（秘密鍵方式の場合） <input id="private" type="file" accept=".asc,.gpg,.pgp"></label>
+<label>パスフレーズ（秘密鍵方式では鍵の解除用） <input id="unlock" type="password" autocomplete="off" spellcheck="false"></label>
+<button id="decrypt" type="button">復号して確認</button><p id="decrypt-status" role="status"></p>
+</fieldset>
+<main id="preview"></main>
+<fieldset id="output" disabled><legend>部分バックアップの再暗号化設定</legend>
+<p>独立した復号手段を2つ以上推奨します。複数の鍵でも同じ保管先なら独立とは限りません。既存ファイルの復号可能性は鍵の変更・失効では取り消せません。</p>
+<label>公開鍵（任意、最大8件） <input id="public" type="file" multiple accept=".asc,.gpg,.pgp"></label>
+<button id="inspect" type="button">公開鍵を検査</button><pre id="fingerprints"></pre>
+<label><input id="verified" type="checkbox"> 別経路で公開鍵のフィンガープリントを照合しました。</label>
+<label>バックアップ用パスフレーズ（任意、16文字以上） <input id="new-password" type="password" autocomplete="new-password" spellcheck="false"></label>
+<label>バックアップ用パスフレーズの再入力 <input id="new-password-confirm" type="password" autocomplete="new-password" spellcheck="false"></label>
+<label><input id="ack" type="checkbox"> 選択した復号手段を別途保管し、復号不能のリスクを理解しました。</label>
+<p>上のプレビューで対象を選択し、暗号化出力を作成してください。</p><p id="output-status" role="status"></p><div id="download"></div>
+</fieldset>
+<fieldset id="keygen" disabled><legend>新しいOpenPGP鍵を生成</legend>
+<p>秘密鍵を十分な強度のパスフレーズで保護します。秘密鍵・失効証明書は別々に安全な場所へ保管してください。自動登録・外部送信は行いません。</p>
+<label>鍵の表示名 <input id="key-name" type="text" maxlength="128" autocomplete="off"></label>
+<label>秘密鍵用パスフレーズ（16文字以上） <input id="key-password" type="password" autocomplete="new-password" spellcheck="false"></label>
+<label>秘密鍵用パスフレーズの再入力 <input id="key-password-confirm" type="password" autocomplete="new-password" spellcheck="false"></label>
+<button id="generate" type="button">鍵を生成</button><p id="key-status" role="status"></p><div id="key-download"></div>
+</fieldset>
+<details><summary>ライセンス・再生成情報</summary><p>KeyCore: MIT。OpenPGP.js 6.3.3: LGPL-3.0-or-later。上流配布物は改変せず使用しています（ソースマップ参照コメントのみ除去）。上流ソース: https://github.com/openpgpjs/openpgpjs/tree/v6.3.3 。KeyCoreのソースと scripts/build_recovery_html.py により再生成できます。</p><pre>@LICENSE@</pre></details>
+@SCRIPTS@
+</body>
+</html>

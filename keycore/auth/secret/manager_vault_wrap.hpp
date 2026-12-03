@@ -1,7 +1,9 @@
 #pragma once
 #include "secret_buffer.hpp"
 #include <mbedtls/hkdf.h>
+extern "C" {
 #include <mbedtls/constant_time.h>
+}
 #include <array>
 #include <algorithm>
 namespace keycore {

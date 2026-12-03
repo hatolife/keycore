@@ -21,6 +21,14 @@ class Configuration {
 	const std::uint32_t board_;
 public:
 	explicit Configuration(DynamicKeymap& map,std::uint32_t board=0):map_(map),board_(board){}
+	// 単回承認用に候補の全項目を検証し、現行Actionを固定する。RAM変更は行わない。
+	bool prepareSet(const ConfigPacket& req,std::array<std::uint8_t,4>& baseline) const{
+		if(req[0]!=1 || req[1]!=3 || req[3] || req[7]){ return false; }
+		for(std::size_t i=12;i<req.size();++i){ if(req[i]){ return false; } }
+		Action current{},candidate{};
+		if(!map_.get(req[6],read16(req.data()+4),current) || !decodeAction(req.data()+8,candidate) || !map_.validAction(candidate)){ return false; }
+		encodeAction(baseline.data(),current); return true;
+	}
 	// 書き込み許可と入力停止状態は信頼できるボード側から渡す。USBの値は使わない。
 	ConfigPacket process(const ConfigPacket& req,bool writeAllowed=false,bool idle=false){
 		ConfigPacket res{};

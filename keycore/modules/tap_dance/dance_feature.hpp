@@ -31,6 +31,18 @@ template<std::size_t Actions,std::size_t Capacity,class Store> class DanceFeatur
 public:
 	DanceFeature(Configuration& config,KeymapTransaction<Actions>& normalTx,const DynamicKeymap& map,Store& store,std::uint32_t board,std::uint32_t timeout):normal_(config,normalTx),normalTx_(normalTx),danceTx_(map,board,timeout),map_(map),store_(store),board_(board){}
 	bool active() const{ return normalTx_.active() || danceTx_.active(); }
+	bool prepareSet(const ConfigPacket& p,std::array<std::uint8_t,4>& baseline) const{ return !active() && normal_.prepareSet(p,baseline); }
+	bool prepareCommit(std::uint8_t op){
+		if(op==7){ return !danceTx_.active() && normal_.prepareCommit(op); }
+		if(op!=15 || normalTx_.active() || !danceTx_.readyToCommit()){ return false; }
+		snapshotSize_=danceImageSize(map_,store_.danceCount());
+		if(!snapshotSize_ || snapshotSize_>snapshot_.size() || !store_.exportDanceImage(map_,snapshot_.data(),snapshotSize_)){ snapshotSize_=0; return false; }
+		return true;
+	}
+	bool verifyCommit(std::uint8_t op) const{
+		if(op==7){ return !danceTx_.active() && normal_.verifyCommit(op); }
+		return op==15 && !normalTx_.active() && danceTx_.readyToCommit() && snapshotSize_ && store_.matchesDanceImage(map_,snapshot_.data(),snapshotSize_);
+	}
 	void reset(){ normal_.reset(); danceTx_.abort(); snapshotSize_=0; pending_=false; observed_=false; response_={}; }
 	void tick(std::uint32_t session,std::uint32_t now,bool allowed,bool idle){ sync(session); normal_.tick(session,now,allowed,idle); if(danceTx_.active()){ danceTx_.tick(session,now,allowed,idle); } }
 	bool set(const std::uint8_t* data,std::size_t size,std::uint32_t session,std::uint32_t now,bool allowed,bool idle){

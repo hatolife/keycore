@@ -23,6 +23,7 @@ public:
 	DanceTransaction(const DanceTransaction&)=delete;
 	DanceTransaction& operator=(const DanceTransaction&)=delete;
 	bool active() const{ return size_!=0; }
+	bool readyToCommit() const{ std::size_t count=0; return active() && received_==size_ && validateDanceImage(map_,board_,staged_.data(),size_,Capacity,count); }
 	std::size_t imageSize() const{ return size_; }
 	void abort(){ size_=received_=0; }
 	TransactionResult tick(std::uint32_t session,std::uint32_t now,bool allowed,bool idle){ return check(session,now,allowed,idle); }

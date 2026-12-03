@@ -1,9 +1,9 @@
 // 完全性検証済みの平文を受け取る復旧画面。暗号処理は信頼済みアダプターに委ねる。
-function createRecoveryPreview(root, encryptSelection, publishCiphertext){
+function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClear=()=>{}, onSelectionChange=()=>{}){
 	const doc=root.ownerDocument, view=doc.defaultView;
 	let current=null, epoch=0, pending=null, disposed=false, refresh=()=>{};
 	const element=(tag,value)=>{const e=doc.createElement(tag);e.textContent=value;return e;};
-	function clear(){++epoch;current=null;refresh=()=>{};if(pending){pending.fill(0);}root.replaceChildren();}
+	function clear(){++epoch;current=null;refresh=()=>{};if(pending){pending.fill(0);}root.replaceChildren();onClear();}
 	function dispose(){clear();disposed=true;view.removeEventListener('pagehide',clear);}
 	view.addEventListener('pagehide',clear);
 	// 復号済みバッファの所有権を受け取り、成否にかかわらず消去する。
@@ -39,7 +39,7 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext){
 		const live=()=>epoch===session&&root.contains(action)&&!disposed;
 		const selected=()=>choices.filter(([,check])=>check.checked).map(([kind])=>kind);
 		const update=()=>{if(live()){action.disabled=!!pending||!selected().length||typeof encryptSelection!=='function'||typeof publishCiphertext!=='function';}};
-		for(const [,check] of choices){check.onchange=update;}
+		for(const [,check] of choices){check.onchange=()=>{update();onSelectionChange();};}
 		action.onclick=async()=>{
 			if(!live()||action.disabled||pending){return;}
 			const kinds=selected();if(!kinds.length){return;}

@@ -1,0 +1,84 @@
+#pragma once
+#include <history_configuration_transaction.hpp>
+#include <keycore/manager_http.hpp>
+#include <keycore/manager_http_peer.hpp>
+#include <keycore/manager_http_response.hpp>
+#include <keycore/manager_write_coordinator.hpp>
+namespace keycore {
+// 検証済みのHTTP論理チャネル専用。KCHIを一体の設定候補として扱い、Flashは変更しない。
+// 同一の設定実行文脈で使用し、他の設定経路も同じCoordinatorで排他する。
+template<class Runtime> class ManagerHttpConfiguration {
+	using S=ManagerHttpStatus;
+	using R=TransactionResult;
+	ManagerAccess& access_;
+	ManagerWriteCoordinator& coordinator_;
+	HistoryConfigurationTransaction<Runtime> tx_;
+	typename Runtime::Legacy& scratch_;
+	const std::uint32_t board_;
+	ManagerWriteTarget pending_{};
+	ManagerTransport transport_=ManagerTransport::Http;
+	static std::uint64_t readId(const char* p){ std::uint64_t v=0; for(unsigned i=0;i<8;++i){ v|=std::uint64_t(static_cast<unsigned char>(p[i]))<<(8*i); } return v; }
+	static void writeId(std::uint8_t* p,std::uint64_t v){ for(unsigned i=0;i<8;++i){ p[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
+	bool allowed(const ManagerHttpPeer& p) const{
+		return p.usbManagement && p.channel && p.generation && (p.transport==ManagerTransport::Http || p.transport==ManagerTransport::VerifiedHttps) && access_.admit(ManagerOperation::ReadKeymap,{p.transport,false,false,false,false,p.generation});
+	}
+	bool same(const ManagerHttpPeer& p) const{ return pending_.target && pending_.generation==p.generation && pending_.channel==p.channel && transport_==p.transport; }
+	void cancel(){ if(pending_.target){ coordinator_.cancelReservation(pending_); } pending_={}; tx_.abort(); }
+	static S status(R r){
+		switch(r){
+		case R::Ok: return S::Ok;
+		case R::Invalid: return S::Invalid;
+		case R::Busy: return S::Busy;
+		case R::Conflict: return S::Conflict;
+		default: return S::Denied;
+		}
+	}
+public:
+	ManagerHttpConfiguration(Runtime& runtime,typename Runtime::Legacy& scratch,std::uint32_t board,ManagerAccess& access,ManagerWriteCoordinator& coordinator):access_(access),coordinator_(coordinator),tx_(runtime,board,30000),scratch_(scratch),board_(board){}
+	ManagerHttpConfiguration(const ManagerHttpConfiguration&)=delete;
+	ManagerHttpConfiguration& operator=(const ManagerHttpConfiguration&)=delete;
+	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare") || req.path.equals("/api/v1/configuration-auth-begin") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel")); }
+	void poll(std::uint32_t now){
+		if(pending_.target && (!coordinator_.reservationValid(pending_,now) || tx_.tick(access_.generation(),now,true,true)!=R::Ok)){ cancel(); }
+	}
+	void channelClosed(std::uint64_t channel){ if(channel && pending_.channel==channel){ cancel(); } coordinator_.channelClosed(channel); }
+	// idleは実入力停止の証拠とし、物理承認待ちの候補準備には要求しない。
+	ManagerHttpStatus dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t now,bool idle,std::uint8_t* out,std::size_t capacity,std::size_t& written){
+		written=0; poll(now);
+		if(!matches(req)){ return S::NotFound; }
+		if(!allowed(peer)){ return S::Denied; }
+		if((req.body.size && !req.body.data) || !board_){ return S::Invalid; }
+		if(req.path.equals("/api/v1/configuration")){
+			if(req.body.size || !out || capacity<tx_.imageSize()){ return S::Invalid; }
+			const auto ticket=coordinator_.beginRead(now); if(!ticket){ return S::Busy; }
+			const bool ok=tx_.read(scratch_,out,capacity);
+			coordinator_.finishRead(ticket);
+			if(!ok){ return S::Invalid; }
+			written=tx_.imageSize(); return S::Ok;
+		}
+		if(req.path.equals("/api/v1/configuration-prepare")){
+			if(pending_.target){ return S::Busy; }
+			if(!out || capacity<8 || req.body.size!=tx_.imageSize()){ return S::Invalid; }
+			if(!coordinator_.reserveNew(ManagerWriteKind::Apply,peer.channel,peer.transport,now,pending_)){ return S::Denied; }
+			transport_=peer.transport;
+			// 受信本文は借用せず、基準と候補の両方を内部へ固定する。
+			if(tx_.begin(board_,req.body.size,peer.generation,now,true,true,scratch_)!=R::Ok || tx_.append(0,reinterpret_cast<const std::uint8_t*>(req.body.data),req.body.size,peer.generation,now,true,true)!=R::Ok || !tx_.readyToCommit()){ cancel(); return S::Invalid; }
+			writeId(out,pending_.target); written=8; return S::Ok;
+		}
+		if(!same(peer)){ return S::Denied; }
+		if(req.body.size!=8 || readId(req.body.data)!=pending_.target){ cancel(); return S::Denied; }
+		if(req.path.equals("/api/v1/configuration-cancel")){ cancel(); return S::Ok; }
+		if(req.path.equals("/api/v1/configuration-auth-begin")){
+			if(!out || capacity<4){ return S::Invalid; }
+			const auto auth=coordinator_.beginReauth(pending_,now); if(!auth){ return S::Denied; }
+			imageWrite32(out,auth); written=4; return S::Ok;
+		}
+		if(!idle){ cancel(); return S::Busy; }
+		const auto ticket=coordinator_.beginWrite(pending_,peer.transport,now); pending_={};
+		if(!ticket){ tx_.abort(); return S::Denied; }
+		const auto result=tx_.commit(peer.generation,now,coordinator_.canContinue(ticket,now),idle);
+		coordinator_.finishWrite(ticket);
+		return status(result);
+	}
+};
+}

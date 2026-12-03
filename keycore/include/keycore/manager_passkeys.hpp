@@ -58,7 +58,7 @@ template<class Backend> class ManagerPasskeys {
 	ManagerOwnerSession& owner_;
 	ManagerWriteCoordinator& coordinator_;
 	Backend& backend_;
-	std::uint64_t serial_=0,view_=0,channel_=0;
+	std::uint64_t serial_=0,view_=0,channel_=0,fidoGeneration_=0;
 	std::uint32_t generation_=0,session_=0,opened_=0,index_=0;
 	ManagerPasskeyInfo info_{};
 	ManagerPasskeyRecord selected_{};
@@ -66,7 +66,7 @@ template<class Backend> class ManagerPasskeys {
 	ManagerWriteTarget pending_{};
 	static void wipe(ManagerPasskeyRecord& r){ auto* p=reinterpret_cast<volatile unsigned char*>(&r); for(std::size_t i=0;i<sizeof(r);++i){ p[i]=0; } }
 	void clearSelection(){ wipe(selected_); selectedValid_=false; index_=0; }
-	void clear(){ if(pending_.target){ owner_.cancelReauth(pending_.channel,ManagerOperation::DeletePasskey,pending_.target); coordinator_.cancelReservation(pending_); } pending_={}; view_=channel_=0; generation_=session_=opened_=0; info_={}; clearSelection(); }
+	void clear(){ if(pending_.target){ owner_.cancelReauth(pending_.channel,ManagerOperation::DeletePasskey,pending_.target); coordinator_.cancelReservation(pending_); } pending_={}; view_=channel_=fidoGeneration_=0; generation_=session_=opened_=0; info_={}; clearSelection(); }
 	bool peer(const ManagerPasskeyPeer& p,std::uint32_t now){
 		if(!p.usbManagement || !p.channel || p.transport!=ManagerTransport::VerifiedHttps || p.generation!=access_.generation()){ return false; }
 		return owner_.admit(p.channel,ManagerOperation::ReadPasskeys,0,false,now);
@@ -78,9 +78,10 @@ public:
 	ManagerPasskeys(const ManagerPasskeys&)=delete;
 	ManagerPasskeys& operator=(const ManagerPasskeys&)=delete;
 	~ManagerPasskeys(){ clear(); }
+	std::uint64_t currentFidoGeneration() const{ return coordinator_.fidoGeneration(); }
 	std::uint32_t currentTime(std::uint32_t fallback){ return backend_.now(fallback); }
 	void poll(std::uint32_t now){
-		if(view_ && (generation_!=access_.generation() || owner_.sessionId(channel_,now)!=session_ || now-opened_>=60000u || (pending_.target && !coordinator_.reservationValid(pending_,now)))){ clear(); }
+		if(view_ && (fidoGeneration_!=coordinator_.fidoGeneration() || generation_!=access_.generation() || owner_.sessionId(channel_,now)!=session_ || now-opened_>=60000u || (pending_.target && !coordinator_.reservationValid(pending_,now)))){ clear(); }
 	}
 	void channelClosed(std::uint64_t channel){ if(channel && channel==channel_){ clear(); } coordinator_.channelClosed(channel); }
 	void invalidate(){ clear(); }
@@ -89,7 +90,7 @@ public:
 		if(!peer(p,now)){ return R::Denied; }
 		if(pending_.target){ return R::Busy; }
 		clear();
-		if(serial_==UINT64_MAX){ return R::Unavailable; }
+		if(serial_==UINT64_MAX || !coordinator_.fidoGeneration()){ return R::Unavailable; }
 		const auto session=owner_.sessionId(p.channel,now);
 		const auto lock=coordinator_.beginRead(now); if(!lock){ return R::Busy; }
 		ManagerPasskeyInfo current{};
@@ -97,7 +98,7 @@ public:
 		coordinator_.finishRead(lock); now=currentTime(now);
 		if(!ok || !valid(current)){ return R::Unavailable; }
 		if(!session || owner_.sessionId(p.channel,now)!=session || p.generation!=access_.generation()){ return R::Denied; }
-		view_=++serial_; channel_=p.channel; generation_=p.generation; session_=session; opened_=now; info_=current;
+		view_=++serial_; fidoGeneration_=coordinator_.fidoGeneration(); channel_=p.channel; generation_=p.generation; session_=session; opened_=now; info_=current;
 		out={view_,info_.existing,info_.remaining}; return R::Ok;
 	}
 	R read(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,ManagerPasskeyDisplay& out){
@@ -113,6 +114,19 @@ public:
 		if(!ok){ clear(); return R::Conflict; }
 		if(owner_.sessionId(p.channel,now)!=session_ || p.generation!=access_.generation() || now-opened_>=60000u){ clear(); return R::Denied; }
 		index_=index; selectedValid_=true; out=selected_.display; return R::Ok;
+	}
+	// 0032等の信頼済み内部処理専用。表示済みの同一行だけを共有読取り排他下で借用する。
+	// visitは同期の読取り/候補生成だけを行う。別の排他を取得せず、失敗時の候補や識別子を保持しない。
+	template<class Visit> R inspectSelected(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,Visit visit){
+		poll(now);
+		if(!peer(p,now) || !same(p) || view!=view_){ return R::Denied; }
+		if(pending_.target){ return R::Busy; }
+		if(!selectedValid_ || index!=index_){ return R::Invalid; }
+		const auto lock=coordinator_.beginRead(now); if(!lock){ return R::Busy; }
+		const bool ok=backend_.withVerifiedRecord(session_,info_,index,selected_,visit);
+		const bool finished=coordinator_.finishRead(lock); now=currentTime(now); poll(now);
+		if(!ok || !finished || !same(p) || view!=view_){ clear(); return R::Conflict; }
+		return R::Ok;
 	}
 	// 削除対象は直前に表示した1件に限る。対象を選択した後で別のレコードに差し替えない。
 	R prepare(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t index,bool confirmed,std::uint32_t now,std::uint64_t& target){

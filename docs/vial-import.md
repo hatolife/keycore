@@ -15,4 +15,20 @@ Vial settings と layout_options はレポートに残すがKCKMへ反映しな�
 
 ## ブラウザでのオフライン移行
 
-`configurator/vial-import.html` をローカルで開く。Vial原本・Board ID・必要に応じてキーID順序表を選択し、事前検査後にレポートを確認する。除外・未移行設定を確認した場合のみKCKM v1を保存できる。未対応のキー参照（TD等）は除外指定でも拒否する。元ファイルは別途保管すること。生成KCKMはオフラインエディターで開ける。レポートは機密情報を含む可能性があるためローカル専用とする。ブラウザ版とCLIの同等性は `python3 tests/test_vial_browser.py` で検査する。Tap Danceの製品設定形式と追加設定の移行は未対応。
+`configurator/vial-import.html` をローカルで開く。Vial原本・Board ID・必要に応じてキーID順序表を選択し、事前検査後にレポートを確認する。除外・未移行設定を確認した場合のみKCKM v1を保存できる。未対応のキー参照（TD等）は除外指定でも拒否する。元ファイルは別途保管すること。生成KCKMはオフラインエディターで開ける。レポートは機密情報を含む可能性があるためローカル専用とする。ブラウザ版とCLIの同等性は `python3 tests/test_vial_browser.py` で検査する。Tap Dance付きSS44 KCHI出力は後述の限定移行に対応。一般追加設定は未対応。
+
+## SS44のTap Dance付きKCHI移行（限定CLI・ブラウザ）
+
+```sh
+python3 tools/import_vial_history.py layout.vil --inspect
+python3 tools/import_vial_history.py layout.vil --output layout.kchi --accept-dance-differences
+python3 tests/test_import_vial_history.py
+```
+
+44キー×5層、最大32のTap Dance割当を対象に、KCKMとKCTDを1952バイトのKCHI v1として出力する。通常のKCKM変換は変更しない。元ファイル・既存出力を上書きしない。未対応の暗黙連打、未定義スロット、非対応Action、容量超過は変換を中止する。2回タップ確定、3回以上の連打、割込み等はVialと挙動が異なるため、事前検査でレポートを確認してから明示的に承認する。未参照スロットはレポートと原本に保持する。一般設定のTap/Hold時間・デバウンス設定はまだ移行しない。移行ツール自体はUSBやFlashに直接書き込まない。対応するSS44 48KiB履歴実験構成では configurator/online.html の一括適用でKCHIを選択し、Tap Dance全置換を確認して物理許可の下でRAMに適用する。両画像を読み戻し、Flash保存は別途明示操作する。未対応ファームウェアへの分割適用は行わない。ローカルHTTP Managerへの接続と実機検証は別途必要。
+
+ブラウザでは同じ移行ページでBoard ID 0x53533434と「SS44用KCHI」を指定し、事前検査後に挙動差を確認して保存する。通常のKCKM出力は既定のまま。PythonとブラウザのKCHI・成功レポート一致を `python3 tests/test_vial_browser.py` で検証する。
+
+## ローカルHTTP Manager用の共通API（試験段階）
+
+検証済み論理チャネル上のPOST `/api/v1/configuration`（本文なし、KCHI読取り）、`configuration-prepare`（KCHI全体、8Bの内部対象番号を返す）、`configuration-auth-begin`（対象番号、4Bの認証試行番号）、`configuration-commit` / `configuration-cancel`（同じ8B番号）。いずれも既存のHost/Origin/CSRF検査と権限・共有書込み排他を経由する。確定時に物理許可・必要な再認証・入力停止・現在画像の一致を検査し、RAMに一体適用する。Flash保存は別操作。HTTP本文の値から物理許可や本人認証を発行しない。実製品のルーティング・GUI接続は未完了。
