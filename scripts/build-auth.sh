@@ -71,6 +71,7 @@ esac
 case "$ss44_style" in
 	timed) ;;
 	held) [ "$ss44_save" = 1 ] && [ "$ss44_source" = gpio ] || { printf 'Held settings approval requires dedicated GP8\n' >&2; exit 2; } ;;
+	operation) [ "$ss44_save" = 1 ] || { printf 'Operation approval requires SS44 approved save\n' >&2; exit 2; } ;;
 	*) printf 'Invalid KEYCORE_SS44_CONFIG_APPROVAL_STYLE\n' >&2; exit 2 ;;
 esac
 case "$ss44_save" in
