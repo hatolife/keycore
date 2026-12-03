@@ -79,5 +79,116 @@ class TrialTest(unittest.TestCase):
 		self.assertEqual(self.device.calls,1)
 
 
+
+class SaveDevice:
+	def __init__(self):
+		self.calls = []
+		self.initial = 'pending'
+		self.result = 'saved'
+
+	def request(self, board, token, target):
+		self.calls.append(('request', board, token, target))
+		if self.initial == 'lost':
+			raise OSError('lost response')
+		return self.initial
+
+	def status(self):
+		self.calls.append(('status',))
+		return self.result
+
+
+class AdoptionTest(TrialTest):
+	def setUp(self):
+		super().setUp()
+		self.save = SaveDevice()
+		self.now = 0
+
+	def adopt(self):
+		return self.t.adopt(self.save, 1, clock=lambda: self.now)
+
+	def finish(self):
+		self.now = 1
+		return self.t.poll_adoption()
+
+	def test_adopt_success(self):
+		self.t.start()
+		self.assertEqual(self.adopt(), 'saving')
+		self.assertEqual(self.h.active, 1)
+		for operation in (self.t.cancel, self.t.inspect, self.adopt):
+			with self.assertRaises(TrialError):
+				operation()
+		self.assertEqual(self.finish(), 'adopted')
+		self.assertEqual(self.h.active, self.rev)
+		self.assertEqual(self.save.calls, [('request', 7, 1, image(8)), ('status',)])
+		self.assertEqual(self.t.poll_adoption(), 'adopted')
+
+	def test_adopt_unchanged(self):
+		self.t.start()
+		self.adopt()
+		self.save.result = 'unchanged'
+		self.assertEqual(self.finish(), 'adopted')
+		self.assertEqual(self.h.active, self.rev)
+
+	def test_adopt_denied(self):
+		self.t.start()
+		self.adopt()
+		self.save.result = 'denied'
+		self.assertEqual(self.finish(), 'trial')
+		self.assertEqual(self.t.adoption_detail, 'denied')
+		with self.assertRaises(TrialError):
+			self.adopt()
+		self.t.cancel()
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_lost(self):
+		self.t.start()
+		self.save.initial = 'lost'
+		self.assertEqual(self.adopt(), 'save-uncertain')
+		for operation in (self.t.cancel, self.t.inspect, self.adopt):
+			with self.assertRaises(TrialError):
+				operation()
+		self.assertEqual(self.finish(), 'save-uncertain')
+		self.assertEqual(self.h.active, 1)
+		self.assertEqual(len(self.save.calls), 1)
+
+	def test_adopt_session_lost(self):
+		self.t.start()
+		self.adopt()
+		self.session = False
+		self.assertEqual(self.finish(), 'save-uncertain')
+		self.assertEqual(len(self.save.calls), 1)
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_preflight_conflict(self):
+		self.t.start()
+		self.device.image = image(9)
+		with self.assertRaises(TrialError):
+			self.adopt()
+		self.assertEqual(self.save.calls, [])
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_after_save_conflict(self):
+		self.t.start()
+		self.adopt()
+		self.device.image = image(9)
+		self.assertEqual(self.finish(), 'save-uncertain')
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_history_conflict(self):
+		self.t.start()
+		self.adopt()
+		self.h.protect(1, True)
+		self.assertEqual(self.finish(), 'save-uncertain')
+		self.assertEqual(self.h.active, 1)
+
+	def test_adopt_stopped(self):
+		self.t.start()
+		self.adopt()
+		self.assertEqual(self.t.stop_adoption(), 'save-uncertain')
+		self.assertEqual(self.finish(), 'save-uncertain')
+		self.assertEqual(len(self.save.calls), 1)
+		self.assertEqual(self.h.active, 1)
+
+
 if __name__ == '__main__':
 	unittest.main()
