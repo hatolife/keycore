@@ -102,3 +102,33 @@ def recovery_items(doc):
 	# 台帳上の進捗だけを返し、サービス側の登録状態は変更しない。
 	validate(doc)
 	return [dict(id=i['id'], kind=i['kind'], service=i['service'], account=i['account'], device=i['device'], recovery=i['recovery']) for i in doc['items'] if i['presence'] != 'removed' and i['recovery'] != 'not-required']
+
+
+def recovery_records(inventory, sort_by='registered_at', newest_first=True):
+	# 全記録を返し、対象外に変更した記録も再選択できるようにする。
+	if sort_by not in TIMES or type(newest_first) is not bool:
+		raise ValueError('invalid inventory order')
+	items = decode(inventory)['items']
+	known = [i for i in items if i['times'][sort_by] is not None]
+	unknown = [i for i in items if i['times'][sort_by] is None]
+	# 日付精度の記録は同日内の末尾とし、時刻の前後関係は推定しない。
+	known.sort(key=lambda i: i['times'][sort_by]['value'][11:], reverse=newest_first)
+	known.sort(key=lambda i: i['times'][sort_by]['precision'] == 'day')
+	known.sort(key=lambda i: i['times'][sort_by]['value'][:10], reverse=newest_first)
+	return known + unknown
+
+
+def plan_recovery(inventory, expected, recovery):
+	# 利用者申告の進捗だけを変更し、認証器・サービスの存在状態や日時は変更しない。
+	if not isinstance(recovery, str) or recovery not in STATES:
+		raise ValueError('invalid recovery state')
+	doc = decode(inventory)
+	validate(dict(version=doc['version'], items=[expected]))
+	for item in doc['items']:
+		if item['id'] != expected['id']:
+			continue
+		if item != expected:
+			raise ValueError('selected record changed')
+		item['recovery'] = recovery
+		return encode(doc)
+	raise ValueError('selected record not found')
