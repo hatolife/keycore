@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: SS44承認保存・Tap Dance併用のホスト/ARM成功、48KiB履歴製品統合・最終回帰残り
+進捗: KCHI保存承認拘束・起動復元ホスト成功、48KiB実Master統合検証・最終回帰残り
 
 - [x] 独立した2スロット、世代番号、CRC、別ページのコミットマーカー、書き戻し検証。
 - [x] 書き込み中断の161境界、破損、読み出し失敗、世代周回のホスト試験。GCC C++14 ASan/UBSan CTest 5/5 PASS。
@@ -246,3 +246,14 @@ workflow 2519e2b4431bec826f51a01bf0a5f46147bb3821 で既定OFFのTap Dance併用
 旧8KiB予約（ファームウェア上限1040384B）、双方境界検査PASS・警告なし。併用増分Flash 14336B、RAM 5700B。併用版最高アドレス0x100812ff、UF2 SHA256 edab2ccbe5e1d8ead9fb6092f152f040e3dacc0a3a05094e459fae6945318a7b。非併用版 98253f69420785960f7ad17f531c2717e14b34a579dccf23254a4635bbd90b16。48KiB採用後の上限0xf4000に対する併用版の単純差は470272Bだが、履歴統合後の生成/実行時RAM評価が別途必要。生成物自体のartifact保存なし、正式配布・実機未実施。
 
 並行追加された承認ジェスチャーポリシー、通知設定、ローカルFIDO承認の条件付きソースを含む同じ生成基準の実Master (blob 6e53adac235debbfbd800333b086b4faadeb0696) と依存ファイルを取得し直し、-MMの実依存と基準treeのblob SHAを照合。新規試験835361980bd06327d8275c4a4a75f71c2238e1b3をGCC/Clang C++14 ASan/UBSan -Wall -Wextra -WerrorでTap Dance有無各2/2 PASS（計4実行）。FIDOローカル承認有効構成は0007担当、今回選択なし。全体CMake/CTestや最新全構成回帰ではない。0015の現行KCKM保存試験経路の非実機単独検証は一区切り。48KiB履歴・統合画像の製品接続、旧版移行・ダウングレード保護、実機0067/0069、最終回帰を残す。
+
+
+### KCHI保存承認拘束・起動復元の統合（2026-12-03）
+
+StagedDeferredSaveに追加対象を予約時に固定する任意Targetを追加し、ApprovedStagedSave/ConfigApprovalFlowへ伝播。既定は追加拘束なしで従来KCKM経路を維持する。DanceSaveTargetはKCTDの全内容を固定し、機種・寸法・CRC・割当上限を検査する。予約後と実行ガード取得後の内容差替えを拒否する。DanceTableは検証済み予約画像に対しヘッダーと各32Bレコードを比較し、全画像の再生成バッファを必要としない。実装 bd7f930023da33a863f729128d495dba2fac8f6f、試験 de668afac8b3f56d05b17491d35429bd1f2e300c、CTest登録 42f3bce8a1f37ed8ef3e180bbf135062191b71c6。SS44実割当の照合API 164c7fab93305abf5667516575704a29a2ecc82c、試験 d40e7360be2650899e33640fc69c9c6a2c3569fa。
+
+HistoryRuntimeAdapterはKCHI生成時にKCTDを出力画像末尾へ直接生成し、復元時は両画像を検証して入力開始前に一括適用する。成功後・走査・tick・入力イベント後の再復元を拒否する。静的割当構成は拒否。実装と試験 aa062d02f459a14a608a399931f5822cbf7c0f5d、並行追加の起動復元と統合 88507703f6530f38647780ae156978eb662c24f6 / eb378c93b5d12db2d357cef142640368da5762fd。並行追加されたHistoryApprovalStoreの診断キャッシュを保持し、同Adapterを再利用して重複KCTDバッファ1040Bを除去（6cbc56bab2321030bbff47547c4b2ab5c7b32d4a）。互換メソッドは同じ起動時ガードへ委譲する。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでdance_save_target、SS44実割当、history_runtime（48KiBマクロ構成含む）各PASS。0/1/32割当、破損・異機種、予約中変更、重複予約、ガード取得時変更、全バイト往復、復元後の実キー出力、部分反映拒否、起動後再復元拒否を検証。統合後runtime/header/testのblob SHAは3a72bde87d2084995803feac33d8123b8aec82e9 / d42e39f1e527f4d3c9449c6bf7ac6214179ea01d / b9902c509ed7bf7240d6128438aa377b7c83d620で照合し両コンパイラPASS。旧8KiB承認保存実MasterのTap Dance有無および既存保存HIDも両コンパイラで回帰成功（実Masterは前回生成基準のblob 6e53adac235debbfbd800333b086b4faadeb0696、今回の全main回帰ではない）。
+
+0082並行実装の48KiBポート・HistoryApprovalStore・製品Master接続に合わせたが、統合後HistoryApprovalStoreを含む全48KiB実Masterホスト試験・ARMリンク・実行時RAM/時間評価は未完了。保存ストアの新規原子的移行試験、履歴管理コマンド/GUI、旧版ダウングレード保護、最終回帰、実機0067/0069を残す。既定8KiBビルドは変更していない。並行更新のため非force ref更新が一時失敗したが最新mainを再取得し差分だけpushした。
