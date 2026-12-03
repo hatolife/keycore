@@ -42,6 +42,39 @@ jobs:
           mkdir -p audit-evidence/ss44
           cp build/external-waveshare_rp2040_zero-integrated/{source-revisions.txt,compile_commands.json,ninja-deps.txt,ninja-commands.txt,elf-size.json,size.json} audit-evidence/ss44/
           sha256sum build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 > audit-evidence/ss44/uf2.sha256
+          for mode in baseline minimal integrated; do
+            cp build/pico-"$mode".*/output/pico_fido.elf.map "audit-evidence/pico-$mode/"
+          done
+          cp build/external-waveshare_rp2040_zero-integrated.*/output/pico_fido.elf.map audit-evidence/ss44/
+          cmake -S "$KEYCORE_BOARD_DIR/slave" -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$PWD/keycore" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build/ss44-slave
+          cmake -S keycore/examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build/pico-split
+          for dir in ss44-slave pico-split; do
+            mkdir -p "audit-evidence/$dir"
+            cp "build/$dir/compile_commands.json" build/"$dir"/*.elf.map "audit-evidence/$dir/"
+            ninja -C "build/$dir" -t deps > "audit-evidence/$dir/ninja-deps.txt"
+            ninja -C "build/$dir" -t commands > "audit-evidence/$dir/ninja-commands.txt"
+            sha256sum build/"$dir"/*.uf2 > "audit-evidence/$dir/uf2.sha256"
+          done
+          mkdir -p audit-evidence/toolchain-licenses
+          for package in gcc-arm-none-eabi libnewlib-arm-none-eabi libnewlib-dev libstdc++-arm-none-eabi-newlib libstdc++-arm-none-eabi-dev binutils-arm-none-eabi; do
+            dpkg-query -W "$package"
+            cp "/usr/share/doc/$package/copyright" "audit-evidence/toolchain-licenses/$package.txt"
+          done
+          {
+            arm-none-eabi-gcc --version
+            arm-none-eabi-g++ --version
+            cmake --version
+            ninja --version
+            for exe in arm-none-eabi-gcc arm-none-eabi-g++ cmake ninja; do
+              sha256sum "$(command -v "$exe")"
+            done
+            for lib in libgcc.a libc.a libm.a libstdc++.a libsupc++.a; do
+              f=$(arm-none-eabi-g++ -mcpu=cortex-m0plus -mthumb -print-file-name="$lib")
+              if [ -f "$f" ]; then sha256sum "$f"; fi
+            done
+          } > audit-evidence/toolchain-actual.txt
           git rev-parse HEAD > audit-evidence/keycore-commit.txt
           dpkg-query -W gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib cmake ninja-build > audit-evidence/toolchain.txt
       - name: Package public audit source and evidence (no UF2)
