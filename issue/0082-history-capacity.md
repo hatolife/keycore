@@ -2,7 +2,7 @@
 
 親: [0015](0015-keymap-journal.md)
 状態: 作業中
-進捗: 48KiB配置・KCHI統合画像と局所試験済み、原子的移行・製品接続残り
+進捗: 48KiB配置・KCHI統合・旧画像移行実装済み、移行試験実行・製品接続残り
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -109,3 +109,11 @@ GCC/ClangのC++14 ASan/UBSanによるhistory_migration、history_snapshot、hist
 `history_configuration_image.hpp` にKCHI v1固定長形式を追加。16Bヘッダー、896B KCKM、最大1040B KCTD、未使用部分ゼロ埋めで1952B。旧KCKMはそのまま保持し空KCTDを付加する変換を提供。機種・寸法・アクション・内側CRC・長さ・予約領域・パディングを検査。`tap_dance_image.hpp` の検証を分離し動的確保なしで利用する。32割当・最大10件、33割当・11件拒否を確認。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `history_configuration_image` 各PASS、依存含むblob SHA一致。CTest登録済み。実装 e48b8b66d27fb4dc4018221e653cb13533a12710。
 
 旧896Bジャーナルと新1952B画像のサイズ分離、原子的移行の保存接続、電源断試験、ARM/RAM評価、製品とManagerへの接続は未完了。移行差分のGitHub反映時に一時エラーが発生し、main上では未反映と確認。全体回帰と実機試験は未実施。既定8KiB製品ビルド・認証領域は変更していない。
+
+## 異なる画像長の原子的移行接続（2026-12-03）
+
+`HistorySnapshot::importConvertedLegacy`、`HistoryStore::beginMigrationConverted`、`HistoryReservedService::beginMigrationConverted` を追加し、旧896Bジャーナルと新1952B KCHIを分離。変換先は現用プロファイルの画像、旧画像作業領域は呼出し側で確保し、旧領域には書き込まない。既存の同サイズ移行APIは維持。新最大10件でPayload 20192B、KCJ＋コミット込み20480B、5セクター消去＋79本体ページ＋1コミットページ＝85回の物理操作となる。実装 ffadeb8661d0558a5b9897c31f323ab05d0b0f1a。
+
+`tests/history_configuration_store.cpp` を追加し、全86操作境界での再起動、移行拒否、再移行の可否、新領域以外の保持、1操作/排他区間の検査を記述。CTest登録済み（97ccbe974130f855e7bf07ad5b95275a4f1a1909、eddb1409150efe73d36c9021dd55df12c3f05c20）。**この新規移行試験は未コンパイル・未実行**。既存tap_dance_imageの回帰はGCC/Clang C++14 ASan/UBSan各PASS（試験blob SHA bbb9844cb88a138f7ce76b4ccbdeea9dd3cddeb7）。
+
+GitHub反映競合は再試行で解消。次は新規移行試験と既存保存系回帰、コミット不確定/更新電源断の48KiB構成での検証、RAM/ARM評価、製品保存・Manager接続。通常製品ビルドへの48KiB適用は未実施。状態は作業中。
