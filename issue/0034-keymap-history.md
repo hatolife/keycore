@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 認証付き試験適用/採用・履歴診断・個別編集確認/保存予約の局所試験済み、製品Flash/RAM/一覧/GUI接続残り
+進捗: 個別編集・容量変更の共有Flash結合/省RAM経路試験済み、製品承認/RAM/通信/GUI統合残り
 
 ## 目的
 
@@ -93,3 +93,9 @@ KCHI 1952B、KCH管理情報64B/32B、KCJの12B/コミットページ、256Bペ�
 `HistorySnapshotResize` の確認用全画像バッファと連番を容量変更・個別編集で共有し、両操作を同時に保留しない。個体/接続/改訂・配置・要求全体・現在の全保存画像を確認時に照合し、不一致・取消・異種操作・不承認でも確認を単回消費する。既存の容量変更確認は維持。`HistoryManagerResize` の prepareEdit/confirmEdit から読取り許可の前後確認、保存許可、永続画像の再読込みと既存 beginUpdate への候補引渡しを接続。外側タスクでの共有Flash排他・物理承認・現用画像のRAM反映は未接続のため製品での利用はまだ許可しない。
 
 GCC/Clang C++14 ASan/UBSanで新規確認試験、既存容量変更回帰、Manager保存予約模擬試験PASS。確認試験は依存ヘッダとGit blob SHA一致。Manager試験は模擬StoreとHistoryStoreResultのみ同一宣言のローカルfixtureを使用（実HistoryStore/Portとは未結合）。CTest登録済み。実装 5b62475、7f7a170、試験 952abcf、b1c90ff、登録 85558b8、99dfa83。全体CTest・ARM・実機・製品接続は未実施。
+
+## 第8段階: 共有Flash結合・省RAM経路（2026-12-03）
+
+確定一覧・個別編集予約をHistoryReservedServiceから実HistoryStore/StorageJournalへ接続した（9ec7bb0、819efc2、47795aa）。24KiB構成の模擬Flash試験で権限失効、競合、中断、コミット不確定後の拒否、再起動照合、旧領域・認証領域保持を検証した。48KiB構成では既存の現在画像・確認画像バッファを再利用するcompact APIを追加した（ed61b2f、73e8e2a、e4a9920、0fac307）。従来APIは維持する。確認後の候補は同一排他区間で生成し、改訂+1・権限を再検査し、ジャーナルへ複写する。外部全画像2個（40,384B）を不要にした。ホスト試験の関連オブジェクト合計は125,216B→84,832Bであり、ARM実測/ピークRAMではない。
+
+48KiB KCHI実形式で個別編集・容量変更の全106中断境界（85物理操作・20読取り検証段階）、旧形式移行の全86境界、競合・許可失効・不確定コミットをGCC/Clang C++14 ASan/UBSanで各PASS（e5ca2b1）。既存CTest登録済みの試験を拡張した。必要なヘッダ・試験を個別取得しGit blob SHAを照合。全CTest、ARM、実機Flash、製品承認/通信/GUI統合は未実施。
