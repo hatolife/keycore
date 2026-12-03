@@ -17,3 +17,5 @@ SS44 5e58291でSET完了証拠を消費してから、IRQ停止区間内で物�
 
 ARM生成 [run 47003966036](https://github.com/hatolife/keycore/actions/runs/47003966036) は固定LEDソースに追加したC関数の事前プロトタイプ不足 (-Werror=missing-prototypes) で失敗。定義直前に宣言を追加し、Pythonステージング試験4/4 PASS。再生成が必要。
 既存UsbSaveCompletion/Events/C ABIの3試験をGCC/Clang C++14 ASan/UBSanで各3/3 PASS。通常・v2読み取り専用masterの構文検査も各PASS。全49チケットのメタデータを取得し一覧生成スクリプトで再生成・--check成功、変更前一覧とblob SHA一致を確認。全体回帰は未実施。
+
+修正版再生成 [run 47004607991](https://github.com/hatolife/keycore/actions/runs/47004607991)、artifact-build `73b30fc9b34eb588171c84f9dff681d42b7d2ebb`、KeyCore `2563d087517454f0db7dd4d08d1366cd76b754a6`、SS44 `5e5829116b78734698ccb1a41c78143eaec07e7c`。確認時点で生成中、実機は未実施。

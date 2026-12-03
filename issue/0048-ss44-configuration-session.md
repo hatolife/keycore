@@ -46,3 +46,6 @@ SS44 c041732でRP2040 ConfigGpioPortを追加し、実SDK固定版のio_bank0/pa
 SS44 5e58291でGP8/ConfigPermission/SET実転送証拠を実ボードのRAM単一設定へ接続し、模擬統合試験各PASS。KEYCORE_EXTERNAL_RAM_CONFIG=1を予約版外部RP2040-Zero/v2に限定し、固定TinyUSBステージとLED競合対策を適用。通常版・既存v2読取版は維持。Flash・一括適用は未接続。GPIO配線とLED競合検査は実機未確認。ARM生成を要求する。
 
 ARM生成 [run 47003966036](https://github.com/hatolife/keycore/actions/runs/47003966036) は固定LEDソースに追加したC関数の事前プロトタイプ不足 (-Werror=missing-prototypes) で失敗。定義直前に宣言を追加し、Pythonステージング試験4/4 PASS。再生成が必要。
+
+修正版再生成 [run 47004607991](https://github.com/hatolife/keycore/actions/runs/47004607991)、artifact-build `73b30fc9b34eb588171c84f9dff681d42b7d2ebb`、KeyCore `2563d087517454f0db7dd4d08d1366cd76b754a6`、SS44 `5e5829116b78734698ccb1a41c78143eaec07e7c`。確認時点で生成中、実機は未実施。
+LEDの150通りのdriver/pin組合せを模擬Cで検証。既定GP16 WS2812だけ実ドライバー、他はdummy、元のphy値は不変。GCC/Clang C11厳格警告・ASan/UBSan各PASS。C模擬をPython回帰へ追加し5/5 PASS。

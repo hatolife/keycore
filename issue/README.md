@@ -22,7 +22,7 @@
 | [0016](0016-split-protocol.md) | 左右分割通信 (E) | 作業中 | PIO・上位通信・Pico左右UF2生成成功、実機確認残り | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合処理のホスト試験済み、ボード・動的設定接続残り | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | 認証通信のローカル検証 (A/C) | 作業中 | CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り | [0014](0014-prehardware-a-g.md) |
-| [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 作業中 | v1/v2左右UF2生成成功、設定許可状態管理済み、専用GPIO・永続化残り | [0014](0014-prehardware-a-g.md) |
+| [0019](0019-ss44-consumer.md) | SS44外部プロジェクト導入 (E) | 作業中 | 専用GPIOとRAM設定のホスト統合試験済み、ARM再生成・永続化残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理のARM生成成功、実USB未確認 | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算共通処理・RFCベクトル試験済み、認証・保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | 実機前の回帰・評価 (F) | 作業中 | 部分回帰試験済み、全体回帰・実機前評価を継続 | [0014](0014-prehardware-a-g.md) |
