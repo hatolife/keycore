@@ -1,3 +1,4 @@
+#include <manager_history_write.hpp>
 #include "history_approval_store.hpp"
 #include "default_keymap.hpp"
 #include <history_rp2040_layout.hpp>
@@ -66,4 +67,49 @@ void testHistoryApply(){
 	CHECK(reboot.revision()==4 && reboot.actions[0].usage==9 && reboot.master.danceCount()==1);
 	CHECK(p.entries==p.leaves && !p.active);
 }
-int main(){ testHistoryApply(); std::cout<<"SS44 history approval store PASS\n"; }
+void testManagerHistoryApproval(){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false; f.save();
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHistoryWrite<Store> writer(f.store,access,coordinator,77);
+	std::uint32_t now=5; auto clock=[&](){ return now; }; auto yes=[](){ return true; }; auto no=[](){ return false; }; auto evidence=[&](){ return HistoryApplyEvidence{now,true,true}; };
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true};
+	HistoryEditRequest request; request.id=f.entry(0); request.nameLength=1; request.name[0]='x';
+	HistoryEditStatus status; std::uint64_t target=0;
+	auto prepare=[&](){ return writer.prepareEdit(peer,f.revision(),request,status,target,clock,yes); };
+	auto confirm=[&](){ return writer.confirm(peer,target,true,clock,yes); };
+	CHECK(!prepare() && !target); CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation();
+	CHECK(!writer.prepareEdit(peer,f.revision(),request,status,target,clock,no) && !writer.pending());
+	CHECK(prepare() && target && writer.pending()); auto fid=coordinator.beginFido(); CHECK(fid); writer.poll(now); CHECK(!writer.pending() && coordinator.finishFido(fid));
+	CHECK(prepare() && target && confirm()==R::Denied && !writer.pending());
+	CHECK(prepare() && target && coordinator.physical(1,now)); auto other=peer; other.channel=2;
+	CHECK(writer.confirm(other,target,true,clock,yes)==R::Denied && writer.pending());
+	CHECK(confirm()==R::Pending && writer.writing() && !coordinator.beginFido());
+	CHECK(writer.advance(clock,no,evidence)==R::Aborted && !writer.pending() && f.revision()==1);
+	CHECK(prepare() && target && coordinator.physical(2,now) && confirm()==R::Pending);
+	R result=R::Pending; for(unsigned i=0;i<110 && result==R::Pending;++i){ result=writer.advance(clock,yes,evidence); }
+	CHECK(result==R::Saved && f.revision()==2 && !writer.pending());
+	Store::HistoryView view{}; CHECK(writer.prepareResize(peer,f.revision(),{2,2},nullptr,0,view,target,clock,yes) && target && !view.proposal);
+	CHECK(coordinator.physical(3,now) && confirm()==R::Pending); result=R::Pending;
+	for(unsigned i=0;i<110 && result==R::Pending;++i){ result=writer.advance(clock,yes,evidence); }
+	CHECK(result==R::Saved && f.revision()==3 && !writer.pending());
+}
+void testSecureHistoryApproval(){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false; f.save();
+	ManagerAccess access({true,true,false},{true,ManagerSettingApproval::Physical,ManagerSettingApproval::Both}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHistoryWrite<Store> writer(f.store,access,coordinator,77); CHECK(access.select(ManagerMode::Secure,true));
+	std::uint32_t now=5; auto clock=[&](){ return now; }; auto yes=[](){ return true; }; auto evidence=[&](){ return HistoryApplyEvidence{now,true,true}; };
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true}; HistoryEditRequest request; request.id=f.entry(0); request.nameLength=1; request.name[0]='z';
+	HistoryEditStatus status; std::uint64_t target=0;
+	auto prepare=[&](){ return writer.prepareEdit(peer,f.revision(),request,status,target,clock,yes); };
+	auto confirm=[&](){ return writer.confirm(peer,target,true,clock,yes); };
+	CHECK(!prepare()); auto login=owner.beginLogin(peer.channel,peer.transport,now); CHECK(login && owner.complete(peer.channel,login,true,now));
+	CHECK(prepare() && target && coordinator.physical(1,now)); CHECK(confirm()==R::Denied && !writer.pending());
+	CHECK(prepare() && target); auto auth=writer.beginReauth(peer,target,now); CHECK(auth && owner.complete(peer.channel,auth,true,now));
+	CHECK(coordinator.physical(2,now) && confirm()==R::Pending); owner.lock();
+	CHECK(writer.advance(clock,yes,evidence)==R::Aborted && !writer.pending() && f.revision()==1);
+	auto fid=coordinator.beginFido(); CHECK(fid && coordinator.finishFido(fid));
+	login=owner.beginLogin(peer.channel,peer.transport,now); CHECK(login && owner.complete(peer.channel,login,true,now));
+	CHECK(prepare() && target); now+=30000; writer.poll(now); CHECK(!writer.pending() && confirm()==R::Denied);
+	CHECK(prepare() && target); writer.channelClosed(peer.channel); CHECK(!writer.pending() && !prepare());
+}
+int main(){ testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
