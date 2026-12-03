@@ -104,11 +104,42 @@ def add_credential_secret_cleanup(stage):
     replace_once(path, 'uint8_t cert[2048], outk[32];', 'uint8_t cert[2048], outk[32] KEYCORE_PIN_WIPE(32);')
 
 
+def add_remaining_secret_cleanup(stage):
+    # PINの検証用HMACと起動時のトークン一時コピーを消去する。
+    path = stage / 'src/fido/cbor_client_pin.c'
+    old = '    uint8_t hmac[32];'
+    text = path.read_text()
+    if text.count(old) != 2:
+        raise RuntimeError(f"Unexpected PIN HMAC declarations: {path}")
+    path.write_text(text.replace(old, '    uint8_t hmac[32] KEYCORE_PIN_WIPE(32);'))
+    # 初回CBOR解析の失敗からerrへ進んでも、初期化済みの鍵だけを消去する。
+    replace_once(path, '    uint8_t keydev[32] = {0};\n', '')
+    signature = 'int cbor_client_pin(const uint8_t *data, size_t len) {'
+    replace_once(path, signature, signature + '\n    uint8_t keydev[32] KEYCORE_PIN_WIPE(32) = {0};')
+
+    path = stage / 'src/fido/fido.c'
+    old = '            uint8_t t[32];'
+    text = path.read_text()
+    if text.count(old) != 2:
+        raise RuntimeError(f"Unexpected startup token declarations: {path}")
+    path.write_text(text.replace(old, '            uint8_t t[32] KEYCORE_PIN_WIPE(32);'))
+
+    # Vaultのベンダー応答エンコード失敗でも、局所の保存庫鍵を破棄する。
+    path = stage / 'src/fido/vault.c'
+    replace_once(path, '#include "vault.h"', '#include "vault.h"\n#include "pin_secret_cleanup.h"\nKEYCORE_PIN_WIPE_SIZE(vault_key, VAULT_KEY_BYTES)')
+    old = '        uint8_t kvault[VAULT_KEY_BYTES] = {0};'
+    text = path.read_text()
+    if text.count(old) != 2:
+        raise RuntimeError(f"Unexpected Vault local key declarations: {path}")
+    path.write_text(text.replace(old, '        uint8_t kvault[VAULT_KEY_BYTES] KEYCORE_PIN_WIPE(vault_key) = {0};'))
+
+
 def prepare(source, stage, integrated):
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
     add_pin_secret_cleanup(stage)
     add_credential_secret_cleanup(stage)
+    add_remaining_secret_cleanup(stage)
     sdk = stage / 'pico-keys-sdk'
     button = sdk / 'src/button.c'
     replace_once(button, '#include "button.h"', '#include "button.h"\n#include "presence.h"')
