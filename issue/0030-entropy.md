@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: DRBG制御・異常停止・補助入力制限のホスト試験済み、製品乱数源・CTR_DRBG・全経路統合残り
+進捗: 固定CTR_DRBG・隔離CTAP/U2F20検査合格、通常製品統合・物理収集・Manager・ARM生成残り
 
 ## 背景
 
@@ -70,3 +70,12 @@ TimingEntropy (auth/entropy/timing_entropy.hpp) を試作。明示start後の物
 `tests/drbg_policy.cpp` のGCC/Clang C++14 ASan/UBSan各PASS。初期化失敗、再シード失敗、生成途中失敗、混合失敗、主要源による明示復旧、固定補助入力、境界、時刻逆行、2スレッド計1200回の生成を模擬検証。GitHub上のヘッダーと試験のblob SHAはローカル検証対象と一致（e2807edbfce39a10635fc2b0f3944a77d4395f01 / 0ff5f3d621f077d4fb579962a94feffd5e2855d8）。再現: `sh scripts/test-drbg-policy-host.sh`。固定版公開ソースの旧artifact (15461498797) は今回取得時404、ローカルに固定版Mbed TLSソースなし。製品RNGは変更していない。
 
 残り: 固定版CTR_DRBG Backend・主要乱数源の健全性検査と保守的な評価条件、全乱数消費経路の失敗伝播、物理収集モードとManager補助受付の統合、固定版ホスト回帰・ARM生成、実機0071。現在は共通制御のみの合格であり0030は作業中を維持する。
+
+## 固定CTR_DRBGと隔離認証構成（2026-12-03）
+
+- 固定Mbed TLS 3.6.7 (068ff080b369adfac81509f9b57b2afabaf82dc5) の公開ソースを再取得。生成run 47050566022 / artifact 15691553748。ZIP SHA256: 0d1b16f67423cf022182eb45ca0bcc46e0c6149e7f459fbf32ed5e8c9eb55b09。内包tar SHA256: b60fea1abb7385d26b63ef28cce935596cbe1ef4566924bed5217d0832155b6a。内部SHA256と固定上流のCTR_DRBGソース・ヘッダーblob SHAを照合。
+- AES-256 CTR_DRBGバックエンド、C API、必須再シード・補助混合・最大1024バイトの一括生成と異常時全出力消去、Linux getrandom主要源を実装。GCC/Clang C++14 ASan/UBSanで各4試験合格（scripts/test-ctr-drbg-host.sh）。評価用生ビット検査・SHA256コンディショニング・RP2040 ROSCアダプターを追加。暫定の連続32ビット、512サンプル窓中同値384上限、起動1024サンプル、生成4096サンプル、1us間隔は評価用に選択した値で、エントロピー保証・SP800-90B適合を主張しない。
+- scripts/stage-entropy.py は固定上流の作業コピーに限り適用する明示的な隔離評価パッチ。乱数プールから共通DRBGへ接続し、PINトークン/IV/鍵生成/ECDH/認証情報/Vault/デバイス状態等の直接乱数呼出しを監査・修正。認証初期化とコマンドの前後で異常を拒否。通常製品のprepare-firmware.pyとは未統合。OATH/OTP/EdDSA/PQC/LWIP/ESP構成は対象外。RP2350未実装。
+- Linux最小隔離構成（上流の物理承認・PIN cleanup等の製品パッチは未適用）でビルド成功、上流CTest 5/5、CTAP/U2F正常・拒否・永続化18検査＋主要源障害2検査の計20 PASS。getrandomにEIOを注入し、MakeCredential拒否、障害解除だけでは復旧しないこと、再起動後の既存署名・登録件数・削除/再起動を確認。試験用TPM/loopback/一時HOMEのみ、TPMフォールバック警告なし。tests/ctap_entropy_smoke.py と tests/rng_fault_preload.c。ローカルとGitHubのstage script blob SHA 726ea0e99ddca4240ee95be78a0135413e4ca64f、CTAP試験 e2a97942471a14aa8734f37241a7c7928b2a1836、故障注入378d872cb2e9d18c5efcecff6c443fa0618ec346 が一致。
+- 再現: 固定版公開上流の作業コピーに stage-entropy.py を適用し、従来のloopback限定・CCID無効Linuxエミュレーション試験構成で KEYCORE_ROOT を keycore/ に設定してビルドする。故障注入共有ライブラリは gcc -shared -fPIC tests/rng_fault_preload.c -o fault.so で生成し、ctap_entropy_smoke.py --emulator <pico_fido> --swtpm <swtpm> --preload <fault.so> を隔離依存環境で実行する。
+- 残り: 製品パッチとの合成・全暗号消費経路と永続化途中障害の監査、実行環境での排他・ARM生成/容量、物理収集モードとManager受付の実配線、RP2350主要源。本体の安全性評価は0071。通常製品RNGは未変更、RP2040アダプターは未コンパイル。ローカルにarm-none-eabi-gccなし。実機未試験。作業中を維持する。
