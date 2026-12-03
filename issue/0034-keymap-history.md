@@ -105,3 +105,5 @@ GCC/Clang C++14 ASan/UBSanで新規確認試験、既存容量変更回帰、Man
 本体のop20/21/22とPython一覧取得を接続し、UTF-8名称、ID/保護/種別、全件数・改訂、接続/権限失効を検査。局所Python試験18/18 PASS（実装・試験のGit blob SHA一致、通信は模擬Client）。SS44の実Masterと48KiB履歴保存サービスを接続し、KCKM/KCTDの一括RAM適用、未採用RAM変更の拒否、通常保存との排他、確定前中止、確定後RAM反映失敗時の追加保存禁止・再起動復元を実装。compact APIを再利用し外部の全画像を不要にした。
 
 `manager_history_write.hpp` を追加し、同じManagerWriteCoordinatorのSaveKeymap予約・物理承認・Secure再認証・接続世代と不変操作を拘束。外側タスクが最新の許可と時計を供給し保存を進める。Basic/Secure認証、FIDO排他、別チャネル拒否、再認証不足、30秒失効、切断、保存中の権限失効をSS44実装と模擬Flashで検証。GCC/Clang C++14 ASan/UBSanでSS44 runtimeとapproval storeの局所試験PASS。取得した依存ヘッダ・実装・試験はGit blob SHA一致。実装 665802f、試験 e5ec2b7、CTest登録 6b601b6。製品の実USB/TLS、共通Coordinatorの実インスタンスとの配線、操作結果応答、GUI、暗号化バックアップのKCHI対応、全体回帰・ARM・実機は未完了。
+
+0019連携: 505b5b2 / 1d765c6 / 662e1c0 / 2320391 / 48fae78 / 228e5cd で確定一覧・個別編集・容量変更のBasic明示HID/GUI、既存物理承認付き分割保存、切替/復元後RAM適用へ接続した。Secure実通信・最新製品統合試験は未実施。詳細は0019と設定プロトコル。既存試験結果は新しい通信/GUI経路の検証成功を意味しない。
