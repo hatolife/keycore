@@ -55,6 +55,14 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(report['ignored_advanced'],['macro'])
         self.assertEqual(convert(data,7,**opts)[1],report)
 
+    def test_tap_dance_report(self):
+        data={'version':1,'layout':[[['TD(0)','TD(2)','KC_A']]],'tap_dance':[['KC_A','KC_B','KC_C','KC_NO',175]]}
+        report=inspect(data,7,allow_advanced=True)
+        self.assertFalse(report['convertible'])
+        self.assertEqual(report['unconverted_tap_dance'],data['tap_dance'])
+        self.assertEqual(report['tap_dance_references'],[{'layer':0,'row':0,'col':0,'slot':0,'defined':True},{'layer':0,'row':0,'col':1,'slot':2,'defined':False}])
+        with self.assertRaises(ValueError): convert(data,7,allow_advanced=True)
+
     def test_invalid_board(self):
         data={'version':1,'layout':[[['KC_A']]]}
         for board in (0,-1,True,1.0,0x100000000):
