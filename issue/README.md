@@ -53,7 +53,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | コメント・ラベル・RAM台帳API試験済み、個体照合・永続化・GUI残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録・復旧キー確認ホスト試験済み、復旧確定・原子的実保存・TLS残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
-| [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・混合試作済み、仕様0059・製品乱数接続残り | [0018](0018-ctap-e2e.md) |
+| [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 乱数経路調査・混合試作・0059決定済み、製品RNG実装・評価残り | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 暗号化ファイル・本体鍵ラッピング試験済み、保存庫本体・復旧UI・実保存残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 台帳・再登録一覧試験済み、個体照合・暗号化保存・GUI残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | RAII消去試作済み、製品秘密経路・Manager・ARM静的検査残り | [0031](0031-encrypted-backup.md) |
@@ -82,7 +82,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0056](0056-local-storage-choice.md) | D/G | Managerの通常保存時のデータ保護 | 完了 | 本体保存・機能別ロック・共有出力方針を決定、実装は0031/0033/0034/0035 | [0052](0052-spec-decisions.md) |
 | [0057](0057-oath-choice.md) | G | TOTP/HOTPのシード管理・コード出力 | 完了 | モジュール・移行・出力・承認・時刻・登録・選択を決定、実装は0021等 | [0052](0052-spec-decisions.md) |
 | [0058](0058-ss44-permission-choice.md) | D/E | SS44の設定変更許可方式 | 完了 | 物理許可の選択・無効化・期限・承認分離・排他を決定、実装は0019/0025等 | [0052](0052-spec-decisions.md) |
-| [0059](0059-entropy-choice.md) | A/C | 認証器の乱数生成・再シード方式 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
+| [0059](0059-entropy-choice.md) | A/C | 認証器の乱数生成・再シード方式 | 完了 | 乱数源・補助入力・再シード・異常時方針決定、実装は0030等 | [0052](0052-spec-decisions.md) |
 | [0060](0060-keyboard-modules-choice.md) | G | 追加キーボード機能の採用範囲 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0061](0061-ondevice-history-choice.md) | D | キーボード設定履歴の保存先 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
 | [0062](0062-license-choice.md) | A | KeyCoreのライセンス・配布方針 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
