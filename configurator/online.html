@@ -108,7 +108,7 @@ class Client{
    if(r[3]){if(r.slice(4).some(Boolean))throw Error('物理操作定義のエラー応答が不正です。');const e=Error('物理操作定義 Status '+r[3]);e.code=r[3];throw e;}
    const v=new DataView(r.buffer,r.byteOffset,r.byteLength),keys=v.getUint32(4,true),hold=v.getUint16(8,true),chord=v.getUint16(10,true),kind=r[12];
    const multiple=!!(keys&(keys-1));
-   if(!keys||keys>=2**22||r[13]!==p[4]||r[14]||r[15]||kind>2||(kind===0?multiple:!multiple)||(kind===1?hold!==0:hold<100||hold>10000)||(kind!==0&&(chord<50||chord>500)))throw Error('物理操作定義が不正です。');
+   if(!keys||keys>=2**22||r[13]!==p[4]||r[14]>2||(!p[4]&&r[14])||(r[14]&&(kind!==0||keys!==1))||r[15]||kind>2||(kind===0?multiple:!multiple)||(kind===1?hold!==0:hold<100||hold>10000)||(kind!==0&&(chord<50||chord>500)))throw Error('物理操作定義が不正です。');
    return r;
   }
   if(op===17){
@@ -171,7 +171,7 @@ class Client{
   describeDance(data,m);
   return data;
  }
- async gesture(which){const r=await this.request(19,which),v=new DataView(r.buffer,r.byteOffset,r.byteLength),mask=v.getUint32(4,true),keys=[];for(let i=0;i<22;i++)if(mask&(1<<i))keys.push(i);return {keys,hold:v.getUint16(8,true),kind:r[12]};}
+ async gesture(which){const r=await this.request(19,which),v=new DataView(r.buffer,r.byteOffset,r.byteLength),mask=v.getUint32(4,true),keys=[];for(let i=0;i<22;i++)if(mask&(1<<i))keys.push(i);return {keys,hold:v.getUint16(8,true),kind:r[12],source:r[14]};}
  async approval(){const r=await this.request(17);return {basic:!!r[4],waiting:!!r[5],allowed:!!r[6],save:r[7],ms:new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true)};}
  async saveReceipt(op,board,token){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);const v=new DataView(p.buffer);v.setUint32(4,board,true);v.setUint32(8,token,true);if(op===9)p[12]=1;return (await this.exchange(p))[12];}
  async bulkRequest(op,first=0,bytes=[]){const p=new Uint8Array(16);p.set([1,op,++this.seq&255]);new DataView(p.buffer).setUint32(4,first,true);p.set(bytes,8);return this.exchange(p);}
@@ -309,7 +309,7 @@ $('approval-status').onclick=()=>run(async()=>{
  let detail='';
  try{
   const entry=await c.gesture(0),approval=await c.gesture(1);
-  const describe=g=>'左物理キーID '+g.keys.join('・')+' を'+(g.kind===0?'長押し':g.kind===1?'同時押し':'同時長押し')+(g.hold?'（'+g.hold/1000+'秒）':'');
+  const describe=g=>(g.source===1?'専用GP8スイッチ':g.source===2?'BOOTSELボタン':'左物理キーID '+g.keys.join('・'))+' を'+(g.kind===0?'長押し':g.kind===1?'同時押し':'同時長押し')+(g.hold?'（'+g.hold/1000+'秒）':'');
   detail='\nBasic選択: '+describe(entry)+'\n設定・保存の承認: '+describe(approval);
  }catch(e){if(e.code!==3)throw e;detail='\n物理操作定義はボードのREADMEを確認してください。';}
  const a=await c.approval();if(session!==c)return;
