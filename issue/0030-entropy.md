@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: RP2040評価Pico/SS44収集・Manager実DRBG接続ホスト合格、最新ARM生成・製品通信/全暗号経路監査残り
+進捗: Pico/SS44評価ARM3構成成功・収集/Manager実DRBGホスト合格、製品通信・全暗号経路監査残り
 
 ## 背景
 
@@ -131,3 +131,15 @@ Node.js v22.16.0で既存entropy_supplier.jsと新規entropy_supplier_timeout.js
 - source artifact 15695631039（生成コミット0f58237、main d216ad8を含む）を取得し、内部SHA256一致を確認。固定版Mbed TLSを使用し、scripts/test-entropy-host.shのGCC/Clang各6試験・最適化消去検査各1、test-ctr-drbg-host.sh各5、test-drbg-policy-host.sh各1、SS44入力隔離各1、Node.js既存/期限試験各1をローカル実行し全合格。合計28機能試験＋2最適化検査。SS44実マスター（blob a2d87fa39a46ebb51388b3926646998465e7f68a）と共通runtime（ad0764f7aa445bd21065afd97644bdcb5b910623）の並行変更合成後も合格。固定上流stagingのminimal/integrated×GCC/Clangシンボル検査4/4も合格。
 - 最新の評価用Pico/SS44生成とソース取得をartifact-build 0f58237で要求。ソース取得済み、ARM run 47057777922は確認時実行中。旧Pico評価版run 47055259615は生成成功済み。実機・乱数品質・通常製品での有効化は未評価。
 - 残り: 最新ARM生成結果/容量、0024/0025で提供する実USB/TLS・UI・接続ライフサイクルへの配線、通常製品の全暗号消費経路・永続化途中故障の監査と統合回帰、0071実機評価。未評価主要源を通常製品に有効化しない。0030は作業中を維持する。
+
+### 最新ARM生成結果
+
+run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/integratedおよびSS44 RP2040-Zero split v2の隔離評価版3構成を生成。
+
+| 構成 | Flashロード | RAM割当セクション | UF2 SHA256 |
+|---|---:|---:|---|
+| Pico minimal | 461056 | 91940 | 1bf923220845437748e1bc869aeaf110f4593894d02e8975baffdfc5bcb5c675 |
+| Pico integrated | 472064 | 94232 | b04a80875c2b586ff4b78ce3b819c698ea526539168417d912c8e244c4476c1c |
+| SS44 integrated split v2 | 483072 | 96296 | 49e3a91490d516607d8c03ff904acbcb76e4069d897a48159ff060d7a9c0c878 |
+
+容量警告なし、配布用UF2未公開。実行時RAM最大値・実機乱数品質は未評価。実ManagerのHTTP/TLS・UI・ライフサイクルと有効な全暗号経路の失敗伝播/永続化途中障害は未完。通常製品への暗黙有効化は禁止。
