@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 
-def prepare(stage):
+def prepare(stage, native=False):
 	path = stage / 'src/fido/cbor_client_pin.c'
 	text = path.read_text()
 	anchor = 'uint8_t new_pin_mismatches = 0;'
@@ -44,9 +44,20 @@ def prepare(stage):
 			if '#include "pin_secret_cleanup.h"' in text:
 				text = text[:a] + text[a:].replace('uint8_t dhash[32] = {0}', 'uint8_t dhash[32] KEYCORE_PIN_WIPE(32) = {0}', 1)
 	path.write_text(text)
+	if native:
+		for source, header in (('fido.c', 'manager_cm_native_root.inc'), ('credential.c', 'manager_cm_native_decode.inc'), ('resident_container.c', 'manager_cm_native_read.inc')):
+			p = stage / 'src/fido' / source
+			s = p.read_text()
+			if header in s:
+				raise RuntimeError(f'Unexpected native reader anchor: {p}')
+			p.write_text(s + f'\n#include "{header}"\n')
+		cmake = stage / 'CMakeLists.txt'
+		cmake.write_text(cmake.read_text() + '\nif(NOT ENABLE_EMULATION)\n    message(FATAL_ERROR "Native CM experiment requires emulation")\nendif()\ntarget_compile_definitions(pico_fido PRIVATE KEYCORE_NATIVE_CM_EXPERIMENT=1)\n')
 
 
 if __name__ == '__main__':
 	parser = argparse.ArgumentParser()
 	parser.add_argument('stage', type=Path)
-	prepare(parser.parse_args().stage)
+	parser.add_argument('--native', action='store_true')
+	args = parser.parse_args()
+	prepare(args.stage, args.native)
