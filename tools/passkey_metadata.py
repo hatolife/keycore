@@ -40,3 +40,18 @@ def plan_label(inventory, expected, display_label):
 			record['display_label'] = ''
 	item['display_label'] = display_label
 	return encode(doc)
+
+
+def plan_metadata(inventory, expected, comment, display_label):
+	# コメントとラベルの両方を検証してから、一つの変更候補を生成する。
+	label(comment, 512)
+	label(display_label, 128)
+	doc, item = _selected(inventory, expected)
+	if doc['version'] == 1 and display_label:
+		doc['version'] = 2
+		for record in doc['items']:
+			record['display_label'] = ''
+	item['comment'] = comment
+	if doc['version'] >= 2:
+		item['display_label'] = display_label
+	return encode(doc)
