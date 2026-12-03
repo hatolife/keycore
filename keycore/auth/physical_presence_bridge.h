@@ -26,5 +26,7 @@ struct PresenceBoard {
 bool configurePresence(const PresenceBoard& board);
 bool presenceActive();
 PresenceEvent presenceStatus();
+bool presenceGestureArmed();
+bool presenceGestureComplete();
 }
 #endif

@@ -187,8 +187,12 @@ void resetFeature(){
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 bool fidoCaptureActive=false, fidoSampleValid=false, fidoScanFailed=false;
-std::uint32_t fidoLastScan=0;
+std::uint32_t fidoLastScan=0, fidoGeneration=0;
 LocalPhysicalSample fidoSample;
+void finishFidoCapture(bool replaySafe){
+	if(FidoConditional && fidoCaptureActive){ master.endConditionalPresence(presenceStatus()==PresenceEvent::Accepted,replaySafe && !fidoScanFailed); }
+	master.requestLocalCapture(0); fidoCaptureActive=fidoSampleValid=fidoScanFailed=false; fidoGeneration=0;
+}
 PresenceInput readFidoPresence(){
 	const auto now=to_ms_since_boot(get_absolute_time());
 	bool writing=false;
@@ -199,28 +203,40 @@ PresenceInput readFidoPresence(){
 	if(!online || writing){ return {0,false,false,writing}; }
 	if(!presenceActive()){
 		// 前の要求と次の要求の間に走査が無い場合でも古い捕捉を再利用しない。
-		master.requestLocalCapture(0); fidoCaptureActive=fidoSampleValid=fidoScanFailed=false;
+		finishFidoCapture(online && fidoGeneration==keycore_usb_generation());
 		LocalPhysicalSample sample;
 		if(!master.localPresenceSample(now,sample)){ return {}; }
 		// 抑止版では通常出力中のキーを奪わない。要求の再試行で新規操作を行う。
-		if(FidoSuppress && (sample.raw|sample.stable)){ return {}; }
+		if((FidoSuppress || FidoConditional) && (sample.raw|sample.stable)){ return {}; }
 		return {sample.raw|sample.stable,false,true,false};
 	}
 	if(!fidoCaptureActive || !fidoSampleValid || fidoScanFailed || now-fidoSample.now>5u){ return {}; }
+	if(FidoConditional){
+		if(master.conditionalPresenceFailed()){ return {}; }
+		const auto mask=master.conditionalPresenceSeen();
+		return {(fidoSample.raw|fidoSample.stable)&mask,false,true,false};
+	}
 	return {fidoSample.raw|fidoSample.stable,false,true,false};
 }
 void beforeFidoScan(std::uint32_t now){
 	const bool active=presenceActive();
+	const auto generation=keycore_usb_generation();
+	const bool online=session.matches(generation,available());
 	if(!active){
-		if(fidoCaptureActive){ master.requestLocalCapture(0); }
-		fidoCaptureActive=fidoSampleValid=fidoScanFailed=false; return;
+		if(fidoCaptureActive){ finishFidoCapture(online && generation==fidoGeneration); }
+		return;
+	}
+	if(!online || (fidoCaptureActive && generation!=fidoGeneration)){
+		finishFidoCapture(false); fidoCaptureActive=true; fidoScanFailed=true; return;
 	}
 	if(!fidoCaptureActive){
 		// 先行する設定予約と承認を破棄してから認証の入力を捕捉する。
-		resetFeature(); fidoCaptureActive=true; fidoScanFailed=false;
+		resetFeature(); fidoCaptureActive=true; fidoScanFailed=false; fidoGeneration=generation;
+		if(FidoConditional){ master.beginConditionalPresence(FidoCaptureMask); }
 	}else if(now-fidoLastScan>5u){ fidoScanFailed=true; }
 	fidoSampleValid=false; fidoLastScan=now;
 	if(FidoSuppress){ master.requestLocalCapture(FidoCaptureMask); }
+	if(FidoConditional){ master.phaseConditionalPresence(presenceGestureArmed(),presenceGestureComplete()); }
 }
 void afterFidoScan(std::uint32_t now){
 	if(!fidoCaptureActive || !presenceActive() || fidoScanFailed){ return; }

@@ -31,6 +31,8 @@ bool configurePresence(const PresenceBoard& next){
 }
 bool presenceActive(){ return active; }
 PresenceEvent presenceStatus(){ return presence.event(); }
+bool presenceGestureArmed(){ return active && presence.gestureArmed(); }
+bool presenceGestureComplete(){ return active && presence.gestureComplete(); }
 }
 extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
 	if(active || !online()){ return false; }

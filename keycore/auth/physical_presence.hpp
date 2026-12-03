@@ -40,6 +40,8 @@ public:
 		start_=last_=now; timeout_=timeout; generation_=generation; event_=PresenceEvent::Waiting; return true;
 	}
 	PresenceEvent event() const { return event_; }
+	bool gestureArmed() const{ return event_==PresenceEvent::Waiting && phase_!=Phase::Release; }
+	bool gestureComplete() const{ return event_==PresenceEvent::Waiting && phase_==Phase::Finish; }
 	void cancel(){ if(event_==PresenceEvent::Waiting || (event_==PresenceEvent::Accepted && !consumed_)){ event_=PresenceEvent::Cancelled; } }
 	// 設定操作との競合、接続世代変更、走査途絶は承認を失効させる。
 	void sample(std::uint64_t localPressed,bool bootsel,bool dedicated,std::uint32_t now,std::uint32_t generation,bool trusted,bool settingActive){

@@ -8,6 +8,9 @@
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 #include "local_capture.hpp"
 #endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+#include "conditional_presence_capture.hpp"
+#endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 #include <dance_pipeline.hpp>
 #include <dance_table.hpp>
@@ -44,11 +47,17 @@ class Master {
 	bool entropyBlocked_=false;
 	void (*entropyEdge_)()=nullptr;
 #endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	ConditionalPresenceCapture conditionalPresence_;
+#endif
 	void inputEvent(keycore::Event e,bool local){
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 		if(entropyBlocked_){ if(local && entropyEdge_){ entropyEdge_(); } return; }
 #else
 		(void)local;
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		if(!conditionalPresence_.forward(e,local,engine_.idle() && !reports_.front() && hid_.report()==keycore::Report{},[this](keycore::Event event){ engine_.event(event); })){ return; }
 #endif
 		engine_.event(e);
 	}
@@ -106,6 +115,11 @@ public:
 	}
 #endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
+	void beginConditionalPresence(std::uint32_t mask){ conditionalPresence_.begin(mask); }
+	void phaseConditionalPresence(bool armed,bool complete){ conditionalPresence_.phase(armed,complete); }
+	bool conditionalPresenceFailed() const{ return conditionalPresence_.failed(); }
+	std::uint32_t conditionalPresenceSeen() const{ return conditionalPresence_.seen(); }
+	void endConditionalPresence(bool accepted,bool replaySafe){ conditionalPresence_.end(accepted,replaySafe,[this](keycore::Event event){ engine_.event(event); }); }
 	// 現在の左側実走査の証拠だけを返す。右側・論理入力を含めない。
 	bool localPresenceSample(std::uint32_t now,LocalPhysicalSample& out) const{
 		out={}; if(!quiet_.fresh(now)){ return false; }
@@ -128,6 +142,9 @@ public:
 		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 		if(entropyBlocked_){ return; }
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		if(conditionalPresence_.pending()){ return; }
 #endif
 		engine_.tick(now);
 	}
