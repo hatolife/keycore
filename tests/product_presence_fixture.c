@@ -1,4 +1,11 @@
+#ifdef KEYCORE_TEST_INTEGRATED
+#include <physical_presence_bridge.h>
+extern void keycore_test_usb_online(void);
+extern void keycore_test_usb_reset(void);
+extern void keycore_test_usb_suspend(void);
+#else
 #include <presence.h>
+#endif
 #include <assert.h>
 #include <stdio.h>
 static struct { bool up_btn_present; uint32_t up_btn; } phy_data;
@@ -20,11 +27,15 @@ static void execute_tasks(void){
 	if(reenter){ reenter=false; assert(button_wait()==2); ++nested; }
 	now+=2;
 	if(scenario==3 && now-start>=40){ cancel_button=true; }
+#ifdef KEYCORE_TEST_INTEGRATED
+	if(scenario==5 && now-start==40){ keycore_test_usb_reset(); }
+	if(scenario==6 && now-start==40){ keycore_test_usb_suspend(); }
+#endif
 }
 static bool picok_board_button_read(void){
 	const uint32_t t=now-start;
 	switch(scenario){
-	case 0: return t>=30 && t<60;
+	case 0: case 5: case 6: return t>=30 && t<60;
 	case 1: return t<30;
 	case 2: return t<30 || (t>=60 && t<90);
 	case 4: return t>=30 && t<40;
@@ -33,6 +44,9 @@ static bool picok_board_button_read(void){
 }
 /* PRODUCT_BUTTON_WAIT */
 static void run(unsigned mode,uint32_t origin,uint32_t seconds,int result,unsigned signal){
+#ifdef KEYCORE_TEST_INTEGRATED
+	keycore_test_usb_online();
+#endif
 	scenario=mode; start=now=origin; terminal=requested=nested=0; reenter=true; cancel_button=false;
 	phy_data.up_btn_present=seconds!=0; phy_data.up_btn=seconds;
 	assert(button_wait()==result && terminal==signal && !req_button_pending && led==7 && nested==1);
@@ -46,5 +60,13 @@ int main(void){
 	run(2,UINT32_MAX-50,1,0,SIGNAL_USER_PRESENCE_COMPLETED);
 	run(3,0,1,2,SIGNAL_USER_PRESENCE_CANCELLED);
 	run(4,0,1,1,SIGNAL_USER_PRESENCE_TIMEOUT);
-	puts("Product button_wait: 5 scenarios PASS"); return 0;
+#ifdef KEYCORE_TEST_INTEGRATED
+	run(5,0,1,2,SIGNAL_USER_PRESENCE_CANCELLED);
+	run(6,0,1,2,SIGNAL_USER_PRESENCE_CANCELLED);
+	run(0,0,1,0,SIGNAL_USER_PRESENCE_COMPLETED);
+	puts("Product integrated button_wait: 8 scenarios PASS");
+#else
+	puts("Product button_wait: 5 scenarios PASS");
+#endif
+	return 0;
 }
