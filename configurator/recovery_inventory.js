@@ -16,46 +16,71 @@ function renderRecoveryInventory(root, inventory, onRecoveryChange=null){
 	const head=table.createTHead().insertRow();
 	for(const label of ['サービス・RP ID','アカウント','認証方式・機器','取得元・存在状態','日時・メモ','再登録の進捗','新旧関連付け']){head.append(element('th',label));}
 	const body=table.createTBody();
+	const controls=doc.createElement('div');
+	const sort=doc.createElement('select');sort.setAttribute('aria-label','日時の並べ替え');
+	for(const [key,label] of Object.entries(times)){
+		const option=element('option',label);option.value=key;sort.append(option);
+	}
+	sort.value='registered_at';
+	const direction=doc.createElement('select');direction.setAttribute('aria-label','並べ替え順');
+	for(const [value,label] of [['desc','新しい順'],['asc','古い順']]){
+		const option=element('option',label);option.value=value;direction.append(option);
+	}
+	controls.append(element('span','並べ替え: '),sort,direction);section.append(controls);
+	const format=new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});
 	const items=new Map(inventory.items.map(i=>[i.id,i]));
 	const links=inventory.version===3?inventory.replacements:{};
 	const incoming=new Map(Object.entries(links).map(([a,b])=>[b,a]));
-	for(const item of inventory.items){
-		const row=body.insertRow();
-		const append=value=>row.append(element('td',value||'不明'));
-		append([item.service,item.rp_id].filter(Boolean).join(' / '));
-		append(item.account);
-		append(`${item.kind} / ${item.device}`);
-		append(`${sources[item.source]} / ${presence[item.presence]}`);
-		const detail=row.insertCell();
-		const disclosure=doc.createElement('details');
-		disclosure.append(element('summary',item.display_label||'詳細'));
-		for(const [key,label] of Object.entries(times)){
-			const t=item.times[key];
-			disclosure.append(element('div',`${label}: ${t===null?'不明':`${t.value}（${t.precision==='day'?'日付のみ':'UTC秒精度'} / ${sources[t.source]} / ${confidence[t.confidence]}）`}`));
-		}
-		if(item.kind==='fido-pin'||item.kind==='manager-pin'){disclosure.append(element('div',item.pin_configured===null?'PIN設定状態不明':item.pin_configured?'PIN設定あり':'PIN設定なし'));}
-		if(item.comment){disclosure.append(element('div',`メモ: ${item.comment}`));}
-		detail.append(disclosure);
-		const progress=row.insertCell();
-		progress.append(element('div',states[item.recovery]));
-		if(typeof onRecoveryChange==='function'){
-			const select=doc.createElement('select');
-			select.setAttribute('aria-label','再登録の進捗');
-			for(const [value,label] of Object.entries(states)){
-				const option=element('option',label);option.value=value;select.append(option);
+	function renderRows(){
+		body.replaceChildren();
+		const field=sort.value, sign=direction.value==='asc'?1:-1;
+		const ordered=inventory.items.slice().sort((a,b)=>{
+			const x=a.times[field],y=b.times[field];
+			if(x===null||y===null){return Number(x===null)-Number(y===null);}
+			const xd=x.value.slice(0,10),yd=y.value.slice(0,10);
+			if(xd!==yd){return sign*(xd<yd?-1:1);}
+			if(x.precision!==y.precision){return x.precision==='day'?1:-1;}
+			return x.value===y.value?0:sign*(x.value<y.value?-1:1);
+		});
+		for(const item of ordered){
+			const row=body.insertRow();
+			const append=value=>row.append(element('td',value||'不明'));
+			append([item.service,item.rp_id].filter(Boolean).join(' / '));
+			append(item.account);
+			append(`${item.kind} / ${item.device}`);
+			append(`${sources[item.source]} / ${presence[item.presence]}`);
+			const detail=row.insertCell();
+			const disclosure=doc.createElement('details');
+			disclosure.append(element('summary',item.display_label||'詳細'));
+			for(const [key,label] of Object.entries(times)){
+				const t=item.times[key];
+				disclosure.append(element('div',`${label}: ${t===null?'不明':`${t.precision==='day'?t.value:`${format.format(new Date(t.value))} [${t.value}]`}（${t.precision==='day'?'日付のみ':'UTC秒精度'} / ${sources[t.source]} / ${confidence[t.confidence]}）`}`));
 			}
-			select.value=item.recovery;
-			const button=element('button','進捗変更');button.type='button';
-			// 表示済みの選択と申告だけを渡す。成功・再描画・認証は上位層が担当する。
-			const expected=structuredClone(item);
-			button.onclick=()=>{if(root.contains(button)){onRecoveryChange(structuredClone(expected),select.value);}};
-			progress.append(select,button);
+			if(item.kind==='fido-pin'||item.kind==='manager-pin'){disclosure.append(element('div',item.pin_configured===null?'PIN設定状態不明':item.pin_configured?'PIN設定あり':'PIN設定なし'));}
+			if(item.comment){disclosure.append(element('div',`メモ: ${item.comment}`));}
+			detail.append(disclosure);
+			const progress=row.insertCell();
+			progress.append(element('div',states[item.recovery]));
+			if(typeof onRecoveryChange==='function'){
+				const select=doc.createElement('select');
+				select.setAttribute('aria-label','再登録の進捗');
+				for(const [value,label] of Object.entries(states)){
+					const option=element('option',label);option.value=value;select.append(option);
+				}
+				select.value=item.recovery;
+				const button=element('button','進捗変更');button.type='button';
+				// 表示済みの選択と申告だけを渡す。成功・再描画・認証は上位層が担当する。
+				const expected=structuredClone(item);
+				button.onclick=()=>{if(root.contains(button)){onRecoveryChange(structuredClone(expected),select.value);}};
+				progress.append(select,button);
+			}
+			const related=row.insertCell();
+			const describe=id=>{const i=items.get(id);return `${i.device} / ${i.display_label||i.account||i.id}`;};
+			if(incoming.has(item.id)){related.append(element('div',`旧: ${describe(incoming.get(item.id))}`));}
+			if(Object.hasOwn(links,item.id)){related.append(element('div',`新: ${describe(links[item.id])}`));}
+			if(!related.childNodes.length){related.textContent='なし';}
 		}
-		const related=row.insertCell();
-		const describe=id=>{const i=items.get(id);return `${i.device} / ${i.display_label||i.account||i.id}`;};
-		if(incoming.has(item.id)){related.append(element('div',`旧: ${describe(incoming.get(item.id))}`));}
-		if(Object.hasOwn(links,item.id)){related.append(element('div',`新: ${describe(links[item.id])}`));}
-		if(!related.childNodes.length){related.textContent='なし';}
 	}
-	section.append(table);root.append(section);
+	sort.onchange=direction.onchange=()=>{if(root.contains(sort)){renderRows();}};
+	renderRows();section.append(table);root.append(section);
 }
