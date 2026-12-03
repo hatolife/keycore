@@ -61,3 +61,5 @@ KCTDは試験用。32割当で1040バイトのファイルとなる（実際のR
 ## 48KiB一体保存への接続（2026-12-03、0019/0015）
 
 [4246bed](https://github.com/hatolife/keycore/commit/4246bed) でKCKMとKCTDを同じKCHI保存予約・起動復元へ接続。旧8KiBでは従来どおりKCTD割当が存在する保存を拒否する。48KiB明示構成のみ対象。オンラインGUI [32e8d66](https://github.com/hatolife/keycore/commit/32e8d66) にKCTD読取り・表示・保存直前比較を追加した。編集GUI・Vial移行・実Masterの統合試験・最終評価は残る。今回の試験/ARMは未実施。
+
+0019連携: e0f87dc / de61789 でKCTD JSON編集・差分確認・RAM適用・全件読戻しをオンラインGUIへ接続し、操作単位承認構成のop15直接確定を禁止してop23–26経由とした。現行32割当/3回上限を維持。最新GUI/ARM検証とVial移行・製品Secure統合は残る。
