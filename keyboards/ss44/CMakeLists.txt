@@ -56,6 +56,10 @@ add_executable(ss44_config_approval_flow_test test_config_approval_flow.cpp)
 target_link_libraries(ss44_config_approval_flow_test PRIVATE keycore::storage_journal keycore::matrix)
 add_test(NAME ss44_config_approval_flow COMMAND ss44_config_approval_flow_test)
 
+add_executable(ss44_approved_save_hid_test test_approved_save_hid.cpp)
+target_link_libraries(ss44_approved_save_hid_test PRIVATE keycore::storage_journal keycore::matrix)
+add_test(NAME ss44_approved_save_hid COMMAND ss44_approved_save_hid_test)
+
 add_executable(ss44_config_gpio_pico_test test_config_gpio_pico.cpp)
 target_include_directories(ss44_config_gpio_pico_test PRIVATE fake)
 target_link_libraries(ss44_config_gpio_pico_test PRIVATE keycore::configuration)
