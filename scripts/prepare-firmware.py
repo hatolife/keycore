@@ -174,7 +174,9 @@ def add_owned_buffer_cleanup(stage):
                  '    CTAPHID_FRAME frame = {0};\n    CTAPHID_FRAME *resp = &frame;')
 
 
-def prepare(source, stage, integrated):
+def prepare(source, stage, integrated, manager_ncm=False):
+    if manager_ncm and not integrated:
+        raise ValueError('Manager NCM preview requires integrated mode')
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
     add_pin_secret_cleanup(stage)
@@ -250,6 +252,8 @@ void button_task(void) {''')
 
     usb = sdk / 'src/usb/usb.c'
     mask = 'PHY_USB_ITF_HID | PHY_USB_ITF_KB' if integrated else 'PHY_USB_ITF_HID'
+    if manager_ncm:
+        mask += ' | PHY_USB_ITF_LWIP'
     replace_once(usb, '\n#ifdef USB_ITF_HID\n    ITF_HID_TOTAL = 0;', f'\n    enabled_usb_itf = {mask};\n#ifdef USB_ITF_HID\n    ITF_HID_TOTAL = 0;')
     hid = sdk / 'src/usb/hid/hid.c'
     # 上流のOTP等によるキーボード文字列出力を止める。
@@ -273,7 +277,8 @@ void button_task(void) {''')
             f.write('    pico_set_linker_script(pico_fido "${KEYCORE_RESERVED_LINKER}")\n')
             f.write('endif()\n')
     if integrated:
-        add_configuration_hid(sdk)
+        if not manager_ncm:
+            add_configuration_hid(sdk)
         main = sdk / 'src/main.c'
         replace_once(main, 'void execute_tasks(void);', 'extern void keycore_keyboard_task(void);\nvoid execute_tasks(void);')
         replace_once(main, '    tud_task(); // tinyusb device task', '    tud_task(); // tinyusb device task\n    keycore_keyboard_task();')
@@ -284,5 +289,6 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path)
     parser.add_argument('stage', type=Path)
     parser.add_argument('mode', choices=('minimal','integrated'))
+    parser.add_argument('--manager-ncm-preview', action='store_true')
     args = parser.parse_args()
-    prepare(args.source, args.stage, args.mode == 'integrated')
+    prepare(args.source, args.stage, args.mode == 'integrated', args.manager_ncm_preview)

@@ -127,6 +127,15 @@ case "$write_save" in
 	1) [ "$usb_completion" = 1 ] || { printf 'Save write requires experimental USB completion\n' >&2; exit 2; } ;;
 	*) printf 'Invalid KEYCORE_EXPERIMENTAL_SAVE_WRITE\n' >&2; exit 2 ;;
 esac
+# 読取り専用ManagerはPico 1の隔離乱数評価版だけで明示生成する。
+manager_ncm=${KEYCORE_MANAGER_NCM_PREVIEW:-0}
+case "$manager_ncm" in
+	0) ;;
+	1) [ "$mode" = integrated ] && [ "$board" = pico ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] && [ "$entropy_eval" = 1 ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] && [ "$port" = 0 ] && [ "$usb_completion" = 0 ] && [ "$write_save" = 0 ] || { printf 'Manager NCM requires isolated Pico 1 integrated entropy evaluation\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_MANAGER_NCM_PREVIEW=ON
+		name="$name-manager-ncm-preview" ;;
+	*) printf 'Invalid KEYCORE_MANAGER_NCM_PREVIEW\n' >&2; exit 2 ;;
+esac
 : "${PICO_FIDO_DIR:?Set PICO_FIDO_DIR to the Pico Fido checkout}"
 : "${PICO_SDK_PATH:?Set PICO_SDK_PATH to the Pico SDK checkout}"
 for cmd in git cmake ninja arm-none-eabi-gcc python3; do
@@ -151,9 +160,18 @@ build="$run/output"
 source="$PICO_FIDO_DIR"
 if [ "$mode" != baseline ]; then
 	source="$run/source"
-	python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode"
+	if [ "$manager_ncm" = 1 ]; then
+		python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode" --manager-ncm-preview
+	else
+		python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode"
+	fi
 fi
 if [ "$entropy_eval" = 1 ]; then python3 "$root/scripts/stage-entropy.py" "$source"; fi
+if [ "$manager_ncm" = 1 ]; then
+	python3 "$root/scripts/stage-manager-basic.py" "$source"
+	python3 "$root/scripts/stage-tinyusb-ncm.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
+	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb"
+fi
 # 対象の2MiB RP2040ボードでのみ予約領域を有効にする。
 reserve=${KEYCORE_RESERVE_KEYMAP_FLASH:-0}
 case "$reserve" in

@@ -257,3 +257,15 @@ extern "C" void keycore_save_outer_task(void){
 	saveFeature.tick(session,current,allowed(current),idle(),true);
 }
 #endif
+
+#ifdef KEYCORE_MANAGER_NCM_PREVIEW
+#include <keymap_image.hpp>
+// 隔離読取り専用Managerに既存KCKMだけを提供する。設定HIDや書込み入口を追加しない。
+extern "C" bool keycore_manager_preview_read_keymap(std::uint8_t* out,std::size_t capacity,std::size_t* written){
+	if(!written){ return false; }
+	*written=0; if(!initialized || !out){ return false; }
+	const auto size=keymapImageSize(dynamic);
+	if(!size || size>capacity || !saveKeymap(dynamic,boardId,out,size)){ return false; }
+	*written=size; return true;
+}
+#endif

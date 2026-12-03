@@ -52,6 +52,8 @@ else
 	printf 'SKIP: fixed upstream staging and product presence (set PICO_FIDO_DIR)\n'
 fi
 python3 tests/test_stage_tinyusb_save.py
+python3 tests/test_stage_tinyusb_ncm.py
+python3 tests/test_stage_manager_basic.py
 python3 tests/test_stage_ss44_ram.py
 python3 tests/test_import_vial.py
 python3 tests/test_config_client.py
