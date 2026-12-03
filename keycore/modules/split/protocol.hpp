@@ -65,7 +65,7 @@ template<std::size_t N> class SplitMaster {
 	const bool requestRawRelease_;
 	std::uint32_t lastSnapshot_=0;
 public:
-	SplitMaster(std::size_t offset,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0,bool requestRawRelease=false):remote_(state_.data(),N,offset),sequence_(initialSequence),replyTimeout_(replyTimeout),linkTimeout_(linkTimeout),requestRawRelease_(requestRawRelease){}
+	SplitMaster(std::size_t offset,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0,bool requestRawRelease=false,bool cancelReleased=false):remote_(state_.data(),N,offset,cancelReleased),sequence_(initialSequence),replyTimeout_(replyTimeout),linkTimeout_(linkTimeout),requestRawRelease_(requestRawRelease){}
 	SplitMaster(const SplitMaster&)=delete;
 	SplitMaster& operator=(const SplitMaster&)=delete;
 	bool poll(std::uint32_t now,Frame& out){

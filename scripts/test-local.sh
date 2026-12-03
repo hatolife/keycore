@@ -26,7 +26,14 @@ else
 	run_cpp g++ gcc-asan '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie' '-DCMAKE_EXE_LINKER_FLAGS=-no-pie'
 	run_cpp clang++ clang-asan '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer' '-DCMAKE_EXE_LINKER_FLAGS='
 fi
+python3 tests/test_module_selection.py
 python3 tests/test_prepare_firmware.py
+if [ -n "${PICO_FIDO_DIR:-}" ]; then
+	python3 tests/test_attach_reserved_port.py
+	python3 tests/test_product_presence.py
+else
+	printf 'SKIP: fixed upstream staging and product presence (set PICO_FIDO_DIR)\n'
+fi
 python3 tests/test_stage_tinyusb_save.py
 python3 tests/test_stage_ss44_ram.py
 python3 tests/test_import_vial.py
@@ -50,13 +57,16 @@ if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 else
 	printf 'SKIP: OpenPGP host test (requires gpg and gpgconf)\n'
 fi
+sh tests/test_verify_upstream.sh
 python3 tests/test_issue_index.py
 python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
 python3 tests/test_elf_size.py
+python3 scripts/sync_configurator_codec.py --check
 python3 scripts/update-issue-index.py --check
 if [ "$mode" = all ]; then
 	python3 tests/test_configurator.py
+	python3 tests/test_vial_browser.py
 	python3 tests/test_online_configurator.py
 else
 	printf 'SKIP: browser UI test (use all)\n'

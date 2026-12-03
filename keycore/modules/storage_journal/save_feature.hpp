@@ -3,10 +3,10 @@
 #include <transaction_feature.hpp>
 namespace keycore {
 // 設定HID v1の任意拡張。実Flashの排他とUSB転送完了はボード側が保証する。
-template<std::size_t Actions,class Store> class SaveFeature {
+template<std::size_t Actions,class Store,class Save=DeferredSave<Actions,Store>> class SaveFeature {
 	KeymapTransaction<Actions>& tx_;
 	TransactionFeature<Actions> feature_;
-	DeferredSave<Actions,Store>& save_;
+	Save& save_;
 	const std::uint32_t board_;
 	ConfigPacket response_{};
 	std::uint32_t session_=0, receipt_=0;
@@ -24,10 +24,11 @@ template<std::size_t Actions,class Store> class SaveFeature {
 		case SaveState::Conflict: return 7;
 		case SaveState::Invalid: return 8;
 		case SaveState::StorageError: return 9;
+		case SaveState::CommitUncertain: return 10;
 		} return 9;
 	}
 public:
-	SaveFeature(Configuration& config,KeymapTransaction<Actions>& tx,DeferredSave<Actions,Store>& save,std::uint32_t board):tx_(tx),feature_(config,tx),save_(save),board_(board){}
+	SaveFeature(Configuration& config,KeymapTransaction<Actions>& tx,Save& save,std::uint32_t board):tx_(tx),feature_(config,tx),save_(save),board_(board){}
 	SaveFeature(const SaveFeature&)=delete;
 	SaveFeature& operator=(const SaveFeature&)=delete;
 	void reset(){ feature_.reset(); save_.reset(); receipt_=0; pending_=false; observed_=false; response_={}; }
@@ -36,6 +37,12 @@ public:
 	void tick(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool execute){
 		sync(session); feature_.tick(session,now,allowed,idle);
 		save_.step(session,now,allowed,idle,tx_.active(),execute && !pending_);
+	}
+	// 分割保存は外側タスクからだけ、応答完了済みの予約と最新ガードを指定して進める。
+	template<class Guard> void tickChecked(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,Guard guard){
+		sync(session); feature_.tick(session,now,allowed,idle);
+		if(!pending_){ save_.stepChecked(session,now,allowed,idle,tx_.active(),guard); }
+		else{ save_.step(session,now,allowed,idle,tx_.active(),false); }
 	}
 	bool set(const std::uint8_t* data,std::size_t size,std::uint32_t session,std::uint32_t now,bool allowed,bool idle){
 		sync(session);

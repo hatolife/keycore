@@ -1,8 +1,8 @@
-# 0019 SS44外部プロジェクト導入 (E)
+# 0019 SS44サンプルキーボードへの製品機能統合 (E)
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 移管・一括RAM ARM成功、起動時復元ホスト済み、Flash書込み残り
+進捗: 承認待ち・キー捕捉・保存予約統合試験済み、実Master/USB/Flash接続残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -10,7 +10,7 @@
 - [x] RP2040 GPIO/PIOと実機向けmaster/slaveソース、外部ボードCMake接続を追加。
 - [x] GPIO・公開既定配列のGCC/Clang C++14 ASan/UBSanモック各1/1 PASS。
 - [x] 固定版Pico SDKによるRP2040-Zero左右ARMビルドとUF2生成。
-- [ ] 設定許可/永続化、実機試験。
+- [ ] 製品設定許可・永続化・実Master/USB/Flash接続とホスト試験・必要ARM生成。実機検証は0064配下へ分離。
 
 SS44側コミット ac2f23517388a1c956cb021071dba2289124de56。従来のmain・Vialファームウェア・基板は変更なし。実際の個人設定はコミットしていない。GP5は既存マトリクス列でありPico試作版の設定許可スイッチを流用不可。ボードIDと物理設定許可方式は暫定/未確定。
 
@@ -31,7 +31,7 @@ Board ID対応版 b21af9a6e84fa575ce68bdad0063e8764c45c104 で通常master/slave
 
 0048/0049: GP8専用スイッチ・LED競合防止・実SET完了証拠を使う単一キーRAM設定を明示実験版に接続。ホスト統合試験成功、通常版は読取り専用。ARM初回はCプロトタイプ不足で失敗し修正・再生成要求済み。一括設定、Flash永続化、実機は残る。
 
-## 移管方針
+## 移管方針（移管前の履歴）
 
 [0051](0051-repository-layout.md) に従い、今後SS44のKeyCore版はKeyCoreリポジトリの `keyboards/ss44/` で管理する。次回のSS44固有実装前に移管を優先する。既存の試作ブランチと生成記録は移管元として維持する。専用認証ボタンは必須としない（設定許可用スイッチとは別の話）。既存のBOOTSEL承認は当面維持する。
 
@@ -48,3 +48,53 @@ run 47004607991修正版SS44明示RAM版生成成功。0048/0049完了。0051移
 一括RAM版のARM生成 [47014270937](https://github.com/hatolife/keycore/actions/runs/47014270937) 成功。明示オプション KEYCORE_EXTERNAL_FLASH_RESTORE=1 を既存の予約/v2/実験RAM版かつ移管済みSS44に限定して追加。起動時だけ共通StartupRestoreで全220アクションを復元する。未保存・異機種・容量不一致・core1・初期化後を拒否、正常復元、Flash変更なしを通常/GCC/Clang ASan・UBSan CTest各10/10で確認。通常版と従来RAM版を維持。ARM生成・固定版ステージング試験は残る。
 
 SS44の物理許可は5ms以内の継続サンプル、左右入力停止証拠も鮮度制限がある。Flash消去中の停止による証拠失効を無視して書込みを許可してはならない。消去後の安全な再検査・実行分割の設計/模擬検証は残るため書込み経路は未接続。実機は0067。
+
+## 起動時復元ARM生成結果（2026-12-03）
+
+[47014980012](https://github.com/hatolife/keycore/actions/runs/47014980012) 成功。予約Flash・v2・RAM実験構成の読取り専用復元のみ。SS44の実行時Flash書込み、製品用Tap Dance追加設定、実機は未完了。
+
+## 0058の確定方針反映（2026-12-03）
+
+[0058](0058-ss44-permission-choice.md) の7問を決定済み。製品向け共通物理許可モジュールを実装し、SS44は左側ローカル生物理キー組合せを既定候補とする。専用GPIO/BOOTSELを選択可能とし、既存GP8実験構成を維持する。許可期間・操作単位・物理キー・長押し・同時押し・通知・RAM/Flash承認条件を設定可能とし、保護設定を通常キーマップと分離する。0025の共通権限・Secure再認証を適用し、Secure一般設定のみ追加物理許可を無効化可能、Basicは物理許可必須。未認証右側入力・合成イベント・起動時押下・古い承認からの許可生成を拒否する。FIDO認証と書込みを安全な境界で排他し、Flash中の証拠失効・電源断でも旧確定データを維持する。0015・0063と連携し、0069/0067等で実機検証する。製品実装・ホスト/ARM/実機試験は残る。
+
+## 製品向け物理許可の共通処理（2026-12-03）
+
+0058決定を受け、keycore/include/keycore/config_gesture.hpp、config_timed_permission.hpp、config_physical_controller.hppを追加。単一キー長押し・複数同時押し・複数同時長押しの検出、ボード許可キー集合の検査、20ms安定解放後の新規操作、5ms以内の連続走査、押下途中の解放・対象外キー・接続世代変化・認証競合での拒否を実装した。暫定範囲は長押し100〜10000ms、同時押し窓50〜500ms、既定候補3000ms/150ms。実ボード既定キー位置は未設定。操作通知は一回のみ。論理キーや未認証遠隔入力を渡さない。
+
+時間制限付き許可（暫定5分、範囲1〜300秒）と追加保存承認（暫定30秒、範囲1〜30秒、セッション以下）を別管理。接続・モード世代・適格状態に拘束し、競合・切断・期限・時計逆行で失効。新規保存予約時にジェスチャーをリセットするため、要求前からの押し続けを追加承認に流用しない。同じ操作でセッションと追加保存承認を同時発行せず、承認を内部の単調増加する予約IDに拘束、一度限り開始し、同じ予約内だけ再検査可能。通常の検査・操作で期限を延長しない。再起動までIDを再使用しない。予約IDと不変キーマップの関連付け、FIDO競合通知・単一実行文脈での呼出しは上位処理の責務。物理操作後の許可状態と入力停止証拠は別であり、Flash消去中の走査停止後にも最新の左右生入力証拠・HID応答完了・認証非処理・排他・設定不変を必ず再確認する。押下中方式/操作単位方式、Secure再認証・物理許可無効化、通知、保護設定の永続化は未接続。
+
+keyboards/ss44/local_physical.hppではローカルDebounceのcandidate/stableを別の32bitマスクに変換し、走査時刻を付け、一度取得したサンプルを再利用しない。実SS44の22キー/4×6 MatrixMap、実Matrix/Debounceを使うホスト統合試験を追加。試験キー0/21は試験専用で製品既定値ではない。Masterの実走査・USB状態・保存HID/外側タスクへの接続は未実施。既存GP8試作・通常版は変更しない。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各4/4 PASS（config_gesture、config_timed_permission、config_physical_controller、ss44_local_physical）。起動時押下、走査途絶、世代・競合・期限、途中解放、同時押し窓、時刻周回、誤対象/二重消費、要求前押下の拒否、走査停止後の承認済み予約維持と新規操作拒否、実MatrixMapの無効セル除外、サンプル単回取得を検証。変更8ファイルと既存board.hpp/matrix.hpp/debounce.hpp/event.hppのblob SHA一致。CTest登録済み、全体CMake/CTest・ARM・実機は未実施。
+
+実装 b03ba08753faa13a45a7e348d736ca2ac925cdea / cfba5011a980f0738aa4fc8d90f309bf110a6ea2 / 82762179e95ef5b867bd8dc2252443a0943b1346 / 86f9b4bdd631e316e1e25194a6db68d643a12b27、試験 bb99b716fc0a2fd7c41e06a9790d39e4a81dd412 / bc0c3ff47c376ef96d9ee717737628535c87649a / 653c6403885ec16fe3af0a60ea0a50b37ef17331 / dff41b45fc36a9bc88c3afaf85493a3f7cb96cd8。
+
+残り: Master走査と物理許可、Manager共通権限（0025）、FIDOとの排他、追加保存予約と全KCKMイメージ、物理操作時の通常キー出力抑止、Flash外側タスクと直前検査（0015）、明示実験版生成・回帰。実機書込みは未有効化。0067/0069で実機検証する。
+
+### Masterのローカル承認キー捕捉（2026-12-03）
+
+keyboards/ss44/local_capture.hppとruntime.hppのSS44_LOCAL_CAPTURE_PREVIEWを追加。信頼済み内部処理が承認待ちに入ると、指定された左側の物理キーだけを新規押下から解放まで捕捉する。捕捉開始時は新しい走査で全ローカルキーの生入力・安定状態が解放されるまで待つ。既に通常HIDへ渡した押下の解放は奪わず、捕捉した押下は途中の承認取消し・対象変更・走査途絶後も解放まで通常処理へ流さない。無効マスクでは新規捕捉を停止。対象外ローカルキー・右側入力は通常処理を維持する。捕捉した操作が不成立でも通常HIDへの遡及送信は行わないため、承認待ちに入る際の明示的な表示・時間制限が必要。上位からの捕捉要求は内部の信頼済み承認待ち制御に限定し、ホスト入力のみで捕捉を始めない。
+
+実MasterのMatrix/Debounce走査を使用し、TapHold/LayerMap/Hidへ渡すローカルイベントを分離する。捕捉中の物理状態は通常HIDに送らなくてもScanQuietで検査されるため、押下中にFlash用入力停止条件を満たさない。takeLocalPhysicalは5ms以内の同一走査の証拠を一度だけ返し、無効・古いサンプルでは出力を空にする。右側イベントは捕捉経路を通らない。通常構成では追加メンバーと捕捉処理をビルドしない。SS44_LOCAL_CAPTURE_PREVIEWは現時点でホスト試験ターゲットだけに定義し、master.cpp/ARM生成・製品動作は変更しない。
+
+ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各3/3 PASS（新規test_local_capture、既存test.cppの通常構成、同試験の捕捉対応構成）。既存通常押下からの解放、ModTapの保持と解放、捕捉中のHID/レイヤー処理への非送信、対象変更・取消し・走査途絶、右側通常入力、5ms鮮度と単回取得、物理解放後の入力停止条件、実ConfigPhysicalControllerでの承認成立を検証。新規2ヘッダー/試験および使用した既存ヘッダー/既存試験のblob SHAを照合した。新規CTest登録済み。全体CTest・Tap Dance同時構成・ARM・実機は未試験。
+
+実装 bbc9085298f07c8a841a17a16bea89076de2818f / 7354d6e0ade09a2ade0d18611778fff817ee4e5e、試験 055e8c02d15d6fc59f2870345c448d6e48462708、登録 e98a33a72ee3318114cdc694b15c578b6bc4ead2。
+
+次: 承認待ち制御からrequestLocalCapture/takeLocalPhysicalとConfigPhysicalControllerを接続し、切断・モード変更・FIDO要求で保留を取り消す。実Managerモード選択・保護設定・通知・具体キー選択との接続、承認済み保存予約の一時的な走査証拠待ちと失効の区別、実外側保存タスクは未完了。通常版/GP8実験版・製品Flash書込みの既定は変更しない。
+
+### 承認待ちのライフサイクル（2026-12-03）
+
+ConfigApprovalFlowを追加。ConfigPhysicalControllerとApprovedStagedSaveを内部所有し、MasterのrequestLocalCapture/takeLocalPhysicalインターフェースに接続する。信頼済み本体制御による初回承認待ち開始（暫定30秒、1〜30秒）、初回の物理操作後の通常入力復帰、設定変更セッション中の保存要求に対する追加承認待ち、承認後の捕捉停止、保存実行・結果管理を分離する。保存予約中・コミット不確定時はmayEditを拒否する。既存一括RAM編集の継続は許可するが並行保存を拒否。mayEditは権限判定のみであり入力停止・通信完了・一括取引排他を代替しない。初回待機を直接ホスト要求から開始してはならず、通知・信頼済み開始経路は未接続。
+
+beforeScanで古いサンプルを破棄し、afterScanでは当該走査時刻と一致し5ms以内の単回取得証拠だけを採用する。欠落・重複・鮮度失効時は未完成ジェスチャーだけをリセットする。切断・モード世代・適格性失効・期限・保存対象変更によって待機/予約と捕捉を解除する。捕捉済みキーの解放までの消費はLocalCaptureが引き続き管理する。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各2/2 PASS（新規test_config_approval_flow、既存approved_staged_save）。新規試験は実LocalCapture<22>/LocalPhysicalInput/Debounce、ConfigPhysicalController/ApprovedStagedSave、4アクションの実KeymapStore/StorageJournalと模擬Master/Flashを使用。初回待機前の通常キー、押下中の待機開始、新規操作後の通常復帰、一括取引との排他、追加承認・消去後待機・旧設定復元・保存完了、切断/モード/競合/期限/設定差替え、走査遅延と欠落・重複を検証した。既存220アクション保存試験も再実行。変更3ソースのblob SHA一致。新規CTest登録済み。実Masterによる今回のFlowの試験、全体CMake/CTest、ARM、実機未実施。
+
+実装 e01ce580bb2acc0a7a9f3308240ac66d7daba9bb / 941caaf0b73d495848ff712962de2631bd0543af、試験 83ca609c3bc83008f6af420dd68c73925e761c9c、登録 2b0680812a5bfc1f66a6681fc86a40fbf7d52e2f。
+
+残り: master.cppへの接続、信頼済み初回待機開始/通知、実Managerモード・FIDO競合の証拠、保存要求とUSB完了証拠/Ready分類/IRQガードの統合。通常版・GP8実験版・Flash書込みの有効化は変更しない。
+
+## 現在の範囲（棚卸し）
+
+0051/0075は完了済み。SS44は `keyboards/ss44/` のサンプルとして管理する。本チケットは製品向け物理許可・Master/USB接続の主担当、共通Flash保存・外側タスクは [0015](0015-keymap-journal.md) と連携する。0058/0063は決定済み。実機試験は0065/0067/0068/0069へ分離し、実装・ローカル検証・必要ARM生成が残るため作業中を維持する。

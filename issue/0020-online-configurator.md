@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: Pico/SS44一括RAM設定ホスト試験済み、SS44 ARM・保存GUI残り
+進捗: Pico/SS44一括RAM設定ARM成功、保存GUI・SS44永続化残り
 
 - [x] Pythonの設定HIDクライアント、list/info/get/set/dump。
 - [x] 要求ID・応答アドレス・長さ・ステータス・アクション検査、書き込み後の読み戻し。
@@ -83,3 +83,14 @@ Pico一括適用を含むARM生成はrun 46963893106で成功。後続USB世代�
 ## SS44一括RAM設定接続（2026-12-03）
 
 0051完了後、実験RAM版にPico共通のKeymapTransaction/TransactionFeatureを接続。全220アクション896 bytesのKCKMを使用し、正常commit、CRC不一致、Board ID違い、SET完了証拠なし、物理許可・右側生入力解放証拠・USB世代失効、並行Setを模擬検証した。通常/GCC ASan・UBSan/Clang ASan・UBSanでSS44 CTest各9/9成功。通常版は読み取り専用。Flash未接続、ARM再生成・実機時の割込み停止時間評価は残り。
+
+## ARM生成・GUI共通処理（2026-12-03）
+
+SS44一括RAM版 [47014270937](https://github.com/hatolife/keycore/actions/runs/47014270937)、起動時復元版 [47014980012](https://github.com/hatolife/keycore/actions/runs/47014980012) ともに生成成功。設定GUIのKCKM Codec共通化・オンラインGUI6/6 PASS。Flash書込みと保存GUIは残る。
+
+## 0010の完了と製品構成への引継ぎ（2026-12-03）
+
+既存WebHID GUIの基本操作・一括RAM適用は試験済み。0010で実験保存版PicoのSET_REPORT実転送完了証拠の接続・ホスト試験・ARM生成を完了とする。旧通常integrated版は従来通信経路を維持しており、同証拠の検査を行わない。製品として書込みを許可する全構成は、実転送完了と本体側の許可・入力停止・USB世代の検査を通ることを要求する。旧通常版を製品用の安全な書込み経路とみなさない。
+
+- [ ] 製品用の設定HID経路を確定し、書込み可能な各構成でSET完了証拠を強制する。未対応構成は読取り専用または明示的な試験専用とし、短い受信・異常転送・証拠欠落・重複・USB世代変更の拒否を回帰試験する。
+- [ ] 保存GUI・排他的Manager接続は0015/0024/0025と連携し、最新の全構成生成・回帰は0022、実USBは0069で確認する。

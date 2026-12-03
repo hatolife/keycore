@@ -8,6 +8,13 @@ template<class Port> class ConfigGpio {
 	ConfigPinState fail(){ state_=State::Fault; return ConfigPinState::Unavailable; }
 public:
 	explicit ConfigGpio(Port& port):port_(port){}
+	// 書込み直前には既存の所有状態だけを検査し、GPIOの初期化や再設定を行わない。
+	ConfigPinState readOwned(){
+		if(state_!=State::Owned){ return ConfigPinState::Unavailable; }
+		if(port_.conflict() || !port_.owned()){ return fail(); }
+		if(port_.pressed()){ return ConfigPinState::Pressed; }
+		return ConfigPinState::Released;
+	}
 	ConfigPinState sample(){
 		if(state_==State::Fault){ return ConfigPinState::Unavailable; }
 		if(port_.conflict()){ return fail(); }

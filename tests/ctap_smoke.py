@@ -15,7 +15,7 @@ from fido2.cose import CoseKey
 from fido2.ctap import CtapError
 from fido2.ctap1 import Ctap1, ApduError
 from fido2.ctap2 import ClientPin, CredentialManagement, Ctap2
-from fido2.hid import CtapHidDevice
+from fido2.hid import CTAPHID, CtapHidDevice
 from fido2.hid.base import CtapHidConnection, HidDescriptor
 
 
@@ -74,6 +74,49 @@ def connect(p, log):
 	raise RuntimeError('loopback-only emulator not ready')
 
 
+def expect_error(code, call):
+	try:
+		call()
+	except CtapError as err:
+		if err.code != code:
+			raise AssertionError(f'expected {code}, received {err.code}') from err
+	else:
+		raise AssertionError(f'expected {code}, request succeeded')
+
+
+def check_transport(dev):
+	# 複数HIDフレームで往復するデータの完全性を確認する。
+	data = bytes(range(256)) * 3
+	assert dev.call(CTAPHID.PING, data) == data
+	print('CTAPHID fragmented PING PASS')
+
+
+def check_make(ctap, pin, pin_value, rp, challenge, cred):
+	# 誤った認証パラメーターと既存認証情報の重複登録を拒否する。
+	token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.MAKE_CREDENTIAL, rp)
+	param = pin.protocol.authenticate(token, challenge)
+	bad = bytes([param[0] ^ 1]) + param[1:]
+	args = (challenge, {'id':rp,'name':'KeyCore test'}, {'id':b'local-test-user','name':'Test'}, [{'type':'public-key','alg':-7}])
+	expect_error(CtapError.ERR.PIN_AUTH_INVALID, lambda: ctap.make_credential(*args, options={'rk':True}, pin_uv_param=bad, pin_uv_protocol=pin.protocol.VERSION))
+	print('makeCredential bad PIN auth rejected PASS')
+	expect_error(CtapError.ERR.CREDENTIAL_EXCLUDED, lambda: ctap.make_credential(*args, exclude_list=[{'type':'public-key','id':cred.credential_id}], options={'rk':True}, pin_uv_param=param, pin_uv_protocol=pin.protocol.VERSION))
+	print('makeCredential duplicate rejected PASS')
+
+
+def check_assertion(ctap, pin, pin_value, rp, challenge, cred):
+	# 認証パラメーターの破損と別RPからの認証情報利用を拒否する。
+	descriptors = [{'type':'public-key','id':cred.credential_id}]
+	token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, rp)
+	param = pin.protocol.authenticate(token, challenge)
+	bad = bytes([param[0] ^ 1]) + param[1:]
+	expect_error(CtapError.ERR.PIN_AUTH_INVALID, lambda: ctap.get_assertion(rp, challenge, descriptors, pin_uv_param=bad, pin_uv_protocol=pin.protocol.VERSION))
+	print('getAssertion bad PIN auth rejected PASS')
+	other = 'other-keycore-test.invalid'
+	token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, other)
+	expect_error(CtapError.ERR.NO_CREDENTIALS, lambda: ctap.get_assertion(other, challenge, descriptors, pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION))
+	print('getAssertion wrong RP rejected PASS')
+
+
 def run(emulator, swtpm):
 	# ポートが使用中なら既存のサービスに接続せず中止する。
 	for port in (23211, 23212, 35962):
@@ -103,6 +146,7 @@ def run(emulator, swtpm):
 					ctap = Ctap2(dev)
 					assert 'FIDO_2_0' in ctap.info.versions
 					print('getInfo PASS')
+					check_transport(dev)
 					pin = ClientPin(ctap)
 					pin.set_pin(pin_value)
 					print('setPIN PASS')
@@ -127,6 +171,7 @@ def run(emulator, swtpm):
 					cred = result.auth_data.credential_data
 					assert cred is not None
 					print('makeCredential PASS')
+					check_make(ctap, pin, pin_value, rp, challenge, cred)
 					u2f = Ctap1(dev)
 					assert u2f.get_version() == 'U2F_V2'
 					app = hashlib.sha256(b'https://keycore-test.invalid').digest()
@@ -137,8 +182,9 @@ def run(emulator, swtpm):
 				with connect(p, root/'restart.log') as dev:
 					ctap = Ctap2(dev)
 					pin = ClientPin(ctap)
-					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, rp)
 					challenge = hashlib.sha256(b'keycore post restart challenge').digest()
+					check_assertion(ctap, pin, pin_value, rp, challenge, cred)
+					token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.GET_ASSERTION, rp)
 					result = ctap.get_assertion(rp, challenge, [{'type':'public-key','id':cred.credential_id}], pin_uv_param=pin.protocol.authenticate(token,challenge), pin_uv_protocol=pin.protocol.VERSION)
 					CoseKey.parse(dict(cred.public_key)).verify(bytes(result.auth_data)+challenge,result.signature)
 					print('restart/getAssertion signature PASS')
@@ -185,6 +231,8 @@ def run(emulator, swtpm):
 
 
 def main():
+	if not __debug__:
+		raise RuntimeError('assertions must be enabled')
 	p = argparse.ArgumentParser()
 	p.add_argument('--emulator', required=True, type=Path, help='locally built loopback-only emulator')
 	p.add_argument('--swtpm', required=True, type=Path)

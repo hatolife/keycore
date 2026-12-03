@@ -6,12 +6,17 @@ struct DanceBinding {
 	std::array<Action,3> taps{};
 	Action hold{};
 	std::uint8_t count=0;
+	std::array<Action,2> multiHolds{};
+	std::uint8_t multiHoldMask=0;
+	std::uint16_t term=0;
 	bool valid() const{
-		if(!count || count>taps.size() || hold.dual || hold.transparent){ return false; }
-		for(unsigned i=0;i<count;++i){ if(taps[i].dual || taps[i].transparent){ return false; } } return true;
+		if(!count || count>taps.size() || hold.dual || hold.transparent || (multiHoldMask>> (count-1))){ return false; }
+		for(unsigned i=0;i<count;++i){ if(taps[i].dual || taps[i].transparent){ return false; } }
+		for(unsigned i=0;i<multiHolds.size();++i){ if((multiHoldMask&(1u<<i)) && (multiHolds[i].dual || multiHolds[i].transparent)){ return false; } }
+		return true;
 	}
 };
-struct DanceState { DanceBinding binding{}; std::uint32_t since=0; std::uint8_t taps=0; bool active=false,down=false,held=false; };
+struct DanceState { DanceBinding binding{}; std::uint32_t since=0; std::uint8_t taps=0; bool active=false,down=false,held=false; Action heldAction{}; };
 // 通常キー処理の前段で物理イベントを消費する。出力は通常のアクションだけに限定する。
 template<class Resolve,class Emit> class TapDance {
 	DanceState* states_;
@@ -21,16 +26,21 @@ template<class Resolve,class Emit> class TapDance {
 	Emit emit_;
 	void emitTaps(DanceState& s){ if(s.taps){ const auto a=s.binding.taps[s.taps-1]; emit_(a,true); emit_(a,false); s.taps=0; } }
 	void finish(DanceState& s){ emitTaps(s); s=DanceState{}; }
-	void hold(DanceState& s){ emitTaps(s); s.held=true; emit_(s.binding.hold,true); }
+	void hold(DanceState& s){
+		if(s.taps && (s.binding.multiHoldMask&(1u<<(s.taps-1)))){ s.heldAction=s.binding.multiHolds[s.taps-1]; s.taps=0; }
+		else{ emitTaps(s); s.heldAction=s.binding.hold; }
+		s.held=true; emit_(s.heldAction,true);
+	}
+	std::uint32_t term(const DanceState& s) const{ if(s.binding.term){ return s.binding.term; } return term_; }
 public:
 	TapDance(DanceState* states,std::size_t count,std::uint32_t term,Resolve resolve,Emit emit):states_(states),count_(count),term_(term),resolve_(resolve),emit_(emit){}
 	void tick(std::uint32_t now){
-		for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(!s.active || s.held || now-s.since<term_){ continue; } if(s.down){ hold(s); }else{ finish(s); } }
+		for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(!s.active || s.held || now-s.since<term(s)){ continue; } if(s.down){ hold(s); }else{ finish(s); } }
 	}
 	bool event(Event e){
 		if(e.key>=count_){ return false; }
 		auto& s=states_[e.key];
-		if(e.cancel){ if(!s.active){ return false; } if(s.held){ emit_(s.binding.hold,false); } s=DanceState{}; return true; }
+		if(e.cancel){ if(!s.active){ return false; } if(s.held){ emit_(s.heldAction,false); } s=DanceState{}; return true; }
 		tick(e.ms);
 		if(e.down){
 			if(s.active && s.down){ return true; }
@@ -40,7 +50,7 @@ public:
 		}
 		if(!s.active){ return false; }
 		if(!s.down){ return true; }
-		if(s.held){ emit_(s.binding.hold,false); s=DanceState{}; return true; }
+		if(s.held){ emit_(s.heldAction,false); s=DanceState{}; return true; }
 		s.down=false; s.since=e.ms; ++s.taps; if(s.taps==s.binding.count){ finish(s); } return true;
 	}
 };

@@ -21,6 +21,11 @@ void testPipeline(){
 	p.event({1,true,310}); p.event({1,false,320}); const auto n=reports.size(); p.cancelRange(1,1,321); p.tick(500); CHECK(p.idle() && reports.size()==n);
 	p.event({1,true,510}); p.tick(610); p.event({2,true,611}); CHECK(hid.report().keys[0]==9); p.cancelRange(1,std::numeric_limits<std::size_t>::max(),612); CHECK(p.idle() && hid.report()==Report{});
 	p.event({2,true,620}); p.event({2,true,621}); p.event({2,false,622}); CHECK(p.idle() && hid.report()==Report{});
+	// 設定変更や通信断に備え、保留Dance・通常Hold・レイヤーを一括取消する。
+	p.event({1,true,623}); p.event({1,false,624}); const auto pending=reports.size();
+	p.cancelAll(625); p.cancelAll(626); p.tick(629); CHECK(p.idle() && reports.size()==pending && hid.report()==Report{});
 	p.event({1,true,630}); p.event({1,false,640}); p.event({1,true,650}); p.event({1,false,660}); CHECK(p.idle() && reports[reports.size()-2].keys[0]==10);
+	p.event({1,true,670}); p.tick(770); p.event({2,true,771}); CHECK(hid.report().keys[0]==9);
+	p.cancelAll(772); CHECK(p.idle() && hid.report()==Report{} && layers.resolve(2).usage==6);
 }
 int main(){ testPipeline(); std::cout<<"dance pipeline tests PASS\n"; }

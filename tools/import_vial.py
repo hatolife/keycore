@@ -91,7 +91,12 @@ def _inspect(data, board_id, order=None, drop_mouse=False, drop_boot=False, allo
         order = [tuple(p) for p in order]
         if sorted(order) != sorted(cells):
             raise ValueError('mapping must contain every physical key exactly once')
+    # SS44の現行製品定義と不一致のイメージを拒否する。
+    if board_id == 0x53533434 and (len(order) != 44 or len(layout) != 5):
+        raise ValueError('SS44 requires 44 keys and 5 layers')
     active = advanced_features(data)
+    dance_slots = data.get('tap_dance',[])
+    dance_references = []
     payload = bytearray()
     dropped = []
     errors = []
@@ -101,6 +106,10 @@ def _inspect(data, board_id, order=None, drop_mouse=False, drop_boot=False, allo
             if not isinstance(value,str):
                 errors.append({'layer':layer,'row':r,'col':c,'key':value,'reason':'non-string key'})
                 continue
+            match = re.fullmatch(r'TD\((\d+)\)',value)
+            if match:
+                slot = int(match[1])
+                dance_references.append({'layer':layer,'row':r,'col':c,'slot':slot,'defined':slot<len(dance_slots)})
             if (drop_mouse and re.fullmatch(r'KC_(MS_[LRUD]|WH_[LRUD]|BTN[1-8])',value)) or (drop_boot and value == 'QK_BOOT'):
                 dropped.append({'layer':layer,'row':r,'col':c,'key':value})
                 value = 'KC_NO'
@@ -109,7 +118,7 @@ def _inspect(data, board_id, order=None, drop_mouse=False, drop_boot=False, allo
             except ValueError as e:
                 errors.append({'layer':layer,'row':r,'col':c,'key':value,'reason':str(e)})
     blocked = [] if allow_advanced else active
-    report = {'keys':len(order),'layers':len(layout),'board_id':board_id,'matrix_order':order,'dropped':dropped,'ignored_advanced':active if allow_advanced else [],'unconverted_settings':data.get('settings',{}),'unconverted_layout_options':data.get('layout_options'),'blocked_advanced':blocked,'unsupported_keys':errors,'convertible':not (blocked or errors)}
+    report = {'keys':len(order),'layers':len(layout),'board_id':board_id,'matrix_order':order,'dropped':dropped,'ignored_advanced':active if allow_advanced else [],'unconverted_settings':data.get('settings',{}),'unconverted_layout_options':data.get('layout_options'),'unconverted_tap_dance':dance_slots,'tap_dance_references':dance_references,'blocked_advanced':blocked,'unsupported_keys':errors,'convertible':not (blocked or errors)}
     return payload,report
 
 
@@ -149,6 +158,10 @@ def main():
             print(json.dumps(report,ensure_ascii=False,indent=2))
             return 0 if report['convertible'] else 1
         image,report=convert(data,args.board_id,order,args.drop_mouse,args.drop_boot,args.allow_advanced)
+        # 原本やキーID順序表を出力先として上書きしない。
+        for source in (args.input,args.matrix_order):
+            if source is not None and (args.output.resolve() == source.resolve() or (args.output.exists() and args.output.samefile(source))):
+                raise ValueError('output must not overwrite an input file')
         args.output.write_bytes(image)
         print(json.dumps(report,ensure_ascii=False,indent=2))
     except (ValueError,KeyError,TypeError,OSError) as e:

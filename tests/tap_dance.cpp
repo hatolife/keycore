@@ -20,4 +20,16 @@ void testDance(){
 	dance.event({0,true,0xfffffff0u}); dance.tick(84); CHECK(hid.report().mods==2); dance.event({0,false,85}); CHECK(hid.report()==Report{});
 	binding.count=4; CHECK(!dance.event({0,true,100}));
 }
-int main(){ testDance(); std::cout<<"tap dance tests PASS\n"; }
+void testMultiHold(){
+	DanceState states[2]{}; DanceBinding binding{{key(4),key(5),key(6)},key(0,2),3};
+	binding.multiHolds={{key(7),key(8)}}; binding.multiHoldMask=3; binding.term=40;
+	auto resolve=[&](std::size_t k){ if(k==0){ return binding; } return DanceBinding{}; };
+	Hid hid; std::vector<Report> reports; auto emit=[&](Action a,bool d){ hid.apply(a,d); reports.push_back(hid.report()); };
+	TapDance<decltype(resolve),decltype(emit)> dance(states,2,100,resolve,emit);
+	CHECK(binding.valid()); dance.event({0,true,0}); dance.event({0,false,10}); dance.event({0,true,20}); dance.tick(59); CHECK(reports.empty()); dance.tick(60); CHECK(reports.size()==1 && hid.report().keys[0]==7); dance.event({0,false,61}); CHECK(reports.size()==2 && hid.report()==Report{});
+	reports.clear(); dance.event({0,true,70}); dance.event({0,false,80}); dance.event({0,true,90}); dance.event({0,false,100}); dance.event({0,true,110}); CHECK(!dance.event({1,true,120})); CHECK(reports.size()==1 && hid.report().keys[0]==8); dance.event({0,false,121,true}); CHECK(reports.size()==2 && hid.report()==Report{});
+	reports.clear(); dance.event({0,true,130}); dance.event({0,false,140}); binding.term=90; binding.multiHolds[0]=key(9); dance.event({0,true,150}); dance.tick(190); CHECK(reports.size()==1 && hid.report().keys[0]==7); dance.event({0,false,191});
+	reports.clear(); dance.event({0,true,200}); dance.event({0,false,210}); dance.event({0,true,220}); dance.tick(309); CHECK(reports.empty()); dance.tick(310); CHECK(hid.report().keys[0]==9); dance.event({0,false,311,true}); CHECK(hid.report()==Report{});
+	binding.count=2; CHECK(!binding.valid()); binding.multiHoldMask=1; CHECK(binding.valid()); binding.multiHolds[0]=transparent(); CHECK(!binding.valid()); binding.multiHoldMask=0; CHECK(binding.valid()); binding.multiHoldMask=128; CHECK(!binding.valid());
+}
+int main(){ testDance(); testMultiHold(); std::cout<<"tap dance tests PASS\n"; }

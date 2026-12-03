@@ -47,7 +47,7 @@ template<std::size_t N> class SplitMasterPort {
 	SplitTx<N> tx_;
 	std::uint32_t since_=0, txTimeout_;
 public:
-	SplitMasterPort(std::size_t offset,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0,bool requestRawRelease=false):master_(offset,replyTimeout,linkTimeout,initialSequence,requestRawRelease),txTimeout_(txTimeout){}
+	SplitMasterPort(std::size_t offset,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0,bool requestRawRelease=false,bool cancelReleased=false):master_(offset,replyTimeout,linkTimeout,initialSequence,requestRawRelease,cancelReleased),txTimeout_(txTimeout){}
 	bool transmitting() const{ return tx_.active(); }
 	bool remoteReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteReleased(now); }
 	bool remoteRawReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteRawReleased(now); }

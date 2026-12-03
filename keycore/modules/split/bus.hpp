@@ -11,7 +11,7 @@ template<std::size_t N,class Port> class SplitBusMaster {
 	bool polled_=false, received_=false;
 	void transmit(){ link_.transmit([&](std::uint8_t v){ return port_.write(v); },[&](){ return port_.drained(); },16); }
 public:
-	SplitBusMaster(Port& port,std::size_t offset,std::uint32_t interval,std::uint32_t quiet,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t sequence,bool requestRawRelease=false):port_(port),link_(offset,txTimeout,replyTimeout,linkTimeout,sequence,requestRawRelease),interval_(interval),quiet_(quiet){}
+	SplitBusMaster(Port& port,std::size_t offset,std::uint32_t interval,std::uint32_t quiet,std::uint32_t txTimeout,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t sequence,bool requestRawRelease=false,bool cancelReleased=false):port_(port),link_(offset,txTimeout,replyTimeout,linkTimeout,sequence,requestRawRelease,cancelReleased),interval_(interval),quiet_(quiet){}
 	bool remoteReleased(std::uint32_t now) const{ return link_.remoteReleased(now); }
 	bool remoteRawReleased(std::uint32_t now) const{ return link_.remoteRawReleased(now); }
 	template<class Emit> void step(std::uint32_t now,Emit emit){

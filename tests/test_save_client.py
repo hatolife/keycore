@@ -90,6 +90,19 @@ class SaveTest(unittest.TestCase):
 		with self.assertRaises(SaveUncertain): self.request(3)
 		self.assertEqual(self.d.ops.count(9),2)
 
+	def test_commit_uncertain(self):
+		self.assertEqual(self.request(),'pending')
+		self.d.state=10
+		self.assertEqual(self.s.status(),'commit-uncertain')
+		with self.assertRaises(SaveUncertain): self.request(2)
+		self.assertEqual(self.d.ops.count(9),1)
+
+	def test_initial_commit_uncertain(self):
+		self.d.state=10
+		with self.assertRaises(SaveUncertain): self.request()
+		with self.assertRaises(SaveUncertain): self.request(2)
+		self.assertEqual(self.d.ops.count(9),1)
+
 
 if __name__=='__main__':
 	unittest.main()

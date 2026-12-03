@@ -2,7 +2,7 @@
 import struct
 from config_client import Client, ProtocolError, DeviceStatusError, SIZE
 
-SAVE_STATES = ('idle', 'pending', 'saved', 'unchanged', 'denied', 'busy', 'expired', 'conflict', 'invalid', 'storage-error')
+SAVE_STATES = ('idle', 'pending', 'saved', 'unchanged', 'denied', 'busy', 'expired', 'conflict', 'invalid', 'storage-error', 'commit-uncertain')
 
 
 class SaveUncertain(ProtocolError):
@@ -58,7 +58,7 @@ class SaveClient:
 			raise SaveUncertain('save request outcome uncertain') from e
 		except (OSError, RuntimeError) as e:
 			raise SaveUncertain('save request outcome uncertain; query receipt only') from e
-		if state in ('idle', 'saved', 'unchanged', 'expired', 'conflict', 'storage-error'):
+		if state in ('idle', 'saved', 'unchanged', 'expired', 'conflict', 'storage-error', 'commit-uncertain'):
 			raise SaveUncertain('unexpected initial receipt; inspect before retrying')
 		self._state = state
 		return state
@@ -71,8 +71,8 @@ class SaveClient:
 		except (OSError, RuntimeError) as e:
 			self._state = 'uncertain'
 			raise SaveUncertain('save outcome uncertain; do not retry automatically') from e
-		# Idle/StorageErrorは物理Flashの状態を証明しない。
-		if state in ('idle', 'storage-error'):
+		# Idle/StorageError/CommitUncertainは物理Flashの状態を証明しない。
+		if state in ('idle', 'storage-error', 'commit-uncertain'):
 			self._state = 'uncertain'
 		else:
 			self._state = state

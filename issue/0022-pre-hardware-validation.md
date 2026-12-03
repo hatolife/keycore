@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 部分回帰済み、全体回帰・最新版生成・依存確認残り
+進捗: 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -89,3 +89,17 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 実機検証の分離（2026-12-03）
 
 最終実機計画は [0064](0064-hardware-validation.md) 配下に集約。0029の静的監視は完了。初期構成の実行時評価は0073、将来の割当管理は0050。全体回帰・最新構成の生成・依存確認は本チケットで継続する。
+
+## 現実装の全体ホスト回帰（2026-12-03）
+
+対象: main 3e9a09efd703fa82f4330d55a3229b8f03efe063 の今回変更コード（ローカルでblob SHA照合済み）。
+
+- 共通C++ CTest: 通常30/30、GCC ASan/UBSan 30/30、Clang ASan/UBSan 30/30。
+- SS44 CTest: 通常11/11、GCC ASan/UBSan 11/11、Clang ASan/UBSan 11/11。
+- Python機能試験: 129/129（固定上流ステージング・製品承認・OpenPGP・チケット索引テストを含む）。ブラウザGUI: 8/8。scripts/test-local.sh all に列挙する試験を時間制約のため分割実行した。KCKM共通Codec同期検査成功。issue/README.md はローカルの取得時点の全件検査と、GitHub上の今回変更チケットの行照合を実施した（最新main全件をローカル取得した検査ではない）。
+- 製品最小CTAP/U2F 13/13、上流CTest 5/5を再実行して成功。
+- Pico実験書込み版 [47014519030](https://github.com/hatolife/keycore/actions/runs/47014519030)、SS44一括RAM版 [47014270937](https://github.com/hatolife/keycore/actions/runs/47014270937)、起動時読取り専用復元版 [47014980012](https://github.com/hatolife/keycore/actions/runs/47014980012) のARM生成成功。Tap Danceの実装はホスト選択式で製品未有効化。これらの生成は最新main全構成の再生成ではない。
+
+現時点の実装の試験は全て成功。SS44実行時Flash書込み・動的Tap Dance設定・Manager統合が未完了のため、最終回帰は未完了とする。依存/ライセンス、0064実機も残る。Actions上で試験は行っていない。
+
+0023: CMake構成選択3/3（内部15構成）、GCC/Clang C++14 ASan/UBSan付き関連部分CTestはTap Dance非搭載各2/2、搭載各4/4、計12実行PASS。対象ソースはGit blob SHAを照合。部分回帰用CMakeプロジェクトでの結果であり、全リポジトリの回帰・最新ARM生成・上流CTAP・実機は未実施。追加試験はscripts/test-local.shおよびSS44 CTestに登録済み。

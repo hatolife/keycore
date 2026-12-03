@@ -46,6 +46,16 @@ class AttachmentTest(unittest.TestCase):
 			MODULE.attach(self.stage)
 		self.assertEqual(before, self.snapshot())
 
+	def test_ss44_restore(self):
+		MODULE.attach(self.stage, ss44_restore=True)
+		cmake = self.cmake.read_text()
+		self.assertIn('NOT KEYCORE_EXTERNAL_RAM_CONFIG', cmake)
+		self.assertIn('NOT KEYCORE_SPLIT_RAW_EVIDENCE', cmake)
+		self.assertIn('NOT PICO_BOARD STREQUAL "waveshare_rp2040_zero"', cmake)
+		self.assertIn('OR KEYCORE_EXPERIMENTAL_USB_COMPLETION OR KEYCORE_EXPERIMENTAL_SAVE_WRITE)', cmake)
+		self.assertIn('keycore_flash_boot_restore(keycore_restore_at_boot)', self.main.read_text())
+		self.assertIn('#include "flash/reserved_port.inc"', self.low.read_text())
+
 	@unittest.skipUnless(shutil.which('gcc') and shutil.which('clang'), 'GCC and Clang required')
 	def test_peer_prototype(self):
 		# 上流に追加した実コードを抜き出し、ARM生成と同じプロトタイプ警告を検査する。

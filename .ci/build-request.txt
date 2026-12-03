@@ -1,2 +1,2 @@
-Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
+Issue 0033 secret lifetime product build: c870602d48ac39c74b796faeb41cf0258ad63618
 build

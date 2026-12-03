@@ -32,5 +32,13 @@ public:
 		if(!transportIdle || !allowed || !idle || !completion_.consume(board_,token)){ return false; }
 		receipt_=0; return true;
 	}
+	// 分割保存の各段階で新しいUSB完了証拠を消費し、終了時には必ず失効させる。
+	template<class Guard> bool executeChecked(std::uint32_t session,std::uint32_t now,bool allowed,bool idle,bool transportIdle,Guard guard){
+		if(!take(session,now,allowed,idle,transportIdle)){ return false; }
+		struct Revoke { Completion& completion; ~Revoke(){ completion.revoke(); } } revoke{completion_};
+		const auto token=feature_.pendingReceipt(session);
+		feature_.tickChecked(session,now,allowed,idle,[&](){ return token && feature_.pendingReceipt(session)==token && completion_.permitted(board_,token) && guard(token) && completion_.permitted(board_,token); });
+		return true;
+	}
 };
 }

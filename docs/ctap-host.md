@@ -28,3 +28,15 @@ python3 tests/ctap_smoke.py --emulator build/ctap-host/pico_fido \
 試験スクリプトは一時HOME/TPM/Flash/peer鍵を作り、127.0.0.1の固定3ポートに限定し、終了時にプロセスを停止する。既存ポート使用時は中止。上流の代替鍵へのfallback警告を失敗とする。通常のPythonで実行する（-Oは使用しない）。実アカウントの秘密情報は使用しない。
 
 標準・OATH/OTP無効の両構成でPIN変更、認証情報管理、U2F登録・認証・署名、削除後の再起動を含む13検査が成功。実機物理承認、KeyCore製品パッチ全体、全適合性試験は別工程。
+
+## 製品パッチ済み最小構成
+
+最初に `python3 scripts/prepare-firmware.py 原本 製品コピー minimal` を実行し、次に `python3 scripts/prepare-host-emulator.py 製品コピー ホストコピー --minimal` を実行する。上記CMakeに `-DKEYCORE_ROOT="$PWD/keycore" -DFORCE_BUTTON_WAIT=ON -DDEBUG_APDU=0 -DENABLE_OATH_APP=OFF -DENABLE_OTP_APP=OFF` を追加する（リポジトリルートから実行）。上流CTestとctap_smoke.pyを実行する。
+
+製品の物理承認関数は `PICO_FIDO_DIR=原本 python3 tests/test_product_presence.py` で別途検証する。LinuxエミュレーターのCTAP検査は物理承認・実USB・実Flashを保証しない。2026-12-03の結果は0018参照。
+
+## 追加拒否系・転送回帰（0018）
+
+`tests/ctap_smoke.py` に768バイトの複数フレームCTAPHID PING、MakeCredentialの不正PIN/UV認証パラメーター・重複除外、GetAssertionの不正PIN/UV認証パラメーター・別RP拒否を追加した。既存の再起動後署名検証と認証情報列挙・削除・再起動後拒否まで続けて実行する。Pythonの最適化でassertが無効になる場合は起動時に拒否する。
+
+製品最小構成の固定版上流・製品パッチを再現したローカル試験で単体5/5、拡張シナリオ18/18成功。これはTCPによるHIDフレームエミュレーションであり、実USB複合デバイス・物理承認・製品乱数強化後の試験やCTAP適合性認証ではない。詳細は0018。

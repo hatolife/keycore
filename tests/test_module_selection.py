@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""外部ボードからのモジュール選択・処理段階の構成検査。"""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ModuleSelection(unittest.TestCase):
+	def configure(self, modules, extra='', error=None):
+		with tempfile.TemporaryDirectory() as name:
+			path = Path(name)
+			(path / 'CMakeLists.txt').write_text(
+				'cmake_minimum_required(VERSION 3.16)\nproject(ModuleSelection LANGUAGES CXX)\n'
+				+ f'set(KEYCORE_MODULES "{modules}" CACHE STRING "")\n'
+				+ f'add_subdirectory("{ROOT.as_posix()}/keycore" keycore)\n'
+				+ extra + '\n', encoding='utf-8')
+			result = subprocess.run(['cmake', '-S', name, '-B', str(path / 'build')],
+				stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
+			if error is None:
+				self.assertEqual(result.returncode, 0, result.stdout)
+			else:
+				self.assertNotEqual(result.returncode, 0, result.stdout)
+				self.assertIn(error, result.stdout)
+
+	def test_selection(self):
+		self.configure('tap_hold;keyboard_hid', '''
+if(TARGET keycore::tap_dance)
+	message(FATAL_ERROR "Unexpected Tap Dance")
+endif()
+keycore_validate_input_pipeline(tap_hold keyboard_hid)
+''')
+		self.configure('tap_hold;tap_dance;keyboard_hid', 'keycore_validate_input_pipeline(tap_dance tap_hold keyboard_hid)')
+		self.configure('debounce;matrix;split;tap_hold;keyboard_hid', 'keycore_validate_input_pipeline(matrix split tap_hold keyboard_hid)')
+		self.configure('', 'if(TARGET keycore::tap_hold)\nmessage(FATAL_ERROR "Unexpected Tap Hold")\nendif()')
+
+	def test_invalid_selection(self):
+		self.configure('tap_dance', error='tap_dance requires tap_hold')
+		self.configure('tap_hold;tap_hold', error='Duplicate KeyCore module')
+		self.configure('unknown', error='Unknown KeyCore module')
+		self.configure('tap_hold;keyboard_hid', 'keycore_validate_input_pipeline(keyboard_hid tap_hold)', 'Invalid or conflicting input stage')
+		self.configure('tap_hold', 'keycore_validate_input_pipeline(tap_hold tap_hold)', 'Duplicate or missing input module')
+		self.configure('tap_hold', 'keycore_validate_input_pipeline(tap_dance)', 'Duplicate or missing input module')
+
+	def test_external(self):
+		self.configure('tap_hold;keyboard_hid', '''
+keycore_add_input_module(custom "${CMAKE_CURRENT_SOURCE_DIR}" post_interpret tap_hold)
+keycore_validate_input_pipeline(tap_hold custom keyboard_hid)
+''')
+		self.configure('tap_hold', 'keycore_add_input_module(custom "${CMAKE_CURRENT_SOURCE_DIR}" wrong)', 'Unknown input stage')
+		self.configure('tap_hold', '''
+keycore_add_input_module(custom "${CMAKE_CURRENT_SOURCE_DIR}" interpret)
+keycore_validate_input_pipeline(tap_hold custom)
+''', 'Invalid or conflicting input stage')
+		self.configure('', 'keycore_add_input_module(custom "${CMAKE_CURRENT_SOURCE_DIR}" interpret custom)', 'custom requires custom')
+		self.configure('', 'keycore_add_input_module(custom "${CMAKE_CURRENT_SOURCE_DIR}" interpret other)', 'custom requires other')
+
+
+if __name__ == '__main__':
+	unittest.main()
