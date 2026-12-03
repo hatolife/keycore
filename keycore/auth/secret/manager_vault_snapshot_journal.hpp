@@ -17,6 +17,7 @@ public:
 	VaultStoreStep state() const{ return state_; }
 	// 初期化・更新とも許可リスト全体を指定する。未変更レコードも明示して保存する。
 	template<class Aead,class Rng,class Guard> VaultStoreStep beginProvision(const VaultDataBinding& first,const SecretBuffer<32>& dek,const Records& records,Aead& aead,Rng& rng,Guard guard){
+		if(state_==VaultStoreStep::CommitUncertain){ return state_; }
 		if(pending()){ return VaultStoreStep::Busy; }
 		if(!guard()){ return finish(VaultStoreStep::Denied); }
 		SecretBuffer<N> candidate;
@@ -24,6 +25,7 @@ public:
 		return finish(journal_.beginProvision(first,dek,candidate,aead,rng,[&](){ return guard(); }));
 	}
 	template<class Aead,class Rng,class Guard> VaultStoreStep beginUpdate(const VaultDataBinding& current,const VaultDataBinding& next,const SecretBuffer<32>& dek,const Records& records,Aead& aead,Rng& rng,Guard guard){
+		if(state_==VaultStoreStep::CommitUncertain){ return state_; }
 		if(pending()){ return VaultStoreStep::Busy; }
 		if(!guard()){ return finish(VaultStoreStep::Denied); }
 		SecretBuffer<N> candidate;
@@ -41,7 +43,9 @@ public:
 	// 認証タグと内部形式の双方を確認するまで、呼出し元へ平文を返さない。
 	template<class Aead,class Guard> bool restore(SecretBuffer<N>& out,const VaultDataBinding& expected,const SecretBuffer<32>& dek,Aead& aead,Guard guard){
 		if(out.data()==dek.data()){ return false; }
-		out.clear(); SecretBuffer<N> candidate; Records records{};
+		out.clear();
+		if(state_==VaultStoreStep::CommitUncertain){ return false; }
+		SecretBuffer<N> candidate; Records records{};
 		if(!journal_.restore(candidate,expected,dek,aead,[&](){ return guard(); }) || !format_.decode(records,candidate) || !guard()){ return false; }
 		std::copy_n(candidate.data(),N,out.data()); return true;
 	}
