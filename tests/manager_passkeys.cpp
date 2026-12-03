@@ -1,0 +1,124 @@
+#include <keycore/manager_passkeys.hpp>
+#include <cstdlib>
+#include <iostream>
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+using R=ManagerPasskeyResult; using M=ManagerMode; using T=ManagerTransport; using K=ManagerWriteKind;
+struct Backend {
+	ManagerPasskeyInfo state{1,2,6};
+	ManagerPasskeyRecord rows[2]{};
+	ManagerWriteCoordinator* coordinator=nullptr;
+	bool cm=true,failErase=false,ignoreErase=false;
+	unsigned deletes=0;
+	Backend(){ rows[0].display.rp={9,"a.invalid"}; rows[1].display.rp={9,"b.invalid"}; rows[0].identity[0]=1; rows[1].identity[0]=2; }
+	bool info(std::uint32_t session,ManagerPasskeyInfo& out){ if(!cm || !session){ return false; } out=state; return true; }
+	bool read(std::uint32_t session,std::uint32_t i,ManagerPasskeyRecord& out){ if(!cm || !session || i>=state.existing){ return false; } CHECK(!coordinator->beginFido()); out=rows[i]; return true; }
+	bool contains(std::uint32_t session,const std::uint8_t* identity,bool& found){ if(!cm || !session){ return false; } found=false; for(unsigned i=0;i<state.existing;++i){ if(std::memcmp(rows[i].identity,identity,32)==0){ found=true; } } return true; }
+	bool erase(std::uint32_t session,std::uint64_t revision,std::uint32_t i,const std::uint8_t* identity){
+		CHECK(!coordinator->beginFido());
+		if(!cm || !session || revision!=state.revision || i>=state.existing || std::memcmp(rows[i].identity,identity,32)!=0){ return false; }
+		++deletes; if(ignoreErase){ return true; }
+		for(unsigned j=i+1;j<state.existing;++j){ rows[j-1]=rows[j]; }
+		--state.existing; ++state.remaining; ++state.revision; return !failErase;
+	}
+};
+struct Fixture {
+	ManagerAccess access{{true,true,true}};
+	ManagerOwnerSession owner{access};
+	ManagerWriteCoordinator coordinator{access,owner};
+	Backend backend;
+	ManagerPasskeys<Backend> service{access,owner,coordinator,backend};
+	ManagerPasskeyPeer peer{1,0,T::VerifiedHttps,true};
+	std::uint32_t now=1;
+	std::uint64_t event=0;
+	ManagerPasskeyCatalog catalog{};
+	ManagerPasskeyDisplay display{};
+	Fixture(){ backend.coordinator=&coordinator; login(); }
+	void login(){
+		CHECK(access.select(M::Secure,true)); peer.generation=access.generation();
+		const auto id=owner.beginLogin(peer.channel,peer.transport,now); CHECK(id && owner.complete(peer.channel,id,true,now));
+	}
+	std::uint64_t prepare(unsigned i=0){
+		CHECK(service.open(peer,now,catalog)==R::Ok && catalog.existing==backend.state.existing);
+		CHECK(service.read(peer,catalog.view,i,now,display)==R::Ok);
+		std::uint64_t target=0; CHECK(service.prepare(peer,catalog.view,i,true,now,target)==R::Ok && target); return target;
+	}
+	void approve(std::uint64_t target,bool auth=true,bool physical=true){
+		if(auth){ const auto id=service.beginReauth(peer,target,now); CHECK(id && owner.complete(peer.channel,id,true,now)); }
+		if(physical){ CHECK(coordinator.physical(++event,now)); }
+	}
+};
+void testDeletion(){
+	Fixture f; const auto target=f.prepare(1); CHECK(f.display.rp==f.backend.rows[1].display.rp);
+	f.approve(target); CHECK(f.service.commit(f.peer,target,f.now)==R::Ok && f.backend.deletes==1);
+	CHECK(f.backend.state.existing==1 && f.backend.rows[0].identity[0]==1);
+	CHECK(f.service.commit(f.peer,target,f.now)==R::Denied);
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok && f.catalog.existing==1 && f.catalog.remaining==7);
+	const auto last=f.prepare(); f.approve(last); CHECK(f.service.commit(f.peer,last,f.now)==R::Ok);
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok && !f.catalog.existing && f.catalog.remaining==8);
+	CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Invalid);
+}
+void testAuthorization(){
+	for(unsigned bits=0;bits<3;++bits){
+		Fixture f; const auto target=f.prepare(); f.approve(target,bits&1,bits&2);
+		CHECK(f.service.commit(f.peer,target,f.now)==R::Denied && !f.backend.deletes);
+	}
+	Fixture f; auto other=f.peer; other.channel=2;
+	CHECK(f.service.open(other,f.now,f.catalog)==R::Denied);
+	other=f.peer; other.transport=T::Http; CHECK(f.service.open(other,f.now,f.catalog)==R::Denied);
+	other=f.peer; other.usbManagement=false; CHECK(f.service.open(other,f.now,f.catalog)==R::Denied);
+	const auto target=f.prepare(); f.approve(target);
+	other=f.peer; ++other.channel; CHECK(f.service.commit(other,target,f.now)==R::Denied);
+	CHECK(f.service.commit(f.peer,target+1,f.now)==R::Denied && !f.backend.deletes);
+	f.owner.lock(); f.login(); CHECK(f.service.commit(f.peer,target,f.now)==R::Denied && !f.backend.deletes);
+	CHECK(f.access.select(M::Basic,true)); f.peer.generation=f.access.generation();
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Denied);
+}
+void testConflictAndUnknown(){
+	for(unsigned mode=0;mode<5;++mode){
+		Fixture f; const auto target=f.prepare(); f.approve(target);
+		if(mode==0){ ++f.backend.state.revision; }
+		if(mode==1){ f.backend.rows[0].identity[0]=3; }
+		if(mode==2){ f.backend.cm=false; }
+		if(mode==3){ f.backend.failErase=true; }
+		if(mode==4){ f.backend.ignoreErase=true; }
+		auto expected=R::Conflict; if(mode>=3){ expected=R::Unknown; }
+		CHECK(f.service.commit(f.peer,target,f.now)==expected);
+		CHECK(f.backend.deletes==(mode>=3?1u:0u));
+		CHECK(f.service.commit(f.peer,target,f.now)==R::Denied);
+	}
+}
+void testSelectionAndFence(){
+	Fixture f;
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok);
+	std::uint64_t target=0;
+	CHECK(f.service.prepare(f.peer,f.catalog.view,0,true,f.now,target)==R::Invalid);
+	CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Ok);
+	CHECK(f.service.prepare(f.peer,f.catalog.view,1,true,f.now,target)==R::Invalid);
+	CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Ok);
+	CHECK(f.service.prepare(f.peer,f.catalog.view,0,false,f.now,target)==R::Invalid);
+	target=f.prepare(); f.approve(target);
+	auto fid=f.coordinator.beginFido(); CHECK(fid && f.coordinator.finishFido(fid));
+	CHECK(f.service.commit(f.peer,target,f.now)==R::Denied && !f.backend.deletes);
+	target=f.prepare(); f.approve(target); f.now+=30000;
+	CHECK(f.service.commit(f.peer,target,f.now)==R::Denied && !f.backend.deletes);
+	target=f.prepare(); f.approve(target); CHECK(f.service.cancel(f.peer,target,f.now)==R::Ok);
+	CHECK(f.service.commit(f.peer,target,f.now)==R::Denied && !f.backend.deletes);
+	target=f.prepare(); f.approve(target); f.service.channelClosed(f.peer.channel);
+	CHECK(f.service.commit(f.peer,target,f.now)==R::Denied && !f.backend.deletes);
+}
+void testRead(){
+	Fixture f; ManagerWriteTarget reservation{};
+	CHECK(f.coordinator.reserveNew(K::Reset,f.peer.channel,f.peer.transport,f.now,reservation));
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Busy);
+	CHECK(f.coordinator.reservationValid(reservation,f.now) && f.coordinator.cancelReservation(reservation));
+	auto fid=f.coordinator.beginFido(); CHECK(fid && f.service.open(f.peer,f.now,f.catalog)==R::Busy && f.coordinator.finishFido(fid));
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok);
+	++f.backend.state.revision; CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Conflict && !f.display.rp.size);
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok);
+	f.backend.rows[0].display.rp={2,"\xc0\x80"}; CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Conflict);
+	f.backend.rows[0].display.rp={3,"\xe6\x97\xa5"};
+	CHECK(f.service.open(f.peer,f.now,f.catalog)==R::Ok && f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Ok);
+	f.now+=60000; CHECK(f.service.read(f.peer,f.catalog.view,0,f.now,f.display)==R::Denied);
+}
+int main(){ testDeletion(); testAuthorization(); testConflictAndUnknown(); testSelectionAndFence(); testRead(); std::cout<<"manager passkey tests PASS\n"; }
