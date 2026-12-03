@@ -38,6 +38,7 @@ python3 tests/test_prepare_firmware.py
 if [ -n "${PICO_FIDO_DIR:-}" ]; then
 	python3 tests/test_attach_reserved_port.py
 	python3 tests/test_product_presence.py
+	sh scripts/test-stage-entropy-host.sh
 else
 	printf 'SKIP: fixed upstream staging and product presence (set PICO_FIDO_DIR)\n'
 fi
