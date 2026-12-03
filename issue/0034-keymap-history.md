@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: RAM試験適用・明示採用のホスト試験済み、本体履歴/プロファイル・GUI統合残り
+進捗: RAM試験適用・明示採用・Manager認証接続の局所試験済み、本体履歴/プロファイル・GUI残り
 
 ## 目的
 
@@ -67,3 +67,9 @@
 本処理は旧KCKM v1のホスト側履歴試作に対する接続であり、0061/0082の本体履歴・プロファイルの実装完了を意味しない。接続・認証・履歴操作の排他、結果不明後の別セッションでの永続状態確認、GUI、暗号化保存、製品への接続は残る。物理Flash内容の直接読取りや他クライアントに対する原子的CASは提供しない。
 
 追加統合回帰: 実装のClient/SaveClient/SaveWorkflowと既存の模擬HIDを接続し、RAM試験中の保存要求なし・明示採用・権限失効・保存要求応答消失・誤った受領番号・commit-uncertainを検証した。追加5/5、採用・試験適用計23/23、履歴5/5、既存bulk client 5/5、save client 7/7、合計40/40 PASS。全試験対象の実装・模擬デバイス・試験ファイルをGit blob SHAで照合（転記ローカル実行）。実USB・Flash・全体回帰・製品統合は未実施。
+
+## 第4段階: Manager認証付き試験適用・採用（2026-12-03）
+
+`tools/manager_keymap_trial.py` を追加。既存のManagerAccess、Trial、SaveClientを接続し、履歴のRAMコピー、接続/認証世代の照合、試験ごとの一回限りのSAVE_KEYMAP承認対象、単調増加する保存受領番号、同一サービス内の排他と再入拒否を実装した。候補の登録・RAM適用だけではFlash保存を要求しない。採用保留中や結果不明時には次の試験や履歴編集を拒否する。再接続・再認証による世代変更時は以前のサービスを再利用しない。上位が信頼済みの排他接続とセッション判定を供給する前提であり、他サービスや別プロセスとの排他、物理許可、装置側の原子的反映は代替しない。
+
+局所Python試験9/9 PASS。実装・試験、ManagerAccess、History、Trial、SaveClient、SaveWorkflowはローカル転記とGitHubのblob SHAが一致。config_clientは利用する定数/型/validate_actionを転記し、Clientは模擬装置を使用したため全ファイル同一性は未確認。scripts/test-local.shに登録。製品Secure/GUI、実USB、実機Flash、全体回帰、結果不明後の永続状態照合は未接続。
