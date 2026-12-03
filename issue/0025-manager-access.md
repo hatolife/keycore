@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: HTTP受信・RAM適用・承認排他のホスト統合済み、製品USB/TLS・全経路統合残り
+進捗: HTTP論理チャネル・応答交換のホスト統合済み、製品USB/TLS・旧HID共通排他残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -142,3 +142,13 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試
 ## SS44時間制限型承認設定の内部接続（2026-12-03、0019）
 
 [749f41f](https://github.com/hatolife/keycore/commit/749f41f)、[0720f5f](https://github.com/hatolife/keycore/commit/0720f5f)、[e674aa2](https://github.com/hatolife/keycore/commit/e674aa2): ConfigApprovalSettings/ManagerConfigApprovalでローカルジェスチャー・待機/セッション/保存期限を対象別再認証付き保護設定のRAM候補として固定し、同一ManagerAccess/Coordinatorで適用する。適用直前にSS44側の入力停止、USB世代、core0、FIDO/保存/取引排他を再検査し、既存承認・モード世代を失効する。旧HIDには変更入口を追加しない。現行Basic専用構成では変更不可。0024共通結合境界によるSecure実通信、単一Coordinatorと全経路の接続、保護ストアへの確定保存、他許可方式/入力源/RAM・Flash権限設定は残る。今回未試験。
+
+## HTTP共通応答・交換境界（2026-12-03）
+
+- [9fa4d50](https://github.com/hatolife/keycore/commit/9fa4d50fc2d940ef9d5e7a0b8d9e4469ade696be): `manager_http_response.hpp` に固定HTTPステータス/長さ/セキュリティヘッダーを共通化。成功のみ最大16KiB本文を許可、失敗は空本文。外部文字列をヘッダーへ反映しない。HTMLの静的CSPハッシュは44文字のBase64形式を検査する。no-store、nosniff、フレーム拒否、no-referrer、CSP、Connection: closeを付与。CORS、リダイレクト、Cookie発行なし。
+- [7213d7b](https://github.com/hatolife/keycore/commit/7213d7bd3297592e4186e8d375d190fc3f98d896): 0024の既存ManagerHttpUiの応答生成を共通処理へ置換。HTML/JS/CSPハッシュ/公開API/権限条件は変更せず、生成HTTP応答全体のバイト一致を確認。
+- [109046a](https://github.com/hatolife/keycore/commit/109046aeba396843dd1d10c29664b698c90be72a): `ManagerHttpExchange` で既存ManagerHttpChannel・受信枠を再利用。検証済み要求を一度だけ取得し、GETレンダラーまたはPOST APIコールバックへ渡す。HTTP交換は既定5120byteの受信枠＋5120byteの応答枠（暫定値、製品RAM評価前）。POSTの本文容量は応答枠から512byteのヘッダー予約を除いた量。異常ステータス/過大出力は本文を消去し固定エラーへ変換、切断/期限/世代変更/送信失敗/送信許可拒否で応答を破棄し消去する。送信直前のviewでチャネルと上位の用途別許可を再検査し、単一実行文脈で即時送信する。既存5秒の要求期限を応答配送にも適用する。API処理中の不可逆操作のガード、応答配送失敗時の操作結果の照会、TLS/USB送信キューに残るコピーの消去は別責務。要求の自動再送はしない。
+
+試験: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各3/3 PASS（manager_http_response、manager_http_ui、manager_http_exchange）。新規2試験をCTest登録。既存UIソース・依存ManagerAccess/ManagerHttp/ManagerHttpSlot/ManagerHttpPeer、変更後の全実装・新規試験のGit blob SHAをローカル再構成ソースと照合。UIの改修前後の応答をcmpで完全一致確認。固定ステータス全8種、長さ境界、出力不足、CSP文字列改変、エラー本文拒否、未登録POST、単回ディスパッチ、別TCP、未知経路、過大出力、未定義ステータス、送信権限失効、切断、期限、世代変更、初回GET配送失敗、処理中期限切れ、応答消去を検証。実ブラウザー再試験、全体CTest、ARM、実TLS/USBは未実施。
+
+担当: 0025は受信/応答交換と送信前の通信境界。0024-I1/I2が実際のルート・サービスの選択と機能別送信許可を注入し、0028の認証、0031の保存、0033の鍵寿命、0030の乱数、0026のパスキー処理を接続する。今回のAPIは試験ダブルであり、Secureの機密APIを新規公開していない。未検証の機能は有効化しない。次は旧HIDの共通アクセス・排他の接続口、USB/TLSアダプターを進める。
