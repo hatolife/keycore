@@ -1,5 +1,6 @@
 #pragma once
 #include "manager_vault_inventory.hpp"
+#include "manager_inventory_schema.hpp"
 #include "manager_secret_lifecycle.hpp"
 #include <keycore/manager_http_peer.hpp>
 #include <keycore/manager_write_coordinator.hpp>
@@ -46,6 +47,49 @@ public:
 		});
 		const bool finished=coordinator_.finishWrite(lock);
 		// 保存済みでも返却時の許可が失効した場合は成功を公開しない。再送ではなく再読込みを要求する。
+		if(!finished || (!ok && result==W::Saved)){ return W::Uncertain; }
+		return result;
+	}
+	// UI向けの台帳だけを返し、内部照合表やkey_checkは返さない。
+	template<class Clock,class Aead> bool readInventory(const ManagerHttpPeer& p,SecretBuffer<Capacity>& out,std::size_t& size,std::uint32_t& generation,Clock now,Aead& aead){
+		out.clear(); size=0; generation=0;
+		if(!peer(p) || !owner_.admit(p.channel,ManagerOperation::ReadPasskeys,0,false,now())){ return false; }
+		const auto session=owner_.sessionId(p.channel,now()); const auto lock=coordinator_.beginRead(now()); if(!lock){ return false; }
+		auto permit=[&](){ return peer(p) && session && owner_.sessionId(p.channel,now())==session; };
+		InventoryMetadataValidator validator(nullptr);
+		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,now,permit,[&](const SecretBuffer<32>& dek,auto guard){
+			SecretBuffer<Capacity> local; std::size_t n=0;
+			if(!record_.load(local,n,generation,dek,aead,validator,guard)){ return false; }
+			inventory_schema_detail::Document d(local.data(),n); if(!d.read() || !inventory_schema_detail::schema(d)){ return false; }
+			const auto inv=d.get(1,"inventory"); if(d.length(inv)>Capacity || !guard()){ return false; }
+			size=d.length(inv); std::memcpy(out.data(),d.data(inv),size); return true;
+		});
+		const bool finished=coordinator_.finishRead(lock);
+		if(!ok || !finished){ out.clear(); size=0; generation=0; return false; }
+		return true;
+	}
+	// GUIから受けるのは対象ID・保存世代・付加情報だけ。内部文書を外部から置換させない。
+	template<class Clock,class Aead,class Rng> OwnerLogWrite editMetadata(const ManagerHttpPeer& p,std::uint32_t expected,const std::array<char,33>& id,const std::uint8_t* comment,std::size_t cn,const std::uint8_t* label,std::size_t ln,Clock now,Aead& aead,Rng& rng){
+		using W=OwnerLogWrite;
+		if(!peer(p)){ return W::Denied; }
+		if(!expected || id[32]!=0){ return W::Failed; }
+		for(unsigned i=0;i<32;++i){ if(!((id[i]>='0'&&id[i]<='9')||(id[i]>='a'&&id[i]<='f'))){ return W::Failed; } }
+		if(!inventory_schema_detail::text(comment,cn,512,false,false) || !inventory_schema_detail::text(label,ln,128,false,false)){ return W::Failed; }
+		ManagerWriteTarget target{};
+		if(!coordinator_.reserveNew(ManagerWriteKind::EditPasskeyMetadata,p.channel,p.transport,now(),target)){ return W::Denied; }
+		const auto lock=coordinator_.beginWrite(target,p.transport,now()); if(!lock){ coordinator_.cancelReservation(target); return W::Denied; }
+		auto permit=[&](){ return peer(p) && coordinator_.canContinue(lock,now()); };
+		W result=W::Denied; InventoryMetadataValidator validator(id.data());
+		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,now,permit,[&](const SecretBuffer<32>& dek,auto guard){
+			SecretBuffer<Capacity> local,candidate; std::size_t n=0,size=0; std::uint32_t generation=0;
+			if(!record_.load(local,n,generation,dek,aead,validator,guard)){ result=guard()?W::Failed:W::Denied; return false; }
+			if(generation!=expected){ result=W::Conflict; return true; }
+			if(!validator.plan(candidate,size,local.data(),n,comment,cn,label,ln)){ result=W::Failed; return false; }
+			local.clear();
+			result=record_.replace(expected,candidate,size,dek,aead,rng,validator,guard);
+			return result==W::Saved || result==W::Conflict;
+		});
+		const bool finished=coordinator_.finishWrite(lock);
 		if(!finished || (!ok && result==W::Saved)){ return W::Uncertain; }
 		return result;
 	}
