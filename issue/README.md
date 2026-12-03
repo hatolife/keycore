@@ -54,7 +54,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 再利用型保存試作・通常認証変更ホスト試験済み、RP2040最新記録/実Flash・TLS・限定消去残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 局所195・実CTAP/U2F33・CTest5合格、最新ARM生成・残存経路・製品通信残り | [0018](0018-ctap-e2e.md) |
-| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 固定版Mbed TLS・OpenPGP相互運用・単体復旧HTML実装済み、実ブラウザ受入・世代/障害復旧の製品接続残り | [0024](0024-local-management.md) |
+| [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 固定版暗号・復旧HTML・ペア確定/DEK交換候補試験済み、実ブラウザ受入・製品アンカー/結合残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | PIN・Vault・所有ヒープ消去、設定期限・出力ガード追加済み。継続状態・製品統合・固定版回帰残り | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | SS44履歴保存/RAM復元・Basicコマンド・HTTP承認/照会ホスト試験済み、Secure実通信・バックアップ・製品回帰残り | [0024](0024-local-management.md) |
