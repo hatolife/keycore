@@ -64,3 +64,8 @@
 - SS44 HistoryRuntimeAdapterに承認前の製品Codec検証を追加。共通トランザクションは基準/候補各1952Bを保持し、896Bのcapture作業領域は呼出し側で再利用する。実製品のRAM増分は未測定。
 - ローカルLinuxで再構成した依存ヘッダーを使い、模擬RuntimeのC++14単体試験5群がGCC/Clangの-Wall -Wextra -Werror・ASan/UBSanで各PASS。依存のdynamic_keymap.hppは取得時blob SHAとの一致未確認（他4ヘッダーは一致）。新規ヘッダー・試験ソースのblob SHAを照合。CMake/CTestへ登録したが全体ビルド、実Master接続、HID/操作単位承認、Manager/ブラウザ適用、ARM、実機は未検証。
 - 一般タイミング設定は現SS44のMaster構築時300ms、左右走査の固定値を使用しており、KCHI v1には格納欄がない。保存互換性と左右同期を別途設計し、未移行値を黙って反映しない。
+
+### KCHI設定HID共通層（2026-12-03）
+
+- 16B設定専用HIDにop30（開始）/31（連続受信）/32（一体RAM反映）/33（取消）を割り当てるHistoryConfigurationFeatureを追加。旧KCKM/KCTDの受信・編集と同時実行を拒否し、操作単位承認用prepareCommit/verifyCommit、接続世代変更・応答未回収時の取消を備える。最終8B未満のパケットは末尾ゼロを要求。
+- 模擬Runtimeと既存TransactionFeatureを使用する独立試験5群をローカルGCC/Clang C++14、-Wall -Wextra -Werror・ASan/UBSanで各PASS。既存設定操作への委譲、排他、順序/長さ異常、競合、再送、取消を検査。新規ソースと既存transaction_feature.hppのblob SHA照合。実Master・実DanceFeature・物理承認・製品通信・全CTestは未検証。
