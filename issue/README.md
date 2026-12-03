@@ -27,24 +27,24 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0001](0001-initialize.md) | A | 初期化とローカルビルド準備 | 完了 | 初期化・ローカルビルド準備完了 | — |
 | [0002](0002-auth-upstream.md) | A | 上流認証実装の調査と版固定 | 作業中 | 一部完了。全依存のライセンス・再現性検証残り | — |
 | [0003](0003-uf2-build.md) | A | 認証単体 UF2 の生成 | 完了 | 生成確認完了 | — |
-| [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 作業中 | 上流単体・CTAP2/U2F試験成功、製品版試験残り | — |
+| [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 作業中 | 上流CTAP試験済み、製品パッチ版・物理承認経路ホスト試験残り | — |
 | [0005](0005-pico-hardware-test.md) | A | Pico 1 実機認証試験 | 未着手 | 最終実機確認へ延期（A〜Cを先行） | [0064](0064-hardware-validation.md) |
-| [0006](0006-keyboard-core.md) | B | モジュール基盤・キーボードエンジン (B) | 作業中 | ホスト側の基礎実装完了・実機未検証 | — |
-| [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | 試作実装・ホスト検証完了、ARMビルド成功。実機試験残り | — |
-| [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト側基礎実装完了、Flash永続化残り | — |
-| [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | オフライン変換完了、追加設定の移行・GUI統合残り | — |
+| [0006](0006-keyboard-core.md) | B | モジュール基盤・キーボードエンジン (B) | 作業中 | 基礎実装済み、動的設定・永続化の統合残り | — |
+| [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | ARM・ホスト試験済み、製品版CTAP試験残り | — |
+| [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
+| [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | オフライン変換済み、追加設定移行・GUI統合残り | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 作業中 | Pico SET完了証拠接続・保存/GUI連携残り、実機0069 | — |
-| [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | オフライン試作完了、USB接続・物理配置等残り | — |
+| [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | オフライン試作済み、物理配置・キー選択・統合GUI残り | — |
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 実機は0064に分離、実装・統合・回帰・仕様判断残り | — |
-| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | Pico実験書込み版ARM生成済み、PC保存操作・SS44・実機検証残り | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | D | 設定の二重スロット永続化 (D) | 作業中 | Pico実験書込み版・PC保存共通処理済み、SS44・FIDO回帰残り | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
-| [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合処理のホスト試験済み、ボード・動的設定接続残り | [0014](0014-prehardware-a-g.md) |
-| [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | CTAP2/U2F・PIN変更・管理試験成功、製品版試験残り | [0014](0014-prehardware-a-g.md) |
+| [0017](0017-tap-dance.md) | G | Tap Danceモジュール (G) | 作業中 | Tap/Hold統合ホスト試験済み、ボード・動的設定・GUI接続残り | [0014](0014-prehardware-a-g.md) |
+| [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 標準/縮小CTAP試験済み、製品パッチ版E2E・全回帰残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | E | SS44外部プロジェクト導入 (E) | 作業中 | SS44明示RAM版ARM成功、移管・一括設定・永続化残り | [0014](0014-prehardware-a-g.md) |
-| [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理のARM生成成功、実USB未確認 | [0014](0014-prehardware-a-g.md) |
-| [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算共通処理・RFCベクトル試験済み、認証・保存接続残り | [0014](0014-prehardware-a-g.md) |
+| [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 作業中 | Pico一括設定・USB世代管理ARM成功、保存GUI・統合残り | [0014](0014-prehardware-a-g.md) |
+| [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | HOTP/TOTP計算試験済み、仕様0057・認証/保存接続残り | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 部分回帰済み、全体回帰・最新版生成・依存確認残り | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 作業中 | 範囲整理・実装候補 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 台帳・履歴・暗号化バックアップと認証付きRAM台帳API試作済み、統合GUI残り | [0020](0020-online-configurator.md) |
