@@ -35,3 +35,17 @@ SS44は内蔵配置を使用する。独自ボードは設定読込み後、表�
 新規予約専用フラグ（op9のbyte12–15=1）に対応するop9/10実験ファームウェアのみ。旧版や受付番号の衝突では安全停止し、従来予約への照会や旧形式へのフォールバックは行わない。RAM設定を確認し、物理設定許可・キー解放の状態でチェックボックスを選択して「保存を予約」を押す。必要に応じて本体の追加承認を実施し、「保存結果を照会」を押す。KCKMファイル出力とは別操作。保存待ち/結果不明時はRAM変更も停止する。結果不明の場合は同じページで再接続しても解除せず、実機の保存状態を別途確認する。ページ再読込み・他の設定ツールとの排他は保証しないため、確認せずに再送しない。通常版でのFlash保存・実機は未検証。
 
 WebHIDの接続開始・終了・送信・受信それぞれ5秒で時間切れとなった場合は、そのページの設定HID通信を全面停止する。未完了の転送は遅れて完了する可能性があるため、保存や一括適用を自動再送せず、実機の状態を確認する。ページの停止は本体処理の取消ではない。5秒は暫定値であり、実機の応答時間は未評価。
+
+## 設定HID CLI（実験版）
+
+`tools/config_client.py` はPython 3とHIDAPIのPythonモジュール `hid` を使用する。リポジトリルートから `python tools/config_client.py list` で設定専用Usageの一覧を取得し、表示されたpath_hexを明示指定する。
+
+```sh
+python tools/config_client.py --path-hex PATH info
+python tools/config_client.py --path-hex PATH dump --output keymap.kckm
+python tools/config_client.py --path-hex PATH apply keymap.kckm
+```
+
+applyは書込み対応の実験ファームウェア・物理設定許可・キー解放が前提。通常版では読取のみ。RAMの変更であってFlash保存ではない。同時に他のツールを起動しない。応答消失・不正な要求番号・予約バイト・未知状態・書込み結果不一致を検出した場合、同じClientインスタンスからの通常設定要求を停止する。明示的な一括チャンク拒否に限ってAbortを一度試み、通信結果不明時はAbort/commit/再送を行わない。装置の状態と許可を確認せず別プロセスから再試行しない。同期HIDAPI呼出し自体の時間上限・実USB/Windows互換・プロセス間排他は未検証であり、本体提供型Managerの代替としない。
+
+ローカルCLI試験: `python -m unittest discover -s tests -p 'test_*client.py'`。実装ごとの模擬通信試験であり実USB試験ではない。
