@@ -30,3 +30,5 @@ void keycore_reset_pin_state(void) {
     replace(fido / 'cbor_reset.c', '''    if (keycore_rng_reseed() != 0) { return CTAP2_ERR_PROCESSING; }
     file_initialize_flash(true);
     if (init_fido() != PICOKEYS_OK) { return CTAP2_ERR_PROCESSING; }''', '    if (keycore_reset_fido() != PICOKEYS_OK) { return CTAP2_ERR_PROCESSING; }')
+    # 管理APDUもReset失敗を成功として返さない。
+    replace(fido / 'management.c', '    cbor_reset();\n    return SW_OK();', '    if (cbor_reset() != 0) { return SW_EXEC_ERROR(); }\n    return SW_OK();')
