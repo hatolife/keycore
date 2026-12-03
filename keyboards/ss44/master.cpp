@@ -210,7 +210,11 @@ PresenceInput readFidoPresence(){
 		if((FidoSuppress || FidoConditional) && (sample.raw|sample.stable)){ return {}; }
 		return {sample.raw|sample.stable,false,true,false};
 	}
-	if(!fidoCaptureActive || !fidoSampleValid || fidoScanFailed || now-fidoSample.now>5u){ return {}; }
+	if(!fidoCaptureActive || !fidoSampleValid || fidoScanFailed || now-fidoSample.now>5u){
+		fidoScanFailed=true;
+		if(FidoConditional){ master.endConditionalPresence(false,false); }
+		return {};
+	}
 	if(FidoConditional){
 		if(master.conditionalPresenceFailed()){ return {}; }
 		const auto mask=master.conditionalPresenceSeen();
@@ -245,7 +249,10 @@ void afterFidoScan(std::uint32_t now){
 	if(!fidoCaptureActive || !presenceActive() || fidoScanFailed){ return; }
 	if(FidoSuppress){ fidoSampleValid=master.takeLocalPhysical(now,fidoSample); }
 	else{ fidoSampleValid=master.localPresenceSample(now,fidoSample); }
-	if(!fidoSampleValid){ fidoScanFailed=true; }
+	if(!fidoSampleValid){
+		fidoScanFailed=true;
+		if(FidoConditional){ master.endConditionalPresence(false,false); }
+	}
 }
 #endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
