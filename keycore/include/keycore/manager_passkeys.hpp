@@ -48,8 +48,9 @@ struct ManagerPasskeyRecord {
 };
 struct ManagerPasskeyCatalog { std::uint64_t view=0; std::uint32_t existing=0,remaining=0; };
 // Backendは信頼済み内部層。info/read/contains/eraseの全操作で対象セッションのcm権限を強制する。
-// info(session,info), read(session,index,record), contains(session,identity,found), erase(session,revision,index,identity) はboolを返す。
+// info(session,info), read(session,index,record), contains(session,identity,found), erase(session,revision,index,identity,permit) はboolを返す。
 // eraseは同一世代・同一指紋の単一discoverable credentialのみを原子的に削除する。指紋はcredential ID/RP/user handle等を一意に拘束する。
+// now(fallback)は長時間処理後の信頼済み単調時計を返し、eraseは不可逆処理の直前にもpermitを検査する。
 // 全ストレージアクセスは同じCoordinatorの排他下で同期実行し、途中で他の処理を実行しない。未接続のBackendでは機能を有効化しない。
 template<class Backend> class ManagerPasskeys {
 	using R=ManagerPasskeyResult;
@@ -77,6 +78,7 @@ public:
 	ManagerPasskeys(const ManagerPasskeys&)=delete;
 	ManagerPasskeys& operator=(const ManagerPasskeys&)=delete;
 	~ManagerPasskeys(){ clear(); }
+	std::uint32_t currentTime(std::uint32_t fallback){ return backend_.now(fallback); }
 	void poll(std::uint32_t now){
 		if(view_ && (generation_!=access_.generation() || owner_.sessionId(channel_,now)!=session_ || now-opened_>=60000u || (pending_.target && !coordinator_.reservationValid(pending_,now)))){ clear(); }
 	}
@@ -92,7 +94,7 @@ public:
 		const auto lock=coordinator_.beginRead(now); if(!lock){ return R::Busy; }
 		ManagerPasskeyInfo current{};
 		const bool ok=backend_.info(session,current);
-		coordinator_.finishRead(lock);
+		coordinator_.finishRead(lock); now=currentTime(now);
 		if(!ok || !valid(current)){ return R::Unavailable; }
 		if(!session || owner_.sessionId(p.channel,now)!=session || p.generation!=access_.generation()){ return R::Denied; }
 		view_=++serial_; channel_=p.channel; generation_=p.generation; session_=session; opened_=now; info_=current;
@@ -107,9 +109,9 @@ public:
 		const auto lock=coordinator_.beginRead(now); if(!lock){ return R::Busy; }
 		ManagerPasskeyInfo before{},after{};
 		const bool ok=backend_.info(session_,before) && before==info_ && backend_.read(session_,index,selected_) && selected_.valid() && backend_.info(session_,after) && after==before;
-		coordinator_.finishRead(lock);
+		coordinator_.finishRead(lock); now=currentTime(now);
 		if(!ok){ clear(); return R::Conflict; }
-		if(owner_.sessionId(p.channel,now)!=session_ || p.generation!=access_.generation()){ clear(); return R::Denied; }
+		if(owner_.sessionId(p.channel,now)!=session_ || p.generation!=access_.generation() || now-opened_>=60000u){ clear(); return R::Denied; }
 		index_=index; selectedValid_=true; out=selected_.display; return R::Ok;
 	}
 	// 削除対象は直前に表示した1件に限る。対象を選択した後で別のレコードに差し替えない。
@@ -136,11 +138,11 @@ public:
 		if(!lock){ clear(); return R::Denied; }
 		ManagerPasskeyInfo before{},after{}; ManagerPasskeyRecord current{};
 		R result=R::Conflict;
-		if(backend_.info(session_,before) && before==info_ && backend_.read(session_,index_,current) && current.valid() && current==selected_ && coordinator_.canContinue(lock,now)){
+		if(backend_.info(session_,before) && before==info_ && backend_.read(session_,index_,current) && current.valid() && current==selected_ && coordinator_.canContinue(lock,currentTime(now))){
 			// 削除呼出し後は失敗も結果不明として扱い、同じ予約で再実行しない。
 			result=R::Unknown;
 			bool found=true;
-			if(backend_.erase(session_,before.revision,index_,selected_.identity) && backend_.info(session_,after) && valid(after) && after.revision>before.revision && before.existing && after.existing==before.existing-1 && backend_.contains(session_,selected_.identity,found) && !found && coordinator_.canContinue(lock,now)){ result=R::Ok; }
+			if(backend_.erase(session_,before.revision,index_,selected_.identity,[&](){ return coordinator_.canContinue(lock,currentTime(now)); }) && backend_.info(session_,after) && valid(after) && after.revision>before.revision && before.existing && after.existing==before.existing-1 && backend_.contains(session_,selected_.identity,found) && !found && coordinator_.canContinue(lock,currentTime(now))){ result=R::Ok; }
 		}
 		wipe(current); coordinator_.finishWrite(lock); clear(); return result;
 	}
