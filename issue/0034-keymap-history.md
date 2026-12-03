@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 個別編集・容量変更の共有Flash結合/省RAM経路試験済み、製品承認/RAM/通信/GUI統合残り
+進捗: SS44履歴保存/RAM復元・共通承認・ホスト一覧取得試験済み、製品通信/GUI/バックアップ統合残り
 
 ## 目的
 
@@ -99,3 +99,9 @@ GCC/Clang C++14 ASan/UBSanで新規確認試験、既存容量変更回帰、Man
 確定一覧・個別編集予約をHistoryReservedServiceから実HistoryStore/StorageJournalへ接続した（9ec7bb0、819efc2、47795aa）。24KiB構成の模擬Flash試験で権限失効、競合、中断、コミット不確定後の拒否、再起動照合、旧領域・認証領域保持を検証した。48KiB構成では既存の現在画像・確認画像バッファを再利用するcompact APIを追加した（ed61b2f、73e8e2a、e4a9920、0fac307）。従来APIは維持する。確認後の候補は同一排他区間で生成し、改訂+1・権限を再検査し、ジャーナルへ複写する。外部全画像2個（40,384B）を不要にした。ホスト試験の関連オブジェクト合計は125,216B→84,832Bであり、ARM実測/ピークRAMではない。
 
 48KiB KCHI実形式で個別編集・容量変更の全106中断境界（85物理操作・20読取り検証段階）、旧形式移行の全86境界、競合・許可失効・不確定コミットをGCC/Clang C++14 ASan/UBSanで各PASS（e5ca2b1）。既存CTest登録済みの試験を拡張した。必要なヘッダ・試験を個別取得しGit blob SHAを照合。全CTest、ARM、実機Flash、製品承認/通信/GUI統合は未実施。
+
+## 第9段階: SS44のRAM反映・認証共有・一覧取得（2026-12-03）
+
+本体のop20/21/22とPython一覧取得を接続し、UTF-8名称、ID/保護/種別、全件数・改訂、接続/権限失効を検査。局所Python試験18/18 PASS（実装・試験のGit blob SHA一致、通信は模擬Client）。SS44の実Masterと48KiB履歴保存サービスを接続し、KCKM/KCTDの一括RAM適用、未採用RAM変更の拒否、通常保存との排他、確定前中止、確定後RAM反映失敗時の追加保存禁止・再起動復元を実装。compact APIを再利用し外部の全画像を不要にした。
+
+`manager_history_write.hpp` を追加し、同じManagerWriteCoordinatorのSaveKeymap予約・物理承認・Secure再認証・接続世代と不変操作を拘束。外側タスクが最新の許可と時計を供給し保存を進める。Basic/Secure認証、FIDO排他、別チャネル拒否、再認証不足、30秒失効、切断、保存中の権限失効をSS44実装と模擬Flashで検証。GCC/Clang C++14 ASan/UBSanでSS44 runtimeとapproval storeの局所試験PASS。取得した依存ヘッダ・実装・試験はGit blob SHA一致。実装 665802f、試験 e5ec2b7、CTest登録 6b601b6。製品の実USB/TLS、共通Coordinatorの実インスタンスとの配線、操作結果応答、GUI、暗号化バックアップのKCHI対応、全体回帰・ARM・実機は未完了。
