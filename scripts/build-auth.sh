@@ -54,6 +54,21 @@ case "$ss44_restore" in
 	1) [ "$ram_config" = 1 ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] || { printf 'SS44 restore requires the migrated guarded RAM board\n' >&2; exit 2; } ;;
 	*) printf 'Invalid KEYCORE_EXTERNAL_FLASH_RESTORE\n' >&2; exit 2 ;;
 esac
+# SS44の書込み版は起動復元・固定TinyUSB・予約領域の組合せだけで明示生成する。
+ss44_save=${KEYCORE_SS44_APPROVAL_SAVE_PREVIEW:-0}
+case "$ss44_save" in
+	0) ;;
+	1) [ "$ss44_restore" = 1 ] || { printf 'SS44 approval save requires explicit restore configuration\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_APPROVAL_SAVE_PREVIEW=ON ;;
+	*) printf 'Invalid KEYCORE_SS44_APPROVAL_SAVE_PREVIEW\n' >&2; exit 2 ;;
+esac
+ss44_dance=${KEYCORE_SS44_TAP_DANCE_PREVIEW:-0}
+case "$ss44_dance" in
+	0) ;;
+	1) [ "$ram_config" = 1 ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] || { printf 'SS44 Tap Dance requires migrated guarded RAM configuration\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_TAP_DANCE_PREVIEW=ON ;;
+	*) printf 'Invalid KEYCORE_SS44_TAP_DANCE_PREVIEW\n' >&2; exit 2 ;;
+esac
 # 読取り専用の試作ポートは予約版Pico 1のみ明示的に有効化する。
 port=${KEYCORE_EXPERIMENTAL_RESERVED_PORT:-0}
 case "$port" in
@@ -136,6 +151,8 @@ if [ "$write_save" = 1 ]; then name="$name-write"; fi
 if [ "$split_raw" = 1 ]; then name="$name-split-v2"; fi
 if [ "$ram_config" = 1 ]; then name="$name-ram"; fi
 if [ "$ss44_restore" = 1 ]; then name="$name-restore"; fi
+if [ "$ss44_save" = 1 ]; then name="$name-approval-save"; fi
+if [ "$ss44_dance" = 1 ]; then name="$name-tap-dance"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
