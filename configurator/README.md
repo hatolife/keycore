@@ -49,3 +49,27 @@ python tools/config_client.py --path-hex PATH apply keymap.kckm
 applyは書込み対応の実験ファームウェア・物理設定許可・キー解放が前提。通常版では読取のみ。RAMの変更であってFlash保存ではない。同時に他のツールを起動しない。応答消失・不正な要求番号・予約バイト・未知状態・書込み結果不一致を検出した場合、同じClientインスタンスからの通常設定要求を停止する。明示的な一括チャンク拒否に限ってAbortを一度試み、通信結果不明時はAbort/commit/再送を行わない。装置の状態と許可を確認せず別プロセスから再試行しない。同期HIDAPI呼出し自体の時間上限・実USB/Windows互換・プロセス間排他は未検証であり、本体提供型Managerの代替としない。
 
 ローカルCLI試験: `python -m unittest discover -s tests -p 'test_*client.py'`。実装ごとの模擬通信試験であり実USB試験ではない。
+
+## 独立オフライン復旧HTML（開発・検証用）
+
+OpenPGP.js 6.3.3 の公式npm配布物を固定し、アーカイブと実行JSのSHA-256を検証して単体HTMLを生成する。リポジトリルートで実行する。
+
+```sh
+npm pack openpgp@6.3.3 --ignore-scripts
+python3 scripts/build_recovery_html.py openpgp-6.3.3.tgz recovery.html
+```
+
+生成時以外にネットワークは不要。生成されたファイルを信頼済みのローカルブラウザーで直接開く。Secure ContextとWebCryptoが利用できない場合は無効状態を維持する。暗号ライブラリをCDNから取得しない。既存ファイルへの上書きは拒否する。
+
+対応はバイナリOpenPGP（RFC4880互換、AES256/MDC、iterated salted S2K）の単一メッセージで、公開鍵・パスフレーズ・両者併用。公開鍵は本人確認済みの完全なv4フィンガープリント最大8件。復号手段はOR条件とし、生成する鍵はパスフレーズ保護されたv4 ECC鍵。新規パスフレーズの暫定下限16文字・上限UTF-8 256byteは強度の保証ではない。v6/AEAD・署名付き入力・ASCII armorのメッセージ形式には対応しない（鍵ファイルのarmorは対応）。復元候補の閲覧・選択範囲の暗号化ダウンロードのみで、実機への書込みや鍵登録は行わない。FIDO秘密鍵/PIN/OTPシードの復元は対象外。鍵失効は既存バックアップに遡及しない。
+
+試験用の配布JSをアーカイブから展開し、次の試験を実行する。Python Playwright・GnuPG・Node.js 22以降が必要。file://試験はChromiumの通常のローカルファイルアクセスが許可された環境で実行する。必要に応じてKEYCORE_CHROMIUMにブラウザー実行ファイルのパスを指定する。
+
+```sh
+tar -xf openpgp-6.3.3.tgz
+KEYCORE_OPENPGP_JS="$PWD/package/dist/openpgp.min.js" node tests/recovery_crypto.js
+KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_page.py
+KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_file.py
+```
+
+固定版のブラウザー用JSとGnuPGの相互運用をNode.jsで確認済み。Chromiumの画面/CSP試験は模擬暗号アダプターで確認済み。実ファイル起動の試験は現行の試験環境の管理者ポリシーにより未完了。正式配布前に実ブラウザー/Windowsでの動作・通信なしの検証、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
