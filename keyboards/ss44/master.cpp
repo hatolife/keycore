@@ -121,6 +121,7 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 ManagerAccess managerAccess({true,false,false,ManagerTransport::ConfigHid});
 ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy);
+bool acceptsApprovalSettings(const ConfigApprovalPolicy& policy);
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 constexpr std::uint32_t ApprovalPolicyAllowed=ConfigSourceKeys;
 bool applyFidoSettings(const FidoPresenceConfig& policy);
@@ -134,7 +135,7 @@ ConfigButtonInput approvalButton(ConfigSourceGap);
 ConfigGpioPort approvalGpioPort;
 ConfigGpio<ConfigGpioPort> approvalGpio(approvalGpioPort);
 #endif
-ConfigApprovalSettings approvalSettings(managerAccess,{ConfigApprovalGesture,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs,ConfigInitialStyle},ApprovalPolicyAllowed,applyApprovalSettings);
+ConfigApprovalSettings approvalSettings(managerAccess,{ConfigApprovalGesture,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs,ConfigInitialStyle},ApprovalPolicyAllowed,applyApprovalSettings,acceptsApprovalSettings);
 ConfigGesture entryGesture(ConfigEntryGesture,ConfigAllowedKeys);
 std::uint32_t writeToken=0;
 bool releaseTracked=false,heldSaveReserved=false;
@@ -333,13 +334,17 @@ bool applyFidoSettings(const FidoPresenceConfig& policy){
 	finishFidoCapture(false); approvalHid.reset(); approvalButton.reset(); entryGesture.reset(); releaseTracked=false; releaseMask=0; heldSaveReserved=false; return true;
 }
 #endif
+bool acceptsApprovalSettings(const ConfigApprovalPolicy& policy){
+	if(!policy.valid(ApprovalPolicyAllowed) || (policy.style==ConfigApprovalStyle::Held && ConfigApprovalSource!=1)){ return false; }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	if(!ConfigExternalApproval && !fidoConfig().valid(policy.gesture.keys)){ return false; }
+#endif
+	return true;
+}
 // Secureの保護設定サービスだけが呼ぶ。入力停止と保存排他は適用直前にも検査する。
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy){
 	const auto now=to_ms_since_boot(get_absolute_time());
-	if(get_core_num()!=0 || managerAccess.mode()!=ManagerMode::Secure || !session.matches(keycore_usb_generation(),available()) || !authIdle() || !inputsIdle(now) || !usbQuiet() || writeToken || transactionActive() || !policy.valid(ApprovalPolicyAllowed) || (policy.style==ConfigApprovalStyle::Held && ConfigApprovalSource!=1)){ return false; }
-	#ifdef SS44_FIDO_LOCAL_PRESENCE
-	if(!ConfigExternalApproval && !fidoConfig().valid(policy.gesture.keys)){ return false; }
-#endif
+	if(get_core_num()!=0 || managerAccess.mode()!=ManagerMode::Secure || !session.matches(keycore_usb_generation(),available()) || !authIdle() || !inputsIdle(now) || !usbQuiet() || writeToken || transactionActive() || !acceptsApprovalSettings(policy)){ return false; }
 	if(!approvalFlow.configure(policy.gesture,policy.waitMs,policy.sessionMs,policy.saveMs)){ return false; }
 	approvalHid.configureApproval(policy.gesture,static_cast<std::uint8_t>(policy.style)); approvalButton.reset(); heldSaveReserved=false; entryGesture.reset(); releaseTracked=false; releaseMask=0; return true;
 }
