@@ -1,10 +1,13 @@
 import sys
+import json
+import subprocess
+import tempfile
 from pathlib import Path
 import unittest
 import struct
 import zlib
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from import_vial import convert, action
+from import_vial import convert, action, inspect
 
 
 class ImportTest(unittest.TestCase):
@@ -33,6 +36,49 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(convert(data,7,drop_mouse=True,drop_boot=True,allow_advanced=True)[1]['ignored_advanced'],['macro'])
         data['layout'][1][0][2]='KC_A'
         with self.assertRaises(ValueError): convert(data,7,drop_mouse=True,drop_boot=True,allow_advanced=True)
+
+    def test_inspection(self):
+        data={'version':1,'layout':[[['KC_A','KC_MS_L','QK_BOOT','UNKNOWN',42]]],'macro':[[1]],'settings':{'example':175},'layout_options':3}
+        report=inspect(data,7,drop_mouse=True)
+        self.assertFalse(report['convertible'])
+        self.assertEqual(report['blocked_advanced'],['macro'])
+        self.assertEqual(report['ignored_advanced'],[])
+        self.assertEqual([e['col'] for e in report['unsupported_keys']],[2,3,4])
+        self.assertEqual(report['dropped'],[{'layer':0,'row':0,'col':1,'key':'KC_MS_L'}])
+        self.assertEqual(report['unconverted_settings'],{'example':175})
+        self.assertEqual(report['unconverted_layout_options'],3)
+        with self.assertRaises(ValueError): convert(data,7,drop_mouse=True)
+        data['layout'][0][0][3:] = ['KC_B','KC_C']
+        opts={'drop_mouse':True,'drop_boot':True,'allow_advanced':True}
+        report=inspect(data,7,**opts)
+        self.assertTrue(report['convertible'])
+        self.assertEqual(report['ignored_advanced'],['macro'])
+        self.assertEqual(convert(data,7,**opts)[1],report)
+
+    def test_invalid_board(self):
+        data={'version':1,'layout':[[['KC_A']]]}
+        for board in (0,-1,True,1.0,0x100000000):
+            with self.subTest(board=board), self.assertRaises(ValueError): inspect(data,board)
+        self.assertTrue(inspect(data,0xffffffff)['convertible'])
+
+    def test_inspect_cli(self):
+        script=Path(__file__).resolve().parents[1]/'tools'/'import_vial.py'
+        with tempfile.TemporaryDirectory() as root:
+            src=Path(root)/'layout.vil'
+            src.write_text(json.dumps({'version':1,'layout':[[['QK_BOOT']]]}))
+            before=src.read_bytes()
+            cmd=[sys.executable,str(script),str(src),'--board-id','7','--inspect']
+            result=subprocess.run(cmd,capture_output=True,text=True)
+            self.assertEqual(result.returncode,1)
+            self.assertFalse(json.loads(result.stdout)['convertible'])
+            result=subprocess.run(cmd+['--drop-boot'],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0)
+            self.assertTrue(json.loads(result.stdout)['convertible'])
+            self.assertEqual(list(Path(root).iterdir()),[src])
+            self.assertEqual(src.read_bytes(),before)
+            result=subprocess.run(cmd+['--output',str(src)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,2)
+            self.assertEqual(src.read_bytes(),before)
 
 if __name__=='__main__':
     unittest.main()
