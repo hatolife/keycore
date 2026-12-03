@@ -187,3 +187,11 @@ SaveTransferGateを追加し、USB完了証拠の記録・単回消費・段階�
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS（実UsbSaveEvents/UsbSaveCompletion/UsbSetCompletion、設定処理・物理書込みは模擬）。転送完了前、証拠待ち、段階ごとの再取得、旧世代/新SETUP/対象差替え、ガード中の失効、単回性、resetと既存HIDアダプターへの委譲を検証。既存3依存ヘッダー、新規ヘッダー、変更HIDヘッダー、試験のblob SHA照合済み。CTest登録済み。実SaveFeatureの既存回帰・全体CMake/CTest・Pico/SS44 ARM生成・実機は未実施。実装 d0b0ec6e0c56f071585f2e52b9125878b225ebc7 / 270ea79c1a568b3892f569f3c47b1da1b4b5864e / 1eb0ed6d3b42f4ccc083a7c85f765b2e46974552、試験 a2031386309f7a8a2cf057f62329635213cc1f55、登録 2ca6aa78bd069e61328542aebde27ac58e3f31b3。
 
 次: ConfigApprovalFlowと保存HIDの予約/結果照会・証拠待ち状態を接続し、SaveTransferGateで実外側タスクを実行する。SS44の実Master、権限・IRQガード・物理Port・ARM生成と回帰は残る。
+
+### 追加承認付き保存HIDの共通接続（2026-12-03）
+
+ApprovedSaveAdapter/ApprovedSaveHidを追加。既存SaveFeature（設定HID v1 op9/10）とConfigApprovalFlowを接続し、編集用のallowed/idleと保存のWaiting/Ready/Cancelを区別した。初回承認待ちは信頼済み本体制御からだけbeginSessionを呼ぶ。追加承認待ち・入力停止証拠不足ではUSB完了証拠を消費せず、通常pollは予約の検査だけとする。保存段階実行時は接続世代、一括取引状態、実行時証拠、USB完了許可、呼出し側ガードを再取得し、失効時は安全側に中断する。予約/結果照会の既存ワイヤー形式を維持し、即時拒否の結果も同一receiptで照会可能。CommitUncertainをreset・接続変更後も保持し、編集と再保存を拒否する。SET_REPORT完了、信頼済み初回待機開始、実入力停止証拠の分類、IRQ最終ガードは上位ボード制御の責務。製品Flash書込みは未有効化。
+
+新規ss44_approved_save_hid試験と既存save_hid_completionをGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで各2/2 PASS。実ConfigApprovalFlow、LocalCapture/LocalPhysicalInput/Debounce、SaveFeature/TransactionFeature、UsbSaveEvents、KeymapStore/StorageJournalを使い、Master/実走査・Flash・SET受信は模擬。SS44サイズ220アクションで初回/追加承認前の拒否、編集/一括取引の排他、GETのデータ/ステータス両転送完了、段階ごとの単回性、消去後100msの証拠待ち、時計が進む場合、正常完了、旧世代の復元、USBガード失効・権限/入力/対象変更、中断、コミット結果不確定の保持と再要求禁止を検証。取得済みの依存ヘッダーおよび既存試験のblob SHA一致。新規実装・試験のblob SHA一致、CTest登録済み。全体CMake/CTest・Pico/SS44 ARM・実機は未実施。実装 77200382d48fb2fd731973a92e8cd920f23ce64c、試験 b5b0212a90b1919844544afc85557166e71969a4、登録 8389fe5733b31dc708bd18356060064512b4b26f。
+
+次は実SS44 Master/USBコールバックと外側タスクへの接続、入力停止証拠のReady/Waiting/Cancel分類、実ReservedKeymapStore/IRQ最終ガードとの統合、ARM生成と全体回帰。履歴・プロファイルの実保存統合は0082/0034と連携する。
