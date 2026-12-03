@@ -57,9 +57,10 @@ void testHistoryBackupEntry(){
 	CHECK(Import::whole(current,incoming,scratch,candidate,board,1,g,codec)==S::Ready && restored.decode(candidate,board,g,codec) && restored.entries[1].image==prior);
 	const auto before=bytes;
 	CHECK(!Backup::encode(incoming,99,board,g,bytes,codec) && bytes==before);
-	for(auto offset:{0u,3u,4u,8u,12u,16u,20u,22u,56u,80u,96u,992u,2031u}){
+	for(auto offset:{0u,3u,4u,8u,12u,20u,22u,56u,80u,96u,992u,2031u}){
 		auto bad=bytes; bad[offset]^=0xff; CHECK(!Backup::decode(bad,board,entry,codec) && !entry.info.id);
 	}
+	auto zeroId=bytes; imageWrite32(zeroId.data()+16,0); CHECK(!Backup::decode(zeroId,board,entry,codec) && !entry.info.id);
 	CHECK(!Backup::decode(bytes,board+1,entry,codec) && !entry.info.id);
 	CHECK(Backup::decode(bytes,board,entry,codec)); entry.image[16+896+12]^=1;
 	CHECK(Import::singleEntry(current,entry,board,0,scratch,candidate,board,1,g,codec)==S::Invalid);
