@@ -1,0 +1,1 @@
+0030: verify PIN/Reset/journal/legacy migration/retry guards on the current main (2026-12-03).
