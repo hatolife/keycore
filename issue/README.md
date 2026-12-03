@@ -75,7 +75,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0049](0049-usb-set-completion.md) | D/E | 設定HID SET_REPORTの実転送完了検査 (D) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0048](0048-ss44-configuration-session.md) |
 | [0050](0050-runtime-memory.md) | I | 実行時RAMの予算管理・割当制限（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | — |
 | [0051](0051-repository-layout.md) | E | リポジトリ構成整理とSS44の移管 | 完了 | 移管・外部CMake・ホスト試験・ARM生成確認完了、旧ブランチ保持 | — |
-| [0052](0052-spec-decisions.md) | A–G | 仕様検討事項（利用者判断） | 作業中 | 子チケットで利用者判断を管理 | — |
+| [0052](0052-spec-decisions.md) | A–G | 仕様検討事項（利用者判断） | 完了 | 全11子チケットの仕様決定・関連実装への反映完了 | — |
 | [0053](0053-manager-platform.md) | D | Managerの実装方式 | 完了 | 本体Web UI・複数モード・FIDO独立を決定、実装は0024/0025等 | [0052](0052-spec-decisions.md) |
 | [0054](0054-manager-auth-choice.md) | D/G | Managerの利用者認証方式 | 完了 | 専用PIN/パスフレーズ・復旧方針を決定、実装は0028 | [0052](0052-spec-decisions.md) |
 | [0055](0055-backup-crypto-choice.md) | D/G | バックアップ暗号化方式・復旧鍵 | 完了 | 暗号方式・鍵管理・復旧UI方針決定、実装は0031/0035 | [0052](0052-spec-decisions.md) |
@@ -86,7 +86,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0060](0060-keyboard-modules-choice.md) | G | 追加キーボード機能の採用範囲 | 完了 | 初期Tap Dance・後続5機能・モジュール境界・Vial移行方針決定 | [0052](0052-spec-decisions.md) |
 | [0061](0061-ondevice-history-choice.md) | D | キーボード設定履歴の保存先 | 完了 | 初期本体保存・履歴3/プロファイル3・可変数・容量概算、将来保存先選択を決定 | [0052](0052-spec-decisions.md) |
 | [0062](0062-license-choice.md) | A | KeyCoreのライセンス・配布方針 | 完了 | 独自部分MIT・上流条件維持・サンプル配布/Fork生成を決定、監査は0002 | [0052](0052-spec-decisions.md) |
-| [0063](0063-presence-choice.md) | A/C | 通常物理キーによる認証承認 | 未着手 | 比較・推奨案を記載済み、利用者判断待ち | [0052](0052-spec-decisions.md) |
+| [0063](0063-presence-choice.md) | A/C | 通常物理キーによる認証承認 | 完了 | 承認方式選択・非準拠実験モード・ボード既定・通知・入力抑止を決定 | [0052](0052-spec-decisions.md) |
 | [0064](0064-hardware-validation.md) | A–G | 実機検証 | 未着手 | 実機未接続、前提実装完了・実機環境待ち | — |
 | [0065](0065-keyboard-hardware.md) | B/E/F/G | キーボード入力・操作感の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0066](0066-composite-hardware.md) | A/C/F | 複合USB・認証物理承認の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
