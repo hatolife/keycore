@@ -47,6 +47,7 @@ template<std::size_t N,class Aead,class Rng> bool sealVaultData(VaultDataImage<N
 }
 // 最新の期待世代は外部の信頼済み保存層から渡す。失敗時は平文を公開しない。
 template<std::size_t N,class Aead> bool openVaultData(SecretBuffer<N>& out,const VaultDataBinding& expected,const SecretBuffer<32>& dek,const std::uint8_t* image,std::size_t size,Aead& aead){
+	static_assert(N>0 && N<=vault_data_detail::MaxPayload,"invalid vault payload size");
 	using namespace vault_data_detail;
 	if(out.data()==dek.data()){ return false; }
 	out.clear();
