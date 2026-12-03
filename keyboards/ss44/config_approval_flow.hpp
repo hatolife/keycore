@@ -32,7 +32,7 @@ template<class Master,std::size_t Actions,class Store> class ConfigApprovalFlow 
 		else{ capture(0); }
 	}
 public:
-	ConfigApprovalFlow(Master& master,keycore::DynamicKeymap& map,Store& store,std::uint32_t board,keycore::ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t waitMs=30000):master_(master),keys_(spec.keys),allowed_(allowed),waitMs_(waitMs),controller_(spec,allowed),save_(map,store,board,30000,controller_){}
+	ConfigApprovalFlow(Master& master,keycore::DynamicKeymap& map,Store& store,std::uint32_t board,keycore::ConfigGestureSpec spec,std::uint32_t allowed,std::uint32_t waitMs=30000,std::uint32_t sessionMs=300000,std::uint32_t saveMs=30000):master_(master),keys_(spec.keys),allowed_(allowed),waitMs_(waitMs),controller_(spec,allowed,sessionMs,saveMs),save_(map,store,board,saveMs,controller_){}
 	bool valid() const{ return allowed_ && !(keys_&~allowed_) && waitMs_>=1000u && waitMs_<=30000u && controller_.valid(); }
 	bool beginSession(const Evidence& e){
 		refresh(e);
@@ -47,6 +47,12 @@ public:
 	bool readyToSave() const{ return save_.pending() && !waiting_ && (controller_.saveState()==Approval::Approved || controller_.saveState()==Approval::Active); }
 	// IRQ停止中にも予約対象と現在の証拠を検査する。保存処理や予約解除は呼ばない。
 	bool writePermitted(const Evidence& e){ return save_.permitted(e,save_.target()); }
+	// 通知専用の参照。許可更新や予約操作を行わない。
+	std::uint32_t noticeRemaining(std::uint32_t now) const{
+		if(waiting_){ if(now-began_>=waitMs_){ return 0; } return waitMs_-(now-began_); }
+		if(save_.pending()){ return controller_.saveRemaining(now); }
+		return controller_.remaining(now);
+	}
 	std::uint32_t remaining(const Evidence& e){ refresh(e); if(waiting_){ return waitMs_-(e.now-began_); } if(save_.pending()){ return controller_.saveRemaining(e.now); } return controller_.remaining(e.now); }
 	bool sessionAllowed(const Evidence& e){ refresh(e); return eligible(e) && controller_.poll(e.context,e.now); }
 	// 編集権限のみを返す。入力停止・通信完了・一括取引の排他は呼出し側で別途検査する。

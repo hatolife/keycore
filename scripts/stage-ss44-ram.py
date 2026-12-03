@@ -39,6 +39,34 @@ bool keycore_ss44_led_compatible(void) {
            led_driver == &led_driver_ws2812;
 }
 '''
+	# 既存のLED処理でのみ表示する。明示的な点滅・FIDO・USB状態を優先する。
+	anchor = '    uint8_t state = led_state;'
+	if text.count(anchor) != 1:
+		raise ValueError('unexpected LED task anchor')
+	text = text.replace(anchor, '''#ifdef SS44_APPROVAL_SAVE_PREVIEW
+    extern bool keycore_ss44_config_notice(uint32_t, uint8_t*, uint8_t*);
+    bool keycore_ss44_led_compatible(void);
+    static bool notice_active = false;
+    static uint32_t notice_last_ms = 0;
+    uint8_t notice_color = 0, notice_brightness = 0;
+    if (led_mode == MODE_MOUNTED && keycore_ss44_led_compatible() &&
+            keycore_ss44_config_notice(now, &notice_color, &notice_brightness)) {
+        const uint8_t colors[] = {LED_COLOR_OFF, LED_COLOR_CYAN, LED_COLOR_MAGENTA, LED_COLOR_RED, LED_COLOR_WHITE};
+        if (!notice_active || now - notice_last_ms >= 20u) {
+            led_driver->set_color(notice_color < sizeof(colors) ? colors[notice_color] : LED_COLOR_OFF,
+                                  notice_brightness, 1.0f);
+            notice_last_ms = now;
+        }
+        notice_active = true;
+        return;
+    }
+    if (notice_active) {
+        notice_active = false;
+        last_led_update_ms = now - 3u;
+        start_ms = stop_ms = now;
+    }
+#endif
+    uint8_t state = led_state;''', 1)
 	path.write_bytes(text.encode('utf-8'))
 
 

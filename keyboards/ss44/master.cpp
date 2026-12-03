@@ -39,6 +39,11 @@ extern "C" bool is_req_button_pending(void);
 #include <flash/staged_reserved_port.hpp>
 #include <reserved_keymap_store.hpp>
 #include <keycore/manager_access.hpp>
+#include <keycore/config_notice.hpp>
+#include "config_approval_policy.hpp"
+#ifndef SS44_CONFIG_NOTICE_STYLE
+#define SS44_CONFIG_NOTICE_STYLE 0
+#endif
 #endif
 #include <transaction_feature.hpp>
 #ifdef SS44_TAP_DANCE_PREVIEW
@@ -95,21 +100,21 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
 ManagerAccess managerAccess({true,false,false});
-ConfigGesture entryGesture({ConfigGestureKind::ChordHold,ConfigApprovalKeys,3000u,150u},ConfigAllowedKeys);
+ConfigGesture entryGesture(ConfigEntryGesture,ConfigAllowedKeys);
 std::uint32_t writeToken=0;
 bool releaseTracked=false;
 std::uint32_t releaseMask=0;
 bool writeCheck();
 StagedRp2040FlashPort approvalPort(writeCheck);
 ReservedKeymapStore<KeyCount*Layers,StagedRp2040FlashPort> approvalStore(approvalPort,BoardId);
-ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore)> approvalFlow(master,dynamic,approvalStore,BoardId,{ConfigGestureKind::ChordHold,ConfigApprovalKeys,3000u,150u},ConfigAllowedKeys);
+ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore)> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ConfigAllowedKeys,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs);
 struct UsbCompletion {
 	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
 	bool consume(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_consume(board,token); }
 	void revoke(){ keycore_usb_save_revoke(); }
 };
 UsbCompletion completion;
-ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId);
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture);
 #elif defined(SS44_APPROVAL_HOST_PREVIEW)
 // ホスト統合試験専用。保存を実行するポートを持たない。
 struct DisabledSaveStore {
@@ -219,7 +224,7 @@ void updateApproval(std::uint32_t now){
 	// 追加承認に使用した押下は解放方向だけを許し、解放後の再押下・別キーを取り消す。
 	std::uint32_t raw=0;
 	if(approvalFlow.readyToSave() && master.localRawMask(now,raw)){
-		if(!releaseTracked){ releaseMask=ConfigApprovalKeys; releaseTracked=true; }
+		if(!releaseTracked){ releaseMask=ConfigApprovalGesture.keys; releaseTracked=true; }
 		if(raw&~releaseMask){ approvalFlow.cancel(e); }
 		else{ releaseMask=raw; }
 	}
@@ -394,6 +399,21 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 
 // 予約・物理承認・USB応答完了を別々に検査し、外側core0ループで1段階だけ実行する。
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
+// 上流LEDタスク専用。設定承認とは独立し、認証や切断の通知を上書きしない。
+extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
+	if(!color || !brightness || !session.matches(keycore_usb_generation(),available()) || !authIdle()){ return false; }
+	ConfigNotice state=ConfigNotice::None;
+	if(approvalFlow.state()==SaveState::CommitUncertain){ state=ConfigNotice::Uncertain; }
+	else if(managerAccess.mode()==ManagerMode::Basic && approvalFlow.noticeRemaining(now)){
+		if(approvalFlow.state()==SaveState::Pending){
+			if(approvalFlow.waiting()){ state=ConfigNotice::SaveWaiting; }else{ state=ConfigNotice::Saving; }
+		}else if(approvalFlow.waiting()){ state=ConfigNotice::SessionWaiting; }
+		else{ state=ConfigNotice::SessionActive; }
+	}
+	ConfigNoticeFrame frame;
+	if(!configNoticeFrame(state,static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE),now,false,frame)){ return false; }
+	*color=frame.color; *brightness=frame.brightness; return true;
+}
 extern "C" void keycore_save_outer_task(void){
 	if(get_core_num()!=0 || writeToken || !syncSession()){ return; }
 	const auto e=approvalEvidence(to_ms_since_boot(get_absolute_time()));
