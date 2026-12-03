@@ -54,6 +54,7 @@ python3 tests/test_save_workflow_integration.py
 python3 tests/test_keymap_history.py
 python3 tests/test_keymap_trial.py
 python3 tests/test_manager_keymap_trial.py
+python3 tests/test_history_diagnostic.py
 python3 tests/test_credential_inventory.py
 python3 tests/test_passkey_metadata.py
 python3 tests/test_manager_access.py
