@@ -46,7 +46,7 @@ public:
 		const auto result=http_.handle(req,p,now,out,capacity,written);
 		if(result!=ManagerPasskeyResult::Ok){ written=0; return http_.status(result); }
 		response_=p; session_=session; lease_=lease;
-		if(!permit(p,now)){ if(out){ volatile std::uint8_t* b=out; for(std::size_t i=0;i<written;++i){ b[i]=0; } } written=0; return S::Failed; }
+		if(!permit(p,service_.currentTime(now))){ if(out){ volatile std::uint8_t* b=out; for(std::size_t i=0;i<written;++i){ b[i]=0; } } written=0; return S::Failed; }
 		return S::Ok;
 	}
 };
