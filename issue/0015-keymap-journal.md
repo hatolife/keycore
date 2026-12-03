@@ -179,3 +179,11 @@ ApprovedStagedSaveを追加し、ConfigPhysicalControllerと既存StagedDeferred
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。実ConfigPhysicalController、DeferredSave/StagedDeferredSave、KeymapStore、StorageJournalとSS44相当220アクションを使用。模擬Store/Flashで承認前の書込み拒否、消去後100msの証拠待ち、旧設定復元、設定差替え・USB/モード世代変更・認証適格性失効・期限切れ・取引競合・Cancel、ガード再検査失敗、旧予約ID拒否、正常完了、コミット書込み後の結果不明と再要求拒否を検証。新規実装・試験および取得した既存依存10ヘッダーのblob SHA照合済み。CTest登録済み（全体CMake/CTestは未実行）。実装 ea9a3471cd3b5c4c291dc38ff93b938d24de53f0、試験 0dd59108ddab88621a28567df59cfd6a256e6f90、登録 4e16e958bf5a0d6fed3ba1e97a2cf36e1920a3d9。
 
 上位の単一実行文脈、controller/storeの排他所有、すべての設定変更経路の予約中排他、内部証拠生成と対象拘束、最新USB完了証拠の単回消費は呼出し側の責務。requestのReadyは予約可能な安全条件、stepのReadyはこれに実転送完了・最新入力停止等を加えた実行可能条件とする。実ReservedKeymapStore/IRQ中の最終ガード・処理時間・ARM生成・実機は未検証。物理操作がないことを走査途絶から推定しない。次はMasterの承認待ち制御、実HID応答状態と証拠待ち/取消しの分類、外側タスク・実Port統合。製品Flash書込み未有効化。
+
+### USB転送完了証拠の共通化（2026-12-03）
+
+SaveTransferGateを追加し、USB完了証拠の記録・単回消費・段階終了時の失効を既存SaveHidCompletionから分離した。保存予約/接続の変更・SET/GET/reset時に既存許可を失効し、外側タスクは一時的な入力停止証拠不足では消費しない。物理書込み直前のガード前後で対象receiptとUSB許可を再検査する。同期版PicoのUsbCompletionにもpermitted/revokeを追加した。新しい承認フローで既存の同期版pollによる一時的な証拠不足時の中断を避け、保存段階の実行とUSB証拠を独立接続するための基盤であり、製品Flash書込みは変更していない。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS（実UsbSaveEvents/UsbSaveCompletion/UsbSetCompletion、設定処理・物理書込みは模擬）。転送完了前、証拠待ち、段階ごとの再取得、旧世代/新SETUP/対象差替え、ガード中の失効、単回性、resetと既存HIDアダプターへの委譲を検証。既存3依存ヘッダー、新規ヘッダー、変更HIDヘッダー、試験のblob SHA照合済み。CTest登録済み。実SaveFeatureの既存回帰・全体CMake/CTest・Pico/SS44 ARM生成・実機は未実施。実装 d0b0ec6e0c56f071585f2e52b9125878b225ebc7 / 270ea79c1a568b3892f569f3c47b1da1b4b5864e / 1eb0ed6d3b42f4ccc083a7c85f765b2e46974552、試験 a2031386309f7a8a2cf057f62329635213cc1f55、登録 2ca6aa78bd069e61328542aebde27ac58e3f31b3。
+
+次: ConfigApprovalFlowと保存HIDの予約/結果照会・証拠待ち状態を接続し、SaveTransferGateで実外側タスクを実行する。SS44の実Master、権限・IRQガード・物理Port・ARM生成と回帰は残る。
