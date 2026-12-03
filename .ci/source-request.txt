@@ -1,1 +1,2 @@
-Package the pinned public upstream source for local host validation; no tests.
+Prepare local CTAP product verification
+c929d4934783afb901e69e08c04159163477feac
