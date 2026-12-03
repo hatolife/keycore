@@ -109,7 +109,7 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
-ManagerAccess managerAccess({true,false,false});
+ManagerAccess managerAccess({true,false,false,ManagerTransport::ConfigHid});
 ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy);
 #ifdef SS44_FIDO_LOCAL_PRESENCE

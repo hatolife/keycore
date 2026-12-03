@@ -16,7 +16,8 @@ void testModes(){
 	for(unsigned i=0;i<256;++i){
 		const auto op=static_cast<O>(i); const bool read=op==O::PublicInfo || op==O::ReadKeymap; const bool write=op==O::ApplyKeymap || op==O::SaveKeymap;
 		CHECK(access.admit(op,evidence(T::Http,false,false,false,false))==(read || op==O::SupplementEntropy));
-		CHECK(access.admit(op,evidence(T::ConfigHid,true,true,true,true))==(read || write));
+		CHECK(!access.admit(op,evidence(T::ConfigHid,true,true,true,true)));
+		CHECK(access.admit(op,evidence(T::Http,true,true,true,true))==(read || write || op==O::SupplementEntropy));
 		CHECK(!access.admit(op,all()));
 	}
 	CHECK(!access.select(M::Secure,false) && access.mode()==M::Basic);

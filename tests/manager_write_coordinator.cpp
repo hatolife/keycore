@@ -8,7 +8,7 @@ void testCoordinator(){
 	ManagerAccess access({true,true,true},{true,A::Physical,A::Both}); ManagerOwnerSession owner(access); ManagerWriteCoordinator c(access,owner);
 	std::uint32_t now=100; ManagerWriteTarget t{access.generation(),1,1,K::Apply};
 	CHECK(!c.reserve(t,T::Http,now)); CHECK(access.select(M::Basic,true)); t.generation=access.generation();
-	CHECK(c.reserve(t,T::ConfigHid,now)); CHECK(c.physical(1,now)); CHECK(!c.beginWrite(t,T::Http,now)); CHECK(!c.reserve(t,T::ConfigHid,now));
+	CHECK(!c.reserve(t,T::ConfigHid,now)); CHECK(c.reserve(t,T::Http,now)); CHECK(c.physical(1,now)); CHECK(!c.beginWrite(t,T::ConfigHid,now)); CHECK(!c.reserve(t,T::Http,now));
 	++t.target; CHECK(c.reserve(t,T::Http,now)); CHECK(c.physical(2,now)); auto id=c.beginWrite(t,T::Http,now); CHECK(id && c.canContinue(id,now)); CHECK(!c.beginWrite(t,T::Http,now) && c.canContinue(id,now)); CHECK(!c.beginFido()); CHECK(c.finishWrite(id));
 	t.kind=K::Save; ++t.target; CHECK(!c.reserve(t,T::Http,now)); CHECK(access.select(M::Secure,true)); t.generation=access.generation();
 	CHECK(!c.reserve(t,T::VerifiedHttps,now)); auto login=owner.beginLogin(1,T::VerifiedHttps,now); CHECK(login && owner.complete(1,login,true,now));
