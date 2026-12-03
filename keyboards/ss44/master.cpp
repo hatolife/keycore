@@ -12,11 +12,20 @@
 #error SS44 RAM configuration requires split v2 evidence
 #endif
 #include "config_gpio_pico.hpp"
-#ifdef SS44_APPROVAL_HOST_PREVIEW
+#if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
 #ifndef SS44_LOCAL_CAPTURE_PREVIEW
 #error SS44 approval preview requires local capture
 #endif
 #include "config_approval_flow.hpp"
+#endif
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+#ifndef KEYCORE_RESERVED_FLASH_PORT
+#error SS44 approval save requires reserved Flash
+#endif
+#include "approval_feature.hpp"
+#include <flash/staged_reserved_port.hpp>
+#include <reserved_keymap_store.hpp>
+#include <keycore/manager_access.hpp>
 #endif
 #include <transaction_feature.hpp>
 #ifdef SS44_TAP_DANCE_PREVIEW
@@ -65,7 +74,24 @@ ConfigFeature feature(config);
 ConfigSession session;
 bool initialized=false, linkOk=false;
 #ifdef SS44_RAM_CONFIG_PREVIEW
-#ifdef SS44_APPROVAL_HOST_PREVIEW
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+// 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
+ManagerAccess managerAccess({true,false,false});
+ConfigGesture entryGesture({ConfigGestureKind::ChordHold,ConfigApprovalKeys,3000u,150u},ConfigAllowedKeys);
+std::uint32_t writeToken=0;
+bool saveReleased=false;
+bool writeCheck();
+StagedRp2040FlashPort approvalPort(writeCheck);
+ReservedKeymapStore<KeyCount*Layers,StagedRp2040FlashPort> approvalStore(approvalPort,BoardId);
+ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore)> approvalFlow(master,dynamic,approvalStore,BoardId,{ConfigGestureKind::ChordHold,ConfigApprovalKeys,3000u,150u},ConfigAllowedKeys);
+struct UsbCompletion {
+	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
+	bool consume(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_consume(board,token); }
+	void revoke(){ keycore_usb_save_revoke(); }
+};
+UsbCompletion completion;
+ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId);
+#elif defined(SS44_APPROVAL_HOST_PREVIEW)
 // ホスト統合試験専用。保存を実行するポートを持たない。
 struct DisabledSaveStore {
 	bool stagedPending() const{ return false; }
@@ -105,6 +131,11 @@ bool inputsIdle(std::uint32_t now){
 }
 bool available(){ return initialized && tud_mounted() && !tud_suspended() && ITF_HID_KB!=0xff; }
 void resetFeature(){
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	approvalHid.reset();
+	entryGesture.reset(); saveReleased=false; writeToken=0;
+	if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); }
+#else
 	feature.reset();
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifdef SS44_APPROVAL_HOST_PREVIEW
@@ -113,10 +144,68 @@ void resetFeature(){
 	permission.reset();
 #endif
 #endif
+#endif
 }
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
 #ifdef SS44_RAM_CONFIG_PREVIEW
-#ifdef SS44_APPROVAL_HOST_PREVIEW
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+bool usbQuiet();
+bool transactionActive(){
+#ifdef SS44_TAP_DANCE_PREVIEW
+	return feature.active();
+#else
+	return transaction.active();
+#endif
+}
+bool saveFormatSupported(){
+#ifdef SS44_TAP_DANCE_PREVIEW
+	// KCKMにはTap Danceを含められないため、消失を伴う保存を拒否する。
+	return master.danceCount()==0;
+#else
+	return true;
+#endif
+}
+bool managerAdmits(ManagerOperation op,bool physical){
+	return managerAccess.admit(op,{ManagerTransport::ConfigHid,false,false,physical,false,managerAccess.generation()});
+}
+// IRQガードからも使うため接続の更新や予約解除を行わない。
+ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
+	const auto generation=keycore_usb_generation();
+	const bool eligible=session.matches(generation,available()) && authIdle() && managerAccess.mode()==ManagerMode::Basic;
+	const bool reserved=approvalFlow.state()==SaveState::Pending;
+	SaveReadiness ready=SaveReadiness::Waiting;
+	if(!eligible || (reserved && (!saveFormatSupported() || (linkOk && splitBus().remoteRawActive(now)) || (saveReleased && master.localPressed(now))))){ ready=SaveReadiness::Cancel; }
+	else if(inputsIdle(now) && usbQuiet()){ ready=SaveReadiness::Ready; }
+	return {{generation,managerAccess.generation(),eligible},now,ready,transactionActive()};
+}
+bool samplePermission(std::uint32_t now){ return managerAdmits(ManagerOperation::ApplyKeymap,approvalFlow.mayEdit(approvalEvidence(now))); }
+void updateApproval(std::uint32_t now){
+	const auto e=approvalEvidence(now);
+	if(approvalFlow.readyToSave() && e.readiness==SaveReadiness::Ready){ saveReleased=true; }
+	if(approvalFlow.state()!=SaveState::Pending){ saveReleased=false; }
+	LocalPhysicalSample sample;
+	const bool fresh=master.takeEntryPhysical(now,sample);
+	if(managerAccess.mode()==ManagerMode::Basic){
+		entryGesture.reset();
+		if(!e.context.eligible || (!approvalFlow.waiting() && !approvalFlow.sessionAllowed(e))){ managerAccess.stop(); }
+		return;
+	}
+	if(!fresh || !session.matches(e.context.usb,available()) || !authIdle()){ entryGesture.reset(); return; }
+	if(entryGesture.sample(e.context.usb,true,sample.raw,sample.stable,now) && managerAccess.select(ManagerMode::Basic,true)){
+		if(!approvalFlow.beginSession(approvalEvidence(now))){ managerAccess.stop(); }
+	}
+}
+ApprovedSaveEvidence writeEvidence(){
+	auto e=approvalEvidence(to_ms_since_boot(get_absolute_time()));
+	if(!writeToken || approvalHid.pendingReceipt(e.context.usb)!=writeToken || !keycore_usb_save_permitted(BoardId,writeToken)){ e.readiness=SaveReadiness::Cancel; }
+	return e;
+}
+// 共有mutex取得後と各物理操作直前にだけ使用する。USB処理・Flash処理を呼ばない。
+bool writeCheck(){
+	const auto e=writeEvidence();
+	return approvalFlow.writePermitted(e) && managerAdmits(ManagerOperation::SaveKeymap,true);
+}
+#elif defined(SS44_APPROVAL_HOST_PREVIEW)
 // ホスト試験の固定Basic世代。USBや認証状態を毎回取得し、保存は許可しない。
 ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
 	const bool eligible=syncSession() && authIdle();
@@ -154,7 +243,8 @@ extern "C" bool keycore_ss44_test_begin_approval(void){
 extern "C" void keycore_keyboard_task(void){
 	if(!initialized){ gpio.init(); linkOk=port.init(38400); initialized=true; }
 	const auto now=to_ms_since_boot(get_absolute_time());
-#ifdef SS44_APPROVAL_HOST_PREVIEW
+#if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
+	syncSession();
 	approvalFlow.beforeScan(approvalEvidence(now));
 #endif
 #ifdef SS44_TAP_DANCE_PREVIEW
@@ -165,7 +255,7 @@ extern "C" void keycore_keyboard_task(void){
 	gpio.scan(master,now,50);
 	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
 #endif
-#ifdef SS44_APPROVAL_HOST_PREVIEW
+#if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
 	approvalFlow.afterScan(approvalEvidence(to_ms_since_boot(get_absolute_time())));
 #endif
 	master.tick(now);
@@ -176,6 +266,9 @@ extern "C" void keycore_keyboard_task(void){
 	if(!syncSession()){ return; }
 #ifdef SS44_RAM_CONFIG_PREVIEW
 	const auto current=to_ms_since_boot(get_absolute_time());
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	updateApproval(current);
+#endif
 	const bool allowed=samplePermission(current);
 	feature.tick(keycore_usb_generation(),current,allowed,authIdle() && inputsIdle(current));
 #endif
@@ -190,7 +283,14 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 	const auto now=to_ms_since_boot(get_absolute_time());
 	const bool allowed=samplePermission(now);
 	const bool idle=authIdle() && inputsIdle(now) && usbQuiet();
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	const auto e=approvalEvidence(now);
+	const bool saveAllowed=saveFormatSupported() && managerAdmits(ManagerOperation::SaveKeymap,approvalFlow.sessionAllowed(e));
+	if(approvalFlow.state()!=SaveState::Pending){ saveReleased=false; }
+	approvalHid.set(data,size,e,allowed,idle,saveAllowed);
+#else
 	feature.set(data,size,keycore_usb_generation(),now,allowed,idle);
+#endif
 #else
 	if(!syncSession()){ return; }
 	feature.set(data,size,false,inputsIdle(to_ms_since_boot(get_absolute_time())));
@@ -199,7 +299,25 @@ extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 }
 extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 	if(!syncSession()){ return 0; }
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+	const auto n=approvalHid.get(ITF_CONFIG,data,size,keycore_usb_generation());
+#else
 	const auto n=feature.get(data,size);
+#endif
 	if(!syncSession()){ return 0; }
 	return static_cast<uint16_t>(n);
 }
+
+// 予約・物理承認・USB応答完了を別々に検査し、外側core0ループで1段階だけ実行する。
+#ifdef SS44_APPROVAL_SAVE_PREVIEW
+extern "C" void keycore_save_outer_task(void){
+	if(get_core_num()!=0 || writeToken || !syncSession()){ return; }
+	const auto e=approvalEvidence(to_ms_since_boot(get_absolute_time()));
+	if(!approvalFlow.readyToSave() || e.readiness!=SaveReadiness::Ready || !keycore_flash_peer_available()){ return; }
+	const auto token=approvalHid.pendingReceipt(e.context.usb);
+	if(!approvalHid.take(e.context.usb,token,true)){ return; }
+	writeToken=token;
+	struct Clear { ~Clear(){ writeToken=0; keycore_usb_save_revoke(); } } clear;
+	approvalFlow.step(writeEvidence);
+}
+#endif
