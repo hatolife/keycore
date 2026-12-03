@@ -12,6 +12,12 @@
 #error SS44 RAM configuration requires split v2 evidence
 #endif
 #include "config_gpio_pico.hpp"
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+#ifndef SS44_LOCAL_CAPTURE_PREVIEW
+#error SS44 approval preview requires local capture
+#endif
+#include "config_approval_flow.hpp"
+#endif
 #include <transaction_feature.hpp>
 #ifdef SS44_TAP_DANCE_PREVIEW
 #include <dance_feature.hpp>
@@ -59,9 +65,20 @@ ConfigFeature feature(config);
 ConfigSession session;
 bool initialized=false, linkOk=false;
 #ifdef SS44_RAM_CONFIG_PREVIEW
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+// ホスト統合試験専用。保存を実行するポートを持たない。
+struct DisabledSaveStore {
+	bool stagedPending() const{ return false; }
+	StagedStoreResult stagedState() const{ return StagedStoreResult::Idle; }
+	void abortStagedSave(){}
+};
+DisabledSaveStore approvalStore;
+ConfigApprovalFlow<Master,KeyCount*Layers,DisabledSaveStore> approvalFlow(master,dynamic,approvalStore,BoardId,{ConfigGestureKind::ChordHold,3u,100u,150u},0x3fffffu);
+#else
 ConfigGpioPort configPort;
 ConfigGpio<ConfigGpioPort> configGpio(configPort);
 ConfigPermission permission;
+#endif
 struct InterruptLock {
 	const std::uint32_t state=save_and_disable_interrupts();
 	~InterruptLock(){ restore_interrupts(state); }
@@ -90,15 +107,28 @@ bool available(){ return initialized && tud_mounted() && !tud_suspended() && ITF
 void resetFeature(){
 	feature.reset();
 #ifdef SS44_RAM_CONFIG_PREVIEW
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+	approvalFlow.reset();
+#else
 	permission.reset();
+#endif
 #endif
 }
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
 #ifdef SS44_RAM_CONFIG_PREVIEW
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+// ホスト試験の固定Basic世代。USBや認証状態を毎回取得し、保存は許可しない。
+ApprovedSaveEvidence approvalEvidence(std::uint32_t now){
+	const bool eligible=syncSession() && authIdle();
+	return {{keycore_usb_generation(),1,eligible},now,SaveReadiness::Cancel,transaction.active()};
+}
+bool samplePermission(std::uint32_t now){ return approvalFlow.mayEdit(approvalEvidence(now)); }
+#else
 bool samplePermission(std::uint32_t now){
 	if(!syncSession() || !authIdle()){ permission.reset(); return false; }
 	return permission.sample(keycore_usb_generation(),true,true,configGpio.sample(),now);
 }
+#endif
 // IRQ未処理の新しい通信を検出する。SOF単独は設定変更を妨げない。
 bool usbQuiet(){
 	return !tud_task_event_ready() && !(usb_hw->ints & ~USB_INTS_DEV_SOF_BITS) && !(usb_hw->sie_status & (USB_SIE_STATUS_SETUP_REC_BITS | USB_SIE_STATUS_BUS_RESET_BITS | USB_SIE_STATUS_SUSPENDED_BITS)) && !usb_hw->buf_status;
@@ -114,9 +144,19 @@ extern "C" bool keycore_restore_at_boot(void){
 	return restore.restore(dynamic,BoardId,reader);
 }
 #endif
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+// 信頼済み本体処理を模擬する試験専用入口。設定HIDには公開しない。
+extern "C" bool keycore_ss44_test_begin_approval(void){
+	InterruptLock lock;
+	return approvalFlow.beginSession(approvalEvidence(to_ms_since_boot(get_absolute_time())));
+}
+#endif
 extern "C" void keycore_keyboard_task(void){
 	if(!initialized){ gpio.init(); linkOk=port.init(38400); initialized=true; }
 	const auto now=to_ms_since_boot(get_absolute_time());
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+	approvalFlow.beforeScan(approvalEvidence(now));
+#endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 	// 右側の切断取消を左側の新規押下より先に処理する。
 	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
@@ -124,6 +164,9 @@ extern "C" void keycore_keyboard_task(void){
 #else
 	gpio.scan(master,now,50);
 	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
+#endif
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+	approvalFlow.afterScan(approvalEvidence(to_ms_since_boot(get_absolute_time())));
 #endif
 	master.tick(now);
 	syncSession();

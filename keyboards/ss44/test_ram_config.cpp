@@ -29,7 +29,19 @@ void gpio_pull_up(unsigned p){ pads.io[p]|=PADS_BANK0_GPIO0_PUE_BITS; pads.io[p]
 void gpio_disable_pulls(unsigned p){ pads.io[p]&=~(PADS_BANK0_GPIO0_PUE_BITS|PADS_BANK0_GPIO0_PDE_BITS); }
 void gpio_put(unsigned,bool){}
 bool gpio_is_dir_out(unsigned p){ return dir[p]; }
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+extern "C" bool keycore_ss44_test_begin_approval(void);
+static std::uint32_t localRaw=0;
+bool gpio_get(unsigned p){
+	for(std::size_t r=0;r<ss44::Rows;++r){
+		if(!dir[ss44::RowPins[r]]){ continue; }
+		for(std::size_t c=0;c<ss44::Cols;++c){ if(p==ss44::ColPins[c]){ return !(localRaw&(1u<<(r*ss44::Cols+c))); } }
+	}
+	return true;
+}
+#else
 bool gpio_get(unsigned p){ return p!=8 || !pressed; }
+#endif
 void busy_wait_us_32(unsigned){}
 std::uint32_t get_absolute_time(){ return now; }
 bool tud_mounted(){ return true; }
@@ -62,6 +74,41 @@ void testBoot(){
 	CHECK(saveKeymap(dynamic,ss44::BoardId,image.data(),image.size()) && journal.save(fixture,image));
 	core=1; CHECK(!keycore_restore_at_boot()); core=0; validLayout=false; CHECK(!keycore_restore_at_boot()); validLayout=true;
 	const auto before=flash; CHECK(keycore_restore_at_boot()); CHECK(flash==before);
+}
+#endif
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+void testApproval(){
+	ConfigPacket p{},r{};
+	auto advance=[&](unsigned count){ while(count--){ ++now; keycore_keyboard_task(); } };
+	auto send=[&](std::uint8_t op,std::uint8_t usage=0,bool proof=true){
+		p={}; p[0]=1; p[1]=op; p[2]=9; p[8]=usage;
+		uint32_t g=0,s=0; keycore_usb_stamp_event(true,false,&g,&s); keycore_usb_setup_event(g,s,0x21,9,0x0300,3,16);
+		if(proof){ keycore_usb_transfer_event(g,s,0,true,16); keycore_usb_transfer_event(g,s,0x80,true,0); }
+		keycore_config_set(p.data(),p.size()); CHECK(!irq); return keycore_config_get(r.data(),r.size());
+	};
+	auto gesture=[&](){ localRaw=3; advance(180); localRaw=0; advance(100); };
+	auto begin=[&](){ CHECK(keycore_ss44_test_begin_approval()); advance(100); };
+	advance(100);
+	CHECK(send(3,9)==16 && r[3]==4);
+	gesture(); CHECK(send(3,9)==16 && r[3]==4);
+	// 待機開始前の押下では承認しない。
+	localRaw=3; advance(100); begin(); advance(180);
+	CHECK(send(1)==16 && r[8]==0);
+	localRaw=0; advance(100); gesture();
+	CHECK(send(1)==16 && r[8]==1 && r[9]==1);
+	CHECK(send(3,9)==16 && r[3]==0 && r[8]==9);
+	CHECK(send(3,10,false)==0); CHECK(send(3,10)==16 && r[3]==4);
+	begin(); gesture(); CHECK(send(1)==16 && r[8]==1);
+	approval=true; advance(1); approval=false; CHECK(send(3,10)==16 && r[3]==4);
+	begin(); localRaw=3; advance(100); ++generation; keycore_usb_save_invalidate(); advance(180); localRaw=0; advance(100);
+	CHECK(send(3,10)==16 && r[3]==4);
+	begin(); localRaw=3; advance(100); now+=10; advance(180); localRaw=0; advance(100);
+	CHECK(send(3,10)==16 && r[3]==4);
+	gesture(); CHECK(send(3,10)==16 && r[3]==0); CHECK(send(2)==16 && r[8]==10);
+	busy=true; advance(1); busy=false; CHECK(send(3,11)==16 && r[3]==4);
+	begin(); gesture(); remoteRaw=false; advance(10); CHECK(send(3,11)==16 && r[3]==5);
+	remoteRaw=true; advance(100); CHECK(send(3,11)==16 && r[3]==0);
+	CHECK(send(9)==16 && r[3]!=0);
 }
 #endif
 void testRam(){
@@ -120,5 +167,9 @@ int main(){
 #ifdef KEYCORE_RESERVED_FLASH_PORT
 	testBoot();
 #endif
+#ifdef SS44_APPROVAL_HOST_PREVIEW
+	testApproval(); std::cout<<"SS44 Master approval integration PASS\n";
+#else
 	testRam(); std::cout<<"SS44 guarded RAM configuration PASS\n";
+#endif
 }
