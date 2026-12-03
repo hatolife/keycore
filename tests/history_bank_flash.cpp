@@ -12,7 +12,7 @@ struct Device {
 	bool evidence=true,corrupt=false;
 	std::size_t capacity() const{ return actual; }
 	bool layouts(FlashLayout& a,FlashLayout& b){ a=old; b=next; return evidence; }
-	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK(off<=data.size() && n<=data.size()-off); std::copy_n(data.begin()+off,n,out); return true; }
+	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK(off<=data.size() && n<=data.size()-off && n<=4096-off%4096); std::copy_n(data.begin()+off,n,out); return true; }
 	bool erase(std::size_t off,std::size_t n){ CHECK(off>=0xfa000 && off+n<=0xfe000 && n==4096 && off%4096==0); ++writes; std::fill_n(data.begin()+off,n,0xff); if(corrupt){ data[off]=0; } return true; }
 	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(off>=0xfa000 && off+n<=0xfe000 && n==256 && off%256==0); ++writes; std::copy_n(in,n,data.begin()+off); if(corrupt){ data[off]^=1; } return true; }
 };
@@ -24,6 +24,7 @@ void testFlash(){
 	auto old=f.legacy(); CHECK(old.read(0,0,out.data(),out.size()) && out[0]==7); CHECK(!old.read(0,1279,out.data(),2));
 	CHECK(f.eraseSector(0,0) && f.eraseSector(0,4096) && f.program(0,0,p.data(),p.size()));
 	CHECK(f.read(0,0,out.data(),out.size()) && out==p);
+	std::array<std::uint8_t,8192> whole{}; CHECK(f.read(0,0,whole.data(),whole.size()) && whole[0]==5 && whole[4096]==0xff);
 	const auto writes=d.writes;
 	CHECK(!f.program(0,0,p.data(),p.size()) && !f.program(0,8192,p.data(),p.size()) && !f.eraseSector(2,0) && !f.eraseSector(0,1) && !f.eraseSector(0,8192));
 	d.evidence=false; CHECK(!f.eraseSector(0,0) && !old.read(0,0,out.data(),out.size())); d.evidence=true;
