@@ -33,6 +33,7 @@ def stage(root):
 #if !defined(PICO_DEFAULT_WS2812_PIN) || PICO_DEFAULT_WS2812_PIN != 16
 #error SS44 RAM experiment requires the RP2040-Zero LED configuration
 #endif
+bool keycore_ss44_led_compatible(void);
 bool keycore_ss44_led_compatible(void) {
     return phy_data.led_driver == PHY_LED_DRIVER_WS2812 && phy_data.led_gpio == 16 &&
            led_driver == &led_driver_ws2812;
