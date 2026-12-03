@@ -59,6 +59,33 @@ class ReservationTest(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			MODULE.verify_uf2(bad)
 
+	@unittest.skipUnless(all(shutil.which(x) for x in ('as','ld','nm')), 'GNU assembler/linker required')
+	def test_history_linker_boundaries(self):
+		s = 'MEMORY { INCLUDE "pico_flash_region.ld" }\nSECTIONS { .text : { __flash_binary_start = .; *(.text) __flash_binary_end = .; } > FLASH }\n'
+		with tempfile.TemporaryDirectory() as directory:
+			p = Path(directory)
+			(p/'history.ld').write_text(MODULE.reserve(s, True))
+			for size, success in ((0xfa000, True), (0xfa001, False)):
+				(p/'image.s').write_text('.text\n.space '+str(size)+'\n')
+				subprocess.run(['as','-o',str(p/'image.o'),str(p/'image.s')],check=True)
+				r = subprocess.run(['ld','-T',str(p/'history.ld'),'-o',str(p/'image.elf'),str(p/'image.o')],capture_output=True)
+				self.assertEqual(r.returncode==0,success,r.stderr)
+				if success:
+					out = subprocess.check_output(['nm',str(p/'image.elf')],text=True)
+					symbols = {line.split()[-1]:int(line.split()[0],16) for line in out.splitlines()}
+					self.assertEqual(symbols['__keycore_reserved_start'],0x100fa000)
+					self.assertEqual(symbols['__keycore_reserved_end'],0x10100000)
+					self.assertEqual(symbols['__flash_binary_end'],0x100fa000)
+
+	def test_history_uf2(self):
+		b = MODULE.BASE
+		limit = MODULE.HISTORY_LIMIT
+		self.assertEqual(MODULE.verify_uf2(block(limit-256, 1, 2)+block(b, 0, 2), True), 2)
+		for address in (limit, 0x100fc000, 0x100fe000, 0x10100000):
+			with self.assertRaises(ValueError):
+				MODULE.verify_uf2(block(b, 0, 2)+block(address, 1, 2), True)
+		self.assertEqual(MODULE.verify_uf2(block(b, 0, 2)+block(limit, 1, 2)), 2)
+
 
 if __name__ == '__main__':
 	unittest.main()
