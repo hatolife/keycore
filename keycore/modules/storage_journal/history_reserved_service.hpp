@@ -1,0 +1,70 @@
+#pragma once
+#include <history_bank_flash.hpp>
+#include <history_manager.hpp>
+#include <reserved_flash.hpp>
+namespace keycore {
+// 共有排他を各段階で取り直し、物理操作を1回に制限する履歴用サービス。Portは信頼済みの候補専用ポートとする。
+template<class Snapshot,std::size_t Page,std::size_t Sector,class Port> class HistoryReservedService {
+	using Flash=HistoryBankFlash<Page,Sector,Port>;
+	using Store=HistoryStore<Snapshot,Page,Sector,Flash>;
+	using Manager=HistoryManagerResize<Snapshot,Store>;
+public:
+	using R=HistoryStoreResult;
+	using View=typename Manager::View;
+	using Payload=typename Snapshot::Payload;
+private:
+	Port& port_;
+	const HistoryCapacityGeometry geometry_;
+	Flash flash_;
+	Store store_;
+	Manager manager_;
+	typename Store::LegacyJournal legacyJournal_;
+	bool active_=false,faulted_=false;
+	R state_=R::Idle;
+	R finish(R r){ state_=r; return r; }
+	bool enter(){
+		if(active_ || faulted_ || !port_.onCore0()){ return false; }
+		const auto result=port_.enter();
+		if(result==FlashEnter::Acquired){ active_=true; return true; }
+		if(result!=FlashEnter::Busy){ faulted_=true; }
+		return false;
+	}
+	bool leave(){ active_=false; if(!port_.leave()){ faulted_=true; return false; } return true; }
+	// 排他区間中に例外が外へ出ないことを上位層の契約とする。
+	struct Lease { HistoryReservedService& owner; ~Lease(){ if(owner.active_){ owner.leave(); } } };
+	template<class Operation> R write(Operation operation){
+		if(!enter()){ store_.abort(); manager_.cancel(); return finish(R::StorageError); }
+		Lease lease{*this}; const auto r=operation();
+		if(!leave()){ store_.abort(); manager_.cancel(); if(r==R::Saved || r==R::CommitUncertain){ return finish(R::CommitUncertain); } return finish(R::StorageError); }
+		return finish(r);
+	}
+public:
+	HistoryReservedService(Port& port,HistoryCapacityGeometry geometry):port_(port),geometry_(geometry),flash_(port,Store::LegacyJournal::slotBytes(),Store::bankBytes(),geometry,{0,View::MaxEntries}),store_(flash_),manager_(store_){}
+	HistoryReservedService(const HistoryReservedService&)=delete;
+	HistoryReservedService& operator=(const HistoryReservedService&)=delete;
+	bool faulted() const{ return faulted_; }
+	bool pending() const{ return store_.pending(); }
+	R state() const{ return state_; }
+	void cancel(){ manager_.cancel(); if(pending()){ store_.abort(); finish(R::Aborted); } }
+	// 起動時の読取り専用区間はボードのboot_restoreコールバックでのみ使用する。
+	template<class Validator> bool bootLoad(Snapshot& out,std::uint32_t board,Validator validator){ return !active_ && !faulted_ && !pending() && store_.load(out,board,geometry_,validator); }
+	template<class Validator,class ReadGuard> bool prepare(Snapshot& scratch,Payload& image,std::uint32_t board,HistoryResizeContext context,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,View& view,Validator validator,ReadGuard readGuard){
+		view={}; manager_.cancel();
+		if(pending() || !enter()){ return false; }
+		Lease lease{*this}; const bool ok=manager_.prepare(scratch,image,board,context,geometry_,requested,selected,selectedCount,view,validator,readGuard);
+		if(!leave() || !ok){ view={}; manager_.cancel(); return false; }
+		return true;
+	}
+	template<class Validator,class Guard> R beginMigration(Snapshot& scratch,std::uint32_t board,HistoryLimits limits,Validator validator,Guard guard){
+		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
+		manager_.cancel(); auto old=flash_.legacy();
+		return write([&](){ return store_.beginMigration(legacyJournal_,old,scratch,board,limits,geometry_,validator,guard); });
+	}
+	template<class Validator,class Guard> R confirm(Snapshot& scratch,Payload& image,Payload& candidate,std::uint32_t board,HistoryResizeContext context,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t proposal,bool confirmed,Validator validator,Guard guard){
+		if(pending() || state_==R::CommitUncertain){ return R::Conflict; }
+		return write([&](){ return manager_.confirm(scratch,image,candidate,board,context,geometry_,requested,selected,selectedCount,proposal,confirmed,validator,guard); });
+	}
+	// HTTP/HIDコールバックからは呼ばない。外側タスクで最新証拠を取得した後に呼ぶ。
+	template<class Guard> R advance(Guard guard){ if(!pending()){ return state_; } return write([&](){ return store_.advance(guard); }); }
+};
+}
