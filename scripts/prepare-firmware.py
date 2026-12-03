@@ -166,6 +166,23 @@ def prepare(source, stage, integrated):
         }
     }
 ''')
+    # BOOTSEL専用構成は既存のロックアウト付きbutton_taskの実測を利用する。
+    replace_once(button, 'void button_task(void) {', '''#if defined(SS44_CONFIG_APPROVAL_SOURCE) && SS44_CONFIG_APPROVAL_SOURCE == 2
+extern void keycore_ss44_config_bootsel_sample(uint32_t, bool);
+#endif
+void button_task(void) {''')
+    replace_once(button, '        button_last_poll = now;', '''        button_last_poll = now;
+#if defined(SS44_CONFIG_APPROVAL_SOURCE) && SS44_CONFIG_APPROVAL_SOURCE == 2
+        keycore_ss44_config_bootsel_sample(now, current_button_state);
+        return;
+#endif''')
+    replace_once(button, '        multicore_lockout_end_timeout_us(1000);', '''#if defined(SS44_CONFIG_APPROVAL_SOURCE) && SS44_CONFIG_APPROVAL_SOURCE == 2
+        if (!multicore_lockout_end_timeout_us(1000)) {
+            panic("KeyCore BOOTSEL lockout release failed");
+        }
+#else
+        multicore_lockout_end_timeout_us(1000);
+#endif''')
     replace_once(button, 'int button_wait(void) {', 'int button_wait(void) {\n    if (req_button_pending) { return 2; }')
     if integrated:
         # 複合版ではUSB接続世代に拘束した共通承認処理を使用する。
