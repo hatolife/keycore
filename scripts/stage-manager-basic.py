@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""隔離したPico 1読取り専用Manager評価版の上流ステージを構成する。"""
+import argparse
+from pathlib import Path
+
+
+def replace_once(text, old, new):
+	if text.count(old) != 1:
+		raise ValueError('unexpected Manager stage anchor: '+old)
+	return text.replace(old,new,1)
+
+
+def stage(root):
+	sdk = root/'pico-keys-sdk'
+	cmake = root/'CMakeLists.txt'
+	usb = sdk/'src/usb/usb.c'
+	desc = sdk/'src/usb/usb_descriptors.c'
+	main = sdk/'src/main.c'
+	files = {p:p.read_text() for p in (cmake,usb,desc,main)}
+	if 'ITF_HID_CONFIG' in files[usb] or 'desc_hid_report_config' in files[desc] or 'enabled_usb_itf = PHY_USB_ITF_HID | PHY_USB_ITF_KB | PHY_USB_ITF_LWIP;' not in files[usb]:
+		raise ValueError('Manager NCM requires its isolated integrated stage')
+	# CMake変数は有効にせず、USBドライバーの定義とlwIPだけを選択する。上流REST/TLS等はリンクしない。
+	files[cmake] = replace_once(files[cmake], 'include(pico-keys-sdk/picokeys_sdk_import.cmake)', '''if(USB_ITF_LWIP OR NOT KEYCORE_MANAGER_NCM_PREVIEW OR NOT KEYCORE_ENTROPY_EXPERIMENTAL_ROSC OR KEYCORE_BOARD_DIR OR KEYCORE_RESERVED_LINKER OR NOT PICO_BOARD STREQUAL "pico")
+    message(FATAL_ERROR "Manager NCM preview requires isolated Pico 1 entropy evaluation; upstream REST is forbidden")
+endif()
+add_compile_definitions(USB_ITF_LWIP=1 KEYCORE_MANAGER_NCM_PREVIEW=1)
+include(pico-keys-sdk/picokeys_sdk_import.cmake)''')
+	files[cmake] += '''
+# KeyCore Manager Basic read-only NCM evaluation
+if(NOT TARGET pico_lwip OR NOT TARGET pico_lwip_nosys)
+    message(FATAL_ERROR "Pinned Pico SDK lwIP unavailable")
+endif()
+file(READ "${PICO_TINYUSB_PATH}/src/class/net/ncm_device.c" keycore_ncm_driver)
+if(NOT keycore_ncm_driver MATCHES "keycore_ncm_alternate" OR NOT keycore_ncm_driver MATCHES "keycore_ncm_reset")
+    message(FATAL_ERROR "Manager NCM requires staged TinyUSB lifecycle hooks")
+endif()
+target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/manager_ncm_preview.cpp")
+target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/platform/rp2040" "${CMAKE_CURRENT_SOURCE_DIR}/pico-keys-sdk/src/usb/lwip")
+target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id)
+'''
+	# NCMは制御とデータの2インターフェースを使用する。文字列は制御側に割り当てる。
+	files[usb] = replace_once(files[usb], '        ITF_LWIP = ITF_TOTAL++;', '        ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;')
+	files[usb] = replace_once(files[usb], 'string_desc_itf[ITF_TOTAL - 1] = string_desc_arr[10];', 'string_desc_itf[ITF_LWIP] = string_desc_arr[10];')
+	files[desc] = replace_once(files[desc], '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0x00,\n    .bDeviceProtocol    = 0,', '.bDeviceClass       = 0xEF,\n    .bDeviceSubClass    = 0x02,\n    .bDeviceProtocol    = 0x01,')
+	files[main] = replace_once(files[main], '    rest_task();\n', '')
+	for path, text in files.items():
+		path.write_text(text)
+
+
+if __name__ == '__main__':
+	p = argparse.ArgumentParser(description=__doc__)
+	p.add_argument('stage',type=Path)
+	stage(p.parse_args().stage)

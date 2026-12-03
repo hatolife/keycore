@@ -1,0 +1,85 @@
+#include <pico/stdlib.h>
+#include <pico/unique_id.h>
+#include <lwip/init.h>
+#include <lwip/timeouts.h>
+#include <keycore/config_gesture.hpp>
+#include <keycore/manager_http_ui.hpp>
+#include <debounce.hpp>
+#include "manager_tinyusb_ncm.hpp"
+#include "manager_ncm_netif.hpp"
+#include "manager_lwip_basic.hpp"
+#include "entropy/rng_service.h"
+#include "entropy/capture_control.h"
+#if !defined(KEYCORE_MANAGER_NCM_PREVIEW) || !defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
+#error Manager NCM preview requires the isolated entropy evaluation build
+#endif
+extern "C" bool is_busy(void);
+extern "C" bool is_req_button_pending(void);
+extern "C" bool keycore_manager_preview_read_keymap(std::uint8_t*,std::size_t,std::size_t*);
+extern "C" { std::uint8_t tud_network_mac_address[6]{}; }
+using namespace keycore;
+namespace {
+// GPIO5はPico 1試験ボードの専用設定操作。通常キー、CTAP物理承認とは別に扱う。
+constexpr unsigned ConfigPin=5;
+struct Service {
+	ManagerAccess& access;
+	ManagerTinyUsbNcmLink& link;
+	ConfigGesture gesture{{ConfigGestureKind::SingleHold,1,3000,150},1};
+	Debounce debounce;
+	std::uint32_t since=0;
+	std::uint32_t clock() const{ return to_ms_since_boot(get_absolute_time()); }
+	void expire(){
+		if(access.mode()==ManagerMode::Basic && (!link.sample().ready || clock()-since>=300000u || keycore_entropy_capture_blocked() || keycore_rng_available()!=0)){ access.stop(); gesture.reset(); }
+	}
+	void physical(){
+		expire(); const auto state=link.sample(); const auto now=clock(); const bool raw=!gpio_get(ConfigPin);
+		debounce.update(raw,now,5);
+		const bool eligible=state.ready && !is_busy() && !is_req_button_pending() && !keycore_entropy_capture_blocked() && keycore_rng_available()==0;
+		if(!gesture.sample(state.generation,eligible,raw?1u:0u,debounce.stable?1u:0u,now)){ return; }
+		if(access.mode()==ManagerMode::Basic){ access.stop(); }else if(access.select(ManagerMode::Basic,true)){ since=now; }
+	}
+	bool random(std::uint8_t* p,std::size_t n){ return keycore_rng_fill(p,n)==0; }
+	bool permit(const ManagerHttpPeer& p){
+		expire(); return link.sample().ready && p.usbManagement && p.channel && p.transport==ManagerTransport::Http && access.admit(ManagerOperation::PublicInfo,{p.transport,false,false,false,false,p.generation});
+	}
+	bool render(const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& written){
+		return permit(p) && ManagerHttpUi::render(r,access,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written)==ManagerUiResult::Ok;
+	}
+	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t,std::uint8_t* out,std::size_t cap,std::size_t& written){
+		using S=ManagerHttpStatus; written=0;
+		if(!permit(p)){ return S::Denied; }
+		if(!r.post || !r.path.equals("/api/v1/keymap")){ return S::NotFound; }
+		if(r.body.size){ return S::Invalid; }
+		if(!access.admit(ManagerOperation::ReadKeymap,{p.transport,false,false,false,false,p.generation})){ return S::Denied; }
+		if(!keycore_manager_preview_read_keymap(out,cap,&written)){ return S::Failed; }
+		return S::Ok;
+	}
+};
+struct Runtime {
+	ManagerAccess access{{true,false,false},{false,ManagerSettingApproval::Session,ManagerSettingApproval::Session}};
+	ManagerTinyUsbNcmLink link;
+	struct netif net{};
+	Service service{access,link};
+	ManagerHttpChannel<> channel{access,"192.168.7.1","http://192.168.7.1","https://192.168.7.1",0,[](void*,std::uint64_t){},nullptr};
+	ManagerHttpExchange<> exchange{channel};
+	ManagerUsbHttp<> port{access,exchange,&net};
+	ManagerLwipBasic<ManagerUsbHttp<>,Service> basic{port,service,net};
+	ManagerNcmNetif<ManagerTinyUsbNcmLink,decltype(basic)> network{net,link,basic};
+	bool attempted=false,started=false;
+};
+Runtime& runtime(){ static Runtime instance; return instance; }
+}
+extern "C" int lwip_itf_init(){
+	auto& r=runtime(); if(r.attempted){ return r.started?0:-1; } r.attempted=true;
+	pico_unique_board_id_t id; pico_get_unique_board_id(&id);
+	tud_network_mac_address[0]=2;
+	for(std::size_t i=0;i<sizeof(id.id);++i){ tud_network_mac_address[1+i%5]^=id.id[i]; }
+	lwip_init(); r.started=r.network.start(tud_network_mac_address); if(!r.started){ return -1; }
+	return 0;
+}
+extern "C" void service_traffic(){ auto& r=runtime(); if(r.started){ r.service.physical(); r.network.poll(); sys_check_timeouts(); } }
+extern "C" void keycore_ncm_reset(){ runtime().link.reset(); }
+extern "C" void keycore_ncm_alternate(bool enabled){ runtime().link.alternate(enabled); }
+extern "C" bool tud_network_recv_cb(const std::uint8_t* src,std::uint16_t size){ return runtime().network.receive(src,size); }
+extern "C" std::uint16_t tud_network_xmit_cb(std::uint8_t* dst,void* ref,std::uint16_t size){ return runtime().network.copyTransmit(dst,ref,size); }
+extern "C" void tud_network_init_cb(){ runtime().link.reset(); }
