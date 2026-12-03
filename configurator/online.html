@@ -40,7 +40,11 @@
 <h2>本体への確定保存（実験版）</h2>
 <p>現在のRAM設定をFlashへ保存します。対応ファームウェアと物理許可が必要です。結果不明時は追加書込みを停止します。別の設定ツールを同時に使用しないでください。</p>
 <label><input id="flash-confirm" type="checkbox" disabled> 現在のRAM設定を確認し、本体への確定保存を要求する</label>
+<p id="history-summary"></p>
+<pre id="history-dance" style="white-space:pre-wrap"></pre>
 <button id="flash-request" disabled>保存を予約</button> <button id="flash-query" disabled>保存結果を照会</button>
+<button id="flash-auto" disabled>連続照会（保存を進める）</button> <button id="flash-stop" disabled>連続照会停止</button>
+<p>連続照会は同一受付番号の状態照会だけを行います。本体の追加承認後に保存が進みます。停止は新しい照会の停止で、既に開始した物理操作の取消ではありません。</p>
 <p id="flash-status" role="status" aria-live="polite"></p>
 </section>
 <script>
@@ -93,6 +97,11 @@ class Client{
   if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
   const view=await boundedHid(()=>this.device.receiveFeatureReport(0));const r=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
   if(transportBlocked||session!==this||!this.device.opened)throw Error('接続が失われたか、通信が停止されています。');
+  if(op===20||op===11||op===12){
+   if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('履歴・Tap Dance応答の形式が不正です。');
+   if(r[3]){if(r.slice(4).some(Boolean))throw Error('履歴・Tap Danceエラー応答が不正です。');const e=Error('履歴・Tap Dance Status '+r[3]);e.code=r[3];throw e;}
+   return r;
+  }
   if(op===19){
    if(r.length!==16||!same(r.slice(0,3),p.slice(0,3)))throw Error('物理操作定義の応答形式が不正です。');
    if(r[3]){if(r.slice(4).some(Boolean))throw Error('物理操作定義のエラー応答が不正です。');const e=Error('物理操作定義 Status '+r[3]);e.code=r[3];throw e;}
@@ -118,6 +127,24 @@ class Client{
   if(op>=5&&r.slice(4).some(Boolean))throw Error('一括設定の応答形式が不正です。');
   if(op>=2&&op<=4&&!same(Array.from(r.slice(4,7)),Array.from(p.slice(4,7))))throw Error('応答アドレスが不正です。');
   return r;
+ }
+ async historyInfo(){
+  let r;try{r=await this.request(20);}catch(e){if(e.code===3)return null;throw e;}
+  const v=new DataView(r.buffer,r.byteOffset,r.byteLength),source=r[4],history=r[5],profiles=r[6],historyCount=r[7],profileCount=r[8],ready=r[9],max=r[10],kib=r[11],revision=v.getUint32(12,true);
+  if(source>3||ready>1||max!==10||kib!==48||!profiles||history+profiles>max||historyCount>history||profileCount>profiles||(source===0&&ready)||(source===1&&(revision||historyCount||profileCount))||(source===2&&(revision!==1||profileCount!==1||historyCount))||(source===3&&(!revision||!profileCount)))throw Error('履歴状態の値が不正です。');
+  return {source,history,profiles,historyCount,profileCount,ready:!!ready,max,kib,revision};
+ }
+ async readDance(m){
+  const meta=await this.bulkRequest(11),v=new DataView(meta.buffer,meta.byteOffset,meta.byteLength),size=v.getUint32(4,true),cap=v.getUint32(8,true);
+  if(!m.board||v.getUint32(12,true)!==m.board||cap!==32||size<16||size>16+32*cap||(size-16)%32)throw Error('Tap Dance画像の寸法が不正です。');
+  const data=new Uint8Array(size);
+  for(let off=0;off<size;off+=8){
+   const r=await this.bulkRequest(12,off),rv=new DataView(r.buffer,r.byteOffset,r.byteLength);
+   if(rv.getUint32(4,true)!==off)throw Error('Tap Dance読取位置が一致しません。');
+   data.set(r.slice(8),off);
+  }
+  describeDance(data,m);
+  return data;
  }
  async gesture(which){const r=await this.request(19,which),v=new DataView(r.buffer,r.byteOffset,r.byteLength),mask=v.getUint32(4,true),keys=[];for(let i=0;i<22;i++)if(mask&(1<<i))keys.push(i);return {keys,hold:v.getUint16(8,true),kind:r[12]};}
  async approval(){const r=await this.request(17);return {basic:!!r[4],waiting:!!r[5],allowed:!!r[6],save:r[7],ms:new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true)};}
@@ -152,7 +179,7 @@ class Client{
 function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('approval-lock').disabled=$('approval-status').disabled;$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();}
 async function run(fn){if(busy||transportBlocked)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
 function clearBulk(){bulk=null;$('bulkFile').value='';$('preview').textContent='';}
-function clear(){$('flash-confirm').checked=false;clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
+function clear(){$('flash-confirm').checked=false;$('history-summary').textContent='';$('history-dance').textContent='';clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
 // BEGIN GENERATED KEY LAYOUT
 // SS44の公開keyboard.jsonとboard.hppに基づく座標。左側は列順を反転し、IDは行優先のまま保持する。
 function ss44Positions(){
@@ -207,7 +234,29 @@ function renderKeyLayout(model,layer,selected,label,onSelect,disabled=false){
 // END GENERATED KEY LAYOUT
 function render(){renderKeyLayout(model,Number($('layer').value),selected,a=>a.join('/'),k=>{selected=k;render();edit();},busy);}
 function edit(){const a=model.actions[Number($('layer').value)*model.keys+selected];$('selection').textContent='キー '+selected;['usage','mods','hold','flags'].forEach((id,i)=>$(id).value=a[i]);$('editor').hidden=false;}
-async function refresh(){const c=session;clear();const m=await c.read();if(session!==c)return;model=m;selected=-1;$('layer').replaceChildren();for(let l=0;l<m.layers;l++)$('layer').add(new Option('Layer '+l,l));$('hold').max=m.layers-1;$('board').value=m.board===null?'':m.board.toString(16);$('board').readOnly=m.board!==null;$('panel').hidden=false;render();status('読み込み完了。');}
+// KCTDの正規形と全アクションを検査して、保存対象の実データを明示する。
+function describeDance(data,m){
+ const v=new DataView(data.buffer,data.byteOffset,data.byteLength);
+ if(data.length<16||(data.length-16)%32||String.fromCharCode(...data.slice(0,4))!=='KCTD'||data[4]!==1||data[5]!==m.layers||v.getUint16(6,true)!==m.keys||v.getUint32(8,true)!==m.board||v.getUint32(data.length-4,true)!==crc32(data.subarray(0,-4)))throw Error('Tap Dance画像の形式・CRCが不正です。');
+ const rows=[];let last=-1;
+ for(let off=12;off<data.length-4;off+=32){
+  const key=v.getUint16(off,true),layer=data[off+2],count=data[off+4],mask=data[off+5],term=v.getUint16(off+6,true),id=layer*m.keys+key;
+  if(key>=m.keys||layer>=m.layers||id<=last||data[off+3]||count<1||count>3||(mask>>(count-1)))throw Error('Tap Dance割当が不正です。');
+  last=id;
+  const action=(at,used)=>{const a=Array.from(data.slice(off+at,off+at+4));if(!validate(a,m.layers)||a[3]||(!used&&a.some(Boolean)))throw Error('Tap DanceのActionが不正です。');return a.join('/');};
+  const taps=[];for(let j=0;j<3;j++){const a=action(8+4*j,j<count);if(j<count)taps.push(a);}
+  const hold=action(20,true),extra=[];for(let j=0;j<2;j++){const used=!!(mask&(1<<j)),a=action(24+4*j,used);if(used)extra.push((j+2)+'回Hold '+a);}
+  rows.push('L'+layer+' Key '+key+': Tap '+taps.join(', ')+'; Hold '+hold+(extra.length?'; '+extra.join(', '):'')+'; '+(term?term+'ms':'既定時間'));
+ }
+ return rows.length?'Tap Dance '+rows.length+'割当（Usage/Mod/Layer/Flags）\n'+rows.join('\n'):'Tap Dance 割当なし';
+}
+function showHistory(m){
+ const a=m.history;if(!a)return;
+ const names=['異常/結果不明','未保存','旧KCKM（移行前）','KCHI保存済み'];
+ $('history-summary').textContent='48KiB予約（新40KiB＋旧8KiB読取り専用） / '+names[a.source]+' / 履歴 '+a.historyCount+'/'+a.history+' / プロファイル '+a.profileCount+'/'+a.profiles+' / 改訂 '+a.revision+(a.source===2?'。次の明示保存は旧領域を保持して新形式へ移行します。':'')+(a.history&&a.historyCount===a.history?'。履歴満杯時は変更のある保存が拒否されます。':'')+(!a.ready?'。保存不可。':'');
+ $('history-dance').textContent=describeDance(m.dance,m);
+}
+async function refresh(){const c=session;clear();const m=await c.read();m.history=await c.historyInfo();if(m.history)m.dance=await c.readDance(m);if(session!==c)return;model=m;showHistory(m);selected=-1;$('layer').replaceChildren();for(let l=0;l<m.layers;l++)$('layer').add(new Option('Layer '+l,l));$('hold').max=m.layers-1;$('board').value=m.board===null?'':m.board.toString(16);$('board').readOnly=m.board!==null;$('panel').hidden=false;render();status('読み込み完了。');}
 $('connect').onclick=()=>run(async()=>{
  if(!navigator.hid)throw Error('WebHID対応のChromium系ブラウザで開いてください。');
  const devices=await navigator.hid.requestDevice({filters:[{usagePage:PAGE,usage:USAGE}]});
@@ -255,9 +304,10 @@ function saveMessage(message){$('flash-status').textContent=message;}
 function saveUncertain(message){if(saveJob)saveJob.state='uncertain';saveMessage('保存結果が不明です。自動再送・追加書込みは行いません。実機の保存状態を別途確認してください。 '+message);}
 function saveDisconnected(){if(saveLocked())saveUncertain('接続が失われました。');$('flash-confirm').checked=false;}
 function saveControls(){
- const ready=!transportBlocked&&!busy&&!!session&&!!model&&model.board!==null&&!saveLocked()&&saveToken<0xffffffff;
+ const ready=!transportBlocked&&!busy&&!!session&&!!model&&model.board!==null&&(!model.history||model.history.ready)&&!saveLocked()&&saveToken<0xffffffff;
  $('flash-confirm').disabled=!ready;$('flash-request').disabled=!ready||!$('flash-confirm').checked;
  $('flash-query').disabled=transportBlocked||busy||!session||!saveJob||saveJob.state!=='pending'||saveJob.client!==session;
+ $('flash-auto').disabled=$('flash-query').disabled;$('flash-stop').disabled=!saveJob||!saveJob.auto;
  if(saveLocked()){$('write').disabled=true;$('applyBulk').disabled=true;}
 }
 async function requestFlashSave(){
@@ -266,6 +316,10 @@ async function requestFlashSave(){
  $('flash-confirm').checked=false;
  const expected=encode(m),fresh=await c.read();
  if(session!==c||model!==m||!fresh.allowed||!fresh.idle||fresh.board!==m.board||!same(encode(fresh),expected))throw Error('保存前の設定・物理許可・キー解放を確認してください。');
+ if(m.history){
+  const dance=await c.readDance(m),history=await c.historyInfo(),info=await c.info();
+  if(session!==c||model!==m||!history||!history.ready||JSON.stringify(history)!==JSON.stringify(m.history)||!same(dance,m.dance)||!info.allowed||!info.idle)throw Error('履歴・Tap Dance・物理許可が変化しました。再読み込みしてください。');
+ }
  const token=++saveToken;
  const job={client:c,board:m.board,token,state:'requesting'};saveJob=job;
  try{
@@ -284,14 +338,29 @@ async function queryFlashSave(){
  if(!job||job.state!=='pending'||session!==job.client)return;
  try{
   const state=await job.client.saveReceipt(10,job.board,job.token);
-  if(state===1){saveMessage('承認・保存待ちです。時間をおいて結果を照会してください。');return;}
+  if(state===1){saveMessage(job.auto?'承認・保存待ち（連続照会中）。追加承認後、全キーを解放してください。':'承認・保存待ちです。連続照会または結果照会を実施してください。');return;}
   if([0,9,10].includes(state)){saveUncertain(saveLabels[state]);return;}
   job.state='finished';saveMessage('保存結果: '+saveLabels[state]+([2,3].includes(state)?'（本体応答。再起動後の復元は未確認。）':''));
+  if(model&&model.history){model.history.ready=false;$('history-summary').textContent='保存照会が終了しました。確定履歴・Tap Danceの状態を再読み込みしてください。';}
  }catch(e){saveUncertain(e.message);}
+}
+async function pollFlashSave(){
+ const job=saveJob;if(!job||job.state!=='pending'||job.client!==session)return;
+ job.auto=true;saveControls();const deadline=performance.now()+35000;
+ try{
+  while(job.auto&&job.state==='pending'&&saveJob===job&&session===job.client&&!document.hidden&&!transportBlocked){
+   if(performance.now()>=deadline){saveUncertain('連続照会の上限時間を超えました。');break;}
+   await queryFlashSave();
+   if(job.auto&&job.state==='pending')await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  if(job.state==='pending')saveMessage('連続照会を停止しました。新規保存要求は行わず、同じ受付番号で照会を再開できます。');
+ }finally{job.auto=false;saveControls();}
 }
 $('flash-confirm').onchange=saveControls;
 $('flash-request').onclick=()=>run(requestFlashSave);
 $('flash-query').onclick=()=>run(queryFlashSave);
+$('flash-auto').onclick=()=>run(pollFlashSave);
+$('flash-stop').onclick=()=>{if(saveJob)saveJob.auto=false;saveControls();};
 if(navigator.hid)navigator.hid.addEventListener('disconnect',e=>{if(opening&&e.device===opening.device)opening.disconnected=true;if(session&&e.device===session.device){saveDisconnected();session=null;clear();$('approval-info').textContent='';$('device').textContent='未接続';if(!transportBlocked)status('デバイスが切断されました。');controls();}});
 controls();
 </script>
