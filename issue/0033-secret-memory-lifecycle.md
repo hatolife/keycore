@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: 用途別鍵寿命・PIN一時秘密消去実装、ARM生成成功、製品統合・全経路回帰残り
+進捗: 用途別鍵寿命・PIN/OTP一時秘密消去実装、製品統合・上流監査・全経路回帰残り
 
 ## 目的
 
@@ -43,3 +43,9 @@ QR/URI/移行形式の解析、シード登録・暗号化・復号、OTP生成�
 minimal/integratedの固定版Pico Fido PIN経路にGCC/Clang cleanup属性による14局所配列の消去を追加し、従来のCTAPセッション寿命は維持した。baselineは変更しない。ホストGCC/ClangのASan/UBSan+O2およびO2単独で各3件、計12件PASS（システムMbed TLS 3.6.5使用）。Cortex-M0+/M33のClang O2オブジェクトで消去呼出しを確認。固定版3.6.7のホスト試験・CTAP全回帰・LTOは未確認。
 
 [ARM UF2生成 #47050803484](https://github.com/hatolife/keycore/actions/runs/47050803484) 成功。minimal/integrated製品ELFの逆アセンブルでPIN経路からmbedtls_platform_zeroizeへの直接呼出しを確認。RP2350製品・全消去経路・容量差分は未確認。実機試験は0074。上流残経路・製品Manager/OTP統合・回帰試験が残るため作業中を維持する。
+
+## 第3段階: OTPの数値一時秘密消去（2026-12-03）
+
+[3a8a84d](https://github.com/hatolife/keycore/commit/3a8a84d69d53c5fbc7896171626aeecba0d39a6d) でOathCodeCleanupを追加。OathOutputGateの候補コード、consumeHotpの永続化前後のコード、HMACの動的切り詰め中間値、formatOathCodeの値渡し引数をスコープ終了時に消去する。出力引数・認証判定・カウンター永続化順序は変更しない。暗号依存のない既存ホストターゲットを維持するため、32ビット数値に限定したvolatileストアを使用し、暗号バッファは従来のMbed TLS zeroizeを継続する。戻り値・呼出し元の出力バッファ・レジスタ・ライブラリ内部のコピーは対象外。
+
+ローカルの再現プローブ（同一消去ガード）をGCC/Clangの-O2と-O2 ASan/UBSanで各1件、計4件PASS。最適化済みx86-64の両コンパイラで4バイトのゼロ書込みを逆アセンブル確認。取得した共通処理を手元で再構成した統合プローブも同4構成PASS（出力成功、計算失敗、失効、例外、HOTP永続化失敗、書式変換）。リポジトリ全体のCMake試験、固定版Mbed TLSによるOTP RFC試験、製品ARM/LTOは未実行。OTPシードの取得・復号・送信先の消去、Manager製品統合、上流監査、全体回帰は残る。
