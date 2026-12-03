@@ -14,7 +14,7 @@ constexpr keycore::ConfigGestureSpec ConfigEntryGesture{keycore::ConfigGestureKi
 #endif
 constexpr unsigned ConfigApprovalSource=SS44_CONFIG_APPROVAL_SOURCE;
 constexpr auto ConfigInitialStyle=static_cast<keycore::ConfigApprovalStyle>(SS44_CONFIG_APPROVAL_STYLE);
-static_assert(SS44_CONFIG_APPROVAL_STYLE<=1 && (ConfigInitialStyle!=keycore::ConfigApprovalStyle::Held || ConfigApprovalSource==1),"held approval requires dedicated GP8");
+static_assert(SS44_CONFIG_APPROVAL_STYLE<=2 && (ConfigInitialStyle!=keycore::ConfigApprovalStyle::Held || ConfigApprovalSource==1),"held approval requires dedicated GP8");
 static_assert(ConfigApprovalSource<=2,"invalid SS44 approval source");
 constexpr bool ConfigExternalApproval=ConfigApprovalSource!=0;
 constexpr std::uint32_t ConfigSourceKeys=ConfigExternalApproval?1u:ConfigAllowedKeys;
