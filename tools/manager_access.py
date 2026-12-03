@@ -116,3 +116,11 @@ class ManagerAccess:
 			self._target(target)
 			if grant is None or grant[:2] != (action, target) or now >= grant[2]:
 				raise PermissionError('fresh operation authentication required')
+
+	def run_local(self, action, operation):
+		# 信頼された短いRAM内処理だけを権限判定と同じ排他区間で実行する。
+		if action not in (Action.READ_LOCAL, Action.EDIT_METADATA):
+			raise PermissionError('not a local memory operation')
+		with self._mutex:
+			self.admit(action)
+			return operation()
