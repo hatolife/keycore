@@ -15,7 +15,7 @@ void testModes(){
 	CHECK(access.select(M::Basic,true));
 	for(unsigned i=0;i<256;++i){
 		const auto op=static_cast<O>(i); const bool read=op==O::PublicInfo || op==O::ReadKeymap; const bool write=op==O::ApplyKeymap || op==O::SaveKeymap;
-		CHECK(access.admit(op,evidence(T::Http,false,false,false,false))==read);
+		CHECK(access.admit(op,evidence(T::Http,false,false,false,false))==(read || op==O::SupplementEntropy));
 		CHECK(access.admit(op,evidence(T::ConfigHid,true,true,true,true))==(read || write));
 		CHECK(!access.admit(op,all()));
 	}
@@ -23,7 +23,7 @@ void testModes(){
 	const auto stale=all(); CHECK(access.select(M::Secure,true)); CHECK(!access.admit(O::PublicInfo,stale));
 	for(unsigned i=0;i<256;++i){
 		const auto op=static_cast<O>(i); CHECK(!access.admit(op,evidence(T::Http,true,true,true,true))); CHECK(!access.admit(op,evidence(T::ConfigHid,true,true,true,true)));
-		const bool publicOp=op==O::PublicInfo || op==O::ReadKeymap || op==O::OwnerAuthenticate;
+		const bool publicOp=op==O::PublicInfo || op==O::ReadKeymap || op==O::OwnerAuthenticate || op==O::SupplementEntropy;
 		CHECK(access.admit(op,evidence(T::VerifiedHttps,false,false,false,false))==publicOp);
 	}
 	CHECK(access.admit(O::ReadPasskeys,evidence(T::VerifiedHttps,true,false,false,false)));
