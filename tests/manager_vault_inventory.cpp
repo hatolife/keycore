@@ -66,12 +66,12 @@ using W=OwnerLogWrite;
 // 0032のpack / plan_bound_capture / plan_local_editで生成した架空データを用いる。
 constexpr char beforeDoc[]=R"json({"version":1,"inventory":{"version":1,"items":[{"id":"11111111111111111111111111111111","kind":"fido2-discoverable","device":"local-1","service":"Example","rp_id":"example.invalid","account":"same","comment":"","source":"device","presence":"present","pin_configured":null,"recovery":"pending","times":{"created_at":null,"registered_at":null,"first_seen_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"last_verified_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"replaced_at":null,"deleted_at":null,"last_used_at":null}}]},"bindings":{"10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2":"11111111111111111111111111111111"},"key_check":"ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"})json";
 constexpr char afterDoc[]=R"json({"version":1,"inventory":{"version":2,"items":[{"id":"11111111111111111111111111111111","kind":"fido2-discoverable","device":"local-1","service":"Example","rp_id":"example.invalid","account":"same","comment":"note <tag>","source":"device","presence":"present","pin_configured":null,"recovery":"pending","times":{"created_at":null,"registered_at":null,"first_seen_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"last_verified_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"replaced_at":null,"deleted_at":null,"last_used_at":null},"display_label":"work"}]},"bindings":{"10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2":"11111111111111111111111111111111"},"key_check":"ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"})json";
-// 試験専用の厳密な既知値検査。製品用JSONスキーマ検査を代替しない。
-struct Validator {
+// 実台帳検証器を使用し、遷移拒否の試験だけ追加で注入する。
+struct Validator : InventoryMetadataValidator {
+	Validator():InventoryMetadataValidator("11111111111111111111111111111111"){}
 	bool allowed=true;
 	static bool equal(const std::uint8_t* p,std::size_t n,const char* text){ return n==std::strlen(text) && !std::memcmp(p,text,n); }
-	bool valid(const std::uint8_t* p,std::size_t n){ return equal(p,n,beforeDoc) || equal(p,n,afterDoc); }
-	bool transition(const std::uint8_t* a,std::size_t an,const std::uint8_t* b,std::size_t bn){ return allowed && equal(a,an,beforeDoc) && equal(b,bn,afterDoc); }
+	bool transition(const std::uint8_t* a,std::size_t an,const std::uint8_t* b,std::size_t bn){ return allowed && InventoryMetadataValidator::transition(a,an,b,bn); }
 };
 template<std::size_t S> bool zero(const SecretBuffer<S>& b){ return std::all_of(b.data(),b.data()+S,[](std::uint8_t v){ return v==0; }); }
 void testInventory(){
@@ -134,7 +134,9 @@ void testService(){
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,inventory);
 	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
 	auto load=[&](){ return service.load(peer,out,size,generation,now,aead,validator); };
-	auto edit=[&](){ return service.replace(peer,1,candidate,sizeof(afterDoc)-1,now,aead,rng,validator); };
+	std::array<char,33> id{}; id.fill('1'); id[32]=0;
+	const std::uint8_t note[]="note <tag>",label[]="work";
+	auto edit=[&](){ return service.editMetadata(peer,1,id,note,sizeof(note)-1,label,sizeof(label)-1,now,aead,rng); };
 	auto login=[&](){ const auto id=owner.beginLogin(1,ManagerTransport::VerifiedHttps,t); CHECK(id && owner.complete(1,id,true,t)); };
 	auto unlock=[&](){ CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; })); };
 	CHECK(!load() && zero(out) && edit()==W::Denied);
@@ -147,6 +149,9 @@ void testService(){
 	--peer.generation; CHECK(!load() && edit()==W::Denied); ++peer.generation;
 	const auto fido=coordinator.beginFido(); CHECK(fido && !load() && edit()==W::Denied); CHECK(coordinator.finishFido(fido));
 	CHECK(load() && generation==1 && Validator::equal(out.data(),size,beforeDoc));
+	CHECK(service.readInventory(peer,out,size,generation,now,aead) && generation==1);
+	const char forbidden[]="key_check"; CHECK(std::search(out.data(),out.data()+size,forbidden,forbidden+sizeof(forbidden)-1)==out.data()+size);
+	const char forbidden2[]="bindings"; CHECK(std::search(out.data(),out.data()+size,forbidden2,forbidden2+sizeof(forbidden2)-1)==out.data()+size);
 	// 次ページ前の期限切れでは旧世代を保持し、鍵解除をやり直す。
 	flash.clock=&t; flash.advance=30000; CHECK(edit()==W::Denied); flash.clock=nullptr;
 	CHECK(anchor.current.revision==1 && !load() && zero(out)); unlock(); CHECK(load() && generation==1);
@@ -154,7 +159,7 @@ void testService(){
 	flash.budget=Bytes; anchor.clock=&t; anchor.advance=30000; CHECK(edit()==W::Uncertain); anchor.clock=nullptr;
 	CHECK(anchor.current.revision==2 && !load() && zero(out)); lifecycle.logout(); login(); unlock();
 	CHECK(load() && generation==2 && Validator::equal(out.data(),size,afterDoc));
-	CHECK(edit()==W::Conflict); lifecycle.logout(); CHECK(!load() && zero(out));
+	CHECK(edit()==W::Conflict); lifecycle.logout(); CHECK(!load() && zero(out)); CHECK(!service.readInventory(peer,out,size,generation,now,aead) && zero(out));
 }
 void testKeyGuard(){
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerSecretLifecycle lifecycle(access,owner);
