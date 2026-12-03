@@ -67,6 +67,26 @@ class CryptoTest(unittest.TestCase):
 			with self.assertRaises(BackupCryptoError):
 				read_backup(path,self.crypto)
 
+	def test_inventory_metadata_file(self):
+		from test_credential_inventory import record
+		from credential_inventory import encode, decode
+		from passkey_metadata import records, plan_comment, plan_label
+		from selective_backup import plan_import
+		original = dict(version=1, items=[record()])
+		raw = encode(original)
+		updated = plan_label(raw, records(raw)[0], '仕事用')
+		updated = plan_comment(updated, records(updated)[0], '試験メモ')
+		data = export(['inventory'], inventory=decode(updated))
+		with tempfile.TemporaryDirectory() as directory:
+			path = Path(directory)/'backup.pgp'
+			write_backup(path,self.crypto,data,[self.fpr])
+			self.assertNotIn('仕事用'.encode(),path.read_bytes())
+			self.assertEqual(read_backup(path,self.crypto),data)
+			history = History(image(4),saved_at=DATE)
+			plan = plan_import(read_backup(path,self.crypto),['inventory'],history,original)
+			self.assertEqual(plan['before'],(history.encode(),raw))
+			self.assertEqual(plan['after'],(history.encode(),updated))
+
 	def test_independent_recovery_key(self):
 		with tempfile.TemporaryDirectory() as directory:
 			home = Path(directory)

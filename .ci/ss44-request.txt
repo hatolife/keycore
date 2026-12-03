@@ -1,3 +1,2 @@
-KeyCore 04743fd68a968a0f9beb73091ad14736e3dedd11
-SS44 b7170dc7015ba361059152c42697d245ffae9e85
-Generate v1 master, reserved master, isolated v2 reserved master and compatible slave. Read-only settings.
+Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
+ss44

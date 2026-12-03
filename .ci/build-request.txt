@@ -1,3 +1,2 @@
-KeyCore fbc19a4367f0ccc152f53c93a6c63237cdfcfea7
-Generate Pico UF2 with current USB generation handling and size reports.
-Generation only; no tests.
+Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
+build

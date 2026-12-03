@@ -9,12 +9,12 @@ printf '%s\n' '#pragma once' 'inline unsigned get_core_num(){ return 0; }' > "$w
 printf '%s\n' '#include <reserved_port.hpp>' 'void test(keycore::Rp2040FlashPort& p){ keycore::ReservedFlash<keycore::Rp2040FlashPort> f(p,512); f.run([](auto& b){ return b.erase(0); }); }' > "$work/adapter.cpp"
 for compiler in gcc clang; do
 	case "$compiler" in gcc) cxx=g++ ;; clang) cxx=clang++ ;; esac
-	"$compiler" -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/auth/flash" "$root/tests/reserved_port.c" -o "$work/test"
+	"$compiler" -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/flash" "$root/tests/reserved_port.c" -o "$work/test"
 	"$work/test"
 	for mode in start-timeout end-timeout; do
 		status=0
 		"$work/test" "$mode" || status=$?
 		[ "$status" -eq 77 ] || exit 1
 	done
-	"$cxx" -std=c++14 -Wall -Wextra -Werror -I"$work" -I"$root/auth/flash" -I"$root/modules/storage_journal" -fsyntax-only "$work/adapter.cpp"
+	"$cxx" -std=c++14 -Wall -Wextra -Werror -I"$work" -I"$root/keycore/auth/flash" -I"$root/keycore/modules/storage_journal" -fsyntax-only "$work/adapter.cpp"
 done

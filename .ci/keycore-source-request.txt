@@ -1,0 +1,2 @@
+Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
+keycore-source

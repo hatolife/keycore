@@ -63,7 +63,7 @@ static bool queue_is_empty(int *q){ return *q == 0; }
 		path.write_text(stub+suffix, encoding='utf-8')
 		for compiler in ('gcc','clang'):
 			with self.subTest(compiler=compiler):
-				subprocess.run([compiler,'-std=c11','-Wall','-Wextra','-Werror','-Wmissing-prototypes','-DPICO_RP2040=1','-DKEYCORE_RESERVED_FLASH_PORT=1','-I'+str(SCRIPT_ROOT/'auth'),'-fsyntax-only',str(path)], check=True)
+				subprocess.run([compiler,'-std=c11','-Wall','-Wextra','-Werror','-Wmissing-prototypes','-DPICO_RP2040=1','-DKEYCORE_RESERVED_FLASH_PORT=1','-I'+str(SCRIPT_ROOT/'keycore'/'auth'),'-fsyntax-only',str(path)], check=True)
 
 	def test_invalid(self):
 		self.low.write_bytes(self.low.read_bytes()+b'\n')

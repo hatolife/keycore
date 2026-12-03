@@ -106,7 +106,7 @@ fi
 if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON; fi
 if [ "$ram_config" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
 if [ "$write_save" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_SAVE_WRITE=ON; fi
-cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root" "$@"
+cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root/keycore" "$@"
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
 if [ "$reserve" = 1 ]; then

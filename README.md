@@ -2,11 +2,20 @@
 
 認証機能を基本機能として備える、組み合わせ可能なキーボードファームウェアフレームワーク。
 
-KeyCore は SS44 などの個別キーボードとは独立して開発する。個別プロジェクトは KeyCore を参照し、ボード定義と必要なモジュールを追加する。
+KeyCore の共通実装は SS44 などの個別キーボードから独立させる。SS44固有実装は `keyboards/ss44/` に移管済み。共通ファームウェアは `keycore/` に配置し、外部プロジェクトからの利用も維持する。詳細は [移管計画0051](issue/0051-repository-layout.md)。
 
 ## 現在の目標
 
 Raspberry Pi Pico (RP2040) で Pico Fido の FIDO2/U2F 認証機能を単独で動作させる。キーボードとの統合はその後に行う。
+
+## リポジトリ構成
+
+- `keycore/`: 共通CMakeライブラリ・認証・モジュール・プラットフォーム・Pico例。
+- `keyboards/ss44/`: SS44のボード実装と独立ホスト試験。
+- `scripts/`, `tests/`, `tools/`, `configurator/`: リポジトリ共通の試験、生成、管理・設定ツール。
+- `issue/`, `docs/`, `.github/`: 共通管理。
+
+ルートのCMakeは共通ホスト試験用で、外部の `add_subdirectory()` からのターゲット利用も維持する。直接共通実装を利用する場合は `keycore/` を指定する。ローカル試験・生成のコマンドは引き続きリポジトリルートで実行する。
 
 ## ビルド・試験
 
@@ -39,6 +48,8 @@ python3 tests/test_prepare_firmware.py
 - [上流実装](docs/upstream.md)
 - [設計方針](docs/architecture.md)
 - [ロードマップ](docs/roadmap.md)
+- [マイルストーン・作業チケット一覧](issue/README.md)
+- [未確定仕様の検討事項](issue/0052-spec-decisions.md)
 - [初回作業記録](issue/0001-initialize.md)
 
 GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/build-request.txt の変更で起動する。通常の main push/PR では起動しない。この生成確認では配布ライセンスの決定前のため artifact をアップロードせず、ビルドとSHA256をログに残す。
@@ -51,4 +62,4 @@ GitHub連携からの生成確認は専用 artifact-build ブランチの .ci/bu
 
 上流ソース取得後のローカル単体試験: `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-auth-host.sh unit` または `sanitized`。TPM2-TSSがない環境でも独立した5試験を実行できる。`full` は完全エミュレーターもビルドする（TPM2-TSS開発用ライブラリ必要）。どのモードもCTAP E2Eは別工程。
 
-実機不要作業の進捗: [0014](issue/0014-prehardware-a-g.md)。上流基本CTAP2のホスト試験手順: [docs/ctap-host.md](docs/ctap-host.md)。設定HIDのPC側CLIは tools/config_client.py (hidapi必要、RAM編集のみ)。SS44側のホスト試作は [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore)。
+実機不要作業の進捗: [0014](issue/0014-prehardware-a-g.md)。上流基本CTAP2のホスト試験手順: [docs/ctap-host.md](docs/ctap-host.md)。設定HIDのPC側CLIは tools/config_client.py (hidapi必要、RAM編集のみ)。SS44の実装・ビルド手順は [keyboards/ss44](keyboards/ss44/README.md)。旧 [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) は移管元の履歴として維持する。

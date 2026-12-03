@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.16)
+project(SS44KeyCore LANGUAGES CXX)
+set(KEYCORE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../keycore" CACHE PATH "KeyCore source checkout")
+set(KEYCORE_MODULES "debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal" CACHE STRING "SS44 preview modules")
+if(EXISTS "${KEYCORE_ROOT}/keycore/CMakeLists.txt" AND NOT EXISTS "${KEYCORE_ROOT}/auth")
+	set(KEYCORE_ROOT "${KEYCORE_ROOT}/keycore")
+endif()
+add_subdirectory("${KEYCORE_ROOT}" keycore)
+add_executable(ss44_host_test test.cpp)
+target_link_libraries(ss44_host_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid)
+enable_testing()
+add_test(NAME ss44_host COMMAND ss44_host_test)
+
+add_executable(ss44_gpio_test test_board_gpio.cpp)
+target_include_directories(ss44_gpio_test PRIVATE fake)
+target_link_libraries(ss44_gpio_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid)
+add_test(NAME ss44_gpio COMMAND ss44_gpio_test)
+
+add_executable(ss44_config_session_test test_config_session.cpp)
+target_compile_features(ss44_config_session_test PRIVATE cxx_std_14)
+add_test(NAME ss44_config_session COMMAND ss44_config_session_test)
+
+add_executable(ss44_input_stop_test test_input_stop.cpp)
+target_link_libraries(ss44_input_stop_test PRIVATE keycore::matrix keycore::split keycore::layer_tap keycore::keyboard_hid)
+add_test(NAME ss44_input_stop COMMAND ss44_input_stop_test)
+
+add_executable(ss44_raw_release_test test_raw_release.cpp)
+target_link_libraries(ss44_raw_release_test PRIVATE keycore::matrix keycore::split keycore::layer_tap keycore::keyboard_hid)
+add_test(NAME ss44_raw_release COMMAND ss44_raw_release_test)
+
+add_executable(ss44_config_permission_test test_config_permission.cpp)
+target_link_libraries(ss44_config_permission_test PRIVATE keycore::configuration)
+add_test(NAME ss44_config_permission COMMAND ss44_config_permission_test)
+
+add_executable(ss44_config_gpio_test test_config_gpio.cpp)
+target_link_libraries(ss44_config_gpio_test PRIVATE keycore::configuration)
+add_test(NAME ss44_config_gpio COMMAND ss44_config_gpio_test)
+
+add_executable(ss44_config_gpio_pico_test test_config_gpio_pico.cpp)
+target_include_directories(ss44_config_gpio_pico_test PRIVATE fake)
+target_link_libraries(ss44_config_gpio_pico_test PRIVATE keycore::configuration)
+add_test(NAME ss44_config_gpio_pico COMMAND ss44_config_gpio_pico_test)
+
+add_executable(ss44_ram_config_test test_ram_config.cpp master.cpp "${KEYCORE_ROOT}/auth/usb_save_hooks.cpp")
+target_include_directories(ss44_ram_config_test PRIVATE fake_ram fake "${KEYCORE_ROOT}/auth")
+target_compile_definitions(ss44_ram_config_test PRIVATE SS44_RAM_CONFIG_PREVIEW=1 SS44_SPLIT_RAW_EVIDENCE=1)
+target_link_libraries(ss44_ram_config_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid keycore::storage_journal)
+add_test(NAME ss44_ram_config COMMAND ss44_ram_config_test)

@@ -1,2 +1,2 @@
-KeyCore 80df1ed470507271017ba139c3ad1697e0406a32
-Generate experimental guarded keymap write UF2 only. No upload or hardware execution.
+Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
+pico-save-write

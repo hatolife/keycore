@@ -1,7 +1,7 @@
 # 0010 設定専用HIDと物理設定許可
 
 状態: 作業中
-進捗: 試作実装・ホスト試験完了、ARMビルド成功。永続化・実機確認残り
+進捗: Pico SET完了証拠接続・保存/GUI連携残り、実機0069
 
 - [x] FIDO/Keyboardと別のvendor HID Feature Reportで設定通信。
 - [x] GP5の物理許可と全キー解放時のみ設定書き込み。起動時押下を許可扱いしない。FIDO処理中も拒否する。
@@ -12,3 +12,7 @@
 GP2–4の通常キー、GP5の設定許可スイッチ、BOOTSELの認証承認。GP5は20ms安定解放後の20ms安定押下を要求し、押している間だけ許可する。設定変更はRAMのみ。認証情報へのコマンドなし。設定HIDは usage page 0xff44, usage 1, Feature Report ID 0, payload 16 bytes。
 
 統合版 SHA256: 86d5915fed49986d5c3ad6c74d75198f6746f5ea738c54ce2aa380083b86e817。artifact upload は省略、実機未確認。
+
+## 残作業の分離（2026-12-03）
+
+0049のSET_REPORT完了証拠を既存Pico設定経路に接続し、模擬試験・ARM生成する作業は本チケットで継続。実機は [0069](0069-configuration-hardware.md)、Flashは0015。

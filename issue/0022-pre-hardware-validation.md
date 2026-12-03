@@ -2,13 +2,13 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 部分回帰試験済み、全体回帰・実機前評価を継続
+進捗: 部分回帰済み、全体回帰・最新版生成・依存確認残り
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
 - [x] 上流基本CTAP2 E2Eの6検査成功 (0018)。別試験として記録。
 - [ ] 新規Flash/PIO/GUI/Tap Dance統合後の回帰、最新版ARM生成、依存/ライセンス確認。
-- [ ] 最終実機試験の手順と合否条件を集約。
+- [x] 最終実機試験の項目と合否条件を0064配下に集約。
 
 実機段階までPicoへの書き込み・認証登録・TRRS接続は行わない。ActionsはUF2/依存アーカイブ生成専用。未実行の試験を成功に含めない。
 
@@ -38,7 +38,7 @@
 
 ## ファームウェアサイズの継続監視
 
-- [ ] [0029 UF2サイズ・Flash/RAM使用量の監視と削減](0029-firmware-size.md)。以降の生成・機能追加に合わせて構成別サイズと領域余裕を確認し、肥大化・領域超過を早期に発見する。
+- [x] [0029 UF2サイズ・Flash/RAM使用量の監視と削減](0029-firmware-size.md)。以降の生成・機能追加に合わせて構成別サイズと領域余裕を確認し、肥大化・領域超過を早期に発見する。
 
 ## 2026-12-03 ローカル部分回帰
 
@@ -85,3 +85,7 @@ GCC/Clang C++14 ASan/UBSanで journal/keymap_store/deferred_save/save_feature/rp
 ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/runs/46979534393)、artifact-build `9e7189fe5224546078b2ef82731d5c669270a781`、KeyCore `0f7e11c634383d6b08d49eefbbce86ded9fec4b7`。予約版Picoの起動時読取り専用復元、UF2/ELFサイズを対象とする。確認時点で生成中、成功・失敗は未確定。Actionsで試験やバイナリ公開は行わない。
 
 0045: mainのUsbSaveCompletion実コードと試験ソースのSHA照合後、GCC/Clang C++14 ASan/UBSan各1/1 PASS。EP0の実USBイベント接続は未実施。
+
+## 実機検証の分離（2026-12-03）
+
+最終実機計画は [0064](0064-hardware-validation.md) 配下に集約。0029の静的監視は完了。初期構成の実行時評価は0073、将来の割当管理は0050。全体回帰・最新構成の生成・依存確認は本チケットで継続する。

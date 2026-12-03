@@ -12,12 +12,12 @@ for compiler in gcc clang; do
 		"$compiler" -std=c11 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR/library" -c "$MBEDTLS_DIR/library/$source.c" -o "$work/$source.o"
 	done
 	for test in timing_entropy secret_buffer; do
-		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/auth/entropy" -I"$root/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$work/sha256.o" "$work/platform_util.o" -o "$work/test"
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/entropy" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$work/sha256.o" "$work/platform_util.o" -o "$work/test"
 		"$work/test"
 	done
 	# ホストの最適化済みバイナリで消去呼出しが残ることを検査する。
 	"$compiler" -std=c11 -O2 -I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR/library" -c "$MBEDTLS_DIR/library/platform_util.c" -o "$work/zero.o"
-	"$cxx" -std=c++14 -O2 -Wall -Wextra -Werror -I"$root/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/secret_buffer.cpp" "$work/zero.o" -o "$work/release"
+	"$cxx" -std=c++14 -O2 -Wall -Wextra -Werror -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/secret_buffer.cpp" "$work/zero.o" -o "$work/release"
 	"$work/release"
 	objdump -d "$work/release" > "$work/disassembly"
 	sed -n '/<destroy_secret>:/,/^$/p' "$work/disassembly" | grep 'mbedtls_platform_zeroize'

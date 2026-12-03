@@ -1,0 +1,63 @@
+# SS44 KeyCore
+
+KeyCoreリポジトリ内のSS44専用ホスト・実機向け実装。従来のVial-QMKソース・UF2・基板は変更しない。新しいmaster/slaveはまだ実機未試験。
+
+移管元: hatolife/ss44 の keycore-preview `5e5829116b78734698ccb1a41c78143eaec07e7c`。以後は同一コミットの共通実装を既定で利用する。KEYCORE_ROOTの既定値は同一リポジトリの `keycore/`。明示指定による外部利用も維持する（新リポジトリのルート指定も解決する）。以下のコマンドはKeyCoreリポジトリのルートで実行する。
+
+```sh
+cmake -S keyboards/ss44 -B build/ss44-host -G Ninja
+cmake --build build/ss44-host
+ctest --test-dir build/ss44-host --output-on-failure
+```
+
+左はキーID0–21、右は22–43。各4行6列、親指行col4/5は不在。Vialの8行行優先インポート順と一致する。GPIOは既存keyboard.jsonに基づく。ボードID 0x53533434 を設定HIDの読取コマンドで返す。物理GPIO走査、GP29半二重PIO1、左/右別ファームウェアを試作。
+
+Pico試作のGP5設定許可はSS44では列GPIOと衝突するため流用しない。認証承認候補は左の物理BOOTSEL。設定許可はローカル物理入力で別途設計する。現時点では設定HIDを読み取り専用にする。遠隔キーから認証操作を生成しない。TRRSの通電中挿抜は禁止。
+
+ホスト試験: GCC C++14、ASan/UBSan、CTest 1/1 PASS。右キーが左のLayer-Tapを確定、レイヤー解放後もキー解放先保持、通信断で解除、欠損セル除外を検証。試験用キーマップのみ使用し、個人のVial設定はコミットしない。
+
+KeyCore側チケット: https://github.com/hatolife/keycore/blob/main/issue/0019-ss44-consumer.md
+
+## RP2040-Zero向け生成
+
+KeyCore側で固定上流を取得した上で、次の構成で生成する。左 masterは認証・キーボード・設定HID、右 slaveは走査と左右通信だけ。UART標準出力はGP0/1のマトリクスとの競合を避けるため無効化。GPIO行の待ち30us、デバウンス50ms、Tap/Hold 300ms、単線38400baudは暫定。公開既定配列を変換し、マウスとQK_BOOTは無効化する。個人設定は含まない。
+
+```sh
+KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero sh scripts/build-auth.sh integrated
+cmake -S keyboards/ss44/slave -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero
+cmake --build build/ss44-slave
+```
+
+新規GPIO/既定配列モック試験: GCC/Clang C++14 ASan/UBSan各1/1 PASS。行のHi-Z、欠損セル、JIS割当、遠隔キーID境界を検証。前版の実ARM生成は成功（KeyCore run 46710025169）。今回のBoard ID変更後は再生成待ち。最終実機試験は未実施。
+
+## 設定HIDの接続世代管理
+
+KeyCoreのkeycore_usb_generationを使用し、USBリセット・切断・サスペンド等で保留応答を失効させる。再接続は通常タスクで確定し、HIDコールバックからは復旧しない。読み取り専用を維持する。新規ConfigSession単体試験はGCC/Clang C++14 ASan/UBSan各PASS。master.cppへの統合ARM生成・実USBは未確認。物理設定許可・左右入力停止・Flash書込みは未実装。従来のVial/PCB/mainは変更しない。
+
+## 設定変更に必要な入力停止判定（準備）
+
+Master::inputsReleasedを追加。走査未実施・5ms超の走査空白・生入力/安定押下・安定解放時間不足・左右Tap/Hold残留・未送信レポート・非空HID状態・右側解放証拠不足を拒否する。右側生入力の証拠、USB IN完了、認証busyと物理許可は別途必要であり、まだHIDの書込み許可に接続しない。GCC/Clang C++14厳格警告、ASan/UBSanで実runtime.hppの新規単体試験各PASS。5msは暫定の保守的上限で、実機走査間隔は未評価。
+
+回路図U1 GP8は未接続候補。GP6/7はSDK既定I2C、GP10–13は既定SPI、GP16はWS2812、GP0–5/15/26–29はマトリクス/左右通信に使用。GP8は候補に留め、動的LED GPIO設定との競合や実機の配線を検証するまで有効化しない。認証用BOOTSELを設定許可に流用しない。通常版は読み取り専用のまま。
+
+## 右側生入力の安定解放証拠（任意v2）
+
+ScanQuietを左右で共用し、右側の走査鮮度・デバウンス前の押下・安定解放時間を確認する。slaveはv1/v2双方のPollに対応し、v2だけに生入力解放証拠を返す。masterは既定v1、KEYCORE_SPLIT_RAW_EVIDENCEの明示CMake指定でのみv2を要求する。v2 masterは新slaveとの組み合わせが必要。Infoのidleは右側生入力証拠、左側入力停止、HID IN完了と認証busyを確認するが、writeAllowedは常にfalse。Flash・物理許可は未接続。右側証拠は過去の観測であり、物理Flash消去中の即時状態を保証しない。GCC/Clang C++14 ASan/UBSanで入力停止・右側証拠統合各2/2 PASS（計4実行）。master/slave実ARM生成は未確認。
+
+## 物理設定許可の状態管理（準備）
+
+ConfigPermissionは既存SettingGateを利用し、接続世代変更・認証busy・GPIO所有喪失・走査間隔5ms超で許可を破棄。再度20ms以上の安定解放→安定押下を要求する。ConfigPinStateはローカル専用GPIOの所有確認済み実測値のみとし、USB要求や左右フレームで生成しない。GP8候補をまだ初期化せず、HID書込みは常に拒否する。GCC/Clang C++14厳格警告+ASan/UBSan各PASS、既存SettingGateを含む依存3ヘッダーのblob照合済み。
+
+GPIO接続時は上流phy_init/led_init後に、回路図・実配線・phy_data.led_gpio_present/led_gpio・現在のGPIO機能・方向・pull状態の検査を行い、競合時はGPIOに触れずUnavailableを返す。上流の認証物理承認（QSPI BOOTSEL）やマトリクス、遠隔キーとは独立させる。認証状態を監視して失効を見落とさないこと。5msは保守的な試作値で、実機応答性の確認が必要。
+
+ConfigGpioはGPIO所有を抽象化し、競合・初期所有不可・初期化失敗・所有喪失時に起動中の再取得を禁止する。模擬Port+実ConfigPermissionを用いたGCC/Clang C++14 ASan/UBSan試験各PASS。実GP8接続は後続。
+
+RP2040用ConfigGpioPortを追加。GP8の機能選択・SIO方向・入力有効・pull状態・LED互換判定を検査する。所有不能時はGPIOを変更しない。実SDKの固定ヘッダーに存在するレジスタ/APIと一致を確認し、模擬レジスタ上でGCC/Clang ASan/UBSan各PASS。ARMへの接続は未実施。
+
+## 実験RAM設定版
+
+KEYCORE_EXTERNAL_RAM_CONFIG=1とKEYCORE_SPLIT_RAW_EVIDENCE=1、予約領域指定を組み合わせた版だけ、GP8専用入力と単一キーRAM設定を有効にする。実際のSET_REPORT受信完了証拠を一度だけ消費し、IRQ停止区間内で物理許可・入力停止・USB保留イベント・認証状態を確認する。通常版は読み取り専用、一括設定/Flash保存は未接続。実ボードmaster.cppとKeyCore USBフックを模擬GPIO/PIO/USBに接続したGCC/Clang C++14 ASan/UBSan試験各PASS。実配線・実機・ARM生成は未確認。専用スイッチの配線を行う前に基板実装とLED設定を確認すること。
+
+## 移管後の検証状況
+
+上記の試験記録は移管元の履歴であり、同一リポジトリ構成への移行後の再試験・ARM再生成は未実施。[0051](../../issue/0051-repository-layout.md) で追跡する。

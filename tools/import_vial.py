@@ -78,8 +78,8 @@ def advanced_features(data):
     return active
 
 
-def convert(data, board_id, order=None, drop_mouse=False, drop_boot=False, allow_advanced=False):
-    if data.get('version') != 1 or not 0 <= board_id <= 0xffffffff:
+def _inspect(data, board_id, order=None, drop_mouse=False, drop_boot=False, allow_advanced=False):
+    if type(data.get('version')) is not int or data['version'] != 1 or type(board_id) is not int or not 0 < board_id <= 0xffffffff:
         raise ValueError('unsupported Vial version or board ID')
     layout = data['layout']
     cells = coordinates(layout)
@@ -92,8 +92,6 @@ def convert(data, board_id, order=None, drop_mouse=False, drop_boot=False, allow
         if sorted(order) != sorted(cells):
             raise ValueError('mapping must contain every physical key exactly once')
     active = advanced_features(data)
-    if active and not allow_advanced:
-        raise ValueError('unsupported active features: '+', '.join(active))
     payload = bytearray()
     dropped = []
     errors = []
@@ -101,7 +99,7 @@ def convert(data, board_id, order=None, drop_mouse=False, drop_boot=False, allow
         for r,c in order:
             value = rows[r][c]
             if not isinstance(value,str):
-                errors.append(f'{layer}:{r}:{c}: non-string key')
+                errors.append({'layer':layer,'row':r,'col':c,'key':value,'reason':'non-string key'})
                 continue
             if (drop_mouse and re.fullmatch(r'KC_(MS_[LRUD]|WH_[LRUD]|BTN[1-8])',value)) or (drop_boot and value == 'QK_BOOT'):
                 dropped.append({'layer':layer,'row':r,'col':c,'key':value})
@@ -109,12 +107,25 @@ def convert(data, board_id, order=None, drop_mouse=False, drop_boot=False, allow
             try:
                 payload.extend(action(value,len(layout)))
             except ValueError as e:
-                errors.append(f'{layer}:{r}:{c}: {e}')
-    if errors:
-        raise ValueError('\n'.join(errors))
-    image = struct.pack('<4sBBHI',b'KCKM',1,len(layout),len(order),board_id)+payload
+                errors.append({'layer':layer,'row':r,'col':c,'key':value,'reason':str(e)})
+    blocked = [] if allow_advanced else active
+    report = {'keys':len(order),'layers':len(layout),'board_id':board_id,'matrix_order':order,'dropped':dropped,'ignored_advanced':active if allow_advanced else [],'unconverted_settings':data.get('settings',{}),'unconverted_layout_options':data.get('layout_options'),'blocked_advanced':blocked,'unsupported_keys':errors,'convertible':not (blocked or errors)}
+    return payload,report
+
+
+def inspect(data, board_id, order=None, drop_mouse=False, drop_boot=False, allow_advanced=False):
+    # GUIとCLIで同じ検査結果を利用する。変換不可でも位置付きの情報を返す。
+    return _inspect(data,board_id,order,drop_mouse,drop_boot,allow_advanced)[1]
+
+
+def convert(data, board_id, order=None, drop_mouse=False, drop_boot=False, allow_advanced=False):
+    payload,report = _inspect(data,board_id,order,drop_mouse,drop_boot,allow_advanced)
+    if report['blocked_advanced']:
+        raise ValueError('unsupported active features: '+', '.join(report['blocked_advanced']))
+    if report['unsupported_keys']:
+        raise ValueError('\n'.join(f"{e['layer']}:{e['row']}:{e['col']}: {e['reason']}" for e in report['unsupported_keys']))
+    image = struct.pack('<4sBBHI',b'KCKM',1,report['layers'],report['keys'],board_id)+payload
     image += struct.pack('<I',zlib.crc32(image))
-    report = {'keys':len(order),'layers':len(layout),'board_id':board_id,'matrix_order':order,'dropped':dropped,'ignored_advanced':active,'unconverted_settings':data.get('settings',{}),'unconverted_layout_options':data.get('layout_options')}
     return image,report
 
 
@@ -123,14 +134,21 @@ def main():
     p.add_argument('input',type=Path)
     p.add_argument('--board-id',required=True,type=lambda s:int(s,0))
     p.add_argument('--matrix-order',type=Path)
-    p.add_argument('--output',required=True,type=Path)
+    mode=p.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--output',type=Path)
+    mode.add_argument('--inspect',action='store_true',help='report migration blockers without writing a file')
     p.add_argument('--drop-mouse',action='store_true')
     p.add_argument('--drop-boot',action='store_true')
     p.add_argument('--allow-advanced',action='store_true')
     args=p.parse_args()
     try:
         order=json.loads(args.matrix_order.read_text()) if args.matrix_order else None
-        image,report=convert(json.loads(args.input.read_text()),args.board_id,order,args.drop_mouse,args.drop_boot,args.allow_advanced)
+        data=json.loads(args.input.read_text())
+        if args.inspect:
+            report=inspect(data,args.board_id,order,args.drop_mouse,args.drop_boot,args.allow_advanced)
+            print(json.dumps(report,ensure_ascii=False,indent=2))
+            return 0 if report['convertible'] else 1
+        image,report=convert(data,args.board_id,order,args.drop_mouse,args.drop_boot,args.allow_advanced)
         args.output.write_bytes(image)
         print(json.dumps(report,ensure_ascii=False,indent=2))
     except (ValueError,KeyError,TypeError,OSError) as e:

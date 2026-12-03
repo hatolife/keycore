@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: HOTP/TOTP計算共通処理・RFCベクトル試験済み、認証・保存接続残り
+進捗: HOTP/TOTP計算試験済み、仕様0057・認証/保存接続残り
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -28,3 +28,7 @@ TOTP/HOTPのissuer・アカウント名・方式等の非秘密情報は [0032 �
 
 参考: https://www.rfc-editor.org/rfc/rfc4226.html
 参考: https://www.rfc-editor.org/rfc/rfc6238.html
+
+## 実機検証の分離（2026-12-03）
+
+実機での合否確認は [0070](0070-oath-hardware.md) で追跡する。本チケットは実機以外の残作業を継続する。有効版の生成・実装を継続する。

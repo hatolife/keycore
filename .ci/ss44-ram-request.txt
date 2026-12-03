@@ -1,3 +1,2 @@
-KeyCore 2563d087517454f0db7dd4d08d1366cd76b754a6
-SS44 5e5829116b78734698ccb1a41c78143eaec07e7c
-Regenerate guarded RAM-only master after C prototype fix. No Flash settings writes or hardware execution.
+Issue 0051 migration verification: 734190839822d3923b1d102d467bb78fa088da6f
+ss44-ram

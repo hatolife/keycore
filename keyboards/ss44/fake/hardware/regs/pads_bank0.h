@@ -1,0 +1,4 @@
+#pragma once
+#define PADS_BANK0_GPIO0_IE_BITS 0x40u
+#define PADS_BANK0_GPIO0_PUE_BITS 0x08u
+#define PADS_BANK0_GPIO0_PDE_BITS 0x04u

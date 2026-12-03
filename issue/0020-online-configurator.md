@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: Pico一括設定・USB世代管理のARM生成成功、実USB未確認
+進捗: Pico一括設定・USB世代管理ARM成功、保存GUI・統合残り
 
 - [x] Pythonの設定HIDクライアント、list/info/get/set/dump。
 - [x] 要求ID・応答アドレス・長さ・ステータス・アクション検査、書き込み後の読み戻し。
@@ -75,3 +75,7 @@ Pico一括適用を含むARM生成はrun 46963893106で成功。後続USB世代�
 生成要求: artifact-build `7b65ed88113e8d610c238593ce9dee6b50350f12`（KeyCore `fbc19a4367f0ccc152f53c93a6c63237cdfcfea7`）。Pico 5構成とSS44 3構成のUF2/ELFサイズ出力を要求。Actionsは生成専用。要求push時点の生成結果は未確認。物理Flash保存は未接続のまま。
 
 最新USB世代管理を含むPico/SS44のARM生成は46974551204/46974551169で成功。実USB・実機は未試験。
+
+## 実機検証の分離（2026-12-03）
+
+実機での合否確認は [0069](0069-configuration-hardware.md) で追跡する。本チケットは実機以外の残作業を継続する。SS44一括適用は0019、保存GUI・排他的Manager接続は0015/0024と連携する。
