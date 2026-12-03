@@ -17,6 +17,7 @@ class ManagerWriteCoordinator {
 		switch(kind){
 		case ManagerWriteKind::Apply: op=ManagerOperation::ApplyKeymap; return true;
 		case ManagerWriteKind::Save: op=ManagerOperation::SaveKeymap; return true;
+		case ManagerWriteKind::ProtectedSetting: op=ManagerOperation::ChangeProtectedSetting; return true;
 		case ManagerWriteKind::Reset: op=ManagerOperation::FactoryReset; return true;
 		default: return false;
 		}

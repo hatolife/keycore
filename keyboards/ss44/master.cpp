@@ -41,6 +41,7 @@ extern "C" bool is_req_button_pending(void);
 #include <keycore/manager_access.hpp>
 #include <keycore/config_notice.hpp>
 #include "config_approval_policy.hpp"
+#include "config_notice_settings.hpp"
 #ifndef SS44_CONFIG_NOTICE_STYLE
 #define SS44_CONFIG_NOTICE_STYLE 0
 #endif
@@ -100,6 +101,7 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
 ManagerAccess managerAccess({true,false,false});
+ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
 ConfigGesture entryGesture(ConfigEntryGesture,ConfigAllowedKeys);
 std::uint32_t writeToken=0;
 bool releaseTracked=false;
@@ -399,6 +401,8 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 
 // 予約・物理承認・USB応答完了を別々に検査し、外側core0ループで1段階だけ実行する。
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
+// 将来のSecure管理サービスは同一実行文脈でこの設定オブジェクトを使用する。
+keycore::ConfigNoticeSettings& ss44::configNoticeSettings(){ return noticeSettings; }
 // 上流LEDタスク専用。設定承認とは独立し、認証や切断の通知を上書きしない。
 extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
 	if(!color || !brightness || !session.matches(keycore_usb_generation(),available()) || !authIdle()){ return false; }
@@ -411,7 +415,7 @@ extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color
 		else{ state=ConfigNotice::SessionActive; }
 	}
 	ConfigNoticeFrame frame;
-	if(!configNoticeFrame(state,static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE),now,false,frame)){ return false; }
+	if(!configNoticeFrame(state,noticeSettings.policy(),now,false,frame)){ return false; }
 	*color=frame.color; *brightness=frame.brightness; return true;
 }
 extern "C" void keycore_save_outer_task(void){
