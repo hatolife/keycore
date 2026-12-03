@@ -7,7 +7,7 @@
 <title>KeyCore Online Configurator</title>
 <style>
 :root{color-scheme:light dark;font:15px system-ui}body{max-width:800px;margin:24px auto;padding:0 16px}section{border:1px solid #8886;border-radius:8px;padding:16px;margin:16px 0}button,input,select{font:inherit;padding:6px}label{display:inline-grid;gap:4px;margin:4px}input[type=number]{width:85px}#status{white-space:pre-wrap}#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:5px;margin:12px 0}#keys button[aria-pressed=true]{outline:2px solid #438bed}[hidden]{display:none!important}
-#key-scroll{overflow-x:auto;padding:3px}#keys.ss44-layout{grid-template-columns:repeat(56,minmax(15px,1fr));grid-template-rows:repeat(18,15px);gap:0;min-width:840px}#keys.ss44-layout button{min-width:0;min-height:0;margin:3px;padding:3px;overflow-wrap:anywhere}
+#key-scroll{overflow-x:auto;padding:3px}#keys.ss44-layout{grid-template-columns:repeat(56,minmax(15px,1fr));grid-template-rows:repeat(18,15px);gap:0;min-width:840px}#keys.custom-layout{gap:0}#keys.ss44-layout button,#keys.custom-layout button{min-width:0;min-height:0;margin:3px;padding:3px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -18,8 +18,9 @@
 <p id="device">未接続</p><p id="status" role="status" aria-live="polite"></p>
 </section>
 <section id="panel" hidden>
-<label>レイヤー<select id="layer"></select></label><label id="layout-control" hidden>表示方式<select id="layout-mode"><option value="physical">SS44 物理配置</option><option value="id">キーID順</option></select></label>
-<p id="layout-note"></p>
+<label>レイヤー<select id="layer"></select></label><label id="layout-control" hidden>表示方式<select id="layout-mode"><option value="physical">物理配置</option><option value="id">キーID順</option></select></label>
+<label>物理配置JSON（任意）<input id="layout-file" type="file" accept=".json,application/json"></label><button id="layout-reset" type="button">既定の配置に戻す</button>
+<p id="layout-status" role="status" aria-live="polite"></p><p id="layout-note"></p>
 <div id="key-scroll"><div id="keys" aria-label="キー一覧"></div></div>
 <div id="editor" hidden>
 <h2 id="selection"></h2>
@@ -100,10 +101,10 @@ class Client{
   const r=Array.from((await this.request(3,k,l,a)).slice(8,12));if(!same(a,r)||!same(a,await this.get(k,l,m.layers)))throw Error('書き込み結果が一致しません。再読み込みしてください。');
  }
 }
-function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('applyBulk').disabled=busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;}
+function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('applyBulk').disabled=busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
 function clearBulk(){bulk=null;$('bulkFile').value='';$('preview').textContent='';}
-function clear(){clearBulk();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
+function clear(){clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
 // BEGIN GENERATED KEY LAYOUT
 // SS44の公開keyboard.jsonとboard.hppに基づく座標。左側は列順を反転し、IDは行優先のまま保持する。
 function ss44Positions(){
@@ -116,12 +117,44 @@ function ss44Positions(){
  return positions.sort((a,b)=>Math.floor(a.y)-Math.floor(b.y)||a.x-b.x);
 }
 function hasPhysicalLayout(model){return model.board===0x53533434&&model.keys===44&&model.layers===5;}
+// 配置は表示用に限定する。ID・寸法・座標・重なりを検査し、設定画像や通信アドレスは変更しない。
+function parseKeyLayout(data,model){
+ const object=(v,fields)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>fields.includes(k));
+ if(!object(data,['version','board','keys','layers','positions'])||data.version!==1||!model||!Number.isInteger(data.board)||data.board<1||data.board>0xffffffff||data.board!==model.board||data.keys!==model.keys||data.layers!==model.layers||!Number.isInteger(data.keys)||data.keys<1||data.keys>256||!Number.isInteger(data.layers)||data.layers<1||data.layers>32||!Array.isArray(data.positions)||data.positions.length!==data.keys)throw Error('配置の形式・機種ID・寸法が一致しません。');
+ const positions=[],ids=new Set(),quarter=v=>typeof v==='number'&&Number.isInteger(v*4);
+ for(const p of data.positions){
+  if(!object(p,['id','x','y','w','h']))throw Error('不正なキー配置です。');
+  const {id,x,y}=p,w=p.w===undefined?1:p.w,h=p.h===undefined?1:p.h;
+  if(!Number.isInteger(id)||id<0||id>=data.keys||ids.has(id)||![x,y,w,h].every(quarter)||x<0||y<0||w<.25||h<.25||x+w>64||y+h>32)throw Error('キーIDまたは配置座標が不正です。');
+  if(positions.some(q=>x<q.x+q.w&&q.x<x+w&&y<q.y+q.h&&q.y<y+h))throw Error('キーの配置が重複しています。');
+  ids.add(id);positions.push({id,x,y,w,h});
+ }
+ positions.sort((a,b)=>a.y-b.y||a.x-b.x||a.id-b.id);
+ return {board:data.board,keys:data.keys,layers:data.layers,positions,cols:Math.max(...positions.map(p=>(p.x+p.w)*4)),rows:Math.max(...positions.map(p=>(p.y+p.h)*4))};
+}
+let customKeyLayout=null,layoutLoadGeneration=0;
+function resetCustomKeyLayout(){++layoutLoadGeneration;customKeyLayout=null;$('layout-file').value='';$('layout-status').textContent='';}
+function bindKeyLayoutImport(getModel,render,isBusy=()=>false){
+ $('layout-file').addEventListener('change',async()=>{
+  const generation=++layoutLoadGeneration,m=getModel(),file=$('layout-file').files[0];
+  if(!m||isBusy())return;
+  customKeyLayout=null;render();$('layout-status').textContent='';
+  if(!file)return;
+  try{
+   if(file.size>65536)throw Error('配置ファイルは64KiB以下にしてください。');
+   const data=JSON.parse(await file.text());
+   if(generation!==layoutLoadGeneration||getModel()!==m||isBusy())return;
+   customKeyLayout=parseKeyLayout(data,m);$('layout-mode').value='physical';render();$('layout-status').textContent='配置を読み込みました（表示専用）。';
+  }catch(e){if(generation===layoutLoadGeneration&&getModel()===m&&!isBusy())$('layout-status').textContent='配置の読み込み失敗: '+e.message;}
+ });
+ $('layout-reset').addEventListener('click',()=>{if(!getModel()||isBusy())return;resetCustomKeyLayout();render();});
+}
 function renderKeyLayout(model,layer,selected,label,onSelect,disabled=false){
- const keys=$('keys'),supported=hasPhysicalLayout(model),physical=supported&&$('layout-mode').value==='physical';
- $('layout-control').hidden=!supported;$('layout-note').textContent=physical?'SS44の物理配置（上面視）。番号はキーIDです。':model.board===0x53533434&&!supported?'SS44の寸法と一致しないため、キーID順で表示します。':'キーID順で表示します。';
- keys.replaceChildren();keys.classList.toggle('ss44-layout',physical);const offset=layer*model.keys;
- const positions=physical?ss44Positions():Array.from({length:model.keys},(_,id)=>({id}));
- for(const p of positions){const k=p.id,b=document.createElement('button');b.type='button';b.disabled=disabled;b.dataset.keyId=String(k);b.textContent=k+' · '+label(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));if(physical){b.style.gridColumn=(p.x*4+1)+' / span 4';b.style.gridRow=(p.y*4+1)+' / span 4';}b.addEventListener('click',()=>{onSelect(k);keys.querySelector('[data-key-id="'+k+'"]').focus();});keys.append(b);}
+ const keys=$('keys'),custom=customKeyLayout&&customKeyLayout.board===model.board&&customKeyLayout.keys===model.keys&&customKeyLayout.layers===model.layers?customKeyLayout:null,builtin=hasPhysicalLayout(model),supported=!!custom||builtin,physical=supported&&$('layout-mode').value==='physical';
+ $('layout-control').hidden=!supported;$('layout-note').textContent=physical?(custom?'読み込んだ物理配置。番号はキーIDです。':'SS44の物理配置（上面視）。番号はキーIDです。'):model.board===0x53533434&&!supported?'SS44の寸法と一致しないため、キーID順で表示します。':'キーID順で表示します。';
+ keys.replaceChildren();keys.classList.toggle('ss44-layout',physical&&!custom);keys.classList.toggle('custom-layout',physical&&!!custom);keys.style.gridTemplateColumns=physical&&custom?'repeat('+custom.cols+',minmax(15px,1fr))':'';keys.style.gridTemplateRows=physical&&custom?'repeat('+custom.rows+',15px)':'';keys.style.minWidth=physical&&custom?(custom.cols*15)+'px':'';const offset=layer*model.keys;
+ const positions=physical?(custom?custom.positions:ss44Positions()):Array.from({length:model.keys},(_,id)=>({id}));
+ for(const p of positions){const k=p.id,b=document.createElement('button');b.type='button';b.disabled=disabled;b.dataset.keyId=String(k);b.textContent=k+' · '+label(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));if(physical){b.style.gridColumn=(p.x*4+1)+' / span '+((p.w||1)*4);b.style.gridRow=(p.y*4+1)+' / span '+((p.h||1)*4);}b.addEventListener('click',()=>{onSelect(k);const next=keys.querySelector('[data-key-id="'+k+'"]');if(next)next.focus();});keys.append(b);}
 }
 // END GENERATED KEY LAYOUT
 function render(){renderKeyLayout(model,Number($('layer').value),selected,a=>a.join('/'),k=>{selected=k;render();edit();},busy);}
@@ -137,6 +170,7 @@ $('disconnect').onclick=()=>run(async()=>{const c=session;session=null;clear();$
 $('refresh').onclick=()=>run(refresh);
 $('layer').onchange=()=>{render();if(selected>=0)edit();};
 $('layout-mode').onchange=()=>{if(model&&!busy)render();};
+bindKeyLayoutImport(()=>model,render,()=>busy);
 $('write').onclick=()=>run(async()=>{const m=model,c=session,k=selected,l=Number($('layer').value),a=[$('usage').valueAsNumber,$('mods').valueAsNumber,$('hold').valueAsNumber,Number($('flags').value)];if(k<0||!validate(a,m.layers))throw Error('入力値を確認してください。');try{await c.write(k,l,a,m);}catch(e){clear();throw e;}if(session===c){m.actions[l*m.keys+k]=a;clearBulk();render();status('RAMへの書き込み・読み戻し成功。');}});
 function decodeBulk(b,m){
  if(m.board===null||b.length!==16+4*m.keys*m.layers)throw Error('機種IDまたはサイズが一致しません。');

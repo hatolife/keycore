@@ -72,6 +72,7 @@ python3 scripts/sync_configurator_codec.py --check
 python3 scripts/update-issue-index.py --check
 if [ "$mode" = all ]; then
 	python3 tests/test_configurator.py
+	python3 tests/test_key_layout.py
 	python3 tests/test_vial_browser.py
 	python3 tests/test_online_configurator.py
 else
