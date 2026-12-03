@@ -101,6 +101,29 @@ public:
 		if(pending() || state_==R::CommitUncertain){ manager_.cancel(); return R::Conflict; }
 		return write([&](){ return manager_.confirmEdit(scratch,image,candidate,board,context,geometry_,request,proposal,confirmed,validator,guard); });
 	}
+	// 製品向け省RAM経路。外部の全画像バッファを要求しない。
+	template<class Validator,class ReadGuard> bool prepareCompact(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,View& view,Validator validator,ReadGuard readGuard){
+		view={}; manager_.cancel();
+		if(pending() || state_==R::CommitUncertain || !readGuard() || !enter()){ return false; }
+		Lease lease{*this}; const bool ok=manager_.prepareCompact(scratch,board,context,geometry_,requested,selected,selectedCount,view,validator,readGuard);
+		if(!leave() || !ok || !readGuard()){ view={}; manager_.cancel(); return false; }
+		return true;
+	}
+	template<class Validator,class ReadGuard> bool prepareEditCompact(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,const HistoryEditRequest& request,HistoryEditStatus& status,std::uint64_t& proposal,Validator validator,ReadGuard readGuard){
+		status=HistoryEditStatus::Invalid; proposal=0; manager_.cancel();
+		if(pending() || state_==R::CommitUncertain || !readGuard() || !enter()){ return false; }
+		Lease lease{*this}; const bool ok=manager_.prepareEditCompact(scratch,board,context,geometry_,request,status,proposal,validator,readGuard);
+		if(!leave() || !ok || !readGuard()){ status=HistoryEditStatus::Invalid; proposal=0; manager_.cancel(); return false; }
+		return true;
+	}
+	template<class Validator,class Guard> R confirmCompact(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint64_t proposal,bool confirmed,Validator validator,Guard guard){
+		if(pending() || state_==R::CommitUncertain){ manager_.cancel(); return R::Conflict; }
+		return write([&](){ return manager_.confirmCompact(scratch,board,context,geometry_,requested,selected,selectedCount,proposal,confirmed,validator,guard); });
+	}
+	template<class Validator,class Guard> R confirmEditCompact(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,const HistoryEditRequest& request,std::uint64_t proposal,bool confirmed,Validator validator,Guard guard){
+		if(pending() || state_==R::CommitUncertain){ manager_.cancel(); return R::Conflict; }
+		return write([&](){ return manager_.confirmEditCompact(scratch,board,context,geometry_,request,proposal,confirmed,validator,guard); });
+	}
 	// HTTP/HIDコールバックからは呼ばない。外側タスクで最新証拠を取得した後に呼ぶ。
 	template<class Guard> R advance(Guard guard){ if(!pending()){ return state_; } return write([&](){ return store_.advance(guard); }); }
 };
