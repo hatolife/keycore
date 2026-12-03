@@ -1,6 +1,6 @@
 """認証済みManager向けのRAM内台帳API。永続化と認証器操作は行わない。"""
 from uuid import uuid4
-from credential_inventory import TIMES, decode, encode, plan_recovery, recovery_records
+from credential_inventory import TIMES, decode, encode, plan_recovery, plan_replacement, recovery_records
 from manager_access import Action
 from passkey_metadata import plan_comment, plan_label, records
 
@@ -42,7 +42,7 @@ class ManagerInventory:
 			doc = decode(self._inventory)
 			# 手動登録は存在確認や作成日時の証明ではない。
 			item = dict(id=uuid4().hex, kind=kind, device=device, service=service, rp_id=rp_id, account=account, comment=comment, source='user', presence='unknown', pin_configured=None, recovery='pending', times=dict.fromkeys(TIMES))
-			if doc['version'] == 2:
+			if doc['version'] >= 2:
 				item['display_label'] = ''
 			doc['items'].append(item)
 			self._inventory = encode(doc)
@@ -64,4 +64,9 @@ class ManagerInventory:
 				self._inventory = encode(doc)
 				return
 			raise ValueError('selected record not found')
+		self._access.run_local(Action.EDIT_METADATA, edit)
+
+	def edit_replacement(self, expected, old, new, remove=False):
+		def edit():
+			self._inventory = plan_replacement(self._inventory, expected, old, new, remove)
 		self._access.run_local(Action.EDIT_METADATA, edit)
