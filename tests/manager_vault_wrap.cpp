@@ -1,4 +1,4 @@
-#include <manager_vault_recovery.hpp>
+#include <manager_vault_format.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #else
@@ -64,4 +64,17 @@ void testRecovery(){
 	CHECK(!unwrapVaultKey(newDek,next.owner,owner,ownerKey,aead)); CHECK(!unwrapVaultKey(newDek,current.recovery,recovery,oldProtection,aead));
 	CHECK(!prepareInitialVault(next,nextToken,owner,newKey,aead,rng));
 }
-int main(){ testWrap(); testRecovery(); std::cout<<"manager vault wrap/recovery tests PASS\n"; }
+void testFormat(){
+	Aead aead; VaultBinding owner; owner.vault.fill(7); owner.generation=1;
+	SecretBuffer<32> key,token,dek; fill(key,0x11); VaultKeySlots slots,parsed; Rng rng;
+	CHECK(prepareInitialVault(slots,token,owner,key,aead,rng)); VaultSlotsImage image{},encoded{};
+	CHECK(encodeVaultSlots(image,slots,owner)); CHECK(decodeVaultSlots(parsed,owner,image.data(),image.size()));
+	CHECK(encodeVaultSlots(encoded,parsed,owner) && encoded==image);
+	CHECK(unwrapVaultKey(dek,parsed.owner,owner,key,aead));
+	for(std::size_t n=0;n<image.size();++n){ CHECK(!decodeVaultSlots(parsed,owner,image.data(),n)); }
+	CHECK(!decodeVaultSlots(parsed,owner,image.data(),image.size()+1));
+	for(unsigned i=0;i<26;++i){ auto bad=image; bad[i]^=1; CHECK(!decodeVaultSlots(parsed,owner,bad.data(),bad.size())); bad=image; bad[86+i]^=1; CHECK(!decodeVaultSlots(parsed,owner,bad.data(),bad.size())); }
+	auto bad=image; bad[70]^=1; CHECK(decodeVaultSlots(parsed,owner,bad.data(),bad.size()) && !unwrapVaultKey(dek,parsed.owner,owner,key,aead) && !vault_wrap_detail::nonzero(dek));
+	++owner.generation; CHECK(!decodeVaultSlots(parsed,owner,image.data(),image.size()) && !encodeVaultSlots(encoded,slots,owner) && encoded==image);
+}
+int main(){ testWrap(); testRecovery(); testFormat(); std::cout<<"manager vault wrap/recovery tests PASS\n"; }
