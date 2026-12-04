@@ -1,2 +1,1 @@
-Issue 0020: regenerate strict-save and read-only Pico from d52351c5bf8c9d69d4ea5eb5f43841caf2123b10
-build
+0086: Generate Pico 1 UF2 from 723ae75d38ba16047a06c033fa235d37bdf47766
