@@ -31,7 +31,9 @@ for name in good other; do
 	openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=keycore.test -addext subjectAltName=DNS:keycore.test -keyout "$work/$name.key" -out "$work/$name.crt"
 done
 for cxx in g++ clang++; do
-	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$MBEDTLS_DIR/include" "$root/tests/manager_tls_mbedtls.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
-	"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
+	for test in manager_tls_mbedtls manager_lwip_https_mbedtls; do
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/fake_lwip" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
+		"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
+	done
 done
-printf 'NOT RUN: product TLS configuration, ARM, USB and hardware tests\n'
+printf 'NOT RUN: real lwIP, product TLS configuration, ARM, USB and hardware tests\n'
