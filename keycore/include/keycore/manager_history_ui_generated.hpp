@@ -1,7 +1,7 @@
 #pragma once
 // scripts/sync_manager_history_ui.py で生成する。直接編集しない。
 namespace keycore { namespace manager_history_ui_detail {
-static constexpr char after[]=R"HTML("><title>KeyCore Manager</title></head><body><main><h1>KeyCore Manager</h1><p>Read-only preview. Editing, saving and credential management are unavailable.</p><button id="read" type="button">Read keymap</button><p id="status" role="status">Not read</p><div id="history"></div></main><script>'use strict';
+static constexpr char after[]=R"HTML("><title>KeyCore Manager</title></head><body><main><h1>KeyCore Manager</h1><p>Read-only preview. Editing, saving and credential management are unavailable.</p><button id="read" type="button">Read current configuration</button><p id="status" role="status">Not read</p><div id="history"></div></main><script>'use strict';
 const button=document.getElementById('read'),status=document.getElementById('status');
 let managerBusy=false,managerRetired=false;
 button.addEventListener('click',async()=>{
@@ -10,18 +10,22 @@ button.addEventListener('click',async()=>{
  button.disabled=true; status.textContent='Reading...';
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
  try{
-  const response=await fetch('/api/v1/keymap',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':document.querySelector('meta[name=keycore-csrf]').content},body:new Uint8Array(0),credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
+  const response=await fetch('/api/v1/configuration',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':document.querySelector('meta[name=keycore-csrf]').content},body:new Uint8Array(0),credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
   if(!response.ok||response.headers.get('Content-Type')!=='application/octet-stream')throw Error('Unavailable');
-  const length=response.headers.get('Content-Length');
-  if(!length||!/^\d{1,5}$/.test(length)||Number(length)<20||Number(length)>16384)throw Error('Invalid length');
-  const data=new Uint8Array(await response.arrayBuffer());
-  if(data.length!==Number(length)||String.fromCharCode(...data.slice(0,4))!=='KCKM'||data[4]!==1)throw Error('Invalid image');
-  const view=new DataView(data.buffer),layers=data[5],keys=view.getUint16(6,true);
-  if(!layers||!keys||data.length!==16+4*layers*keys)throw Error('Invalid dimensions');
-  let crc=0xffffffff;
-  for(let i=0;i<data.length-4;i++){crc^=data[i];for(let b=0;b<8;b++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
-  if((~crc>>>0)!==view.getUint32(data.length-4,true))throw Error('Invalid CRC');
-  status.textContent='Board '+view.getUint32(8,true).toString(16).padStart(8,'0')+' / '+layers+' layers / '+keys+' keys';
+  if(response.headers.get('Content-Length')!=='1952')throw Error('Invalid length');
+  const image=new Uint8Array(await response.arrayBuffer());
+  if(image.length!==1952||String.fromCharCode(...image.slice(0,4))!=='KCHI'||image[4]!==1||image.slice(5,8).some(Boolean))throw Error('Invalid KCHI');
+  const view=new DataView(image.buffer),n=view.getUint32(12,true);
+  if(view.getUint32(8,true)!==896||n<16||n>1040||(n-16)%32||image.slice(912+n).some(Boolean))throw Error('Invalid KCHI sizes');
+  const check=(data,magic)=>{
+   const v=new DataView(data.buffer,data.byteOffset,data.byteLength);
+   if(String.fromCharCode(...data.slice(0,4))!==magic||data[4]!==1||data[5]!==5||v.getUint16(6,true)!==44||v.getUint32(8,true)!==0x53533434)throw Error('Invalid SS44 image');
+   let crc=0xffffffff;
+   for(let i=0;i<data.length-4;i++){crc^=data[i];for(let b=0;b<8;b++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+   if((~crc>>>0)!==v.getUint32(data.length-4,true))throw Error('Invalid CRC');
+  };
+  check(image.subarray(16,912),'KCKM');check(image.subarray(912,912+n),'KCTD');
+  status.textContent='SS44 / 5 layers / 44 keys / Tap Dance '+(n-16)/32+' (current RAM)';
  }catch(e){status.textContent='Read failed. Reconnect or retry manually.';}
  finally{clearTimeout(timer);managerBusy=false;button.disabled=managerRetired;if(managerRetired)status.textContent='';}
 });
@@ -129,5 +133,5 @@ function clearHistory(){managerRetired=true;button.disabled=true;status.textCont
 window.addEventListener('pagehide',clearHistory);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHistory();});
 </script></body></html>)HTML";
-static constexpr char hash[]="uNlDP+iJsY7g5LgzqJlZmjkJjMwCNUDu7XdqZWCtgg8=";
+static constexpr char hash[]="0ZTt/398dtOOm1YBzUGTY112lciIOaqLOjenvRBdSXI=";
 }}
