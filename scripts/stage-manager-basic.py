@@ -36,6 +36,8 @@ if(NOT keycore_ncm_driver MATCHES "keycore_ncm_alternate" OR NOT keycore_ncm_dri
 endif()
 target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/manager_ncm_preview.cpp")
 target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/platform/rp2040" "${CMAKE_CURRENT_SOURCE_DIR}/pico-keys-sdk/src/usb/lwip")
+# 管理待受を停止した後もTCPのTIME_WAITを維持して再開できるようにする。
+target_compile_definitions(pico_fido PRIVATE SO_REUSE=1)
 target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id)
 '''
 	# NCMは制御とデータの2インターフェースを使用する。文字列は制御側に割り当てる。

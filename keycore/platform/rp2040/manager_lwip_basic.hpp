@@ -38,6 +38,10 @@ template<class Port,class Service> class ManagerLwipBasic {
 	bool startListener(){
 		auto* pcb=tcp_new_ip_type(IPADDR_TYPE_V4); if(!pcb){ return false; }
 		tcp_bind_netif(pcb,&netif_);
+#if defined(SO_REUSE) && SO_REUSE
+		// 旧接続のTIME_WAITを維持したまま、同じ管理アドレスで再待受する。
+		ip_set_option(pcb,SOF_REUSEADDR);
+#endif
 		if(tcp_bind(pcb,&address_,80)!=ERR_OK){ tcp_close(pcb); return false; }
 		err_t err=ERR_OK; listener_=tcp_listen_with_backlog_and_err(pcb,1,&err);
 		if(!listener_){ tcp_close(pcb); return false; }

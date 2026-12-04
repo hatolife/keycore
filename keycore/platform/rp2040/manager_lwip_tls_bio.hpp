@@ -8,8 +8,17 @@ namespace keycore {
 // TLSのBIOとlwIP raw TCPの間の暗号文境界。NO_SYSの単一実行文脈でのみ使用する。
 // PCBとpbufは呼出し側が所有する。失効時にはTLSを破棄し、PCBをabortしてからdetachする。
 // WantRead/WantWrite/FailureにはTLSライブラリの負の戻り値を指定する。
-template<int WantRead,int WantWrite,int Failure,std::size_t Capacity=4096> class ManagerLwipTlsBio {
+// 実lwIPでは広告したTCP受信窓を収容する。模擬ポートでは従来の既定値を使用する。
+#if defined(TCP_WND)
+constexpr std::size_t ManagerLwipTlsReceiveCapacity=TCP_WND>4096u?TCP_WND:4096u;
+#else
+constexpr std::size_t ManagerLwipTlsReceiveCapacity=4096u;
+#endif
+template<int WantRead,int WantWrite,int Failure,std::size_t Capacity=ManagerLwipTlsReceiveCapacity> class ManagerLwipTlsBio {
 	static_assert(Capacity>0 && Capacity<=UINT16_MAX,"invalid receive capacity");
+#if defined(TCP_WND)
+	static_assert(Capacity>=TCP_WND,"TLS BIO cannot hold advertised TCP window");
+#endif
 	static_assert(WantRead<0 && WantWrite<0 && Failure<0 && WantRead!=WantWrite && WantRead!=Failure && WantWrite!=Failure,"invalid BIO errors");
 	struct tcp_pcb* pcb_=nullptr;
 	std::uint8_t data_[Capacity]{};
