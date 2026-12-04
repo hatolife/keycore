@@ -12,7 +12,7 @@
 - [ ] [0017 Tap Danceモジュール (G)](0017-tap-dance.md)
 - [ ] [0018 認証通信のローカル検証 (A/C)](0018-ctap-e2e.md)
 - [ ] [0019 SS44外部プロジェクト導入 (E)](0019-ss44-consumer.md)
-- [ ] [0020 オンライン設定ツール (D)](0020-online-configurator.md)
+- [x] [0020 オンライン設定ツール (D)](0020-online-configurator.md)
 - [ ] [0021 TOTP/HOTP拡張 (G)](0021-oath-expansion.md)
 - [ ] [0022 実機前の回帰・評価 (F)](0022-pre-hardware-validation.md)
 - [x] [0023 その他の追加モジュール (G)](0023-additional-modules.md)
@@ -84,3 +84,5 @@
 Tap Danceは動的設定・Vial移行を含め初期版に含める。0023は共通モジュール境界の整備までを初期版完了条件とし、0077〜0081のCombo/Macro/One Shot/Key Override/NKROはマイルストーンI（初期実装後）に分離し、0014の完了条件に含めない。その他の候補は必要時に個別起票する。
 
 0023: 共通モジュール選択・入力段階検査・取消境界・物理承認分離を関連ホスト試験で確認して完了。後続5機能はIのまま。全体回帰は0022、Tap Dance動的設定・製品接続は0017等で継続。
+
+0020: 実験CLI/WebHID・安全停止・Pico ARM生成の担当範囲は完了。製品Manager統合は0024以降、実機は0069等で追跡する。
