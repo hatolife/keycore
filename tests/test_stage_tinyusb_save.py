@@ -72,20 +72,20 @@ class StageTest(unittest.TestCase):
 		ncm['patch'].__globals__['BLOB'] = ncm['BLOB']
 		with patch.object(MODULE.runpy,'run_path',return_value=ncm):
 			MODULE.stage(self.source,self.destination,with_ncm=True)
-		out = (self.destination/name).read_bytes()
-		self.assertEqual(out,ncm['patch'](raw))
-		self.assertIn('keycore_usb_stamp_event', (self.destination/'src/device/usbd.c').read_text())
-		self.assertEqual(p.read_bytes(),raw)
-		for file,content in self.files.items():
-			self.assertEqual((self.source/file).read_bytes(),content.encode())
-		p.write_bytes(raw+b'changed')
-		bad = self.root/'bad'
-		with self.assertRaises(ValueError):
-			MODULE.stage(self.source,bad,with_ncm=True)
-		self.assertFalse(bad.exists())
-		# NCMなしの従来構成はNCMファイルの変更を検査対象にしない。
-		MODULE.stage(self.source,self.root/'save-only')
-		self.assertEqual((self.root/'save-only'/name).read_bytes(),raw+b'changed')
+			out = (self.destination/name).read_bytes()
+			self.assertEqual(out,ncm['patch'](raw))
+			self.assertIn('keycore_usb_stamp_event', (self.destination/'src/device/usbd.c').read_text())
+			self.assertEqual(p.read_bytes(),raw)
+			for file,content in self.files.items():
+				self.assertEqual((self.source/file).read_bytes(),content.encode())
+			p.write_bytes(raw+b'changed')
+			bad = self.root/'bad'
+			with self.assertRaises(ValueError):
+				MODULE.stage(self.source,bad,with_ncm=True)
+			self.assertFalse(bad.exists())
+			# NCMなしの従来構成はNCMファイルの変更を検査対象にしない。
+			MODULE.stage(self.source,self.root/'save-only')
+			self.assertEqual((self.root/'save-only'/name).read_bytes(),raw+b'changed')
 
 	def test_nested(self):
 		with self.assertRaises(ValueError):
