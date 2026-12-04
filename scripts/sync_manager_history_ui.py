@@ -18,10 +18,22 @@ def generate(root):
 	client = (root / 'configurator/manager-history.js').read_text(encoding='utf-8')
 	if '</script' in client.lower() or ')HTML"' in client:
 		raise ValueError('unsafe script delimiter')
-	# Basic専用ページ。ページ離脱・非表示時は明示再読込みまで履歴表示を破棄する。
+	# 単一HTTP交換を守るため、一覧取得全体とキーマップ取得を排他にする。
+	for old, new in (
+		("button.addEventListener('click',async()=>{", "let managerBusy=false,managerRetired=false;\nbutton.addEventListener('click',async()=>{\n if(managerBusy||managerRetired)return;\n managerBusy=true;"),
+		("finally{clearTimeout(timer);button.disabled=false;}", "finally{clearTimeout(timer);managerBusy=false;button.disabled=managerRetired;if(managerRetired)status.textContent='';}"),
+	):
+		if after.count(old) != 1:
+			raise ValueError('unexpected keymap handler')
+		after = after.replace(old, new)
+	# Basic専用ページ。離脱・非表示後は再接続するまで情報を表示しない。
 	boot = """const historyRoot=document.getElementById('history');
-const historyUi=mountHistoryManager(historyRoot,createHistoryManager(createHistoryHttpRequest(document.querySelector('meta[name=keycore-csrf]').content,'basic')));
-function clearHistory(){historyUi.clear();}
+const historyClient=createHistoryManager(createHistoryHttpRequest(document.querySelector('meta[name=keycore-csrf]').content,'basic'));
+const historyUi=mountHistoryManager(historyRoot,{
+ async refresh(){if(managerBusy||managerRetired)throw Error('Manager busy');managerBusy=true;button.disabled=true;try{return await historyClient.refresh();}finally{managerBusy=false;button.disabled=managerRetired;}},
+ invalidate(){historyClient.invalidate();}
+});
+function clearHistory(){managerRetired=true;button.disabled=true;status.textContent='';historyUi.clear();}
 window.addEventListener('pagehide',clearHistory);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHistory();});
 """
