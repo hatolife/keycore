@@ -56,7 +56,10 @@ public:
 		if(!board_ || keymapImageSize(map_)!=transaction_.imageSize()){ return R::Invalid; }
 		if(request.path.equals("/api/v1/keymap")){
 			if(request.body.size || !output || capacity<transaction_.imageSize()){ return R::Invalid; }
-			if(!saveKeymap(map_,board_,output,transaction_.imageSize())){ return R::Invalid; }
+			// KCHI・履歴と同じ読取り排他を使用し、FIDOや保存予約中の読取りを拒否する。
+			const auto ticket=coordinator_.beginRead(now); if(!ticket){ return R::Busy; }
+			const bool ok=saveKeymap(map_,board_,output,transaction_.imageSize());
+			if(!coordinator_.finishRead(ticket) || !ok){ return R::Invalid; }
 			written=transaction_.imageSize(); return R::Ok;
 		}
 		if(request.path.equals("/api/v1/apply-prepare")){
