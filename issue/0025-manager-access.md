@@ -242,3 +242,7 @@ Pico SDKの固定gitlink `0a0452b2c39bdd91e252aef045c115f88f6ca773` のlwIPソ�
 ### 2026-12-04 評価ARM生成
 - TIME_WAIT修正後のd7a1ca2のPico Basic NCM評価生成（run 47253837657）はFlash 559616 B、静的RAM 123676 B。生成時の実lwIP tcp.cにSO_REUSE=1を確認。
 - 共通ルーター接続後の64252b9（run 47254782993）はFlash 560128 B、静的RAM 123764 B。UF2 SHA256と対象コミットを照合。実USB、Secure製品と個体信頼登録、実行時最大RAMは未検証。
+
+## 2026-12-04 実TLSでの所有者認証・保存庫接続
+
+固定版Mbed TLSをReleaseでローカルビルドし、`manager_lwip_https_mbedtls.cpp` に認証・解除ルートを結合（7eb5224、試験include登録da6ba13）。一時証明書を用いた実TLSの複数接続・同一論理チャネル上で、未認証解除拒否・誤パスフレーズ・ログイン・明示解除/ロック・信頼失効時の所有者/鍵失効を確認。GCC/Clang C++14 ASan/UBSan各PASS。TCP/lwIP受信と永続ストアは模擬。実USB・個体信頼の登録・実Flashアンカー・製品配線は残る。
