@@ -91,3 +91,15 @@ def inspect_section(value, single=False):
 def make_section(data, single=False):
 	inspect_image(data, single)
 	return dict(version=2, image=base64.b64encode(data).decode('ascii'))
+
+def extract_entry(data, ident):
+	# 全履歴の検証後、明示選択された1項目だけをKCEへ変換する。
+	require(type(ident) is int and 1 <= ident <= 0xffffffff)
+	info = inspect_image(data)
+	for index, item in enumerate(info['items']):
+		if item['id'] == ident:
+			start = 32 + index*ENTRY_BYTES
+			result = struct.pack('<4sIII', b'KCE\x01', BOARD, IMAGE_BYTES, 0) + data[start:start+ENTRY_BYTES]
+			inspect_image(result, True)
+			return result
+	raise ValueError('unknown history entry')
