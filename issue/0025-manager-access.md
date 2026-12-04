@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: Pico 1 Basic UF2生成・TLSホスト試験済み、実TLS・SS44製品統合残り
+進捗: Pico 1 Basic UF2生成・TLS/TCP接続境界試験済み、実TLS/HTTP・SS44製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -212,3 +212,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。受信分割・リ
 [c3d4d34](https://github.com/hatolife/keycore/commit/c3d4d34c426e61f3edc0501e2c029dfb091f3549) で `keycore/auth/transport/manager_tls_link.hpp` を追加。[db0dfa6](https://github.com/hatolife/keycore/commit/db0dfa631d226f19c68448d53439998f34ebddd9) 局所試験、[7aaa818](https://github.com/hatolife/keycore/commit/7aaa81802cc0bdc6240b6f21200699a90fe7fa4f) CTest登録。既存TLSアダプターを参照し、内部のUSB/管理モード/個体信頼登録世代を拘束する。非ゼロの信頼世代は信頼済み登録処理から供給する前提であり、TLS成立をクライアントの信頼証拠にしない。暫定5秒のハンドシェイク絶対期限、時計逆行、USB/モード/信頼世代変化、TLS失敗・不整合でTLSを破棄する。既存HTTP交換の期限は維持する。外側がPCB破棄と論理チャネル失効通知を担当する。
 
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS、TLS模擬型でゼロ世代、二重開始、未成立/異常成立、各世代の失効、タイムアウト境界、時計周回・逆行、起動失敗・切断を検証。実装blob a8c298a45708e128e0c30276f4912613905479c3、試験blob 7eccf115e8edaacfbbc34efc69964d614a11e077 をGitHubと照合済み。実TLS/BIO/HTTP合成、実個体信頼登録、全体CTest、製品ARM、実機は未実施。Secure有効化なし。次はTLSリンクと暗号文BIO・HTTP交換を単一TCP所有者で合成する。
+
+## TLS/TCP単一接続所有の回帰試験（2026-12-04）
+
+[a33a9b9](https://github.com/hatolife/keycore/commit/a33a9b9e) の `ManagerLwipTlsConnection` を対象に、既存BIO・世代境界を組み合わせた試験を追加。[d7a1ebf](https://github.com/hatolife/keycore/commit/d7a1ebf66a0f38a7ce814a768ed713ca3a57f629) で成立済みTLSの状態喪失を `authorized()` が発見した場合に即時TCP破棄・失効通知を行うよう修正した。修正前の回帰試験は失敗、修正後はGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS。受信容量不足と同一pbuf再配送、受信窓更新、部分送信、close_notifyを模した送信のACK待ち、接続重複・別netif拒否、ハンドシェイク/終了期限、信頼世代失効、TLS状態喪失、リンク断、TCPエラー、close失敗、単一終了通知を確認。実装・試験・依存ヘッダーのblob SHAを照合済み。CTest登録済みだが今回の実行は個別コンパイル。TLSとlwIPは模擬型を使用し、固定版実Mbed TLS/lwIPとの結合・HTTP交換・個体信頼登録・USB/SS44製品・ARM/全体CTest/実機は未検証。Secureは有効化しない。次は実TLSとHTTP交換の接続、製品サービス統合。
