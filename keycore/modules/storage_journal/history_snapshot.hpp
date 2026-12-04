@@ -9,6 +9,21 @@ namespace history_snapshot_detail {
 inline std::uint32_t read32(const std::uint8_t* p){ return std::uint32_t(p[0])|(std::uint32_t(p[1])<<8)|(std::uint32_t(p[2])<<16)|(std::uint32_t(p[3])<<24); }
 inline void write32(std::uint8_t* p,std::uint32_t v){ for(unsigned i=0;i<4;++i){ p[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
 inline bool zero(const std::uint8_t* p,std::size_t n){ for(std::size_t i=0;i<n;++i){ if(p[i]){ return false; } } return true; }
+// 保存・取込・編集の名称はUTF-8の正規符号化と制御文字の不存在を検査する。機密性と表示時のエスケープは上位層が担当する。
+inline bool validName(const std::array<std::uint8_t,32>& name,std::size_t length){
+	if(length>name.size() || !zero(name.data()+length,name.size()-length)){ return false; }
+	for(std::size_t i=0;i<length;){
+		std::uint32_t code=name[i++],minimum=0; unsigned rest=0;
+		if(code>=0xc2 && code<=0xdf){ code&=0x1f; minimum=0x80; rest=1; }
+		else if(code>=0xe0 && code<=0xef){ code&=0x0f; minimum=0x800; rest=2; }
+		else if(code>=0xf0 && code<=0xf4){ code&=0x07; minimum=0x10000; rest=3; }
+		else if(code>=0x80){ return false; }
+		if(rest>length-i){ return false; }
+		while(rest--){ const auto b=name[i++]; if((b&0xc0)!=0x80){ return false; } code=(code<<6)|(b&0x3f); }
+		if(code<minimum || code>0x10ffff || (code>=0xd800 && code<=0xdfff) || code<0x20 || (code>=0x7f && code<=0x9f)){ return false; }
+	}
+	return true;
+}
 }
 template<std::size_t ImageBytes,std::size_t MaxEntries> class HistorySnapshot {
 	static_assert(ImageBytes>0 && ImageBytes<=0xffffu && MaxEntries>0 && MaxEntries<=64,"invalid history snapshot geometry");
@@ -32,8 +47,7 @@ public:
 		std::array<HistoryResizeEntry,MaxEntries> info{};
 		for(std::size_t i=0;i<count;++i){
 			const auto& e=entries[i]; info[i]=e.info;
-			if(e.nameLength>e.name.size() || !history_snapshot_detail::zero(e.name.data()+e.nameLength,e.name.size()-e.nameLength) || !validateImage(board,e.image.data(),e.image.size())){ return false; }
-			for(std::size_t j=0;j<e.nameLength;++j){ if(!e.name[j]){ return false; } }
+			if(!history_snapshot_detail::validName(e.name,e.nameLength) || !validateImage(board,e.image.data(),e.image.size())){ return false; }
 		}
 		return planHistoryResize(g,limits,limits,info.data(),count).status==HistoryResizeStatus::Ready;
 	}

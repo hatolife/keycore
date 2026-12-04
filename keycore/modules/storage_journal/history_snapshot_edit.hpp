@@ -11,21 +11,8 @@ struct HistoryEditRequest {
 	std::array<std::uint8_t,32> name{};
 };
 namespace history_edit_detail {
-// 新規名称はUTF-8の正規符号化と制御文字の不存在を検査する。機密性と表示時のエスケープは上位層が担当する。
-inline bool validName(const HistoryEditRequest& r){
-	if(r.nameLength>r.name.size() || !history_snapshot_detail::zero(r.name.data()+r.nameLength,r.name.size()-r.nameLength)){ return false; }
-	for(std::size_t i=0;i<r.nameLength;){
-		std::uint32_t code=r.name[i++],minimum=0; unsigned rest=0;
-		if(code>=0xc2 && code<=0xdf){ code&=0x1f; minimum=0x80; rest=1; }
-		else if(code>=0xe0 && code<=0xef){ code&=0x0f; minimum=0x800; rest=2; }
-		else if(code>=0xf0 && code<=0xf4){ code&=0x07; minimum=0x10000; rest=3; }
-		else if(code>=0x80){ return false; }
-		if(rest>r.nameLength-i){ return false; }
-		while(rest--){ const auto b=r.name[i++]; if((b&0xc0)!=0x80){ return false; } code=(code<<6)|(b&0x3f); }
-		if(code<minimum || code>0x10ffff || (code>=0xd800 && code<=0xdfff) || code<0x20 || (code>=0x7f && code<=0x9f)){ return false; }
-	}
-	return true;
-}
+// 保存画像と同じ名称検証を使用する。
+inline bool validName(const HistoryEditRequest& r){ return history_snapshot_detail::validName(r.name,r.nameLength); }
 }
 // 現在の正規画像から保存候補だけを生成する。確認の単回消費、同一個体/接続、認証、物理許可、RAMとFlashの原子的反映は上位層の責務とする。
 template<class Snapshot> class HistorySnapshotEdit {

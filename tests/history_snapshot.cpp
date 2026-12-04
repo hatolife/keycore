@@ -27,4 +27,23 @@ void testSnapshot(){
 	s.limits={0,1}; CHECK(!s.encode(copy,42,g,validate)); s.limits={3,3};
 	legacy[0]=0; CHECK(!s.importLegacy(legacy,42,{3,3},g,validate) && s.count==0);
 }
-int main(){ testSnapshot(); std::cout<<"history snapshot tests PASS\n"; }
+void testNames(){
+	const HistoryCapacityGeometry g{896,64,32,256,4096,16384};
+	Snapshot s,t; Snapshot::Image image{}; Snapshot::Payload original{},encoded{},bad{};
+	image.front()=42; image.back()=17;
+	CHECK(s.importLegacy(image,42,{3,3},g,validate));
+	auto& e=s.entries[0]; e.nameLength=7; e.name={0xe5,0x90,0x8d,0xf0,0x9f,0xa6,0x9c};
+	CHECK(s.encode(original,42,g,validate) && t.decode(original,42,g,validate) && t.entries[0].name==e.name);
+	const std::array<std::array<std::uint8_t,4>,10> invalid{{{{0,0,0,0}},{{0x1f,0,0,0}},{{0x7f,0,0,0}},{{0xc2,0x85,0,0}},{{0x80,0,0,0}},{{0xc0,0x80,0,0}},{{0xe0,0x80,0x80,0}},{{0xed,0xa0,0x80,0}},{{0xf4,0x90,0x80,0x80}},{{0xe5,0x90,0,0}}}};
+	const std::array<std::uint8_t,10> lengths{{1,1,1,2,1,2,3,3,4,2}};
+	for(std::size_t i=0;i<invalid.size();++i){
+		e.name.fill(0); std::copy(invalid[i].begin(),invalid[i].end(),e.name.begin()); e.nameLength=lengths[i];
+		encoded.fill(0x5a); CHECK(!s.encode(encoded,42,g,validate) && std::all_of(encoded.begin(),encoded.end(),[](std::uint8_t b){ return b==0x5a; }));
+		bad=original; bad[32+5]=e.nameLength; std::copy(e.name.begin(),e.name.end(),bad.begin()+32+8);
+		CHECK(!t.decode(bad,42,g,validate) && !t.board && !t.revision && !t.count);
+	}
+	e.name.fill('x'); e.nameLength=32; CHECK(s.encode(encoded,42,g,validate) && t.decode(encoded,42,g,validate));
+	e.nameLength=33; CHECK(!s.encode(encoded,42,g,validate));
+	e.nameLength=31; CHECK(!s.encode(encoded,42,g,validate));
+}
+int main(){ testSnapshot(); testNames(); std::cout<<"history snapshot tests PASS\n"; }
