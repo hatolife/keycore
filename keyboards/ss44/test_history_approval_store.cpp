@@ -186,7 +186,15 @@ void testHistoryHttpDelivery(){
 	prepareRequest("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n"); CHECK(finish(true) && csrf.size()==32);
 	std::array<std::uint8_t,48> edit{}; imageWrite32(edit.data(),f.revision()); edit[5]=1; imageWrite32(edit.data()+8,f.entry(0)); edit[16]='z'; std::array<std::uint8_t,8> target{};
 	auto begin=[&](std::uint32_t physical){ post("/api/v1/history-prepare",edit.data(),edit.size()); CHECK(response.size()>=8); std::memcpy(target.data(),response.data()+response.size()-8,8); CHECK(finish(true) && coordinator.physical(physical,now)); post("/api/v1/history-commit",target.data(),target.size()); CHECK(writer.writing() && response.back()==1); };
-	const auto operations=p.operations; begin(1); const auto lost=id; for(unsigned i=0;i<5;++i){ http.advance(clock,yes,evidence); } CHECK(p.operations==operations);
+	const auto operations=p.operations;
+	post("/api/v1/history-prepare",edit.data(),edit.size()); const auto lostPrepare=id;
+	CHECK(writer.pending() && !writer.writing() && !router.responseComplete(id-1,false,now));
+	CHECK(!finish(false) && !writer.pending() && p.operations==operations);
+	post("/api/v1/history-prepare",edit.data(),edit.size());
+	CHECK(id>lostPrepare && writer.pending() && !router.responseComplete(lostPrepare,false,now) && finish(true));
+	std::memcpy(target.data(),response.data()+response.size()-8,8);
+	post("/api/v1/history-cancel",target.data(),target.size()); CHECK(finish(true) && !writer.pending() && p.operations==operations);
+	begin(1); const auto lost=id; for(unsigned i=0;i<5;++i){ http.advance(clock,yes,evidence); } CHECK(p.operations==operations);
 	CHECK(!router.responseComplete(id-1,true,now) && !finish(false) && !writer.pending() && p.operations==operations);
 	begin(2); CHECK(id>lost && !router.responseComplete(lost,true,now)); for(unsigned i=0;i<5;++i){ http.advance(clock,yes,evidence); } CHECK(p.operations==operations);
 	CHECK(finish(true) && !router.responseComplete(id,true,now)); for(unsigned i=0;i<110 && writer.writing();++i){ http.advance(clock,yes,evidence); }
