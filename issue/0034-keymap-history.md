@@ -143,3 +143,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 ## 本体履歴の暗号化文書連携（2026-12-04）
 
 0035でKCH/KCEの内部文書検証、全履歴または明示IDの個別抽出、復旧GUI選択を接続。KCHI内のTap Danceを含めて保持する。Python 4/4（Node.jsとの正常/異常35ケース比較を含む）およびChromium/Playwrightの選択・遅延出力破棄試験PASS。詳細・コミット・試験制約は[0035](0035-selective-backup.md)を参照。製品Secure認証付き読出し/復元・Flash反映・コメント/日時の製品保存・全体回帰・ARM・実機は残る。旧PC履歴と本体形式を混同せず、旧PC側置換計画からの本体形式取込は拒否する。
+
+## HTTP準備・再認証応答の配送失敗時の予約取消（2026-12-04）
+
+`ManagerHttpHistory` は確定応答だけでなく準備・再認証開始の応答も内部要求番号で追跡し、未配送の一致する要求の通知で保存開始前の予約を取り消す。再認証試行/許可は既存Coordinatorの取消経路で失効させる。古い要求・重複通知は新しい操作に影響させず、再操作には新規予約を要求する。既存の確定応答配送後だけ保存を進める条件と直接APIの互換性は維持する。実装 ba2414c、Basic HTTP統合試験 fbd778d、Secure論理認証試験 0d83113。
+
+実SS44 Master/HistoryApprovalStore/Journalと模擬Flashで、Basicの準備未配送・旧通知・即時再準備・取消、Secureの再認証未配送による試行失効・旧通知拒否・再認証と物理承認後の保存を確認。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `ss44_history_approval_store` 各1/1 PASS。取得した生成専用アーカイブ15718935415のSHA256を確認し、差分を補ってコンパイラ依存ソース全60ファイルのblob SHAを0d83113と照合し全件一致。直接cloneはDNS制約で不可のためGitHub連携で取得。Secure試験の認証結果は模擬し、製品USB/TLS/GUI・最新ARM・全体回帰・実機は未実施。新しい通信経路や権限は公開していない。0034は作業中を維持し、0024/0031/0035/0082との製品統合を続ける。
