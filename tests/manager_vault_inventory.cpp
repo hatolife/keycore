@@ -173,7 +173,7 @@ void testRoute(){
 	CHECK(store.provision(dek,first,aead,rng,yes)==W::Saved); virgin=false; flash.budget=Bytes;
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner); Service service(access,owner,coordinator,lifecycle,inventory);
 	ManagerInventoryHttpRoute<Capacity,Service,decltype(now),Aead,Rng> route(access,owner,lifecycle,service,now,aead,rng);
-	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true};
+	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,1};
 	const auto login=owner.beginLogin(1,peer.transport,t); CHECK(login && owner.complete(1,login,true,t));
 	auto unlock=[&](){ CHECK(lifecycle.unlockManager(1,now,yes,[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; })); };
 	std::array<std::uint8_t,Capacity+4> output{}; std::size_t written=0;
@@ -187,6 +187,10 @@ void testRoute(){
 	CHECK(call(read,"")==S::Denied); unlock(); CHECK(call(read,"",4)==S::Invalid); CHECK(call(read,"x")==S::Invalid);
 	CHECK(call(read,"")==S::Ok && written>4 && output[0]==1 && route.permit(peer,t));
 	const std::string publicDoc(reinterpret_cast<const char*>(output.data()+4),written-4); CHECK(publicDoc.find("bindings")==std::string::npos && publicDoc.find("key_check")==std::string::npos);
+	auto other=peer; ++other.connection;
+	CHECK(!route.permit(other,t) && !route.permit(peer,t));
+	peer.connection=0; CHECK(call(read,"")==S::Denied && !written);
+	peer.connection=3; CHECK(call(read,"")==S::Ok && route.permit(peer,t));
 	unlock(); CHECK(!route.permit(peer,t)); CHECK(call(read,"")==S::Ok && route.permit(peer,t));
 	std::string body(40,'\0'); body[0]=1; body.replace(4,32,32,'1'); body[36]=10; body[38]=4; body+="note <tag>work";
 	for(std::size_t cut=0;cut<body.size();++cut){ CHECK(call(edit,body.substr(0,cut))==S::Invalid && !written); }

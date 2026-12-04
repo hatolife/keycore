@@ -51,7 +51,7 @@ struct Fixture {
 	Backend backend{cm,provider,clock,digest};
 	ManagerPasskeys<Backend> service{access,owner,coordinator,backend};
 	ManagerPasskeyHttpRoute<Backend,ManagerCmSession<Provider>> route{access,owner,service,cm};
-	ManagerHttpPeer peer{1,0,T::VerifiedHttps,true};
+	ManagerHttpPeer peer{1,0,T::VerifiedHttps,true,1};
 	std::uint8_t out[1032]{}; std::size_t written=0; char body[13]{};
 	Fixture(){ CHECK(access.select(M::Secure,true)); peer.generation=access.generation(); login(); }
 	void login(){ const auto a=owner.beginLogin(peer.channel,peer.transport,clock()); CHECK(a && owner.complete(peer.channel,a,true,clock())); }
@@ -78,6 +78,13 @@ void testAuthorization(){
 	CHECK(f.auth()); f.open(); f.route.channelClosed(f.peer.channel); CHECK(!f.route.permit(f.peer,f.clock()) && !f.provider.grant());
 	f.login(); CHECK(f.auth()); f.open(); f.clock.value+=120000; CHECK(!f.route.permit(f.peer,f.clock()) && !f.provider.grant());
 	CHECK(f.auth()); f.open(); CHECK(f.access.select(M::Basic,true)); CHECK(!f.route.permit(f.peer,f.clock()));
+}
+void testResponseConnection(){
+	Fixture f; CHECK(f.auth()); f.open();
+	auto other=f.peer; ++other.connection;
+	CHECK(!f.route.permit(other,f.clock()) && !f.route.permit(f.peer,f.clock()));
+	CHECK(f.auth()); f.peer.connection=0; CHECK(f.request("/api/v1/passkeys-open")==S::Denied && !f.written);
+	f.peer.connection=3; f.open(); f.route.clearResponse(); CHECK(!f.route.permit(f.peer,f.clock()));
 }
 void testDelete(){
 	for(unsigned mode=0;mode<5;++mode){
@@ -115,4 +122,4 @@ void testIdentity(){
 	--f.provider.users[0]; raw.display.rp.data[0]='c'; CHECK(f.digest(raw,b) && std::memcmp(a,b,32)!=0);
 	raw.userSize=65; CHECK(!f.digest(raw,b)); for(auto v:b){ CHECK(!v); }
 }
-int main(){ testAuthorization(); testDelete(); testInventorySelection(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }
+int main(){ testAuthorization(); testResponseConnection(); testDelete(); testInventorySelection(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }
