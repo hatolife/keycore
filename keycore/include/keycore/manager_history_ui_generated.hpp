@@ -3,7 +3,10 @@
 namespace keycore { namespace manager_history_ui_detail {
 static constexpr char after[]=R"HTML("><title>KeyCore Manager</title></head><body><main><h1>KeyCore Manager</h1><p>Read-only preview. Editing, saving and credential management are unavailable.</p><button id="read" type="button">Read keymap</button><p id="status" role="status">Not read</p><div id="history"></div></main><script>'use strict';
 const button=document.getElementById('read'),status=document.getElementById('status');
+let managerBusy=false,managerRetired=false;
 button.addEventListener('click',async()=>{
+ if(managerBusy||managerRetired)return;
+ managerBusy=true;
  button.disabled=true; status.textContent='Reading...';
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
  try{
@@ -20,7 +23,7 @@ button.addEventListener('click',async()=>{
   if((~crc>>>0)!==view.getUint32(data.length-4,true))throw Error('Invalid CRC');
   status.textContent='Board '+view.getUint32(8,true).toString(16).padStart(8,'0')+' / '+layers+' layers / '+keys+' keys';
  }catch(e){status.textContent='Read failed. Reconnect or retry manually.';}
- finally{clearTimeout(timer);button.disabled=false;}
+ finally{clearTimeout(timer);managerBusy=false;button.disabled=managerRetired;if(managerRetired)status.textContent='';}
 });
 // 本体履歴の読取り専用HTTP通信を構成する。認証と個体の信頼確認は呼出し側が担当する。
 function createHistoryHttpRequest(csrf,mode){
@@ -117,10 +120,14 @@ function mountHistoryManager(root,client){
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createHistoryHttpRequest,createHistoryManager,mountHistoryManager};}
 const historyRoot=document.getElementById('history');
-const historyUi=mountHistoryManager(historyRoot,createHistoryManager(createHistoryHttpRequest(document.querySelector('meta[name=keycore-csrf]').content,'basic')));
-function clearHistory(){historyUi.clear();}
+const historyClient=createHistoryManager(createHistoryHttpRequest(document.querySelector('meta[name=keycore-csrf]').content,'basic'));
+const historyUi=mountHistoryManager(historyRoot,{
+ async refresh(){if(managerBusy||managerRetired)throw Error('Manager busy');managerBusy=true;button.disabled=true;try{return await historyClient.refresh();}finally{managerBusy=false;button.disabled=managerRetired;}},
+ invalidate(){historyClient.invalidate();}
+});
+function clearHistory(){managerRetired=true;button.disabled=true;status.textContent='';historyUi.clear();}
 window.addEventListener('pagehide',clearHistory);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHistory();});
 </script></body></html>)HTML";
-static constexpr char hash[]="txbWXnhg+r7VcB6qgqSXwYvS4wWgDAQC4yv7Jhvp5gk=";
+static constexpr char hash[]="uNlDP+iJsY7g5LgzqJlZmjkJjMwCNUDu7XdqZWCtgg8=";
 }}
