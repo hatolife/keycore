@@ -16,6 +16,7 @@ template<class Runtime> class ManagerHttpConfiguration {
 	typename Runtime::Legacy& scratch_;
 	const std::uint32_t board_;
 	ManagerWriteTarget pending_{};
+	std::uint64_t reservationConnection_=0;
 	ManagerTransport transport_=ManagerTransport::Http;
 	static std::uint64_t readId(const char* p){ std::uint64_t v=0; for(unsigned i=0;i<8;++i){ v|=std::uint64_t(static_cast<unsigned char>(p[i]))<<(8*i); } return v; }
 	static void writeId(std::uint8_t* p,std::uint64_t v){ for(unsigned i=0;i<8;++i){ p[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
@@ -23,7 +24,7 @@ template<class Runtime> class ManagerHttpConfiguration {
 		return p.usbManagement && p.channel && p.generation && (p.transport==ManagerTransport::Http || p.transport==ManagerTransport::VerifiedHttps) && access_.admit(ManagerOperation::ReadKeymap,{p.transport,false,false,false,false,p.generation});
 	}
 	bool same(const ManagerHttpPeer& p) const{ return pending_.target && pending_.generation==p.generation && pending_.channel==p.channel && transport_==p.transport; }
-	void cancel(){ if(pending_.target){ coordinator_.cancelReservation(pending_); } pending_={}; tx_.abort(); }
+	void cancel(){ if(pending_.target){ coordinator_.cancelReservation(pending_); } pending_={}; reservationConnection_=0; tx_.abort(); }
 	static S status(R r){
 		switch(r){
 		case R::Ok: return S::Ok;
@@ -42,6 +43,13 @@ public:
 		if(pending_.target && (!coordinator_.reservationValid(pending_,now) || tx_.tick(access_.generation(),now,true,true)!=R::Ok)){ cancel(); }
 	}
 	void channelClosed(std::uint64_t channel){ if(channel && pending_.channel==channel){ cancel(); } coordinator_.channelClosed(channel); }
+	// 準備・再認証開始の応答が未配送なら、一致する予約と再認証を取り消す。
+	void responseComplete(std::uint64_t connection,bool delivered,std::uint32_t now){
+		poll(now);
+		if(!connection || connection!=reservationConnection_){ return; }
+		reservationConnection_=0;
+		if(!delivered){ cancel(); }
+	}
 	// idleは実入力停止の証拠とし、物理承認待ちの候補準備には要求しない。
 	ManagerHttpStatus dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t now,bool idle,std::uint8_t* out,std::size_t capacity,std::size_t& written){
 		written=0; poll(now);
@@ -63,7 +71,7 @@ public:
 			transport_=peer.transport;
 			// 受信本文は借用せず、基準と候補の両方を内部へ固定する。
 			if(tx_.begin(board_,req.body.size,peer.generation,now,true,true,scratch_)!=R::Ok || tx_.append(0,reinterpret_cast<const std::uint8_t*>(req.body.data),req.body.size,peer.generation,now,true,true)!=R::Ok || !tx_.readyToCommit()){ cancel(); return S::Invalid; }
-			writeId(out,pending_.target); written=8; return S::Ok;
+			reservationConnection_=peer.connection; writeId(out,pending_.target); written=8; return S::Ok;
 		}
 		if(!same(peer)){ return S::Denied; }
 		if(req.body.size!=8 || readId(req.body.data)!=pending_.target){ cancel(); return S::Denied; }
@@ -71,10 +79,10 @@ public:
 		if(req.path.equals("/api/v1/configuration-auth-begin")){
 			if(!out || capacity<4){ return S::Invalid; }
 			const auto auth=coordinator_.beginReauth(pending_,now); if(!auth){ return S::Denied; }
-			imageWrite32(out,auth); written=4; return S::Ok;
+			reservationConnection_=peer.connection; imageWrite32(out,auth); written=4; return S::Ok;
 		}
 		if(!idle){ cancel(); return S::Busy; }
-		const auto ticket=coordinator_.beginWrite(pending_,peer.transport,now); pending_={};
+		const auto ticket=coordinator_.beginWrite(pending_,peer.transport,now); pending_={}; reservationConnection_=0;
 		if(!ticket){ tx_.abort(); return S::Denied; }
 		const auto result=tx_.commit(peer.generation,now,coordinator_.canContinue(ticket,now),idle);
 		coordinator_.finishWrite(ticket);
