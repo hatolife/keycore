@@ -163,3 +163,5 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 ## HTTP履歴クライアント・表示部品（2026-12-04）
 
 `configurator/manager-history.js` に既存op20/21/22を利用する同一オリジンHTTP読取りと一覧照合を追加。Basic/ Secureの通信条件、CSRF、固定長、要求番号、確定改訂・件数、UTF-8と全名称パディング、重複ID、現用件数を検査する。切断・ログアウト時は呼出し側がclearを呼び、進行中応答と表示を破棄する。名称はtextContentで表示し、最小必要容量を算定する。読取り専用で、製品のルート登録・実認証・個体信頼確認・HTMLへの搭載・履歴編集は未接続。Node.jsの新規模擬HTTP/DOM試験、既存KCHIブラウザ試験、Python履歴診断18件PASS。scripts/test-local.shへ登録済み。全体回帰・実ブラウザ/USB/TLS/ARM/実機は未実施。状態は作業中のまま。
+
+追試: Chromium/Playwrightによる実DOM・模擬通信試験を追加しPASS。名称内のHTMLを文字列として表示し、拒否時の一覧消去とclear後の遅延応答破棄を確認。ネットワーク遷移は環境の管理制限により禁止されたため、HTTP fetch境界はNode.jsで、ブラウザーでは注入した模擬通信で検証した。ブラウザー試験も `scripts/test-local.sh all` に登録済み。実USB/TLS・本体配信への統合は未確認。
