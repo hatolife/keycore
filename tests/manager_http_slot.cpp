@@ -13,7 +13,7 @@ void testSlot(){
 	CHECK(slot.append(2,2,100,s.data(),s.size())==R::Forbidden);
 	for(std::size_t i=0;i<s.size();++i){ const auto result=slot.append(1,2,100,s.data()+i,1); if(i+1==s.size()){ CHECK(result==R::Ok); }else{ CHECK(result==R::Incomplete); CHECK(!slot.take(1,2,100,out)); } }
 	CHECK(!slot.take(2,2,100,out)); CHECK(slot.take(1,2,100,out) && out.body.equals("abc")); const char* body=out.body.data;
-	CHECK(!slot.take(1,2,100,out) && !slot.finish(2)); CHECK(slot.finish(1)); CHECK(body[0]==0 && body[1]==0 && body[2]==0);
+	CHECK(!slot.take(1,2,100,out) && !slot.finish(2) && !slot.release(2,2) && !slot.release(1,3)); CHECK(body[0]=='a' && slot.release(1,2)); CHECK(body[0]==0 && body[1]==0 && body[2]==0); CHECK(slot.poll(2,100) && !slot.release(1,2) && !slot.take(1,2,100,out) && slot.finish(1));
 	for(std::size_t split=1;split<s.size();++split){ CHECK(slot.begin(1,2,100,p)); CHECK(slot.append(1,2,100,s.data(),split)==R::Incomplete); CHECK(slot.append(1,2,100,s.data()+split,s.size()-split)==R::Ok); CHECK(slot.take(1,2,100,out) && slot.finish(1)); }
 	CHECK(slot.begin(1,2,100,p)); CHECK(slot.append(1,2,100,s.data(),1)==R::Incomplete); CHECK(slot.append(1,2,5100,s.data()+1,s.size()-1)==R::Forbidden);
 	CHECK(slot.begin(1,2,100,p)); CHECK(slot.append(1,2,99,s.data(),1)==R::Forbidden);
