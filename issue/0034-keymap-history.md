@@ -129,3 +129,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `history_snapshot_import` �
 既存の共通 `history_reserved_service` 試験を実行し、SS44の実Master・模擬Flashを用いる `testCommittedHistoryRead` を追加（6b653e1）。起動前/空状態、保存済みKCH全画像の実KCHI Codec復号、未採用RAM変更の非混入、誤改訂、権限拒否/途中失効、通常保存中/個別操作予約中の拒否と取消、排他解除失敗時の出力ゼロ化・故障化、再起動での確定画像一致を確認。読取りによる物理書込み0回を確認した。
 
 GCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanで共通・SS44各2/2 PASS。GitHub連携で取得した生成専用アーカイブ15718935415のSHA256を検証。アーカイブはmain全体と一致しないため、コンパイラ依存一覧の変更前ソース54件のblob SHAをmain a33a9b9のツリーと照合し一致を確認。新規試験のblob SHA debbe1e10f1302ff094dcf0843f668500109ec7d もpush後一致。今回の試験は共有Coordinatorからの信頼済みguardを模擬しており、認証済みエクスポート、通信・暗号化・実機を検証したものではない。次は0031/0035との暗号化文書接続と承認付きインポートの製品経路。全体回帰・ARM・実機は未実施。
+
+## KCH名称検証の共通化（2026-12-04）
+
+[944a51e](https://github.com/hatolife/keycore/commit/944a51e4d9f55d47618ef4e7db2f5e136ec33728) で個別編集/KCE/取込に用いていたUTF-8名称検査をKCH共通Snapshotへ移動し、既存の個別編集検査から再利用する。KCHの全体復号・符号化・確定読戻し・移行でも不正UTF-8、C0/C1制御文字、過長符号化、サロゲート、範囲外符号、途中切断、長さ/ゼロ埋め違反を拒否する。既存の正規形式・版・最大32バイト・空名称は維持し、機密性やHTML出力時のエスケープは上位層の責務とする。以前の緩いKCH検査でしか受理されない破損名称は新実装では拒否する（自動置換/消去なし）。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_snapshot_import、history_snapshot_edit、history_configuration_image、history_reserved_service、history_configuration_store、history_active_save、ss44_history_approval_store 各8/8 PASS。日本語/4バイトUTF-8と最大長の往復、不正10種類・長さ/パディング・失敗時の出力不変/復号状態無効化を追加。対象依存・変更4ファイルのblob SHAをmainと照合。全体回帰・製品通信/暗号化文書統合・ARM・実機は未実施。0035の暗号化収録にも同じ名称境界を使用する。
