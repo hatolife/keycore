@@ -124,3 +124,9 @@ C++14 GCC/Clang -Wall -Wextra -Werror ASan/UBSan各PASS。Chromiumで生成HTML�
 ## 2026-12-04 設定・履歴HTTPサービス統合
 
 `manager_http_settings_service.hpp` でKCHI設定・履歴読み書きの共通登録と外側タスクからの進行をまとめた（a8946b4）。実SS44 Master、模擬Flash、Basic/Secure模擬認証を使い、排他、配送失敗時の保存抑止、再起動後の全画像復元をGCC/Clang C++14 ASan/UBSanで確認（8b3ef3b、462accc）。製品ルート・USB・TLS・実Flashは未接続。0024は作業中。
+
+## 2026-12-04 Basic履歴対応の本体配信HTML
+
+既存Managerの読取りページと `configurator/manager-history.js` を `scripts/sync_manager_history_ui.py` で同期し、固定CSPハッシュ付きの `ManagerHttpHistoryUi` を追加した。Basic・HTTP・管理USB・有効世代を要求し、Secureや既定Pico評価版では選択しない。履歴一覧の取得全体とキーマップ読取りを排他とし、ページ非表示/離脱後は再接続まで表示と操作を無効化する。既定の応答バッファ5120Bは変更しない。現生成応答10538B、結合試験は12288B応答枠を選択。小容量では拒否しチャネルを失効する。製品選択時のRAM/ARM実測は未実施。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規UIと実HTTP交換/ルーター/履歴読取り（模擬ストア）各2/2 PASS。生成HTMLそのものをNode.jsで実行しCSP/Content-Length、排他、遅延応答破棄を確認。既存Manager Chromium/Playwright 7ケースPASS。局所CMake/CTest 3/3 PASS、生成同期検査PASS。アーカイブ15803826594のSHA256を検証し、変更した依存の差分を反映した局所試験。実HTTPブラウザー遷移は環境制約で拒否。実製品USB/TLS・実ストア/Flash・Secure認証GUI・全体回帰/ARM/実機は未完。コミット 3a0e1a0、559f62e、90cad40、4352a15、6e37751。状態は作業中。
