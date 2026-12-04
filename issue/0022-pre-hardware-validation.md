@@ -136,3 +136,9 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 固定ソース795ee8cに今回の変更を反映し、変更ファイルをGitHub blob SHAと照合。共通C++ CTest 103/103、SS44 CTest 26/26 PASS（GCC通常ホストビルド）。固定Mbed TLSの実暗号を利用した所有者ストア/HTTP認証/保存庫解除とアクセス試験をGCC/Clang ASan/UBSan各2/2 PASS。外部暗号ライブラリは通常Releaseビルド。製品ARM・実機・全体sanitized/allは未確認。
 
 追加検証: 固定版Mbed TLSを使う `test-manager-credential-host.sh` 相当の19試験プログラムをGCC/Clang C++14 ASan/UBSanで分割実行し各19/19（計38/38）PASS。実TLS結合試験7eb5224も両コンパイラPASS。ライブラリは通常Releaseビルド、実Flash/製品USB/ARMは未実施。
+
+## 2026-12-04 AgentKeeperによる対象PCの回帰
+
+- 対象は `b51cd67` と回帰スクリプト修正 `92f203b`。Debian 13。ホストにMakeがなく、PythonからのCMakeが既定のUnix Makefilesで構成に失敗。`test-local.sh` で既定をNinjaに設定し、明示された `CMAKE_GENERATOR` は維持した。
+- AgentKeeperの固定検証で `scripts/test-local.sh sanitized` が終了コード0。GCC/ClangのASan/UBSanでそれぞれ共通105/105、SS44 27/27、モジュール構成4/4とスクリプト内のPython/Node回帰・チケット索引検査を通過。回帰途中にGnuPG 2.4.7の保護秘密鍵試験が一度失敗したが、単体と全体の再実行では再現しなかった。原因未確定。
+- Pico試験用最小UF2（生成元 `723ae75`）のSHA-256を0086の記録と照合済み。書込み、ブラウザーUI、OpenPGP.js相互運用、FIDOエミュレーション、今回のソースでのARM再生成は未実施。実機は0005で継続する。
