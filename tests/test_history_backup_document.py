@@ -10,10 +10,10 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from history_backup_image import BOARD, ENTRY_BYTES, IMAGE_BYTES, inspect_image, inspect_section, make_section
+from history_backup_image import BOARD, ENTRY_BYTES, IMAGE_BYTES, extract_entry, inspect_image, inspect_section, make_section
 from import_vial_history import convert_history
 from keymap_history import History
-from selective_backup import decode, export, export_device_history, packed, plan_import
+from selective_backup import decode, export, export_device_entry, export_device_history, packed, plan_import
 
 
 def fixture():
@@ -95,6 +95,19 @@ class DeviceHistoryBackupTest(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			export_device_history('keyboard',single)
 
+	def test_single_extraction(self):
+		_, whole, single = fixture()
+		self.assertEqual(extract_entry(whole,20),single)
+		self.assertEqual(set(decode(export_device_entry(whole,20))),{'revision'})
+		self.assertEqual(base64.b64decode(decode(export_device_entry(whole,20))['revision']['image']),single)
+		self.assertEqual(inspect_image(extract_entry(whole,10),True)['items'][0]['id'],10)
+		for ident in (0,True,99,-1,2**32,'20'):
+			with self.assertRaises(ValueError):
+				extract_entry(whole,ident)
+		for bad in malformed(whole):
+			with self.assertRaises(ValueError):
+				extract_entry(bad,20)
+
 	@unittest.skipUnless(shutil.which('node'), 'Node.js not available')
 	def test_browser_equivalence(self):
 		_, whole, single = fixture()
@@ -106,15 +119,21 @@ class DeviceHistoryBackupTest(unittest.TestCase):
 				decode(packed(doc)); expected=inspect_section(section,kind=='revision')
 			except ValueError:
 				expected=None
-			cases.append(dict(doc=doc,kind=kind,expected=expected))
+			cases.append(dict(doc=doc,kind=kind,expected=expected,entry=make_section(extract_entry(raw,20),True) if expected and kind=='keyboard' else None))
 		script = '''const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const backup=vm.runInThisContext(['kckm.js','backup_document.js'].map(p=>fs.readFileSync('configurator/'+p,'utf8')).join('\\n')+'\\n;RecoveryBackup;');
 const pack=d=>new TextEncoder().encode(JSON.stringify(d));
-for(const {doc,kind,expected} of JSON.parse(fs.readFileSync(0,'utf8'))){
+for(const {doc,kind,expected,entry} of JSON.parse(fs.readFileSync(0,'utf8'))){
  if(expected===null){assert.throws(()=>backup.decode(pack(doc)));continue;}
  const value=backup.decode(pack(doc));assert.deepEqual(backup.deviceHistory(value.sections[kind],kind==='revision'),expected);
  const selected=backup.decode(backup.select(value,[kind]));assert.deepEqual(Object.keys(selected.sections),[kind]);assert.equal(selected.sections[kind].image,doc.sections[kind].image);
  const inventory=backup.decode(backup.select(value,['inventory']));assert.deepEqual(Object.keys(inventory.sections),['inventory']);
+ if(entry!==null){
+  const one=backup.decode(backup.select(value,['keyboard'],20));assert.deepEqual(Object.keys(one.sections),['revision']);assert.equal(one.sections.revision.image,entry.image);
+  const mixed=backup.decode(backup.select(value,['keyboard','inventory'],20));assert.deepEqual(Object.keys(mixed.sections),['revision','inventory']);assert.equal(mixed.sections.revision.image,entry.image);
+  for(const id of [0,99,true,-1,2**32,'20'])assert.throws(()=>backup.select(value,['keyboard'],id));
+ }
+ assert.throws(()=>backup.select(value,['inventory'],20));
 }
 '''
 		result=subprocess.run(['node','-e',script],cwd=ROOT,input=json.dumps(cases),text=True,capture_output=True)
