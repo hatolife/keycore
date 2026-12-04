@@ -81,7 +81,7 @@ public:
 			if(!channel_ || generation_!=access_.generation()){ clearRequest(); return false; }
 			activity_=now;
 		}
-		taken_=true; request=candidate; peer={channel_,generation_,transport_,true}; return true;
+		taken_=true; request=candidate; peer={channel_,generation_,transport_,true,connection_}; return true;
 	}
 	// TCP受信中も同じ枠・世代・期限が生存していることを確認する。
 	bool connectionValid(std::uint64_t connection,std::uint32_t now){ return poll(now) && connection && connection==connection_; }

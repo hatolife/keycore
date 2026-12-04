@@ -21,7 +21,7 @@ struct Fixture {
 	R send(std::uint64_t c,std::uint32_t now,const std::string& s){ return channel.append(c,now,s.data(),s.size()); }
 	static std::string get(){ return "GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n"; }
 	static std::string post(const std::string& token,const char* origin="http://keycore.local"){ return std::string("POST /api/v1/keymap HTTP/1.1\r\nHost: keycore.local\r\nOrigin: ")+origin+"\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+token+"\r\n\r\n"; }
-	std::string open(std::uint64_t c,std::uint32_t now,T t=T::Http){ CHECK(begin(c,now,t)); CHECK(send(c,now,get())==R::Ok); CHECK(take(c,now) && csrf && !request.post && peer.channel && peer.usbManagement && peer.generation==access.generation() && peer.transport==t); std::string token=csrf; CHECK(channel.finish(c,true)); return token; }
+	std::string open(std::uint64_t c,std::uint32_t now,T t=T::Http){ CHECK(begin(c,now,t)); CHECK(send(c,now,get())==R::Ok); CHECK(take(c,now) && csrf && !request.post && peer.channel && peer.usbManagement && peer.generation==access.generation() && peer.transport==t && peer.connection==c); std::string token=csrf; CHECK(channel.finish(c,true)); return token; }
 };
 void testBasic(){
 	Fixture f;
@@ -33,11 +33,11 @@ void testBasic(){
 	CHECK(!f.begin(2,2) && f.begin(3,2) && !f.begin(4,2));
 	CHECK(f.send(4,2,Fixture::post(token))==R::Forbidden);
 	const auto p=Fixture::post(token); CHECK(f.send(3,2,p.substr(0,7))==R::Incomplete); CHECK(f.send(3,2,p.substr(7))==R::Ok);
-	CHECK(f.take(3,2) && f.request.post && !f.csrf && f.peer.channel==id); CHECK(!f.take(3,2)); CHECK(f.channel.finish(3,true));
+	CHECK(f.take(3,2) && f.request.post && !f.csrf && f.peer.channel==id && f.peer.connection==3); CHECK(!f.take(3,2) && !f.peer.connection); CHECK(f.channel.finish(3,true));
 	CHECK(f.begin(4,3) && f.send(4,3,Fixture::get())==R::Ok && !f.take(4,3) && !f.csrf && !f.peer.channel);
 	CHECK(f.begin(5,4) && f.send(5,4,Fixture::post(std::string(32,'f')))==R::Forbidden);
 	CHECK(f.begin(6,5) && f.send(6,5,Fixture::post(token,"http://evil.local"))==R::Forbidden);
-	CHECK(f.begin(7,6) && f.send(7,6,Fixture::post(token))==R::Ok && f.take(7,6) && f.peer.channel==id); CHECK(f.channel.finish(7,false));
+	CHECK(f.begin(7,6) && f.send(7,6,Fixture::post(token))==R::Ok && f.take(7,6) && f.peer.channel==id && f.peer.connection==7); CHECK(f.channel.finish(7,false));
 	CHECK(f.closed.empty()); f.channel.close(); CHECK(f.closed.size()==1 && f.closed[0]==id); f.channel.close(); CHECK(f.closed.size()==1);
 	const auto token2=f.open(8,7); CHECK(token2!=token && f.peer.channel!=id);
 	CHECK(f.begin(9,8) && f.send(9,8,Fixture::post(token))==R::Forbidden);
