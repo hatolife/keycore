@@ -26,6 +26,25 @@ def generate(root):
 		if after.count(old) != 1:
 			raise ValueError('unexpected keymap handler')
 		after = after.replace(old, new)
+	# 履歴対応SS44ではKCKM単体ではなくKCHIの現用RAM画像を取得する。
+	start = after.index("  const length=response.headers.get('Content-Length');")
+	end = after.index(" }catch(e)", start)
+	after = after[:start] + """  if(response.headers.get('Content-Length')!=='1952')throw Error('Invalid length');
+  const image=new Uint8Array(await response.arrayBuffer());
+  if(image.length!==1952||String.fromCharCode(...image.slice(0,4))!=='KCHI'||image[4]!==1||image.slice(5,8).some(Boolean))throw Error('Invalid KCHI');
+  const view=new DataView(image.buffer),n=view.getUint32(12,true);
+  if(view.getUint32(8,true)!==896||n<16||n>1040||(n-16)%32||image.slice(912+n).some(Boolean))throw Error('Invalid KCHI sizes');
+  const check=(data,magic)=>{
+   const v=new DataView(data.buffer,data.byteOffset,data.byteLength);
+   if(String.fromCharCode(...data.slice(0,4))!==magic||data[4]!==1||data[5]!==5||v.getUint16(6,true)!==44||v.getUint32(8,true)!==0x53533434)throw Error('Invalid SS44 image');
+   let crc=0xffffffff;
+   for(let i=0;i<data.length-4;i++){crc^=data[i];for(let b=0;b<8;b++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+   if((~crc>>>0)!==v.getUint32(data.length-4,true))throw Error('Invalid CRC');
+  };
+  check(image.subarray(16,912),'KCKM');check(image.subarray(912,912+n),'KCTD');
+  status.textContent='SS44 / 5 layers / 44 keys / Tap Dance '+(n-16)/32+' (current RAM)';
+""" + after[end:]
+	after = after.replace("'/api/v1/keymap'", "'/api/v1/configuration'").replace('Read keymap', 'Read current configuration')
 	# Basic専用ページ。離脱・非表示後は再接続するまで情報を表示しない。
 	boot = """const historyRoot=document.getElementById('history');
 const historyClient=createHistoryManager(createHistoryHttpRequest(document.querySelector('meta[name=keycore-csrf]').content,'basic'));
