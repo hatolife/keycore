@@ -109,6 +109,20 @@ template<class Master,class Port> class HistoryApprovalStore {
 	auto converter(){ return [this](std::uint32_t board,const typename Codec::Legacy& old,typename Codec::Image& out){ return codec_.fromLegacy(board,old,out); }; }
 public:
 	using HistoryView=typename Service::View;
+	using SaveImage=typename Codec::Image;
+	// 信頼済みManagerの予約用。HIDの未実行操作を通常保存として消費しない。
+	bool captureManagerSave(SaveImage& image){
+		image[0]=0;
+		return ready() && !queued_ && !ownedHistory_ && !historyPending_ && !stagedPending() && runtime_.capture(legacy_,image);
+	}
+	// 予約時に内部でcaptureした画像だけを比較する。Flash保存中もRAM差替えを拒否する。
+	bool matchesManagerSave(const SaveImage& image) const{ return ready() && !queued_ && !ownedHistory_ && !historyPending_ && runtime_.matchesCaptured(image); }
+	template<class Guard> Result beginManagerSave(const SaveImage& image,Guard guard){
+		if(stagedPending()){ return Result::Busy; }
+		if(!matchesManagerSave(image)){ return Result::Conflict; }
+		return beginStagedSave(map_,true,true,[&](){ return guard() && matchesManagerSave(image); });
+	}
+	template<class Guard> Result advanceManagerSave(const SaveImage& image,Guard guard){ return advanceStagedSave(map_,[&](){ return guard() && matchesManagerSave(image); }); }
 	using CommittedPayload=typename Service::Payload;
 	// 外側の認証済み読取り処理専用。HIDやHTTPへ直接公開しない。
 	template<class ReadGuard> bool readCommittedHistory(keycore::HistoryResizeContext context,CommittedPayload& out,ReadGuard guard){

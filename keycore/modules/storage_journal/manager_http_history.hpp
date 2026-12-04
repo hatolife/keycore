@@ -46,7 +46,7 @@ public:
 	ManagerHttpHistory(ManagerHistoryWrite<Store>& writer,ManagerAccess& access,ManagerOwnerSession& owner):writer_(writer),access_(access),owner_(owner){}
 	ManagerHttpHistory(const ManagerHttpHistory&)=delete;
 	ManagerHttpHistory& operator=(const ManagerHttpHistory&)=delete;
-	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/history-prepare") || req.path.equals("/api/v1/history-auth-begin") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status")); }
+	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/history-prepare") || req.path.equals("/api/v1/history-save-prepare") || req.path.equals("/api/v1/history-auth-begin") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status")); }
 	void poll(std::uint32_t now){
 		if(!target_){ return; }
 		if(!same(peer_,target_,now)){ writer_.cancel(); clear(); return; }
@@ -60,26 +60,31 @@ public:
 		written=0; const auto now=clock(); poll(now);
 		if(!matches(req)){ return S::NotFound; }
 		if(!allowed(peer,now)){ return S::Denied; }
-		if(!req.body.data){ return S::Invalid; }
-		if(req.path.equals("/api/v1/history-prepare")){
+		const bool save=req.path.equals("/api/v1/history-save-prepare");
+		if(!save && !req.body.data){ return S::Invalid; }
+		if(save || req.path.equals("/api/v1/history-prepare")){
 			if(writer_.pending()){ return S::Busy; }
-			if(req.body.size!=48 || !out || capacity<8){ return S::Invalid; }
-			const auto* p=reinterpret_cast<const std::uint8_t*>(req.body.data); const auto revision=imageRead32(p); const auto kind=p[4];
-			if(!revision || kind>6){ return S::Invalid; }
+			if(!out || capacity<8 || (save && req.body.size) || (!save && req.body.size!=48)){ return S::Invalid; }
 			std::uint64_t target=0;
-			if(kind==6){
-				std::array<std::uint32_t,10> selected{}; const auto count=p[7];
-				if(!p[6] || unsigned(p[5])+p[6]>10 || count>selected.size()){ return S::Invalid; }
-				for(std::size_t i=0;i<selected.size();++i){ selected[i]=imageRead32(p+8+i*4); if((i<count)!=bool(selected[i])){ return S::Invalid; } }
-				typename ManagerHistoryWrite<Store>::View view{};
-				if(!writer_.prepareResize(peer,revision,{p[5],p[6]},selected.data(),count,view,target,clock,guard)){ return S::Denied; }
-				if(!target){ return S::Conflict; }
+			if(save){
+				if(!peer.connection || !writer_.prepareSave(peer,target,clock,guard) || !target){ return S::Denied; }
 			}else{
-				HistoryEditRequest edit; edit.kind=static_cast<HistoryEditKind>(kind); edit.nameLength=p[5]; edit.protection=p[6]!=0; edit.id=imageRead32(p+8); edit.evict=imageRead32(p+12); std::copy_n(p+16,32,edit.name.begin());
-				if(p[6]>1 || p[7] || !edit.id || !history_edit_detail::validName(edit) || (kind!=0 && kind!=2 && edit.nameLength) || (kind!=1 && edit.protection) || (kind!=4 && edit.evict)){ return S::Invalid; }
-				HistoryEditStatus status;
-				if(!writer_.prepareEdit(peer,revision,edit,status,target,clock,guard)){ return S::Denied; }
-				if(!target){ return S::Conflict; }
+				const auto* p=reinterpret_cast<const std::uint8_t*>(req.body.data); const auto revision=imageRead32(p); const auto kind=p[4];
+				if(!revision || kind>6){ return S::Invalid; }
+				if(kind==6){
+					std::array<std::uint32_t,10> selected{}; const auto count=p[7];
+					if(!p[6] || unsigned(p[5])+p[6]>10 || count>selected.size()){ return S::Invalid; }
+					for(std::size_t i=0;i<selected.size();++i){ selected[i]=imageRead32(p+8+i*4); if((i<count)!=bool(selected[i])){ return S::Invalid; } }
+					typename ManagerHistoryWrite<Store>::View view{};
+					if(!writer_.prepareResize(peer,revision,{p[5],p[6]},selected.data(),count,view,target,clock,guard)){ return S::Denied; }
+					if(!target){ return S::Conflict; }
+				}else{
+					HistoryEditRequest edit; edit.kind=static_cast<HistoryEditKind>(kind); edit.nameLength=p[5]; edit.protection=p[6]!=0; edit.id=imageRead32(p+8); edit.evict=imageRead32(p+12); std::copy_n(p+16,32,edit.name.begin());
+					if(p[6]>1 || p[7] || !edit.id || !history_edit_detail::validName(edit) || (kind!=0 && kind!=2 && edit.nameLength) || (kind!=1 && edit.protection) || (kind!=4 && edit.evict)){ return S::Invalid; }
+					HistoryEditStatus status;
+					if(!writer_.prepareEdit(peer,revision,edit,status,target,clock,guard)){ return S::Denied; }
+					if(!target){ return S::Conflict; }
+				}
 			}
 			clear(); peer_=peer; session_=owner_.sessionId(peer.channel,clock()); target_=target; started_=now; result_=R::Pending;
 			if(!same(peer,target,clock())){ writer_.cancel(); clear(); return S::Denied; }
