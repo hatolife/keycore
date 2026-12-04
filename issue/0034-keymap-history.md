@@ -169,3 +169,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 ### 本体配信用Basicページへの結合
 
 0024で既存キー読取りページへ履歴UIを組み込む生成・配信処理を追加（3a0e1a0、559f62e）。実HTTP交換、共通ルーターと履歴読取り処理を模擬ストアで接続し、GCC/Clang ASan/UBSanで各PASS（4352a15）。生成同期、Node.jsのCSP/排他/離脱失効、局所CTestも成功。応答10538Bのため12KiBの応答枠を試験で使用し、既存5KiB構成は変更していない。製品のルート・ボード配線・実ストア、Secure認証、編集/保存GUI、全体回帰・ARM・実機は残る。詳細は0024。状態は作業中を維持する。
+
+### SS44実サービスとの結合
+
+0024のKCHI読取りページとManagerHttpBasicHistoryPageを実SS44 Master/HistoryRuntime/HistoryApprovalStore/ManagerHttpSettingsService/ManagerUsbHttpへ結合。模擬Flashで初回確定後の未保存キー・Tap Dance変更と確定履歴情報を区別し、読取り専用ルート、FIDO競合、切断失効、追加Flash物理操作0回を確認。GCC/Clang C++14 ASan/UBSan各PASS、CTest登録済み（82ad3d2、5764ef1、ed1a37c）。製品USB/TLS・編集/保存GUI・最新ARM・全回帰は未完。作業中を維持する。
