@@ -115,6 +115,12 @@ public:
 		if(!ready() || source_!=Source::Current || context.revision!=revision_ || queued_ || stagedPending() || historyPending_){ out.fill(0); return false; }
 		return service_.readCommitted(scratch_,out,BoardId,context,codec_,guard);
 	}
+	using CommittedEntry=typename keycore::HistoryBackupEntry<Snapshot>::Bytes;
+	// 外側の認証済み読取り処理専用。全履歴の出力バッファを追加しない。
+	template<class ReadGuard> bool readCommittedHistoryEntry(keycore::HistoryResizeContext context,std::uint32_t id,CommittedEntry& out,ReadGuard guard){
+		if(!ready() || source_!=Source::Current || context.revision!=revision_ || queued_ || stagedPending() || historyPending_){ out.fill(0); return false; }
+		return service_.readCommittedEntry(scratch_,out,BoardId,context,id,codec_,guard);
+	}
 	HistoryApprovalStore(Master& master,keycore::DynamicKeymap& map,Port& port):master_(master),map_(map),codec_(map),runtime_(master,map),service_(port,{Codec::ImageBytes,64,32,256,4096,40960}){}
 	HistoryApprovalStore(const HistoryApprovalStore&)=delete;
 	HistoryApprovalStore& operator=(const HistoryApprovalStore&)=delete;
