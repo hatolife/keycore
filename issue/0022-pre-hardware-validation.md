@@ -126,3 +126,7 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ### 2026-12-04 追加検証
 - dd86b7fの一括ホスト試験で時間切れとなった残りPython 31ファイル、固定上流検査、Codec同期、チケット索引検査を分割実行して成功。並行更新後のmain全件合格を意味しない。
 - 64252b9のPico 1 Basic評価ARM生成成功（run 47254782993）。UF2 SHA256一致、Flash 560128/1048576 B、静的RAM 123764/270336 B。実機・Secure製品・ピークRAM未検証。
+
+## 2026-12-04 統合試験の追加
+
+固定ソース795ee8cを起点に共通HTTP読取り排他、設定・履歴共通サービス、HTTP受信枠即時消去、所有者認証ルートを変更し、変更ファイルのblob SHAを照合。SS44履歴・KCHI結合試験、HTTP受信枠/交換試験、所有者認証試験をGCC/Clang C++14 ASan/UBSanで個別PASS。Secure認証/Flashは模擬であり、製品ARM、実機、全体最新回帰の合格とは扱わない。
