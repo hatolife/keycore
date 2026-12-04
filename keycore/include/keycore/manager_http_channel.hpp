@@ -68,7 +68,7 @@ public:
 		return result;
 	}
 	// GETの初回応答だけにCSRF値を渡す。POSTではパーサーが照合済みの論理チャネルを返す。
-	// RNGは信頼済み暗号乱数源のみを使用する。viewとcsrfはfinish/close/pollによる失効まで借用する。
+	// RNGは信頼済み暗号乱数源のみを使用する。viewはreleaseRequest/finish/close/pollによる失効まで、csrfはチャネル有効中だけ借用する。
 	template<class Rng> bool take(std::uint64_t connection,std::uint32_t now,Rng rng,ManagerHttpRequest& request,ManagerHttpPeer& peer,const char*& csrf){
 		request={}; peer={}; csrf=nullptr;
 		if(!poll(now) || !connection || connection!=connection_ || taken_){ return false; }
@@ -83,6 +83,8 @@ public:
 		}
 		taken_=true; request=candidate; peer={channel_,generation_,transport_,true,connection_}; return true;
 	}
+	// 同じ要求のAPI処理終了直後に本文を消去する。配送完了通知のためtakenは維持する。
+	bool releaseRequest(std::uint64_t connection){ return connection && connection==connection_ && taken_ && slot_.release(connection,generation_); }
 	// TCP受信中も同じ枠・世代・期限が生存していることを確認する。
 	bool connectionValid(std::uint64_t connection,std::uint32_t now){ return poll(now) && connection && connection==connection_; }
 	// 応答送信前に同じ受信枠と期限を再検査する。
