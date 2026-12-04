@@ -1,2 +1,2 @@
-0022: full local regression source archive (retry)
-source=dd86b7f416f23265f3673887880715a468b700db
+0024/0022 current main regression and product service integration
+source=64252b928090987f074e712cc4bc1055ab1ab2c8
