@@ -18,6 +18,7 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClea
 	}
 	function render(){
 		const session=epoch, source=current, choices=[];
+		let historyEntry=null,historyCheck=null,selectionEpoch=0;
 		const panel=doc.createDocumentFragment();
 		panel.append(element('p','復号済みバックアップの確認画面です。実機への書込みは行いません。認証情報台帳から秘密鍵やPINを復元することはできません。'));
 		const close=element('button','閉じる');close.type='button';close.onclick=()=>{if(epoch===session){clear();}};panel.append(close);
@@ -29,7 +30,16 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClea
 				const inventory=doc.createElement('div');renderRecoveryInventory(inventory,data);section.append(inventory);
 			}else if(data.version===2){
 				const history=RecoveryBackup.deviceHistory(data,kind==='revision'),list=doc.createElement('ul');
-				if(kind==='keyboard'){section.append(element('p','確定改訂 '+history.revision+' / 履歴上限 '+history.history_limit+' / プロファイル上限 '+history.profile_limit));}
+				if(kind==='keyboard'){
+					section.append(element('p','確定改訂 '+history.revision+' / 履歴上限 '+history.history_limit+' / プロファイル上限 '+history.profile_limit));
+					const scope=doc.createElement('label');scope.append(doc.createTextNode('履歴の範囲 '));
+					historyEntry=doc.createElement('select');historyCheck=check;
+					const all=element('option','全履歴・プロファイル');all.value='';historyEntry.append(all);
+					for(const item of history.items){
+						const option=element('option',(item.profile?'プロファイル ':'履歴 ')+item.id+' / '+item.name);option.value=String(item.id);historyEntry.append(option);
+					}
+					scope.append(historyEntry);section.append(scope);
+				}
 				for(const item of history.items){
 					list.append(element('li',(item.profile?'プロファイル ':'履歴 ')+item.id+' / '+item.name+' / SS44 44キー・5層'+(item.active?' / 使用中':'')+(item.protected?' / 保護済み':'')+(item.recovery_required?' / 復帰必須':'')));
 				}
@@ -45,19 +55,23 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClea
 		const status=element('p','');status.setAttribute('role','status');
 		const live=()=>epoch===session&&root.contains(action)&&!disposed;
 		const selected=()=>choices.filter(([,check])=>check.checked).map(([kind])=>kind);
-		const update=()=>{if(live()){action.disabled=!!pending||!selected().length||typeof encryptSelection!=='function'||typeof publishCiphertext!=='function';}};
-		for(const [,check] of choices){check.onchange=()=>{update();onSelectionChange();};}
+		const update=()=>{if(live()){if(historyEntry){historyEntry.disabled=!historyCheck.checked;}action.disabled=!!pending||!selected().length||typeof encryptSelection!=='function'||typeof publishCiphertext!=='function';}};
+		const changed=()=>{++selectionEpoch;status.textContent='';if(pending){pending.fill(0);}update();onSelectionChange();};
+		for(const [,check] of choices){check.onchange=changed;}
+		if(historyEntry){historyEntry.onchange=changed;}
 		action.onclick=async()=>{
 			if(!live()||action.disabled||pending){return;}
 			const kinds=selected();if(!kinds.length){return;}
+			const selection=selectionEpoch,entryId=historyEntry&&historyCheck.checked&&historyEntry.value!==''?Number(historyEntry.value):null;
+			const valid=()=>live()&&selection===selectionEpoch;
 			status.textContent='暗号化中';let plain=null,cipher=null;
 			try{
-				plain=RecoveryBackup.select(source,kinds);pending=plain;update();
+				plain=RecoveryBackup.select(source,kinds,entryId);pending=plain;update();
 				cipher=await encryptSelection(plain);
 				if(!(cipher instanceof Uint8Array)||!cipher.length||cipher.length>3*1024*1024||cipher.buffer===plain.buffer){throw Error('invalid ciphertext');}
 				// 出力先は同期的に暗号文をコピーする契約とする。
-				if(live()){publishCiphertext(cipher);if(live()){status.textContent='暗号化出力を作成しました。';}}
-			}catch(_){if(live()){status.textContent='暗号化出力を作成できませんでした。';}}
+				if(valid()){publishCiphertext(cipher);if(valid()){status.textContent='暗号化出力を作成しました。';}}
+			}catch(_){if(valid()){status.textContent='暗号化出力を作成できませんでした。';}}
 			finally{
 				if(plain){plain.fill(0);}
 				if(cipher instanceof Uint8Array){cipher.fill(0);}
