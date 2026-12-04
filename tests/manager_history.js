@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {createHistoryHttpRequest,createHistoryManager}=require('../configurator/manager-history.js');
+const {createHistoryHttpRequest,createHistoryManager,mountHistoryManager}=require('../configurator/manager-history.js');
 function fixture(){
 	let revision=7,mode='',calls=0,resume;const rows=[[1,3,'現用'],[2,4,'保護']];
 	const request=async p=>{
@@ -17,7 +17,18 @@ function fixture(){
 	};
 	return {client:createHistoryManager(request),rows,set mode(v){mode=v;},get calls(){return calls;},get resume(){return resume;}};
 }
+async function testUi(){
+	const node=tag=>({tag,textContent:'',children:[],disabled:false,append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(){}});
+	const root=node('root');root.ownerDocument={createElement:node};let resolve,fail=false,invalidated=0;
+	const value={diagnostic:{ready:true,revision:7,history:3,profiles:3,historyCount:0,profileCount:1,kib:48},entries:[{id:1,flags:3,name:'<b>現用</b>'}]};
+	const ui=mountHistoryManager(root,{refresh:async()=>{if(fail){throw Error('failed');}return new Promise(r=>resolve=r);},invalidate(){invalidated++;}});
+	const [,button,status,list]=root.children[0].children;
+	let pending=button.onclick();assert.equal(button.disabled,true);resolve(value);await pending;assert.equal(button.disabled,false);assert.match(status.textContent,/40KiB/);assert.equal(list.children[0].textContent,'プロファイル #1 <b>現用</b> [現用]');
+	fail=true;await button.onclick();assert.equal(list.children.length,0);assert.match(status.textContent,/失敗/);
+	fail=false;pending=button.onclick();ui.clear();resolve(value);await pending;assert.equal(invalidated,1);assert.equal(root.children.length,0);assert.equal(list.children.length,0);assert.equal(status.textContent,'');
+}
 async function test(){
+	await testUi();
 	const f=fixture(),value=await f.client.refresh();assert.deepEqual(value.entries.map(x=>x.name),['現用','保護']);assert.equal(f.calls,12);assert.ok(Object.isFrozen(value.entries[0]));
 	for(const mode of ['bad-count','duplicate','padding','change','sequence']){const f=fixture();f.mode=mode;await assert.rejects(f.client.refresh());}
 	const delayed=fixture();delayed.mode='delay';const task=delayed.client.refresh();await assert.rejects(delayed.client.refresh());delayed.client.invalidate();delayed.resume();await assert.rejects(task);assert.equal(delayed.calls,1);
