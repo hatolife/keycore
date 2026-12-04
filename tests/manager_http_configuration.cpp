@@ -100,4 +100,30 @@ void testSharedFence(){
 	CHECK(f.call("configuration-prepare",f.body())==S::Denied);
 	keys.channelClosed(f.peer.channel); id=f.reserve(); CHECK(f.call("configuration-cancel",id)==S::Ok);
 }
-int main(){ testBasic(); testSecure(); testInvalidation(); testSharedFence(); std::cout<<"manager HTTP configuration tests PASS\n"; }
+void testDeliveryCancellation(){
+	Fixture f; f.select(M::Basic); f.peer.connection=11;
+	auto id=f.reserve(); CHECK(f.coordinator.physical(1,f.now));
+	f.api.responseComplete(10,false,f.now);
+	f.api.responseComplete(11,false,f.now);
+	CHECK(f.call("configuration-commit",id)==S::Denied && !f.runtime.applies);
+	f.peer.connection=12; id=f.reserve();
+	f.api.responseComplete(11,false,f.now);
+	f.api.responseComplete(12,true,f.now);
+	f.api.responseComplete(12,false,f.now);
+	CHECK(f.coordinator.physical(2,f.now));
+	CHECK(f.call("configuration-commit",id)==S::Ok && f.runtime.applies==1);
+	Fixture g({true,A::Both,A::Physical}); g.select(M::Secure); g.login();
+	g.peer.connection=21; id=g.reserve(); g.api.responseComplete(21,true,g.now);
+	g.peer.connection=22; CHECK(g.call("configuration-auth-begin",id)==S::Ok && g.written==4);
+	const auto auth=imageRead32(g.output.data());
+	g.api.responseComplete(22,false,g.now);
+	CHECK(!g.owner.complete(g.peer.channel,auth,true,g.now));
+	CHECK(g.call("configuration-commit",id)==S::Denied && !g.runtime.applies);
+	g.peer.connection=23; id=g.reserve(); g.api.responseComplete(23,true,g.now);
+	g.peer.connection=24; g.reauth(id);
+	g.api.responseComplete(22,false,g.now);
+	g.api.responseComplete(24,true,g.now);
+	CHECK(g.coordinator.physical(1,g.now));
+	CHECK(g.call("configuration-commit",id)==S::Ok && g.runtime.applies==1);
+}
+int main(){ testBasic(); testSecure(); testInvalidation(); testSharedFence(); testDeliveryCancellation(); std::cout<<"manager HTTP configuration tests PASS\n"; }
