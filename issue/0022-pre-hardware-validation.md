@@ -130,3 +130,7 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 2026-12-04 統合試験の追加
 
 固定ソース795ee8cを起点に共通HTTP読取り排他、設定・履歴共通サービス、HTTP受信枠即時消去、所有者認証ルートを変更し、変更ファイルのblob SHAを照合。SS44履歴・KCHI結合試験、HTTP受信枠/交換試験、所有者認証試験をGCC/Clang C++14 ASan/UBSanで個別PASS。Secure認証/Flashは模擬であり、製品ARM、実機、全体最新回帰の合格とは扱わない。
+
+## 2026-12-04 更新後ローカル回帰
+
+固定ソース795ee8cに今回の変更を反映し、変更ファイルをGitHub blob SHAと照合。共通C++ CTest 103/103、SS44 CTest 26/26 PASS（GCC通常ホストビルド）。固定Mbed TLSの実暗号を利用した所有者ストア/HTTP認証/保存庫解除とアクセス試験をGCC/Clang ASan/UBSan各2/2 PASS。外部暗号ライブラリは通常Releaseビルド。製品ARM・実機・全体sanitized/allは未確認。
