@@ -1,6 +1,7 @@
 #include <manager_http_configuration.hpp>
 #include <manager_http_keymap.hpp>
 #include <keycore/manager_http_slot.hpp>
+#include <keycore/manager_http_router.hpp>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -126,4 +127,26 @@ void testDeliveryCancellation(){
 	CHECK(g.coordinator.physical(1,g.now));
 	CHECK(g.call("configuration-commit",id)==S::Ok && g.runtime.applies==1);
 }
-int main(){ testBasic(); testSecure(); testInvalidation(); testSharedFence(); testDeliveryCancellation(); std::cout<<"manager HTTP configuration tests PASS\n"; }
+void testRouterDelivery(){
+	Fixture f; f.select(M::Basic); using Api=ManagerHttpConfiguration<Runtime>;
+	const ManagerHttpRoute routes[]={{&f.api,Api::matches,
+		[](void* ctx,const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& written){ return static_cast<Api*>(ctx)->dispatch(req,peer,now,true,out,cap,written); },
+		[](void* ctx,const ManagerHttpPeer& peer,std::uint32_t now){ return static_cast<Api*>(ctx)->permit(peer,now); },
+		[](void* ctx,std::uint64_t connection,bool delivered,std::uint32_t now){ static_cast<Api*>(ctx)->responseComplete(connection,delivered,now); },
+		[](void* ctx,std::uint64_t channel){ static_cast<Api*>(ctx)->channelClosed(channel); }}};
+	ManagerHttpRouter<1> router(f.access,routes);
+	const auto body=f.body();
+	const ManagerHttpRequest req{true,{"/api/v1/configuration-prepare",29},{body.data(),body.size()}};
+	auto prepare=[&](){ ++f.peer.connection; CHECK(router.dispatch(req,f.peer,f.now,f.output.data(),f.output.size(),f.written)==S::Ok && f.written==8); return std::string(reinterpret_cast<const char*>(f.output.data()),8); };
+	auto id=prepare(); CHECK(router.permit(f.peer,f.now));
+	CHECK(!router.responseComplete(f.peer.connection,false,f.now));
+	CHECK(f.call("configuration-commit",id)==S::Denied && !f.runtime.applies);
+	id=prepare(); CHECK(router.permit(f.peer,f.now));
+	f.now+=30000; f.api.poll(f.now);
+	CHECK(!router.permit(f.peer,f.now) && !router.responseComplete(f.peer.connection,true,f.now));
+	id=prepare(); CHECK(!router.responseComplete(f.peer.connection-1,false,f.now));
+	CHECK(router.responseComplete(f.peer.connection,true,f.now));
+	CHECK(f.coordinator.physical(1,f.now));
+	CHECK(f.call("configuration-commit",id)==S::Ok && f.runtime.applies==1);
+}
+int main(){ testBasic(); testSecure(); testInvalidation(); testSharedFence(); testDeliveryCancellation(); testRouterDelivery(); std::cout<<"manager HTTP configuration tests PASS\n"; }
