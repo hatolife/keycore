@@ -1,5 +1,7 @@
 #include "manager_owner_store.hpp"
 #include "manager_http_credential_provider.hpp"
+#include "manager_http_vault_unlock.hpp"
+#include "manager_vault_mbedtls.hpp"
 #include <keycore/manager_http_owner_auth.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <mbedtls/md.h>
@@ -79,7 +81,11 @@ void testHttpCredential(){
 	using Store=ManagerOwnerStore<Log,decltype(permit),decltype(factory)>;
 	Store store(log,permit,factory,8); auto initial=record(1);
 	const auto* password=reinterpret_cast<const std::uint8_t*>("test passphrase"); constexpr std::size_t length=15;
-	CHECK(createManagerCredential(initial.owner.credential,1,ManagerKdfMin,password,length,[](std::uint8_t* p,std::size_t n){ for(std::size_t i=0;i<n;++i){ p[i]=static_cast<std::uint8_t>(i+1); } return true; }));
+	SecretBuffer<32> wrapping,dek,recovery; VaultMbedTlsAead aead; VaultKeySlots slots; unsigned serial=0;
+	auto rng=[&](std::uint8_t* p,std::size_t n){ ++serial; for(std::size_t i=0;i<n;++i){ p[i]=static_cast<std::uint8_t>(i+serial); } return true; };
+	CHECK(createManagerCredential(initial.owner.credential,1,ManagerKdfMin,password,length,rng,&wrapping));
+	CHECK(prepareInitialVault(slots,recovery,initial.binding,wrapping,aead,rng) && encodeVaultSlots(initial.owner.keys,slots,initial.binding));
+	CHECK(unwrapVaultKey(dek,slots.owner,initial.binding,wrapping,aead)); wrapping.clear(); recovery.clear();
 	CHECK(store.commitInitial(initial.owner,[](){ return true; })==C::Saved);
 	ManagerAccess access({true,true,false}); CHECK(access.select(ManagerMode::Secure,true));
 	ManagerOwnerSession owner(access); ManagerSecretLifecycle secrets(access,owner);
@@ -90,7 +96,7 @@ void testHttpCredential(){
 		bool authenticationPermitted(const ManagerHttpPeer&) const{ return allowed; }
 	} port;
 	ManagerHttpCredentialProvider<Store,Port> provider(owner,secrets,store,port,8);
-	ManagerHttpOwnerAuth<decltype(provider)> service(access,owner,provider); const ManagerHttpRoute routes[]={service.route()}; ManagerHttpRouter<1> router(access,routes);
+	ManagerHttpOwnerAuth<decltype(provider)> service(access,owner,provider); ManagerHttpVaultUnlock<decltype(provider),VaultMbedTlsAead> vault(access,owner,secrets,provider,aead); const ManagerHttpRoute routes[]={service.route(),vault.route()}; ManagerHttpRouter<2> router(access,routes);
 	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,0}; std::uint8_t out[32]{}; std::size_t written=0;
 	using Status=ManagerHttpStatus;
 	auto request=[&](const char* path,const char* body,std::size_t size){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{body,size}},peer,port.now,out,sizeof(out),written); };
@@ -101,10 +107,18 @@ void testHttpCredential(){
 	ManagerAttemptRecord attempts; CHECK(store.load(attempts) && attempts.remaining==7);
 	id=begin(); CHECK(verify(id,password,length)==Status::Ok && deliver()); CHECK(owner.authenticated(peer.channel,port.now) && !secrets.managerLease(peer.channel,port.now));
 	CHECK(store.load(attempts) && attempts.remaining==8 && attempts.revision==4);
+	auto unlock=[&](std::size_t n){ return request("/api/v1/vault-unlock",reinterpret_cast<const char*>(password),n); };
+	CHECK(unlock(length-1)==Status::Denied); deliver(); CHECK(!secrets.managerLease(peer.channel,port.now) && store.load(attempts) && attempts.remaining==7);
+	CHECK(unlock(length)==Status::Ok && !written && deliver()); const auto lease=secrets.managerLease(peer.channel,port.now); CHECK(lease);
+	CHECK(secrets.withManagerKey(peer.channel,[&](){ return port.now; },[](){ return true; },[&](const SecretBuffer<32>& key){ return std::equal(key.data(),key.data()+32,dek.data()); }));
+	CHECK(request("/api/v1/vault-lock",nullptr,0)==Status::Ok && deliver() && !secrets.managerLease(peer.channel,port.now) && owner.authenticated(peer.channel,port.now));
+	CHECK(unlock(length)==Status::Ok && !deliver(false) && !secrets.managerLease(peer.channel,port.now) && !owner.authenticated(peer.channel,port.now));
+	id=begin(); CHECK(verify(id,password,length)==Status::Ok && deliver());
+	CHECK(store.load(attempts) && attempts.remaining==8 && attempts.revision==11);
 	CHECK(request("/api/v1/owner-logout",nullptr,0)==Status::Ok && deliver() && !owner.authenticated(peer.channel,port.now));
-	id=begin(); port.allowed=false; CHECK(verify(id,password,length)==Status::Denied); deliver(); CHECK(store.load(attempts) && attempts.revision==4);
+	id=begin(); port.allowed=false; CHECK(verify(id,password,length)==Status::Denied); deliver(); CHECK(store.load(attempts) && attempts.revision==11);
 	port.allowed=true; CHECK(verify(id,password,length)==Status::Ok && !deliver(false) && !owner.authenticated(peer.channel,port.now));
 	id=begin(); permitted=false; CHECK(verify(id,password,length)==Status::Denied); deliver(); CHECK(!owner.authenticated(peer.channel,port.now));
-	permitted=true; Log reboot(flash,auth); Store reopened(reboot,permit,factory,8); CHECK(reopened.load(attempts) && attempts.remaining==8 && attempts.revision==6);
+	permitted=true; Log reboot(flash,auth); Store reopened(reboot,permit,factory,8); CHECK(reopened.load(attempts) && attempts.remaining==8 && attempts.revision==13);
 }
 int main(){ testStore(); testHttpCredential(); std::cout<<"owner store PASS\n"; }
