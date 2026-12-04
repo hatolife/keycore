@@ -165,3 +165,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 `configurator/manager-history.js` に既存op20/21/22を利用する同一オリジンHTTP読取りと一覧照合を追加。Basic/ Secureの通信条件、CSRF、固定長、要求番号、確定改訂・件数、UTF-8と全名称パディング、重複ID、現用件数を検査する。切断・ログアウト時は呼出し側がclearを呼び、進行中応答と表示を破棄する。名称はtextContentで表示し、最小必要容量を算定する。読取り専用で、製品のルート登録・実認証・個体信頼確認・HTMLへの搭載・履歴編集は未接続。Node.jsの新規模擬HTTP/DOM試験、既存KCHIブラウザ試験、Python履歴診断18件PASS。scripts/test-local.shへ登録済み。全体回帰・実ブラウザ/USB/TLS/ARM/実機は未実施。状態は作業中のまま。
 
 追試: Chromium/Playwrightによる実DOM・模擬通信試験を追加しPASS。名称内のHTMLを文字列として表示し、拒否時の一覧消去とclear後の遅延応答破棄を確認。ネットワーク遷移は環境の管理制限により禁止されたため、HTTP fetch境界はNode.jsで、ブラウザーでは注入した模擬通信で検証した。ブラウザー試験も `scripts/test-local.sh all` に登録済み。実USB/TLS・本体配信への統合は未確認。
+
+### 本体配信用Basicページへの結合
+
+0024で既存キー読取りページへ履歴UIを組み込む生成・配信処理を追加（3a0e1a0、559f62e）。実HTTP交換、共通ルーターと履歴読取り処理を模擬ストアで接続し、GCC/Clang ASan/UBSanで各PASS（4352a15）。生成同期、Node.jsのCSP/排他/離脱失効、局所CTestも成功。応答10538Bのため12KiBの応答枠を試験で使用し、既存5KiB構成は変更していない。製品のルート・ボード配線・実ストア、Secure認証、編集/保存GUI、全体回帰・ARM・実機は残る。詳細は0024。状態は作業中を維持する。
