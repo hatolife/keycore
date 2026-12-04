@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: KCH全体/単一KCE取込候補・実KCHI往復試験済み、確定読戻し追加（未試験）、暗号化文書/承認保存/GUI/製品結合残り
+進捗: KCH/KCE取込候補・確定KCHI読戻しの共通/実Master試験済み、暗号化文書/承認保存/GUI/製品結合残り
 
 ## 目的
 
@@ -123,3 +123,9 @@ GCC/Clang C++14 ASan/UBSanで新規確認試験、既存容量変更回帰、Man
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `history_snapshot_import` と `history_configuration_image` を両方実行し4/4 PASS。最初の試験は模擬画像検査器、後者は実KCKM/KCTD/KCHI検査器を使用し、日本語名称、Tap Dance、保護属性、ID再割当、異機種、ヘッダー/予約/CRC/パディング破損、未選択画像の検査を確認。依存・実装・試験15ファイルのGit blob SHA一致。CTest登録済み。実装 6d26ffe、343627b、a8e65ed、試験 670ad1e、54bb077、06fe6c8、登録 6c80d93。
 
 `HistoryReservedService::readCommitted` とSS44 `readCommittedHistory` を追加（d073056、560e3cd）。信頼済み上位の共有読取り排他・権限ガードを前提に、確定Flash画像の全検証、個体/接続文脈と改訂の拘束、読取り前後と排他解除後の許可を確認する。RAM候補は返さず、失敗時は出力をゼロ埋めする。通信に公開せず、暗号化バックアップや不確定保存後の再起動照合に接続するための内部入口とする。保存中、権限失効、誤改訂/機種、RAM変更、排他解除失敗、再起動、物理書込み0回の試験を追加（a72419c）。この最新読戻し追加分は未コンパイル・未実行。全体CTest、最新ARM、実機、認証済み暗号化エクスポート/インポート、確認時の全画像拘束と分割保存、差分/試験適用GUI、実Secure接続は残る。
+
+## 確定画像読戻しの共通・SS44統合回帰（2026-12-04）
+
+既存の共通 `history_reserved_service` 試験を実行し、SS44の実Master・模擬Flashを用いる `testCommittedHistoryRead` を追加（6b653e1）。起動前/空状態、保存済みKCH全画像の実KCHI Codec復号、未採用RAM変更の非混入、誤改訂、権限拒否/途中失効、通常保存中/個別操作予約中の拒否と取消、排他解除失敗時の出力ゼロ化・故障化、再起動での確定画像一致を確認。読取りによる物理書込み0回を確認した。
+
+GCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanで共通・SS44各2/2 PASS。GitHub連携で取得した生成専用アーカイブ15718935415のSHA256を検証。アーカイブはmain全体と一致しないため、コンパイラ依存一覧の変更前ソース54件のblob SHAをmain a33a9b9のツリーと照合し一致を確認。新規試験のblob SHA debbe1e10f1302ff094dcf0843f668500109ec7d もpush後一致。今回の試験は共有Coordinatorからの信頼済みguardを模擬しており、認証済みエクスポート、通信・暗号化・実機を検証したものではない。次は0031/0035との暗号化文書接続と承認付きインポートの製品経路。全体回帰・ARM・実機は未実施。
