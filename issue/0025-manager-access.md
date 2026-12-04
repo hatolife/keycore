@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: Pico 1 Basic UF2生成・固定版実TLS/HTTP結合ホスト試験済み、実lwIP・信頼登録・製品統合残り
+進捗: 固定版実TLS/HTTP結合・Basic/Secure切替試験済み、実lwIP・信頼登録・製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -228,3 +228,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS、TLS模擬型でゼロ�
 [3861080](https://github.com/hatolife/keycore/commit/3861080e3f68ac441d412e4cd4b4c55364ffa2f7) で既存TLS試験スクリプトに `manager_lwip_https_mbedtls.cpp` を登録。公開上流アーカイブartifact 15703291719をGitHub連携から取得し、SHA256・固定コミット068ff080b369adfac81509f9b57b2afabaf82dc5・追跡ファイル・再帰サブモジュールを検証した。標準ホスト設定で静的Mbed TLSを自動生成する `MBEDTLS_DIR=/path/to/mbedtls sh scripts/test-manager-tls-host.sh` を実行。既存TLS単体と新規HTTPS結合をGCC/Clang C++14 ASan/UBSan付きで各2/2 PASS。試験とアダプターを計装、ライブラリは標準設定。試験鍵は一時生成。
 
 実Mbed TLSクライアントによる証明書/ホスト名検証、実サーバー・既存BIO・HTTP交換、有限の模擬TCP送受信窓（WANT・分割）、GET応答から取得したCSRFで別TLS接続のPOST、close_notifyとACK後の単回完了、誤信頼アンカー/ホスト名拒否、応答ACK保留中の信頼喪失とRestricted化を確認。既存依存18ファイルと追加/更新2ファイルのGit blob SHAを照合。実lwIP/USB、製品証明書登録、Basic/Secure切替とサービス配送先、ARM・全体回帰・実機は未検証。Secure有効化なし。
+
+## Basic/Secureの共通通信所有と配送完了（2026-12-04）
+
+[9b2df5d](https://github.com/hatolife/keycore/commit/9b2df5dccf49e189eddade976032b6afd74d57b5) で `ManagerLwipTransport` を追加。単一ManagerUsbHttp/HTTP交換を共有し、物理モード選択に応じて80番または443番の片方だけを駆動する。既存ポートの単独利用を維持し、共通切替時はTCPのみ停止するdeactivateを提供。モード世代変更、USB世代/アドレス変更、個体信頼世代変更で旧待受・接続・論理チャネルを失効。信頼喪失時のBasic自動降格なし。Basic側も全ACK・TCP close成功・最新送信許可の確認後にだけ成功を通知するよう修正。オプション完了通知は外側タスクで単回処理し、既存Basicサービスのコンストラクターは互換。両経路のresponseCompleteは共通Serviceへ配送するが、製品の操作予約/永続化への接続は0024の責務。
+
+ローカルGCC/Clang C++14 ASan/UBSanでmanager_lwip_transport、manager_lwip_basic、manager_lwip_https、manager_usb_http、manager_lwip_tls_connection各5/5 PASS。単一待受、Basic→Secure→Basic、送信途中切替、旧CSRF拒否、接続番号の単調性、TCP close失敗、異常終了の遅延通知、信頼/USB/IP失効・物理再選択を検証。固定版実Mbed TLSスクリプトも自動ビルドから各2/2 PASS（実TLS＋模擬lwIP）。変更前依存20ファイルと変更後4ファイルのGit blob SHAを照合。CTest登録済み、全体CTest・実lwIP/USB・製品信頼登録とサービス結合・ARM・実機は未検証。Secure製品有効化なし。次は実型・製品ネットワークポートの結合と応答通知の実サービス配送。
