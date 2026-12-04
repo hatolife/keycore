@@ -33,7 +33,7 @@ sh scripts/build-auth.sh minimal
 sh scripts/build-auth.sh integrated
 ```
 
-baseline は上流参照版（物理承認省略の可能性があるため使用しない）。minimal は OATH/OTP 無効・FIDO HIDのみ・物理承認強制。integrated はさらにGPIO2/3/4の3キーとKeyboard HIDを追加した試作。すべて実機向けビルド未確認。
+baseline は上流参照版（物理承認省略の可能性があるため使用しない）。minimal は OATH/OTP 無効・FIDO HIDのみ・物理承認強制。integrated はさらにGPIO2/3/4の3キーとKeyboard HIDを追加した試作。Pico 1 の初回書込み・認証確認は [実機試験手順](issue/0005-pico-hardware-test.md) を参照。
 
 UF2 のみ必要な場合は [Build Pico 1 UF2](https://github.com/hatolife/keycore/actions/workflows/build-uf2.yml) を手動実行する。ホスト試験は sh scripts/test-auth-host.sh をローカルで実行する（Linux の TPM2-TSS 等が必要）。
 

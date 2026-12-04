@@ -16,6 +16,7 @@
 - [ ] [0021 TOTP/HOTP拡張 (G)](0021-oath-expansion.md)
 - [ ] [0022 実機前の回帰・評価 (F)](0022-pre-hardware-validation.md)
 - [x] [0023 その他の追加モジュール (G)](0023-additional-modules.md)
+- [x] [0086 Pico 1 初回実機検証の準備](0086-pico-hardware-readiness.md)
 
 ## 完了条件
 
