@@ -1,5 +1,9 @@
 #include "manager_lwip_https.hpp"
 #include "manager_tls_mbedtls.hpp"
+#include "manager_http_credential_provider.hpp"
+#include "manager_http_vault_unlock.hpp"
+#include "manager_vault_mbedtls.hpp"
+#include <keycore/manager_http_owner_auth.hpp>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
 #include <algorithm>
@@ -46,24 +50,46 @@ struct Identity {
 	Identity(const char* certPath,const char* keyPath,Random& random){ mbedtls_x509_crt_init(&cert); mbedtls_pk_init(&key); CHECK(mbedtls_x509_crt_parse_file(&cert,certPath)==0); CHECK(mbedtls_pk_parse_keyfile(&key,keyPath,nullptr,mbedtls_ctr_drbg_random,&random.rng)==0); }
 	~Identity(){ mbedtls_pk_free(&key); mbedtls_x509_crt_free(&cert); }
 };
+struct CredentialStore {
+	RecoverySnapshot record{};
+	bool loadRecovery(RecoverySnapshot& out){ out=record; return true; }
+	bool load(ManagerAttemptRecord& out){ out=record.owner.attempts; return true; }
+	bool replace(const ManagerAttemptRecord& before,const ManagerAttemptRecord& next){ if(!(record.owner.attempts==before)){ return false; } record.owner.attempts=next; return true; }
+};
 struct Fixture {
 	Random& rng; Identity& identity; netif management{}; ManagerTlsMbedTls tls;
 	ManagerAccess access{{false,true,false}}; unsigned retired=0,calls=0,success=0,failure=0; std::uint32_t trust=1,now=1; bool allow=true;
 	std::string token;
-	ManagerHttpChannel<> channel{access,"keycore.test","http://keycore.test","https://keycore.test",1024,[](void* ctx,std::uint64_t){ ++static_cast<Fixture*>(ctx)->retired; },this};
+	bool secureRoutes=false; std::uint64_t logical=0;
+	CredentialStore store; ManagerOwnerSession owner{access}; ManagerSecretLifecycle secrets{access,owner}; VaultMbedTlsAead aead;
+	ManagerHttpCredentialProvider<CredentialStore,Fixture> credentials{owner,secrets,store,*this,8};
+	ManagerHttpOwnerAuth<decltype(credentials)> ownerRoute{access,owner,credentials};
+	ManagerHttpVaultUnlock<decltype(credentials),VaultMbedTlsAead> vaultRoute{access,owner,secrets,credentials,aead};
+	const ManagerHttpRoute routes[2]={ownerRoute.route(),vaultRoute.route()}; ManagerHttpRouter<2> router{access,routes};
+	ManagerHttpChannel<> channel{access,"keycore.test","http://keycore.test","https://keycore.test",1024,[](void* ctx,std::uint64_t id){ auto& f=*static_cast<Fixture*>(ctx); ++f.retired; if(f.secureRoutes){ f.router.channelClosed(id,f.now); f.logical=0; } },this};
 	ManagerHttpExchange<> exchange{channel}; ManagerUsbHttp<5120,5120,113> port{access,exchange,&management};
 	ManagerLwipHttps<decltype(port),Fixture,ManagerTlsMbedTls,Bio,73> https{port,*this,tls,management};
-	Fixture(Random& r,Identity& i):rng(r),identity(i){ management.ip_addr.addr=1; CHECK(https.sync(1,true) && access.select(ManagerMode::Secure,true)); poll(); }
+	Fixture(Random& r,Identity& i,bool secure=false):rng(r),identity(i),secureRoutes(secure){
+		management.ip_addr.addr=1; CHECK(https.sync(1,true) && access.select(ManagerMode::Secure,true)); poll();
+		if(secureRoutes){
+			auto& record=store.record; record.binding.generation=1; record.binding.vault.fill(0x35); record.owner.attempts=record.owner.recoveryAttempts={1,1,8};
+			SecretBuffer<32> wrapping,recovery; VaultKeySlots slots; auto random=[&](std::uint8_t* p,std::size_t n){ return this->random(p,n); };
+			CHECK(createManagerCredential(record.owner.credential,1,ManagerKdfMin,reinterpret_cast<const std::uint8_t*>("test passphrase"),15,random,&wrapping));
+			CHECK(prepareInitialVault(slots,recovery,record.binding,wrapping,aead,random) && encodeVaultSlots(record.owner.keys,slots,record.binding));
+		}
+	}
+	bool connected(const ManagerHttpPeer& p) const{ return allow && trust==1 && p.channel==logical && p.generation==access.generation() && access.mode()==ManagerMode::Secure; }
+	bool authenticationPermitted(const ManagerHttpPeer& p) const{ return connected(p); }
 	std::uint32_t clock() const{ return now; }
 	std::uint32_t trustGeneration() const{ return trust; }
 	bool startTls(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ CHECK(g==trust && g); return t.start(identity.cert,identity.key,mbedtls_ctr_drbg_random,&rng.rng,&b,Bio::send,Bio::recv); }
 	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
-	bool render(const ManagerHttpRequest&,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ CHECK(p.transport==ManagerTransport::VerifiedHttps); token=csrf; if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,token.size(),nullptr,out,cap,n) || token.size()>cap-n){ return false; } std::memcpy(out+n,token.data(),token.size()); n+=token.size(); return true; }
-	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); ++calls; std::memcpy(out,"abc",3); n=3; return ManagerHttpStatus::Ok; }
-	bool permit(const ManagerHttpPeer& p){ CHECK(p.transport==ManagerTransport::VerifiedHttps); return allow; }
-	void responseComplete(std::uint64_t,bool ok){ if(ok){ ++success; }else{ ++failure; } }
+	bool render(const ManagerHttpRequest&,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ CHECK(p.transport==ManagerTransport::VerifiedHttps); if(secureRoutes){ if(!router.beginUi(p)){ return false; } logical=p.channel; } token=csrf; if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,token.size(),nullptr,out,cap,n) || token.size()>cap-n){ return false; } std::memcpy(out+n,token.data(),token.size()); n+=token.size(); return true; }
+	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); ++calls; if(secureRoutes){ return router.dispatch(r,p,time,out,cap,n); } std::memcpy(out,"abc",3); n=3; return ManagerHttpStatus::Ok; }
+	bool permit(const ManagerHttpPeer& p){ CHECK(p.transport==ManagerTransport::VerifiedHttps); return allow && (!secureRoutes || router.permit(p,now)); }
+	void responseComplete(std::uint64_t id,bool ok){ if(secureRoutes){ router.responseComplete(id,ok,now); } if(ok){ ++success; }else{ ++failure; } }
 	void poll(){ https.poll(1,true); }
-	void accept(){ CHECK(listener && !connected && wire.empty() && !inbound && !unacked); connected=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,connected,ERR_OK)==ERR_OK); ingress=nullptr; }
+	void accept(){ CHECK(listener && !::connected && wire.empty() && !inbound && !unacked); ::connected=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,::connected,ERR_OK)==ERR_OK); ingress=nullptr; }
 };
 struct Client {
 	mbedtls_ssl_context ssl; mbedtls_ssl_config conf;
@@ -103,6 +129,19 @@ void exchange(Random& rng,Identity& identity){
 	f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); const auto resp=request(f,c,"POST /api/v1/test HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"); CHECK(resp.substr(resp.size()-3)=="abc" && f.calls==1 && f.success==2 && f.retired==0); }
 	CHECK(blocked>0);
 }
+void testOwnerVault(Random& rng,Identity& identity){
+	Fixture f(rng,identity,true); std::string csrf;
+	f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); const auto response=request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n"); csrf=response.substr(response.size()-32); }
+	auto post=[&](const char* path,const std::string& body){ f.accept(); Client c(f,identity.cert,"keycore.test"); handshake(f,c); return request(f,c,std::string("POST /api/v1/")+path+" HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: "+std::to_string(body.size())+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"+body); };
+	auto begin=[&](){ const auto response=post("owner-login-begin",""); CHECK(response.find("200 OK")!=std::string::npos); const auto split=response.find("\r\n\r\n"); CHECK(split!=std::string::npos && response.size()==split+8); return response.substr(split+4); };
+	CHECK(post("vault-unlock","test passphrase").find("403 Forbidden")!=std::string::npos);
+	CHECK(post("owner-authenticate",begin()+"wrong passphrase").find("403 Forbidden")!=std::string::npos && f.store.record.owner.attempts.remaining==7);
+	CHECK(post("owner-authenticate",begin()+"test passphrase").find("200 OK")!=std::string::npos && f.owner.authenticated(f.logical,f.now) && !f.secrets.managerLease(f.logical,f.now));
+	CHECK(post("vault-unlock","test passphrase").find("200 OK")!=std::string::npos && f.secrets.managerLease(f.logical,f.now));
+	CHECK(post("vault-lock","").find("200 OK")!=std::string::npos && !f.secrets.managerLease(f.logical,f.now) && f.owner.authenticated(f.logical,f.now));
+	CHECK(post("vault-unlock","test passphrase").find("200 OK")!=std::string::npos && f.secrets.managerLease(f.logical,f.now));
+	const auto channel=f.logical; ++f.trust; f.poll(); CHECK(!f.owner.authenticated(channel,f.now) && !f.secrets.managerLease(channel,f.now) && f.retired==1 && f.access.mode()==ManagerMode::Restricted);
+}
 void reject(Random& rng,Identity& identity,mbedtls_x509_crt& anchor,const char* name){
 	Fixture f(rng,identity); f.accept(); Client c(f,anchor,name); bool rejected=false;
 	for(unsigned i=0;i<20000 && !rejected;++i){ rejected=!c.step(); if(!rejected){ f.poll(); } }
@@ -117,4 +156,4 @@ void testDeliveryRevoked(Random& rng,Identity& identity){
 	++f.trust; f.poll(); holdAck=false; CHECK(!connected && !listener && f.success==0 && f.failure==1 && f.retired==1 && f.access.mode()==ManagerMode::Restricted);
 }
 }
-int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
+int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
