@@ -246,3 +246,7 @@ Pico SDKの固定gitlink `0a0452b2c39bdd91e252aef045c115f88f6ca773` のlwIPソ�
 ## 2026-12-04 実TLSでの所有者認証・保存庫接続
 
 固定版Mbed TLSをReleaseでローカルビルドし、`manager_lwip_https_mbedtls.cpp` に認証・解除ルートを結合（7eb5224、試験include登録da6ba13）。一時証明書を用いた実TLSの複数接続・同一論理チャネル上で、未認証解除拒否・誤パスフレーズ・ログイン・明示解除/ロック・信頼失効時の所有者/鍵失効を確認。GCC/Clang C++14 ASan/UBSan各PASS。TCP/lwIP受信と永続ストアは模擬。実USB・個体信頼の登録・実Flashアンカー・製品配線は残る。
+
+## 2026-12-04 NCM・保存フックの複合ステージ生成
+
+stage-tinyusb-save.pyに明示的な--with-ncmを追加。既存の固定版NCMパッチを再利用し、非重複の変更対象と両方の元blobを検査してから単一作業ツリーへ適用する。元ツリーと従来単独ステージの挙動を維持。模擬ソースで保存ステージ5/5、NCMステージ2/2 PASS、変更2ファイルのGit blob SHA一致（8c9241c、8bb031b）。実固定上流での複合生成、SS44製品NCMとHID排他、乱数源・USB配線、ARM・実機は未確認。build-auth.shの未対応構成拒否は維持し、Secure製品有効化なし。作業中。
