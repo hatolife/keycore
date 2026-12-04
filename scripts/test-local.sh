@@ -17,6 +17,9 @@ run_cpp(){
 	ctest --test-dir "build/test-$name" --output-on-failure --no-tests=error
 	KEYCORE_VIAL_HISTORY_DECODER="$root/build/test-$name/keycore_vial_history_decode_tests" python3 tests/test_import_vial_history.py
 	python3 tests/test_history_backup_native.py "$root/build/test-$name/keycore_history_backup_codec_tests"
+	if command -v node >/dev/null 2>&1; then
+		node tests/manager_history_page.js "$root/build/test-$name/keycore_manager_http_history_ui_tests"
+	fi
 	cmake -S keyboards/ss44 -B "build/test-ss44-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DKEYCORE_ROOT="$root/keycore" "$@"
 	cmake --build "build/test-ss44-$name"
 	ctest --test-dir "build/test-ss44-$name" --output-on-failure --no-tests=error
@@ -107,6 +110,7 @@ python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
 python3 tests/test_elf_size.py
 python3 scripts/sync_configurator_codec.py --check
+python3 scripts/sync_manager_history_ui.py --check
 python3 scripts/update-issue-index.py --check
 if [ "$mode" = all ]; then
 	python3 tests/test_configurator.py
