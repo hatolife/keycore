@@ -2,7 +2,7 @@
 import json
 from credential_inventory import encode as encode_inventory, decode as decode_inventory
 from keymap_history import History
-from history_backup_image import inspect_section, make_section
+from history_backup_image import extract_entry, inspect_section, make_section
 
 MAX_BYTES = 2 * 1024 * 1024
 KINDS = ('keyboard', 'revision', 'inventory')
@@ -83,6 +83,11 @@ def export_device_history(kind, image, inventory=None):
 	data = packed(dict(version=1, sections=sections))
 	decode(data)
 	return data
+
+
+def export_device_entry(history_image, ident, inventory=None):
+	# 全履歴から個別世代を取り出し、選択外の履歴を含めない。
+	return export_device_history('revision', extract_entry(history_image, ident), inventory)
 
 
 def plan_import(data, kinds, history, inventory, target=None):
