@@ -45,10 +45,10 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0019](0019-ss44-consumer.md) | E | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | 48KiB履歴/3許可方式/FIDO保護設定の内部接続済み、Secure実通信/保護設定永続化/統合検証残り | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 完了 | 実験CLI/WebHID・安全停止・対象Pico ARM生成確認完了、製品統合/実機は関連チケット | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | 計算・時刻・保存順序・権限/登録解析・独立選択を試験済み、製品保存/通信・GUI/実HID・ARM残り | [0014](0014-prehardware-a-g.md) |
-| [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | dd86b7fのC++全128試験成功、残ホスト試験・最新版生成・依存確認継続 | [0014](0014-prehardware-a-g.md) |
+| [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | dd86b7fのC++全128試験・残Python31ファイル成功、更新後の全回帰・依存確認継続 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
-| [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | HTTP履歴保存の応答拘束・SS44結合試験済み、製品サービス/設定・認証GUI/永続保存残り | [0020](0020-online-configurator.md) |
-| [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 固定版実lwIP/TLS/HTTP・切替試験済み、個体信頼登録・製品統合残り | [0024](0024-local-management.md) |
+| [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 共通HTTPルーター・Pico Basic評価ARM・SS44履歴配送試験済み、製品サービス/認証GUI/永続保存残り | [0020](0020-online-configurator.md) |
+| [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | 固定版実lwIP/TLS/HTTP・切替試験・共通ルーター接続Basic評価ARM済み、個体信頼登録・製品統合残り | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | ネイティブPIN・現用認証情報読取りの隔離試験済み、製品Provider/削除・Secure統合残り | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | C++台帳検証・Secure HTTP読取/編集・GUI・CM照合単体試験済み、製品の認証済みCM結合/Flash/TLS残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 再利用型保存試作・通常認証変更ホスト試験済み、RP2040最新記録/実Flash・TLS・限定消去残り | [0024](0024-local-management.md) |

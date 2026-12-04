@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 固定版実lwIP/TLS/HTTP・切替試験済み、個体信頼登録・製品統合残り
+進捗: 固定版実lwIP/TLS/HTTP・切替試験・共通ルーター接続Basic評価ARM済み、個体信頼登録・製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -238,3 +238,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS、TLS模擬型でゼロ�
 ## 固定版実lwIP/TLSループバック（2026-12-04）
 
 Pico SDKの固定gitlink `0a0452b2c39bdd91e252aef045c115f88f6ca773` のlwIPソースを生成専用Actions run 47251607348、artifact 15803320506から取得し、SHA256とGit revision・追跡ソース状態を確認した。実lwIPのNO_SYSループバックによりTIME_WAITによる80番再待受失敗を再現し、SO_REUSEによる再待受とTLS受信容量のTCP_WND以上への制約を [7fe0828](https://github.com/hatolife/keycore/commit/7fe0828) で追加。Pico Basic評価用ステージのSO_REUSEも有効化した。実ライブラリ試験は [4578c6b](https://github.com/hatolife/keycore/commit/4578c6b) に登録。ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで既存TLS単体・模擬TCP結合・実lwIP/TLS結合各1/1、計6/6 PASS。lwIP Cコードも計装、Mbed TLSは固定版通常ホストビルド済みライブラリを指定した。BasicステージPython 2/2 PASS。実TCP経由のBasic/HTTPS/CSRF POST、誤証明書・誤ホスト名、信頼失効、80/443再切替を確認。USB物理通信、個体信頼登録、Secure製品有効化、サービス配送先統合、更新後ARMは未検証。
+
+### 2026-12-04 評価ARM生成
+- TIME_WAIT修正後のd7a1ca2のPico Basic NCM評価生成（run 47253837657）はFlash 559616 B、静的RAM 123676 B。生成時の実lwIP tcp.cにSO_REUSE=1を確認。
+- 共通ルーター接続後の64252b9（run 47254782993）はFlash 560128 B、静的RAM 123764 B。UF2 SHA256と対象コミットを照合。実USB、Secure製品と個体信頼登録、実行時最大RAMは未検証。

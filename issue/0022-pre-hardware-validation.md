@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: dd86b7fのC++全128試験成功、残ホスト試験・最新版生成・依存確認継続
+進捗: dd86b7fのC++全128試験・残Python31ファイル成功、更新後の全回帰・依存確認継続
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -122,3 +122,7 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 全C++回帰（2026-12-04）
 
 生成専用Actions run 47251765759、artifact 15802666414によりmain `dd86b7f416f23265f3673887880715a468b700db` の追跡ソースを取得、SHA256を確認。ローカル `scripts/test-local.sh host` のGCC -Wall -Wextra -WerrorビルドとCTestは共通102/102、SS44 26/26 PASS。NodeおよびPythonの途中まで成功したが、実行時間制限で停止したため全host成功とは扱わない。最新mainの並行変更、残りPython・ブラウザー・sanitized・固定上流試験・製品生成・実機は未確認。0025の後続実lwIP/TLS結合試験はGCC/Clang各3/3 PASS（個別回帰、全体回帰とは区別）。
+
+### 2026-12-04 追加検証
+- dd86b7fの一括ホスト試験で時間切れとなった残りPython 31ファイル、固定上流検査、Codec同期、チケット索引検査を分割実行して成功。並行更新後のmain全件合格を意味しない。
+- 64252b9のPico 1 Basic評価ARM生成成功（run 47254782993）。UF2 SHA256一致、Flash 560128/1048576 B、静的RAM 123764/270336 B。実機・Secure製品・ピークRAM未検証。
