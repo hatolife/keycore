@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 固定版実TLS/HTTP結合・Basic/Secure切替試験済み、実lwIP・信頼登録・製品統合残り
+進捗: 固定版実lwIP/TLS/HTTP・切替試験済み、個体信頼登録・製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -234,3 +234,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS、TLS模擬型でゼロ�
 [9b2df5d](https://github.com/hatolife/keycore/commit/9b2df5dccf49e189eddade976032b6afd74d57b5) で `ManagerLwipTransport` を追加。単一ManagerUsbHttp/HTTP交換を共有し、物理モード選択に応じて80番または443番の片方だけを駆動する。既存ポートの単独利用を維持し、共通切替時はTCPのみ停止するdeactivateを提供。モード世代変更、USB世代/アドレス変更、個体信頼世代変更で旧待受・接続・論理チャネルを失効。信頼喪失時のBasic自動降格なし。Basic側も全ACK・TCP close成功・最新送信許可の確認後にだけ成功を通知するよう修正。オプション完了通知は外側タスクで単回処理し、既存Basicサービスのコンストラクターは互換。両経路のresponseCompleteは共通Serviceへ配送するが、製品の操作予約/永続化への接続は0024の責務。
 
 ローカルGCC/Clang C++14 ASan/UBSanでmanager_lwip_transport、manager_lwip_basic、manager_lwip_https、manager_usb_http、manager_lwip_tls_connection各5/5 PASS。単一待受、Basic→Secure→Basic、送信途中切替、旧CSRF拒否、接続番号の単調性、TCP close失敗、異常終了の遅延通知、信頼/USB/IP失効・物理再選択を検証。固定版実Mbed TLSスクリプトも自動ビルドから各2/2 PASS（実TLS＋模擬lwIP）。変更前依存20ファイルと変更後4ファイルのGit blob SHAを照合。CTest登録済み、全体CTest・実lwIP/USB・製品信頼登録とサービス結合・ARM・実機は未検証。Secure製品有効化なし。次は実型・製品ネットワークポートの結合と応答通知の実サービス配送。
+
+## 固定版実lwIP/TLSループバック（2026-12-04）
+
+Pico SDKの固定gitlink `0a0452b2c39bdd91e252aef045c115f88f6ca773` のlwIPソースを生成専用Actions run 47251607348、artifact 15803320506から取得し、SHA256とGit revision・追跡ソース状態を確認した。実lwIPのNO_SYSループバックによりTIME_WAITによる80番再待受失敗を再現し、SO_REUSEによる再待受とTLS受信容量のTCP_WND以上への制約を [7fe0828](https://github.com/hatolife/keycore/commit/7fe0828) で追加。Pico Basic評価用ステージのSO_REUSEも有効化した。実ライブラリ試験は [4578c6b](https://github.com/hatolife/keycore/commit/4578c6b) に登録。ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで既存TLS単体・模擬TCP結合・実lwIP/TLS結合各1/1、計6/6 PASS。lwIP Cコードも計装、Mbed TLSは固定版通常ホストビルド済みライブラリを指定した。BasicステージPython 2/2 PASS。実TCP経由のBasic/HTTPS/CSRF POST、誤証明書・誤ホスト名、信頼失効、80/443再切替を確認。USB物理通信、個体信頼登録、Secure製品有効化、サービス配送先統合、更新後ARMは未検証。

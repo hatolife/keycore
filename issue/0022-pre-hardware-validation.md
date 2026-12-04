@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り
+進捗: dd86b7fのC++全128試験成功、残ホスト試験・最新版生成・依存確認継続
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -118,3 +118,7 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 0025の[検証記録](0025-manager-access.md)（e1b0bfa）を参照。ソース生成149235e（main f97979bと同じ追跡ソース）に70db0b2の試験import修正を適用した `scripts/test-local.sh host` は終了コード0、KeyCore CTest 97/97、SS44 CTest 26/26、Python 49実行単位・290試験、Node/shell・一覧整合性検査PASS。固定版Mbed TLSホスト検証と関連GCC/Clang ASan/UBSan各7/7も0025に記録済み。Pico 1 Basic NCM評価UF2はActions run 47103523242で生成成功（Flash 558336/1048576 B、静的RAM 123652/270336 B）。Secure/TLS込み製品生成や実行時RAMの評価ではない。
 
 今回の整理では新規試験を実行していない。全体sanitized/all、固定上流ステージ・OpenPGP.js相互運用・ブラウザー・FIDOエミュレーション・製品統合後の最新版生成と依存監査は引き続き残す。実機試験は0064配下。状態は作業中。
+
+## 全C++回帰（2026-12-04）
+
+生成専用Actions run 47251765759、artifact 15802666414によりmain `dd86b7f416f23265f3673887880715a468b700db` の追跡ソースを取得、SHA256を確認。ローカル `scripts/test-local.sh host` のGCC -Wall -Wextra -WerrorビルドとCTestは共通102/102、SS44 26/26 PASS。NodeおよびPythonの途中まで成功したが、実行時間制限で停止したため全host成功とは扱わない。最新mainの並行変更、残りPython・ブラウザー・sanitized・固定上流試験・製品生成・実機は未確認。0025の後続実lwIP/TLS結合試験はGCC/Clang各3/3 PASS（個別回帰、全体回帰とは区別）。
