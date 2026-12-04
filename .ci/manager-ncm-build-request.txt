@@ -1,2 +1,2 @@
-0025 isolated Manager NCM UF2 evaluation after TCP reuse fix
-source=d7a1ca27ce36d93778177523fc11097ffe84f5a4
+0024 common HTTP router evaluation
+source=64252b928090987f074e712cc4bc1055ab1ab2c8
