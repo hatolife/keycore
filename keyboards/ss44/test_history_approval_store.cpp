@@ -116,6 +116,35 @@ void testSecureHistoryApproval(){
 	CHECK(prepare() && target); now+=30000; writer.poll(now); CHECK(!writer.pending() && confirm()==R::Denied);
 	CHECK(prepare() && target); writer.channelClosed(peer.channel); CHECK(!writer.pending() && !prepare());
 }
+void testSecureHistoryHttpDelivery(){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false; f.save();
+	ManagerAccess access({true,true,false},{true,ManagerSettingApproval::Physical,ManagerSettingApproval::Both}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHistoryWrite<Store> writer(f.store,access,coordinator,77); ManagerHttpHistory<Store> http(writer,access,owner); CHECK(access.select(ManagerMode::Secure,true));
+	using S=ManagerHttpStatus;
+	std::uint32_t now=5; auto clock=[&](){ return now; }; auto yes=[](){ return true; }; auto evidence=[&](){ return HistoryApplyEvidence{now,true,true}; };
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,1};
+	const auto login=owner.beginLogin(peer.channel,peer.transport,now); CHECK(login && owner.complete(peer.channel,login,true,now));
+	std::array<std::uint8_t,48> edit{}; imageWrite32(edit.data(),f.revision()); edit[5]=1; imageWrite32(edit.data()+8,f.entry(0)); edit[16]='z';
+	std::array<std::uint8_t,8> token{},out{}; std::size_t written=0;
+	auto dispatch=[&](const char* path,const std::uint8_t* body,std::size_t size){
+		ManagerHttpRequest req{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(body),size}};
+		return http.dispatch(req,peer,clock,yes,out.data(),out.size(),written);
+	};
+	auto prepare=[&](){ ++peer.connection; CHECK(dispatch("/api/v1/history-prepare",edit.data(),edit.size())==S::Ok && written==8 && writer.pending()); token=out; CHECK(!http.responseComplete(peer.connection,true,now)); };
+	auto authBegin=[&](){ ++peer.connection; CHECK(dispatch("/api/v1/history-auth-begin",token.data(),token.size())==S::Ok && written==4); const auto auth=imageRead32(out.data()); CHECK(auth && owner.pendingAttempt(peer.channel,auth,now)); return auth; };
+	const auto operations=p.operations;
+	prepare(); auto auth=authBegin(); const auto lost=peer.connection;
+	CHECK(!http.responseComplete(lost-1,false,now) && owner.pendingAttempt(peer.channel,auth,now));
+	CHECK(!http.responseComplete(lost,false,now) && !writer.pending() && !owner.pendingAttempt(peer.channel,auth,now) && !owner.complete(peer.channel,auth,true,now));
+	CHECK(owner.sessionId(peer.channel,now)==login && p.operations==operations);
+	prepare(); auth=authBegin(); CHECK(!http.responseComplete(lost,false,now) && writer.pending() && owner.pendingAttempt(peer.channel,auth,now));
+	CHECK(!http.responseComplete(peer.connection,true,now) && owner.complete(peer.channel,auth,true,now));
+	CHECK(!http.responseComplete(peer.connection,false,now) && writer.pending() && coordinator.physical(1,now));
+	++peer.connection; CHECK(dispatch("/api/v1/history-commit",token.data(),token.size())==S::Ok && out[0]==1 && writer.writing());
+	http.advance(clock,yes,evidence); CHECK(p.operations==operations && http.responseComplete(peer.connection,true,now));
+	for(unsigned i=0;i<110 && writer.writing();++i){ http.advance(clock,yes,evidence); }
+	CHECK(!writer.pending() && f.revision()==2 && p.operations>operations);
+}
 void testHistoryHttp(){
 	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false; f.save();
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
@@ -279,4 +308,4 @@ void testCommittedHistoryEntryRead(){
 	CHECK(reboot.store.readCommittedHistoryEntry({77,2,1},1,out,yes) && out==expected);
 	CHECK(p.operations==operations && p.entries==p.leaves && !p.active);
 }
-int main(){ testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
+int main(){ testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
