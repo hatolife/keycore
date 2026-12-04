@@ -67,4 +67,28 @@ function createHistoryManager(request){
 	}
 	return {refresh,invalidate(){++epoch;if(typeof request.abort==='function'){request.abort();}}};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={createHistoryHttpRequest,createHistoryManager};}
+// 履歴情報をテキストとして表示する。保存・編集・認証操作は提供しない。
+function mountHistoryManager(root,client){
+	if(!root||typeof client?.refresh!=='function'||typeof client?.invalidate!=='function'){throw Error('Invalid history UI');}
+	const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
+	const section=el('section'),refresh=el('button','履歴を読み込む'),status=el('p','未取得'),list=el('ul');
+	refresh.type='button';status.setAttribute('role','status');
+	let active=true,busy=false;
+	refresh.onclick=async()=>{
+		if(!active||busy){return;}
+		busy=true;refresh.disabled=true;list.replaceChildren();status.textContent='読み込み中。';
+		try{
+			const result=await client.refresh();if(!active){return;}
+			const h=result.diagnostic;
+			if(!h.ready){status.textContent='確定状態を取得できません。';return;}
+			const align=(n,a)=>Math.ceil(n/a)*a;
+			const required=2*align(align(32+2016*(h.history+h.profiles)+12,256)+256,4096)+8192;
+			status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 最小必要容量 '+required/1024+'KiB（固定予約 '+h.kib+'KiB）';
+			for(const row of result.entries){list.append(el('li',((row.flags&1)?'プロファイル':'履歴')+' #'+row.id+' '+(row.name||'（名称なし）')+((row.flags&2)?' [現用]':'')+((row.flags&4)?' [保護]':'')+((row.flags&8)?' [復帰必須]':'')));}
+		}catch(_){if(active){list.replaceChildren();status.textContent='取得に失敗しました。再接続または再認証してください。';}}
+		finally{busy=false;if(active){refresh.disabled=false;}}
+	};
+	section.append(el('h2','本体履歴・プロファイル'),refresh,status,list);root.replaceChildren(section);
+	return {clear(){active=false;refresh.disabled=true;list.replaceChildren();status.textContent='';client.invalidate();root.replaceChildren();}};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={createHistoryHttpRequest,createHistoryManager,mountHistoryManager};}
