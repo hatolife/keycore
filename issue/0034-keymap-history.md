@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: KCH/KCE取込候補・確定KCHI読戻しの共通/実Master試験済み、暗号化文書/承認保存/GUI/製品結合残り
+進捗: KCH/KCE・確定KCHI読戻し・Basic HTTP承認保存結合試験済み、暗号化文書/GUI/製品結合残り
 
 ## 目的
 
@@ -135,3 +135,7 @@ GCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanで共通・SS44各2/2 PASS�
 [944a51e](https://github.com/hatolife/keycore/commit/944a51e4d9f55d47618ef4e7db2f5e136ec33728) で個別編集/KCE/取込に用いていたUTF-8名称検査をKCH共通Snapshotへ移動し、既存の個別編集検査から再利用する。KCHの全体復号・符号化・確定読戻し・移行でも不正UTF-8、C0/C1制御文字、過長符号化、サロゲート、範囲外符号、途中切断、長さ/ゼロ埋め違反を拒否する。既存の正規形式・版・最大32バイト・空名称は維持し、機密性やHTML出力時のエスケープは上位層の責務とする。以前の緩いKCH検査でしか受理されない破損名称は新実装では拒否する（自動置換/消去なし）。
 
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_snapshot_import、history_snapshot_edit、history_configuration_image、history_reserved_service、history_configuration_store、history_active_save、ss44_history_approval_store 各8/8 PASS。日本語/4バイトUTF-8と最大長の往復、不正10種類・長さ/パディング・失敗時の出力不変/復号状態無効化を追加。対象依存・変更4ファイルのblob SHAをmainと照合。全体回帰・製品通信/暗号化文書統合・ARM・実機は未実施。0035の暗号化収録にも同じ名称境界を使用する。
+
+## HTTP承認保存の配送完了結合（2026-12-04）
+
+[9b35f55](https://github.com/hatolife/keycore/commit/9b35f55e683ca6b6af57166d4fefe30b1e8f12b3) で0024/0025の共通HTTP交換の内部要求番号を履歴確認応答に拘束。Basicの既存HTTPパーサー/USB HTTPと実SS44 Master/HistoryApprovalStore/ManagerHistoryWriteを組み合わせた試験をGCC/Clang ASan/UBSanで各PASS。物理承認後でも未配送・誤要求・旧要求の完了時は物理書込み0回、配送失敗の予約取消、再準備と正しい一回限りの完了後の保存・改訂更新を検証。直接試験に番号なし拒否を追加。論理チャネルや対象番号をTCP要求番号で代替しない。詳細は[0024](0024-local-management.md)。製品の実USB/TLS/認証・GUI・暗号化文書接続、最新ARM/全体回帰/実機は未完。
