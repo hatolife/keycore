@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: Pico 1 Basic UF2生成・TLS/TCP/HTTP結合ホスト試験済み、実TLS・信頼登録・製品統合残り
+進捗: Pico 1 Basic UF2生成・固定版実TLS/HTTP結合ホスト試験済み、実lwIP・信頼登録・製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -222,3 +222,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS、TLS模擬型でゼロ�
 [7f4dc81](https://github.com/hatolife/keycore/commit/7f4dc81ba19d63e97dfb9018a849d38e33164cc0) で `ManagerLwipHttps` を追加。管理専用IPv4/netifの443番のみ待受し、既存ManagerLwipTlsConnection/BIO/ManagerUsbHttp/HTTP交換を再利用する。信頼済み個体登録の非ゼロ世代・USB世代・Secure管理世代の一致とTLS成立後にだけVerifiedHttpsとして既存HTTP受信枠を開く。信頼登録変更は待受・論理チャネルごと失効しRestrictedへ戻す。平文HTTPへの降格なし。WANT再試行は既存送信枠を再利用し、応答・close_notifyの暗号文ACKとTCP close成功後に、最新の送信許可を再確認して単回の応答完了通知を外側タスクに渡す。失敗・期限・世代失効時は成功通知しない。平文受信作業領域を毎回消去する。Serviceが信頼済みtrustGeneration/startTls/responseCompleteを提供し、BasicとHTTPSが同じPortを同時駆動しない契約とした。現段階はHTTPS単独アダプターであり、両モードの製品切替・証明書登録・サービス配送先は未接続。
 
 ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでmanager_lwip_https、manager_usb_http、manager_lwip_basic、manager_lwip_tls_connection各4/4 PASS。実HTTPチャネル/パーサー/交換を模擬lwIP/TLSと結合し、信頼登録なし・Basic・別netif・重複接続拒否、信頼世代変更、ハンドシェイク前の非処理、GET/CSRF付きPOST、分割受信/部分送信とWANT、ACK待ち、応答許可喪失、TCP close失敗、USB切断・期限切れ・単回通知を検証。変更前依存18ファイルと変更後3ファイルのblob SHAを照合。CTest登録済み（今回の試験は個別コンパイル）。固定版実lwIP/Mbed TLSとの合成・個体証明書の信頼登録・Basicとの切替・サービス実型/応答配送先・USB/SS44製品・最新ARM/全体回帰・実機は未検証。Secureの製品有効化なし。次は実型結合および共通モード切替/配送通知の接続。
+
+## 固定版Mbed TLSによるHTTPS結合試験（2026-12-04）
+
+[3861080](https://github.com/hatolife/keycore/commit/3861080e3f68ac441d412e4cd4b4c55364ffa2f7) で既存TLS試験スクリプトに `manager_lwip_https_mbedtls.cpp` を登録。公開上流アーカイブartifact 15703291719をGitHub連携から取得し、SHA256・固定コミット068ff080b369adfac81509f9b57b2afabaf82dc5・追跡ファイル・再帰サブモジュールを検証した。標準ホスト設定で静的Mbed TLSを自動生成する `MBEDTLS_DIR=/path/to/mbedtls sh scripts/test-manager-tls-host.sh` を実行。既存TLS単体と新規HTTPS結合をGCC/Clang C++14 ASan/UBSan付きで各2/2 PASS。試験とアダプターを計装、ライブラリは標準設定。試験鍵は一時生成。
+
+実Mbed TLSクライアントによる証明書/ホスト名検証、実サーバー・既存BIO・HTTP交換、有限の模擬TCP送受信窓（WANT・分割）、GET応答から取得したCSRFで別TLS接続のPOST、close_notifyとACK後の単回完了、誤信頼アンカー/ホスト名拒否、応答ACK保留中の信頼喪失とRestricted化を確認。既存依存18ファイルと追加/更新2ファイルのGit blob SHAを照合。実lwIP/USB、製品証明書登録、Basic/Secure切替とサービス配送先、ARM・全体回帰・実機は未検証。Secure有効化なし。
