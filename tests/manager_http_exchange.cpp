@@ -18,6 +18,7 @@ struct Fixture {
 	ManagerHttpExchange<> exchange{channel};
 	ManagerHttpView response;
 	const char* previous=nullptr;
+	const char* requestBody=nullptr; std::size_t requestSize=0;
 	std::uint64_t logical=0;
 	std::uint8_t counter=0;
 	std::string token;
@@ -29,6 +30,7 @@ struct Fixture {
 			return ManagerHttpUi::render(req,access,peer.transport,peer.usbManagement,peer.channel,peer.generation,csrf,out,capacity,written)==ManagerUiResult::Ok;
 		},[&](const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t,std::uint8_t* out,std::size_t capacity,std::size_t& written){
 			++calls; CHECK(req.post && peer.channel==logical && peer.usbManagement && peer.generation==access.generation());
+			requestBody=req.body.data; requestSize=req.body.size; CHECK(req.body.equals("secret-test"));
 			if(!req.path.equals("/api/v1/test")){ return S::NotFound; }
 			CHECK(capacity>=3); std::memcpy(out,"abc",3); written=length; if(expire){ now+=5000; } return status;
 		});
@@ -36,8 +38,8 @@ struct Fixture {
 	bool view(std::uint64_t c){ return exchange.view(c,now,[&](const ManagerHttpPeer& peer){ CHECK(peer.channel==logical); return permit; },response); }
 	std::string text(){ return std::string(response.data,response.size); }
 	void open(std::uint64_t c){ CHECK(begin(c) && send(c,"GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==R::Ok && prepare(c) && view(c)); CHECK(text().find(token)!=std::string::npos); CHECK(exchange.finish(c,now,true)); }
-	std::string post(const char* path="/api/v1/test"){ return std::string("POST ")+path+" HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+token+"\r\n\r\n"; }
-	void request(std::uint64_t c,const char* path="/api/v1/test"){ CHECK(begin(c) && send(c,post(path))==R::Ok && prepare(c)); }
+	std::string post(const char* path="/api/v1/test"){ return std::string("POST ")+path+" HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Length: 11\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+token+"\r\n\r\nsecret-test"; }
+	void request(std::uint64_t c,const char* path="/api/v1/test"){ CHECK(begin(c) && send(c,post(path))==R::Ok && prepare(c)); CHECK(requestBody && requestSize==11); checkWipe(requestBody,requestSize); }
 	void checkWipe(const char* p,std::size_t n){ for(std::size_t i=0;i<n;++i){ CHECK(p[i]==0); } }
 };
 void testExchange(){
