@@ -20,7 +20,10 @@ void testApi(){
 		const auto result=api.handle(decoded,peer,now,idle,output.data(),output.size(),written); CHECK(slot.finish(peer.channel)); return result;
 	};
 	CHECK(call("keymap","")==R::Denied); CHECK(access.select(M::Basic,true)); peer.generation=access.generation();
-	CHECK(call("keymap","")==R::Ok && written==image.size() && output[12]==4); CHECK(call("apply-prepare",body())==R::Denied); // Basicで再認証必須設定を迂回しない。
+	CHECK(call("keymap","")==R::Ok && written==image.size() && output[12]==4);
+	const auto read=c.beginRead(now); CHECK(read && call("keymap","")==R::Busy && !written && c.finishRead(read));
+	const auto activeFido=c.beginFido(); CHECK(activeFido && call("keymap","")==R::Busy && !written && c.finishFido(activeFido));
+	CHECK(call("keymap","")==R::Ok && written==image.size()); CHECK(call("apply-prepare",body())==R::Denied); // Basicで再認証必須設定を迂回しない。
 	CHECK(call("raw-ctap","")==R::Unsupported && call("save","")==R::Unsupported);
 	CHECK(access.select(M::Secure,true)); peer.generation=access.generation(); CHECK(call("keymap","")==R::Denied);
 	peer.transport=T::VerifiedHttps; CHECK(call("apply-prepare",body())==R::Denied);
@@ -29,6 +32,7 @@ void testApi(){
 	image[12]^=1; CHECK(call("apply-prepare",body())==R::Invalid); image[12]^=1;
 	auto reserve=[&](){ CHECK(call("apply-prepare",body(),false)==R::Ok && written==8); return std::string(reinterpret_cast<const char*>(output.data()),8); };
 	auto id=reserve(); CHECK(live[0].usage==4); CHECK(call("apply-prepare",body())==R::Busy);
+	CHECK(call("keymap","")==R::Busy && !written);
 	peer.channel=2; CHECK(call("apply-commit",id)==R::Denied); peer.channel=1;
 	CHECK(c.physical(1,now)); CHECK(call("apply-commit",id)==R::Denied && live[0].usage==4);
 	id=reserve(); CHECK(c.physical(2,now)); const auto target=static_cast<unsigned char>(id[0]); auto auth=api.beginReauth(peer,target,now); CHECK(auth && owner.complete(1,auth,true,now));
