@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: Pico 1 Basic UF2生成・TLS/TCP接続境界試験済み、実TLS/HTTP・SS44製品統合残り
+進捗: Pico 1 Basic UF2生成・TLS/TCP/HTTP結合ホスト試験済み、実TLS・信頼登録・製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -216,3 +216,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS、TLS模擬型でゼロ�
 ## TLS/TCP単一接続所有の回帰試験（2026-12-04）
 
 [a33a9b9](https://github.com/hatolife/keycore/commit/a33a9b9e) の `ManagerLwipTlsConnection` を対象に、既存BIO・世代境界を組み合わせた試験を追加。[d7a1ebf](https://github.com/hatolife/keycore/commit/d7a1ebf66a0f38a7ce814a768ed713ca3a57f629) で成立済みTLSの状態喪失を `authorized()` が発見した場合に即時TCP破棄・失効通知を行うよう修正した。修正前の回帰試験は失敗、修正後はGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS。受信容量不足と同一pbuf再配送、受信窓更新、部分送信、close_notifyを模した送信のACK待ち、接続重複・別netif拒否、ハンドシェイク/終了期限、信頼世代失効、TLS状態喪失、リンク断、TCPエラー、close失敗、単一終了通知を確認。実装・試験・依存ヘッダーのblob SHAを照合済み。CTest登録済みだが今回の実行は個別コンパイル。TLSとlwIPは模擬型を使用し、固定版実Mbed TLS/lwIPとの結合・HTTP交換・個体信頼登録・USB/SS44製品・ARM/全体CTest/実機は未検証。Secureは有効化しない。次は実TLSとHTTP交換の接続、製品サービス統合。
+
+## HTTPS待受・HTTP交換の結合（2026-12-04）
+
+[7f4dc81](https://github.com/hatolife/keycore/commit/7f4dc81ba19d63e97dfb9018a849d38e33164cc0) で `ManagerLwipHttps` を追加。管理専用IPv4/netifの443番のみ待受し、既存ManagerLwipTlsConnection/BIO/ManagerUsbHttp/HTTP交換を再利用する。信頼済み個体登録の非ゼロ世代・USB世代・Secure管理世代の一致とTLS成立後にだけVerifiedHttpsとして既存HTTP受信枠を開く。信頼登録変更は待受・論理チャネルごと失効しRestrictedへ戻す。平文HTTPへの降格なし。WANT再試行は既存送信枠を再利用し、応答・close_notifyの暗号文ACKとTCP close成功後に、最新の送信許可を再確認して単回の応答完了通知を外側タスクに渡す。失敗・期限・世代失効時は成功通知しない。平文受信作業領域を毎回消去する。Serviceが信頼済みtrustGeneration/startTls/responseCompleteを提供し、BasicとHTTPSが同じPortを同時駆動しない契約とした。現段階はHTTPS単独アダプターであり、両モードの製品切替・証明書登録・サービス配送先は未接続。
+
+ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでmanager_lwip_https、manager_usb_http、manager_lwip_basic、manager_lwip_tls_connection各4/4 PASS。実HTTPチャネル/パーサー/交換を模擬lwIP/TLSと結合し、信頼登録なし・Basic・別netif・重複接続拒否、信頼世代変更、ハンドシェイク前の非処理、GET/CSRF付きPOST、分割受信/部分送信とWANT、ACK待ち、応答許可喪失、TCP close失敗、USB切断・期限切れ・単回通知を検証。変更前依存18ファイルと変更後3ファイルのblob SHAを照合。CTest登録済み（今回の試験は個別コンパイル）。固定版実lwIP/Mbed TLSとの合成・個体証明書の信頼登録・Basicとの切替・サービス実型/応答配送先・USB/SS44製品・最新ARM/全体回帰・実機は未検証。Secureの製品有効化なし。次は実型結合および共通モード切替/配送通知の接続。
