@@ -4,6 +4,7 @@ import argparse
 import hashlib
 from pathlib import Path
 import shutil
+import runpy
 import sys
 
 BLOBS = {
@@ -24,7 +25,7 @@ def replace_once(text, old, new):
 	return text.replace(old,new,1)
 
 
-def stage(source, destination):
+def stage(source, destination, with_ncm=False):
 	# 元の作業ツリーや既存の出力先を変更しない。
 	source, destination = source.resolve(), destination.resolve()
 	if destination.exists() or destination == source or source in destination.parents:
@@ -55,22 +56,33 @@ def stage(source, destination):
           keycore_usb_transfer_event(event.keycore_generation, event.keycore_setup, ep_addr,
             event.xfer_complete.result == XFER_RESULT_SUCCESS, event.xfer_complete.len);
           usbd_control_xfer_cb(''')
+	# NCMも同じ固定版から検証し、一つのTinyUSB作業ツリーに両方の変更を適用する。
+	expected_blobs = dict(BLOBS)
+	modified = {'src/device/dcd.h':dcd.encode('utf-8'), 'src/device/usbd.c':usbd.encode('utf-8')}
+	if with_ncm:
+		ncm = runpy.run_path(str(Path(__file__).with_name('stage-tinyusb-ncm.py')))
+		name = ncm['PATH']
+		if name in expected_blobs:
+			raise ValueError('overlapping TinyUSB patch')
+		expected_blobs[name] = ncm['BLOB']
+		modified[name] = ncm['patch']((source/name).read_bytes())
 	# 変更前の検査をすべて終えてから複製・書込みを開始する。
 	shutil.copytree(source,destination,ignore=shutil.ignore_patterns('.git'))
-	for name, expected in BLOBS.items():
+	for name, expected in expected_blobs.items():
 		if blob((destination/name).read_bytes()) != expected:
 			raise ValueError('staged source changed: '+name)
-	(destination/'src/device/dcd.h').write_bytes(dcd.encode('utf-8'))
-	(destination/'src/device/usbd.c').write_bytes(usbd.encode('utf-8'))
+	for name, raw in modified.items():
+		(destination/name).write_bytes(raw)
 
 
 def main():
 	p = argparse.ArgumentParser(description=__doc__)
 	p.add_argument('source',type=Path)
 	p.add_argument('destination',type=Path)
+	p.add_argument('--with-ncm',action='store_true')
 	a = p.parse_args()
 	try:
-		stage(a.source,a.destination)
+		stage(a.source,a.destination,a.with_ncm)
 	except (OSError,ValueError) as error:
 		print(error,file=sys.stderr)
 		return 1
