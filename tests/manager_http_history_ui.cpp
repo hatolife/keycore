@@ -18,7 +18,7 @@ void testUi(bool emit){
 	const std::string response(out.data(),n); const auto split=response.find("\r\n\r\n"); CHECK(split!=std::string::npos);
 	const auto body=response.substr(split+4);
 	CHECK(response.find("Content-Length: "+std::to_string(body.size())+"\r\n")!=std::string::npos);
-	CHECK(body.find(token)!=std::string::npos && body.find("/api/v1/keymap")!=std::string::npos && body.find("/api/v1/history-diagnostic")!=std::string::npos);
+	CHECK(body.find(token)!=std::string::npos && body.find("/api/v1/configuration")!=std::string::npos && body.find("/api/v1/keymap")==std::string::npos && body.find("/api/v1/history-diagnostic")!=std::string::npos);
 	CHECK(body.find("/api/v1/history-save")==std::string::npos && body.find("/api/v1/apply")==std::string::npos);
 	const auto size=n; CHECK(size>5120 && size<=12288); CHECK(call(T::Http,true,1,size)==R::Ok && n==size);
 	out.fill('x'); CHECK(call(T::Http,true,1,size-1)==R::TooSmall && n==0 && out.front()=='x' && out.back()=='x');
