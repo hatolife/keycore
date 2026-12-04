@@ -14,8 +14,9 @@ async function main(){
 	const root=node('main'),read=node('button'),status=node('p'),events={},pageEvents={},requests=[];
 	const token='0123456789abcdef0123456789abcdef';
 	const document={hidden:false,createElement:node,getElementById:id=>({history:root,read,status})[id],querySelector:()=>({content:token}),addEventListener:(k,f)=>events[k]=f};root.ownerDocument=document;
-	let delayed=false,resume;
+	let delayed=false,resume,keymapCalls=0;
 	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:'},TextDecoder,TextEncoder,AbortController,setTimeout,clearTimeout,Uint8Array,DataView,fetch:async(path,options)=>{
+		if(path==='/api/v1/keymap'){keymapCalls++;if(delayed){await new Promise(resolve=>resume=resolve);}return new Response(null,{status:403});}
 		assert.equal(path,'/api/v1/history-diagnostic');assert.equal(options.headers['X-KeyCore-CSRF'],token);assert.equal(options.redirect,'error');
 		const p=options.body,r=new Uint8Array(16),v=new DataView(r.buffer);requests.push(p[1]);r.set(p.slice(0,3));
 		if(p[1]===20){r.set([3,3,3,0,1,1,10,48],4);v.setUint32(12,7,true);}
@@ -27,9 +28,10 @@ async function main(){
 	assert.equal(requests.length,0);
 	const [,button,info,list]=root.children[0].children;
 	await button.onclick();assert.deepEqual(requests,[20,21,22,22,22,22,20]);assert.match(info.textContent,/40KiB/);assert.equal(list.children[0].textContent,'プロファイル #1 ABC [現用]');
-	delayed=true;const task=button.onclick();document.hidden=true;events.visibilitychange();resume();await task;
+	delayed=true;const keymap=read.onclick();await button.onclick();assert.equal(requests.length,7);resume();await keymap;assert.equal(keymapCalls,1);
+	const task=button.onclick();assert.equal(read.disabled,true);await read.onclick();assert.equal(keymapCalls,1);document.hidden=true;events.visibilitychange();resume();await task;
 	assert.equal(root.children.length,0);assert.equal(list.children.length,0);assert.equal(info.textContent,'');assert.equal(requests.length,8);
-	pageEvents.pagehide();assert.equal(root.children.length,0);
+	pageEvents.pagehide();assert.equal(root.children.length,0);assert.equal(read.disabled,true);await read.onclick();assert.equal(keymapCalls,1);
 	console.log('Generated Manager history page PASS');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
