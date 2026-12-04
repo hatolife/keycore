@@ -115,4 +115,28 @@ void testCommittedRead(){
 	CHECK(reboot.readCommitted(scratch,out,42,{77,2,1},validator,yes) && out==expected);
 	CHECK(p.operations==operations && p.entries==p.leaves && !p.active);
 }
-int main(){ testService(); testEdit(); testCommittedRead(); std::cout<<"history reserved service tests PASS\n"; }
+void testCommittedEntryRead(){
+	Port p; LegacyFlash old{p}; StorageJournal<896,256> journal; std::array<Action,220> actions{}; DynamicKeymap map(actions.data(),44,5); HistoryKckmValidator validator(map); Snapshot::Image legacy{};
+	CHECK(saveKeymap(map,42,legacy.data(),legacy.size()) && journal.save(old,legacy));
+	Service service(p,g); Snapshot scratch{}; HistoryBackupEntry<Snapshot>::Bytes out{},expected{};
+	const HistoryResizeContext context{77,1,1};
+	auto yes=[](){ return true; }; auto no=[](){ return false; };
+	auto zero=[&](){ return std::all_of(out.begin(),out.end(),[](std::uint8_t b){ return !b; }); };
+	auto read=[&](std::uint32_t id,auto guard){ out.fill(0x5a); return service.readCommittedEntry(scratch,out,42,context,id,validator,guard); };
+	CHECK(!read(1,yes) && zero());
+	CHECK(service.beginMigration(scratch,42,{3,3},validator,yes)==R::Pending);
+	CHECK(!read(1,yes) && zero());
+	while(service.pending()){ service.advance(yes); }
+	CHECK(service.state()==R::Saved);
+	const auto operations=p.operations;
+	CHECK(!read(0,yes) && zero()); CHECK(!read(2,yes) && zero()); CHECK(!read(1,no) && zero());
+	for(unsigned limit:{2u,3u}){ unsigned calls=0; CHECK(!read(1,[&](){ return ++calls<limit; }) && zero()); }
+	CHECK(!service.readCommittedEntry(scratch,out,42,{77,1,2},1,validator,yes) && zero());
+	CHECK(read(1,yes)); Snapshot::Entry decoded{};
+	CHECK(HistoryBackupEntry<Snapshot>::decode(out,42,decoded,validator) && decoded.info.id==1 && decoded.info.active && decoded.image==legacy);
+	expected=out; CHECK(map.set(0,0,key(9))); CHECK(read(1,yes) && out==expected);
+	p.failLeave=true; CHECK(!read(1,yes) && zero() && service.faulted()); p.failLeave=false;
+	Service reboot(p,g); CHECK(reboot.readCommittedEntry(scratch,out,42,{77,2,1},1,validator,yes) && out==expected);
+	CHECK(p.operations==operations && p.entries==p.leaves && !p.active);
+}
+int main(){ testService(); testEdit(); testCommittedRead(); testCommittedEntryRead(); std::cout<<"history reserved service tests PASS\n"; }
