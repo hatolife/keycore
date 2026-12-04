@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: dd86b7fのC++全128試験・残Python31ファイル成功、更新後の全回帰・依存確認継続
+進捗: 通常C++回帰129/129・固定Mbed TLS各19/19・実TLS結合PASS、製品統合/最新ARM/全体回帰残り
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
