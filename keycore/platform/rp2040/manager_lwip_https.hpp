@@ -3,7 +3,7 @@
 #include "manager_lwip_tls_connection.hpp"
 namespace keycore {
 // 管理専用netifのHTTPS待受と既存HTTP交換を接続する。NO_SYSの単一実行文脈専用。
-// Portは本ポートが単独所有する。Basicとの切替は外側で統合し、同一Portを同時に駆動しない。
+// Basicと共有する場合は外側の切替処理で一方だけを駆動し、同一Portを同時に駆動しない。
 // Serviceは既存clock/random/render/api/permitに加え、信頼済みtrustGeneration/startTls/responseCompleteを提供する。
 // 信頼登録の世代は再利用禁止。TLS成立だけで信頼登録とみなさない。応答通知は再入禁止。
 template<class Port,class Service,class Tls,class Bio,std::size_t ReadChunk=512,std::uint32_t Timeout=5000> class ManagerLwipHttps {
@@ -52,7 +52,9 @@ public:
 	ManagerLwipHttps(const ManagerLwipHttps&)=delete;
 	ManagerLwipHttps& operator=(const ManagerLwipHttps&)=delete;
 	~ManagerLwipHttps(){ stop(); }
-	void stop(){ abortActive(); closeListener(); port_.syncLink(0,false); usb_=trust_=0; online_=false; }
+	// 共通モード切替時はTCPだけを停止し、共有PortのUSB状態を維持する。
+	void deactivate(){ abortActive(); closeListener(); usb_=trust_=0; online_=false; }
+	void stop(){ deactivate(); port_.syncLink(0,false); }
 	// USB同期と信頼世代の登録を物理モード選択より先に行う。信頼喪失時はRestrictedへ戻す。
 	bool sync(std::uint32_t usb,bool usbAvailable){
 		const auto trust=service_.trustGeneration();
