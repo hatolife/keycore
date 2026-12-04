@@ -160,10 +160,25 @@ const RecoveryBackup=(()=>{
 		for(const [kind,value] of Object.entries(sections)){if(kind==='inventory'){inventory(value);}else if(value?.version===2){deviceHistory(value,kind==='revision');}else{history(value,kind==='revision');}}
 		freeze(doc);accepted.add(doc);return doc;
 	}
+	// 全履歴の検証後に指定IDの64B管理情報とKCHIだけをKCEとして取り出す。
+	function extractDeviceEntry(doc,id){
+		if(!integer(id,1,0xffffffff)){fail();}
+		const info=deviceHistory(doc,false),index=info.items.findIndex(item=>item.id===id);
+		if(index<0){fail();}
+		const data=Uint8Array.from(atob(doc.image),c=>c.charCodeAt(0)),out=new Uint8Array(2032);
+		try{
+			const v=new DataView(out.buffer);out.set([75,67,69,1]);v.setUint32(4,info.board,true);v.setUint32(8,1952,true);
+			const p=32+2016*index;out.set(data.subarray(p,p+2016),16);
+			const result={version:2,image:btoa(String.fromCharCode(...out))};deviceHistory(result,true);return result;
+		}finally{data.fill(0);out.fill(0);}
+	}
 	// 検証済み文書からのみ部分抽出する。出力は暗号化処理へ渡す内部バッファであり、平文ファイルとして公開しない。
-	function select(doc,kinds){
+	function select(doc,kinds,entryId=null){
 		if(!accepted.has(doc)||!Array.isArray(kinds)||!kinds.length||new Set(kinds).size!==kinds.length||kinds.some(k=>typeof k!=='string'||!Object.hasOwn(doc.sections,k))){fail();}
-		const sections=Object.create(null);for(const k of kinds){sections[k]=doc.sections[k];}const result=bytes({version:1,sections});decodeDocument(result);return result;
+		if(entryId!==null&&(!kinds.includes('keyboard')||doc.sections.keyboard.version!==2)){fail();}
+		const sections=Object.create(null);
+		for(const k of kinds){if(k==='keyboard'&&entryId!==null){sections.revision=extractDeviceEntry(doc.sections[k],entryId);}else{sections[k]=doc.sections[k];}}
+		const result=bytes({version:1,sections});decodeDocument(result);return result;
 	}
 	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,select,keymap:image,deviceHistory});
 })();
