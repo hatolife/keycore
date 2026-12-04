@@ -106,6 +106,13 @@ public:
 		if(result_==R::Pending && writer_.writing()){ commitConnection_=peer.connection; }
 		out[0]=wire(result_); written=1; return S::Ok;
 	}
+	// 共通ルーターの応答送信時に、対象と現在の権限を再確認する。要求番号はルーターで拘束する。
+	bool permit(const ManagerHttpPeer& peer,std::uint32_t now){
+		poll(now);
+		if(!peer.connection || !same(peer,target_,now)){ return false; }
+		if(peer.connection==commitConnection_){ return result_==R::Pending && writer_.writing() && !delivered_; }
+		return true;
+	}
 	// 確認を実行した単一TCP要求の配送完了だけを外側の信頼済み通信層から受理する。
 	bool responseComplete(std::uint64_t connection,bool delivered,std::uint32_t now){
 		poll(now);

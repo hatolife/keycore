@@ -1,5 +1,6 @@
 #include <manager_http_history.hpp>
 #include <keycore/manager_usb_http.hpp>
+#include <keycore/manager_http_router.hpp>
 #include <string>
 #include <manager_history_write.hpp>
 #include "history_approval_store.hpp"
@@ -164,24 +165,31 @@ void testHistoryHttpDelivery(){
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
 	ManagerHistoryWrite<Store> writer(f.store,access,coordinator,77); ManagerHttpHistory<Store> http(writer,access,owner);
 	std::uint32_t now=5; auto clock=[&](){ return now; }; auto yes=[](){ return true; }; auto evidence=[&](){ return HistoryApplyEvidence{now,true,true}; };
-	ManagerHttpChannel<> channel(access,"keycore.local","http://keycore.local","https://keycore.local",1024,[](void* ctx,std::uint64_t id){ static_cast<ManagerHttpHistory<Store>*>(ctx)->channelClosed(id); },&http);
+	const ManagerHttpRoute routes[]={{&http,ManagerHttpHistory<Store>::matches,
+		[](void* ctx,const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t tick,std::uint8_t* out,std::size_t cap,std::size_t& n){ return static_cast<ManagerHttpHistory<Store>*>(ctx)->dispatch(req,peer,[&](){ return tick; },[](){ return true; },out,cap,n); },
+		[](void* ctx,const ManagerHttpPeer& peer,std::uint32_t tick){ return static_cast<ManagerHttpHistory<Store>*>(ctx)->permit(peer,tick); },
+		[](void* ctx,std::uint64_t id,bool delivered,std::uint32_t tick){ static_cast<ManagerHttpHistory<Store>*>(ctx)->responseComplete(id,delivered,tick); },
+		[](void* ctx,std::uint64_t id){ static_cast<ManagerHttpHistory<Store>*>(ctx)->channelClosed(id); }}};
+	ManagerHttpRouter<1> router(access,routes);
+	struct CloseContext { ManagerHttpRouter<1>& router; std::uint32_t& now; } closeContext{router,now};
+	ManagerHttpChannel<> channel(access,"keycore.local","http://keycore.local","https://keycore.local",1024,[](void* ctx,std::uint64_t id){ auto& c=*static_cast<CloseContext*>(ctx); c.router.channelClosed(id,c.now); },&closeContext);
 	ManagerHttpExchange<> exchange(channel); int netif=0; ManagerUsbHttp<> port(access,exchange,&netif);
 	CHECK(port.syncLink(1,true) && access.select(ManagerMode::Basic,true)); std::string csrf,response; std::uint64_t id=0;
 	auto prepareRequest=[&](const std::string& request){
 		response.clear(); id=port.accept(&netif,1,ManagerTransport::Http,now); CHECK(id && port.receive(id,now,request.data(),request.size())==ManagerHttpResult::Ok);
-		CHECK(port.prepare(id,clock,[](std::uint8_t* b,std::size_t n){ std::memset(b,0x12,n); return true; },[&](const ManagerHttpRequest&,const ManagerHttpPeer& peer,const char* token,char* out,std::size_t cap,std::size_t& n){ CHECK(peer.connection==id); csrf=token; return ManagerHttpResponse::header(ManagerHttpStatus::Ok,0,nullptr,out,cap,n); },[&](const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(peer.connection==id); return http.dispatch(req,peer,clock,yes,out,cap,n); }));
-		auto send=[&](){ return port.send(id,now,[](const ManagerHttpPeer&){ return true; },[&](const char* b,std::size_t n){ response.append(b,n); return n; }); };
+		CHECK(port.prepare(id,clock,[](std::uint8_t* b,std::size_t n){ std::memset(b,0x12,n); return true; },[&](const ManagerHttpRequest&,const ManagerHttpPeer& peer,const char* token,char* out,std::size_t cap,std::size_t& n){ CHECK(peer.connection==id); csrf=token; return router.beginUi(peer) && ManagerHttpResponse::header(ManagerHttpStatus::Ok,0,nullptr,out,cap,n); },[&](const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t tick,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(peer.connection==id); return router.dispatch(req,peer,tick,out,cap,n); }));
+		auto send=[&](){ return port.send(id,now,[&](const ManagerHttpPeer& peer){ return router.permit(peer,now); },[&](const char* b,std::size_t n){ response.append(b,n); return n; }); };
 		for(unsigned i=0;i<100;++i){ const auto r=send(); CHECK(r!=ManagerUsbSendResult::Closed); if(r==ManagerUsbSendResult::AwaitDelivery){ CHECK(response.find("HTTP/1.1 200 OK")==0); return; } } CHECK(false);
 	};
-	auto finish=[&](bool delivered){ if(delivered){ CHECK(port.delivered(id,now,[](const ManagerHttpPeer&){ return true; })); }else{ port.disconnected(id); } return http.responseComplete(id,delivered,now); };
+	auto finish=[&](bool delivered){ if(delivered){ CHECK(port.delivered(id,now,[&](const ManagerHttpPeer& peer){ return router.permit(peer,now); })); }else{ port.disconnected(id); } return router.responseComplete(id,delivered,now); };
 	auto post=[&](const char* path,const std::uint8_t* data,std::size_t size){ prepareRequest(std::string("POST ")+path+" HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Length: "+std::to_string(size)+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"+std::string(reinterpret_cast<const char*>(data),size)); };
-	prepareRequest("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n"); CHECK(!finish(true) && csrf.size()==32);
+	prepareRequest("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n"); CHECK(finish(true) && csrf.size()==32);
 	std::array<std::uint8_t,48> edit{}; imageWrite32(edit.data(),f.revision()); edit[5]=1; imageWrite32(edit.data()+8,f.entry(0)); edit[16]='z'; std::array<std::uint8_t,8> target{};
-	auto begin=[&](std::uint32_t physical){ post("/api/v1/history-prepare",edit.data(),edit.size()); CHECK(response.size()>=8); std::memcpy(target.data(),response.data()+response.size()-8,8); CHECK(!finish(true) && coordinator.physical(physical,now)); post("/api/v1/history-commit",target.data(),target.size()); CHECK(writer.writing() && response.back()==1); };
+	auto begin=[&](std::uint32_t physical){ post("/api/v1/history-prepare",edit.data(),edit.size()); CHECK(response.size()>=8); std::memcpy(target.data(),response.data()+response.size()-8,8); CHECK(finish(true) && coordinator.physical(physical,now)); post("/api/v1/history-commit",target.data(),target.size()); CHECK(writer.writing() && response.back()==1); };
 	const auto operations=p.operations; begin(1); const auto lost=id; for(unsigned i=0;i<5;++i){ http.advance(clock,yes,evidence); } CHECK(p.operations==operations);
-	CHECK(!http.responseComplete(id-1,true,now) && !finish(false) && !writer.pending() && p.operations==operations);
-	begin(2); CHECK(id>lost && !http.responseComplete(lost,true,now)); for(unsigned i=0;i<5;++i){ http.advance(clock,yes,evidence); } CHECK(p.operations==operations);
-	CHECK(finish(true) && !http.responseComplete(id,true,now)); for(unsigned i=0;i<110 && writer.writing();++i){ http.advance(clock,yes,evidence); }
+	CHECK(!router.responseComplete(id-1,true,now) && !finish(false) && !writer.pending() && p.operations==operations);
+	begin(2); CHECK(id>lost && !router.responseComplete(lost,true,now)); for(unsigned i=0;i<5;++i){ http.advance(clock,yes,evidence); } CHECK(p.operations==operations);
+	CHECK(finish(true) && !router.responseComplete(id,true,now)); for(unsigned i=0;i<110 && writer.writing();++i){ http.advance(clock,yes,evidence); }
 	CHECK(!writer.pending() && f.revision()==2 && p.operations>operations);
 }
 HistoryApplyEvidence queuedEvidence(){ return {5,true,true}; }
