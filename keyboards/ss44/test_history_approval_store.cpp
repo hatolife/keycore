@@ -235,4 +235,32 @@ void testCommittedHistoryRead(){
 	CHECK(reboot.store.readCommittedHistory({77,2,1},out,yes) && out==expected && reboot.actions[0].usage==4);
 	CHECK(p.operations==operations && p.entries==p.leaves && !p.active);
 }
-int main(){ testCommittedHistoryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
+void testCommittedHistoryEntryRead(){
+	Port p; Fixture f(p); Store::CommittedEntry out{},expected{};
+	auto yes=[](){ return true; }; auto no=[](){ return false; };
+	const HistoryResizeContext context{77,1,1};
+	auto zero=[&](){ return std::all_of(out.begin(),out.end(),[](std::uint8_t b){ return !b; }); };
+	auto read=[&](){ out.fill(0x5a); return f.store.readCommittedHistoryEntry(context,1,out,yes); };
+	CHECK(!read() && zero());
+	p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false;
+	CHECK(!read() && zero()); CHECK(f.map.set(0,0,key(4))); f.save();
+	const auto operations=p.operations;
+	CHECK(read()); expected=out;
+	using Codec=HistoryRuntime::Codec; using Snapshot=HistorySnapshot<Codec::ImageBytes,10>;
+	Snapshot::Entry entry{}; Codec codec(f.map);
+	CHECK(HistoryBackupEntry<Snapshot>::decode(out,BoardId,entry,codec) && entry.info.id==1 && entry.info.active);
+	CHECK(f.map.set(0,0,key(9))); f.scan(0); f.scan(5); CHECK(read() && out==expected);
+	CHECK(!f.store.readCommittedHistoryEntry(context,1,out,no) && zero());
+	CHECK(!f.store.readCommittedHistoryEntry(context,2,out,yes) && zero());
+	CHECK(!f.store.readCommittedHistoryEntry({77,1,2},1,out,yes) && zero());
+	CHECK(f.store.beginStagedSave(f.map,true,true,yes)==R::Pending);
+	CHECK(!read() && zero()); f.store.abortStagedSave(); CHECK(read() && out==expected);
+	std::array<std::uint8_t,48> command{}; imageWrite32(command.data(),1); command[5]=1; imageWrite32(command.data()+8,f.entry(0)); command[16]='q';
+	CHECK(f.store.queueHistoryCommand(command.data(),command.size(),1,queuedEvidence));
+	CHECK(!read() && zero()); f.store.abortStagedSave(); CHECK(read() && out==expected);
+	p.failLeave=true; CHECK(!read() && zero() && !f.store.ready()); p.failLeave=false;
+	Fixture reboot(p); p.boot=true; CHECK(reboot.store.restoreAtBoot()); p.boot=false;
+	CHECK(reboot.store.readCommittedHistoryEntry({77,2,1},1,out,yes) && out==expected);
+	CHECK(p.operations==operations && p.entries==p.leaves && !p.active);
+}
+int main(){ testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
