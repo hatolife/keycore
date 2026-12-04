@@ -19,6 +19,7 @@ public:
 	ManagerSecretLifecycle(const ManagerSecretLifecycle&)=delete;
 	ManagerSecretLifecycle& operator=(const ManagerSecretLifecycle&)=delete;
 	void lockAll(){ clearManager(); clearFeature(); session_.lock(); }
+	void lockManager(){ clearManager(); }
 	void lockFeature(){ clearFeature(); }
 	void logout(){ clearManager(); session_.lock(); if(lockOnClose_){ clearFeature(); } }
 	void channelClosed(std::uint64_t channel){
