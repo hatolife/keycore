@@ -112,3 +112,9 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 0015固定ソース回帰からの引継ぎ（2026-12-03）
 
 505b5b22a88b24668acf8ea3633f2ce5fca6d62d基準のC++14 ASan/UBSan共通CTestはGCC/Clang各84/85、manager_owner_authのみ失敗（tests/manager_owner_auth.cpp:27、DeletePasskeyのadmit条件）。1005e8b07215714d122cdb0f8163c864379372ee基準では追加されたkeycore_manager_inventory_document_testsのmbedtls/platform_util.h不足で全共通ビルド停止。SS44各24/24、選択保存系各7/7と新規通常保存1/1は成功。失敗を許可条件の緩和で回避せず、0028の認証境界と0027/固定版依存の結合確認を最終全体回帰に残す。詳細は0015。
+
+## 最新ホスト回帰・評価UF2からの引継ぎ（2026-12-04整理）
+
+0025の[検証記録](0025-manager-access.md)（e1b0bfa）を参照。ソース生成149235e（main f97979bと同じ追跡ソース）に70db0b2の試験import修正を適用した `scripts/test-local.sh host` は終了コード0、KeyCore CTest 97/97、SS44 CTest 26/26、Python 49実行単位・290試験、Node/shell・一覧整合性検査PASS。固定版Mbed TLSホスト検証と関連GCC/Clang ASan/UBSan各7/7も0025に記録済み。Pico 1 Basic NCM評価UF2はActions run 47103523242で生成成功（Flash 558336/1048576 B、静的RAM 123652/270336 B）。Secure/TLS込み製品生成や実行時RAMの評価ではない。
+
+今回の整理では新規試験を実行していない。全体sanitized/all、固定上流ステージ・OpenPGP.js相互運用・ブラウザー・FIDOエミュレーション・製品統合後の最新版生成と依存監査は引き続き残す。実機試験は0064配下。状態は作業中。
