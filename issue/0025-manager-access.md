@@ -200,3 +200,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試
 [2a283d9](https://github.com/hatolife/keycore/commit/2a283d9d8124ed25ad6f5268ec675245c4f09fc6) で既存 `scripts/test-manager-tls-host.sh` を拡張。固定版Gitチェックアウト（変更・サブモジュール検査含む）または既存の公開上流アーカイブ検証を利用し、`PICO_FIDO_DIR` または既存 `MBEDTLS_DIR` から上流標準ホスト設定の静的ライブラリを一時ビルドする。既存 `MBEDTLS_LIB_DIR` 指定も維持するが、指定済みライブラリの由来は検証しない旨を明示する。試験用証明書・秘密鍵は一時生成し終了時に削除する。コマンドは `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-manager-tls-host.sh`。アーカイブの場合は隣接pico-sdk/picotoolまたはPICO_SDK_PATH/PICOTOOL_DIRを使用する。
 
 今回のローカル検証はPOSIX sh構文・ソース欠落拒否・OpenSSL一時証明書生成と正しい名前/信頼の検証・誤名/異なる証明書の拒否。スクリプトのGit blob SHAは5f225f110c838d21a46323797a5f0a08f948cd18で一致。固定版ライブラリのソースが現環境にないため、自動ビルド経路と実Mbed TLS通信試験の再実行は未実施。前回の通信試験成功と区別する。製品コード・Secure有効化は変更なし。次は実TLS/TCP BIOとUSB世代、論理管理チャネルの接続。
+
+## lwIP暗号文BIO境界（2026-12-04）
+
+[137fef3](https://github.com/hatolife/keycore/commit/137fef3c5c87ce0073cdd40b53b948cc72385274) で `keycore/platform/rp2040/manager_lwip_tls_bio.hpp` を追加。[aac5131](https://github.com/hatolife/keycore/commit/aac51310e1422fe3fa813579bd6567cd62c40b81) で局所試験、[594e936](https://github.com/hatolife/keycore/commit/594e936b8a7271f03519245665a4395ae2dcf51b) でCTest登録。受信容量4096B（暫定、テンプレートで変更可能）、pbuf全鎖検査、容量不足時の無変更ERR_MEM、BIO消費時のみtcp_recved、部分送信とWANT_WRITE、コピー済み暗号文のACK計数、異常時のsticky failure、detach時のバッファ消去を実装した。PCBのabort・pbuf解放・tcp_output・USB世代/接続期限・TLS破棄は外側の責務。TCP受信窓に対して容量不足となる構成は製品接続前に検査する。TLSライブラリのエラー値をテンプレートで受けるためホスト試験に実ライブラリは不要。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。受信分割・リング周回・容量不足再配送・受信窓更新・不正鎖/超過/EOF拒否・送信ERR_MEM/短い書込み・部分ACK/超過ACK・異常後の再接続を検証。実装blob 72fa24cc79566ff7a1f6adca7282b9c59c0ceb89、試験blob 2d7232c532280a741cb3854b1d88c86b6ecc9e82、模擬lwIP blob b635589e9b71d5aa2a5f4e0f7726cf8aef をGitHubと照合済み。全体CTest、固定版実lwIP/Mbed TLSの結合、製品ARM・実機は未実施。次は実TCPの所有・TLSハンドシェイク期限・USB世代とHTTP交換への接続。信頼登録なしのTLS成立をVerifiedHttpsに変換しない。Secureは引き続き無効。
