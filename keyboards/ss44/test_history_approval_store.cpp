@@ -346,4 +346,48 @@ void testHistoryRead(){
 	++peer.channel; CHECK(call()==S::Denied && finish());
 	CHECK(!port.active && port.entries==port.leaves);
 }
-int main(){ testHistoryRead(); testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
+void testManagerNormalSave(bool secure){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false;
+	ManagerSettingPolicy policy{}; if(secure){ policy.save=ManagerSettingApproval::Both; }
+	ManagerAccess access({true,true,false},policy); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHistoryWrite<Store> writer(f.store,access,coordinator,77); ManagerHttpHistory<Store> http(writer,access,owner);
+	using S=ManagerHttpStatus; std::uint32_t now=5; bool allowed=true; auto clock=[&](){ return now; }; auto guard=[&](){ return allowed; }; auto evidence=[&](){ return HistoryApplyEvidence{now,true,true}; };
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true}; std::array<std::uint8_t,8> token{},out{}; std::size_t written=0;
+	auto dispatch=[&](const char* path,const std::uint8_t* data,std::size_t n){ ++peer.connection; ManagerHttpRequest req{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),n}}; return http.dispatch(req,peer,clock,guard,out.data(),out.size(),written); };
+	auto prepare=[&](){ const auto r=dispatch("/api/v1/history-save-prepare",nullptr,0); if(r==S::Ok){ CHECK(written==8); token=out; http.responseComplete(peer.connection,true,now); } return r; };
+	auto send=[&](const char* path){ return dispatch(path,token.data(),token.size()); };
+	auto commit=[&](){ CHECK(send("/api/v1/history-commit")==S::Ok && written==1); return out[0]; };
+	auto advance=[&](){ http.advance(clock,guard,evidence); };
+	auto run=[&](){ for(unsigned i=0;i<120 && writer.writing();++i){ advance(); } CHECK(!writer.pending()); };
+	auto status=[&](){ CHECK(send("/api/v1/history-status")==S::Ok && written==1); return out[0]; };
+	if(secure){
+		CHECK(f.map.set(0,0,key(11)) && access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); peer.transport=ManagerTransport::VerifiedHttps;
+		CHECK(prepare()==S::Denied); auto login=owner.beginLogin(peer.channel,peer.transport,now); CHECK(login && owner.complete(peer.channel,login,true,now));
+		CHECK(prepare()==S::Ok && coordinator.physical(7,now) && commit()==4 && !writer.pending());
+		CHECK(prepare()==S::Ok && send("/api/v1/history-auth-begin")==S::Ok && written==4); const auto auth=imageRead32(out.data()); http.responseComplete(peer.connection,true,now);
+		CHECK(auth && owner.complete(peer.channel,auth,true,now) && coordinator.physical(8,now) && commit()==1 && http.responseComplete(peer.connection,true,now)); run();
+		CHECK(status()==2 && f.revision()==1 && p.operations>0);
+	}else{
+		CHECK(prepare()==S::Denied); CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation();
+		CHECK(dispatch("/api/v1/history-save-prepare",token.data(),1)==S::Invalid);
+		CHECK(f.map.set(0,0,key(4))); CHECK(prepare()==S::Ok && commit()==4 && !writer.pending() && !p.operations);
+		CHECK(prepare()==S::Ok && coordinator.physical(1,now) && commit()==1); const auto lost=peer.connection;
+		for(unsigned i=0;i<5;++i){ advance(); } CHECK(!p.operations && !f.store.stagedPending());
+		CHECK(!http.responseComplete(lost,false,now) && !writer.pending() && status()==8);
+		CHECK(prepare()==S::Ok && f.map.set(0,0,key(9)) && coordinator.physical(2,now) && commit()==9 && !p.operations);
+		CHECK(prepare()==S::Ok && coordinator.physical(3,now) && commit()==1 && http.responseComplete(peer.connection,true,now));
+		CHECK(!coordinator.beginFido()); advance(); CHECK(f.store.stagedPending() && !p.operations); run();
+		CHECK(status()==2 && f.revision()==1 && p.operations>0);
+		const auto saved=p.operations; CHECK(prepare()==S::Ok && coordinator.physical(4,now) && commit()==1 && http.responseComplete(peer.connection,true,now)); run(); CHECK(status()==3 && p.operations==saved);
+		CHECK(f.map.set(0,0,key(10)) && prepare()==S::Ok && coordinator.physical(5,now) && commit()==1 && http.responseComplete(peer.connection,true,now));
+		advance(); advance(); const auto partial=p.operations; CHECK(partial>saved && f.store.stagedPending());
+		CHECK(f.map.set(0,0,key(11))); advance(); CHECK(!writer.pending() && status()==8 && f.revision()==1 && p.operations==partial);
+		CHECK(prepare()==S::Ok && coordinator.physical(6,now) && commit()==1 && http.responseComplete(peer.connection,true,now)); advance(); allowed=false; advance(); allowed=true;
+		CHECK(!writer.pending() && status()==8 && f.revision()==1 && p.operations==partial);
+		CHECK(f.map.set(0,0,key(11)) && prepare()==S::Ok && coordinator.physical(7,now) && commit()==1 && http.responseComplete(peer.connection,true,now)); run();
+		CHECK(status()==2 && f.revision()==2);
+	}
+	Fixture reboot(p); p.boot=true; CHECK(reboot.store.restoreAtBoot()); p.boot=false;
+	CHECK(reboot.revision()==f.revision() && reboot.actions[0].usage==11 && p.entries==p.leaves && !p.active);
+}
+int main(){ testManagerNormalSave(false); testManagerNormalSave(true); testHistoryRead(); testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
