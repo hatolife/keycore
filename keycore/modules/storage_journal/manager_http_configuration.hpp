@@ -16,7 +16,7 @@ template<class Runtime> class ManagerHttpConfiguration {
 	typename Runtime::Legacy& scratch_;
 	const std::uint32_t board_;
 	ManagerWriteTarget pending_{};
-	std::uint64_t reservationConnection_=0;
+	std::uint64_t reservationConnection_=0; // 予約失効後も配送完了まで識別番号を保持する。
 	ManagerTransport transport_=ManagerTransport::Http;
 	static std::uint64_t readId(const char* p){ std::uint64_t v=0; for(unsigned i=0;i<8;++i){ v|=std::uint64_t(static_cast<unsigned char>(p[i]))<<(8*i); } return v; }
 	static void writeId(std::uint8_t* p,std::uint64_t v){ for(unsigned i=0;i<8;++i){ p[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
@@ -24,7 +24,7 @@ template<class Runtime> class ManagerHttpConfiguration {
 		return p.usbManagement && p.channel && p.generation && (p.transport==ManagerTransport::Http || p.transport==ManagerTransport::VerifiedHttps) && access_.admit(ManagerOperation::ReadKeymap,{p.transport,false,false,false,false,p.generation});
 	}
 	bool same(const ManagerHttpPeer& p) const{ return pending_.target && pending_.generation==p.generation && pending_.channel==p.channel && transport_==p.transport; }
-	void cancel(){ if(pending_.target){ coordinator_.cancelReservation(pending_); } pending_={}; reservationConnection_=0; tx_.abort(); }
+	void cancel(){ if(pending_.target){ coordinator_.cancelReservation(pending_); } pending_={}; tx_.abort(); }
 	static S status(R r){
 		switch(r){
 		case R::Ok: return S::Ok;
@@ -43,6 +43,12 @@ public:
 		if(pending_.target && (!coordinator_.reservationValid(pending_,now) || tx_.tick(access_.generation(),now,true,true)!=R::Ok)){ cancel(); }
 	}
 	void channelClosed(std::uint64_t channel){ if(channel && pending_.channel==channel){ cancel(); } coordinator_.channelClosed(channel); }
+	// 共通ルーターに拘束された要求の送信直前に権限と予約を再検査する。
+	bool permit(const ManagerHttpPeer& peer,std::uint32_t now){
+		poll(now);
+		if(!peer.connection || !allowed(peer)){ return false; }
+		return peer.connection!=reservationConnection_ || same(peer);
+	}
 	// 準備・再認証開始の応答が未配送なら、一致する予約と再認証を取り消す。
 	void responseComplete(std::uint64_t connection,bool delivered,std::uint32_t now){
 		poll(now);
