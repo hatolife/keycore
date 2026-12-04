@@ -7,6 +7,8 @@ case "$mode" in
 	host|sanitized|all) ;;
 	*) printf 'Usage: %s [host|sanitized|all]\n' "$0" >&2; exit 2 ;;
 esac
+# Pythonから起動するCMakeにもローカル試験の既定を適用する。
+export CMAKE_GENERATOR="${CMAKE_GENERATOR:-Ninja}"
 # ビルド先を試験構成ごとに分ける。
 run_cpp(){
 	compiler=$1
