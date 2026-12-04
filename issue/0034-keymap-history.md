@@ -153,3 +153,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 ## HTTP確定履歴メタデータ読取り（2026-12-04）
 
 `ManagerHttpHistoryRead` に既存op20/21/22の固定16バイト形式を再利用する読取り専用ルートを追加した（85db8d8）。実SS44 Master/HistoryApprovalStoreと模擬Flashを使う結合試験を追加（4161087）。Basic/Secureの権限、要求形式・改訂不一致、FIDO/保存予約との排他、物理操作0回、誤要求、応答前の確定状態変更、ログアウト・切断時の失効を確認した。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規試験を含む局所試験が各PASS。生成専用アーカイブ15803826594のSHA256を確認（基準64252b9）。並行変更前のアーカイブに新規実装と試験を追加した局所検証であり、最新main全体の検証ではない。新規実装blobは7b9df712554a98cf114782630f80fbda899e5188。製品ルート登録・実USB/TLS・GUI、暗号化文書との実結合、最新ARM・全体回帰・実機は残る。作業中を維持する。
+
+## HTTP通常設定保存の共通承認（2026-12-04）
+
+[9f2182d](https://github.com/hatolife/keycore/commit/9f2182d609bdca2e57eca07c518f74088cfc28b7) で `POST /api/v1/history-save-prepare`（本文なし）を追加。既存history-auth-begin/commit/cancel/statusと共通の8B対象番号、物理承認・Secure操作別再認証・30秒期限を利用する。予約時のKCHI RAM画像・確定診断を固定し、改訂0の初回保存を許可する。確認応答の配送完了後にのみ外側タスクで保存準備を開始し、各段階の最新許可とRAM画像一致を要求する。HIDの未実行履歴操作を通常保存として消費しない。保存のためのKCHI画像1個分の固定RAMを追加する（製品RAM予算は未確認）。
+
+[c56fe6d](https://github.com/hatolife/keycore/commit/c56fe6de3fcb1766404d40f823824d3be0c0d686) の追加試験相当を含む局所SS44試験をGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで各PASS。初回・変更なし・承認不足・未配送・RAM差替え・途中権限失効・FIDO排他・Secure再認証・再起動復元を確認。実装3ファイルのblob SHAはmainと一致。生成専用アーカイブ15803826594を基準に差分を加えた局所試験であり、並行変更の全試験を含む最新mainの全体回帰ではない。製品ルート・外側タスク・USB/TLS・GUIとの接続、ARM/実機は未完了。作業中を維持する。
