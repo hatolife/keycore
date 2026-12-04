@@ -159,3 +159,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 [9f2182d](https://github.com/hatolife/keycore/commit/9f2182d609bdca2e57eca07c518f74088cfc28b7) で `POST /api/v1/history-save-prepare`（本文なし）を追加。既存history-auth-begin/commit/cancel/statusと共通の8B対象番号、物理承認・Secure操作別再認証・30秒期限を利用する。予約時のKCHI RAM画像・確定診断を固定し、改訂0の初回保存を許可する。確認応答の配送完了後にのみ外側タスクで保存準備を開始し、各段階の最新許可とRAM画像一致を要求する。HIDの未実行履歴操作を通常保存として消費しない。保存のためのKCHI画像1個分の固定RAMを追加する（製品RAM予算は未確認）。
 
 [c56fe6d](https://github.com/hatolife/keycore/commit/c56fe6de3fcb1766404d40f823824d3be0c0d686) の追加試験相当を含む局所SS44試験をGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで各PASS。初回・変更なし・承認不足・未配送・RAM差替え・途中権限失効・FIDO排他・Secure再認証・再起動復元を確認。実装3ファイルのblob SHAはmainと一致。生成専用アーカイブ15803826594を基準に差分を加えた局所試験であり、並行変更の全試験を含む最新mainの全体回帰ではない。製品ルート・外側タスク・USB/TLS・GUIとの接続、ARM/実機は未完了。作業中を維持する。
+
+## HTTP履歴クライアント・表示部品（2026-12-04）
+
+`configurator/manager-history.js` に既存op20/21/22を利用する同一オリジンHTTP読取りと一覧照合を追加。Basic/ Secureの通信条件、CSRF、固定長、要求番号、確定改訂・件数、UTF-8と全名称パディング、重複ID、現用件数を検査する。切断・ログアウト時は呼出し側がclearを呼び、進行中応答と表示を破棄する。名称はtextContentで表示し、最小必要容量を算定する。読取り専用で、製品のルート登録・実認証・個体信頼確認・HTMLへの搭載・履歴編集は未接続。Node.jsの新規模擬HTTP/DOM試験、既存KCHIブラウザ試験、Python履歴診断18件PASS。scripts/test-local.shへ登録済み。全体回帰・実ブラウザ/USB/TLS/ARM/実機は未実施。状態は作業中のまま。
