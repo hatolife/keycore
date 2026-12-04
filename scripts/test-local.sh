@@ -36,6 +36,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
 	node tests/history_import_online.js
+	node tests/manager_history.js
 	if [ -n "${KEYCORE_OPENPGP_JS:-}" ] && command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 		node tests/recovery_crypto.js
 	else
