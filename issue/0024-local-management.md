@@ -2,7 +2,7 @@
 
 親: [0020 オンライン設定ツール](0020-online-configurator.md)
 状態: 作業中
-進捗: 本体用読み取り専用Web UI試作・ホスト試験済み、USB/HTTP統合・設定/認証GUI・永続保存残り
+進捗: HTTP履歴保存の応答拘束・SS44結合試験済み、製品サービス/設定・認証GUI/永続保存残り
 
 ## 0025・0028・0031の共通結合境界（2026-12-03）
 
@@ -103,3 +103,9 @@ C++14 GCC/Clang -Wall -Wextra -Werror ASan/UBSan各PASS。Chromiumで生成HTML�
 実装: 18f7d9a / f2ee22e / 1dfcc75 / 660a963 / feda290。
 
 残り: 0025の本体USBネットワーク/HTTP応答ディスパッチへの接続、CSRF値の暗号乱数生成・管理セッションとの拘束・失効、KCKM APIの実応答、共通Codecとの統合、設定編集・物理承認・明示保存、所有者認証、機能別GUI・永続化・製品ビルド。現行プレビューは新規ヘッダーとホスト試験に限定し、ファームウェアで有効化しない。CSRF値の寿命は上位層で決定する必要があり、GETとPOSTでTCP接続が変わっても正当な管理セッション以外へ流用させない設計が必要。初期版の完了条件は0053/0054/0056/0058/0059/0060/0061/0063を反映した本体提供型UI・権限境界・対応機能の統合とローカル回帰試験。0072の実機検証と0036の将来機能は別管理とする。
+
+## HTTP履歴保存の配送完了拘束（2026-12-04）
+
+[9b35f55](https://github.com/hatolife/keycore/commit/9b35f55e683ca6b6af57166d4fefe30b1e8f12b3) で0025の共通HTTP交換が発行するTCP要求番号を内部ManagerHttpPeerへ追加し、0034の履歴確認応答を実行した要求番号に拘束した。論理チャネル・操作対象・認証世代とTCP要求番号は別物として扱う。通信本文から要求番号を生成せず、別要求・旧要求・番号なし・重複通知でFlash書込みを開始しない。外側サービスは既存responseComplete(id, delivered)を履歴サービスへ配送できる。応答配送失敗時は保存予約を取消す。
+
+実SS44 Master/HistoryApprovalStore/ManagerHistoryWrite/ManagerHttpHistoryと既存ManagerUsbHttp・HTTPパーサー/交換を組み合わせ、Basic GET/CSRF、prepare・新規物理承認・commit、未配送/別要求の完了時Flash物理操作0回、失敗取消、再準備後の正しい単回完了から保存までを模擬Flashで検証。GCC/Clang C++14 ASan/UBSanでSS44履歴承認試験各1/1、HTTP channel/exchange/USB HTTP/Basic/HTTPS/transport各6/6 PASS。SS44関連の変更前依存と試験58ファイル、変更後5ファイルのGit blob SHAを照合。0024の製品サービス構築・実TLS/USBからの配送・Secure認証および他機能の配送結合は残る。I1〜I6は未完、全体回帰/ARM/実機未検証。
