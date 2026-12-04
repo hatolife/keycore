@@ -130,3 +130,9 @@ C++14 GCC/Clang -Wall -Wextra -Werror ASan/UBSan各PASS。Chromiumで生成HTML�
 既存Managerの読取りページと `configurator/manager-history.js` を `scripts/sync_manager_history_ui.py` で同期し、固定CSPハッシュ付きの `ManagerHttpHistoryUi` を追加した。Basic・HTTP・管理USB・有効世代を要求し、Secureや既定Pico評価版では選択しない。履歴一覧の取得全体とキーマップ読取りを排他とし、ページ非表示/離脱後は再接続まで表示と操作を無効化する。既定の応答バッファ5120Bは変更しない。現生成応答10538B、結合試験は12288B応答枠を選択。小容量では拒否しチャネルを失効する。製品選択時のRAM/ARM実測は未実施。
 
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規UIと実HTTP交換/ルーター/履歴読取り（模擬ストア）各2/2 PASS。生成HTMLそのものをNode.jsで実行しCSP/Content-Length、排他、遅延応答破棄を確認。既存Manager Chromium/Playwright 7ケースPASS。局所CMake/CTest 3/3 PASS、生成同期検査PASS。アーカイブ15803826594のSHA256を検証し、変更した依存の差分を反映した局所試験。実HTTPブラウザー遷移は環境制約で拒否。実製品USB/TLS・実ストア/Flash・Secure認証GUI・全体回帰/ARM/実機は未完。コミット 3a0e1a0、559f62e、90cad40、4352a15、6e37751。状態は作業中。
+
+## 2026-12-04 SS44設定・履歴ページの実サービス結合
+
+履歴対応Basicページの読取り先を旧Pico用keymap APIからSS44のKCHI configuration APIへ変更し、固定長・予約領域・機種・キー/レイヤ数・両内部CRCを確認して現用RAMのTap Dance件数を表示する。旧Picoページは維持（305ea30、90df7ff、f36d90e、3399a2b）。生成HTTP応答10855B、試験枠12288B、既定5120Bは変更しない。生成同期、Node.js正常応答と異常8ケース、CSP・離脱失効、局所CTest 3/3 PASS。
+
+ManagerHttpBasicHistoryPageで既存の実設定・履歴サービスの読取り2ルートのみを登録し、配送/失効通知を結合（82ad3d2）。実SS44 Master/HistoryRuntime/HistoryApprovalStore/ManagerHttpSettingsService/ManagerUsbHttp、模擬Flash・リンクによる結合試験を追加（5764ef1、ed1a37c）。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。現用RAMと確定履歴の区別、分割受信送信、旧・書込み11ルート拒否、不正本文、FIDO競合、送信途中切断、旧CSRF拒否、追加Flash物理操作0回を確認。変更7ファイルのblob SHAをmainと照合。アーカイブ基準への差分反映試験であり全main回帰ではない。製品のUSB/NCM配線、Secure認証、編集・保存GUI、ARM容量と実機試験は未完。0024は作業中を維持。
