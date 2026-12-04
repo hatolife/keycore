@@ -1,3 +1,4 @@
+#include <manager_http_history_read.hpp>
 #include <manager_http_history.hpp>
 #include <keycore/manager_usb_http.hpp>
 #include <keycore/manager_http_router.hpp>
@@ -308,4 +309,41 @@ void testCommittedHistoryEntryRead(){
 	CHECK(reboot.store.readCommittedHistoryEntry({77,2,1},1,out,yes) && out==expected);
 	CHECK(p.operations==operations && p.entries==p.leaves && !p.active);
 }
-int main(){ testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
+void testHistoryRead(){
+	Port port; Fixture f(port); port.boot=true; CHECK(f.store.restoreAtBoot()); port.boot=false; f.save();
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHttpHistoryRead<Store> api(f.store,access,owner,coordinator);
+	const ManagerHttpRoute routes[]={api.route()}; ManagerHttpRouter<1> router(access,routes);
+	using S=ManagerHttpStatus; using T=ManagerTransport; using M=ManagerMode;
+	std::uint32_t now=5; ManagerHttpPeer peer{1,access.generation(),T::Http,true};
+	ConfigPacket request{},output{}; request[0]=1; request[1]=20; request[2]=13; std::size_t written=0;
+	auto call=[&](std::size_t size=16){ ++peer.connection; const char path[]="/api/v1/history-diagnostic"; const ManagerHttpRequest req{true,{path,sizeof(path)-1},{reinterpret_cast<const char*>(request.data()),size}}; return router.dispatch(req,peer,now,output.data(),output.size(),written); };
+	auto finish=[&](bool ok=true){ return router.responseComplete(peer.connection,ok,now); };
+	auto select=[&](M mode,T transport){ CHECK(access.select(mode,true)); peer.generation=access.generation(); peer.transport=transport; };
+	const auto operations=port.operations;
+	CHECK(call()==S::Denied && !written); select(M::Basic,T::Http);
+	CHECK(call(15)==S::Invalid && !written && finish());
+	request[4]=1; CHECK(call()==S::Invalid && finish()); request[4]=0;
+	CHECK(call()==S::Ok && written==16 && output[0]==1 && output[1]==20 && output[2]==13 && !output[3] && output[4]==3 && output[8]==1 && imageRead32(output.data()+12)==1 && finish());
+	request[1]=21; imageWrite32(request.data()+4,1); CHECK(call()==S::Ok && written==16 && imageRead32(output.data()+10)==f.entry(0) && finish());
+	request[1]=22; CHECK(call()==S::Ok && written==16 && finish());
+	request[9]=4; CHECK(call()==S::Invalid && finish()); request[9]=0;
+	imageWrite32(request.data()+4,2); CHECK(call()==S::Conflict && !written && finish()); imageWrite32(request.data()+4,1);
+	const auto fid=coordinator.beginFido(); CHECK(fid && call()==S::Busy && finish() && coordinator.finishFido(fid));
+	ManagerWriteTarget target{}; CHECK(coordinator.reserveNew(ManagerWriteKind::Save,peer.channel,peer.transport,now,target));
+	CHECK(call()==S::Busy && finish() && coordinator.cancelReservation(target));
+	CHECK(port.operations==operations);
+	CHECK(call()==S::Ok); auto wrong=peer; ++wrong.connection; CHECK(!router.permit(wrong,now) && router.permit(peer,now));
+	CHECK(f.map.set(0,0,key(9))); f.save(); CHECK(!router.permit(peer,now) && !finish());
+	CHECK(f.revision()==2); imageWrite32(request.data()+4,2);
+	select(M::Secure,T::VerifiedHttps); CHECK(call()==S::Denied && finish());
+	const auto login=owner.beginLogin(peer.channel,peer.transport,now); CHECK(login && owner.complete(peer.channel,login,true,now));
+	CHECK(call()==S::Ok && router.permit(peer,now)); owner.lock(); CHECK(!router.permit(peer,now) && !finish());
+	CHECK(call()==S::Denied && finish());
+	const auto again=owner.beginLogin(peer.channel,peer.transport,now); CHECK(again && owner.complete(peer.channel,again,true,now));
+	CHECK(call()==S::Ok && finish());
+	router.channelClosed(peer.channel,now); CHECK(call()==S::Denied && finish());
+	++peer.channel; CHECK(call()==S::Denied && finish());
+	CHECK(!port.active && port.entries==port.leaves);
+}
+int main(){ testHistoryRead(); testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
