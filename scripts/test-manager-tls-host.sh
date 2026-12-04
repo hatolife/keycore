@@ -37,7 +37,7 @@ for name in good other; do
 done
 for cxx in g++ clang++; do
 	for test in manager_tls_mbedtls manager_lwip_https_mbedtls; do
-		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/fake_lwip" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/auth/secret" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/fake_lwip" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
 		"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
 	done
 done
@@ -50,7 +50,7 @@ if [ -n "${LWIP_DIR:-}" ]; then
 		for source in "$LWIP_DIR"/src/core/*.c "$LWIP_DIR"/src/core/ipv4/*.c "$LWIP_DIR"/src/netif/ethernet.c; do
 			"$cc" -std=c11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -I"$root/tests/lwip_host" -I"$LWIP_DIR/src/include" -c "$source" -o "$objects/$(basename "$source" .c).o"
 		done
-		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/lwip_host" -I"$LWIP_DIR/src/include" -I"$MBEDTLS_DIR/include" "$root/tests/manager_lwip_real.cpp" "$objects"/*.o "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/auth/secret" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/lwip_host" -I"$LWIP_DIR/src/include" -I"$MBEDTLS_DIR/include" "$root/tests/manager_lwip_real.cpp" "$objects"/*.o "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
 		"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
 	done
 else
