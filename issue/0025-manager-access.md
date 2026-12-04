@@ -194,3 +194,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試
 ローカル回帰: 以前未実行だったa7e3966の待受停止を含むmanager_lwip_basic、manager_usb_http、manager_http_exchange、manager_http_channel、manager_http_response、manager_http_ui、manager_accessのGCC/Clang C++14 ASan/UBSan各7/7 PASS。ローカルに取得したアーカイブを元に修正3ファイルをmainとblob SHA一致させて試験した。全体は[ソース生成149235e](https://github.com/hatolife/keycore/commit/149235e0936bfb5d1df990420f2f6302e7d0b3db)（main f97979bと同じ追跡ソース）に対し`scripts/test-local.sh host`を実行。最初に0035のバックアップ試験2ファイルでtoolsのimport検索パス不足を発見し、[70db0b2](https://github.com/hatolife/keycore/commit/70db0b2d4015aae25c0dbe78d73507bc78fa34a0)で試験側だけ修正。再実行は終了コード0、KeyCore CTest 97/97、SS44 CTest 26/26、Python 49実行単位・290試験、Node/shell・一覧整合性検査PASS。全体sanitized/all、固定上流ステージ一式のローカル試験、OpenPGP.js相互運用、ブラウザーUI、FIDOエミュレーション、実機は未実施。製品コードの変更を0035に加えていない。
 
 残り: 実TLS/TCP BIOとUSB世代・信頼登録に拘束した論理HTTPセッションの接続、TLS込みARM生成・容量評価、SS44の製品共通サービス/物理許可・FIDO排他・設定保存と0024 I1〜I6の実型結合、必要な全体sanitized/ブラウザー回帰、0072実機確認。Basic読取り評価版のARM生成阻害は解消したが、実機以外の残作業があるため作業中を維持する。
+
+## 固定版TLSホスト試験の再実行手順（2026-12-04）
+
+[2a283d9](https://github.com/hatolife/keycore/commit/2a283d9d8124ed25ad6f5268ec675245c4f09fc6) で既存 `scripts/test-manager-tls-host.sh` を拡張。固定版Gitチェックアウト（変更・サブモジュール検査含む）または既存の公開上流アーカイブ検証を利用し、`PICO_FIDO_DIR` または既存 `MBEDTLS_DIR` から上流標準ホスト設定の静的ライブラリを一時ビルドする。既存 `MBEDTLS_LIB_DIR` 指定も維持するが、指定済みライブラリの由来は検証しない旨を明示する。試験用証明書・秘密鍵は一時生成し終了時に削除する。コマンドは `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-manager-tls-host.sh`。アーカイブの場合は隣接pico-sdk/picotoolまたはPICO_SDK_PATH/PICOTOOL_DIRを使用する。
+
+今回のローカル検証はPOSIX sh構文・ソース欠落拒否・OpenSSL一時証明書生成と正しい名前/信頼の検証・誤名/異なる証明書の拒否。スクリプトのGit blob SHAは5f225f110c838d21a46323797a5f0a08f948cd18で一致。固定版ライブラリのソースが現環境にないため、自動ビルド経路と実Mbed TLS通信試験の再実行は未実施。前回の通信試験成功と区別する。製品コード・Secure有効化は変更なし。次は実TLS/TCP BIOとUSB世代、論理管理チャネルの接続。
