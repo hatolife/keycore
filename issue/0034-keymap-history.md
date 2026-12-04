@@ -149,3 +149,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 `ManagerHttpHistory` は確定応答だけでなく準備・再認証開始の応答も内部要求番号で追跡し、未配送の一致する要求の通知で保存開始前の予約を取り消す。再認証試行/許可は既存Coordinatorの取消経路で失効させる。古い要求・重複通知は新しい操作に影響させず、再操作には新規予約を要求する。既存の確定応答配送後だけ保存を進める条件と直接APIの互換性は維持する。実装 ba2414c、Basic HTTP統合試験 fbd778d、Secure論理認証試験 0d83113。
 
 実SS44 Master/HistoryApprovalStore/Journalと模擬Flashで、Basicの準備未配送・旧通知・即時再準備・取消、Secureの再認証未配送による試行失効・旧通知拒否・再認証と物理承認後の保存を確認。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `ss44_history_approval_store` 各1/1 PASS。取得した生成専用アーカイブ15718935415のSHA256を確認し、差分を補ってコンパイラ依存ソース全60ファイルのblob SHAを0d83113と照合し全件一致。直接cloneはDNS制約で不可のためGitHub連携で取得。Secure試験の認証結果は模擬し、製品USB/TLS/GUI・最新ARM・全体回帰・実機は未実施。新しい通信経路や権限は公開していない。0034は作業中を維持し、0024/0031/0035/0082との製品統合を続ける。
+
+## HTTP確定履歴メタデータ読取り（2026-12-04）
+
+`ManagerHttpHistoryRead` に既存op20/21/22の固定16バイト形式を再利用する読取り専用ルートを追加した（85db8d8）。実SS44 Master/HistoryApprovalStoreと模擬Flashを使う結合試験を追加（4161087）。Basic/Secureの権限、要求形式・改訂不一致、FIDO/保存予約との排他、物理操作0回、誤要求、応答前の確定状態変更、ログアウト・切断時の失効を確認した。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規試験を含む局所試験が各PASS。生成専用アーカイブ15803826594のSHA256を確認（基準64252b9）。並行変更前のアーカイブに新規実装と試験を追加した局所検証であり、最新main全体の検証ではない。新規実装blobは7b9df712554a98cf114782630f80fbda899e5188。製品ルート登録・実USB/TLS・GUI、暗号化文書との実結合、最新ARM・全体回帰・実機は残る。作業中を維持する。
