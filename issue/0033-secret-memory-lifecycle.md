@@ -78,3 +78,7 @@ minimal/integratedの固定版Pico Fido PIN経路にGCC/Clang cleanup属性に�
 | 検証 | 固定版Mbed TLS/上流のホスト回帰、minimal/integrated ARM生成とリンク済みELF/LTO検査、0018/0029との容量・回帰確認が必要。実機は0074。 |
 
 上記が残るため0033は作業中を維持する。全RAMの完全消去を保証しない。
+
+## 2026-12-04 HTTP入力の即時消去
+
+HTTP受信枠の要求データをdispatch直後（成功・失敗とも）に消去し、応答配送に必要な状態だけを保持する。b9242e7、cb660c7、f6a65d8。受信枠・交換試験（8192a79、c05a66f）はGCC/Clang C++14 ASan/UBSan各2/2 PASS。TLS/lwIP/ブラウザーの別所有バッファ、実機と全体回帰は未確認。
