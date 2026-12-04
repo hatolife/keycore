@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: KCH/KCE・確定KCHI読戻し・Basic HTTP承認保存結合試験済み、暗号化文書/GUI/製品結合残り
+進捗: KCH/KCE文書・復旧GUI選択試験済み、認証付き製品入出力/保存残り
 
 ## 目的
 
@@ -139,3 +139,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 ## HTTP承認保存の配送完了結合（2026-12-04）
 
 [9b35f55](https://github.com/hatolife/keycore/commit/9b35f55e683ca6b6af57166d4fefe30b1e8f12b3) で0024/0025の共通HTTP交換の内部要求番号を履歴確認応答に拘束。Basicの既存HTTPパーサー/USB HTTPと実SS44 Master/HistoryApprovalStore/ManagerHistoryWriteを組み合わせた試験をGCC/Clang ASan/UBSanで各PASS。物理承認後でも未配送・誤要求・旧要求の完了時は物理書込み0回、配送失敗の予約取消、再準備と正しい一回限りの完了後の保存・改訂更新を検証。直接試験に番号なし拒否を追加。論理チャネルや対象番号をTCP要求番号で代替しない。詳細は[0024](0024-local-management.md)。製品の実USB/TLS/認証・GUI・暗号化文書接続、最新ARM/全体回帰/実機は未完。
+
+## 本体履歴の暗号化文書連携（2026-12-04）
+
+0035でKCH/KCEの内部文書検証、全履歴または明示IDの個別抽出、復旧GUI選択を接続。KCHI内のTap Danceを含めて保持する。Python 4/4（Node.jsとの正常/異常35ケース比較を含む）およびChromium/Playwrightの選択・遅延出力破棄試験PASS。詳細・コミット・試験制約は[0035](0035-selective-backup.md)を参照。製品Secure認証付き読出し/復元・Flash反映・コメント/日時の製品保存・全体回帰・ARM・実機は残る。旧PC履歴と本体形式を混同せず、旧PC側置換計画からの本体形式取込は拒否する。
