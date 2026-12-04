@@ -1,10 +1,13 @@
 #include "manager_owner_store.hpp"
+#include "manager_http_credential_provider.hpp"
+#include <keycore/manager_http_owner_auth.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <mbedtls/md.h>
 #else
 #include <openssl/hmac.h>
 #endif
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
@@ -70,4 +73,38 @@ void testStore(){
 	CHECK(!reopened.replace(loaded.owner.attempts,nextAttempt) && reopened.initialState()==S::Unavailable);
 	Log reboot2(flash,auth); Store damaged(reboot2,permit,factory,8); CHECK(!damaged.loadRecovery(loaded) && damaged.initialState()==S::Unavailable);
 }
-int main(){ testStore(); std::cout<<"owner store PASS\n"; }
+void testHttpCredential(){
+	Flash flash; Auth auth; auth.key.fill(0x42); Log log(flash,auth);
+	bool permitted=true; auto permit=[&](){ return permitted; }; auto factory=[](){ return true; };
+	using Store=ManagerOwnerStore<Log,decltype(permit),decltype(factory)>;
+	Store store(log,permit,factory,8); auto initial=record(1);
+	const auto* password=reinterpret_cast<const std::uint8_t*>("test passphrase"); constexpr std::size_t length=15;
+	CHECK(createManagerCredential(initial.owner.credential,1,ManagerKdfMin,password,length,[](std::uint8_t* p,std::size_t n){ for(std::size_t i=0;i<n;++i){ p[i]=static_cast<std::uint8_t>(i+1); } return true; }));
+	CHECK(store.commitInitial(initial.owner,[](){ return true; })==C::Saved);
+	ManagerAccess access({true,true,false}); CHECK(access.select(ManagerMode::Secure,true));
+	ManagerOwnerSession owner(access); ManagerSecretLifecycle secrets(access,owner);
+	struct Port {
+		std::uint32_t now=10; bool live=true,allowed=true;
+		std::uint32_t clock() const{ return now; }
+		bool connected(const ManagerHttpPeer&) const{ return live; }
+		bool authenticationPermitted(const ManagerHttpPeer&) const{ return allowed; }
+	} port;
+	ManagerHttpCredentialProvider<Store,Port> provider(owner,secrets,store,port,8);
+	ManagerHttpOwnerAuth<decltype(provider)> service(access,owner,provider); const ManagerHttpRoute routes[]={service.route()}; ManagerHttpRouter<1> router(access,routes);
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,0}; std::uint8_t out[32]{}; std::size_t written=0;
+	using Status=ManagerHttpStatus;
+	auto request=[&](const char* path,const char* body,std::size_t size){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{body,size}},peer,port.now,out,sizeof(out),written); };
+	auto deliver=[&](bool delivered=true){ return router.responseComplete(peer.connection,delivered,port.now); };
+	auto begin=[&](){ CHECK(request("/api/v1/owner-login-begin",nullptr,0)==Status::Ok && written==4); const auto id=manager_owner_format_detail::get32(out); CHECK(id && deliver()); return id; };
+	auto verify=[&](std::uint32_t id,const std::uint8_t* pass,std::size_t n){ std::uint8_t body[132]{}; manager_owner_format_detail::put32(body,id); std::copy_n(pass,n,body+4); return request("/api/v1/owner-authenticate",reinterpret_cast<const char*>(body),n+4); };
+	auto id=begin(); CHECK(verify(id,password,length-1)==Status::Denied); deliver();
+	ManagerAttemptRecord attempts; CHECK(store.load(attempts) && attempts.remaining==7);
+	id=begin(); CHECK(verify(id,password,length)==Status::Ok && deliver()); CHECK(owner.authenticated(peer.channel,port.now) && !secrets.managerLease(peer.channel,port.now));
+	CHECK(store.load(attempts) && attempts.remaining==8 && attempts.revision==4);
+	CHECK(request("/api/v1/owner-logout",nullptr,0)==Status::Ok && deliver() && !owner.authenticated(peer.channel,port.now));
+	id=begin(); port.allowed=false; CHECK(verify(id,password,length)==Status::Denied); deliver(); CHECK(store.load(attempts) && attempts.revision==4);
+	port.allowed=true; CHECK(verify(id,password,length)==Status::Ok && !deliver(false) && !owner.authenticated(peer.channel,port.now));
+	id=begin(); permitted=false; CHECK(verify(id,password,length)==Status::Denied); deliver(); CHECK(!owner.authenticated(peer.channel,port.now));
+	permitted=true; Log reboot(flash,auth); Store reopened(reboot,permit,factory,8); CHECK(reopened.load(attempts) && attempts.remaining==8 && attempts.revision==6);
+}
+int main(){ testStore(); testHttpCredential(); std::cout<<"owner store PASS\n"; }
