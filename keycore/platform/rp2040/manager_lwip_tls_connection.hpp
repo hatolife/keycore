@@ -69,7 +69,10 @@ public:
 		const auto result=link_.poll(epoch,now); if(result==Result::Ready){ state_=State::Open; }
 		if((result!=Result::Pending && result!=Result::Ready) || !flush()){ finish(false); return Result::Failed; } return result;
 	}
-	bool authorized(const ManagerTlsLinkEpoch& epoch,std::uint32_t now){ return valid(epoch,now) && state_==State::Open && link_.authorized(epoch,now); }
+	bool authorized(const ManagerTlsLinkEpoch& epoch,std::uint32_t now){
+		if(!valid(epoch,now) || state_!=State::Open){ return false; }
+		if(!link_.authorized(epoch,now)){ finish(false); return false; } return true;
+	}
 	Result read(const ManagerTlsLinkEpoch& epoch,std::uint32_t now,std::uint8_t* data,std::size_t capacity,std::size_t& count){
 		count=0; if(!authorized(epoch,now)){ abort(); return Result::Failed; }
 		const auto result=tls_.read(data,capacity,count); if((result!=Result::Pending && result!=Result::Ready) || !flush()){ count=0; finish(false); return Result::Failed; } return result;
