@@ -124,6 +124,7 @@ if [ "$mode" = all ]; then
 	fi
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 	python3 tests/test_manager_passkey_ui.py
+	python3 tests/test_manager_history_ui.py
 else
 	printf 'SKIP: browser UI test (use all)\n'
 fi
