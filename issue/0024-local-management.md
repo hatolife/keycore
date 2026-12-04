@@ -115,3 +115,8 @@ C++14 GCC/Clang -Wall -Wextra -Werror ASan/UBSan各PASS。Chromiumで生成HTML�
 - d40e7f0で固定ルート表、単一要求の配送先拘束、再許可拒否、異常応答消去、完了通知・切断配送を共通化。GCC/Clang各1件成功。
 - 64252b9でPico Basic評価版の読取り専用ルートに接続、ARM生成成功（run 47254782993、SHA256照合）。Secure製品は未有効。
 - 187490cで実SS44履歴保存サービスを共通ルーター経由の配送試験に結合。GCC/Clang C++14 ASan/UBSan各1件成功。誤要求・配送失敗時にFlash書込みを拒否し、正しい配送完了後だけ保存。実製品SS44の通信配線・認証GUI・保存庫・各サービスの結合は残る。
+
+### 2026-12-04 KCKM/KCHIのHTTP配送失敗対策
+- KCHIでは準備/再認証開始の応答を内部要求番号へ拘束し、未配送時に共有Coordinatorで予約と再認証を取り消す。共通ルーターから送信直前の失効も再検査可能にした（e522c1b / 253d8f5、試験 d3f28bb / d52c10f）。
+- KCKMの既存準備・内部再認証にも同様の配送完了/再許可境界を追加（0731f5e、試験 b592873）。既存通信形式・権限、直接呼出しとRAM適用の互換性を維持し、Flash書込みを新規公開しない。KCKMの再認証は既存内部APIのままで、製品HTTP認証経路の公開ではない。
+- 生成専用アーカイブ15718935415をSHA256照合して復元し、必要差分を反映したローカルC++14 GCC/Clang -Wall -Wextra -Werror ASan/UBSanのmanager_http_keymap、manager_http_configurationが各2/2 PASS。KCHIの全17コンパイラ依存ファイルをd3f28bbと照合済み、追加のルーターおよび変更4ファイルもblob SHA一致。期限、未配送、旧/重複通知、再認証取消、正常再適用を確認。実SS44/Picoの製品ルート登録・USB/TLS/GUI・認証/Flashの全体統合・最新ARM・全回帰・実機は未完。I1〜I6および0024の状態は変更しない。
