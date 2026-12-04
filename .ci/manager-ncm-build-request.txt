@@ -1,2 +1,2 @@
-0025 isolated Manager NCM UF2 evaluation
-source=4dc13afe1d0b77ca57cd370c301594746d5ff573
+0025 isolated Manager NCM UF2 evaluation after TCP reuse fix
+source=d7a1ca27ce36d93778177523fc11097ffe84f5a4
