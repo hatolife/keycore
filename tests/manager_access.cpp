@@ -28,6 +28,7 @@ void testModes(){
 		CHECK(access.admit(op,evidence(T::VerifiedHttps,false,false,false,false))==publicOp);
 	}
 	CHECK(access.admit(O::ReadPasskeys,evidence(T::VerifiedHttps,true,false,false,false)));
+	CHECK(!access.admit(O::UnlockVault,evidence(T::VerifiedHttps,true,false,false,false)) && !access.admit(O::UnlockVault,evidence(T::VerifiedHttps,false,true,false,false)) && access.admit(O::UnlockVault,evidence(T::VerifiedHttps,true,true,false,false)));
 	CHECK(!access.admit(O::DeletePasskey,evidence(T::VerifiedHttps,true,false,true,false)));
 	CHECK(!access.admit(O::DeletePasskey,evidence(T::VerifiedHttps,false,true,true,false)));
 	CHECK(!access.admit(O::DeletePasskey,evidence(T::VerifiedHttps,true,true,false,false)));
