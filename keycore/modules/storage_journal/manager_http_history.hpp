@@ -13,7 +13,7 @@ template<class Store> class ManagerHttpHistory {
 	ManagerOwnerSession& owner_;
 	ManagerHttpPeer peer_{};
 	std::uint32_t session_=0,started_=0;
-	std::uint64_t target_=0,commitConnection_=0;
+	std::uint64_t target_=0,reservationConnection_=0,commitConnection_=0;
 	R result_=R::Idle;
 	bool delivered_=false;
 	bool allowed(const ManagerHttpPeer& p,std::uint32_t now){
@@ -22,7 +22,7 @@ template<class Store> class ManagerHttpHistory {
 		return access_.mode()==ManagerMode::Secure && p.transport==ManagerTransport::VerifiedHttps && owner_.sessionId(p.channel,now);
 	}
 	bool same(const ManagerHttpPeer& p,std::uint64_t target,std::uint32_t now){ return target && target==target_ && peer_.channel==p.channel && peer_.generation==p.generation && peer_.transport==p.transport && allowed(p,now) && (access_.mode()==ManagerMode::Basic || owner_.sessionId(p.channel,now)==session_); }
-	void clear(){ peer_={}; session_=started_=0; target_=commitConnection_=0; result_=R::Idle; delivered_=false; }
+	void clear(){ peer_={}; session_=started_=0; target_=reservationConnection_=commitConnection_=0; result_=R::Idle; delivered_=false; }
 	static std::uint64_t readId(const char* p){ std::uint64_t v=0; for(unsigned i=0;i<8;++i){ v|=std::uint64_t(static_cast<unsigned char>(p[i]))<<(8*i); } return v; }
 	static void writeId(std::uint8_t* p,std::uint64_t v){ for(unsigned i=0;i<8;++i){ p[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
 	// HTTP履歴操作の結果には固定値を用い、内部enumの並び順を通信仕様にしない。
@@ -83,7 +83,7 @@ public:
 			}
 			clear(); peer_=peer; session_=owner_.sessionId(peer.channel,clock()); target_=target; started_=now; result_=R::Pending;
 			if(!same(peer,target,clock())){ writer_.cancel(); clear(); return S::Denied; }
-			writeId(out,target); written=8; return S::Ok;
+			reservationConnection_=peer.connection; writeId(out,target); written=8; return S::Ok;
 		}
 		if(req.body.size!=8){ return S::Invalid; }
 		const auto id=readId(req.body.data);
@@ -99,9 +99,10 @@ public:
 		if(req.path.equals("/api/v1/history-auth-begin")){
 			if(!out || capacity<4){ return S::Invalid; }
 			const auto auth=writer_.beginReauth(peer,id,now); if(!auth){ return S::Denied; }
-			imageWrite32(out,auth); written=4; return S::Ok;
+			reservationConnection_=peer.connection; imageWrite32(out,auth); written=4; return S::Ok;
 		}
 		if(!peer.connection || !out || capacity<1){ return S::Invalid; }
+		reservationConnection_=0;
 		result_=writer_.confirm(peer,id,true,clock,guard);
 		if(result_==R::Pending && writer_.writing()){ commitConnection_=peer.connection; }
 		out[0]=wire(result_); written=1; return S::Ok;
@@ -116,6 +117,12 @@ public:
 	// 確認を実行した単一TCP要求の配送完了だけを外側の信頼済み通信層から受理する。
 	bool responseComplete(std::uint64_t connection,bool delivered,std::uint32_t now){
 		poll(now);
+		// 準備・再認証開始の応答を失った場合も、識別できない予約を取り消す。
+		if(connection && connection==reservationConnection_){
+			reservationConnection_=0;
+			if(!delivered && result_==R::Pending && !writer_.writing()){ writer_.cancel(); result_=R::Aborted; }
+			return false;
+		}
 		if(!connection || connection!=commitConnection_ || !same(peer_,target_,now) || !writer_.writing() || result_!=R::Pending || delivered_){ return false; }
 		commitConnection_=0;
 		if(!delivered){ writer_.cancel(); result_=R::Aborted; return false; }
