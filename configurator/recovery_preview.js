@@ -27,6 +27,13 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClea
 			label.append(check,doc.createTextNode(({keyboard:'キーマップ履歴',revision:'個別世代',inventory:'認証情報台帳'})[kind]));section.append(label);
 			if(kind==='inventory'){
 				const inventory=doc.createElement('div');renderRecoveryInventory(inventory,data);section.append(inventory);
+			}else if(data.version===2){
+				const history=RecoveryBackup.deviceHistory(data,kind==='revision'),list=doc.createElement('ul');
+				if(kind==='keyboard'){section.append(element('p','確定改訂 '+history.revision+' / 履歴上限 '+history.history_limit+' / プロファイル上限 '+history.profile_limit));}
+				for(const item of history.items){
+					list.append(element('li',(item.profile?'プロファイル ':'履歴 ')+item.id+' / '+item.name+' / SS44 44キー・5層'+(item.active?' / 使用中':'')+(item.protected?' / 保護済み':'')+(item.recovery_required?' / 復帰必須':'')));
+				}
+				section.append(list,element('p','本体形式には保存日時・コメントは含まれません。'));
 			}else{
 				const list=doc.createElement('ul');
 				for(const item of data.items){const map=RecoveryBackup.keymap(item.image);list.append(element('li','世代 '+item.id+' / '+item.name+' / '+item.saved_at+' / 機種 '+map.board+' / '+map.keys+'キー・'+map.layers+'層'+(item.id===data.active?' / 使用中':'')+(item.protected?' / 保護済み':'')+(item.comment?' / '+item.comment:'')));}
