@@ -1,2 +1,2 @@
-0025 local regression source archive
-source=f97979bc0d4898781813b3f70ece38dfde3df0f4
+0022: full local regression source archive
+source=dd86b7f416f23265f3673887880715a468b700db

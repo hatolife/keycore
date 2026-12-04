@@ -16,9 +16,21 @@ jobs:
           persist-credentials: false
       - name: Package tracked public source only
         run: |
+          revision=$(sed -n 's/^source=//p' .ci/keycore-source-request.txt)
+          printf '%s\n' "$revision" | grep -Eq '^[0-9a-f]{40}
+          (cd local-source && sha256sum keycore-source.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keycore-local-test-source
+          path: local-source/
+          if-no-files-found: error
+          retention-days: 1
+
+          git fetch --depth=1 origin "$revision"
+          test "$(git rev-parse FETCH_HEAD)" = "$revision"
           mkdir -p local-source
-          git archive --format=tar.gz --prefix=KeyCore/ HEAD -- AGENTS.md README.md LICENSE NOTICE.md LICENSES CMakeLists.txt .gitignore .github keycore keyboards scripts tests tools configurator docs issue > local-source/keycore-source.tar.gz
-          git rev-parse HEAD > local-source/source-revision.txt
+          git archive --format=tar.gz --prefix=KeyCore/ "$revision" -- AGENTS.md README.md LICENSE NOTICE.md LICENSES CMakeLists.txt .gitignore .github keycore keyboards scripts tests tools configurator docs issue > local-source/keycore-source.tar.gz
+          printf '%s\n' "$revision" > local-source/source-revision.txt
           (cd local-source && sha256sum keycore-source.tar.gz > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
