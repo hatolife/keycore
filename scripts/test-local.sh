@@ -16,6 +16,7 @@ run_cpp(){
 	cmake --build "build/test-$name"
 	ctest --test-dir "build/test-$name" --output-on-failure --no-tests=error
 	KEYCORE_VIAL_HISTORY_DECODER="$root/build/test-$name/keycore_vial_history_decode_tests" python3 tests/test_import_vial_history.py
+	python3 tests/test_history_backup_native.py "$root/build/test-$name/keycore_history_backup_codec_tests"
 	cmake -S keyboards/ss44 -B "build/test-ss44-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DKEYCORE_ROOT="$root/keycore" "$@"
 	cmake --build "build/test-ss44-$name"
 	ctest --test-dir "build/test-ss44-$name" --output-on-failure --no-tests=error
@@ -94,6 +95,7 @@ if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 	python3 tests/test_backup_openpgp.py
 	python3 tests/test_backup_passphrase.py
 	python3 tests/test_backup_mixed.py
+	python3 tests/test_history_backup_crypto.py
 else
 	printf 'SKIP: OpenPGP host test (requires gpg and gpgconf)\n'
 fi
