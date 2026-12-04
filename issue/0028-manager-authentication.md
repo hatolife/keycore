@@ -163,3 +163,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。tests/manager_enrollm
 ## 0015回帰からの確認事項（2026-12-03）
 
 固定505b5b22a88b24668acf8ea3633f2ce5fca6d62dの共通CTestでGCC/Clangともmanager_owner_auth（tests/manager_owner_auth.cpp:27、DeletePasskeyのadmit条件）が失敗した。現在の認証・物理承認仕様との照合および最新固定版での再検証を行う。0015側では認証条件・期待値を変更していない。詳細は0015/0022。
+
+## 2026-12-04 所有者認証HTTPルート
+
+`manager_http_owner_auth.hpp`（0fa21ac）で検証済みHTTPS専用のログイン開始・認証・ログアウトを追加。既存試行制限とセッションを利用し、応答未配送・チャネル終了時は失効。試行IDは認証証拠ではない。`manager_owner_auth.cpp`（bc859a1）は模擬資格情報検証と実試行制限を使い、GCC/Clang C++14 ASan/UBSan各PASS。固定版KDF/永続ストア/製品TLSの結合は別途必要。
