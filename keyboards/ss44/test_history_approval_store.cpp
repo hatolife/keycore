@@ -1,3 +1,4 @@
+#include <manager_http_settings_service.hpp>
 #include <manager_http_history_read.hpp>
 #include <manager_http_history.hpp>
 #include <keycore/manager_usb_http.hpp>
@@ -390,4 +391,43 @@ void testManagerNormalSave(bool secure){
 	Fixture reboot(p); p.boot=true; CHECK(reboot.store.restoreAtBoot()); p.boot=false;
 	CHECK(reboot.revision()==f.revision() && reboot.actions[0].usage==11 && p.entries==p.leaves && !p.active);
 }
-int main(){ testManagerNormalSave(false); testManagerNormalSave(true); testHistoryRead(); testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
+void testCombinedSettingsService(){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false;
+	Fixture source(p); CHECK(source.map.set(0,0,key(12))); source.scan(0); source.scan(5);
+	DanceEntry dance{1,0,{{key(20),{},{}},key(21),1}}; std::array<std::uint8_t,48> danceImage{};
+	CHECK(saveDanceImage(source.map,BoardId,&dance,1,danceImage.data(),danceImage.size()) && source.master.applyDanceImage(source.map,danceImage.data(),danceImage.size(),5,true,true));
+	HistoryRuntime runtime(f.master,f.map),src(source.master,source.map); HistoryRuntime::Legacy scratch{}; HistoryRuntime::Image image{},out{}; CHECK(src.capture(scratch,image));
+	f.scan(0); f.scan(5);
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	struct Evidence {
+		Fixture& fixture; std::uint32_t now=5; bool allowed=true,remote=true;
+		std::uint32_t clock() const{ return now; }
+		bool idle(std::uint32_t tick){ return fixture.master.inputsReleased(tick,remote); }
+		bool guard(){ return allowed && idle(now); }
+		HistoryApplyEvidence current(){ return {now,allowed,idle(now)}; }
+	} evidence{f};
+	ManagerHttpSettingsService<HistoryRuntime,Store,Evidence> service(runtime,scratch,f.store,evidence,BoardId,77,access,owner,coordinator);
+	const ManagerHttpRoute routes[]={service.configurationRoute(),service.historyRoute(),service.historyReadRoute()}; ManagerHttpRouter<3> router(access,routes);
+	CHECK(access.select(ManagerMode::Basic,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true}; std::size_t written=0; using S=ManagerHttpStatus;
+	auto dispatch=[&](const char* path,const std::uint8_t* data,std::size_t size){ const ManagerHttpRequest req{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}}; ++peer.connection; return router.dispatch(req,peer,evidence.now,out.data(),out.size(),written); };
+	auto finish=[&](bool ok){ return router.responseComplete(peer.connection,ok,evidence.now); };
+	std::array<std::uint8_t,8> token{}; ConfigPacket diagnostic{}; diagnostic[0]=1; diagnostic[1]=20;
+	auto prepare=[&](const char* path,const std::uint8_t* data,std::size_t size){ CHECK(dispatch(path,data,size)==S::Ok && written==token.size()); std::copy_n(out.data(),token.size(),token.data()); CHECK(finish(true)); };
+	auto send=[&](const char* path){ return dispatch(path,token.data(),token.size()); };
+	prepare("/api/v1/configuration-prepare",image.data(),image.size());
+	CHECK(dispatch("/api/v1/history-save-prepare",nullptr,0)==S::Denied); finish(true);
+	CHECK(dispatch("/api/v1/history-diagnostic",diagnostic.data(),diagnostic.size())==S::Busy); finish(true);
+	CHECK(coordinator.physical(1,evidence.now) && send("/api/v1/configuration-commit")==S::Ok && finish(true)); CHECK(f.actions[0].usage==12 && f.master.danceCount()==1 && !p.operations);
+	CHECK(dispatch("/api/v1/configuration",nullptr,0)==S::Ok && written==image.size() && out==image && finish(true));
+	prepare("/api/v1/history-save-prepare",nullptr,0);
+	CHECK(dispatch("/api/v1/configuration-prepare",image.data(),image.size())==S::Denied); finish(true);
+	CHECK(coordinator.physical(2,evidence.now) && send("/api/v1/history-commit")==S::Ok && out[0]==1);
+	service.advance(); CHECK(!p.operations && !f.store.stagedPending()); CHECK(!finish(false)); service.advance(); CHECK(!p.operations);
+	prepare("/api/v1/history-save-prepare",nullptr,0); CHECK(coordinator.physical(3,evidence.now) && send("/api/v1/history-commit")==S::Ok && out[0]==1 && finish(true));
+	for(unsigned i=0;i<120;++i){ service.advance(); }
+	CHECK(send("/api/v1/history-status")==S::Ok && written==1 && out[0]==2 && finish(true) && f.revision()==1 && p.operations);
+	CHECK(dispatch("/api/v1/history-diagnostic",diagnostic.data(),diagnostic.size())==S::Ok && written==16 && imageRead32(out.data()+12)==1 && finish(true));
+	Fixture reboot(p); p.boot=true; CHECK(reboot.store.restoreAtBoot()); p.boot=false; HistoryRuntime restored(reboot.master,reboot.map);
+	CHECK(restored.capture(scratch,out) && out==image && reboot.revision()==1 && p.entries==p.leaves && !p.active);
+}
+int main(){ testCombinedSettingsService(); testManagerNormalSave(false); testManagerNormalSave(true); testHistoryRead(); testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
