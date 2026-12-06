@@ -12,6 +12,7 @@ function fixture(){
 			else{const padded=new Uint8Array(32);padded.set(bytes);if(mode==='padding'){padded[31]=1;}r.set(padded.slice(p[9]*8,p[9]*8+8),8);if(mode==='change'&&p[8]===1&&p[9]===3){revision++;}}
 		}
 		if(mode==='sequence'){r[2]^=1;}
+		if((mode==='entry-revision'&&p[1]===21)||(mode==='name-revision'&&p[1]===22)){v.setUint32(4,revision+1,true);}
 		if(mode==='delay'){await new Promise(r=>resume=r);}
 		return r;
 	};
@@ -30,7 +31,11 @@ async function testUi(){
 async function test(){
 	await testUi();
 	const f=fixture(),value=await f.client.refresh();assert.deepEqual(value.entries.map(x=>x.name),['現用','保護']);assert.equal(f.calls,12);assert.ok(Object.isFrozen(value.entries[0]));
-	for(const mode of ['bad-count','duplicate','padding','change','sequence']){const f=fixture();f.mode=mode;await assert.rejects(f.client.refresh());}
+	for(const mode of ['bad-count','duplicate','padding','sequence']){const f=fixture();f.mode=mode;await assert.rejects(f.client.refresh());}
+	for(const mode of ['entry-revision','name-revision','change']){
+		const f=fixture();f.mode=mode;
+		await assert.rejects(f.client.refresh(),error=>error.constructor.name==='HistoryRevisionChanged');
+	}
 	const delayed=fixture();delayed.mode='delay';const task=delayed.client.refresh();await assert.rejects(delayed.client.refresh());delayed.client.invalidate();delayed.resume();await assert.rejects(task);assert.equal(delayed.calls,1);
 	const csrf='0123456789abcdef0123456789abcdef';Object.defineProperty(globalThis,'location',{configurable:true,value:{protocol:'http:'}});Object.defineProperty(globalThis,'isSecureContext',{configurable:true,value:false,writable:true});
 	assert.throws(()=>createHistoryHttpRequest(csrf,'secure'));assert.throws(()=>createHistoryHttpRequest('bad','basic'));

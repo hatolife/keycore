@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: KCH/KCE文書・復旧GUI選択試験済み、認証付き製品入出力/保存残り
+進捗: Manager確定履歴の表示・失効をホスト検証済み、認証付き製品入出力/保存残り
 
 ## 目的
 
@@ -173,3 +173,9 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 ### SS44実サービスとの結合
 
 0024のKCHI読取りページとManagerHttpBasicHistoryPageを実SS44 Master/HistoryRuntime/HistoryApprovalStore/ManagerHttpSettingsService/ManagerUsbHttpへ結合。模擬Flashで初回確定後の未保存キー・Tap Dance変更と確定履歴情報を区別し、読取り専用ルート、FIDO競合、切断失効、追加Flash物理操作0回を確認。GCC/Clang C++14 ASan/UBSan各PASS、CTest登録済み（82ad3d2、5764ef1、ed1a37c）。製品USB/TLS・編集/保存GUI・最新ARM・全回帰は未完。作業中を維持する。
+
+### Manager確定履歴の表示・失効回帰（2026-12-06）
+
+対象ブランチの開始HEADが0082の検証済みコミット `ec7ae4df2342ef8eaa918199e845cffcc4b900bf` と一致することを確認した。既存のop20/21/22で取得し、最後のop20で一致を確認した一覧を表示する。取得中の改訂不一致と項目取得時のHTTP 409では一覧を消去し、明示的な再読込みを案内する。生成Basicページのホスト試験で確定表示、再取得開始時の表示消去、改訂競合後の再取得、ページ非表示時の遅延応答破棄を確認した。Node.jsの履歴試験およびPython履歴診断18件も成功した。
+
+通常ホスト試験は共通CTest 105/105、SS44 CTest 27/27が成功した。OpenPGP鍵生成でgpgが終了コード2を返して一括試験が停止した。別途 `gpg-agent` を起動してUnixソケットのbindが `Operation not permitted` となることを確認した。後続の上流検証・Flash予約・サイズ・生成同期・issue一覧の検査は個別に実行した。Playwrightが環境にないためブラウザー試験は未実行。固定コミットの作成はGit管理領域が読み取り専用のためControllerに委ねる。認証付き製品入出力・保存、OpenPGPを含む全体合格、ARMビルド、実機確認は残るため、状態は作業中を維持する。

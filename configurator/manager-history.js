@@ -9,7 +9,9 @@ function createHistoryHttpRequest(csrf,mode){
 		const timer=setTimeout(()=>controller.abort(),5000);
 		try{
 			const response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
-			if(controller.signal.aborted||response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'||response.headers.get('Content-Length')!=='16'){throw Error('History unavailable');}
+			if(controller.signal.aborted){throw Error('History unavailable');}
+			if(packet[1]!==20&&response.status===409){throw new HistoryRevisionChanged();}
+			if(response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'||response.headers.get('Content-Length')!=='16'){throw Error('History unavailable');}
 			const data=new Uint8Array(await response.arrayBuffer());
 			if(controller.signal.aborted||data.length!==16){throw Error('Invalid history response');}
 			return data;
@@ -18,6 +20,8 @@ function createHistoryHttpRequest(csrf,mode){
 	request.abort=()=>{if(pending){pending.abort();}};
 	return request;
 }
+class HistoryRevisionChanged extends Error{}
+
 // 既存op20/21/22の確定状態を照合し、途中の一覧や失効した一覧を返さない。
 function createHistoryManager(request){
 	if(typeof request!=='function'){throw Error('Invalid history transport');}
@@ -46,11 +50,12 @@ function createHistoryManager(request){
 			if(value.ready){
 				for(let i=0;i<value.historyCount+value.profileCount;i++){
 					const r=await exchange(e,21,value.revision,i),v=new DataView(r.buffer,r.byteOffset,r.byteLength),id=v.getUint32(10,true),flags=r[14],length=r[15];
-					if(v.getUint32(4,true)!==value.revision||r[8]!==i||r[9]||!id||ids.has(id)||flags>15||length>32||((flags&2)&&!(flags&1))){throw Error('Invalid history entry');}
+					if(v.getUint32(4,true)!==value.revision){throw new HistoryRevisionChanged();}
+					if(r[8]!==i||r[9]||!id||ids.has(id)||flags>15||length>32||((flags&2)&&!(flags&1))){throw Error('Invalid history entry');}
 					const bytes=new Uint8Array(32);
 					for(let part=0;part<4;part++){
 						const n=await exchange(e,22,value.revision,i,part);
-						if(new DataView(n.buffer,n.byteOffset,n.byteLength).getUint32(4,true)!==value.revision){throw Error('History revision changed');}
+						if(new DataView(n.buffer,n.byteOffset,n.byteLength).getUint32(4,true)!==value.revision){throw new HistoryRevisionChanged();}
 						bytes.set(n.slice(8),part*8);
 					}
 					if(bytes.slice(length).some(Boolean)){throw Error('Invalid history name padding');}
@@ -60,7 +65,7 @@ function createHistoryManager(request){
 				}
 				if(entries.filter(x=>x.flags&1).length!==value.profileCount||entries.filter(x=>x.flags&2).length!==(value.profileCount?1:0)){throw Error('Invalid history counts');}
 				const after=await info(e);
-				if(!raw.slice(4).every((b,i)=>b===after.raw[i+4])){throw Error('History changed; refresh explicitly');}
+				if(!raw.slice(4).every((b,i)=>b===after.raw[i+4])){throw new HistoryRevisionChanged();}
 			}
 			current(e);return Object.freeze({diagnostic:value,entries:Object.freeze(entries)});
 		}finally{busy=false;}
@@ -85,7 +90,14 @@ function mountHistoryManager(root,client){
 			const requiredKiB=(2*align(align(32+2016*(h.history+h.profiles)+12,256)+256,4096)+8192)/1024;
 			status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 固定予約 '+h.kib+'KiB / 現在の上限での最小必要容量 '+requiredKiB+'KiB / 固定予約との差 '+(h.kib-requiredKiB)+'KiB';
 			for(const row of result.entries){list.append(el('li',((row.flags&1)?'プロファイル':'履歴')+' #'+row.id+' '+(row.name||'（名称なし）')+((row.flags&2)?' [現用]':'')+((row.flags&4)?' [保護]':'')+((row.flags&8)?' [復帰必須]':'')));}
-		}catch(_){if(active){list.replaceChildren();status.textContent='取得に失敗しました。再接続または再認証してください。';}}
+		}catch(error){
+			if(active){
+				list.replaceChildren();
+				status.textContent=error instanceof HistoryRevisionChanged
+					?'確定履歴が更新されました。履歴を読み込み直してください。'
+					:'取得に失敗しました。再接続または再認証してください。';
+			}
+		}
 		finally{busy=false;if(active){refresh.disabled=false;}}
 	};
 	section.append(el('h2','本体履歴・プロファイル'),refresh,status,list);root.replaceChildren(section);
