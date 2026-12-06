@@ -9,6 +9,10 @@ spec = importlib.util.spec_from_file_location('stage_tinyusb_ncm', Path(__file__
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 FIXTURE = b'''#include "net_device.h"
+static const ntb_parameters_t ntb_parameters = {
+  .wNdbInDivisor            = 1,
+  .wNdbOutDivisor           = 1,
+};
 void netd_init(void) {
   memset(&ncm_interface, 0, sizeof(ncm_interface));
 }
@@ -32,6 +36,10 @@ class StageNcmTest(unittest.TestCase):
 			self.assertEqual(path.read_bytes(),FIXTURE)
 			self.assertEqual((dest/'other').read_text(),'unchanged')
 			self.assertEqual(out.count('keycore_ncm_reset();'),1)
+			self.assertIn('  .wNdbInDivisor            = 4,',out)
+			self.assertIn('  .wNdbOutDivisor           = 4,',out)
+			self.assertNotIn('  .wNdbInDivisor            = 1,',out)
+			self.assertNotIn('  .wNdbOutDivisor           = 1,',out)
 			self.assertLess(out.index('keycore_ncm_alternate(ncm_interface'),out.index('tud_network_recv_renew_r'))
 			with self.assertRaises(ValueError):
 				mod.stage(source,dest)
@@ -41,7 +49,7 @@ class StageNcmTest(unittest.TestCase):
 				mod.patch(FIXTURE+b'changed')
 
 	def test_bad_anchors(self):
-		for raw in (FIXTURE.replace(b'#include "net_device.h"\n',b''),FIXTURE+FIXTURE):
+		for raw in (FIXTURE.replace(b'#include "net_device.h"\n',b''),FIXTURE+FIXTURE, FIXTURE.replace(b'wNdbInDivisor',b'unknown'), FIXTURE.replace(b'wNdbOutDivisor',b'unknown')):
 			with patch.object(mod,'BLOB',mod.blob(raw)), self.assertRaises(ValueError):
 				mod.patch(raw)
 

@@ -64,7 +64,7 @@ class StageTest(unittest.TestCase):
 	def test_combined_stage(self):
 		ncm = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/stage-tinyusb-ncm.py'))
 		name = ncm['PATH']
-		raw = b'''#include "net_device.h"\n  memset(&ncm_interface, 0, sizeof(ncm_interface));\n          ncm_interface.itf_data_alt = (uint8_t) request->wValue;\n'''
+		raw = b'''#include "net_device.h"\nstatic const ntb_parameters_t ntb_parameters = {\n  .wNdbInDivisor            = 1,\n  .wNdbOutDivisor           = 1,\n};\n  memset(&ncm_interface, 0, sizeof(ncm_interface));\n          ncm_interface.itf_data_alt = (uint8_t) request->wValue;\n'''
 		p = self.source/name
 		p.parent.mkdir(parents=True)
 		p.write_bytes(raw)
@@ -74,6 +74,8 @@ class StageTest(unittest.TestCase):
 			MODULE.stage(self.source,self.destination,with_ncm=True)
 			out = (self.destination/name).read_bytes()
 			self.assertEqual(out,ncm['patch'](raw))
+			self.assertIn(b'  .wNdbInDivisor            = 4,',out)
+			self.assertIn(b'  .wNdbOutDivisor           = 4,',out)
 			self.assertIn('keycore_usb_stamp_event', (self.destination/'src/device/usbd.c').read_text())
 			self.assertEqual(p.read_bytes(),raw)
 			for file,content in self.files.items():

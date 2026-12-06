@@ -1,8 +1,8 @@
 # 0072 Managerと実認証器の連携検証
 
 親: [0064 実機検証](0064-hardware-validation.md)
-状態: 未着手
-進捗: 最終実機検証待ち（前提実装・生成完了後）
+状態: 作業中
+進捗: Pico 1 NCM評価版の複合USB/FIDO/Keyboard列挙成功、Windows UsbNcm開始失敗。上流互換修正を適用し再試験待ち。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -17,8 +17,15 @@ Manager・OS認証・CTAP接続・個体照合・履歴実装後。試験用デ�
 - [ ] OS認証とデバイス側PIN/UV・物理承認の独立性を確認。
 - [ ] 試験対象コミット・UF2 SHA256・基板版・手順・期待値・実測・合否を記録する。
 
-実機未試験。失敗時は原因を記録し、実装チケットの再開または修正起票を行う。実アカウント・秘密を使用しない。
+Pico 1 NCM評価版の初回実機試験を実施済み。失敗時は原因を記録し、実装チケットの再開または修正起票を行う。実アカウント・秘密を使用しない。
 
 ## 0061に伴う追加検証
 
 - [ ] Managerで本体履歴・プロファイルの各上限変更、変更前後のFlash概算・残量・増減表示、容量不足の拒否、縮小時の明示確認、別PCからの本体履歴/プロファイル読出し・復元を確認する。実装は0034/0015。
+
+## 2026-12-06 Pico 1 Manager NCM評価版（Windows）
+
+- 利用者報告: USB Composite Device、FIDO HID（MI_00）、Keyboard HID（MI_01）はOK。Network Interface（MI_02）はError、Get-NetAdapterではNot Present、IP未割当。
+- ProblemCode 10、ProblemStatus 0x80000005（STATUS_BUFFER_OVERFLOW）、Service UsbNcm、INF usbncm.inf、Class 02/SubClass 0d/Protocol 00。DHCP/HTTP/GP5起動の実通信は未到達。
+- 固定TinyUSB 86ad6e56 のNCM NTBパラメーターのwNdbInDivisor/wNdbOutDivisorは1。上流 [#3913](https://github.com/hathach/tinyusb/issues/3913) のWindows互換障害に対する [#3914](https://github.com/hathach/tinyusb/pull/3914)（merge 7b787daa）を既存ステージング処理にバックポートし両方4へ変更。上流の報告とはNTSTATUSが異なるので同一原因と断定しない。固定依存自体は変更しない。
+- 単独/保存併用のステージ試験fixtureを更新。回帰実行、修正版ARM/UF2生成、USB再試験、実際の試験ビルドコミットとSHA-256の採取は未実施。

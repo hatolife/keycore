@@ -27,6 +27,10 @@ def patch(raw):
 	text = replace_once(text, '#include "net_device.h"\n', '#include "net_device.h"\n\nextern void keycore_ncm_reset(void);\nextern void keycore_ncm_alternate(bool enabled);\n')
 	text = replace_once(text, '  memset(&ncm_interface, 0, sizeof(ncm_interface));\n', '  memset(&ncm_interface, 0, sizeof(ncm_interface));\n  keycore_ncm_reset();\n')
 	text = replace_once(text, '          ncm_interface.itf_data_alt = (uint8_t) request->wValue;\n', '          ncm_interface.itf_data_alt = (uint8_t) request->wValue;\n          keycore_ncm_alternate(ncm_interface.itf_data_alt == 1);\n')
+	# WindowsのNTB検査に対応する上流修正（TinyUSB #3914）をバックポートする。
+	# 固定版の送信アライメントは既に4であり、宣言もこれに合わせる。
+	text = replace_once(text, '  .wNdbInDivisor            = 1,', '  .wNdbInDivisor            = 4,')
+	text = replace_once(text, '  .wNdbOutDivisor           = 1,', '  .wNdbOutDivisor           = 4,')
 	return text.encode('utf-8')
 
 
