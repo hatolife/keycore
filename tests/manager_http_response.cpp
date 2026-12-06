@@ -35,5 +35,9 @@ void testHtml(){
 	std::string bad=hash; for(std::size_t i=0;i<bad.size();++i){ bad=hash; bad[i]='\n'; CHECK(!ManagerHttpResponse::header(S::Ok,123,bad.c_str(),out.data(),out.size(),n) && n==0); }
 	CHECK(!ManagerHttpResponse::header(S::Ok,123,"abc",out.data(),out.size(),n));
 	CHECK(!ManagerHttpResponse::header(S::Denied,0,hash,out.data(),out.size(),n));
+	CHECK(ManagerHttpResponse::header(S::Ok,32768,hash,out.data(),out.size(),n));
+	CHECK(ManagerHttpResponse::header(S::Ok,ManagerHttpResponse::MaxStaticBody,hash,out.data(),out.size(),n));
+	CHECK(!ManagerHttpResponse::header(S::Ok,ManagerHttpResponse::MaxStaticBody+1,hash,out.data(),out.size(),n));
+	CHECK(!ManagerHttpResponse::header(S::Ok,32768,nullptr,out.data(),out.size(),n));
 }
 int main(){ testHeader(); testHtml(); std::cout<<"manager HTTP response tests PASS\n"; }

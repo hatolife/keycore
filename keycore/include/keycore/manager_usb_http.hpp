@@ -68,22 +68,22 @@ public:
 		using R=ManagerUsbSendResult;
 		if(!poll(now) || !same(id)){ return R::Closed; }
 		if(state_!=State::Sending && state_!=State::AwaitDelivery){ return R::Pending; }
-		ManagerHttpView view;
-		if(!exchange_.view(id,now,permit,view)){ abort(); return R::Closed; }
-		if(state_==State::AwaitDelivery && offset_==view.size){ return R::AwaitDelivery; }
-		if(offset_>=view.size){ abort(); return R::Closed; }
-		std::size_t size=view.size-offset_; if(size>SendChunk){ size=SendChunk; }
-		const std::size_t written=write(view.data+offset_,size);
+		ManagerHttpView view; std::size_t total=0;
+		if(!exchange_.viewAt(id,now,permit,offset_,view,total)){ abort(); return R::Closed; }
+		if(state_==State::AwaitDelivery && offset_==total){ return R::AwaitDelivery; }
+		if(!view.size || offset_>=total){ abort(); return R::Closed; }
+		std::size_t size=view.size; if(size>SendChunk){ size=SendChunk; }
+		const std::size_t written=write(view.data,size);
 		if(written>size){ abort(); return R::Closed; }
 		offset_+=written;
-		if(offset_==view.size){ state_=State::AwaitDelivery; return R::AwaitDelivery; }
+		if(offset_==total){ state_=State::AwaitDelivery; return R::AwaitDelivery; }
 		return R::Pending;
 	}
 	// 全バイト受付だけでは完了としない。ポートが送信完了を確認し、実TCPを閉じる時に呼ぶ。
 	template<class Permit> bool delivered(std::uint64_t id,std::uint32_t now,Permit permit){
 		if(!poll(now) || !same(id)){ return false; }
-		ManagerHttpView view;
-		if(state_!=State::AwaitDelivery || !exchange_.view(id,now,permit,view) || offset_!=view.size){ abort(); return false; }
+		ManagerHttpView view; std::size_t total=0;
+		if(state_!=State::AwaitDelivery || !exchange_.viewAt(id,now,permit,offset_,view,total) || offset_!=total){ abort(); return false; }
 		const bool ok=exchange_.finish(id,now,true); clear(); return ok;
 	}
 	void disconnected(std::uint64_t id){ if(same(id)){ abort(); } }

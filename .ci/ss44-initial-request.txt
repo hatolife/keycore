@@ -1,2 +1,2 @@
-Milestone 4 history editor verification
-main 8c39c94546985890996c0eea2f581f113bb36d7b
+Milestone 4 static Flash streaming and memory size
+main 68c9ed069be94e0d746d4e91a8b367194d7ab535

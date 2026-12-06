@@ -63,7 +63,7 @@ struct Fixture {
 	int netif=0; unsigned closed=0; std::uint32_t generation=1; std::uint64_t connection=0; std::string token;
 	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",BodyCapacity,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this,Navigation};
 	#ifdef SS44_MANAGER_EDIT_PAGE_TEST
-	ManagerHttpExchange<5120,16896> exchange{channel}; ManagerUsbHttp<5120,16896> usb{access,exchange,&netif};
+	ManagerHttpExchange<5120,5120> exchange{channel}; ManagerUsbHttp<5120,5120> usb{access,exchange,&netif};
 #else
 	ManagerHttpExchange<5120,12288> exchange{channel}; ManagerUsbHttp<5120,12288> usb{access,exchange,&netif};
 #endif
@@ -81,7 +81,13 @@ struct Fixture {
 		const auto cut=raw.size()/2; CHECK(usb.receive(connection,link.now,raw.data(),cut)==Result::Incomplete);
 		return usb.receive(connection,link.now,raw.data()+cut,raw.size()-cut);
 	}
-	bool prepare(){ return usb.prepare(connection,[&](){ return page.clock(); },[&](std::uint8_t* out,std::size_t n){ return page.random(out,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ return page.render(r,p,csrf,out,cap,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ return page.api(r,p,now,out,cap,n); }); }
+	bool prepare(){ return usb.prepare(connection,[&](){ return page.clock(); },[&](std::uint8_t* out,std::size_t n){ return page.random(out,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){
+#ifdef SS44_MANAGER_EDIT_PAGE_TEST
+		return page.render(r,p,csrf,out,cap,n,tail);
+#else
+		(void)tail; return page.render(r,p,csrf,out,cap,n);
+#endif
+	},[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ return page.api(r,p,now,out,cap,n); }); }
 	Send send(std::string& out){ return usb.send(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); },[&](const char* p,std::size_t n){ const auto size=std::min<std::size_t>(n,137); out.append(p,size); return size; }); }
 	std::string finish(){ std::string out; Send r=Send::Pending; for(unsigned i=0;i<150 && r==Send::Pending;++i){ r=send(out); } CHECK(r==Send::AwaitDelivery); CHECK(usb.delivered(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); })); page.responseComplete(connection,true); return out; }
 	void open(const std::string& path="/"){
