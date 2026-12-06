@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico 1実機でbaselineおよびUSB修正後のminimalのFIDO HID列挙成功。PIN・認証・物理承認・永続性の試験待ち。
+進捗: USB修正後minimalのFIDO HID列挙、Windows HelloによるPIN追加・変更、BOOTSEL操作、USB再接続後のPIN保持に成功。FIDO2/U2F登録・認証、負試験、認証情報永続化、更新試験待ち。
 対象: A06
 依存: 0003
 
@@ -51,3 +51,15 @@ SS44は対象ボードと左右の役割を確認してから各子チケット�
 - `cf4a042a823fcf28bf00788209d1b5ea2f3ffe97` のBOS非提供時USB 2.00宣言修正後の試験として、利用者からWindows PnPの `HID-compliant fido` および `USB 入力デバイス` がともに `OK`（VID 2E8A/PID 10FE、非複合HID構成）との報告を受領。minimalのUSB列挙・HID開始を合格とする。実際のビルドコミット・UF2 SHA-256は未採取。
 - 修正前のCode 10が解消したことからBOS不整合を有力な原因と判断する。USBパケットによる原因の直接確認は未実施。
 - CTAP通信、PIN、FIDO2/U2F登録・認証、物理承認、永続性および修正版integratedの実機試験は未確認。
+
+### Windows Hello PIN管理試験（2026-12-06）
+
+修正後minimalについて、利用者から次の5項目がすべて成功したとの報告を受領。
+
+- [x] Windows Helloのセキュリティキー管理で認識。
+- [x] タッチ要求時のBOOTSEL押下・解放で進行。
+- [x] PIN追加。
+- [x] USB再接続後のPIN保持。
+- [x] PIN変更。
+
+CTAPのPIN管理通信は合格とする。物理承認の省略・事前押下の拒否、誤PIN、FIDO2/U2Fの資格情報登録・認証・削除・永続化、ファームウェア更新時の保持は未確認。PIN値は記録しない。実際のビルドコミットおよびUF2 SHA-256は未採取。
