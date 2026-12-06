@@ -106,6 +106,21 @@ public:
 		if(!leave() || !ok || !readGuard()){ out.fill(0); return false; }
 		return true;
 	}
+	// 選択された確定設定画像だけを返す。管理情報や全履歴の出力バッファは作らない。
+	template<class Validator,class ReadGuard> bool readCommittedImage(Snapshot& scratch,std::uint8_t* out,std::size_t capacity,std::uint32_t board,HistoryResizeContext context,std::uint32_t id,Validator validator,ReadGuard readGuard){
+		constexpr std::size_t bytes=std::tuple_size<typename Snapshot::Image>::value;
+		if(!out || capacity<bytes){ return false; }
+		std::fill_n(out,bytes,0);
+		if(!id || !context.device || !context.session || !context.revision || pending() || state_==R::CommitUncertain || !readGuard() || !enter()){ return false; }
+		Lease lease{*this};
+		const bool ok=store_.inspectCommitted(scratch,board,geometry_,validator,[&](const Payload&){
+			if(scratch.revision!=context.revision || !readGuard()){ return false; }
+			for(std::size_t i=0;i<scratch.count;++i){ const auto& e=scratch.entries[i]; if(e.info.id==id){ std::copy(e.image.begin(),e.image.end(),out); return true; } }
+			return false;
+		});
+		if(!leave() || !ok || !readGuard()){ std::fill_n(out,bytes,0); return false; }
+		return true;
+	}
 	// 一覧・個別編集は外側タスクの共有Flash排他区間から実行する。
 	template<class Validator,class ReadGuard> bool listCommitted(Snapshot& scratch,std::uint32_t board,HistoryResizeContext context,View& view,Validator validator,ReadGuard readGuard){
 		view={};

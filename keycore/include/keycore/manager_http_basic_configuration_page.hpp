@@ -26,10 +26,12 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 		if(save && !route.matches({true,{edit,std::strlen(edit)}, {}})){ return {}; }
 		route.matches=save?history:configuration; return route;
 	}
-	static bool diagnostic(const ManagerHttpRequest& req){ return req.post && req.path.equals("/api/v1/history-diagnostic"); }
+	static bool diagnostic(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/history-diagnostic") || req.path.equals("/api/v1/history-image")); }
 	static ManagerHttpRoute restrictDiagnostic(ManagerHttpRoute route){
 		const char* path="/api/v1/history-diagnostic";
 		if(!route.context || !route.matches || !route.dispatch || !route.permit || !route.complete || !route.closed || !route.matches({true,{path,std::strlen(path)}, {}})){ return {}; }
+		const char* image="/api/v1/history-image";
+		if(!route.matches({true,{image,std::strlen(image)}, {}})){ return {}; }
 		route.matches=diagnostic; return route;
 	}
 	const ManagerHttpRoute routes_[3];

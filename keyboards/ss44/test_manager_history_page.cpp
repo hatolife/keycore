@@ -186,6 +186,14 @@ void testHistoryEdits(){
 	CHECK(call("history-prepare",edit(0,active,"main"),403).empty()); // RAMの未保存変更を保護する。
 	apply(call("configuration",{}),"history-save-prepare-edit");
 	CHECK(revision()==2 && meta()[7]==1 && meta()[8]==1);
+	const auto committed=call("configuration",{}); const auto trialOps=f.flash.operations;
+	std::string select(8,'\0'); auto* selected=reinterpret_cast<std::uint8_t*>(&select[0]); imageWrite32(selected,revision()); imageWrite32(selected+4,entryId(1));
+	const auto trial=call("history-image",select); CHECK(trial.size()==committed.size() && trial!=committed && f.flash.operations==trialOps);
+	imageWrite32(selected,1); CHECK(call("history-image",select,409).empty()); imageWrite32(selected,revision());
+	const auto fido=f.coordinator.beginFido(); CHECK(fido); CHECK(call("history-image",select,503).empty()); CHECK(f.coordinator.finishFido(fido));
+	auto ram=[&](const std::string& before,const std::string& after){ const auto id=call("configuration-prepare-edit",before+after); CHECK(id.size()==8 && f.coordinator.physical(++physical,f.link.now)); CHECK(call("configuration-commit",id).empty()); CHECK(call("configuration",{})==after && f.flash.operations==trialOps && revision()==2); };
+	ram(committed,trial); CHECK(f.actions[0].usage==4 && f.master.danceCount()==0);
+	ram(trial,committed); CHECK(f.actions[0].usage==9 && f.master.danceCount()==1);
 	const auto old=f.flash.operations; auto rename=edit(0,active,"main"); const auto id=call("history-prepare",rename); CHECK(id.size()==8 && call("history-commit",id)==std::string(1,4));
 	CHECK(f.flash.operations==old && revision()==2);
 	const auto interrupted=call("history-prepare",rename); CHECK(f.coordinator.physical(++physical,f.link.now));
