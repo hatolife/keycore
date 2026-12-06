@@ -1,4 +1,5 @@
 #include <pico/stdlib.h>
+#include "config_pin.hpp"
 #include <pico/unique_id.h>
 #include <lwip/init.h>
 #include <lwip/timeouts.h>
@@ -20,8 +21,8 @@ extern "C" bool keycore_manager_preview_read_keymap(std::uint8_t*,std::size_t,st
 extern "C" { std::uint8_t tud_network_mac_address[6]{}; }
 using namespace keycore;
 namespace {
-// GPIO5はPico 1試験ボードの専用設定操作。通常キー、CTAP物理承認とは別に扱う。
-constexpr unsigned ConfigPin=5;
+// Pico 1試験ボードの専用設定操作。通常キー、CTAP物理承認とは別に扱う。
+constexpr unsigned ConfigPin=PicoConfigPin;
 struct Service {
 	ManagerAccess& access;
 	ManagerTinyUsbNcmLink& link;

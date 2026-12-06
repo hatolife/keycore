@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico 1 NCM評価版のWindows UsbNcm開始・リンクUp・DHCP取得に成功（MAC文字列修正後）。GP5によるBasic起動・HTTP UI/API実通信は未確認。
+進捗: Pico 1 NCM評価版のWindows UsbNcm開始・リンクUp・DHCP取得に成功（MAC文字列修正後）。ICMP疎通成功。GP5操作後もHTTP接続拒否、Pico NCM評価版の設定操作ピンをGP1へ変更して再試験待ち。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -46,3 +46,9 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 - DHCPにより192.168.7.2/30（PrefixOrigin/SuffixOriginともDhcp、AddressState Preferred、有効期間約1時間）を取得。NCM初期化およびDHCPの実通信を合格とする。個体MAC値は記録しない。
 - MAC文字列修正前は開始失敗、修正後は成功したことから当該不整合を障害の有力な原因と判断する。NTB修正も維持。USBトレースによる直接確認、実際のビルドコミット・UF2 SHA-256は未採取。
 - GP5物理操作によるBasic開始/停止、HTTP画面・キーマップAPI、タイムアウト・切断失効、ネットワーク隔離およびFIDO/Keyboard並行動作は未確認。完了条件は維持する。
+
+### Pico 1 NCM評価版の物理操作変更（2026-12-06）
+
+- 利用者報告: 192.168.7.1へICMP 4/4応答、損失0%、RTT 0〜1ms。GP5長押しを試みた後もTCP 80は接続拒否。操作の継続成立は未確認であり、HTTP側障害との切り分けは未完了。
+- 利用者の希望によりPico NCM評価版に限り設定操作をGP5（物理7番）からGP1（物理2番、隣接3番GND）へ変更。keyboard.cppとmanager_ncm_preview.cppで共通ピン定義を使用し、入力・プルアップ初期化と乱数収集排他も一致させる。GP1を使用するため同構成のみUART標準入出力を無効化。通常Pico構成はGP5、SS44は従来定義のまま。
+- 3秒長押し、安定解放後の新規操作、FIDO/乱数収集排他、5分期限は変更しない。ステージ試験にUART設定の構成分離の検査を追加。回帰実行・ARM生成・実機試験は未実施。
