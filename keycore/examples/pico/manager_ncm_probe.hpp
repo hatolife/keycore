@@ -10,10 +10,13 @@
 #endif
 namespace keycore {
 // 明示診断版の固定応答専用。Managerの認可・秘密・設定データには接続しない。
+struct ManagerNcmProbeDetails { unsigned event=0,accepted=0,delivered=0,fin=0; };
 class ManagerNcmProbe {
 	using Status=unsigned(*)(void*);
 	struct netif& net_;
 	Status status_;
+	using Details=ManagerNcmProbeDetails(*)(void*);
+	Details details_;
 	void* context_;
 	struct tcp_pcb* listener_=nullptr;
 	struct tcp_pcb* active_=nullptr;
@@ -52,15 +55,16 @@ class ManagerNcmProbe {
 		const auto* end=std::strstr(s.request_,"\r\n\r\n");
 		if(!end){ return ERR_OK; }
 		if(end+4!=s.request_+s.used_ || (std::strncmp(s.request_,"GET / HTTP/1.1\r\n",16)!=0 && std::strncmp(s.request_,"GET / HTTP/1.0\r\n",16)!=0)){ s.abortActive(); return ERR_ABRT; }
-		char body[64]; const int n=std::snprintf(body,sizeof(body),"KeyCore NCM diagnostic\nstatus=%u\n",s.status_(s.context_));
-		char response[256]; const int size=std::snprintf(response,sizeof(response),"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s",n,body);
+		const auto d=s.details_?s.details_(s.context_):ManagerNcmProbeDetails{};
+		char body[192]; const int n=std::snprintf(body,sizeof(body),"KeyCore NCM diagnostic\nstatus=%u\nhttp_event=%u\naccepted=%u\ndelivered=%u\npeer_fin=%u\n",s.status_(s.context_),d.event,d.accepted,d.delivered,d.fin);
+		char response[384]; const int size=std::snprintf(response,sizeof(response),"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s",n,body);
 		if(n<=0 || static_cast<std::size_t>(n)>=sizeof(body) || size<=0 || static_cast<std::size_t>(size)>=sizeof(response) || tcp_write(pcb,response,static_cast<u16_t>(size),TCP_WRITE_FLAG_COPY)!=ERR_OK){ s.abortActive(); return ERR_ABRT; }
 		s.clear(); tcp_arg(pcb,nullptr); tcp_recv(pcb,nullptr); tcp_err(pcb,nullptr);
 		if(tcp_close(pcb)!=ERR_OK){ tcp_abort(pcb); return ERR_ABRT; }
 		return ERR_OK;
 	}
 public:
-	ManagerNcmProbe(struct netif& net,Status status,void* ctx):net_(net),status_(status),context_(ctx){}
+	ManagerNcmProbe(struct netif& net,Status status,void* ctx,Details details=nullptr):net_(net),status_(status),details_(details),context_(ctx){}
 	ManagerNcmProbe(const ManagerNcmProbe&)=delete;
 	ManagerNcmProbe& operator=(const ManagerNcmProbe&)=delete;
 	~ManagerNcmProbe(){ stop(); }

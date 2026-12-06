@@ -37,12 +37,12 @@ err_t recv(tcp_pcb* pcb,netif& n,std::string bytes){
 }
 int main(){
 	netif management{{1,true}},other{{2,true}};
-	unsigned status=3; ManagerNcmProbe probe{management,[](void* ctx){ return *static_cast<unsigned*>(ctx); },&status};
+	unsigned status=3; ManagerNcmProbe probe{management,[](void* ctx){ return *static_cast<unsigned*>(ctx); },&status,[](void*){ return ManagerNcmProbeDetails{10,2,1,1}; }};
 	probe.poll(1,false,0); CHECK(!listener);
 	probe.poll(1,true,1); CHECK(listener && listener->bound==&management && listener->port==8080);
 	connect(other,false); auto* pcb=connect(management); connect(management,false);
 	CHECK(recv(pcb,management,"GET / HTTP/1.1\r\nHost: 192.168.7.1:8080\r\n")==ERR_OK && output.empty());
-	CHECK(recv(pcb,management,"\r\n")==ERR_OK && closes==1 && output.find("HTTP/1.1 200 OK")==0 && output.find("status=3\n")!=std::string::npos);
+	CHECK(recv(pcb,management,"\r\n")==ERR_OK && closes==1 && output.find("HTTP/1.1 200 OK")==0 && output.find("status=3\nhttp_event=10\naccepted=2\ndelivered=1\npeer_fin=1\n")!=std::string::npos);
 	output.clear(); status=2; pcb=connect(management);
 	CHECK(recv(pcb,management,"GET / HTTP/1.0\r\n\r\n")==ERR_OK && output.find("status=2\n")!=std::string::npos);
 	output.clear(); pcb=connect(management); CHECK(recv(pcb,management,"POST / HTTP/1.1\r\n\r\n")==ERR_ABRT && output.empty());

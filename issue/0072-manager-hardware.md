@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico自動診断8080/80 HTTP 200・本体HTML配信成功。Referrer-Policy修正後の報告でもRead keymap失敗（約5ms、HTTPステータス未取得）。要求詳細・curlによる比較待ち。
+進捗: 本体HTTP GET合格。ブラウザーのOrigin等正常、curlでもGET直後POSTがreset。TCP FIN処理修正と診断カウンター追加後再試験待ち。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -87,3 +87,10 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 
 - 利用者のDevTools画面では本体HTMLは200、Read keymap操作のfetchは約5msでfailed、0.0kB。HTTPステータスや要求ヘッダー、詳細エラーは画面から読み取れない。前回修正のみで解消したとは判定しない。試験ビルドSHAは未採取。
 - 次は実際のOrigin/Content-Length/Content-Type/CSRFヘッダーの有無と詳細ネットワークエラー、およびUSB再接続後にcurlでGETから同一論理チャネルのPOSTまで連続実行した結果を比較する。CSRF値自体は記録しない。認可条件は変更しない。
+
+### POSTのcurl再現とFIN処理修正（2026-12-06）
+
+- DevToolsのOrigin/Host/Content-Length 0/Content-Type/CSRF形式は正常。利用者のcurl試験でもGETで32桁のトークン取得後POSTがRecv failure: Connection was reset (56)。HTTP応答未取得。ブラウザー固有の原因ではない。トークン値は記録しない。
+- Basic TCP受信処理でFIN (p=nullptr)を一律異常切断扱いしていた。GETの最終ACKとFINが同じ受信処理に到着すると、配送完了poll前に論理チャネルが失効し得る。完全な要求の受信後の正常FINは受信方向終了として扱い、既存の応答・ACK・期限・権限検査を継続する。未完成要求のFINやRSTは従来どおり拒否。実際の障害原因は再試験待ち。
+- 8080診断応答に80番の受理・配送完了・正常FINカウンターと最終イベントを追加。event: 0未処理、1TCP受理拒否、2論理受理拒否、3受理、4受信不正/途中、5サイズ超過、6要求拒否、7解析完了、8応答準備失敗、9送信失敗、10配送成功、11配送完了失敗、12未完成FIN、13TCPエラー、14受信枠失効、15ACK不整合。秘密値・要求本文は出力しない。
+- 最終ACK直後・配送poll前のFINを模擬する回帰試験、診断応答の固定フィールド検査を追加。ARM・実機未確認。

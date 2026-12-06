@@ -105,7 +105,7 @@ struct Runtime {
 		if(!basic.listening()){ return 6; }
 		return 2;
 	}
-	ManagerNcmProbe probe{net,[](void* ctx){ return static_cast<Runtime*>(ctx)->diagnosticStatus(); },this};
+	ManagerNcmProbe probe{net,[](void* ctx){ return static_cast<Runtime*>(ctx)->diagnosticStatus(); },this,[](void* ctx){ auto& b=static_cast<Runtime*>(ctx)->basic; return ManagerNcmProbeDetails{b.diagnosticEvent(),b.diagnosticAccepted(),b.diagnosticDelivered(),b.diagnosticFin()}; }};
 #endif
 };
 Runtime& runtime(){ static Runtime instance; return instance; }
