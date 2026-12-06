@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: USB修正後minimalのFIDO HID列挙、Windows HelloによるPIN追加・変更、BOOTSEL操作、USB再接続後のPIN保持に成功。FIDO2/U2F登録・認証、負試験、認証情報永続化、更新試験待ち。
+進捗: USB修正後minimalのFIDO HID列挙、PIN追加・変更、BOOTSEL操作、PIN保持に成功。Yubico WebAuthnデモで登録成功の報告あり。認証・負試験・資格情報永続化・更新試験待ち。
 対象: A06
 依存: 0003
 
@@ -63,3 +63,8 @@ SS44は対象ボードと左右の役割を確認してから各子チケット�
 - [x] PIN変更。
 
 CTAPのPIN管理通信は合格とする。物理承認の省略・事前押下の拒否、誤PIN、FIDO2/U2Fの資格情報登録・認証・削除・永続化、ファームウェア更新時の保持は未確認。PIN値は記録しない。実際のビルドコミットおよびUF2 SHA-256は未採取。
+
+### WebAuthn登録試験（2026-12-06）
+
+- 利用者から [Yubico WebAuthn Technical Demo](https://demo.yubico.com/webauthn-technical/registration) の `Registration completed!` 画面を受領。修正後minimalを選択した前提でWebAuthn登録成功と記録する。`Device not verified / Unknown device` と表示され、アテステーションの信頼性は未検証。
+- 認証（GetAssertion）、discoverable credentialの有無、電源再投入後の資格情報保持、異常系は未確認。WebAuthn.ioとWebAuthn.meでは試験が進まなかったが、原因は未特定。
