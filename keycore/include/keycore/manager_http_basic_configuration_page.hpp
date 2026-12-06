@@ -3,7 +3,7 @@
 #include <keycore/manager_http_router.hpp>
 #include <initializer_list>
 namespace keycore {
-// 設定編集・明示保存の評価構成。再認証・機密APIは登録しない。
+// 設定編集・明示保存と確定履歴の読取り。再認証・機密APIは登録しない。
 // Portと設定サービスは本インスタンスより長寿命とし、物理承認と設定処理を直列化する。
 template<class Port> class ManagerHttpBasicConfigurationPage {
 	ManagerAccess& access_;
@@ -23,12 +23,18 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 		}
 		route.matches=save?history:configuration; return route;
 	}
-	const ManagerHttpRoute routes_[2];
-	ManagerHttpRouter<2> router_;
-	bool ready(){ return routes_[0].context && routes_[1].context && port_.ready() && access_.mode()==ManagerMode::Basic; }
+	static bool diagnostic(const ManagerHttpRequest& req){ return req.post && req.path.equals("/api/v1/history-diagnostic"); }
+	static ManagerHttpRoute restrictDiagnostic(ManagerHttpRoute route){
+		const char* path="/api/v1/history-diagnostic";
+		if(!route.context || !route.matches || !route.dispatch || !route.permit || !route.complete || !route.closed || !route.matches({true,{path,std::strlen(path)}, {}})){ return {}; }
+		route.matches=diagnostic; return route;
+	}
+	const ManagerHttpRoute routes_[3];
+	ManagerHttpRouter<3> router_;
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && port_.ready() && access_.mode()==ManagerMode::Basic; }
 	bool linkPermit(const ManagerHttpPeer& p){ return ready() && p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::Http && access_.admit(ManagerOperation::PublicInfo,{p.transport,false,false,false,false,p.generation}); }
 public:
-	ManagerHttpBasicConfigurationPage(ManagerAccess& access,Port& port,ManagerHttpRoute config,ManagerHttpRoute save):access_(access),port_(port),routes_{restrictRoute(config,false),restrictRoute(save,true)},router_(access,routes_){}
+	ManagerHttpBasicConfigurationPage(ManagerAccess& access,Port& port,ManagerHttpRoute config,ManagerHttpRoute save,ManagerHttpRoute read):access_(access),port_(port),routes_{restrictRoute(config,false),restrictRoute(save,true),restrictDiagnostic(read)},router_(access,routes_){}
 	ManagerHttpBasicConfigurationPage(const ManagerHttpBasicConfigurationPage&)=delete;
 	ManagerHttpBasicConfigurationPage& operator=(const ManagerHttpBasicConfigurationPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }

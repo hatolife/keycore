@@ -54,7 +54,7 @@ struct Fixture {
 	Link link; ManagerAccess access{{true,true,false}}; ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner};
 	Settings settings{runtime,scratch,store,link,BoardId,77,access,owner,coordinator};
 #ifdef SS44_MANAGER_EDIT_PAGE_TEST
-	Page page{access,link,settings.configurationRoute(),settings.historyRoute()};
+	Page page{access,link,settings.configurationRoute(),settings.historyRoute(),settings.historyReadRoute()};
 #else
 	Page page{access,link,settings.configurationRoute(),settings.historyReadRoute()};
 #endif
@@ -100,6 +100,12 @@ struct Fixture {
 void testPage(){
 	Fixture f; f.boot(); const auto operations=f.flash.operations; f.open();
 	const auto baseline=Fixture::body(f.call("configuration"),200);
+	const auto meta=Fixture::body(f.call("history-diagnostic",Fixture::packet({1,20,1})),200); CHECK(meta.size()==16 && meta[7]==0 && meta[8]==1 && meta[12]==1);
+	const auto entry=Fixture::body(f.call("history-diagnostic",Fixture::packet({1,21,2,0,1})),200); CHECK(entry.size()==16 && entry[14]==3);
+	CHECK(Fixture::body(f.call("history-diagnostic",Fixture::packet({1,22,3,0,1})),200).size()==16);
+	CHECK(Fixture::body(f.call("history-diagnostic",Fixture::packet({1,23,4})),400).empty());
+	const auto fido=f.coordinator.beginFido(); CHECK(fido); CHECK(Fixture::body(f.call("history-diagnostic",Fixture::packet({1,20,5})),503).empty()); CHECK(f.coordinator.finishFido(fido));
+	CHECK(f.flash.operations==operations);
 	HistoryRuntime::Image draft{}; CHECK(baseline.size()==draft.size()); std::copy(baseline.begin(),baseline.end(),draft.begin());
 	auto* keys=draft.data()+HistoryRuntime::Codec::HeaderBytes; keys[12]=10;
 	const auto keyBytes=std::tuple_size<HistoryRuntime::Legacy>::value; imageWrite32(keys+keyBytes-4,keymapCrc(keys,keyBytes-4)); CHECK(f.runtime.valid(draft));
@@ -114,7 +120,7 @@ void testPage(){
 	CHECK(Fixture::body(f.call("configuration-prepare-edit",baseline+candidate),409).empty());
 	id=Fixture::body(f.call("configuration-prepare-edit",candidate+baseline),200); CHECK(id.size()==8);
 	CHECK(Fixture::body(f.call("configuration-cancel",id),200).empty()); CHECK(Fixture::body(f.call("configuration-commit",id),403).empty());
-	for(const auto* path:{"configuration-prepare","configuration-auth-begin","history-diagnostic","history-save-prepare","history-auth-begin","credentials"}){ CHECK(Fixture::body(f.call(path),404).empty()); }
+	for(const auto* path:{"configuration-prepare","configuration-auth-begin","history-save-prepare","history-auth-begin","credentials"}){ CHECK(Fixture::body(f.call(path),404).empty()); }
 	// 既存Tap Danceを含む画像を新規割当へ変更し、実Masterへ適用する。
 	DanceEntry entries[2]={{1,0,{{key(20),{},{}},key(21),1}},{2,0,{{key(4),key(5),{}},key(6),2}}};
 	auto* dance=draft.data()+HistoryRuntime::Codec::HeaderBytes+keyBytes; const auto danceSize=danceImageSize(f.map,2);
@@ -131,6 +137,8 @@ void testPage(){
 	CHECK(Fixture::body(f.call("history-commit",id),200)==std::string(1,1)); CHECK(f.flash.operations==operations);
 	for(unsigned i=0;i<110;++i){ f.settings.advance(); }
 	CHECK(Fixture::body(f.call("history-status",id),200)==std::string(1,2)); CHECK(f.flash.operations>operations);
+	const auto saved=Fixture::body(f.call("history-diagnostic",Fixture::packet({1,20,6})),200); CHECK(saved.size()==16 && saved[7]==1 && saved[8]==1 && saved[12]==2);
+	CHECK(Fixture::body(f.call("history-diagnostic",Fixture::packet({1,21,7,0,1})),409).empty());
 	// 保存後に別のMasterを構築し、永続画像を復元して確認する。
 	Keymap restored=defaultKeymap(); DynamicKeymap restoredMap(restored.data(),KeyCount,Layers); Master restoredMaster(restored,175,10,60); Store restoredStore(restoredMaster,restoredMap,f.flash);
 	f.flash.boot=true; CHECK(restoredStore.restoreAtBoot()); f.flash.boot=false;

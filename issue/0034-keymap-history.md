@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: Manager確定履歴の表示・失効をホスト検証済み、認証付き製品入出力/保存残り
+進捗: SS44 Basic編集ページに確定履歴読取りAPIを統合しホスト回帰合格。履歴一覧UI・個別操作の製品統合残り。
 
 ## 目的
 
@@ -179,3 +179,7 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 対象ブランチの開始HEADが0082の検証済みコミット `ec7ae4df2342ef8eaa918199e845cffcc4b900bf` と一致することを確認した。既存のop20/21/22で取得し、最後のop20で一致を確認した一覧を表示する。取得中の改訂不一致と項目取得時のHTTP 409では一覧を消去し、明示的な再読込みを案内する。生成Basicページのホスト試験で確定表示、再取得開始時の表示消去、改訂競合後の再取得、ページ非表示時の遅延応答破棄を確認した。Node.jsの履歴試験およびPython履歴診断18件も成功した。
 
 通常ホスト試験は共通CTest 105/105、SS44 CTest 27/27が成功した。OpenPGP鍵生成でgpgが終了コード2を返して一括試験が停止した。別途 `gpg-agent` を起動してUnixソケットのbindが `Operation not permitted` となることを確認した。後続の上流検証・Flash予約・サイズ・生成同期・issue一覧の検査は個別に実行した。Playwrightが環境にないためブラウザー試験は未実行。固定コミットの作成はGit管理領域が読み取り専用のためControllerに委ねる。認証付き製品入出力・保存、OpenPGPを含む全体合格、ARMビルド、実機確認は残るため、状態は作業中を維持する。
+
+## Milestone 4：確定履歴読取りAPIの統合（2026-12-06）
+
+SS44の既存Basic編集ページとNCM実配線に `/api/v1/history-diagnostic` の読取り専用ルートを追加。設定編集・明示保存と同じアクセス・共有Coordinator・HTTP交換を使う。op20/21/22以外は拒否し、FIDO中の取得を拒否、読取りによるFlash操作なし、保存後の改訂・件数更新と旧改訂の拒否を確認。既存履歴JSのfetchはsame-originに修正して生成HTML/CSPハッシュを同期した。初期統合生成ソース996e98e（変更前6ファイルのGit blob一致）に差分を適用し、Clang ASan/UBSan SS44 CTest 30/30、Node.js履歴通信試験、HTML生成同期検査が成功。現用編集ページへの履歴一覧UI、個別履歴操作の製品配線、ARM生成と実機確認は未実施。固定応答バッファ・Flash予約容量は変更しない。

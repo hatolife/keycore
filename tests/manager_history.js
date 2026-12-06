@@ -40,7 +40,7 @@ async function test(){
 	const csrf='0123456789abcdef0123456789abcdef';Object.defineProperty(globalThis,'location',{configurable:true,value:{protocol:'http:'}});Object.defineProperty(globalThis,'isSecureContext',{configurable:true,value:false,writable:true});
 	assert.throws(()=>createHistoryHttpRequest(csrf,'secure'));assert.throws(()=>createHistoryHttpRequest('bad','basic'));
 	const request=createHistoryHttpRequest(csrf,'basic'),packet=new Uint8Array(16);packet.set([1,20,1]);let count=0,mode='ok';
-	globalThis.fetch=async(path,opts)=>{++count;assert.equal(path,'/api/v1/history-diagnostic');assert.equal(opts.headers['X-KeyCore-CSRF'],csrf);assert.equal(opts.mode,'same-origin');assert.equal(opts.redirect,'error');return new Response(packet,{status:mode==='denied'?403:200,headers:{'Content-Type':'application/octet-stream','Content-Length':mode==='length'?'17':'16'}});};
+	globalThis.fetch=async(path,opts)=>{++count;assert.equal(path,'/api/v1/history-diagnostic');assert.equal(opts.headers['X-KeyCore-CSRF'],csrf);assert.equal(opts.mode,'same-origin');assert.equal(opts.redirect,'error');assert.equal(opts.referrerPolicy,'same-origin');return new Response(packet,{status:mode==='denied'?403:200,headers:{'Content-Type':'application/octet-stream','Content-Length':mode==='length'?'17':'16'}});};
 	assert.deepEqual(await request(packet),packet);
 	for(const m of ['denied','length']){mode=m;await assert.rejects(request(packet));}
 	const bad=packet.slice();bad[1]=23;await assert.rejects(request(bad));assert.equal(count,3);

@@ -37,7 +37,7 @@ template<class Board,class Runtime,class Store> class ManagerNcm {
 	using Settings=keycore::ManagerHttpSettingsService<Runtime,Store,Port>;
 	Settings settings_;
 	using Page=keycore::ManagerHttpBasicConfigurationPage<Port>;
-	Page page_{access_,port_,settings_.configurationRoute(),settings_.historyRoute()};
+	Page page_{access_,port_,settings_.configurationRoute(),settings_.historyRoute(),settings_.historyReadRoute()};
 	keycore::ManagerHttpChannel<5120> channel_{access_,"192.168.7.1","http://192.168.7.1","https://192.168.7.1",4096,[](void* p,std::uint64_t id){ static_cast<Page*>(p)->channelClosed(id); },&page_};
 	keycore::ManagerHttpExchange<5120,16896> exchange_{channel_};
 	using Usb=keycore::ManagerUsbHttp<5120,16896>;
