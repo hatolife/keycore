@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico物理診断版の状態遷移8項目および非診断版の複合動作8項目合格。厳密な並行動作、書込み/永続化・Secure・SS44等は未確認。
+進捗: Pico物理診断版の状態遷移8項目・非診断版複合動作8項目合格、非診断版UF2 SHA256・Flash/RAM静的計測値採取済み。ビルドコミット、厳密な並行動作、書込み/永続化・Secure・SS44等は未確認。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -152,3 +152,13 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 - [x] 停止後もキーボード・FIDO2が動作する。
 
 診断HTTPなしの読取り専用Basic管理経路とFIDO/Keyboardの共存を合格とする。8080への接続不可は実測であり、バイナリからの診断コード除去の独立検証とは区別する。認証待ちとHTTP要求の厳密な重複、物理承認の相互誤認防止、CSRF再利用拒否、書込み・永続化、Secure、SS44、試験ビルドコミット・UF2 SHA256は未確認。実験乱数の安全性評価も未完了。0072全体の完了条件は維持する。
+
+### 非診断版UF2識別と静的メモリ計測（2026-12-06）
+
+- 対象: Pico 1 NCM非診断読取り専用評価版 `build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2`（直前の8項目合格構成として利用者から報告）。
+- SHA256: `92d304843ca39ae838ce438de1108111112419ac6864d959e48b0e6a92ccbecc`。
+- UF2: 1138688 bytes、Flash payload/span: 569344 bytes、最高アドレス `0x1008afff`、gap 0、auth予算1048576 bytes、余裕479232 bytes、使用率54.297%、warning none。
+- ELF RAM: 容量270336 bytes、配置済み123832 bytes、未配置146504 bytes。内訳 `.ram_vector_table` 192、`.uninitialized_data` 32、`.data` 11468、`.bss` 110092、`.stack1_dummy` 2048 bytes。Flash mapped sections 557640 bytes、その他配置セクションなし。
+- ELFのVMA集計は実行時スタック/ヒープ高水位ではない。動的余裕・長時間安定性・厳密な同時負荷は未評価。ビルド時のKeyCoreコミットと実機Flashの独立照合は未採取。UF2ハッシュは報告されたファイルの値として記録する。
+
+[0073](0073-runtime-memory-hardware.md) に静的メモリ基準値を記録。0072全体の完了条件は維持する。
