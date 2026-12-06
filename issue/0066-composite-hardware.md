@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: USB修正後のPico 1 integratedで複合USB・FIDO/Keyboard/設定HIDの正常列挙、WebAuthn登録・認証に成功。通常時の実キー入力も7項目合格。WebHID設定読取りも成功。認証との並行動作は未確認。
+進捗: Pico 1 integratedの複合USB・FIDO/Keyboard/設定HID列挙、WebAuthn、基本入力7項目、WebHID読取りに成功。NCM非診断版でManager有効中と停止後のKeyboard/FIDO2動作も成功。認証待ち中の入力・厳密な並行動作と負試験は未確認。
 
 関連: [0004](0004-auth-host-test.md)、[0007](0007-composite.md)、[0018](0018-ctap-e2e.md)、[0063](0063-presence-choice.md)
 
@@ -34,7 +34,7 @@ Windowsで integrated を書込み、VID 2E8A/PID 10FE のUSB Composite Device�
 ## 2026-12-06 USB修正後の再試験
 
 - Windows PnP出力でUSB Composite Device、MI_00 HID-compliant fido、MI_01 HIDキーボード、MI_02 HID準拠ベンダー定義デバイスがすべてOK（VID 2E8A/PID 10FE）。子インターフェースの列挙を合格とする。
-- 利用者からYubico WebAuthnデモの登録・認証成功画面とminimalからのPIN・登録済み資格情報の保持成功の報告を受領。
+- 利用者からYubico WebAuthnデモの登録・認証成功画面を受領。minimalからのPIN・既存資格情報の保持は個別確認がなく未確認（以前の記録を訂正）。
 - GPIO2/3/4による実キー入力、設定HIDのFeature Report通信、認証待ち中の入力、負試験、ビルドコミットとUF2 SHA-256は未確認。
 
 ## 2026-12-06 Pico 1キーボード入力試験
@@ -44,3 +44,7 @@ Windowsで integrated を書込み、VID 2E8A/PID 10FE のUSB Composite Device�
 ## 2026-12-06 Pico 1設定HID実通信試験
 
 利用者報告およびOnline Configuratorの画面でBoard ID・Layer 0の既定3キー読取り成功を確認。[0069](0069-configuration-hardware.md) に詳細記録。認証待ち中の通常入力、GPIO操作による承認の拒否、各通信の同時動作は未確認のため完了条件は維持する。
+
+## 2026-12-06 Pico NCM非診断版の複合動作
+
+利用者報告でManager利用中および物理停止後のKeyboard入力・FIDO2認証が成功。[0072](0072-manager-hardware.md) に8項目の詳細を記録。認証待ち中の通常入力、要求の厳密な重複、GPIOによる誤承認の拒否、認証取消・誤PIN等の独立性は未確認。NCM構成の結果を設定HID構成の試験へ流用せず、完了条件は維持する。

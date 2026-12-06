@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 48KiB履歴/3許可方式/FIDO保護設定の内部接続済み、Secure実通信/保護設定永続化/統合検証残り
+進捗: Basic NCM・FIDO・48KiB明示保存をARM統合済み、Secure/保護設定永続化と実機検証残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。
@@ -212,3 +212,7 @@ ss44_approval_master CTestを登録し、実MatrixGpio/Master/ConfigApprovalFlow
 ## 2026-12-06 編集評価画面の実SS44 Master結合
 
 8f2ca3a/627d2a5で実Master、HistoryRuntime、HistoryApprovalStore、HTTP交換/ルーターを模擬リンク・模擬Flashへ接続し、キーマップとTap DanceのRAM編集、物理承認前拒否、承認後適用/読戻し、古い基準拒否、取消、Flash操作増加0を検証。GCC C++14 -Wall -Wextra -WerrorおよびClang ASan/UBSanで成功。製品SS44のNCM・共有権限/Flash配線・実機は未完。
+
+## 左右共通UF2
+
+[0088](0088-ss44-unified-firmware.md) を初期実装の追加子チケットとする。既存SS44 Vial-QMKのMASTER_LEFT運用に合わせ、USB通信の有無で起動時に役割を選ぶ。左USB固定、片側USBのみ、実行中役割不変。従来の固定役割版は維持する。

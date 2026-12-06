@@ -1,7 +1,7 @@
 # 0064 実機検証
 
-状態: 未着手
-進捗: 未接続、0014の前提実装・生成完了および実機環境待ち
+状態: 作業中
+進捗: Pico 1実機でFIDO登録・認証/PIN、キーボード基本入力、WebHID設定読取り、NCM Basic読取り・物理診断版状態遷移8項目・非診断版複合動作8項目合格。各子の残条件・SS44等は継続検証。
 
 実装・ホスト試験・ARM生成と実機合否を分離する。実機のみ残る元チケットは完了とし、実機合否は本親配下で管理する。実装不足・ホスト試験不足・ARM生成失敗・仕様未決定は元チケットに残す。
 
@@ -35,3 +35,11 @@
 [0086](0086-pico-hardware-readiness.md) で初回検証用UF2とローカル試験結果を管理する。
 この作業環境ではPicoのUSB CDC列挙（`2e8a:000a`、`ttyACM0`）を確認した。
 書込み後のFIDO HID列挙と認証動作は [0005](0005-pico-hardware-test.md) で記録する。
+
+## 2026-12-06 Pico 1実機検証の進展
+
+Windows接続のPico 1について、[0005](0005-pico-hardware-test.md) の認証基本動作、[0065](0065-keyboard-hardware.md) の3キー入力・Mod Tap・Layer Tap、[0066](0066-composite-hardware.md) の複合USB列挙、[0069](0069-configuration-hardware.md) のWebHID読取り、[0072](0072-manager-hardware.md) のNCM/HTTP/KCKM読取りと物理診断版の起動・停止・再入場・短押し拒否・切断/期限失効を利用者報告で確認した。各子の完了条件は維持し、親を作業中へ更新する。
+
+### Pico NCM非診断版の複合動作（2026-12-06）
+
+[0072](0072-manager-hardware.md) の非診断版8項目合格を利用者報告に基づき記録。初期Restricted、物理起動・停止、キーマップ読取り、Manager有効中と停止後のKeyboard/FIDO2動作、8080接続不可を確認。実機試験全体の完了条件は維持する。

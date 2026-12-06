@@ -40,7 +40,19 @@ struct Fixture {
 	err_t recv(tcp_pcb* pcb,std::string s,netif* n,bool split=false){ ingress=n; pbuf tail{nullptr,&s[s.size()/2],static_cast<u16_t>(s.size()-s.size()/2),static_cast<u16_t>(s.size()-s.size()/2)}; pbuf head{split?&tail:nullptr,&s[0],static_cast<u16_t>(s.size()),static_cast<u16_t>(split?s.size()/2:s.size())}; auto result=pcb->recv(pcb->arg,pcb,&head,ERR_OK); ingress=nullptr; return result; }
 	void poll(){ basic.poll(1,true); }
 	void ack(tcp_pcb* pcb){ const auto n=static_cast<u16_t>(64-pcb->sndbuf); pcb->sndbuf=64; CHECK(pcb->sent(pcb->arg,pcb,n)==ERR_OK); }
-	void drain(tcp_pcb* pcb){ const auto before=closes; for(unsigned i=0;i<200 && closes==before;++i){ poll(); if(closes==before){ ack(pcb); } } CHECK(closes==before+1); }
+	void drain(tcp_pcb* pcb,bool peerFin=false){
+		const auto before=closes;
+		for(unsigned i=0;i<200 && closes==before;++i){
+			poll(); if(closes!=before){ break; } ack(pcb);
+			if(peerFin){
+				const auto end=output.find("\r\n\r\n"),length=output.find("Content-Length: ");
+				if(end!=std::string::npos && length!=std::string::npos && output.size()==end+4+std::stoul(output.substr(length+16))){
+					ingress=&management; CHECK(pcb->recv(pcb->arg,pcb,nullptr,ERR_OK)==ERR_OK); ingress=nullptr; peerFin=false;
+				}
+			}
+		}
+		CHECK(closes==before+1 && !peerFin);
+	}
 	std::string post(){ return "POST /api/v1/test HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+token+"\r\n\r\n"; }
 };
 int main(){
@@ -48,8 +60,8 @@ int main(){
 	CHECK(f.access.select(ManagerMode::Basic,true)); f.poll(); CHECK(listener && listener->bound==&f.management && listener->address.addr==1); f.accept(&f.other,false);
 	const std::string get="GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n";
 	auto* pcb=f.accept(&f.management); f.accept(&f.management,false); CHECK(f.recv(pcb,get,&f.management,true)==ERR_OK && received==get.size() && freed==2 && f.token.empty());
-	stallWrite=true; f.poll(); CHECK(output.empty()); stallWrite=false; f.drain(pcb); CHECK(output.find(f.token)!=std::string::npos && f.closed==0);
-	output.clear(); pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post(),&f.management)==ERR_OK && f.calls==0); f.drain(pcb); CHECK(f.calls==1 && output.find("HTTP/1.1 200")==0);
+	stallWrite=true; f.poll(); CHECK(output.empty()); stallWrite=false; f.drain(pcb,true); CHECK(output.find(f.token)!=std::string::npos && f.closed==0 && f.basic.diagnosticFin()==1 && f.basic.diagnosticDelivered()==1);
+	output.clear(); pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post(),&f.management)==ERR_OK && f.calls==0); f.drain(pcb); CHECK(f.calls==1 && output.find("HTTP/1.1 200")==0 && f.basic.diagnosticDelivered()==2);
 	pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post()+"x",&f.management,true)==ERR_ABRT && f.calls==1);
 	pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post(),&f.other)==ERR_ABRT);
 	pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post(),&f.management)==ERR_OK); f.allowed=false; const auto before=aborts; f.poll(); CHECK(aborts==before+1); f.allowed=true;

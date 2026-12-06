@@ -31,6 +31,7 @@ void testHtml(){
 	CHECK(ManagerHttpResponse::header(S::Ok,123,hash,out.data(),out.size(),n));
 	const std::string h(out.data(),n); CHECK(h.find("text/html; charset=utf-8\r\n")!=std::string::npos && h.find(std::string("script-src 'sha256-")+hash+"'")!=std::string::npos);
 	CHECK(h.find("connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")!=std::string::npos);
+	CHECK(h.find("Referrer-Policy: same-origin\r\n")!=std::string::npos && h.find("Referrer-Policy: no-referrer\r\n")==std::string::npos);
 	std::string bad=hash; for(std::size_t i=0;i<bad.size();++i){ bad=hash; bad[i]='\n'; CHECK(!ManagerHttpResponse::header(S::Ok,123,bad.c_str(),out.data(),out.size(),n) && n==0); }
 	CHECK(!ManagerHttpResponse::header(S::Ok,123,"abc",out.data(),out.size(),n));
 	CHECK(!ManagerHttpResponse::header(S::Denied,0,hash,out.data(),out.size(),n));

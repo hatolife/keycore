@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# 初期統合版の既存48KiB配置と物理承認を維持し、左右共通UF2を生成する。
+env KEYCORE_BOARD_DIR="$root/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero \
+	KEYCORE_SS44_UNIFIED=1 KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 \
+	KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 \
+	KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 KEYCORE_SS44_HISTORY48_PREVIEW=1 \
+	KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1 KEYCORE_SS44_CONFIG_APPROVAL_SOURCE=matrix KEYCORE_SS44_CONFIG_APPROVAL_STYLE=operation \
+	KEYCORE_SS44_CONFIG_NOTICE=rgb KEYCORE_SS44_MANAGER_NCM_PREVIEW=1 KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=0 \
+	KEYCORE_MANAGER_NCM_PREVIEW=0 KEYCORE_MANAGER_NCM_AUTO_START=0 KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC=0 \
+	KEYCORE_EXPERIMENTAL_RESERVED_PORT=0 KEYCORE_EXPERIMENTAL_USB_COMPLETION=0 KEYCORE_EXPERIMENTAL_SAVE_WRITE=0 \
+	sh "$root/scripts/build-auth.sh" integrated
+out="$root/build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
+python3 "$root/scripts/reserve-keymap-flash.py" verify-history48-update "$out/pico_fido.uf2" "$out/history48-manifest.json"
+git -C "$root" rev-parse HEAD > "$out/keycore-commit.txt"
+(cd "$out" && sha256sum pico_fido.uf2 > SHA256SUMS && cat SHA256SUMS)

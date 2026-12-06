@@ -142,3 +142,7 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 生成専用run 47625178426のKeyCoreソースartifact 15977128240（ZIP SHA256 88fbac43b806408568055ed733bc77247927e167433945360fcc7ad3a3a4bc74）を取得し内包SHA256・元コミットを照合。24d6c4f全体と8f2ca3aの検証済み差分で `scripts/test-local.sh host` 終了0、共通CTest 107/107、SS44 28/28、生成HTML/Node/Pythonの実行対象合格（固定上流、OpenPGP.js、ブラウザー、実機/ARMは同スクリプトではSKIP）。627d2a5のTap Dance差分はblob照合、生成同期・Node 2件・SS44の編集/読取りページCTest 2/2・Clang ASan/UBSan編集ページ1/1 PASS。後者の全host再実行は途中で停止したため全体再合格とは扱わない。
 
 固定上流artifact 15977154501（SHA256 4965a5b7b2876aa8d9f9baff105f95665692ab807c9a161de97196f14b5e600a）・依存artifact 15977573458（SHA256 0c718b072701a17f82527adc728673d5db9cfb42ff4778488f64d67ed3ff96a4）を照合し隔離展開。上流単体5/5、予約領域/製品物理承認、stage-entropy、CTR_DRBG、entropy、OATHの6スクリプト成功。製品最小＋隔離乱数版CTAP 33/33、CTest 5/5 PASS。ARM生成専用run 47625853258（Pico）、47625853295（SS44履歴48）、47625853255（隔離乱数評価）は8f2ca3a相当のソースで全成功。627d2a5の評価ページは製品ファームウェアへ未接続なのでこのUF2に含まない。実機未接続、Secure製品・全sanitized/all・最終統合回帰・実機は未完。
+
+## 2026-12-06 初期統合版の局所検証
+
+共通UF2役割選択の `boot_role.hpp` / `test_boot_role.cpp` はGit blobと一致するローカルGCC/Clang C++14厳格警告・ASan/UBSan各PASS。KCHI取込み追加後の生成JSはソースと一致し、既存Node試験シナリオをV8の模擬fs/vm/Response等で実行してPASS。CSPハッシュ計算・UTF-8本文16358/16384Bを確認。実Node/実ブラウザー、全体回帰、統合ARM生成は別途。実機は次回へ延期。

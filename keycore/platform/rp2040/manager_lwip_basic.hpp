@@ -20,6 +20,8 @@ template<class Port,class Service> class ManagerLwipBasic {
 	std::uint64_t connection_=0,failed_=0;
 	std::size_t unacked_=0;
 	bool online_=false,ready_=false,prepared_=false;
+	// 固定数値のみを保持し、要求内容やCSRF値は記録しない。
+	unsigned event_=0,accepted_=0,delivered_=0,fin_=0;
 	void clear(){ active_=nullptr; connection_=0; unacked_=0; ready_=prepared_=false; }
 	// TCPコールバック内の終了通知は外側タスクまで保留する。
 	void fail(std::uint64_t id){ if(id){ port_.disconnected(id); if(complete_){ failed_=id; } } }
@@ -32,7 +34,7 @@ template<class Port,class Service> class ManagerLwipBasic {
 	void abortActive(){ const auto id=connection_; closeTcp(false); fail(id); }
 	template<class Permit> void finishActive(Permit permit){
 		const auto id=connection_; const bool ok=closeTcp(true) && port_.delivered(id,service_.clock(),permit);
-		if(!ok){ port_.disconnected(id); } if(complete_){ complete_(context_,id,ok); }
+		if(!ok){ event_=11; port_.disconnected(id); }else{ event_=10; ++delivered_; } if(complete_){ complete_(context_,id,ok); }
 	}
 	void closeListener(){ if(listener_){ tcp_close(listener_); listener_=nullptr; } }
 	bool startListener(){
@@ -50,15 +52,18 @@ template<class Port,class Service> class ManagerLwipBasic {
 	static err_t onAccept(void* ctx,struct tcp_pcb* pcb,err_t err){
 		if(!pcb){ return ERR_MEM; }
 		auto& self=*static_cast<ManagerLwipBasic*>(ctx);
-		if(err!=ERR_OK || !self.online_ || self.active_ || self.failed_ || ip_current_input_netif()!=&self.netif_ || !ip_addr_cmp(&self.address_,&self.netif_.ip_addr)){ tcp_abort(pcb); return ERR_ABRT; }
+		if(err!=ERR_OK || !self.online_ || self.active_ || self.failed_ || ip_current_input_netif()!=&self.netif_ || !ip_addr_cmp(&self.address_,&self.netif_.ip_addr)){ self.event_=1; tcp_abort(pcb); return ERR_ABRT; }
 		const auto id=self.port_.accept(ip_current_input_netif(),self.generation_,ManagerTransport::Http,self.service_.clock());
-		if(!id){ tcp_abort(pcb); return ERR_ABRT; }
-		self.active_=pcb; self.connection_=id;
+		if(!id){ self.event_=2; tcp_abort(pcb); return ERR_ABRT; }
+		self.active_=pcb; self.connection_=id; self.event_=3; ++self.accepted_;
 		tcp_arg(pcb,&self); tcp_recv(pcb,onReceive); tcp_sent(pcb,onSent); tcp_err(pcb,onError); return ERR_OK;
 	}
 	static err_t onReceive(void* ctx,struct tcp_pcb* pcb,struct pbuf* p,err_t err){
 		auto& self=*static_cast<ManagerLwipBasic*>(ctx);
 		if(pcb!=self.active_){ if(p){ pbuf_free(p); } tcp_abort(pcb); return ERR_ABRT; }
+		// FINは受信方向だけの正常終了。完全な要求を受信済みなら応答とACK確認を継続する。
+		if(!p && err==ERR_OK && ip_current_input_netif()==&self.netif_ && self.ready_){ ++self.fin_; return ERR_OK; }
+		self.event_=p?4u:12u;
 		bool ok=p && err==ERR_OK && ip_current_input_netif()==&self.netif_ && !self.ready_;
 		const std::size_t total=p?p->tot_len:0; std::size_t used=0;
 		for(auto* q=p;ok && q;q=q->next){
@@ -67,6 +72,9 @@ template<class Port,class Service> class ManagerLwipBasic {
 			used+=q->len;
 			self.ready_=result==ManagerHttpResult::Ok;
 			ok=self.ready_ || result==ManagerHttpResult::Incomplete;
+			if(self.ready_){ self.event_=7; }
+			else if(result==ManagerHttpResult::TooLarge){ self.event_=5; }
+			else if(result==ManagerHttpResult::Forbidden){ self.event_=6; }
 		}
 		if(p){ pbuf_free(p); }
 		if(!ok || !total || used!=total){ self.abortActive(); return ERR_ABRT; }
@@ -75,16 +83,21 @@ template<class Port,class Service> class ManagerLwipBasic {
 	static err_t onSent(void* ctx,struct tcp_pcb* pcb,u16_t len){
 		auto& self=*static_cast<ManagerLwipBasic*>(ctx);
 		if(pcb!=self.active_){ tcp_abort(pcb); return ERR_ABRT; }
-		if(len>self.unacked_){ self.abortActive(); return ERR_ABRT; }
+		if(len>self.unacked_){ self.event_=15; self.abortActive(); return ERR_ABRT; }
 		self.unacked_-=len; return ERR_OK;
 	}
 	// errコールバック時点でPCBは解放済みなので参照しない。
-	static void onError(void* ctx,err_t){ auto& self=*static_cast<ManagerLwipBasic*>(ctx); const auto id=self.connection_; self.clear(); self.fail(id); }
+	static void onError(void* ctx,err_t){ auto& self=*static_cast<ManagerLwipBasic*>(ctx); const auto id=self.connection_; self.event_=13; self.clear(); self.fail(id); }
 public:
 	ManagerLwipBasic(Port& port,Service& service,struct netif& management,Complete complete=nullptr,void* context=nullptr):port_(port),service_(service),netif_(management),complete_(complete),context_(context){}
 	ManagerLwipBasic(const ManagerLwipBasic&)=delete;
 	ManagerLwipBasic& operator=(const ManagerLwipBasic&)=delete;
 	~ManagerLwipBasic(){ stop(); }
+	bool listening() const{ return listener_!=nullptr; }
+	unsigned diagnosticEvent() const{ return event_; }
+	unsigned diagnosticAccepted() const{ return accepted_; }
+	unsigned diagnosticDelivered() const{ return delivered_; }
+	unsigned diagnosticFin() const{ return fin_; }
 	// 共通モード切替時はTCPだけを停止し、共有PortのUSB状態を維持する。
 	void deactivate(){ abortActive(); closeListener(); notifyFailure(); generation_=0; online_=false; }
 	void stop(){ deactivate(); port_.syncLink(0,false); }
@@ -108,11 +121,11 @@ public:
 		if(!sync(generation,usbAvailable)){ return; }
 		const auto now=service_.clock(); const bool live=port_.poll(now);
 		if(!active_){ return; }
-		if(!live){ abortActive(); notifyFailure(); return; }
+		if(!live){ event_=14; abortActive(); notifyFailure(); return; }
 		if(!ready_){ return; }
 		if(!prepared_){
 			prepared_=port_.prepare(connection_,[&](){ return service_.clock(); },[&](std::uint8_t* p,std::size_t n){ return service_.random(p,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ return service_.render(r,p,csrf,out,cap,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ return service_.api(r,p,time,out,cap,n); });
-			if(!prepared_){ abortActive(); notifyFailure(); return; }
+			if(!prepared_){ event_=8; abortActive(); notifyFailure(); return; }
 		}
 		auto permit=[&](const ManagerHttpPeer& p){ return service_.permit(p); };
 		const auto result=port_.send(connection_,service_.clock(),permit,[&](const char* p,std::size_t n)->std::size_t{
@@ -121,9 +134,9 @@ public:
 			if(err==ERR_MEM){ return 0; } if(err!=ERR_OK){ return SIZE_MAX; }
 			unacked_+=n; return n;
 		});
-		if(result==ManagerUsbSendResult::Closed){ abortActive(); notifyFailure(); return; }
+		if(result==ManagerUsbSendResult::Closed){ event_=9; abortActive(); notifyFailure(); return; }
 		if(result==ManagerUsbSendResult::AwaitDelivery && !unacked_){ finishActive(permit); return; }
-		const auto err=tcp_output(active_); if(err!=ERR_OK && err!=ERR_MEM){ abortActive(); notifyFailure(); }
+		const auto err=tcp_output(active_); if(err!=ERR_OK && err!=ERR_MEM){ event_=9; abortActive(); notifyFailure(); }
 	}
 };
 }

@@ -1,4 +1,5 @@
 #include <pico/stdlib.h>
+#include "config_pin.hpp"
 #include <tusb.h>
 #include <debounce.hpp>
 #include <keyboard_hid.hpp>
@@ -41,7 +42,7 @@ extern "C" std::uint32_t keycore_usb_generation(void);
 namespace {
 // Pico 1用の試験ボード定義。各GPIOとGNDの間にスイッチを接続する。
 constexpr unsigned pins[]={2,3,4};
-constexpr unsigned configPin=5;
+constexpr unsigned configPin=PicoConfigPin;
 constexpr std::size_t count=sizeof(pins)/sizeof(pins[0]);
 Action map[]={modTap(4,2),layerTap(5,1),key(6),transparent(),transparent(),key(7)};
 Debounce debounce[count]{};

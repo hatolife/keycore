@@ -124,3 +124,49 @@ heldはGP8限定。RAM適用時は実ピン押下、保存は一旦解放して�
 ### FIDOローカル承認の保護設定（内部RAMサービス）
 
 `KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1` かつ承認保存明示版では `FidoPresenceSettings` と `ManagerFidoPresence` により、ローカル物理キー・承認方式・通常入力の処理・通知の変更候補をSecureの対象別再認証へ拘束する。設定用の現行キー割当との重複を予約時と適用時に検査する。旧捕捉・設定許可・管理世代は変更時に失効する。自動承認やBOOTSELへの切替はこのサービスの対象外。Basic/旧HIDからは変更できない。現段階ではSecure実通信および保護設定の永続化は未接続で、今回の実装のビルド・動作検証は未実施。
+
+## 本体配信Web Manager・NCM評価版（2026-12-06）
+
+SS44の通常キー入力、FIDOローカル承認、KCHIの読取り・編集・RAM適用・明示Flash保存をUSB NCM経由のBasic Managerに接続する。旧設定HIDと上流RESTはこの構成では無効。Secure、機密台帳、認証情報管理、暗号化保存庫、個別履歴編集・復元のWeb UIは未接続。通常ビルドの既定は変更しない。実機未検証であり、実アカウントや保存データがあるデバイスに書き込まない。
+
+固定上流・Pico SDK・picotool・ARMツールチェーンの準備後、リポジトリルートで実行する。
+
+```sh
+KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero \
+KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 \
+KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 \
+KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 \
+KEYCORE_SS44_HISTORY48_PREVIEW=1 KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1 \
+KEYCORE_SS44_CONFIG_APPROVAL_STYLE=operation KEYCORE_SS44_MANAGER_NCM_PREVIEW=1 sh scripts/build-auth.sh integrated
+
+out=build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
+python3 scripts/reserve-keymap-flash.py verify-history48-update "$out/pico_fido.uf2" "$out/history48-manifest.json"
+```
+
+評価専用の左masterと対応する左右v2 slaveを使用する。48KiB予約領域の検査に成功しても、異なる既存領域配置との互換性や認証データの保持を保証しない。TRRSは電源切断時にのみ挿抜する。
+
+1. USB接続後、NCMアダプターが接続されることを確認する。デバイスは192.168.7.1/30、DHCPでホストに192.168.7.2を配布する。デフォルトゲートウェイ・DNSは配布しない。同一アドレスのネットワークと競合する場合は評価を中止する。
+2. 左親指行の両端（物理ID18・21）を150ms以内に同時押下し、3秒保持して解放する。RestrictedからBasicへ移行する。入場時は通常キー入力が発生し得るため、入力しても問題ない画面で行う。
+3. ブラウザーで http://192.168.7.1/ を開き、設定を読んでからキーマップやTap Dance候補を編集する。このページは平文HTTPの非機密設定専用であり、パスワード等を入力しない。
+4. RAM適用を予約した後、30秒以内に別の新規同時長押し・全キー解放を行い、画面から確定する。読戻し結果を確認する。
+5. 永続化する場合はFlash保存を別途予約し、新規物理承認・全キー解放・確定を行う。保存の完了を結果照会で確認する。結果不明時に新しい保存要求を自動再送しない。
+6. 電源再投入後、同じ設定が読めることを検証する。5分でBasicが失効する。入場操作の再実施、USB接続失効、FIDO認証待ちによっても保留設定を失効させる。
+7. FIDO物理承認は左物理ID20の1秒長押し後の解放で行う。設定用の同時長押しとは別操作であり、FIDO要求待ちにのみ承認する。
+
+最初のNCM ARM生成は [run 47628866904](https://github.com/hatolife/keycore/actions/runs/47628866904) で成功。予約領域検査PASS。静的RAM使用量247444/270336Bのため実行時余裕が小さく、d10dc2dで旧HID設定トランザクションをこの構成から除外した。実USB列挙、ブラウザー実通信、物理承認、実Flash保存・復元、FIDOとの競合時の挙動、実行時RAM最大使用量は実機での検証が必要。Secureの巻戻し耐性アンカーや個体鍵を通常Flashで代用しない。
+
+RAM削減後の再生成も成功（[NCM版](https://github.com/hatolife/keycore/actions/runs/47629521384)、[従来48KiB版](https://github.com/hatolife/keycore/actions/runs/47629521329)）。NCM版Flash 662784/999424B、静的RAM236972/270336B、未割当33364B。両版の取得ZIP SHA256と48KiB予約領域境界をローカルで再検査済み。実機検証は未実施。
+
+## 左右共通UF2（0088、初期実装）
+
+従来Vial-QMKのMASTER_LEFTと同様に、USBを物理左側のみに接続する。TRRS給電は両側に届くので電源の有無で判定せず、起動時のUSBバスリセットと異なるSOFフレームを観測する。2秒以内にホスト通信を検出した側のみ認証・Flash・USB・Masterを初期化し、他方は既存Slave走査ループに入る。試験用USBプルアップは解除し、Masterは100msの切断を挟んで通常TinyUSBで再列挙する。稼働中の役割変更なし。USBを右へ接続したり左右両方へ接続したりしない。役割は永続保存しない。起動時にホストが応答しない場合は電源を切ってやり直す。
+
+```
+KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero KEYCORE_SS44_UNIFIED=1 sh scripts/build-auth.sh integrated
+```
+
+出力は `build/external-waveshare_rp2040_zero-integrated-unified/pico_fido.uf2`。左右に同じファイルを使用する。NCM/編集等の既存構成にもKEYCORE_SS44_UNIFIEDを明示追加できる。固定master/slaveの生成を比較・復旧用に残す。現段階ではARM・実USB未検証。TRRSは必ず電源切断状態で接続する。
+
+## 初期実装統合版の生成
+
+固定上流・ARMツール・picotool/pioasmが準備済みの環境で `sh scripts/build-ss44-initial.sh` を実行する。左右共通UF2、FIDOローカル承認、左右v2、Basic Webキーマップ/Tap Dance編集・KCHI移行を一つの構成にまとめる。既存の48KiB予約・明示保存機能はそのまま使用するが、永続化の追加検証は初期実装後。実機試験は別途行う。
