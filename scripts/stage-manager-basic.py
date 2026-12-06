@@ -61,17 +61,30 @@ target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id
 	files[cmake] += addition
 	if not ss44:
 		files[led] = replace_once(files[led], 'static uint32_t led_mode = MODE_NOT_MOUNTED;', 'static uint32_t led_mode = MODE_NOT_MOUNTED;\nextern unsigned keycore_manager_preview_led_status(void);')
-		files[led] = replace_once(files[led], '    uint8_t state = led_state;', '''    // 認証・USB状態の既存表示を優先する。診断版では起動条件を点滅数で表示する。
-    if (led_mode == MODE_MOUNTED) {
+		files[led] = replace_once(files[led], '    uint8_t state = led_state;', '''    // 診断コードは2Hzの点滅列と、最終点灯後1000msの消灯で区切る。
+    static unsigned manager_status = 0;
+    static uint32_t manager_start_ms = 0;
+    if (led_mode == MODE_MOUNTED
+#ifdef KEYCORE_MANAGER_NCM_AUTO_START
+        || led_mode == MODE_NOT_MOUNTED
+#endif
+    ) {
         const unsigned status = keycore_manager_preview_led_status();
-        if (status) {
-            const uint32_t phase = now % (status == 2 ? 1000u : 2500u);
-            const bool on = status == 2 ? (phase < 150u || (phase >= 300u && phase < 450u)) : (phase < status * 200u && phase % 200u < 100u);
+        if (status >= 2u && status <= 8u) {
+            if (manager_status != status) {
+                manager_status = status;
+                manager_start_ms = now;
+            }
+            const uint32_t pulse_span = (status - 1u) * 500u + 250u;
+            const uint32_t period = pulse_span + 1000u;
+            const uint32_t phase = (now - manager_start_ms) % period;
+            const bool on = phase < pulse_span && phase % 500u < 250u;
             led_driver->set_color(on ? LED_COLOR_GREEN : LED_COLOR_OFF, on ? MAX_BTNESS : 0, on ? 1.0f : 0.0f);
             start_ms = stop_ms = now;
             return;
         }
     }
+    manager_status = 0;
     uint8_t state = led_state;''')
 	# NCMは制御とデータの2インターフェースを使用する。文字列は制御側に割り当てる。
 	files[usb] = replace_once(files[usb], '        ITF_LWIP = ITF_TOTAL++;', '        ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;')
