@@ -54,12 +54,13 @@ public:
 	void poll(std::uint32_t now){ if(pending() && !writing() && !coordinator_.reservationValid(target_,now)){ cancel(); } }
 	void channelClosed(std::uint64_t channel){ if(channel && target_.channel==channel){ cancel(); } coordinator_.channelClosed(channel); }
 	// 通常保存では予約時のRAM画像と確定済み診断情報を固定する。初回保存の改訂0も許可する。
-	template<class Clock,class Guard> bool prepareSave(const ManagerHttpPeer& peer,std::uint64_t& target,Clock clock,Guard guard){
+	template<class Clock,class Guard> bool prepareSave(const ManagerHttpPeer& peer,std::uint64_t& target,Clock clock,Guard guard,const std::uint8_t* expected=nullptr,std::size_t expectedSize=0){
 		target=0;
+		if((expected && expectedSize!=saveImage_.size()) || (!expected && expectedSize)){ return false; }
 		ConfigPacket base{}; store_.diagnostic(base);
 		if(!reserve(peer,imageRead32(base.data()+12),clock,true)){ return false; }
 		saving_=true; saveBase_=base;
-		if(!guard() || !store_.captureManagerSave(saveImage_) || !sameSave() || !guard() || !coordinator_.reservationValid(target_,clock())){ cancel(); return false; }
+		if(!guard() || !store_.captureManagerSave(saveImage_) || (expected && !std::equal(saveImage_.begin(),saveImage_.end(),expected)) || !sameSave() || !guard() || !coordinator_.reservationValid(target_,clock())){ cancel(); return false; }
 		target=target_.target; return true;
 	}
 	template<class Clock,class Guard> bool prepareEdit(const ManagerHttpPeer& peer,std::uint32_t revision,const HistoryEditRequest& request,HistoryEditStatus& status,std::uint64_t& target,Clock clock,Guard guard){

@@ -54,7 +54,7 @@ struct Fixture {
 	Link link; ManagerAccess access{{true,true,false}}; ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner};
 	Settings settings{runtime,scratch,store,link,BoardId,77,access,owner,coordinator};
 #ifdef SS44_MANAGER_EDIT_PAGE_TEST
-	Page page{access,link,settings.configurationRoute()};
+	Page page{access,link,settings.configurationRoute(),settings.historyRoute()};
 #else
 	Page page{access,link,settings.configurationRoute(),settings.historyReadRoute()};
 #endif
@@ -114,7 +114,7 @@ void testPage(){
 	CHECK(Fixture::body(f.call("configuration-prepare-edit",baseline+candidate),409).empty());
 	id=Fixture::body(f.call("configuration-prepare-edit",candidate+baseline),200); CHECK(id.size()==8);
 	CHECK(Fixture::body(f.call("configuration-cancel",id),200).empty()); CHECK(Fixture::body(f.call("configuration-commit",id),403).empty());
-	for(const auto* path:{"configuration-prepare","configuration-auth-begin","history-diagnostic","history-save-prepare","history-commit","credentials"}){ CHECK(Fixture::body(f.call(path),404).empty()); }
+	for(const auto* path:{"configuration-prepare","configuration-auth-begin","history-diagnostic","history-save-prepare","history-auth-begin","credentials"}){ CHECK(Fixture::body(f.call(path),404).empty()); }
 	// 既存Tap Danceを含む画像を新規割当へ変更し、実Masterへ適用する。
 	DanceEntry entries[2]={{1,0,{{key(20),{},{}},key(21),1}},{2,0,{{key(4),key(5),{}},key(6),2}}};
 	auto* dance=draft.data()+HistoryRuntime::Codec::HeaderBytes+keyBytes; const auto danceSize=danceImageSize(f.map,2);
@@ -123,6 +123,18 @@ void testPage(){
 	id=Fixture::body(f.call("configuration-prepare-edit",candidate+next),200); CHECK(id.size()==8 && f.coordinator.physical(2,f.link.now));
 	CHECK(Fixture::body(f.call("configuration-commit",id),200).empty() && Fixture::body(f.call("configuration"),200)==next);
 	CHECK(f.flash.operations==operations && f.master.danceCount()==2 && f.actions[0].usage==10);
+	CHECK(Fixture::body(f.call("history-save-prepare-edit",candidate),403).empty());
+	CHECK(Fixture::body(f.call("history-save-prepare-edit",next.substr(1)),400).empty());
+	id=Fixture::body(f.call("history-save-prepare-edit",next),200); CHECK(id.size()==8);
+	CHECK(Fixture::body(f.call("history-commit",id),200)==std::string(1,4)); CHECK(f.flash.operations==operations);
+	id=Fixture::body(f.call("history-save-prepare-edit",next),200); CHECK(id.size()==8 && f.coordinator.physical(3,f.link.now));
+	CHECK(Fixture::body(f.call("history-commit",id),200)==std::string(1,1)); CHECK(f.flash.operations==operations);
+	for(unsigned i=0;i<110;++i){ f.settings.advance(); }
+	CHECK(Fixture::body(f.call("history-status",id),200)==std::string(1,2)); CHECK(f.flash.operations>operations);
+	// 保存後に別のMasterを構築し、永続画像を復元して確認する。
+	Keymap restored=defaultKeymap(); DynamicKeymap restoredMap(restored.data(),KeyCount,Layers); Master restoredMaster(restored,175,10,60); Store restoredStore(restoredMaster,restoredMap,f.flash);
+	f.flash.boot=true; CHECK(restoredStore.restoreAtBoot()); f.flash.boot=false;
+	HistoryRuntime restoredRuntime(restoredMaster,restoredMap); HistoryRuntime::Image restoredImage{}; CHECK(restoredRuntime.capture(f.scratch,restoredImage)); CHECK(std::string(reinterpret_cast<const char*>(restoredImage.data()),restoredImage.size())==next);
 }
 #else
 void testPage(){

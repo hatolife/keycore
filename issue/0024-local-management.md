@@ -148,3 +148,7 @@ ManagerHttpBasicHistoryPageで既存の実設定・履歴サービスの読取�
 ## 2026-12-06 Basic編集評価ページの結合とTap Dance
 
 8f2ca3aで設定競合検査を含む実SS44 Master＋共通HTTPの局所統合試験を追加。627d2a5でKCTD Codecを共通化し、Web上のTap Dance JSON編集・追加・削除・差分確認・KCHIの一体適用を追加。生成HTMLの同期、Node.js正常/異常、既存HID Codec互換、GCC C++14とClang ASan/UBSanのSS44ページ結合試験PASS。評価用応答枠は16896B、製品既定枠は未変更。Basicの編集評価ページだけを拡張し、Flash保存・認証秘密は公開しない。製品のUSB/NCM配線、Secure認証/保護保存、履歴編集・復旧・OATHの統合、実機・実ブラウザーHTTPは残る。0024は作業中。
+
+## 2026-12-06 Basic Web明示保存
+
+編集評価画面に現用KCHIと一致する設定だけを予約できるFlash保存を追加。新規物理承認、確認応答配送完了、外側タスクの既存保存処理を維持し、結果不明時の書込み再送を禁止する。旧比較なし保存・履歴編集・機密APIは公開しない。生成同期、Node.js、SS44編集ページGCCおよびClang ASan/UBSanの局所統合試験成功。模擬Flashから別Masterへの復元一致を確認。製品USB/NCM・実物理承認配線・Secure・実Flash・実機試験は未完。0024は作業中。

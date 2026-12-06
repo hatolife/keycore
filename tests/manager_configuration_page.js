@@ -18,7 +18,7 @@ async function main(){
 			let crc=0xffffffff;for(const x of b.subarray(offset,offset+size-4)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}v.setUint32(offset+size-4,(~crc)>>>0,true);
 		}return b;
 	}
-	let current=image(),pending=null,approved=false,lose=false,delayed=false,resume;
+	let current=image(),pending=null,approved=false,lose=false,delayed=false,resume,saveState=0;
 	const id=new Uint8Array([1,0,0,0,0,0,0,0]);
 	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:'},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
 		assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.method,'POST');
@@ -27,11 +27,15 @@ async function main(){
 		else if(op==='configuration-prepare-edit'){assert.equal(o.body.length,3904);if(o.body.subarray(0,1952).some((b,i)=>b!==current[i])){status=409;}else{pending=o.body.slice(1952);out=id;}}
 		else if(op==='configuration-commit'){assert.deepEqual(o.body,id);if(!approved){status=403;}else{current=pending;}approved=false;pending=null;if(lose){throw Error('lost response');}}
 		else if(op==='configuration-cancel'){assert.deepEqual(o.body,id);pending=null;}
+		else if(op==='history-save-prepare-edit'){assert.equal(o.body.length,1952);if(o.body.some((b,i)=>b!==current[i])){status=403;}else{saveState=1;out=id;}}
+		else if(op==='history-commit'){assert.deepEqual(o.body,id);out=Uint8Array.of(approved?1:4);approved=false;saveState=out[0];if(lose){throw Error('lost save response');}}
+		else if(op==='history-status'){assert.deepEqual(o.body,id);out=Uint8Array.of(saveState);}
+		else if(op==='history-cancel'){assert.deepEqual(o.body,id);saveState=0;}
 		else{assert.fail(path);}
 		return new Response(out,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(out.length)}});
 	}});
 	vm.runInContext(script,context);
-	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status]=root.children;
+	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,check]=root.children;
 	const field=values.children[0].children[0];
 	assert.equal(prepare.disabled,true);assert.equal(commit.disabled,true);assert.equal(calls.length,0);
 	async function load(){await read.onclick();assert.match(status.textContent,/現用RAM設定を取得/);}
@@ -50,6 +54,12 @@ async function main(){
 	dance.value=JSON.stringify([binding,binding]);danceEdit.onclick();assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
 	dance.value=JSON.stringify([binding]);danceEdit.onclick();assert.equal(changes.children.length,1);await reserve();assert.equal(new DataView(pending.buffer).getUint32(12,true),48);approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.deepEqual(JSON.parse(dance.value),[binding]);assert.equal(current[28],6);
 	dance.value='[]';danceEdit.onclick();await reserve();approved=true;await commit.onclick();assert.equal(new DataView(current.buffer).getUint32(12,true),16);assert.deepEqual(JSON.parse(dance.value),[]);
+	await save.onclick();assert.match(status.textContent,/保存予約済み/);await cancel.onclick();assert.equal(saveState,0);
+	await save.onclick();await commit.onclick();assert.match(status.textContent,/保存未完了/);assert.equal(save.disabled,true);
+	await load();await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/保存処理中/);assert.equal(commit.disabled,true);assert.equal(check.disabled,false);await commit.onclick();
+	await check.onclick();assert.match(status.textContent,/保存処理中/);saveState=2;await check.onclick();assert.match(status.textContent,/Flash保存完了/);
+	await save.onclick();approved=true;lose=true;await commit.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(commit.disabled,true);assert.equal(save.disabled,true);assert.equal(calls.filter(x=>x==='history-commit').length,3);lose=false;
+	await load();current=image();await save.onclick();assert.match(status.textContent,/保存予約失敗/);assert.equal(commit.disabled,true);await load();
 	delayed=true;const reading=read.onclick();const n=calls.length;await read.onclick();assert.equal(calls.length,n);pageEvents.pagehide();resume();await reading;
 	assert.equal(root.children.length,0);assert.equal(commit.disabled,true);await read.onclick();assert.equal(calls.length,n);
 	console.log('Manager configuration page PASS');

@@ -3,7 +3,7 @@
 #include <keycore/manager_http_router.hpp>
 #include <initializer_list>
 namespace keycore {
-// RAM設定編集の明示的な評価構成。Flash保存・再認証・機密APIは登録しない。
+// 設定編集・明示保存の評価構成。再認証・機密APIは登録しない。
 // Portと設定サービスは本インスタンスより長寿命とし、物理承認と設定処理を直列化する。
 template<class Port> class ManagerHttpBasicConfigurationPage {
 	ManagerAccess& access_;
@@ -11,19 +11,24 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 	static bool configuration(const ManagerHttpRequest& req){
 		return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare-edit") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel"));
 	}
-	static ManagerHttpRoute restrictRoute(ManagerHttpRoute route){
+	static bool history(const ManagerHttpRequest& req){
+		return req.post && (req.path.equals("/api/v1/history-save-prepare-edit") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status"));
+	}
+	static ManagerHttpRoute restrictRoute(ManagerHttpRoute route,bool save){
 		if(!route.context || !route.matches || !route.dispatch || !route.permit || !route.complete || !route.closed){ return {}; }
-		for(const auto* path:{"/api/v1/configuration","/api/v1/configuration-prepare-edit","/api/v1/configuration-commit","/api/v1/configuration-cancel"}){
+		const char* config[]={"/api/v1/configuration","/api/v1/configuration-prepare-edit","/api/v1/configuration-commit","/api/v1/configuration-cancel"};
+		const char* writes[]={"/api/v1/history-save-prepare-edit","/api/v1/history-commit","/api/v1/history-cancel","/api/v1/history-status"};
+		for(std::size_t i=0;i<4;++i){ const auto* path=save?writes[i]:config[i];
 			if(!route.matches({true,{path,std::strlen(path)}, {}})){ return {}; }
 		}
-		route.matches=configuration; return route;
+		route.matches=save?history:configuration; return route;
 	}
-	const ManagerHttpRoute routes_[1];
-	ManagerHttpRouter<1> router_;
-	bool ready(){ return routes_[0].context && port_.ready() && access_.mode()==ManagerMode::Basic; }
+	const ManagerHttpRoute routes_[2];
+	ManagerHttpRouter<2> router_;
+	bool ready(){ return routes_[0].context && routes_[1].context && port_.ready() && access_.mode()==ManagerMode::Basic; }
 	bool linkPermit(const ManagerHttpPeer& p){ return ready() && p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::Http && access_.admit(ManagerOperation::PublicInfo,{p.transport,false,false,false,false,p.generation}); }
 public:
-	ManagerHttpBasicConfigurationPage(ManagerAccess& access,Port& port,ManagerHttpRoute config):access_(access),port_(port),routes_{restrictRoute(config)},router_(access,routes_){}
+	ManagerHttpBasicConfigurationPage(ManagerAccess& access,Port& port,ManagerHttpRoute config,ManagerHttpRoute save):access_(access),port_(port),routes_{restrictRoute(config,false),restrictRoute(save,true)},router_(access,routes_){}
 	ManagerHttpBasicConfigurationPage(const ManagerHttpBasicConfigurationPage&)=delete;
 	ManagerHttpBasicConfigurationPage& operator=(const ManagerHttpBasicConfigurationPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }
