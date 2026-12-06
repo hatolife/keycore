@@ -157,6 +157,50 @@ void testPage(){
 	CHECK(Fixture::body(f.call("ui-close"),200).empty() && f.closed==2);
 	f.open(); CHECK(f.flash.operations==savedOps);
 }
+void testHistoryEdits(){
+	Fixture f; f.boot(); f.open("/history");
+	std::uint64_t physical=0;
+	auto call=[&](const char* path,const std::string& data,unsigned status=200){ return Fixture::body(f.call(path,data),status); };
+	auto meta=[&](){ return call("history-diagnostic",Fixture::packet({1,20,1})); };
+	auto revision=[&](){ const auto d=meta(); CHECK(d.size()==16); return imageRead32(reinterpret_cast<const std::uint8_t*>(d.data()+12)); };
+	auto entry=[&](unsigned index){ ConfigPacket p{1,21,2}; imageWrite32(p.data()+4,revision()); p[8]=index; return call("history-diagnostic",Fixture::packet(p)); };
+	auto entryId=[&](unsigned index){ auto e=entry(index); return imageRead32(reinterpret_cast<const std::uint8_t*>(e.data()+10)); };
+	auto edit=[&](std::uint8_t kind,std::uint32_t id,const std::string& name={},bool protect=false,std::uint32_t evict=0){
+		std::string data(48,'\0'); auto* p=reinterpret_cast<std::uint8_t*>(&data[0]); imageWrite32(p,revision()); p[4]=kind; p[5]=name.size(); p[6]=protect; imageWrite32(p+8,id); imageWrite32(p+12,evict); std::copy(name.begin(),name.end(),p+16); return data;
+	};
+	auto apply=[&](const std::string& data,const char* route="history-prepare"){
+		const auto before=f.flash.operations; const auto rev=revision(); const auto id=call(route,data); CHECK(id.size()==8 && f.flash.operations==before);
+		CHECK(f.coordinator.physical(++physical,f.link.now)); CHECK(f.post("history-commit",id,f.token)==Result::Ok && f.prepare());
+		f.settings.advance(); CHECK(f.flash.operations==before);
+		CHECK(Fixture::body(f.finish(),200)==std::string(1,1) && f.flash.operations==before);
+		for(unsigned i=0;i<110;++i){ f.settings.advance(); }
+		CHECK(call("history-status",id)==std::string(1,2) && f.flash.operations>before && revision()==rev+1);
+	};
+	const auto active=entryId(0); CHECK(active && entry(0)[14]==3);
+	CHECK(call("history-prepare",edit(0,active,"main"),403).empty()); // RAMの未保存変更を保護する。
+	apply(call("configuration",{}),"history-save-prepare-edit");
+	CHECK(revision()==2 && meta()[7]==1 && meta()[8]==1);
+	const auto old=f.flash.operations; auto rename=edit(0,active,"main"); const auto id=call("history-prepare",rename); CHECK(id.size()==8 && call("history-commit",id)==std::string(1,4));
+	CHECK(f.flash.operations==old && revision()==2);
+	const auto interrupted=call("history-prepare",rename); CHECK(f.coordinator.physical(++physical,f.link.now));
+	CHECK(f.post("history-commit",interrupted,f.token)==Result::Ok && f.prepare());
+	f.settings.advance(); CHECK(f.flash.operations==old); f.usb.disconnected(f.connection); f.page.responseComplete(f.connection,false);
+	f.settings.advance(); CHECK(f.flash.operations==old && revision()==2);
+	apply(rename); CHECK(entry(0)[15]==4);
+	CHECK(call("history-prepare",rename,403).empty()); // 旧改訂を拒否する。
+	const auto history=entryId(1); CHECK(entry(1)[14]==0);
+	apply(edit(2,history,"copy")); CHECK(meta()[8]==2);
+	const auto copy=entryId(2); CHECK(entry(2)[14]==1);
+	apply(edit(1,copy,{},true)); CHECK(entry(2)[14]==5);
+	CHECK(call("history-prepare",edit(5,copy),409).empty()); // 保護した項目は削除しない。
+	apply(edit(3,copy)); CHECK(entry(2)[14]==7 && f.actions[0].usage==4 && f.master.danceCount()==0);
+	CHECK(call("history-prepare",edit(5,copy),409).empty()); // 現用項目は削除しない。
+	apply(edit(3,active)); CHECK(entry(0)[14]==3 && f.actions[0].usage==9 && f.master.danceCount()==1);
+	apply(edit(1,copy,{},false)); apply(edit(5,copy)); CHECK(meta()[8]==1);
+	apply(edit(4,history)); CHECK(f.actions[0].usage==4 && meta()[7]==2 && f.master.danceCount()==0);
+	std::string resize(48,'\0'); auto* p=reinterpret_cast<std::uint8_t*>(&resize[0]); imageWrite32(p,revision()); p[4]=6;p[5]=1;p[6]=3;p[7]=1;imageWrite32(p+8,entryId(2));
+	apply(resize); CHECK(meta()[5]==1 && meta()[7]==1);
+}
 #else
 void testPage(){
 	Fixture f; f.boot(); const auto operations=f.flash.operations; f.open();
@@ -175,4 +219,9 @@ void testPage(){
 	CHECK(f.flash.operations==operations && f.master.danceCount()==1 && f.actions[0].usage==9);
 }
 #endif
-int main(){ testPage(); std::cout<<"SS44 Manager page PASS\n"; }
+int main(){ testPage();
+#ifdef SS44_MANAGER_EDIT_PAGE_TEST
+	testHistoryEdits();
+#endif
+	std::cout<<"SS44 Manager page PASS\n";
+}

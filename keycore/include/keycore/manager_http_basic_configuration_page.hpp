@@ -13,7 +13,7 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 		return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare-edit") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel"));
 	}
 	static bool history(const ManagerHttpRequest& req){
-		return req.post && (req.path.equals("/api/v1/history-save-prepare-edit") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status"));
+		return req.post && (req.path.equals("/api/v1/history-prepare") || req.path.equals("/api/v1/history-save-prepare-edit") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status"));
 	}
 	static ManagerHttpRoute restrictRoute(ManagerHttpRoute route,bool save){
 		if(!route.context || !route.matches || !route.dispatch || !route.permit || !route.complete || !route.closed){ return {}; }
@@ -22,6 +22,8 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 		for(std::size_t i=0;i<4;++i){ const auto* path=save?writes[i]:config[i];
 			if(!route.matches({true,{path,std::strlen(path)}, {}})){ return {}; }
 		}
+		const char* edit="/api/v1/history-prepare";
+		if(save && !route.matches({true,{edit,std::strlen(edit)}, {}})){ return {}; }
 		route.matches=save?history:configuration; return route;
 	}
 	static bool diagnostic(const ManagerHttpRequest& req){ return req.post && req.path.equals("/api/v1/history-diagnostic"); }
