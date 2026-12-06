@@ -156,3 +156,13 @@ python3 scripts/reserve-keymap-flash.py verify-history48-update "$out/pico_fido.
 最初のNCM ARM生成は [run 47628866904](https://github.com/hatolife/keycore/actions/runs/47628866904) で成功。予約領域検査PASS。静的RAM使用量247444/270336Bのため実行時余裕が小さく、d10dc2dで旧HID設定トランザクションをこの構成から除外した。実USB列挙、ブラウザー実通信、物理承認、実Flash保存・復元、FIDOとの競合時の挙動、実行時RAM最大使用量は実機での検証が必要。Secureの巻戻し耐性アンカーや個体鍵を通常Flashで代用しない。
 
 RAM削減後の再生成も成功（[NCM版](https://github.com/hatolife/keycore/actions/runs/47629521384)、[従来48KiB版](https://github.com/hatolife/keycore/actions/runs/47629521329)）。NCM版Flash 662784/999424B、静的RAM236972/270336B、未割当33364B。両版の取得ZIP SHA256と48KiB予約領域境界をローカルで再検査済み。実機検証は未実施。
+
+## 左右共通UF2（0088、初期実装）
+
+従来Vial-QMKのMASTER_LEFTと同様に、USBを物理左側のみに接続する。TRRS給電は両側に届くので電源の有無で判定せず、起動時のUSBバスリセットと異なるSOFフレームを観測する。2秒以内にホスト通信を検出した側のみ認証・Flash・USB・Masterを初期化し、他方は既存Slave走査ループに入る。試験用USBプルアップは解除し、Masterは100msの切断を挟んで通常TinyUSBで再列挙する。稼働中の役割変更なし。USBを右へ接続したり左右両方へ接続したりしない。役割は永続保存しない。起動時にホストが応答しない場合は電源を切ってやり直す。
+
+```
+KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero KEYCORE_SS44_UNIFIED=1 sh scripts/build-auth.sh integrated
+```
+
+出力は `build/external-waveshare_rp2040_zero-integrated-unified/pico_fido.uf2`。左右に同じファイルを使用する。NCM/編集等の既存構成にもKEYCORE_SS44_UNIFIEDを明示追加できる。固定master/slaveの生成を比較・復旧用に残す。現段階ではARM・実USB未検証。TRRSは必ず電源切断状態で接続する。
