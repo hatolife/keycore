@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: USB修正後minimalのFIDO HID列挙、PIN追加・変更、BOOTSEL操作、PIN保持に成功。Yubico WebAuthnデモで登録成功の報告あり。認証・負試験・資格情報永続化・更新試験待ち。
+進捗: USB修正後minimalのFIDO HID列挙、PIN管理・保持、Yubico WebAuthn登録・認証・再接続後認証、物理承認と誤PINの負試験に成功。U2F、資格情報削除、更新時保持等の試験待ち。
 対象: A06
 依存: 0003
 
@@ -68,3 +68,9 @@ CTAPのPIN管理通信は合格とする。物理承認の省略・事前押下�
 
 - 利用者から [Yubico WebAuthn Technical Demo](https://demo.yubico.com/webauthn-technical/registration) の `Registration completed!` 画面を受領。修正後minimalを選択した前提でWebAuthn登録成功と記録する。`Device not verified / Unknown device` と表示され、アテステーションの信頼性は未検証。
 - 認証（GetAssertion）、discoverable credentialの有無、電源再投入後の資格情報保持、異常系は未確認。WebAuthn.ioとWebAuthn.meでは試験が進まなかったが、原因は未特定。
+
+### WebAuthn認証試験（2026-12-06）
+
+- 利用者からYubico WebAuthn Technical Demoの `Authentication successful!` 画面を受領。修正後minimalを選択した前提で登録済み資格情報による認証成功を記録する。
+- 利用者の試験チェックリスト5項目は全選択済み: 通常認証、USB再接続後認証、BOOTSEL未押下の拒否、認証要求前からの押下保持による承認の拒否、誤PINの拒否。利用者報告に基づく合格とする。
+- U2F専用経路、discoverable credentialの有無、個別資格情報削除、更新時の資格情報保持、アテステーションの信頼性、実際のビルドコミット・UF2 SHA-256は未確認。修正版integratedの検証は0066で継続する。
