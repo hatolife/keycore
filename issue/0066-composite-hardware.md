@@ -1,8 +1,8 @@
 # 0066 複合USB・認証物理承認の実機検証
 
 親: [0064 実機検証](0064-hardware-validation.md)
-状態: 未着手
-進捗: 最終実機検証待ち（前提実装・生成完了後）
+状態: 作業中
+進捗: Pico 1 integratedのUSB Composite Device開始失敗。修正後再試験待ち。
 
 関連: [0004](0004-auth-host-test.md)、[0007](0007-composite.md)、[0018](0018-ctap-e2e.md)、[0063](0063-presence-choice.md)
 
@@ -26,3 +26,7 @@
 - [ ] 実験構成の識別、通常構成との分離、PIN/UVの独立性、通常構成への意図しない混入がないことを確認する。非準拠実験構成は適合性試験の合格対象と混同しない。
 
 - [ ] SS44明示ローカル版のForward/Suppress/SuppressOnSuccess各方式、長押し/2キー同時押し、短押し・他入力・取消・切断・走査途絶時の復帰、Mod Tap/Tap Danceの整合とHID解放、物理承認通知とUSB/FIDO優先表示を確認する。物理承認成立表示を認証全体成功と誤認しないことを確認する。
+
+## 2026-12-06 Pico 1初回実機確認
+
+Windowsで integrated を書込み、VID 2E8A/PID 10FE のUSB Composite DeviceがErrorとなった。子HIDの正常列挙・物理承認は未確認。ProblemCode、UF2 SHA-256は未採取。baseline/minimalとの比較および修正候補は [0005](0005-pico-hardware-test.md) 参照。

@@ -174,6 +174,24 @@ def add_owned_buffer_cleanup(stage):
                  '    CTAPHID_FRAME frame = {0};\n    CTAPHID_FRAME *resp = &frame;')
 
 
+def fix_usb_bcd(sdk):
+    # BOSを提供しない構成ではUSB 2.00を宣言する。
+    desc = sdk / 'src/usb/usb_descriptors.c'
+    replace_once(desc, '''#if defined(PICO_PLATFORM) || defined(ESP_PLATFORM)
+#define USB_BCD   0x0210
+#else
+#define USB_BCD   0x0110
+#endif''', '''#if defined(PICO_PLATFORM) || defined(ESP_PLATFORM)
+#ifdef USB_ITF_WCID
+#define USB_BCD   0x0210
+#else
+#define USB_BCD   0x0200
+#endif
+#else
+#define USB_BCD   0x0110
+#endif''')
+
+
 def prepare(source, stage, integrated, manager_ncm=False):
     if manager_ncm and not integrated:
         raise ValueError('Manager NCM preview requires integrated mode')
@@ -184,6 +202,7 @@ def prepare(source, stage, integrated, manager_ncm=False):
     add_remaining_secret_cleanup(stage)
     add_owned_buffer_cleanup(stage)
     sdk = stage / 'pico-keys-sdk'
+    fix_usb_bcd(sdk)
     button = sdk / 'src/button.c'
     replace_once(button, '#include "button.h"', '#include "button.h"\n#include "presence.h"')
     # 物理承認の省略を許さず、要求後の新規操作を要求する。

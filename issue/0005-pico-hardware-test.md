@@ -1,8 +1,8 @@
 # 0005 Pico 1 実機認証試験
 
 親: [0064 実機検証](0064-hardware-validation.md)
-状態: 未着手
-進捗: 最小認証版のUF2と書込み手順を準備済み。書込みと認証試験は未実施。
+状態: 作業中
+進捗: Pico 1実機でbaselineのFIDO認識成功、minimalはWindowsのHID開始失敗。修正後の再試験待ち。
 対象: A06
 依存: 0003
 
@@ -37,3 +37,11 @@ SS44は対象ボードと左右の役割を確認してから各子チケット�
 5. 上の完了条件に沿って、FIDO2とU2F、PIN、再接続後の永続性を個別に記録する。
    OS、試験ツールの版、UF2のSHA-256、操作、期待結果、実測結果を残す。
    PIN・資格情報・秘密鍵の値は記録しない。
+
+## 実機試験（2026-12-06、Windows）
+
+- 試験用Pico 1にbaseline/minimal/integratedを書込み。UF2の個別SHA-256、OSビルド番号は未採取。
+- baseline: VID 2E8A/PID 10FE、HID-compliant fido、Keyboard、CCID、WebCCIDが正常列挙。Windows HelloのセキュリティキーPIN追加画面に到達。PIN登録・認証は未試験。
+- minimal: USB入力デバイス、HidUsb、Code 10、ProblemStatus 0xC000000E（STATUS_NO_SUCH_DEVICE）。Windows Helloは挿入待ち。FIDO認識失敗。
+- integrated: USB Composite DeviceがError。詳細ProblemCodeは未採取。[0066](0066-composite-hardware.md) 参照。
+- 固定上流のUSB 2.10宣言とWCID無効時のBOS非提供の不整合を修正候補とする。ステージング処理でWCID無効時はUSB 2.00を宣言。原因確定には修正後の実機比較が必要。
