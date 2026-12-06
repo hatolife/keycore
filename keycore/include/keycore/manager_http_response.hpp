@@ -26,12 +26,12 @@ class ManagerHttpResponse {
 		return true;
 	}
 public:
-	static constexpr std::size_t MaxHeader=512, MaxBody=16384;
+	static constexpr std::size_t MaxHeader=512, MaxBody=16384, MaxStaticBody=256*1024;
 	// HTMLは信頼済みの静的スクリプトハッシュのみを許可する。失敗時は出力を変更しない。
 	static bool header(ManagerHttpStatus status,std::size_t bodySize,const char* scriptHash,char* output,std::size_t capacity,std::size_t& written){
 		written=0;
 		const auto* line=statusLine(status);
-		if(!line || !output || bodySize>MaxBody || (status!=ManagerHttpStatus::Ok && (bodySize || scriptHash)) || (scriptHash && !validHash(scriptHash))){ return false; }
+		if(!line || !output || bodySize>(scriptHash?MaxStaticBody:MaxBody) || (status!=ManagerHttpStatus::Ok && (bodySize || scriptHash)) || (scriptHash && !validHash(scriptHash))){ return false; }
 		char temp[MaxHeader]; int n=0;
 		if(scriptHash){
 			// 同一オリジンPOSTのOriginがnullにならないようにする。外部へのRefererは送らない。

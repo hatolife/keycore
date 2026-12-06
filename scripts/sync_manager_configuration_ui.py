@@ -9,7 +9,7 @@ from pathlib import Path
 def generate(root):
 	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in ('kckm.js', 'kctd.js', 'manager-configuration.js'))
 	script += "const editor=mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);\nwindow.addEventListener('pagehide',()=>editor.clear());\ndocument.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});\n"
-	# 固定長応答枠を維持する。複数行文字列を許さず、行コメントと先頭TABだけを除く。
+	# 複数行文字列を許さず、行コメントと先頭TABだけを除く。
 	if '`' in script or any(line.rstrip('\r\n').endswith('\\') for line in script.splitlines(keepends=True)):
 		raise ValueError('unsupported multiline JavaScript syntax')
 	script = ''.join(line.lstrip('\t') for line in script.splitlines(keepends=True) if not line.lstrip().startswith('//'))
@@ -17,8 +17,8 @@ def generate(root):
 		raise ValueError('unsafe script delimiter')
 	after = '"><title>KeyCore Manager</title></head><body><main><h1>KeyCore Manager</h1><div id="editor"></div></main><script>' + script + '</script></body></html>'
 	before = "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"keycore-csrf\" content=\""
-	if len((before + '0' * 32 + after).encode('utf-8')) > 16384:
-		raise ValueError('Manager HTML exceeds fixed HTTP body limit')
+	if len((before + '0' * 32 + after).encode('utf-8')) > 256*1024:
+		raise ValueError('Manager HTML exceeds static page limit')
 	digest = base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
 	return '#pragma once\n// scripts/sync_manager_configuration_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace manager_configuration_ui_detail {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
 

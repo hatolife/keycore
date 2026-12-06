@@ -26,14 +26,19 @@ void tcp_abort(tcp_pcb* pcb){ ++aborts; auto err=pcb->error; auto arg=pcb->arg; 
 struct Fixture {
 	ManagerAccess access{{true,true,false}};
 	netif management{{1,true}},other{{2,true}};
-	unsigned closed=0,calls=0; std::uint32_t now=1; bool allowed=true; std::string token;
+	unsigned closed=0,calls=0; std::uint32_t now=1; bool allowed=true,stream=false; std::string token;
 	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",1024,[](void* ctx,std::uint64_t){ ++static_cast<Fixture*>(ctx)->closed; },this};
 	ManagerHttpExchange<> exchange{channel};
 	ManagerUsbHttp<> port{access,exchange,&management};
 	ManagerLwipBasic<ManagerUsbHttp<>,Fixture> basic{port,*this,management};
 	std::uint32_t clock() const{ return now; }
 	bool random(std::uint8_t* p,std::size_t n){ std::memset(p,1,n); return true; }
-	bool render(const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ token=csrf; return ManagerHttpUi::render(r,access,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,n)==ManagerUiResult::Ok; }
+	bool render(const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){ token=csrf;
+		if(stream){
+			static const char body[32768]={'<','h','t','m','l','>'};
+			CHECK(tail && ManagerHttpResponse::header(ManagerHttpStatus::Ok,sizeof(body),"21bCfIUz2MPe48ma8QYNSv6bEx7k55JnetxsLbk9AKU=",out,cap,n)); *tail={body,sizeof(body)}; return true;
+		}
+		return ManagerHttpUi::render(r,access,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,n)==ManagerUiResult::Ok; }
 	ManagerHttpStatus api(const ManagerHttpRequest&,const ManagerHttpPeer& p,std::uint32_t,std::uint8_t*,std::size_t,std::size_t& n){ CHECK(p.transport==ManagerTransport::Http); ++calls; n=0; return ManagerHttpStatus::Ok; }
 	bool permit(const ManagerHttpPeer&){ return allowed; }
 	tcp_pcb* accept(netif* n,bool accepted=true){ CHECK(listener); ingress=n; auto* pcb=new tcp_pcb; CHECK(listener->accept(listener->arg,pcb,ERR_OK)==(accepted?ERR_OK:ERR_ABRT)); ingress=nullptr; if(!accepted){ return nullptr; } return pcb; }
@@ -42,7 +47,7 @@ struct Fixture {
 	void ack(tcp_pcb* pcb){ const auto n=static_cast<u16_t>(64-pcb->sndbuf); pcb->sndbuf=64; CHECK(pcb->sent(pcb->arg,pcb,n)==ERR_OK); }
 	void drain(tcp_pcb* pcb,bool peerFin=false){
 		const auto before=closes;
-		for(unsigned i=0;i<200 && closes==before;++i){
+		for(unsigned i=0;i<1000 && closes==before;++i){
 			poll(); if(closes!=before){ break; } ack(pcb);
 			if(peerFin){
 				const auto end=output.find("\r\n\r\n"),length=output.find("Content-Length: ");
@@ -70,6 +75,16 @@ int main(){
 	pcb=f.accept(&f.management); CHECK(f.recv(pcb,"GET ",&f.management)==ERR_OK); f.now+=5000; f.poll(); CHECK(aborts==before+3);
 	pcb=f.accept(&f.management); CHECK(f.recv(pcb,f.post(),&f.management)==ERR_OK); f.poll(); f.management.ip_addr.addr=3; f.poll(); CHECK(!listener && f.closed==1 && f.access.mode()==ManagerMode::Restricted);
 	CHECK(f.access.select(ManagerMode::Basic,true)); f.poll(); CHECK(listener && listener->address.addr==3);
+	// 16KiBを超える静的本文を5KiB応答枠から分割送信し、ACKまで待つ。
+	f.stream=true; output.clear(); pcb=f.accept(&f.management); CHECK(f.recv(pcb,get,&f.management)==ERR_OK);
+	f.drain(pcb,true); const auto body=output.find("\r\n\r\n")+4;
+	CHECK(output.find("Content-Length: 32768\r\n")!=std::string::npos && output.size()==body+32768 && output.substr(body,6)=="<html>");
+	CHECK(output.find_first_not_of('\0',body+6)==std::string::npos);
+	// 静的本文送信中でもモード失効時には中断する。
+	f.access.stop(); f.poll(); CHECK(f.access.select(ManagerMode::Basic,true)); f.poll();
+	output.clear(); pcb=f.accept(&f.management); CHECK(f.recv(pcb,get,&f.management)==ERR_OK);
+	while(output.size()<1024){ f.poll(); f.ack(pcb); }
+	const auto sent=output.size(); f.allowed=false; f.poll(); CHECK(output.size()==sent); f.allowed=true;
 	CHECK(f.access.select(ManagerMode::Secure,true)); f.accept(&f.management,false); f.poll(); CHECK(!listener);
 	f.management.link=false; f.poll(); CHECK(!listener && f.access.mode()==ManagerMode::Restricted);
 	std::cout<<"manager lwIP Basic port tests PASS\n";

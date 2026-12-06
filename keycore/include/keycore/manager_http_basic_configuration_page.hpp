@@ -42,10 +42,10 @@ public:
 	ManagerHttpBasicConfigurationPage& operator=(const ManagerHttpBasicConfigurationPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }
 	bool random(std::uint8_t* out,std::size_t size){ return ready() && port_.random(out,size); }
-	bool render(const ManagerHttpRequest& req,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& written){
-		written=0;
+	bool render(const ManagerHttpRequest& req,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& written,ManagerHttpView* tail=nullptr){
+		written=0; if(tail){ *tail={}; }
 		if(!linkPermit(p) || !router_.beginUi(p)){ return false; }
-		const auto result=req.path.equals("/history")?ManagerHttpHistoryUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written,true):ManagerHttpConfigurationUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written);
+		const auto result=req.path.equals("/history")?ManagerHttpHistoryUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written,true,tail):ManagerHttpConfigurationUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written,tail);
 		if(result==ManagerUiResult::Ok){ return true; }
 		router_.responseComplete(p.connection,false,clock()); return false;
 	}

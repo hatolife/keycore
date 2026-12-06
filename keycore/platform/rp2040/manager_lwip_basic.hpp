@@ -22,6 +22,9 @@ template<class Port,class Service> class ManagerLwipBasic {
 	bool online_=false,ready_=false,prepared_=false;
 	// 固定数値のみを保持し、要求内容やCSRF値は記録しない。
 	unsigned event_=0,accepted_=0,delivered_=0,fin_=0;
+	// 従来の連続応答サービスとFlash分割応答サービスの両方を維持する。
+	template<class S> static auto renderPage(S& s,const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail,int)->decltype(s.render(r,p,csrf,out,cap,n,tail)){ return s.render(r,p,csrf,out,cap,n,tail); }
+	template<class S> static bool renderPage(S& s,const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView*,long){ return s.render(r,p,csrf,out,cap,n); }
 	void clear(){ active_=nullptr; connection_=0; unacked_=0; ready_=prepared_=false; }
 	// TCPコールバック内の終了通知は外側タスクまで保留する。
 	void fail(std::uint64_t id){ if(id){ port_.disconnected(id); if(complete_){ failed_=id; } } }
@@ -124,7 +127,7 @@ public:
 		if(!live){ event_=14; abortActive(); notifyFailure(); return; }
 		if(!ready_){ return; }
 		if(!prepared_){
-			prepared_=port_.prepare(connection_,[&](){ return service_.clock(); },[&](std::uint8_t* p,std::size_t n){ return service_.random(p,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ return service_.render(r,p,csrf,out,cap,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ return service_.api(r,p,time,out,cap,n); });
+			prepared_=port_.prepare(connection_,[&](){ return service_.clock(); },[&](std::uint8_t* p,std::size_t n){ return service_.random(p,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){ return renderPage(service_,r,p,csrf,out,cap,n,tail,0); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ return service_.api(r,p,time,out,cap,n); });
 			if(!prepared_){ event_=8; abortActive(); notifyFailure(); return; }
 		}
 		auto permit=[&](const ManagerHttpPeer& p){ return service_.permit(p); };

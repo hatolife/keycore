@@ -9,10 +9,14 @@ template<std::size_t ReceiveCapacity=5120,std::size_t ResponseCapacity=5120> cla
 	ManagerHttpChannel<ReceiveCapacity>& channel_;
 	char bytes_[ResponseCapacity]{};
 	std::size_t written_=0;
+	ManagerHttpView tail_{};
+	// 静的GET配信を選んだ場合だけ、寿命が固定されたFlash領域を借用する。
+	template<class Render> static auto renderGet(Render& render,const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView& tail,int)->decltype(render(r,p,csrf,out,cap,n,&tail)){ return render(r,p,csrf,out,cap,n,&tail); }
+	template<class Render> static bool renderGet(Render& render,const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView&,long){ return render(r,p,csrf,out,cap,n); }
 	std::uint64_t connection_=0;
 	ManagerHttpPeer peer_{};
 	void wipe(){ volatile char* p=bytes_; for(std::size_t i=0;i<sizeof(bytes_);++i){ p[i]=0; } }
-	void clear(){ wipe(); written_=0; connection_=0; peer_={}; }
+	void clear(){ wipe(); written_=0; tail_={}; connection_=0; peer_={}; }
 	void abort(){ if(connection_){ channel_.connectionClosed(connection_); } clear(); }
 public:
 	explicit ManagerHttpExchange(ManagerHttpChannel<ReceiveCapacity>& channel):channel_(channel){}
@@ -39,8 +43,8 @@ public:
 		if(!channel_.take(connection,now,rng,request,peer_,csrf)){ return false; }
 		connection_=connection;
 		if(!request.post){
-			const bool rendered=render(request,peer_,csrf,bytes_,sizeof(bytes_),written_);
-			if(!channel_.releaseRequest(connection) || !rendered || !written_ || written_>sizeof(bytes_)){ abort(); return false; }
+			const bool rendered=renderGet(render,request,peer_,csrf,bytes_,sizeof(bytes_),written_,tail_,0);
+			if(!channel_.releaseRequest(connection) || !rendered || !written_ || written_>sizeof(bytes_) || tail_.size>ManagerHttpResponse::MaxStaticBody || (tail_.size && !tail_.data)){ abort(); return false; }
 		}else{
 			constexpr std::size_t offset=ManagerHttpResponse::MaxHeader, capacity=ResponseCapacity-offset;
 			std::size_t body=0, header=0;
@@ -62,7 +66,19 @@ public:
 		out={}; poll(now);
 		if(!connection || connection!=connection_ || !written_){ return false; }
 		if(!permit(peer_) || !channel_.responseValid(connection,now)){ abort(); return false; }
+		if(tail_.size){ return false; }
 		out={bytes_,written_}; return true;
+	}
+	// オフセットに対応する連続領域だけを借用する。送信終了位置でも許可を再検査する。
+	template<class Permit> bool viewAt(std::uint64_t connection,std::uint32_t now,Permit permit,std::size_t offset,ManagerHttpView& out,std::size_t& total){
+		out={}; total=0; poll(now);
+		if(!connection || connection!=connection_ || !written_){ return false; }
+		if(!permit(peer_) || !channel_.responseValid(connection,now)){ abort(); return false; }
+		total=written_+tail_.size;
+		if(offset>total){ return false; }
+		if(offset<written_){ out={bytes_+offset,written_-offset}; }
+		else if(offset<total){ out={tail_.data+offset-written_,total-offset}; }
+		return true;
 	}
 	bool finish(std::uint64_t connection,std::uint32_t now,bool delivered){
 		poll(now); if(!connection || connection!=connection_){ return false; }
