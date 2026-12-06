@@ -46,6 +46,11 @@ extern "C" bool is_req_button_pending(void);
 #include "history_approval_store.hpp"
 #include <history_configuration_feature.hpp>
 #include <flash/staged_history_port.hpp>
+#ifdef SS44_MANAGER_NCM_PREVIEW
+#include "manager_ncm.hpp"
+#include <pico/unique_id.h>
+extern "C" int random_fill_iterator(void*,unsigned char*,std::size_t);
+#endif
 #endif
 #include <keycore/manager_access.hpp>
 #include <keycore/config_notice.hpp>
@@ -118,7 +123,11 @@ void entropyEdge(){ entropyCapture.localEdge(time_us_64()); }
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 既定はRestricted。信頼済み左側の生物理操作でだけBasicへ移行する。
+#ifdef SS44_MANAGER_NCM_PREVIEW
+ManagerAccess managerAccess({true,false,false,ManagerTransport::Http});
+#else
 ManagerAccess managerAccess({true,false,false,ManagerTransport::ConfigHid});
+#endif
 ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy);
 bool acceptsApprovalSettings(const ConfigApprovalPolicy& policy);
@@ -209,14 +218,21 @@ bool inputsIdle(std::uint32_t now){
 	return linkOk && !is_busy() && tud_hid_n_ready(ITF_HID_KB) && master.inputsReleased(now,splitBus().remoteRawReleased(now));
 }
 bool available(){ return initialized && tud_mounted() && !tud_suspended() && ITF_HID_KB!=0xff; }
+#ifdef SS44_MANAGER_NCM_PREVIEW
+void resetWeb();
+#endif
 void resetFeature(){
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	entropyCapture.cancel();
 #endif
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
+#ifdef SS44_MANAGER_NCM_PREVIEW
+	resetWeb();
+#else
 	approvalHid.reset(); approvalButton.reset(); heldSaveReserved=false;
 	entryGesture.reset(); releaseTracked=false; releaseMask=0; writeToken=0;
 	if(managerAccess.mode()!=ManagerMode::Restricted){ managerAccess.stop(); }
+#endif
 #else
 	feature.reset();
 #ifdef SS44_RAM_CONFIG_PREVIEW
@@ -431,12 +447,19 @@ ApprovedSaveEvidence writeEvidence(){
 HistoryApplyEvidence historyApplyEvidence(){ const auto e=writeEvidence(); return {e.now,e.readiness==SaveReadiness::Ready && e.context.eligible && !e.transactionActive,splitBus().remoteRawReleased(e.now)}; }
 #endif
 // 共有mutex取得後と各物理操作直前にだけ使用する。USB処理・Flash処理を呼ばない。
+#ifdef SS44_MANAGER_NCM_PREVIEW
+bool webWriteCheck();
+#endif
 bool writeCheck(){
+#ifdef SS44_MANAGER_NCM_PREVIEW
+	return webWriteCheck();
+#else
 #if SS44_CONFIG_APPROVAL_SOURCE == 1
 	if(!buttonReady(to_ms_since_boot(get_absolute_time()))){ return false; }
 #endif
 	const auto e=writeEvidence();
 	return approvalFlow.writePermitted(e) && managerAdmits(ManagerOperation::SaveKeymap,true);
+#endif
 }
 #elif defined(SS44_APPROVAL_HOST_PREVIEW)
 // ホスト試験の固定Basic世代。USBや認証状態を毎回取得し、保存は許可しない。
@@ -455,6 +478,29 @@ bool samplePermission(std::uint32_t now){
 bool usbQuiet(){
 	return !tud_task_event_ready() && !(usb_hw->ints & ~USB_INTS_DEV_SOF_BITS) && !(usb_hw->sie_status & (USB_SIE_STATUS_SETUP_REC_BITS | USB_SIE_STATUS_BUS_RESET_BITS | USB_SIE_STATUS_SUSPENDED_BITS)) && !usb_hw->buf_status;
 }
+#endif
+#ifdef SS44_MANAGER_NCM_PREVIEW
+// 設定HIDと排他的なNCM評価版。通常の入力とFIDO処理を共用する。
+struct WebBoard {
+	std::uint32_t clock(){ return to_ms_since_boot(get_absolute_time()); }
+	bool ready(){ return get_core_num()==0 && session.matches(keycore_usb_generation(),available()) && authIdle() && approvalStore.ready(); }
+	bool random(std::uint8_t* out,std::size_t n){ return random_fill_iterator(nullptr,out,n)==0; }
+	bool idle(std::uint32_t now){ return inputsIdle(now) && usbQuiet(); }
+	bool remoteReleased(std::uint32_t now){ return linkOk && splitBus().remoteRawReleased(now); }
+	bool remoteActive(std::uint32_t now){ return linkOk && splitBus().remoteRawActive(now); }
+	bool physicalConflict(std::uint32_t now){ std::uint32_t raw=0; return !master.localRawMask(now,raw) || raw || remoteActive(now); }
+	bool flashAvailable(){ return keycore_flash_peer_available(); }
+	void capture(std::uint32_t mask){ master.requestLocalCapture(mask); }
+	bool takeApproval(std::uint32_t now,LocalPhysicalSample& sample){ return master.takeLocalPhysical(now,sample); }
+	bool takeEntry(std::uint32_t now,LocalPhysicalSample& sample){ return master.takeEntryPhysical(now,sample); }
+};
+std::uint64_t webDeviceId(){
+	pico_unique_board_id_t id; pico_get_unique_board_id(&id); std::uint64_t value=0;
+	for(std::size_t i=0;i<sizeof(id.id) && i<8;++i){ value|=std::uint64_t(id.id[i])<<(i*8); } return value;
+}
+auto& web(){ static WebBoard board; static ManagerNcm<WebBoard,HistoryRuntime,decltype(approvalStore)> runtime(managerAccess,board,importRuntime,importScratch,approvalStore,webDeviceId()); return runtime; }
+void resetWeb(){ web().reset(); }
+bool webWriteCheck(){ return web().writeCheck(); }
 #endif
 }
 #ifdef KEYCORE_RESERVED_FLASH_PORT
@@ -503,7 +549,10 @@ extern "C" void keycore_keyboard_task(void){
 #endif
 #if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
 	syncSession();
-#ifdef SS44_FIDO_LOCAL_PRESENCE
+#ifdef SS44_MANAGER_NCM_PREVIEW
+	if(authIdle()){ web().beforeScan(now); }
+	else{ resetWeb(); if(!presenceActive()){ master.requestLocalCapture(0); } }
+#elif defined(SS44_FIDO_LOCAL_PRESENCE)
 	if(!presenceActive()){ approvalFlow.beforeScan(approvalEvidence(now)); }
 #else
 	approvalFlow.beforeScan(approvalEvidence(now));
@@ -520,7 +569,7 @@ extern "C" void keycore_keyboard_task(void){
 	gpio.scan(master,now,50);
 	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
 #endif
-#if defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)
+#if (defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)) && !defined(SS44_MANAGER_NCM_PREVIEW)
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 	if(!presenceActive()){ approvalFlow.afterScan(approvalEvidence(to_ms_since_boot(get_absolute_time()))); }
 #else
@@ -531,6 +580,9 @@ extern "C" void keycore_keyboard_task(void){
 	afterFidoScan(to_ms_since_boot(get_absolute_time()));
 #endif
 	master.tick(now);
+#ifdef SS44_MANAGER_NCM_PREVIEW
+	web().afterScan(to_ms_since_boot(get_absolute_time()));
+#endif
 	syncSession();
 	if(!available()){ return; }
 	auto& queue=master.reports();
@@ -548,7 +600,7 @@ extern "C" void keycore_keyboard_task(void){
 		return;
 	}
 #endif
-#ifdef SS44_RAM_CONFIG_PREVIEW
+#if defined(SS44_RAM_CONFIG_PREVIEW) && !defined(SS44_MANAGER_NCM_PREVIEW)
 	const auto current=to_ms_since_boot(get_absolute_time());
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	if(ConfigExternalApproval){ std::uint32_t raw=0,stable=0; if(approvalButton.take(current,raw,stable)){ approvalFlow.sampleExternal(approvalEvidence(current),raw,stable); } }
@@ -601,6 +653,7 @@ extern "C" bool keycore_entropy_capture_finish(void){
 extern "C" void keycore_entropy_capture_cancel(void){ entropyCapture.cancel(); }
 extern "C" bool keycore_entropy_capture_blocked(void){ return master.entropyBlocked(); }
 #endif
+#ifndef SS44_MANAGER_NCM_PREVIEW
 // 明示実験版だけ設定変更を許す。承認保存版のFlash操作は外側タスクに限定する。
 extern "C" void keycore_config_set(const uint8_t* data,uint16_t size){
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
@@ -646,6 +699,7 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 	if(!syncSession()){ return 0; }
 	return static_cast<uint16_t>(n);
 }
+#endif
 
 // 予約・物理承認・USB応答完了を別々に検査し、外側core0ループで1段階だけ実行する。
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
@@ -659,6 +713,14 @@ ss44::FidoPresenceSettings& ss44::fidoPresenceSettings(){ return fidoSettings; }
 extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
 	if(!color || !brightness || !session.matches(keycore_usb_generation(),available()) || !authIdle()){ return false; }
 	ConfigNotice state=ConfigNotice::None;
+#ifdef SS44_MANAGER_NCM_PREVIEW
+	if(!approvalStore.ready()){ state=ConfigNotice::Uncertain; }
+	else if(managerAccess.mode()==ManagerMode::Basic){
+		if(web().waiting()){ state=ConfigNotice::SaveWaiting; }
+		else if(web().writing()){ state=ConfigNotice::Saving; }
+		else{ state=ConfigNotice::SessionActive; }
+	}
+#else
 	if(approvalFlow.state()==SaveState::CommitUncertain){ state=ConfigNotice::Uncertain; }
 	else if(managerAccess.mode()==ManagerMode::Basic && approvalFlow.noticeRemaining(now)){
 		if(approvalFlow.state()==SaveState::Pending){
@@ -666,11 +728,15 @@ extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color
 		}else if(approvalFlow.waiting()){ state=ConfigNotice::SessionWaiting; }
 		else{ state=ConfigNotice::SessionActive; }
 	}
+#endif
 	ConfigNoticeFrame frame;
 	if(!configNoticeFrame(state,noticeSettings.policy(),now,false,frame)){ return false; }
 	*color=frame.color; *brightness=frame.brightness; return true;
 }
 extern "C" void keycore_save_outer_task(void){
+#ifdef SS44_MANAGER_NCM_PREVIEW
+	if(get_core_num()==0 && syncSession()){ web().advance(); }
+#else
 	if(get_core_num()!=0 || writeToken || !syncSession()){ return; }
 	const auto e=approvalEvidence(to_ms_since_boot(get_absolute_time()));
 	if(!approvalFlow.readyToSave() || e.readiness!=SaveReadiness::Ready || !keycore_flash_peer_available()){ return; }
@@ -680,5 +746,20 @@ extern "C" void keycore_save_outer_task(void){
 	struct Clear { ~Clear(){ writeToken=0; keycore_usb_save_revoke(); } } clear;
 	approvalFlow.step(writeEvidence);
 	if(heldSaveReserved && approvalFlow.state()!=SaveState::Pending){ refreshApprovalMode(to_ms_since_boot(get_absolute_time())); }
+#endif
 }
+#endif
+#ifdef SS44_MANAGER_NCM_PREVIEW
+extern "C" { std::uint8_t tud_network_mac_address[6]{}; }
+extern "C" int lwip_itf_init(){
+	pico_unique_board_id_t id; pico_get_unique_board_id(&id); std::fill_n(tud_network_mac_address,6,0); tud_network_mac_address[0]=2;
+	for(std::size_t i=0;i<sizeof(id.id);++i){ tud_network_mac_address[1+i%5]^=id.id[i]; }
+	return web().start(tud_network_mac_address)?0:-1;
+}
+extern "C" void service_traffic(){ web().poll(); }
+extern "C" void keycore_ncm_reset(){ web().usbReset(); }
+extern "C" void keycore_ncm_alternate(bool enabled){ web().alternate(enabled); }
+extern "C" bool tud_network_recv_cb(const std::uint8_t* src,std::uint16_t size){ return web().receive(src,size); }
+extern "C" std::uint16_t tud_network_xmit_cb(std::uint8_t* dst,void* ref,std::uint16_t size){ return web().copyTransmit(dst,ref,size); }
+extern "C" void tud_network_init_cb(){ web().usbReset(); }
 #endif

@@ -56,6 +56,17 @@ class AttachmentTest(unittest.TestCase):
 		self.assertIn('keycore_flash_boot_restore(keycore_restore_at_boot)', self.main.read_text())
 		self.assertIn('#include "flash/reserved_port.inc"', self.low.read_text())
 
+	def test_ss44_ncm_restore(self):
+		self.usb.write_text(self.usb.read_text().replace('    uint8_t ITF_HID_CONFIG = ITF_INVALID, ITF_CONFIG = ITF_INVALID;', ''))
+		self.cmake.write_text(self.cmake.read_text()+'# SS44 Manager NCM evaluation\n')
+		before = self.snapshot()
+		with self.assertRaises(ValueError):
+			MODULE.attach(self.stage, manager_ncm=True)
+		self.assertEqual(before,self.snapshot())
+		MODULE.attach(self.stage, ss44_restore=True, manager_ncm=True)
+		self.assertIn('keycore_flash_boot_restore(keycore_restore_at_boot)', self.main.read_text())
+		self.assertIn('#include "flash/reserved_port.inc"', self.low.read_text())
+
 	@unittest.skipUnless(shutil.which('gcc') and shutil.which('clang'), 'GCC and Clang required')
 	def test_peer_prototype(self):
 		# 上流に追加した実コードを抜き出し、ARM生成と同じプロトタイプ警告を検査する。

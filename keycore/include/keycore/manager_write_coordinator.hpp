@@ -11,7 +11,7 @@ class ManagerWriteCoordinator {
 	ManagerWriteTarget pending_{},active_{};
 	ManagerTransport transport_=ManagerTransport::Http;
 	std::uint32_t pendingSession_=0,activeSession_=0,requested_=0;
-	std::uint64_t serial_=0,fidoGeneration_=1;
+	std::uint64_t serial_=0,fidoGeneration_=1,activeTicket_=0;
 	bool physicalRequired_=false;
 	static bool operation(ManagerWriteKind kind,ManagerOperation& op){
 		switch(kind){
@@ -88,14 +88,17 @@ public:
 		else{ allowed=access_.admit(op,{transport,false,false,physical,false,t.generation}); }
 		clear();
 		if(!allowed){ fence_.finishWrite(id); return 0; }
-		active_=t; activeSession_=session; return id;
+		active_=t; activeSession_=session; activeTicket_=id; return id;
 	}
 	bool canContinue(std::uint64_t id,std::uint32_t now){
 		if(!active_.target){ return false; }
 		if(!sameOwner(active_,activeSession_,now)){ fence_.invalidate(); }
 		return fence_.canContinue(id,access_.generation(),now);
 	}
-	bool finishWrite(std::uint64_t id){ if(!fence_.finishWrite(id)){ return false; } active_={}; activeSession_=0; return true; }
+	// 実FlashポートがIRQ停止中の最終検査で使用する。内部の実行中ticketは外部へ公開しない。
+	bool activeWritePermitted(std::uint32_t now){ return activeTicket_ && canContinue(activeTicket_,now); }
+	bool writeActive() const{ return activeTicket_!=0; }
+	bool finishWrite(std::uint64_t id){ if(!fence_.finishWrite(id)){ return false; } active_={}; activeSession_=0; activeTicket_=0; return true; }
 	void channelClosed(std::uint64_t channel){
 		owner_.channelClosed(channel);
 		if(channel && (pending_.channel==channel || active_.channel==channel)){ fence_.invalidate(); clear(); }
