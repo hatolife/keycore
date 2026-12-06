@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: SS44 Basic NCM評価UF2生成・予約領域検査済み、実USB/ブラウザー・物理承認・実Flash試験待ち、Secureは前提実装待ち
+進捗: Pico 1 NCM評価版のWindows UsbNcm開始・リンクUp・DHCP取得に成功（MAC文字列修正後）。GP5によるBasic起動・HTTP UI/API実通信は未確認。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -39,3 +39,10 @@ Pico 1 NCM評価版の初回実機試験を実施済み。失敗時は原因を�
 ## 2026-12-06 Basic NCM評価開始条件
 
 SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）。[SS44 README](../keyboards/ss44/README.md) に生成・接続・承認手順を記載。評価用機材でNCM列挙/DHCP、初期Restricted、物理入場、FIDOと設定操作の排他、RAM適用の読戻し、別承認付きFlash保存、電源再投入復元、切断/期限切れ/配送喪失、実行時RAM余裕を検証する。実行未確認。Secureの前提未成立のため実機のみ残る状態ではない。
+
+### MAC文字列修正後のNCM再試験（2026-12-06）
+
+- 利用者から `f9995f2` 修正後としてWindows PowerShellの実測結果を受領。Network InterfaceはOK、ProblemCode 0、ProblemStatusなし、Get-NetAdapterはUp、MAC取得成功（ローカル管理ユニキャスト）、LinkSpeed 12 Mbps。
+- DHCPにより192.168.7.2/30（PrefixOrigin/SuffixOriginともDhcp、AddressState Preferred、有効期間約1時間）を取得。NCM初期化およびDHCPの実通信を合格とする。個体MAC値は記録しない。
+- MAC文字列修正前は開始失敗、修正後は成功したことから当該不整合を障害の有力な原因と判断する。NTB修正も維持。USBトレースによる直接確認、実際のビルドコミット・UF2 SHA-256は未採取。
+- GP5物理操作によるBasic開始/停止、HTTP画面・キーマップAPI、タイムアウト・切断失効、ネットワーク隔離およびFIDO/Keyboard並行動作は未確認。完了条件は維持する。
