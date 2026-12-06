@@ -34,7 +34,8 @@ public:
 		if(!line || !output || bodySize>MaxBody || (status!=ManagerHttpStatus::Ok && (bodySize || scriptHash)) || (scriptHash && !validHash(scriptHash))){ return false; }
 		char temp[MaxHeader]; int n=0;
 		if(scriptHash){
-			n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; script-src 'sha256-%s'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",line,bodySize,scriptHash);
+			// 同一オリジンPOSTのOriginがnullにならないようにする。外部へのRefererは送らない。
+			n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\nContent-Security-Policy: default-src 'none'; script-src 'sha256-%s'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",line,bodySize,scriptHash);
 		}else{
 			n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: application/octet-stream\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox\r\nConnection: close\r\n\r\n",line,bodySize);
 		}

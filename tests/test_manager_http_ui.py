@@ -51,8 +51,29 @@ def main():
 			expect(page.get_by_role('button', name='Read keymap')).to_be_enabled()
 			assert page.evaluate('mock.posts.length') == index + 1
 			assert page.evaluate('mock.posts.at(-1)') == ['/api/v1/keymap', 'POST', TOKEN, 'application/octet-stream', 0, 'error', 'no-store']
+		# fetch自体を置き換えず、ブラウザーが実際に生成するOriginを検査する。
+		page = browser.new_page()
+		origin = 'http://keycore.test'
+		response_headers = dict(line.decode().split(': ', 1) for line in headers.split(b'\r\n')[1:])
+		posts = []
+		def route_request(route):
+			request = route.request
+			if request.url == origin + '/' and request.method == 'GET':
+				route.fulfill(status=200, headers=response_headers, body=body)
+			elif request.url == origin + '/api/v1/keymap' and request.method == 'POST':
+				actual = request.all_headers()
+				posts.append(actual)
+				allowed = actual.get('origin') == origin and actual.get('x-keycore-csrf') == TOKEN and actual.get('content-type') == 'application/octet-stream'
+				route.fulfill(status=200 if allowed else 403, headers={'Content-Type':'application/octet-stream','Content-Length':str(len(image)) if allowed else '0'}, body=image if allowed else b'')
+			else:
+				route.fulfill(status=404, body='')
+		page.route(origin + '/**', route_request)
+		page.goto(origin + '/')
+		page.get_by_role('button', name='Read keymap').click()
+		expect(page.locator('#status')).to_have_text('Board 00000007 / 1 layers / 1 keys', timeout=8000)
+		assert len(posts) == 1 and posts[0].get('origin') == origin
 		browser.close()
-	print('manager HTTP UI browser tests PASS (7 cases, mock API)')
+	print('manager HTTP UI browser tests PASS (7 mock cases and browser-generated Origin)')
 
 
 if __name__ == '__main__':

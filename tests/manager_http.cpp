@@ -16,6 +16,7 @@ void testHttp(){
 	auto change=[&](const std::string& from,const std::string& to){ auto s=post; const auto i=s.find(from); CHECK(i!=std::string::npos); s.replace(i,from.size(),to); return parse(s); };
 	CHECK(change("Host: keycore.local","Host: evil.local")==R::Forbidden);
 	CHECK(change("Origin: http://keycore.local\r\n","")==R::Forbidden);
+	CHECK(change("Origin: http://keycore.local","Origin: null")==R::Forbidden);
 	CHECK(change("http://keycore.local","https://keycore.local")==R::Forbidden);
 	CHECK(change("0123456789abcdef0123456789abcdef","0123456789abcdef0123456789abcdee")==R::Forbidden);
 	CHECK(change("X-KeyCore-CSRF: 0123456789abcdef0123456789abcdef\r\n","")==R::Forbidden);
