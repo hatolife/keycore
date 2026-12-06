@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico自動開始版の本体HTTP/ブラウザーKCKM読取り合格。物理操作版はGP1短絡1/3/5秒で入場せず。物理診断版・入力LED追加後再試験待ち。
+進捗: Pico自動開始版の本体HTTP/ブラウザーKCKM読取り合格。物理診断版の再試験案内後にも読取り成功画面を受領。物理入場の操作・診断値・停止/再入場は確認待ち。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -111,3 +111,8 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 - Pico NCM物理操作版のLEDを、Restrictedかつリンク成立・操作可能な通常時に1回点滅（250ms点灯、1000ms消灯）、GP1 Lowの間は連続点灯、Basic入場後は2連点滅とする。既存FIDO表示を優先し、認可・ジェスチャーの3秒保持/5ms走査/20ms解放条件は変更しない。
 - 明示的な `KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC=1` は物理入場必須の別UF2とし、8080でGPIO番号、生/安定入力、適格性、入力遷移、最大Low観測期間、最大走査間隔、Low中最大間隔、Lowかつ不適格のサンプル数、ジェスチャー成立/Basic選択回数を返す。診断値は認可に使用しない。80番の待受はRestricted中禁止、自動開始/SS44と併用不可、通常構成に8080を含めない。最大Low観測期間は連続電気的Lowの証明ではない。
 - ステージ分離と診断固定応答の試験を追加。ARM・実機未確認。
+
+### 物理操作診断版の再試験報告（2026-12-06）
+
+- `a1478e1` の物理診断版の試験案内後、利用者から `Board 5049434f / 2 layers / 3 keys` の表示画面を受領。ブラウザー読取り・CRC・寸法の成功を示す。実際のUF2、物理短絡による入場、LED変化および8080の `fired` / `selected` は画面だけでは確認できないため、物理承認は合格とせず確認待ちとする。
+- 初期Restricted、停止、再入場、切断失効、期限、負試験は引き続き未確認。完了条件は維持する。
