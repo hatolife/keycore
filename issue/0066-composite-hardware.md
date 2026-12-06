@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico 1 integratedのUSB Composite Device開始失敗。修正後再試験待ち。
+進捗: USB修正後のPico 1 integratedで複合USB・FIDO/Keyboard/設定HIDの正常列挙、WebAuthn登録・認証に成功。実キー入力・設定通信・並行動作は未確認。
 
 関連: [0004](0004-auth-host-test.md)、[0007](0007-composite.md)、[0018](0018-ctap-e2e.md)、[0063](0063-presence-choice.md)
 
@@ -30,3 +30,9 @@
 ## 2026-12-06 Pico 1初回実機確認
 
 Windowsで integrated を書込み、VID 2E8A/PID 10FE のUSB Composite DeviceがErrorとなった。子HIDの正常列挙・物理承認は未確認。ProblemCode、UF2 SHA-256は未採取。baseline/minimalとの比較および修正候補は [0005](0005-pico-hardware-test.md) 参照。
+
+## 2026-12-06 USB修正後の再試験
+
+- Windows PnP出力でUSB Composite Device、MI_00 HID-compliant fido、MI_01 HIDキーボード、MI_02 HID準拠ベンダー定義デバイスがすべてOK（VID 2E8A/PID 10FE）。子インターフェースの列挙を合格とする。
+- 利用者からYubico WebAuthnデモの登録・認証成功画面とminimalからのPIN・登録済み資格情報の保持成功の報告を受領。
+- GPIO2/3/4による実キー入力、設定HIDのFeature Report通信、認証待ち中の入力、負試験、ビルドコミットとUF2 SHA-256は未確認。
