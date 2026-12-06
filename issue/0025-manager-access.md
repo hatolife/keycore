@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: Pico 1 Basic NCM読取り専用評価構成を接続、ARM生成・TLS・製品統合残り
+進捗: 固定版lwIP/TLS・実資格情報/保存庫のHTTPS結合試験済み、個体信頼登録・製品統合残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -184,3 +184,69 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。実装/共通peer/試
 評価用生成コマンド（未実行）: `KEYCORE_MANAGER_NCM_PREVIEW=1 KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 sh scripts/build-auth.sh integrated`。Pico 1専用、出力名にmanager-ncm-previewを追加する。未評価ROSCを利用するため、実資格情報を登録する通常配布用ではない。暫定固定IP/単一PC構成であり、複数台同時接続・個体別信頼・OS互換性は未解決。
 
 次の作業: 固定版SDK/ARM環境でのコンパイルとUF2生成・容量評価、更新したlwIP Basic回帰、NCMキュー/停止・再接続・Windowsブラウザー実通信の確認、TLS実ポート/個体証明書と信頼確立、SS44物理操作/設定権限/FIDO排他/保存の製品接続、0024 I1〜I6での実型結合。ローカルにARMコンパイラ・固定版SDK/lwIP/Mbed TLSライブラリがない。実機だけが残る状態ではないため0025は作業中を維持する。
+
+## Pico 1評価UF2生成・固定版TLSホスト検証（2026-12-03）
+
+- [1dfecfe](https://github.com/hatolife/keycore/commit/1dfecfe289f84d1b80ae5a39102a03bc60aed57): 固定版Pico Keys SDKのUSBデバイス記述子の実際の値にステージ置換条件を修正。fixture試験2/2 PASS、上流実ソースの対象アンカー各1件を照合。
+- [4dc13af](https://github.com/hatolife/keycore/commit/4dc13afe1d0b77ca57cd370c301594746d5ff573): 明示要求でのみ生成する評価UF2用ワークフローを追加。生成要求 [9d9cdcf](https://github.com/hatolife/keycore/commit/9d9cdcf6831e6989b611ccd4e7d3679e774117e8)、[Actions run 47103523242](https://github.com/hatolife/keycore/actions/runs/47103523242) SUCCESS、artifact 15716498937を取得しUF2のSHA256SUMS一致を確認。固定SDK/ARMでリンク済み。Flash load image 558336/1048576 byte (53.247%)、静的RAM section 123652/270336 byte (未割当146684 byte)。実行時ピークRAMやTLS込み容量ではない。compile_commands.jsonの283翻訳単位で上流REST/TLSサーバー・dhserver.c/dnserver.c/上流lwip.cの非コンパイルを確認。ELF mapでNCM reset/alternate/受信・lwip_itf_init・KCKM読出しの実リンクを確認。実USB/Windows/ブラウザー動作は未試験。未評価ROSC利用の隔離評価版であり通常配布は禁止。
+- [f97979b](https://github.com/hatolife/keycore/commit/f97979bc0d4898781813b3f70ece38dfde3df0f4): `keycore/auth/transport/manager_tls_mbedtls.hpp` に実Mbed TLS非ブロッキングサーバーを追加。TLS 1.2 / ECDHE-ECDSA-AES128-GCM-SHA256、P-256の一時ECDHE群、証明書/秘密鍵一致検査、1ステップのハンドシェイク、短いBIO送受信、WANT時の同じ書込み範囲への再試行、close_notify、失敗時コンテキスト破棄。固定版068ff08をホスト標準設定でビルドして実ライブラリ使用。独立生成した試験証明書の検証クライアントとの双方向通信、誤ホスト名/未信頼証明書/不一致鍵/平文/EOF拒否、WANT後の別バッファ拒否をGCC・Clang C++14 ASan/UBSanで各PASS（試験とアダプターを計装、ライブラリ本体は標準ビルド）。試験用秘密鍵は保存しない。実USB/TCP・論理HTTPチャネルには未接続。TLS成立はクライアント側の証明書信頼や本人認証の証拠ではない。個体証明書の生成・永続化・信頼登録、実BIO、期限・世代失効、暗号文送信キューとACK、製品暗号設定・容量を別途検証するまでVerifiedHttps/Secureを有効にしない。
+
+ローカル回帰: 以前未実行だったa7e3966の待受停止を含むmanager_lwip_basic、manager_usb_http、manager_http_exchange、manager_http_channel、manager_http_response、manager_http_ui、manager_accessのGCC/Clang C++14 ASan/UBSan各7/7 PASS。ローカルに取得したアーカイブを元に修正3ファイルをmainとblob SHA一致させて試験した。全体は[ソース生成149235e](https://github.com/hatolife/keycore/commit/149235e0936bfb5d1df990420f2f6302e7d0b3db)（main f97979bと同じ追跡ソース）に対し`scripts/test-local.sh host`を実行。最初に0035のバックアップ試験2ファイルでtoolsのimport検索パス不足を発見し、[70db0b2](https://github.com/hatolife/keycore/commit/70db0b2d4015aae25c0dbe78d73507bc78fa34a0)で試験側だけ修正。再実行は終了コード0、KeyCore CTest 97/97、SS44 CTest 26/26、Python 49実行単位・290試験、Node/shell・一覧整合性検査PASS。全体sanitized/all、固定上流ステージ一式のローカル試験、OpenPGP.js相互運用、ブラウザーUI、FIDOエミュレーション、実機は未実施。製品コードの変更を0035に加えていない。
+
+残り: 実TLS/TCP BIOとUSB世代・信頼登録に拘束した論理HTTPセッションの接続、TLS込みARM生成・容量評価、SS44の製品共通サービス/物理許可・FIDO排他・設定保存と0024 I1〜I6の実型結合、必要な全体sanitized/ブラウザー回帰、0072実機確認。Basic読取り評価版のARM生成阻害は解消したが、実機以外の残作業があるため作業中を維持する。
+
+## 固定版TLSホスト試験の再実行手順（2026-12-04）
+
+[2a283d9](https://github.com/hatolife/keycore/commit/2a283d9d8124ed25ad6f5268ec675245c4f09fc6) で既存 `scripts/test-manager-tls-host.sh` を拡張。固定版Gitチェックアウト（変更・サブモジュール検査含む）または既存の公開上流アーカイブ検証を利用し、`PICO_FIDO_DIR` または既存 `MBEDTLS_DIR` から上流標準ホスト設定の静的ライブラリを一時ビルドする。既存 `MBEDTLS_LIB_DIR` 指定も維持するが、指定済みライブラリの由来は検証しない旨を明示する。試験用証明書・秘密鍵は一時生成し終了時に削除する。コマンドは `PICO_FIDO_DIR=/path/to/pico-fido sh scripts/test-manager-tls-host.sh`。アーカイブの場合は隣接pico-sdk/picotoolまたはPICO_SDK_PATH/PICOTOOL_DIRを使用する。
+
+今回のローカル検証はPOSIX sh構文・ソース欠落拒否・OpenSSL一時証明書生成と正しい名前/信頼の検証・誤名/異なる証明書の拒否。スクリプトのGit blob SHAは5f225f110c838d21a46323797a5f0a08f948cd18で一致。固定版ライブラリのソースが現環境にないため、自動ビルド経路と実Mbed TLS通信試験の再実行は未実施。前回の通信試験成功と区別する。製品コード・Secure有効化は変更なし。次は実TLS/TCP BIOとUSB世代、論理管理チャネルの接続。
+
+## lwIP暗号文BIO境界（2026-12-04）
+
+[137fef3](https://github.com/hatolife/keycore/commit/137fef3c5c87ce0073cdd40b53b948cc72385274) で `keycore/platform/rp2040/manager_lwip_tls_bio.hpp` を追加。[aac5131](https://github.com/hatolife/keycore/commit/aac51310e1422fe3fa813579bd6567cd62c40b81) で局所試験、[594e936](https://github.com/hatolife/keycore/commit/594e936b8a7271f03519245665a4395ae2dcf51b) でCTest登録。受信容量4096B（暫定、テンプレートで変更可能）、pbuf全鎖検査、容量不足時の無変更ERR_MEM、BIO消費時のみtcp_recved、部分送信とWANT_WRITE、コピー済み暗号文のACK計数、異常時のsticky failure、detach時のバッファ消去を実装した。PCBのabort・pbuf解放・tcp_output・USB世代/接続期限・TLS破棄は外側の責務。TCP受信窓に対して容量不足となる構成は製品接続前に検査する。TLSライブラリのエラー値をテンプレートで受けるためホスト試験に実ライブラリは不要。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。受信分割・リング周回・容量不足再配送・受信窓更新・不正鎖/超過/EOF拒否・送信ERR_MEM/短い書込み・部分ACK/超過ACK・異常後の再接続を検証。実装blob 72fa24cc79566ff7a1f6adca7282b9c59c0ceb89、試験blob 2d7232c532280a741cb3854b1d88c86b6ecc9e82、模擬lwIP blob b635589e9b71d5aa2a5f4e0f7726cf8aef をGitHubと照合済み。全体CTest、固定版実lwIP/Mbed TLSの結合、製品ARM・実機は未実施。次は実TCPの所有・TLSハンドシェイク期限・USB世代とHTTP交換への接続。信頼登録なしのTLS成立をVerifiedHttpsに変換しない。Secureは引き続き無効。
+
+## TLS接続世代・ハンドシェイク期限（2026-12-04）
+
+[c3d4d34](https://github.com/hatolife/keycore/commit/c3d4d34c426e61f3edc0501e2c029dfb091f3549) で `keycore/auth/transport/manager_tls_link.hpp` を追加。[db0dfa6](https://github.com/hatolife/keycore/commit/db0dfa631d226f19c68448d53439998f34ebddd9) 局所試験、[7aaa818](https://github.com/hatolife/keycore/commit/7aaa81802cc0bdc6240b6f21200699a90fe7fa4f) CTest登録。既存TLSアダプターを参照し、内部のUSB/管理モード/個体信頼登録世代を拘束する。非ゼロの信頼世代は信頼済み登録処理から供給する前提であり、TLS成立をクライアントの信頼証拠にしない。暫定5秒のハンドシェイク絶対期限、時計逆行、USB/モード/信頼世代変化、TLS失敗・不整合でTLSを破棄する。既存HTTP交換の期限は維持する。外側がPCB破棄と論理チャネル失効通知を担当する。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS、TLS模擬型でゼロ世代、二重開始、未成立/異常成立、各世代の失効、タイムアウト境界、時計周回・逆行、起動失敗・切断を検証。実装blob a8c298a45708e128e0c30276f4912613905479c3、試験blob 7eccf115e8edaacfbbc34efc69964d614a11e077 をGitHubと照合済み。実TLS/BIO/HTTP合成、実個体信頼登録、全体CTest、製品ARM、実機は未実施。Secure有効化なし。次はTLSリンクと暗号文BIO・HTTP交換を単一TCP所有者で合成する。
+
+## TLS/TCP単一接続所有の回帰試験（2026-12-04）
+
+[a33a9b9](https://github.com/hatolife/keycore/commit/a33a9b9e) の `ManagerLwipTlsConnection` を対象に、既存BIO・世代境界を組み合わせた試験を追加。[d7a1ebf](https://github.com/hatolife/keycore/commit/d7a1ebf66a0f38a7ce814a768ed713ca3a57f629) で成立済みTLSの状態喪失を `authorized()` が発見した場合に即時TCP破棄・失効通知を行うよう修正した。修正前の回帰試験は失敗、修正後はGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各PASS。受信容量不足と同一pbuf再配送、受信窓更新、部分送信、close_notifyを模した送信のACK待ち、接続重複・別netif拒否、ハンドシェイク/終了期限、信頼世代失効、TLS状態喪失、リンク断、TCPエラー、close失敗、単一終了通知を確認。実装・試験・依存ヘッダーのblob SHAを照合済み。CTest登録済みだが今回の実行は個別コンパイル。TLSとlwIPは模擬型を使用し、固定版実Mbed TLS/lwIPとの結合・HTTP交換・個体信頼登録・USB/SS44製品・ARM/全体CTest/実機は未検証。Secureは有効化しない。次は実TLSとHTTP交換の接続、製品サービス統合。
+
+## HTTPS待受・HTTP交換の結合（2026-12-04）
+
+[7f4dc81](https://github.com/hatolife/keycore/commit/7f4dc81ba19d63e97dfb9018a849d38e33164cc0) で `ManagerLwipHttps` を追加。管理専用IPv4/netifの443番のみ待受し、既存ManagerLwipTlsConnection/BIO/ManagerUsbHttp/HTTP交換を再利用する。信頼済み個体登録の非ゼロ世代・USB世代・Secure管理世代の一致とTLS成立後にだけVerifiedHttpsとして既存HTTP受信枠を開く。信頼登録変更は待受・論理チャネルごと失効しRestrictedへ戻す。平文HTTPへの降格なし。WANT再試行は既存送信枠を再利用し、応答・close_notifyの暗号文ACKとTCP close成功後に、最新の送信許可を再確認して単回の応答完了通知を外側タスクに渡す。失敗・期限・世代失効時は成功通知しない。平文受信作業領域を毎回消去する。Serviceが信頼済みtrustGeneration/startTls/responseCompleteを提供し、BasicとHTTPSが同じPortを同時駆動しない契約とした。現段階はHTTPS単独アダプターであり、両モードの製品切替・証明書登録・サービス配送先は未接続。
+
+ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでmanager_lwip_https、manager_usb_http、manager_lwip_basic、manager_lwip_tls_connection各4/4 PASS。実HTTPチャネル/パーサー/交換を模擬lwIP/TLSと結合し、信頼登録なし・Basic・別netif・重複接続拒否、信頼世代変更、ハンドシェイク前の非処理、GET/CSRF付きPOST、分割受信/部分送信とWANT、ACK待ち、応答許可喪失、TCP close失敗、USB切断・期限切れ・単回通知を検証。変更前依存18ファイルと変更後3ファイルのblob SHAを照合。CTest登録済み（今回の試験は個別コンパイル）。固定版実lwIP/Mbed TLSとの合成・個体証明書の信頼登録・Basicとの切替・サービス実型/応答配送先・USB/SS44製品・最新ARM/全体回帰・実機は未検証。Secureの製品有効化なし。次は実型結合および共通モード切替/配送通知の接続。
+
+## 固定版Mbed TLSによるHTTPS結合試験（2026-12-04）
+
+[3861080](https://github.com/hatolife/keycore/commit/3861080e3f68ac441d412e4cd4b4c55364ffa2f7) で既存TLS試験スクリプトに `manager_lwip_https_mbedtls.cpp` を登録。公開上流アーカイブartifact 15703291719をGitHub連携から取得し、SHA256・固定コミット068ff080b369adfac81509f9b57b2afabaf82dc5・追跡ファイル・再帰サブモジュールを検証した。標準ホスト設定で静的Mbed TLSを自動生成する `MBEDTLS_DIR=/path/to/mbedtls sh scripts/test-manager-tls-host.sh` を実行。既存TLS単体と新規HTTPS結合をGCC/Clang C++14 ASan/UBSan付きで各2/2 PASS。試験とアダプターを計装、ライブラリは標準設定。試験鍵は一時生成。
+
+実Mbed TLSクライアントによる証明書/ホスト名検証、実サーバー・既存BIO・HTTP交換、有限の模擬TCP送受信窓（WANT・分割）、GET応答から取得したCSRFで別TLS接続のPOST、close_notifyとACK後の単回完了、誤信頼アンカー/ホスト名拒否、応答ACK保留中の信頼喪失とRestricted化を確認。既存依存18ファイルと追加/更新2ファイルのGit blob SHAを照合。実lwIP/USB、製品証明書登録、Basic/Secure切替とサービス配送先、ARM・全体回帰・実機は未検証。Secure有効化なし。
+
+## Basic/Secureの共通通信所有と配送完了（2026-12-04）
+
+[9b2df5d](https://github.com/hatolife/keycore/commit/9b2df5dccf49e189eddade976032b6afd74d57b5) で `ManagerLwipTransport` を追加。単一ManagerUsbHttp/HTTP交換を共有し、物理モード選択に応じて80番または443番の片方だけを駆動する。既存ポートの単独利用を維持し、共通切替時はTCPのみ停止するdeactivateを提供。モード世代変更、USB世代/アドレス変更、個体信頼世代変更で旧待受・接続・論理チャネルを失効。信頼喪失時のBasic自動降格なし。Basic側も全ACK・TCP close成功・最新送信許可の確認後にだけ成功を通知するよう修正。オプション完了通知は外側タスクで単回処理し、既存Basicサービスのコンストラクターは互換。両経路のresponseCompleteは共通Serviceへ配送するが、製品の操作予約/永続化への接続は0024の責務。
+
+ローカルGCC/Clang C++14 ASan/UBSanでmanager_lwip_transport、manager_lwip_basic、manager_lwip_https、manager_usb_http、manager_lwip_tls_connection各5/5 PASS。単一待受、Basic→Secure→Basic、送信途中切替、旧CSRF拒否、接続番号の単調性、TCP close失敗、異常終了の遅延通知、信頼/USB/IP失効・物理再選択を検証。固定版実Mbed TLSスクリプトも自動ビルドから各2/2 PASS（実TLS＋模擬lwIP）。変更前依存20ファイルと変更後4ファイルのGit blob SHAを照合。CTest登録済み、全体CTest・実lwIP/USB・製品信頼登録とサービス結合・ARM・実機は未検証。Secure製品有効化なし。次は実型・製品ネットワークポートの結合と応答通知の実サービス配送。
+
+## 固定版実lwIP/TLSループバック（2026-12-04）
+
+Pico SDKの固定gitlink `0a0452b2c39bdd91e252aef045c115f88f6ca773` のlwIPソースを生成専用Actions run 47251607348、artifact 15803320506から取得し、SHA256とGit revision・追跡ソース状態を確認した。実lwIPのNO_SYSループバックによりTIME_WAITによる80番再待受失敗を再現し、SO_REUSEによる再待受とTLS受信容量のTCP_WND以上への制約を [7fe0828](https://github.com/hatolife/keycore/commit/7fe0828) で追加。Pico Basic評価用ステージのSO_REUSEも有効化した。実ライブラリ試験は [4578c6b](https://github.com/hatolife/keycore/commit/4578c6b) に登録。ローカルGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで既存TLS単体・模擬TCP結合・実lwIP/TLS結合各1/1、計6/6 PASS。lwIP Cコードも計装、Mbed TLSは固定版通常ホストビルド済みライブラリを指定した。BasicステージPython 2/2 PASS。実TCP経由のBasic/HTTPS/CSRF POST、誤証明書・誤ホスト名、信頼失効、80/443再切替を確認。USB物理通信、個体信頼登録、Secure製品有効化、サービス配送先統合、更新後ARMは未検証。
+
+### 2026-12-04 評価ARM生成
+- TIME_WAIT修正後のd7a1ca2のPico Basic NCM評価生成（run 47253837657）はFlash 559616 B、静的RAM 123676 B。生成時の実lwIP tcp.cにSO_REUSE=1を確認。
+- 共通ルーター接続後の64252b9（run 47254782993）はFlash 560128 B、静的RAM 123764 B。UF2 SHA256と対象コミットを照合。実USB、Secure製品と個体信頼登録、実行時最大RAMは未検証。
+
+## 2026-12-04 実TLSでの所有者認証・保存庫接続
+
+固定版Mbed TLSをReleaseでローカルビルドし、`manager_lwip_https_mbedtls.cpp` に認証・解除ルートを結合（7eb5224、試験include登録da6ba13）。一時証明書を用いた実TLSの複数接続・同一論理チャネル上で、未認証解除拒否・誤パスフレーズ・ログイン・明示解除/ロック・信頼失効時の所有者/鍵失効を確認。GCC/Clang C++14 ASan/UBSan各PASS。TCP/lwIP受信と永続ストアは模擬。実USB・個体信頼の登録・実Flashアンカー・製品配線は残る。
+
+## 2026-12-04 NCM・保存フックの複合ステージ生成
+
+stage-tinyusb-save.pyに明示的な--with-ncmを追加。既存の固定版NCMパッチを再利用し、非重複の変更対象と両方の元blobを検査してから単一作業ツリーへ適用する。元ツリーと従来単独ステージの挙動を維持。模擬ソースで保存ステージ5/5、NCMステージ2/2 PASS、変更2ファイルのGit blob SHA一致（8c9241c、8bb031b）。実固定上流での複合生成、SS44製品NCMとHID排他、乱数源・USB配線、ARM・実機は未確認。build-auth.shの未対応構成拒否は維持し、Secure製品有効化なし。作業中。

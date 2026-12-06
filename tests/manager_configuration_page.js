@@ -1,0 +1,52 @@
+'use strict';
+// 生成されたスクリプトをそのまま実行し、物理承認付きRAM編集の画面遷移を模擬する。
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {createHash}=require('node:crypto');
+const vm=require('node:vm');
+async function main(){
+	const generated=readFileSync('keycore/include/keycore/manager_configuration_ui_generated.hpp','utf8');
+	const script=generated.match(/<script>([\s\S]*?)<\/script>/)[1];
+	assert.equal(generated.match(/hash\[\]="([^"]+)"/)[1],createHash('sha256').update(script).digest('base64'));
+	const node=tag=>({tag,textContent:'',children:[],value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);},append(...items){if(tag==='select'&&!this.children.length){this.value=items[0].value;}this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(){}});
+	const root=node('main'),events={},pageEvents={},calls=[],token='0123456789abcdef0123456789abcdef';
+	const document={hidden:false,createElement:node,getElementById:()=>root,querySelector:()=>({content:token}),addEventListener:(k,f)=>events[k]=f};root.ownerDocument=document;
+	function image(){
+		const b=new Uint8Array(1952),v=new DataView(b.buffer);b.set([75,67,72,73,1]);v.setUint32(8,896,true);v.setUint32(12,16,true);
+		for(const [offset,size,magic] of [[16,896,'KCKM'],[912,16,'KCTD']]){
+			b.set(Array.from(magic,c=>c.charCodeAt(0)),offset);b[offset+4]=1;b[offset+5]=5;v.setUint16(offset+6,44,true);v.setUint32(offset+8,0x53533434,true);
+			let crc=0xffffffff;for(const x of b.subarray(offset,offset+size-4)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}v.setUint32(offset+size-4,(~crc)>>>0,true);
+		}return b;
+	}
+	let current=image(),pending=null,approved=false,lose=false,delayed=false,resume;
+	const id=new Uint8Array([1,0,0,0,0,0,0,0]);
+	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:'},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
+		assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.method,'POST');
+		const op=path.split('/').pop();calls.push(op);let status=200,out=new Uint8Array(0);
+		if(op==='configuration'){assert.equal(o.body.length,0);out=current.slice();if(delayed){await new Promise(r=>resume=r);}}
+		else if(op==='configuration-prepare-edit'){assert.equal(o.body.length,3904);if(o.body.subarray(0,1952).some((b,i)=>b!==current[i])){status=409;}else{pending=o.body.slice(1952);out=id;}}
+		else if(op==='configuration-commit'){assert.deepEqual(o.body,id);if(!approved){status=403;}else{current=pending;}approved=false;pending=null;if(lose){throw Error('lost response');}}
+		else if(op==='configuration-cancel'){assert.deepEqual(o.body,id);pending=null;}
+		else{assert.fail(path);}
+		return new Response(out,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(out.length)}});
+	}});
+	vm.runInContext(script,context);
+	const [,,read,row,values,edit,,changes,prepare,commit,cancel,status]=root.children;
+	const field=values.children[0].children[0];
+	assert.equal(prepare.disabled,true);assert.equal(commit.disabled,true);assert.equal(calls.length,0);
+	async function load(){await read.onclick();assert.match(status.textContent,/現用RAM設定を取得/);}
+	function change(v){field.value=String(v);edit.onclick();}
+	async function reserve(){await prepare.onclick();assert.match(status.textContent,/予約済み/);assert.equal(field.disabled,true);}
+	await load();change(1);assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
+	change(4);assert.equal(changes.children.length,1);await reserve();assert.deepEqual(pending.slice(912),current.slice(912));assert.equal(pending[28],4);
+	await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],0);assert.equal(commit.disabled,true);
+	await load();change(4);await reserve();approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(current[28],4);assert.equal(changes.children.length,0);
+	change(5);await reserve();await cancel.onclick();assert.match(status.textContent,/取消しました/);assert.equal(pending,null);assert.equal(current[28],4);
+	current=image();await prepare.onclick();assert.match(status.textContent,/予約失敗/);assert.equal(commit.disabled,true);
+	await load();change(6);await reserve();approved=true;lose=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],6);assert.equal(calls.filter(x=>x==='configuration-commit').length,3);
+	await load();assert.equal(field.value,'6');
+	delayed=true;const reading=read.onclick();const n=calls.length;await read.onclick();assert.equal(calls.length,n);pageEvents.pagehide();resume();await reading;
+	assert.equal(root.children.length,0);assert.equal(commit.disabled,true);await read.onclick();assert.equal(calls.length,n);
+	console.log('Manager configuration page PASS');
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

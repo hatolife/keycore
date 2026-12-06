@@ -2,6 +2,7 @@
 import json
 from credential_inventory import encode as encode_inventory, decode as decode_inventory
 from keymap_history import History
+from history_backup_image import extract_entry, inspect_section, make_section
 
 MAX_BYTES = 2 * 1024 * 1024
 KINDS = ('keyboard', 'revision', 'inventory')
@@ -34,6 +35,8 @@ def decode(data):
 		for kind, value in sections.items():
 			if kind == 'inventory':
 				decode_inventory(packed(value))
+			elif isinstance(value, dict) and value.get('version') == 2:
+				inspect_section(value, kind == 'revision')
 			else:
 				h = History.decode(packed(value))
 				if kind == 'revision' and len(h.items) != 1:
@@ -70,12 +73,32 @@ def export(kinds, history=None, inventory=None, revision=None):
 	return data
 
 
+def export_device_history(kind, image, inventory=None):
+	# 本体から取得・検証済みのKCH/KCEだけを収録する。台帳は明示指定時のみ追加する。
+	if kind not in ('keyboard', 'revision'):
+		raise ValueError('invalid device history selection')
+	sections = {kind: make_section(image, kind == 'revision')}
+	if inventory is not None:
+		sections['inventory'] = json.loads(encode_inventory(inventory))
+	data = packed(dict(version=1, sections=sections))
+	decode(data)
+	return data
+
+
+def export_device_entry(history_image, ident, inventory=None):
+	# 全履歴から個別世代を取り出し、選択外の履歴を含めない。
+	return export_device_history('revision', extract_entry(history_image, ident), inventory)
+
+
 def plan_import(data, kinds, history, inventory, target=None):
 	# 現在の状態を変更せず、検証済みの置換候補と復帰用の元状態を返す。
 	sections = decode(data)
 	kinds = selection(kinds)
 	if any(k not in sections for k in kinds) or (target is not None and 'revision' not in kinds):
 		raise ValueError('selection not in backup')
+	# 旧PC履歴の置換処理を本体履歴へ流用しない。実機側の承認付き取込を要求する。
+	if any(k in ('keyboard', 'revision') and sections[k].get('version') == 2 for k in kinds):
+		raise ValueError('device history requires authorized device import')
 	old_history, old_inventory = history.encode(), encode_inventory(inventory)
 	new_history, new_inventory = old_history, old_inventory
 	if 'keyboard' in kinds:

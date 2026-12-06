@@ -2,7 +2,7 @@
 
 親: [0020 オンライン設定ツール](0020-online-configurator.md)
 状態: 作業中
-進捗: 本体用読み取り専用Web UI試作・ホスト試験済み、USB/HTTP統合・設定/認証GUI・永続保存残り
+進捗: 設定/履歴共通ルート・実認証/保存庫・実TLSホスト結合済み、製品サービス/GUI/永続保存残り
 
 ## 0025・0028・0031の共通結合境界（2026-12-03）
 
@@ -103,3 +103,44 @@ C++14 GCC/Clang -Wall -Wextra -Werror ASan/UBSan各PASS。Chromiumで生成HTML�
 実装: 18f7d9a / f2ee22e / 1dfcc75 / 660a963 / feda290。
 
 残り: 0025の本体USBネットワーク/HTTP応答ディスパッチへの接続、CSRF値の暗号乱数生成・管理セッションとの拘束・失効、KCKM APIの実応答、共通Codecとの統合、設定編集・物理承認・明示保存、所有者認証、機能別GUI・永続化・製品ビルド。現行プレビューは新規ヘッダーとホスト試験に限定し、ファームウェアで有効化しない。CSRF値の寿命は上位層で決定する必要があり、GETとPOSTでTCP接続が変わっても正当な管理セッション以外へ流用させない設計が必要。初期版の完了条件は0053/0054/0056/0058/0059/0060/0061/0063を反映した本体提供型UI・権限境界・対応機能の統合とローカル回帰試験。0072の実機検証と0036の将来機能は別管理とする。
+
+## HTTP履歴保存の配送完了拘束（2026-12-04）
+
+[9b35f55](https://github.com/hatolife/keycore/commit/9b35f55e683ca6b6af57166d4fefe30b1e8f12b3) で0025の共通HTTP交換が発行するTCP要求番号を内部ManagerHttpPeerへ追加し、0034の履歴確認応答を実行した要求番号に拘束した。論理チャネル・操作対象・認証世代とTCP要求番号は別物として扱う。通信本文から要求番号を生成せず、別要求・旧要求・番号なし・重複通知でFlash書込みを開始しない。外側サービスは既存responseComplete(id, delivered)を履歴サービスへ配送できる。応答配送失敗時は保存予約を取消す。
+
+実SS44 Master/HistoryApprovalStore/ManagerHistoryWrite/ManagerHttpHistoryと既存ManagerUsbHttp・HTTPパーサー/交換を組み合わせ、Basic GET/CSRF、prepare・新規物理承認・commit、未配送/別要求の完了時Flash物理操作0回、失敗取消、再準備後の正しい単回完了から保存までを模擬Flashで検証。GCC/Clang C++14 ASan/UBSanでSS44履歴承認試験各1/1、HTTP channel/exchange/USB HTTP/Basic/HTTPS/transport各6/6 PASS。SS44関連の変更前依存と試験58ファイル、変更後5ファイルのGit blob SHAを照合。0024の製品サービス構築・実TLS/USBからの配送・Secure認証および他機能の配送結合は残る。I1〜I6は未完、全体回帰/ARM/実機未検証。
+
+### 2026-12-04 共通HTTP配送の結合
+- 9fdb385でパスキー・台帳の応答を個別要求番号に拘束。GCC/Clang C++14 ASan/UBSan各2件成功。
+- d40e7f0で固定ルート表、単一要求の配送先拘束、再許可拒否、異常応答消去、完了通知・切断配送を共通化。GCC/Clang各1件成功。
+- 64252b9でPico Basic評価版の読取り専用ルートに接続、ARM生成成功（run 47254782993、SHA256照合）。Secure製品は未有効。
+- 187490cで実SS44履歴保存サービスを共通ルーター経由の配送試験に結合。GCC/Clang C++14 ASan/UBSan各1件成功。誤要求・配送失敗時にFlash書込みを拒否し、正しい配送完了後だけ保存。実製品SS44の通信配線・認証GUI・保存庫・各サービスの結合は残る。
+
+### 2026-12-04 KCKM/KCHIのHTTP配送失敗対策
+- KCHIでは準備/再認証開始の応答を内部要求番号へ拘束し、未配送時に共有Coordinatorで予約と再認証を取り消す。共通ルーターから送信直前の失効も再検査可能にした（e522c1b / 253d8f5、試験 d3f28bb / d52c10f）。
+- KCKMの既存準備・内部再認証にも同様の配送完了/再許可境界を追加（0731f5e、試験 b592873）。既存通信形式・権限、直接呼出しとRAM適用の互換性を維持し、Flash書込みを新規公開しない。KCKMの再認証は既存内部APIのままで、製品HTTP認証経路の公開ではない。
+- 生成専用アーカイブ15718935415をSHA256照合して復元し、必要差分を反映したローカルC++14 GCC/Clang -Wall -Wextra -Werror ASan/UBSanのmanager_http_keymap、manager_http_configurationが各2/2 PASS。KCHIの全17コンパイラ依存ファイルをd3f28bbと照合済み、追加のルーターおよび変更4ファイルもblob SHA一致。期限、未配送、旧/重複通知、再認証取消、正常再適用を確認。実SS44/Picoの製品ルート登録・USB/TLS/GUI・認証/Flashの全体統合・最新ARM・全回帰・実機は未完。I1〜I6および0024の状態は変更しない。
+
+## 2026-12-04 設定・履歴HTTPサービス統合
+
+`manager_http_settings_service.hpp` でKCHI設定・履歴読み書きの共通登録と外側タスクからの進行をまとめた（a8946b4）。実SS44 Master、模擬Flash、Basic/Secure模擬認証を使い、排他、配送失敗時の保存抑止、再起動後の全画像復元をGCC/Clang C++14 ASan/UBSanで確認（8b3ef3b、462accc）。製品ルート・USB・TLS・実Flashは未接続。0024は作業中。
+
+## 2026-12-04 Basic履歴対応の本体配信HTML
+
+既存Managerの読取りページと `configurator/manager-history.js` を `scripts/sync_manager_history_ui.py` で同期し、固定CSPハッシュ付きの `ManagerHttpHistoryUi` を追加した。Basic・HTTP・管理USB・有効世代を要求し、Secureや既定Pico評価版では選択しない。履歴一覧の取得全体とキーマップ読取りを排他とし、ページ非表示/離脱後は再接続まで表示と操作を無効化する。既定の応答バッファ5120Bは変更しない。現生成応答10538B、結合試験は12288B応答枠を選択。小容量では拒否しチャネルを失効する。製品選択時のRAM/ARM実測は未実施。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規UIと実HTTP交換/ルーター/履歴読取り（模擬ストア）各2/2 PASS。生成HTMLそのものをNode.jsで実行しCSP/Content-Length、排他、遅延応答破棄を確認。既存Manager Chromium/Playwright 7ケースPASS。局所CMake/CTest 3/3 PASS、生成同期検査PASS。アーカイブ15803826594のSHA256を検証し、変更した依存の差分を反映した局所試験。実HTTPブラウザー遷移は環境制約で拒否。実製品USB/TLS・実ストア/Flash・Secure認証GUI・全体回帰/ARM/実機は未完。コミット 3a0e1a0、559f62e、90cad40、4352a15、6e37751。状態は作業中。
+
+## 2026-12-04 SS44設定・履歴ページの実サービス結合
+
+履歴対応Basicページの読取り先を旧Pico用keymap APIからSS44のKCHI configuration APIへ変更し、固定長・予約領域・機種・キー/レイヤ数・両内部CRCを確認して現用RAMのTap Dance件数を表示する。旧Picoページは維持（305ea30、90df7ff、f36d90e、3399a2b）。生成HTTP応答10855B、試験枠12288B、既定5120Bは変更しない。生成同期、Node.js正常応答と異常8ケース、CSP・離脱失効、局所CTest 3/3 PASS。
+
+ManagerHttpBasicHistoryPageで既存の実設定・履歴サービスの読取り2ルートのみを登録し、配送/失効通知を結合（82ad3d2）。実SS44 Master/HistoryRuntime/HistoryApprovalStore/ManagerHttpSettingsService/ManagerUsbHttp、模擬Flash・リンクによる結合試験を追加（5764ef1、ed1a37c）。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各1/1 PASS。現用RAMと確定履歴の区別、分割受信送信、旧・書込み11ルート拒否、不正本文、FIDO競合、送信途中切断、旧CSRF拒否、追加Flash物理操作0回を確認。変更7ファイルのblob SHAをmainと照合。アーカイブ基準への差分反映試験であり全main回帰ではない。製品のUSB/NCM配線、Secure認証、編集・保存GUI、ARM容量と実機試験は未完。0024は作業中を維持。
+
+## 2026-12-06 編集開始画像との競合検査
+
+`configuration-prepare-edit` を追加。読取り時のKCHIと編集候補を連結して受信し、予約時の現用画像と読取り時画像が一致しなければ409で拒否する。既存の操作別物理承認・対象拘束・適用直前の競合検査は維持する。既存prepareの互換性も維持する。回帰試験を追加したが、本変更のC++ビルド・実行は未実施。製品ルート登録は後続。0024は作業中。
+
+## 2026-12-06 Basic設定編集評価ページ
+
+既存KCKM Codecを再利用し、SS44の現用KCHI読取り・割当編集・差分表示・比較付き予約・物理承認後RAM適用・読戻し・取消を実装した。Tap Dance領域は保持し、Flash保存・機密操作・旧比較なしprepareは評価ページのルートから除外する。既定の読取り専用構成は変更しない。Node.jsの生成スクリプト試験で正常、未承認、競合、取消、応答喪失時再送禁止、ページ離脱・重複要求を確認。生成同期検査PASS。実ブラウザーHTTP遷移は環境制約で拒否された。新規C++ページの製品配線、C++/ARM試験、容量評価、Secure・Flash・実機は未完。受信本文3904Bと応答約9KiBに対応した枠が必要。0024は作業中。

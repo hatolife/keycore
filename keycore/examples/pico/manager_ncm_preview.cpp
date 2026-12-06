@@ -4,6 +4,7 @@
 #include <lwip/timeouts.h>
 #include <keycore/config_gesture.hpp>
 #include <keycore/manager_http_ui.hpp>
+#include <keycore/manager_http_router.hpp>
 #include <debounce.hpp>
 #include "manager_tinyusb_ncm.hpp"
 #include "manager_ncm_netif.hpp"
@@ -27,6 +28,20 @@ struct Service {
 	ConfigGesture gesture{{ConfigGestureKind::SingleHold,1,3000,150},1};
 	Debounce debounce;
 	std::uint32_t since=0;
+	static bool canRead(void* ctx,const ManagerHttpPeer& p,std::uint32_t){
+		auto& self=*static_cast<Service*>(ctx);
+		return self.access.admit(ManagerOperation::ReadKeymap,{p.transport,false,false,false,false,p.generation});
+	}
+	static ManagerHttpStatus read(void* ctx,const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& written){
+		using S=ManagerHttpStatus; written=0;
+		if(r.body.size){ return S::Invalid; }
+		if(!canRead(ctx,p,now)){ return S::Denied; }
+		if(!keycore_manager_preview_read_keymap(out,cap,&written)){ return S::Failed; }
+		return S::Ok;
+	}
+	// 評価版は読取り専用ルート以外を登録しない。
+	const ManagerHttpRoute routes[1]={{this,[](const ManagerHttpRequest& r){ return r.post && r.path.equals("/api/v1/keymap"); },read,canRead,nullptr,nullptr}};
+	ManagerHttpRouter<1> router{access,routes};
 	std::uint32_t clock() const{ return to_ms_since_boot(get_absolute_time()); }
 	void expire(){
 		if(access.mode()==ManagerMode::Basic && (!link.sample().ready || clock()-since>=300000u || keycore_entropy_capture_blocked() || keycore_rng_available()!=0)){ access.stop(); gesture.reset(); }
@@ -39,31 +54,29 @@ struct Service {
 		if(access.mode()==ManagerMode::Basic){ access.stop(); }else if(access.select(ManagerMode::Basic,true)){ since=now; }
 	}
 	bool random(std::uint8_t* p,std::size_t n){ return keycore_rng_fill(p,n)==0; }
-	bool permit(const ManagerHttpPeer& p){
+	bool linkPermit(const ManagerHttpPeer& p){
 		expire(); return link.sample().ready && p.usbManagement && p.channel && p.transport==ManagerTransport::Http && access.admit(ManagerOperation::PublicInfo,{p.transport,false,false,false,false,p.generation});
 	}
 	bool render(const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& written){
-		return permit(p) && ManagerHttpUi::render(r,access,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written)==ManagerUiResult::Ok;
+		return linkPermit(p) && router.beginUi(p) && ManagerHttpUi::render(r,access,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written)==ManagerUiResult::Ok;
 	}
-	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t,std::uint8_t* out,std::size_t cap,std::size_t& written){
-		using S=ManagerHttpStatus; written=0;
-		if(!permit(p)){ return S::Denied; }
-		if(!r.post || !r.path.equals("/api/v1/keymap")){ return S::NotFound; }
-		if(r.body.size){ return S::Invalid; }
-		if(!access.admit(ManagerOperation::ReadKeymap,{p.transport,false,false,false,false,p.generation})){ return S::Denied; }
-		if(!keycore_manager_preview_read_keymap(out,cap,&written)){ return S::Failed; }
-		return S::Ok;
+	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& written){
+		if(!linkPermit(p)){ written=0; return ManagerHttpStatus::Denied; }
+		return router.dispatch(r,p,now,out,cap,written);
 	}
+	bool permit(const ManagerHttpPeer& p){ return linkPermit(p) && router.permit(p,clock()); }
+	void responseComplete(std::uint64_t id,bool ok){ expire(); router.responseComplete(id,ok && link.sample().ready,clock()); }
+	void channelClosed(std::uint64_t id){ router.channelClosed(id,clock()); }
 };
 struct Runtime {
 	ManagerAccess access{{true,false,false},{false,ManagerSettingApproval::Session,ManagerSettingApproval::Session}};
 	ManagerTinyUsbNcmLink link;
 	struct netif net{};
 	Service service{access,link};
-	ManagerHttpChannel<> channel{access,"192.168.7.1","http://192.168.7.1","https://192.168.7.1",0,[](void*,std::uint64_t){},nullptr};
+	ManagerHttpChannel<> channel{access,"192.168.7.1","http://192.168.7.1","https://192.168.7.1",0,[](void* ctx,std::uint64_t id){ static_cast<Service*>(ctx)->channelClosed(id); },&service};
 	ManagerHttpExchange<> exchange{channel};
 	ManagerUsbHttp<> port{access,exchange,&net};
-	ManagerLwipBasic<ManagerUsbHttp<>,Service> basic{port,service,net};
+	ManagerLwipBasic<ManagerUsbHttp<>,Service> basic{port,service,net,[](void* ctx,std::uint64_t id,bool ok){ static_cast<Service*>(ctx)->responseComplete(id,ok); },&service};
 	ManagerNcmNetif<ManagerTinyUsbNcmLink,decltype(basic)> network{net,link,basic};
 	bool attempted=false,started=false;
 };

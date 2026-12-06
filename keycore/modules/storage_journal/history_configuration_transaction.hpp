@@ -25,6 +25,8 @@ public:
 	HistoryConfigurationTransaction& operator=(const HistoryConfigurationTransaction&)=delete;
 	static constexpr std::size_t imageSize(){ return std::tuple_size<Image>::value; }
 	bool active() const{ return active_; }
+	// 編集開始時の画像と予約時の現用画像の一致を確認する。
+	bool matchesBaseline(const std::uint8_t* data,std::size_t size) const{ return active_ && data && size==imageSize() && std::equal(baseline_.begin(),baseline_.end(),data); }
 	// 予約中は基準画像を書き換えない。未予約時の読取りに既存領域を再利用する。
 	bool read(typename Runtime::Legacy& scratch,std::uint8_t* out,std::size_t capacity){
 		if(active_ || !out || capacity<imageSize() || !runtime_.capture(scratch,baseline_) || !runtime_.valid(baseline_)){ return false; }

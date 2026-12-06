@@ -31,6 +31,7 @@ class StageManagerBasicTest(unittest.TestCase):
 			self.assertIn('add_compile_definitions(USB_ITF_LWIP=1 KEYCORE_MANAGER_NCM_PREVIEW=1)',cm)
 			self.assertNotIn('set(USB_ITF_LWIP',cm)
 			self.assertIn('pico_lwip pico_lwip_nosys pico_unique_id',cm)
+			self.assertIn('target_compile_definitions(pico_fido PRIVATE SO_REUSE=1)',cm)
 			self.assertIn('manager_ncm_preview.cpp',cm)
 			self.assertIn('ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;', (root/'pico-keys-sdk/src/usb/usb.c').read_text())
 			self.assertIn('.bDeviceClass       = 0xEF,', (root/'pico-keys-sdk/src/usb/usb_descriptors.c').read_text())

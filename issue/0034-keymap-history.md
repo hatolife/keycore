@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: KCH全体/単一KCE取込候補・実KCHI往復試験済み、確定読戻し追加（未試験）、暗号化文書/承認保存/GUI/製品結合残り
+進捗: Manager確定履歴の表示・失効をホスト検証済み、認証付き製品入出力/保存残り
 
 ## 目的
 
@@ -123,3 +123,59 @@ GCC/Clang C++14 ASan/UBSanで新規確認試験、既存容量変更回帰、Man
 GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `history_snapshot_import` と `history_configuration_image` を両方実行し4/4 PASS。最初の試験は模擬画像検査器、後者は実KCKM/KCTD/KCHI検査器を使用し、日本語名称、Tap Dance、保護属性、ID再割当、異機種、ヘッダー/予約/CRC/パディング破損、未選択画像の検査を確認。依存・実装・試験15ファイルのGit blob SHA一致。CTest登録済み。実装 6d26ffe、343627b、a8e65ed、試験 670ad1e、54bb077、06fe6c8、登録 6c80d93。
 
 `HistoryReservedService::readCommitted` とSS44 `readCommittedHistory` を追加（d073056、560e3cd）。信頼済み上位の共有読取り排他・権限ガードを前提に、確定Flash画像の全検証、個体/接続文脈と改訂の拘束、読取り前後と排他解除後の許可を確認する。RAM候補は返さず、失敗時は出力をゼロ埋めする。通信に公開せず、暗号化バックアップや不確定保存後の再起動照合に接続するための内部入口とする。保存中、権限失効、誤改訂/機種、RAM変更、排他解除失敗、再起動、物理書込み0回の試験を追加（a72419c）。この最新読戻し追加分は未コンパイル・未実行。全体CTest、最新ARM、実機、認証済み暗号化エクスポート/インポート、確認時の全画像拘束と分割保存、差分/試験適用GUI、実Secure接続は残る。
+
+## 確定画像読戻しの共通・SS44統合回帰（2026-12-04）
+
+既存の共通 `history_reserved_service` 試験を実行し、SS44の実Master・模擬Flashを用いる `testCommittedHistoryRead` を追加（6b653e1）。起動前/空状態、保存済みKCH全画像の実KCHI Codec復号、未採用RAM変更の非混入、誤改訂、権限拒否/途中失効、通常保存中/個別操作予約中の拒否と取消、排他解除失敗時の出力ゼロ化・故障化、再起動での確定画像一致を確認。読取りによる物理書込み0回を確認した。
+
+GCC/Clang C++14、-Wall -Wextra -Werror、ASan/UBSanで共通・SS44各2/2 PASS。GitHub連携で取得した生成専用アーカイブ15718935415のSHA256を検証。アーカイブはmain全体と一致しないため、コンパイラ依存一覧の変更前ソース54件のblob SHAをmain a33a9b9のツリーと照合し一致を確認。新規試験のblob SHA debbe1e10f1302ff094dcf0843f668500109ec7d もpush後一致。今回の試験は共有Coordinatorからの信頼済みguardを模擬しており、認証済みエクスポート、通信・暗号化・実機を検証したものではない。次は0031/0035との暗号化文書接続と承認付きインポートの製品経路。全体回帰・ARM・実機は未実施。
+
+## KCH名称検証の共通化（2026-12-04）
+
+[944a51e](https://github.com/hatolife/keycore/commit/944a51e4d9f55d47618ef4e7db2f5e136ec33728) で個別編集/KCE/取込に用いていたUTF-8名称検査をKCH共通Snapshotへ移動し、既存の個別編集検査から再利用する。KCHの全体復号・符号化・確定読戻し・移行でも不正UTF-8、C0/C1制御文字、過長符号化、サロゲート、範囲外符号、途中切断、長さ/ゼロ埋め違反を拒否する。既存の正規形式・版・最大32バイト・空名称は維持し、機密性やHTML出力時のエスケープは上位層の責務とする。以前の緩いKCH検査でしか受理されない破損名称は新実装では拒否する（自動置換/消去なし）。
+
+GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_snapshot_import、history_snapshot_edit、history_configuration_image、history_reserved_service、history_configuration_store、history_active_save、ss44_history_approval_store 各8/8 PASS。日本語/4バイトUTF-8と最大長の往復、不正10種類・長さ/パディング・失敗時の出力不変/復号状態無効化を追加。対象依存・変更4ファイルのblob SHAをmainと照合。全体回帰・製品通信/暗号化文書統合・ARM・実機は未実施。0035の暗号化収録にも同じ名称境界を使用する。
+
+## HTTP承認保存の配送完了結合（2026-12-04）
+
+[9b35f55](https://github.com/hatolife/keycore/commit/9b35f55e683ca6b6af57166d4fefe30b1e8f12b3) で0024/0025の共通HTTP交換の内部要求番号を履歴確認応答に拘束。Basicの既存HTTPパーサー/USB HTTPと実SS44 Master/HistoryApprovalStore/ManagerHistoryWriteを組み合わせた試験をGCC/Clang ASan/UBSanで各PASS。物理承認後でも未配送・誤要求・旧要求の完了時は物理書込み0回、配送失敗の予約取消、再準備と正しい一回限りの完了後の保存・改訂更新を検証。直接試験に番号なし拒否を追加。論理チャネルや対象番号をTCP要求番号で代替しない。詳細は[0024](0024-local-management.md)。製品の実USB/TLS/認証・GUI・暗号化文書接続、最新ARM/全体回帰/実機は未完。
+
+## 本体履歴の暗号化文書連携（2026-12-04）
+
+0035でKCH/KCEの内部文書検証、全履歴または明示IDの個別抽出、復旧GUI選択を接続。KCHI内のTap Danceを含めて保持する。Python 4/4（Node.jsとの正常/異常35ケース比較を含む）およびChromium/Playwrightの選択・遅延出力破棄試験PASS。詳細・コミット・試験制約は[0035](0035-selective-backup.md)を参照。製品Secure認証付き読出し/復元・Flash反映・コメント/日時の製品保存・全体回帰・ARM・実機は残る。旧PC履歴と本体形式を混同せず、旧PC側置換計画からの本体形式取込は拒否する。
+
+## HTTP準備・再認証応答の配送失敗時の予約取消（2026-12-04）
+
+`ManagerHttpHistory` は確定応答だけでなく準備・再認証開始の応答も内部要求番号で追跡し、未配送の一致する要求の通知で保存開始前の予約を取り消す。再認証試行/許可は既存Coordinatorの取消経路で失効させる。古い要求・重複通知は新しい操作に影響させず、再操作には新規予約を要求する。既存の確定応答配送後だけ保存を進める条件と直接APIの互換性は維持する。実装 ba2414c、Basic HTTP統合試験 fbd778d、Secure論理認証試験 0d83113。
+
+実SS44 Master/HistoryApprovalStore/Journalと模擬Flashで、Basicの準備未配送・旧通知・即時再準備・取消、Secureの再認証未配送による試行失効・旧通知拒否・再認証と物理承認後の保存を確認。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで `ss44_history_approval_store` 各1/1 PASS。取得した生成専用アーカイブ15718935415のSHA256を確認し、差分を補ってコンパイラ依存ソース全60ファイルのblob SHAを0d83113と照合し全件一致。直接cloneはDNS制約で不可のためGitHub連携で取得。Secure試験の認証結果は模擬し、製品USB/TLS/GUI・最新ARM・全体回帰・実機は未実施。新しい通信経路や権限は公開していない。0034は作業中を維持し、0024/0031/0035/0082との製品統合を続ける。
+
+## HTTP確定履歴メタデータ読取り（2026-12-04）
+
+`ManagerHttpHistoryRead` に既存op20/21/22の固定16バイト形式を再利用する読取り専用ルートを追加した（85db8d8）。実SS44 Master/HistoryApprovalStoreと模擬Flashを使う結合試験を追加（4161087）。Basic/Secureの権限、要求形式・改訂不一致、FIDO/保存予約との排他、物理操作0回、誤要求、応答前の確定状態変更、ログアウト・切断時の失効を確認した。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで新規試験を含む局所試験が各PASS。生成専用アーカイブ15803826594のSHA256を確認（基準64252b9）。並行変更前のアーカイブに新規実装と試験を追加した局所検証であり、最新main全体の検証ではない。新規実装blobは7b9df712554a98cf114782630f80fbda899e5188。製品ルート登録・実USB/TLS・GUI、暗号化文書との実結合、最新ARM・全体回帰・実機は残る。作業中を維持する。
+
+## HTTP通常設定保存の共通承認（2026-12-04）
+
+[9f2182d](https://github.com/hatolife/keycore/commit/9f2182d609bdca2e57eca07c518f74088cfc28b7) で `POST /api/v1/history-save-prepare`（本文なし）を追加。既存history-auth-begin/commit/cancel/statusと共通の8B対象番号、物理承認・Secure操作別再認証・30秒期限を利用する。予約時のKCHI RAM画像・確定診断を固定し、改訂0の初回保存を許可する。確認応答の配送完了後にのみ外側タスクで保存準備を開始し、各段階の最新許可とRAM画像一致を要求する。HIDの未実行履歴操作を通常保存として消費しない。保存のためのKCHI画像1個分の固定RAMを追加する（製品RAM予算は未確認）。
+
+[c56fe6d](https://github.com/hatolife/keycore/commit/c56fe6de3fcb1766404d40f823824d3be0c0d686) の追加試験相当を含む局所SS44試験をGCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで各PASS。初回・変更なし・承認不足・未配送・RAM差替え・途中権限失効・FIDO排他・Secure再認証・再起動復元を確認。実装3ファイルのblob SHAはmainと一致。生成専用アーカイブ15803826594を基準に差分を加えた局所試験であり、並行変更の全試験を含む最新mainの全体回帰ではない。製品ルート・外側タスク・USB/TLS・GUIとの接続、ARM/実機は未完了。作業中を維持する。
+
+## HTTP履歴クライアント・表示部品（2026-12-04）
+
+`configurator/manager-history.js` に既存op20/21/22を利用する同一オリジンHTTP読取りと一覧照合を追加。Basic/ Secureの通信条件、CSRF、固定長、要求番号、確定改訂・件数、UTF-8と全名称パディング、重複ID、現用件数を検査する。切断・ログアウト時は呼出し側がclearを呼び、進行中応答と表示を破棄する。名称はtextContentで表示し、最小必要容量を算定する。読取り専用で、製品のルート登録・実認証・個体信頼確認・HTMLへの搭載・履歴編集は未接続。Node.jsの新規模擬HTTP/DOM試験、既存KCHIブラウザ試験、Python履歴診断18件PASS。scripts/test-local.shへ登録済み。全体回帰・実ブラウザ/USB/TLS/ARM/実機は未実施。状態は作業中のまま。
+
+追試: Chromium/Playwrightによる実DOM・模擬通信試験を追加しPASS。名称内のHTMLを文字列として表示し、拒否時の一覧消去とclear後の遅延応答破棄を確認。ネットワーク遷移は環境の管理制限により禁止されたため、HTTP fetch境界はNode.jsで、ブラウザーでは注入した模擬通信で検証した。ブラウザー試験も `scripts/test-local.sh all` に登録済み。実USB/TLS・本体配信への統合は未確認。
+
+### 本体配信用Basicページへの結合
+
+0024で既存キー読取りページへ履歴UIを組み込む生成・配信処理を追加（3a0e1a0、559f62e）。実HTTP交換、共通ルーターと履歴読取り処理を模擬ストアで接続し、GCC/Clang ASan/UBSanで各PASS（4352a15）。生成同期、Node.jsのCSP/排他/離脱失効、局所CTestも成功。応答10538Bのため12KiBの応答枠を試験で使用し、既存5KiB構成は変更していない。製品のルート・ボード配線・実ストア、Secure認証、編集/保存GUI、全体回帰・ARM・実機は残る。詳細は0024。状態は作業中を維持する。
+
+### SS44実サービスとの結合
+
+0024のKCHI読取りページとManagerHttpBasicHistoryPageを実SS44 Master/HistoryRuntime/HistoryApprovalStore/ManagerHttpSettingsService/ManagerUsbHttpへ結合。模擬Flashで初回確定後の未保存キー・Tap Dance変更と確定履歴情報を区別し、読取り専用ルート、FIDO競合、切断失効、追加Flash物理操作0回を確認。GCC/Clang C++14 ASan/UBSan各PASS、CTest登録済み（82ad3d2、5764ef1、ed1a37c）。製品USB/TLS・編集/保存GUI・最新ARM・全回帰は未完。作業中を維持する。
+
+### Manager確定履歴の表示・失効回帰（2026-12-06）
+
+対象ブランチの開始HEADが0082の検証済みコミット `ec7ae4df2342ef8eaa918199e845cffcc4b900bf` と一致することを確認した。既存のop20/21/22で取得し、最後のop20で一致を確認した一覧を表示する。取得中の改訂不一致と項目取得時のHTTP 409では一覧を消去し、明示的な再読込みを案内する。生成Basicページのホスト試験で確定表示、再取得開始時の表示消去、改訂競合後の再取得、ページ非表示時の遅延応答破棄を確認した。Node.jsの履歴試験およびPython履歴診断18件も成功した。
+
+通常ホスト試験は共通CTest 105/105、SS44 CTest 27/27が成功した。OpenPGP鍵生成でgpgが終了コード2を返して一括試験が停止した。別途 `gpg-agent` を起動してUnixソケットのbindが `Operation not permitted` となることを確認した。後続の上流検証・Flash予約・サイズ・生成同期・issue一覧の検査は個別に実行した。Playwrightが環境にないためブラウザー試験は未実行。固定コミットの作成はGit管理領域が読み取り専用のためControllerに委ねる。認証付き製品入出力・保存、OpenPGPを含む全体合格、ARMビルド、実機確認は残るため、状態は作業中を維持する。

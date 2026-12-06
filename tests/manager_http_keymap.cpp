@@ -20,7 +20,10 @@ void testApi(){
 		const auto result=api.handle(decoded,peer,now,idle,output.data(),output.size(),written); CHECK(slot.finish(peer.channel)); return result;
 	};
 	CHECK(call("keymap","")==R::Denied); CHECK(access.select(M::Basic,true)); peer.generation=access.generation();
-	CHECK(call("keymap","")==R::Ok && written==image.size() && output[12]==4); CHECK(call("apply-prepare",body())==R::Denied); // Basicで再認証必須設定を迂回しない。
+	CHECK(call("keymap","")==R::Ok && written==image.size() && output[12]==4);
+	const auto read=c.beginRead(now); CHECK(read && call("keymap","")==R::Busy && !written && c.finishRead(read));
+	const auto activeFido=c.beginFido(); CHECK(activeFido && call("keymap","")==R::Busy && !written && c.finishFido(activeFido));
+	CHECK(call("keymap","")==R::Ok && written==image.size()); CHECK(call("apply-prepare",body())==R::Denied); // Basicで再認証必須設定を迂回しない。
 	CHECK(call("raw-ctap","")==R::Unsupported && call("save","")==R::Unsupported);
 	CHECK(access.select(M::Secure,true)); peer.generation=access.generation(); CHECK(call("keymap","")==R::Denied);
 	peer.transport=T::VerifiedHttps; CHECK(call("apply-prepare",body())==R::Denied);
@@ -29,6 +32,7 @@ void testApi(){
 	image[12]^=1; CHECK(call("apply-prepare",body())==R::Invalid); image[12]^=1;
 	auto reserve=[&](){ CHECK(call("apply-prepare",body(),false)==R::Ok && written==8); return std::string(reinterpret_cast<const char*>(output.data()),8); };
 	auto id=reserve(); CHECK(live[0].usage==4); CHECK(call("apply-prepare",body())==R::Busy);
+	CHECK(call("keymap","")==R::Busy && !written);
 	peer.channel=2; CHECK(call("apply-commit",id)==R::Denied); peer.channel=1;
 	CHECK(c.physical(1,now)); CHECK(call("apply-commit",id)==R::Denied && live[0].usage==4);
 	id=reserve(); CHECK(c.physical(2,now)); const auto target=static_cast<unsigned char>(id[0]); auto auth=api.beginReauth(peer,target,now); CHECK(auth && owner.complete(1,auth,true,now));
@@ -39,14 +43,27 @@ void testApi(){
 	id=reserve(); CHECK(c.physical(4,now)); auth=api.beginReauth(peer,static_cast<unsigned char>(id[0]),now); CHECK(auth && owner.complete(1,auth,true,now)); CHECK(call("apply-commit",id,false)==R::Busy && live[0].usage==9);
 	id=reserve(); CHECK(call("apply-cancel",id)==R::Ok); CHECK(call("apply-commit",id)==R::Denied);
 	id=reserve(); now+=30000; CHECK(call("apply-commit",id)==R::Denied && live[0].usage==9);
+	peer.connection=11; id=reserve(); CHECK(api.permit(peer,now)); api.responseComplete(11,true,now);
+	peer.connection=12; auth=api.beginReauth(peer,static_cast<unsigned char>(id[0]),now); CHECK(auth && api.permit(peer,now));
+	api.responseComplete(12,false,now); CHECK(!owner.complete(1,auth,true,now)); CHECK(call("apply-commit",id)==R::Denied && live[0].usage==9);
+	peer.connection=13; id=reserve(); api.responseComplete(12,false,now); CHECK(api.permit(peer,now)); api.responseComplete(13,true,now);
+	peer.connection=14; auth=api.beginReauth(peer,static_cast<unsigned char>(id[0]),now); CHECK(auth && owner.complete(1,auth,true,now)); api.responseComplete(14,true,now); api.responseComplete(14,false,now);
+	CHECK(c.physical(5,now)); CHECK(call("apply-commit",id)==R::Ok && live[0].usage==6);
 }
 void testBasic(){
 	Action live[1]{key(4)},desired[1]{key(5)}; DynamicKeymap map(live,1,1),other(desired,1,1);
 	ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator c(access,owner); ManagerHttpKeymap<1> api(map,8,access,c); CHECK(access.select(M::Basic,true));
 	ManagerHttpPeer peer{1,access.generation(),T::Http,true}; std::array<std::uint8_t,20> data{},out{}; CHECK(saveKeymap(other,8,data.data(),data.size())); std::size_t n=0;
 	ManagerHttpRequest req{true,{"/api/v1/apply-prepare",21},{reinterpret_cast<const char*>(data.data()),data.size()}};
-	CHECK(api.handle(req,peer,1,false,out.data(),out.size(),n)==R::Ok && n==8);
-	CHECK(c.physical(1,2)); req.path={"/api/v1/apply-commit",20}; req.body={reinterpret_cast<const char*>(out.data()),8};
-	CHECK(api.handle(req,peer,3,true,nullptr,0,n)==R::Ok && live[0].usage==5);
+	peer.connection=1; CHECK(api.handle(req,peer,1,false,out.data(),out.size(),n)==R::Ok && n==8);
+	CHECK(api.permit(peer,1)); api.responseComplete(1,false,1);
+	ManagerHttpRequest commit{true,{"/api/v1/apply-commit",20},{reinterpret_cast<const char*>(out.data()),8}};
+	CHECK(api.handle(commit,peer,2,true,nullptr,0,n)==R::Denied && live[0].usage==4);
+	peer.connection=2; CHECK(api.handle(req,peer,2,false,out.data(),out.size(),n)==R::Ok && n==8);
+	api.poll(30002); CHECK(!api.permit(peer,30002)); api.responseComplete(2,false,30002);
+	peer.connection=3; CHECK(api.handle(req,peer,30003,false,out.data(),out.size(),n)==R::Ok && n==8);
+	api.responseComplete(2,false,30003); CHECK(api.permit(peer,30003)); api.responseComplete(3,true,30003);
+	CHECK(c.physical(1,30004)); req.path={"/api/v1/apply-commit",20}; req.body={reinterpret_cast<const char*>(out.data()),8};
+	CHECK(api.handle(req,peer,30005,true,nullptr,0,n)==R::Ok && live[0].usage==5);
 }
 int main(){ testApi(); testBasic(); std::cout<<"manager HTTP keymap tests PASS\n"; }

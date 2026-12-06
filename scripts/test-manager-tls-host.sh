@@ -1,17 +1,59 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-: "${MBEDTLS_DIR:?Set MBEDTLS_DIR to pinned Mbed TLS source}"
-: "${MBEDTLS_LIB_DIR:?Set MBEDTLS_LIB_DIR to the matching static libraries}"
+: "${PICO_FIDO_DIR:=$root/third_party/local/pico-fido}"
+: "${MBEDTLS_DIR:=$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls}"
+MBEDTLS_DIR=$(CDPATH= cd -- "$MBEDTLS_DIR" && pwd)
 . "$root/scripts/upstream-lock.sh"
-[ "$(git -C "$MBEDTLS_DIR" rev-parse HEAD)" = "$MBEDTLS_REV" ] || { printf '%s\n' 'Unexpected Mbed TLS revision' >&2; exit 1; }
+. "$root/scripts/verify-upstream.sh"
+# 固定版チェックアウトまたは公開上流アーカイブを検証する。
+if [ -e "$MBEDTLS_DIR/.git" ]; then
+	verify_upstream_checkout "$MBEDTLS_DIR" "$MBEDTLS_REV"
+else
+	PICO_FIDO_DIR=$(CDPATH= cd -- "$PICO_FIDO_DIR" && pwd)
+	[ "$MBEDTLS_DIR" = "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" ] || { printf '%s\n' 'Archive Mbed TLS must be inside PICO_FIDO_DIR' >&2; exit 1; }
+	python3 "$root/scripts/verify-upstream-archive.py" --fido "$PICO_FIDO_DIR" --sdk "${PICO_SDK_PATH:-$PICO_FIDO_DIR/../pico-sdk}" --picotool "${PICOTOOL_DIR:-$PICO_FIDO_DIR/../picotool}"
+fi
+# 実lwIP試験は指定された固定版チェックアウトだけで行う。
+if [ -n "${LWIP_DIR:-}" ]; then
+	LWIP_DIR=$(CDPATH= cd -- "$LWIP_DIR" && pwd)
+	verify_upstream_checkout "$LWIP_DIR" "$LWIP_REV"
+fi
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT HUP INT TERM
+trap 'rm -rf "$work"' 0
+trap 'exit 1' HUP INT TERM
+umask 077
+# 既存の事前生成ライブラリ指定を維持し、未指定時は標準ホスト設定から生成する。
+if [ -z "${MBEDTLS_LIB_DIR:-}" ]; then
+	cmake -S "$MBEDTLS_DIR" -B "$work/build" -G Ninja -DCMAKE_C_COMPILER=gcc -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON
+	cmake --build "$work/build" --target mbedtls mbedx509 mbedcrypto
+	MBEDTLS_LIB_DIR="$work/build/library"
+else
+	printf '%s\n' 'Using caller-supplied Mbed TLS libraries; library provenance is not verified.'
+fi
 # 試験ごとに鍵を生成し、製品やリポジトリに共通秘密鍵を置かない。
 for name in good other; do
-	openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=keycore.test -addext subjectAltName=DNS:keycore.test -keyout "$work/$name.key" -out "$work/$name.crt" 2>"$work/openssl.log"
+	openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=keycore.test -addext subjectAltName=DNS:keycore.test -keyout "$work/$name.key" -out "$work/$name.crt"
 done
 for cxx in g++ clang++; do
-	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$MBEDTLS_DIR/include" "$root/tests/manager_tls_mbedtls.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
-	"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
+	for test in manager_tls_mbedtls manager_lwip_https_mbedtls; do
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/auth/secret" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/fake_lwip" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
+		"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
+	done
 done
+if [ -n "${LWIP_DIR:-}" ]; then
+	for cxx in g++ clang++; do
+		case "$cxx" in g++) cc=gcc ;; clang++) cc=clang ;; esac
+		objects="$work/lwip-$cc"
+		mkdir -p "$objects"
+		# 上流lwIP本体も同じコンパイラとサニタイザで計装する。
+		for source in "$LWIP_DIR"/src/core/*.c "$LWIP_DIR"/src/core/ipv4/*.c "$LWIP_DIR"/src/netif/ethernet.c; do
+			"$cc" -std=c11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -I"$root/tests/lwip_host" -I"$LWIP_DIR/src/include" -c "$source" -o "$objects/$(basename "$source" .c).o"
+		done
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/auth/secret" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/lwip_host" -I"$LWIP_DIR/src/include" -I"$MBEDTLS_DIR/include" "$root/tests/manager_lwip_real.cpp" "$objects"/*.o "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
+		"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
+	done
+else
+	printf 'SKIP: real lwIP loopback (set LWIP_DIR)\n'
+fi
+printf 'NOT RUN: product TLS configuration, ARM, USB and hardware tests\n'

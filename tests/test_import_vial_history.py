@@ -10,7 +10,7 @@ import unittest
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from import_vial_history import BOARD, convert_history
+from import_vial_history import BOARD, convert_history, inspect_history
 
 
 def example():
@@ -54,6 +54,44 @@ class HistoryImportTest(unittest.TestCase):
 		data['layout'][0][0] = ['TD(0)'] * 44
 		with self.assertRaisesRegex(ValueError, 'capacity'):
 			convert_history(data)
+
+	def test_inspect_multiple_blockers(self):
+		data = example()
+		data['layout'][0][0][0] = 'TD(99)'
+		data['layout'][0][0][2] = 'KC_UNKNOWN'
+		data['layout'][0][0][3] = 'TD(1)'
+		data['tap_dance'].append(['KC_A', 'KC_NO', 'KC_NO', 'KC_NO', 175])
+		data['macro'] = [[1]]
+		before = copy.deepcopy(data)
+		order = [(0, k) for k in reversed(range(44))]
+		report = inspect_history(data, order)
+		self.assertFalse(report['convertible'])
+		self.assertEqual(report['blocked_advanced'], ['macro'])
+		self.assertEqual([(e['layer'], e['row'], e['col']) for e in report['unsupported_keys']], [(0, 0, 3), (0, 0, 2), (0, 0, 0)])
+		self.assertIn('implicit repeated', report['unsupported_keys'][0]['reason'])
+		self.assertIn('unsupported action', report['unsupported_keys'][1]['reason'])
+		self.assertIn('undefined', report['unsupported_keys'][2]['reason'])
+		self.assertEqual(len(report['tap_dance_references']), 2)
+		self.assertEqual(data, before)
+		with self.assertRaises(ValueError):
+			convert_history(data, order, allow_advanced=True)
+		script = Path(__file__).resolve().parents[1] / 'tools' / 'import_vial_history.py'
+		with tempfile.TemporaryDirectory() as root:
+			src, mapping, output = (Path(root) / name for name in ('layout.vil', 'order.json', 'layout.kchi'))
+			src.write_text(json.dumps(data))
+			mapping.write_text(json.dumps(order))
+			cmd = [sys.executable, str(script), str(src), '--matrix-order', str(mapping)]
+			result = subprocess.run(cmd + ['--inspect'], capture_output=True, text=True)
+			self.assertEqual(result.returncode, 1)
+			self.assertEqual(json.loads(result.stdout), json.loads(json.dumps(report)))
+			result = subprocess.run(cmd + ['--output', str(output), '--allow-advanced', '--accept-dance-differences'], capture_output=True, text=True)
+			self.assertEqual(result.returncode, 1)
+			self.assertFalse(output.exists())
+			self.assertEqual(json.loads(src.read_text()), before)
+
+	def test_inspect_success_matches_conversion(self):
+		data = example()
+		self.assertEqual(inspect_history(data), convert_history(data)[1])
 
 	def test_unreferenced_and_other_features(self):
 		data = example()

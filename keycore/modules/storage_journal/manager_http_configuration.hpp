@@ -16,6 +16,7 @@ template<class Runtime> class ManagerHttpConfiguration {
 	typename Runtime::Legacy& scratch_;
 	const std::uint32_t board_;
 	ManagerWriteTarget pending_{};
+	std::uint64_t reservationConnection_=0; // 予約失効後も配送完了まで識別番号を保持する。
 	ManagerTransport transport_=ManagerTransport::Http;
 	static std::uint64_t readId(const char* p){ std::uint64_t v=0; for(unsigned i=0;i<8;++i){ v|=std::uint64_t(static_cast<unsigned char>(p[i]))<<(8*i); } return v; }
 	static void writeId(std::uint8_t* p,std::uint64_t v){ for(unsigned i=0;i<8;++i){ p[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
@@ -37,11 +38,24 @@ public:
 	ManagerHttpConfiguration(Runtime& runtime,typename Runtime::Legacy& scratch,std::uint32_t board,ManagerAccess& access,ManagerWriteCoordinator& coordinator):access_(access),coordinator_(coordinator),tx_(runtime,board,30000),scratch_(scratch),board_(board){}
 	ManagerHttpConfiguration(const ManagerHttpConfiguration&)=delete;
 	ManagerHttpConfiguration& operator=(const ManagerHttpConfiguration&)=delete;
-	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare") || req.path.equals("/api/v1/configuration-auth-begin") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel")); }
+	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare") || req.path.equals("/api/v1/configuration-prepare-edit") || req.path.equals("/api/v1/configuration-auth-begin") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel")); }
 	void poll(std::uint32_t now){
 		if(pending_.target && (!coordinator_.reservationValid(pending_,now) || tx_.tick(access_.generation(),now,true,true)!=R::Ok)){ cancel(); }
 	}
 	void channelClosed(std::uint64_t channel){ if(channel && pending_.channel==channel){ cancel(); } coordinator_.channelClosed(channel); }
+	// 共通ルーターに拘束された要求の送信直前に権限と予約を再検査する。
+	bool permit(const ManagerHttpPeer& peer,std::uint32_t now){
+		poll(now);
+		if(!peer.connection || !allowed(peer)){ return false; }
+		return peer.connection!=reservationConnection_ || same(peer);
+	}
+	// 準備・再認証開始の応答が未配送なら、一致する予約と再認証を取り消す。
+	void responseComplete(std::uint64_t connection,bool delivered,std::uint32_t now){
+		poll(now);
+		if(!connection || connection!=reservationConnection_){ return; }
+		reservationConnection_=0;
+		if(!delivered){ cancel(); }
+	}
 	// idleは実入力停止の証拠とし、物理承認待ちの候補準備には要求しない。
 	ManagerHttpStatus dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t now,bool idle,std::uint8_t* out,std::size_t capacity,std::size_t& written){
 		written=0; poll(now);
@@ -56,14 +70,20 @@ public:
 			if(!ok){ return S::Invalid; }
 			written=tx_.imageSize(); return S::Ok;
 		}
-		if(req.path.equals("/api/v1/configuration-prepare")){
+		const bool compare=req.path.equals("/api/v1/configuration-prepare-edit");
+		if(compare || req.path.equals("/api/v1/configuration-prepare")){
 			if(pending_.target){ return S::Busy; }
-			if(!out || capacity<8 || req.body.size!=tx_.imageSize()){ return S::Invalid; }
+			const auto size=tx_.imageSize();
+			if(!out || capacity<8 || req.body.size!=size*(compare?2:1)){ return S::Invalid; }
 			if(!coordinator_.reserveNew(ManagerWriteKind::Apply,peer.channel,peer.transport,now,pending_)){ return S::Denied; }
 			transport_=peer.transport;
 			// 受信本文は借用せず、基準と候補の両方を内部へ固定する。
-			if(tx_.begin(board_,req.body.size,peer.generation,now,true,true,scratch_)!=R::Ok || tx_.append(0,reinterpret_cast<const std::uint8_t*>(req.body.data),req.body.size,peer.generation,now,true,true)!=R::Ok || !tx_.readyToCommit()){ cancel(); return S::Invalid; }
-			writeId(out,pending_.target); written=8; return S::Ok;
+			if(tx_.begin(board_,size,peer.generation,now,true,true,scratch_)!=R::Ok){ cancel(); return S::Invalid; }
+			const auto* data=reinterpret_cast<const std::uint8_t*>(req.body.data);
+			if(compare && !tx_.matchesBaseline(data,size)){ cancel(); return S::Conflict; }
+			if(compare){ data+=size; }
+			if(tx_.append(0,data,size,peer.generation,now,true,true)!=R::Ok || !tx_.readyToCommit()){ cancel(); return S::Invalid; }
+			reservationConnection_=peer.connection; writeId(out,pending_.target); written=8; return S::Ok;
 		}
 		if(!same(peer)){ return S::Denied; }
 		if(req.body.size!=8 || readId(req.body.data)!=pending_.target){ cancel(); return S::Denied; }
@@ -71,10 +91,10 @@ public:
 		if(req.path.equals("/api/v1/configuration-auth-begin")){
 			if(!out || capacity<4){ return S::Invalid; }
 			const auto auth=coordinator_.beginReauth(pending_,now); if(!auth){ return S::Denied; }
-			imageWrite32(out,auth); written=4; return S::Ok;
+			reservationConnection_=peer.connection; imageWrite32(out,auth); written=4; return S::Ok;
 		}
 		if(!idle){ cancel(); return S::Busy; }
-		const auto ticket=coordinator_.beginWrite(pending_,peer.transport,now); pending_={};
+		const auto ticket=coordinator_.beginWrite(pending_,peer.transport,now); pending_={}; reservationConnection_=0;
 		if(!ticket){ tx_.abort(); return S::Denied; }
 		const auto result=tx_.commit(peer.generation,now,coordinator_.canContinue(ticket,now),idle);
 		coordinator_.finishWrite(ticket);

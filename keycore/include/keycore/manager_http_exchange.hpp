@@ -39,11 +39,13 @@ public:
 		if(!channel_.take(connection,now,rng,request,peer_,csrf)){ return false; }
 		connection_=connection;
 		if(!request.post){
-			if(!render(request,peer_,csrf,bytes_,sizeof(bytes_),written_) || !written_ || written_>sizeof(bytes_)){ abort(); return false; }
+			const bool rendered=render(request,peer_,csrf,bytes_,sizeof(bytes_),written_);
+			if(!channel_.releaseRequest(connection) || !rendered || !written_ || written_>sizeof(bytes_)){ abort(); return false; }
 		}else{
 			constexpr std::size_t offset=ManagerHttpResponse::MaxHeader, capacity=ResponseCapacity-offset;
 			std::size_t body=0, header=0;
 			auto status=api(request,peer_,now,reinterpret_cast<std::uint8_t*>(bytes_+offset),capacity,body);
+			if(!channel_.releaseRequest(connection)){ abort(); return false; }
 			if(status!=S::Ok || body>capacity){ wipe(); body=0; if(status==S::Ok){ status=S::Failed; } }
 			if(!ManagerHttpResponse::header(status,body,nullptr,bytes_,offset,header)){
 				wipe(); body=0; if(!ManagerHttpResponse::header(S::Failed,0,nullptr,bytes_,offset,header)){ abort(); return false; }

@@ -16,6 +16,10 @@ run_cpp(){
 	cmake --build "build/test-$name"
 	ctest --test-dir "build/test-$name" --output-on-failure --no-tests=error
 	KEYCORE_VIAL_HISTORY_DECODER="$root/build/test-$name/keycore_vial_history_decode_tests" python3 tests/test_import_vial_history.py
+	python3 tests/test_history_backup_native.py "$root/build/test-$name/keycore_history_backup_codec_tests"
+	if command -v node >/dev/null 2>&1; then
+		"$root/build/test-$name/keycore_manager_http_history_ui_tests" --response | node tests/manager_history_page.js
+	fi
 	cmake -S keyboards/ss44 -B "build/test-ss44-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DKEYCORE_ROOT="$root/keycore" "$@"
 	cmake --build "build/test-ss44-$name"
 	ctest --test-dir "build/test-ss44-$name" --output-on-failure --no-tests=error
@@ -35,6 +39,8 @@ if command -v node >/dev/null 2>&1; then
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
 	node tests/history_import_online.js
+	node tests/manager_history.js
+	node tests/manager_configuration_page.js
 	if [ -n "${KEYCORE_OPENPGP_JS:-}" ] && command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 		node tests/recovery_crypto.js
 	else
@@ -87,12 +93,14 @@ python3 tests/test_credential_catalog.py
 python3 tests/test_credential_selection.py
 python3 tests/test_credential_management_service.py
 python3 tests/test_selective_backup.py
+python3 tests/test_history_backup_document.py
 python3 tests/test_shared_keymap.py
 if command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 	python3 tests/test_backup_packets.py
 	python3 tests/test_backup_openpgp.py
 	python3 tests/test_backup_passphrase.py
 	python3 tests/test_backup_mixed.py
+	python3 tests/test_history_backup_crypto.py
 else
 	printf 'SKIP: OpenPGP host test (requires gpg and gpgconf)\n'
 fi
@@ -103,6 +111,8 @@ python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
 python3 tests/test_elf_size.py
 python3 scripts/sync_configurator_codec.py --check
+python3 scripts/sync_manager_history_ui.py --check
+python3 scripts/sync_manager_configuration_ui.py --check
 python3 scripts/update-issue-index.py --check
 if [ "$mode" = all ]; then
 	python3 tests/test_configurator.py
@@ -112,6 +122,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_recovery_inventory_ui.py
 	python3 tests/test_manager_inventory_ui.py
 	python3 tests/test_recovery_preview.py
+	python3 tests/test_history_backup_preview.py
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		python3 tests/test_recovery_page.py
 	else
@@ -119,6 +130,7 @@ if [ "$mode" = all ]; then
 	fi
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 	python3 tests/test_manager_passkey_ui.py
+	python3 tests/test_manager_history_ui.py
 else
 	printf 'SKIP: browser UI test (use all)\n'
 fi

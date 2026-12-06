@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: ペア初回登録・実認証/復旧・台帳保存・DEK依存移行の固定版結合試験済み、製品アンカー/結合・実ブラウザ受入残り
+進捗: 実KDF/AEADの明示保存庫解除・復旧/台帳試験済み、製品アンカー/入出力・GUI残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -237,3 +237,7 @@ manager_inventory_rekey.hppは旧DEK・保存庫IDからkey_checkを導出して
 固定版Mbed TLSのリビジョンを再確認しReleaseでローカルビルド。生成済み公開ソースアーカイブ（artifact 15700624079および15710372113、後者revision cdf053c00c0b3f6c322fd0954d20f8414f35a538）を使用し、変更ファイル・主要依存のblob SHA照合。manager_paired_enrollment / manager_vault_anchored_snapshot / manager_owner_store / manager_enrollment / manager_vault_inventory / manager_vault_transitionをGCC・Clang C++14 -Wall -Wextra -Werror ASan/UBSanで分割実行し各PASS（manager_enrollmentの長時間試験は一度時間上限に達した後、最適化済み暗号ライブラリを使用し分割再試験。GCCは先のヘッダー構成、Clangは最新アーカイブ）。manager_vault_inventoryの新規鍵移行では従来の架空照合表が独立試験鍵で生成されていたため、Python独立HMAC計算で実DEKに対応するkey_check/タグを追加し、旧試験鍵との不一致拒否も検査。外部暗号ライブラリ自体はサニタイザー未計装。実機Flash/TLS/アンカーを模擬したホスト試験であり、製品ARM/全回帰を実施済みとしない。
 
 残り: 製品用のペアアンカー・MAC鍵・個体識別・実Flashと排他の接続、DEK交換専用の認証/明示確認・新復旧キー配送・全画像の最終確定操作と鍵リース消去、旧Flash残存処理、0032の実再照合、0035の部分復元適用、0024の製品Secure統合・容量/ARM/回帰、実file://ブラウザー受入と正式配布。アンカーが成立しない製品でSecureを有効化しない。状態は作業中。
+
+## 2026-12-04 所有者認証からの明示保存庫解除
+
+通常ログインと独立した `UnlockVault` 操作（6e8406e、f5b6e85、f214f7f、9f1f287）を追加。実KDFから用途別保護鍵を一時生成し、認証済み最新所有者画像のAES-256-GCM保護DEKを復号し、期限付きリースに保持。操作対象限定の再認証と永続試行制限を利用、解除鍵は外部出力しない。明示ロック・応答配送失敗で消去。固定版Mbed TLSを使う所有者ストア結合試験（ea19209）はGCC/Clang C++14 ASan/UBSan各PASS。Flash・TLS接続は模擬、台帳画面/実機/製品アンカーは未接続。

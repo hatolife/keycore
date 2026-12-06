@@ -2,6 +2,10 @@
 
 認証機能を基本機能として備える、組み合わせ可能なキーボードファームウェアフレームワーク。
 
+**Keyboard × Authentication × Management**
+
+プロジェクトの目的、対象ユーザー、設計思想、開発マイルストーンは [KeyCoreの全体構想](docs/README.md) を参照。
+
 KeyCore の共通実装は SS44 などの個別キーボードから独立させる。SS44固有実装は `keyboards/ss44/` に移管済み。共通ファームウェアは `keycore/` に配置し、外部プロジェクトからの利用も維持する。詳細は [移管計画0051](issue/0051-repository-layout.md)。
 
 KeyCore本家の `keyboards/` は利用方法を示すサンプル専用とする。SS44は実用的なサンプル・参照実装であり、QMK Firmwareのように多数のキーボードを本家で管理することは目指さない。利用者はKeyCoreをForkし、自分のリポジトリの `keyboards/<キーボード名>/` に固有のボード定義・コード・設定を配置する。本家への登録は不要。詳細は [0075](issue/0075-keyboard-repository-policy.md)。
@@ -33,7 +37,7 @@ sh scripts/build-auth.sh minimal
 sh scripts/build-auth.sh integrated
 ```
 
-baseline は上流参照版（物理承認省略の可能性があるため使用しない）。minimal は OATH/OTP 無効・FIDO HIDのみ・物理承認強制。integrated はさらにGPIO2/3/4の3キーとKeyboard HIDを追加した試作。すべて実機向けビルド未確認。
+baseline は上流参照版（物理承認省略の可能性があるため使用しない）。minimal は OATH/OTP 無効・FIDO HIDのみ・物理承認強制。integrated はさらにGPIO2/3/4の3キーとKeyboard HIDを追加した試作。Pico 1 の初回書込み・認証確認は [実機試験手順](issue/0005-pico-hardware-test.md) を参照。
 
 UF2 のみ必要な場合は [Build Pico 1 UF2](https://github.com/hatolife/keycore/actions/workflows/build-uf2.yml) を手動実行する。ホスト試験は sh scripts/test-auth-host.sh をローカルで実行する（Linux の TPM2-TSS 等が必要）。
 

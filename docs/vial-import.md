@@ -27,6 +27,8 @@ python3 tests/test_import_vial_history.py
 
 44キー×5層、最大32のTap Dance割当を対象に、KCKMとKCTDを1952バイトのKCHI v1として出力する。通常のKCKM変換は変更しない。元ファイル・既存出力を上書きしない。未対応の暗黙連打、未定義スロット、非対応Action、容量超過は変換を中止する。2回タップ確定、3回以上の連打、割込み等はVialと挙動が異なるため、事前検査でレポートを確認してから明示的に承認する。未参照スロットはレポートと原本に保持する。一般設定のTap/Hold時間・デバウンス設定はまだ移行しない。移行ツール自体はUSBやFlashに直接書き込まない。対応するSS44 48KiB履歴実験構成では configurator/online.html の一括適用でKCHIを選択し、Tap Dance全置換を確認して物理許可の下でRAMに適用する。両画像を読み戻し、Flash保存は別途明示操作する。未対応ファームウェアへの分割適用は行わない。ローカルHTTP Managerへの接続と実機検証は別途必要。
 
+KCHIの `--inspect` は変換可能なら終了コード0、阻害項目があれば1を返す。正常なVial構造では変換不可の場合もJSONの `unsupported_keys` にレイヤー・行・列・キー・理由をまとめ、`blocked_advanced` に未対応追加機能を記載する。構造不正等では標準エラーに診断を出す。検査のみではKCHIファイルを生成しない。レポートを保存する場合は `--inspect > migration-report.json` とし、終了コードと `convertible` の双方を確認する。一般タイミング設定は引き続き `unconverted_settings` に残る。
+
 ブラウザでは同じ移行ページでBoard ID 0x53533434と「SS44用KCHI」を指定し、事前検査後に挙動差を確認して保存する。通常のKCKM出力は既定のまま。PythonとブラウザのKCHI・成功レポート一致を `python3 tests/test_vial_browser.py` で検証する。
 
 ## ローカルHTTP Manager用の共通API（試験段階）

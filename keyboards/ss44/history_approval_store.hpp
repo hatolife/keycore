@@ -109,11 +109,31 @@ template<class Master,class Port> class HistoryApprovalStore {
 	auto converter(){ return [this](std::uint32_t board,const typename Codec::Legacy& old,typename Codec::Image& out){ return codec_.fromLegacy(board,old,out); }; }
 public:
 	using HistoryView=typename Service::View;
+	using SaveImage=typename Codec::Image;
+	// 信頼済みManagerの予約用。HIDの未実行操作を通常保存として消費しない。
+	bool captureManagerSave(SaveImage& image){
+		image[0]=0;
+		return ready() && !queued_ && !ownedHistory_ && !historyPending_ && !stagedPending() && runtime_.capture(legacy_,image);
+	}
+	// 予約時に内部でcaptureした画像だけを比較する。Flash保存中もRAM差替えを拒否する。
+	bool matchesManagerSave(const SaveImage& image) const{ return ready() && !queued_ && !ownedHistory_ && !historyPending_ && runtime_.matchesCaptured(image); }
+	template<class Guard> Result beginManagerSave(const SaveImage& image,Guard guard){
+		if(stagedPending()){ return Result::Busy; }
+		if(!matchesManagerSave(image)){ return Result::Conflict; }
+		return beginStagedSave(map_,true,true,[&](){ return guard() && matchesManagerSave(image); });
+	}
+	template<class Guard> Result advanceManagerSave(const SaveImage& image,Guard guard){ return advanceStagedSave(map_,[&](){ return guard() && matchesManagerSave(image); }); }
 	using CommittedPayload=typename Service::Payload;
 	// 外側の認証済み読取り処理専用。HIDやHTTPへ直接公開しない。
 	template<class ReadGuard> bool readCommittedHistory(keycore::HistoryResizeContext context,CommittedPayload& out,ReadGuard guard){
 		if(!ready() || source_!=Source::Current || context.revision!=revision_ || queued_ || stagedPending() || historyPending_){ out.fill(0); return false; }
 		return service_.readCommitted(scratch_,out,BoardId,context,codec_,guard);
+	}
+	using CommittedEntry=typename keycore::HistoryBackupEntry<Snapshot>::Bytes;
+	// 外側の認証済み読取り処理専用。全履歴の出力バッファを追加しない。
+	template<class ReadGuard> bool readCommittedHistoryEntry(keycore::HistoryResizeContext context,std::uint32_t id,CommittedEntry& out,ReadGuard guard){
+		if(!ready() || source_!=Source::Current || context.revision!=revision_ || queued_ || stagedPending() || historyPending_){ out.fill(0); return false; }
+		return service_.readCommittedEntry(scratch_,out,BoardId,context,id,codec_,guard);
 	}
 	HistoryApprovalStore(Master& master,keycore::DynamicKeymap& map,Port& port):master_(master),map_(map),codec_(map),runtime_(master,map),service_(port,{Codec::ImageBytes,64,32,256,4096,40960}){}
 	HistoryApprovalStore(const HistoryApprovalStore&)=delete;

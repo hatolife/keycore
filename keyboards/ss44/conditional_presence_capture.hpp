@@ -18,10 +18,15 @@ public:
 	std::uint32_t seen() const{ return seen_; }
 	template<class Emit> bool forward(keycore::Event e,bool local,bool idle,Emit emit){
 		std::uint32_t bit=0; if(local && e.key<32){ bit=std::uint32_t{1}<<e.key; }
+		// 通信断等の取消では保留中の入力を再生せず、実解放まで破棄する。
+		if(e.cancel){
+			if(active_ && !failed_){ failed_=true; discard_|=held_; count_=0; held_=seen_=0; }
+			return true;
+		}
 		if(bit&discard_){ if(!e.down){ discard_&=~bit; } return false; }
 		if(!active_ || failed_){ return true; }
 		const bool target=(bit&mask_)!=0;
-		if(!target || e.cancel || !armed_ || (!count_ && (!e.down || !idle)) || (e.down && ((seen_&bit) || complete_)) || (!e.down && (!(held_&bit) || !complete_)) || count_==events_.size()){
+		if(!target || !armed_ || (!count_ && (!e.down || !idle)) || (e.down && ((seen_&bit) || complete_)) || (!e.down && (!(held_&bit) || !complete_)) || count_==events_.size()){
 			failed_=true; replay(emit); return true;
 		}
 		events_[count_++]=e;

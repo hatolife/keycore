@@ -7,5 +7,6 @@ struct ManagerHttpPeer {
 	std::uint32_t generation=0;
 	ManagerTransport transport=ManagerTransport::Http;
 	bool usbManagement=false;
+	std::uint64_t connection=0; // 通信層が発行する単一TCP要求の番号。認証・論理チャネルの代用ではない。
 };
 }

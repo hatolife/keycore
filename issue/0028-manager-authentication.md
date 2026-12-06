@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 再利用型保存試作・通常認証変更ホスト試験済み、RP2040最新記録/実Flash・TLS・限定消去残り
+進捗: 実KDF/試行制限・HTTPS認証/保存庫解除試験済み、製品Flash/アンカー・登録/復旧GUI残り
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -163,3 +163,13 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。tests/manager_enrollm
 ## 0015回帰からの確認事項（2026-12-03）
 
 固定505b5b22a88b24668acf8ea3633f2ce5fca6d62dの共通CTestでGCC/Clangともmanager_owner_auth（tests/manager_owner_auth.cpp:27、DeletePasskeyのadmit条件）が失敗した。現在の認証・物理承認仕様との照合および最新固定版での再検証を行う。0015側では認証条件・期待値を変更していない。詳細は0015/0022。
+
+## 2026-12-04 所有者認証HTTPルート
+
+`manager_http_owner_auth.hpp`（0fa21ac）で検証済みHTTPS専用のログイン開始・認証・ログアウトを追加。既存試行制限とセッションを利用し、応答未配送・チャネル終了時は失効。試行IDは認証証拠ではない。`manager_owner_auth.cpp`（bc859a1）は模擬資格情報検証と実試行制限を使い、GCC/Clang C++14 ASan/UBSan各PASS。固定版KDF/永続ストア/製品TLSの結合は別途必要。
+
+## 2026-12-04 実資格情報・保存庫解除接続
+
+`manager_http_credential_provider.hpp`（110c495、f214f7f）で固定版KDF・認証済み所有者ストア・永続試行制限・秘密寿命へ接続。通常ログインで鍵を保持せず、明示解除は別操作の一度限りの再認証とする。`manager_http_vault_unlock.hpp`（9f1f287）で検証済みHTTPSの解除/ロックを追加。鍵・解除世代をHTTPへ返さない。試験681479e、ea19209、cbe272f。artifact 15703291719のSHA256とMbed TLS固定コミット068ff080b369adfac81509f9b57b2afabaf82dc5を確認しローカルReleaseビルド。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで所有者ストア・アクセス試験各2/2 PASS。実PBKDF2/HKDF/AES-GCMと模擬Flash/検証済み接続ポートを使用。実Flash排他・製品アンカー・KDFのRP2040計測・登録/復旧/GUI・実TLSと製品接続は未完了。
+
+追加検証: 7eb5224の実TLS接続経由で所有者認証・誤入力・保存庫の解除/ロック・信頼失効をGCC/Clang各PASS。認証済み永続ストアは別の模擬Flash試験、今回のTLS結合ではメモリストア。

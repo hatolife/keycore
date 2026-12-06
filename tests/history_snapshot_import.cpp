@@ -52,7 +52,9 @@ void testInvalid(){
 	Fixture f; f.prepare(); f.verify(S::Conflict,Import::whole(f.current,f.incoming,f.scratch,f.result,42,7,g,validate));
 	f.verify(S::Invalid,Import::whole(f.current,f.incoming,f.scratch,f.result,43,8,g,validate));
 	f.verify(S::Invalid,Import::whole(f.current,f.incoming,f.current,f.result,42,8,g,validate));
-	f.incoming.entries[2].nameLength=1; f.incoming.entries[2].name[0]=0xff; f.whole(S::Invalid);
+	f.incoming.entries[2].nameLength=1; f.incoming.entries[2].name[0]=0xff;
+	CHECK(!f.incoming.encode(f.source,42,g,validate));
+	CHECK(Import::whole(f.current,f.incoming,f.scratch,f.result,42,8,g,validate)==S::Invalid && std::all_of(f.result.begin(),f.result.end(),[](std::uint8_t b){ return b==0x5a; }));
 	f.incoming.entries[2].name[0]='x'; f.incoming.entries[2].image[0]=0;
 	CHECK(Import::whole(f.current,f.incoming,f.scratch,f.result,42,8,g,validate)==S::Invalid);
 }

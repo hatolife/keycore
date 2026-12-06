@@ -1,2 +1,1 @@
-0022 fixed-main local regression and integration
-source=795ee8c03d9184fe9dd75e76905b606af946b908
+2026-12-06 local regression source 24d6c4f0ca5741d102c75aca9dcc98e50236d954

@@ -25,6 +25,8 @@ public:
 	ManagerUsbHttp& operator=(const ManagerUsbHttp&)=delete;
 	~ManagerUsbHttp(){ invalidateTransport(); }
 	bool httpAllowed() const{ return online_ && access_.admit(ManagerOperation::PublicInfo,{ManagerTransport::Http,false,false,false,false,access_.generation()}); }
+	// Secureの待受とTLS世代の拘束に使用する。信頼登録の証拠は通信ポートが別途供給する。
+	std::uint32_t secureGeneration() const{ if(online_ && access_.admit(ManagerOperation::PublicInfo,{ManagerTransport::VerifiedHttps,false,false,false,false,access_.generation()})){ return access_.generation(); } return 0; }
 	// USB世代の変化、suspend、unmountで論理チャネルごと失効する。物理モード選択は同期後に行う。
 	bool syncLink(std::uint32_t generation,bool available){
 		const bool online=generation && available && netif_ && exchange_.usesAccess(access_);

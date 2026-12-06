@@ -2,6 +2,8 @@
 #include "default_keymap.hpp"
 #include <dance_feature.hpp>
 #include <history_configuration_feature.hpp>
+#include <manager_http_configuration.hpp>
+#include <keycore/manager_http_router.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -86,4 +88,33 @@ void testImportFeature(){
 	CHECK(dst.runtime.capture(dst.scratch,read) && read==target && dst.master.danceCount()==1);
 	dst.master.remote({KeysPerSide,true,6}); dst.master.remote({KeysPerSide,false,7}); CHECK(dst.master.reports().front() && dst.master.reports().front()->keys[0]==20);
 }
-int main(){ testRoundTrip(); testReject(); testLiveApply(); testImportFeature(); std::cout<<"SS44 history runtime PASS\n"; }
+void testHttpRuntime(){
+	Fixture src; src.configure(1); HistoryRuntime::Image target{}; CHECK(src.runtime.capture(src.scratch,target));
+	Fixture dst; dst.scan(0); dst.scan(5); HistoryRuntime::Image before{},read{}; CHECK(dst.runtime.capture(dst.scratch,before));
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	using Api=ManagerHttpConfiguration<HistoryRuntime>; Api api(dst.runtime,dst.scratch,BoardId,access,coordinator);
+	struct Context { Api& api; Fixture& fixture; bool remoteReleased=true; } ctx{api,dst};
+	const ManagerHttpRoute routes[]={{&ctx,Api::matches,
+		[](void* p,const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& written){ auto& c=*static_cast<Context*>(p); return c.api.dispatch(req,peer,now,c.fixture.master.inputsReleased(now,c.remoteReleased),out,cap,written); },
+		[](void* p,const ManagerHttpPeer& peer,std::uint32_t now){ return static_cast<Context*>(p)->api.permit(peer,now); },
+		[](void* p,std::uint64_t id,bool delivered,std::uint32_t now){ static_cast<Context*>(p)->api.responseComplete(id,delivered,now); },
+		[](void* p,std::uint64_t channel){ static_cast<Context*>(p)->api.channelClosed(channel); }}};
+	ManagerHttpRouter<1> router(access,routes); CHECK(access.select(ManagerMode::Basic,true));
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true}; std::size_t written=0; std::array<std::uint8_t,8> id{}; using S=ManagerHttpStatus;
+	auto call=[&](const char* path,const std::uint8_t* data,std::size_t size){ const ManagerHttpRequest req{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}}; ++peer.connection; return router.dispatch(req,peer,5,read.data(),read.size(),written); };
+	auto finish=[&](bool delivered){ return router.responseComplete(peer.connection,delivered,5); };
+	auto prepare=[&](){ CHECK(call("/api/v1/configuration-prepare",target.data(),target.size())==S::Ok && written==8); std::copy_n(read.data(),8,id.data()); };
+	auto unchanged=[&](){ CHECK(dst.runtime.capture(dst.scratch,read) && read==before); };
+	prepare(); CHECK(!finish(false)); unchanged();
+	CHECK(call("/api/v1/configuration-commit",id.data(),id.size())==S::Denied); finish(true); unchanged();
+	prepare(); CHECK(finish(true) && coordinator.physical(1,5)); ctx.remoteReleased=false;
+	CHECK(call("/api/v1/configuration-commit",id.data(),id.size())==S::Busy); finish(true); unchanged(); ctx.remoteReleased=true;
+	prepare(); CHECK(finish(true)); const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido));
+	CHECK(call("/api/v1/configuration-commit",id.data(),id.size())==S::Denied); finish(true); unchanged();
+	prepare(); CHECK(finish(true) && coordinator.physical(2,5));
+	CHECK(call("/api/v1/configuration-commit",id.data(),id.size())==S::Ok && finish(true));
+	CHECK(call("/api/v1/configuration",nullptr,0)==S::Ok && written==target.size() && read==target && finish(true));
+	CHECK(dst.master.danceCount()==1 && dst.actions[0].usage==9);
+	dst.master.remote({KeysPerSide,true,6}); dst.master.remote({KeysPerSide,false,7}); CHECK(dst.master.reports().front() && dst.master.reports().front()->keys[0]==20);
+}
+int main(){ testRoundTrip(); testReject(); testLiveApply(); testImportFeature(); testHttpRuntime(); std::cout<<"SS44 history runtime PASS\n"; }

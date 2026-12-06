@@ -33,15 +33,17 @@ def dance_record(row, layer, key, layers):
 	return struct.pack('<HBBBBH', key, layer, 0, 2, mask, term) + bytes(tap + double + empty + hold + tap_hold + empty)
 
 
-def convert_history(data, order=None, drop_mouse=False, drop_boot=False, allow_advanced=False):
-	# KCKMとKCTDを一体のSS44用KCHIとして生成する。原本は変更しない。
+def _prepare_history(data, order=None, drop_mouse=False, drop_boot=False, allow_advanced=False):
+	# 変換不可の割当も位置付きで収集し、検査中は原本を変更しない。
+	if not isinstance(data, dict):
+		raise ValueError('invalid Vial document')
 	work = copy.deepcopy(data)
 	layout = work['layout']
 	slots = work.pop('tap_dance', [])
 	if not isinstance(slots, list):
 		raise ValueError('invalid Tap Dance table')
 	cells = inspect(work, BOARD, order, drop_mouse, drop_boot, allow_advanced)['matrix_order']
-	records, references = [], []
+	records, references, errors = [], [], []
 	for layer, rows in enumerate(layout):
 		for key, (r, c) in enumerate(cells):
 			value = rows[r][c]
@@ -52,22 +54,42 @@ def convert_history(data, order=None, drop_mouse=False, drop_boot=False, allow_a
 			try:
 				if slot >= len(slots):
 					raise ValueError('undefined Tap Dance slot')
+				if len(records) >= CAPACITY:
+					raise ValueError('SS44 Tap Dance capacity exceeded')
 				records.append(dance_record(slots[slot], layer, key, len(layout)))
 			except ValueError as e:
-				raise ValueError(f'{layer}:{r}:{c}: TD({slot}): {e}') from e
-			references.append({'layer': layer, 'row': r, 'col': c, 'key_id': key, 'slot': slot})
+				errors.append({'layer': layer, 'row': r, 'col': c, 'key': value, 'reason': f'TD({match[1]}): {e}'})
+			else:
+				references.append({'layer': layer, 'row': r, 'col': c, 'key_id': key, 'slot': slot})
 			rows[r][c] = 'KC_NO'
-	if len(records) > CAPACITY:
-		raise ValueError('SS44 Tap Dance capacity exceeded')
-	keymap, report = convert(work, BOARD, order, drop_mouse, drop_boot, allow_advanced)
-	dance = struct.pack('<4sBBHI', b'KCTD', 1, 5, 44, BOARD) + b''.join(records)
-	dance += struct.pack('<I', zlib.crc32(dance))
-	image = struct.pack('<4sB3xII', b'KCHI', 1, len(keymap), len(dance)) + keymap + dance
-	image += bytes(16 + CAPACITY * 32 - len(dance))
+	report = inspect(work, BOARD, order, drop_mouse, drop_boot, allow_advanced)
+	positions = {tuple(cell): i for i, cell in enumerate(cells)}
+	report['unsupported_keys'].extend(errors)
+	report['unsupported_keys'].sort(key=lambda e: (e['layer'], positions[(e['row'], e['col'])]))
+	report['convertible'] = not (report['unsupported_keys'] or report['blocked_advanced'])
 	used = {r['slot'] for r in references}
 	report['tap_dance_references'] = references
 	report['unconverted_tap_dance'] = [{'slot': i, 'definition': row} for i, row in enumerate(slots) if i not in used]
 	report['tap_dance_behavior_differences'] = ['KeyCore commits at two taps; Vial supports repeated taps and has different interruption timing.'] if references else []
+	return work, records, report
+
+
+def inspect_history(data, order=None, drop_mouse=False, drop_boot=False, allow_advanced=False):
+	return _prepare_history(data, order, drop_mouse, drop_boot, allow_advanced)[2]
+
+
+def convert_history(data, order=None, drop_mouse=False, drop_boot=False, allow_advanced=False):
+	# 検査に成功した場合だけKCKMとKCTDを一体のSS44用KCHIとして生成する。
+	work, records, report = _prepare_history(data, order, drop_mouse, drop_boot, allow_advanced)
+	if report['blocked_advanced']:
+		raise ValueError('unsupported active features: '+', '.join(report['blocked_advanced']))
+	if report['unsupported_keys']:
+		raise ValueError('\n'.join(f"{e['layer']}:{e['row']}:{e['col']}: {e['reason']}" for e in report['unsupported_keys']))
+	keymap, _ = convert(work, BOARD, order, drop_mouse, drop_boot, allow_advanced)
+	dance = struct.pack('<4sBBHI', b'KCTD', 1, 5, 44, BOARD) + b''.join(records)
+	dance += struct.pack('<I', zlib.crc32(dance))
+	image = struct.pack('<4sB3xII', b'KCHI', 1, len(keymap), len(dance)) + keymap + dance
+	image += bytes(16 + CAPACITY * 32 - len(dance))
 	return image, report
 
 
@@ -86,10 +108,11 @@ def main():
 	try:
 		order = json.loads(args.matrix_order.read_text()) if args.matrix_order else None
 		data = json.loads(args.input.read_text())
-		image, report = convert_history(data, order, args.drop_mouse, args.drop_boot, args.allow_advanced)
 		if args.inspect:
+			report = inspect_history(data, order, args.drop_mouse, args.drop_boot, args.allow_advanced)
 			print(json.dumps(report, ensure_ascii=False, indent=2))
-			return 0
+			return 0 if report['convertible'] else 1
+		image, report = convert_history(data, order, args.drop_mouse, args.drop_boot, args.allow_advanced)
 		if (report['tap_dance_behavior_differences'] or report['unconverted_tap_dance']) and not args.accept_dance_differences:
 			raise ValueError('review Tap Dance behavior and unused slots; --accept-dance-differences required')
 		for source in (args.input, args.matrix_order):

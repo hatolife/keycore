@@ -22,13 +22,13 @@ public:
 	static bool matches(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/inventory-read") || r.path.equals("/api/v1/inventory-metadata-edit")); }
 	// 送信直前にも同一ログイン・同一解除世代を確認する。再解除による古い応答の復活を拒否する。
 	bool permit(const ManagerHttpPeer& p,std::uint32_t now){
-		if(!peer(p) || p.channel!=response_.channel || p.generation!=response_.generation || !session_ || owner_.sessionId(p.channel,now)!=session_ || !lease_ || lifecycle_.managerLease(p.channel,now)!=lease_){ clearResponse(); return false; }
+		if(!peer(p) || !p.connection || p.connection!=response_.connection || p.channel!=response_.channel || p.generation!=response_.generation || !session_ || owner_.sessionId(p.channel,now)!=session_ || !lease_ || lifecycle_.managerLease(p.channel,now)!=lease_){ clearResponse(); return false; }
 		return true;
 	}
 	S dispatch(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t,std::uint8_t* out,std::size_t capacity,std::size_t& written){
 		clearResponse(); written=0;
 		if(!matches(r)){ return S::NotFound; }
-		if(!peer(p)){ return S::Denied; }
+		if(!peer(p) || !p.connection){ return S::Denied; }
 		const auto session=owner_.sessionId(p.channel,clock_()); const auto lease=lifecycle_.managerLease(p.channel,clock_());
 		if(!session || !lease){ return S::Denied; }
 		if(r.path.equals("/api/v1/inventory-read")){

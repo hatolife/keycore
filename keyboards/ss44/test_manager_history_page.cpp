@@ -1,0 +1,96 @@
+#include "history_approval_store.hpp"
+#include "default_keymap.hpp"
+#include <manager_http_settings_service.hpp>
+#include <keycore/manager_http_basic_history_page.hpp>
+#include <keycore/manager_usb_http.hpp>
+#include <history_rp2040_layout.hpp>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace keycore;
+using namespace ss44;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+struct FlashPort {
+	Rp2040LayoutEvidence e{0x200000,0x10000000,0x100f3000,0x100f4000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000};
+	std::vector<std::uint8_t> data=std::vector<std::uint8_t>(0x200000,0xff);
+	bool active=false,boot=false;
+	unsigned operations=0,leaseOps=0;
+	bool onCore0() const{ return true; }
+	FlashEnter enter(){ CHECK(!active && !boot); active=true; leaseOps=0; return FlashEnter::Acquired; }
+	bool leave(){ CHECK(active && leaseOps<=1); active=false; return true; }
+	std::size_t capacity(){ return e.capacity; }
+	bool layouts(FlashLayout& old,FlashLayout& next){ return (active || boot) && rp2040History48Layout(e,old,next); }
+	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); std::copy_n(data.begin()+off,n,out); return true; }
+	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; std::fill_n(data.begin()+off,n,0xff); return true; }
+	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(active && ++leaseOps==1 && n==256 && off>=0xf4000 && off+n<=0xfe000); ++operations; std::copy_n(in,n,data.begin()+off); return true; }
+};
+struct Link {
+	bool online=true;
+	std::uint32_t now=10;
+	std::uint8_t seed=0;
+	bool ready(){ return online; }
+	std::uint32_t clock(){ return now; }
+	bool random(std::uint8_t* out,std::size_t n){ std::fill_n(out,n,++seed); return true; }
+	bool idle(std::uint32_t){ return true; }
+	bool guard(){ return online; }
+	HistoryApplyEvidence current(){ return {now,true,true}; }
+};
+using Store=HistoryApprovalStore<Master,FlashPort>;
+using Settings=ManagerHttpSettingsService<HistoryRuntime,Store,Link>;
+using Page=ManagerHttpBasicHistoryPage<Link>;
+using Result=ManagerHttpResult;
+using Send=ManagerUsbSendResult;
+struct Fixture {
+	FlashPort flash; Keymap actions=defaultKeymap(); DynamicKeymap map{actions.data(),KeyCount,Layers}; Master master{actions,175,10,60};
+	Store store{master,map,flash}; HistoryRuntime runtime{master,map}; HistoryRuntime::Legacy scratch{};
+	Link link; ManagerAccess access{{true,true,false}}; ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner};
+	Settings settings{runtime,scratch,store,link,BoardId,77,access,owner,coordinator};
+	Page page{access,link,settings.configurationRoute(),settings.historyReadRoute()};
+	int netif=0; unsigned closed=0; std::uint32_t generation=1; std::uint64_t connection=0; std::string token;
+	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",2048,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this};
+	ManagerHttpExchange<5120,12288> exchange{channel}; ManagerUsbHttp<5120,12288> usb{access,exchange,&netif};
+	void boot(){
+		flash.boot=true; CHECK(store.restoreAtBoot()); flash.boot=false; CHECK(store.ready());
+		CHECK(map.set(0,0,key(4))); auto yes=[](){ return true; }; CHECK(store.beginStagedSave(map,true,true,yes)==StagedStoreResult::Pending);
+		auto r=StagedStoreResult::Pending; for(unsigned i=0;i<110 && r==StagedStoreResult::Pending;++i){ r=store.advanceStagedSave(map,yes); } CHECK(r==StagedStoreResult::Saved);
+		CHECK(map.set(0,0,key(9))); master.scan(0,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){}); master.scan(5,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){});
+		DanceEntry dance{1,0,{{key(20),{},{}},key(21),1}}; std::array<std::uint8_t,48> image{};
+		CHECK(saveDanceImage(map,BoardId,&dance,1,image.data(),image.size()) && master.applyDanceImage(map,image.data(),image.size(),5,true,true));
+		CHECK(usb.syncLink(generation,true)); CHECK(access.select(ManagerMode::Basic,true));
+	}
+	Result request(const std::string& raw){
+		connection=usb.accept(&netif,generation,ManagerTransport::Http,link.now); CHECK(connection);
+		const auto cut=raw.size()/2; CHECK(usb.receive(connection,link.now,raw.data(),cut)==Result::Incomplete);
+		return usb.receive(connection,link.now,raw.data()+cut,raw.size()-cut);
+	}
+	bool prepare(){ return usb.prepare(connection,[&](){ return page.clock(); },[&](std::uint8_t* out,std::size_t n){ return page.random(out,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ return page.render(r,p,csrf,out,cap,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ return page.api(r,p,now,out,cap,n); }); }
+	Send send(std::string& out){ return usb.send(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); },[&](const char* p,std::size_t n){ const auto size=std::min<std::size_t>(n,137); out.append(p,size); return size; }); }
+	std::string finish(){ std::string out; Send r=Send::Pending; for(unsigned i=0;i<100 && r==Send::Pending;++i){ r=send(out); } CHECK(r==Send::AwaitDelivery); CHECK(usb.delivered(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); })); page.responseComplete(connection,true); return out; }
+	void open(){
+		CHECK(request("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
+		const std::string marker="name=\"keycore-csrf\" content=\""; const auto pos=response.find(marker); CHECK(pos!=std::string::npos); token=response.substr(pos+marker.size(),32);
+		CHECK(response.find("/api/v1/configuration")!=std::string::npos && response.find("/api/v1/history-diagnostic")!=std::string::npos && response.size()>5120);
+	}
+	Result post(const std::string& path,const std::string& body,const std::string& csrf){ return request("POST /api/v1/"+path+" HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Type: application/octet-stream\r\nContent-Length: "+std::to_string(body.size())+"\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"+body); }
+	std::string call(const std::string& path,const std::string& body={}){ CHECK(post(path,body,token)==Result::Ok && prepare()); return finish(); }
+	static std::string body(const std::string& response,unsigned status){ CHECK(response.find("HTTP/1.1 "+std::to_string(status)+" ")==0); const auto pos=response.find("\r\n\r\n"); CHECK(pos!=std::string::npos); return response.substr(pos+4); }
+	static std::string packet(ConfigPacket p){ return {reinterpret_cast<const char*>(p.data()),p.size()}; }
+};
+void testPage(){
+	Fixture f; f.boot(); const auto operations=f.flash.operations; f.open();
+	HistoryRuntime::Image expected{}; CHECK(f.runtime.capture(f.scratch,expected));
+	CHECK(Fixture::body(f.call("configuration"),200)==std::string(reinterpret_cast<const char*>(expected.data()),expected.size()));
+	const auto meta=Fixture::body(f.call("history-diagnostic",Fixture::packet({1,20,1})),200); CHECK(meta.size()==16 && meta[4]==3 && meta[7]==0 && meta[8]==1 && meta[12]==1);
+	const auto entry=Fixture::body(f.call("history-diagnostic",Fixture::packet({1,21,2,0,1})),200); CHECK(entry.size()==16 && entry[14]==3);
+	CHECK(Fixture::body(f.call("history-diagnostic",Fixture::packet({1,22,3,0,1})),200).size()==16);
+	for(const auto* path:{"keymap","configuration-prepare","configuration-auth-begin","configuration-commit","configuration-cancel","history-prepare","history-save-prepare","history-auth-begin","history-commit","history-cancel","history-status"}){ CHECK(Fixture::body(f.call(path),404).empty()); }
+	CHECK(Fixture::body(f.call("configuration","x"),400).empty());
+	const auto fido=f.coordinator.beginFido(); CHECK(fido); CHECK(Fixture::body(f.call("configuration"),503).empty()); CHECK(Fixture::body(f.call("history-diagnostic",Fixture::packet({1,20,4})),503).empty()); CHECK(f.coordinator.finishFido(fido));
+	CHECK(f.post("configuration",{},std::string(32,'0'))==Result::Forbidden);
+	CHECK(f.post("configuration",{},f.token)==Result::Ok && f.prepare()); std::string part; CHECK(f.send(part)==Send::Pending); f.link.online=false; CHECK(f.send(part)==Send::Closed); f.page.responseComplete(f.connection,false); CHECK(part.size()==137);
+	const auto old=f.token; ++f.generation; CHECK(!f.usb.syncLink(f.generation,false) && f.closed==1); f.link.online=true; CHECK(f.usb.syncLink(f.generation,true) && f.access.select(ManagerMode::Basic,true)); f.open(); CHECK(f.token!=old && f.post("configuration",{},old)==Result::Forbidden);
+	CHECK(Fixture::body(f.call("configuration"),200)==std::string(reinterpret_cast<const char*>(expected.data()),expected.size()));
+	CHECK(f.flash.operations==operations && f.master.danceCount()==1 && f.actions[0].usage==9);
+}
+int main(){ testPage(); std::cout<<"SS44 Manager read-only page PASS\n"; }

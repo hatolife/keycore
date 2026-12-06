@@ -18,7 +18,7 @@ template<class Backend,class Cm> class ManagerPasskeyHttpRoute {
 	std::uint64_t boundLease_=0;
 	void clearBinding(){ service_.invalidate(); bound_={}; boundSession_=0; boundLease_=0; }
 	bool peer(const ManagerHttpPeer& p) const{ return p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
-	bool same(const ManagerHttpPeer& p) const{ return peer(p) && response_.channel==p.channel && response_.generation==p.generation && response_.transport==p.transport; }
+	bool same(const ManagerHttpPeer& p) const{ return peer(p) && p.connection && response_.connection==p.connection && response_.channel==p.channel && response_.generation==p.generation && response_.transport==p.transport; }
 public:
 	ManagerPasskeyHttpRoute(ManagerAccess& access,ManagerOwnerSession& owner,ManagerPasskeys<Backend>& service,Cm& cm):access_(access),owner_(owner),service_(service),http_(service),cm_(cm){}
 	ManagerPasskeyHttpRoute(const ManagerPasskeyHttpRoute&)=delete;
@@ -47,7 +47,7 @@ public:
 	S dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t capacity,std::size_t& written){
 		clearResponse(); written=0; poll(now);
 		if(!matches(req)){ return S::NotFound; }
-		if(!peer(p)){ return S::Denied; }
+		if(!peer(p) || !p.connection){ return S::Denied; }
 		const auto session=owner_.sessionId(p.channel,now); if(!session){ return S::Denied; }
 		if(req.path.equals("/api/v1/passkeys-cm-authenticate")){
 			// PINは検証済みHTTPS受信枠の借用だけ。交換層が処理終了時に消去する。

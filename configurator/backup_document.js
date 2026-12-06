@@ -98,6 +98,53 @@ const RecoveryBackup=(()=>{
 		}
 		if(!ids.has(doc.active)||!integer(doc.next_id,last+1,2**53)){fail();}
 	}
+	// 本体のSS44 KCH/KCE v1は旧PC履歴とは別の版2セクションで収録する。
+	function deviceHistory(doc,single){
+		fields(doc,['version','image']);
+		const board=0x53533434,imageBytes=1952,entryBytes=64+imageBytes,maxEntries=10,size=single?16+entryBytes:32+maxEntries*entryBytes;
+		if(doc.version!==2||typeof doc.image!=='string'||doc.image.length!==4*Math.ceil(size/3)){fail();}
+		let raw;try{raw=atob(doc.image);}catch(_){fail();}
+		if(raw.length!==size||btoa(raw)!==doc.image){fail();}
+		const data=Uint8Array.from(raw,c=>c.charCodeAt(0));
+		const view=new DataView(data.buffer),u32=p=>view.getUint32(p,true),u16=p=>view.getUint16(p,true),zero=(p,n)=>!data.subarray(p,p+n).some(x=>x);
+		const magic=(p,s)=>Array.from(s,(c,i)=>data[p+i]===c.charCodeAt(0)).every(Boolean);
+		const checkImage=p=>{
+			if(!magic(p,'KCHI')||data[p+4]!==1||!zero(p+5,3)||u32(p+8)!==896){fail();}
+			const n=u32(p+12),d=p+912;
+			if(n<16||n>1040||(n-16)%32||!zero(d+n,1040-n)){fail();}
+			const map=decode(data.subarray(p+16,d));
+			if(map.board!==board||map.keys!==44||map.layers!==5||!magic(d,'KCTD')||data[d+4]!==1||data[d+5]!==5||u16(d+6)!==44||u32(d+8)!==board||u32(d+n-4)!==crc32(data.subarray(d,d+n-4))){fail();}
+			let previous=-1;
+			for(let q=d+12;q<d+n-4;q+=32){
+				const key=u16(q),layer=data[q+2],count=data[q+4],mask=data[q+5],index=44*layer+key;
+				if(key>=44||layer>=5||data[q+3]||count<1||count>3||mask>=(1<<(count-1))||index<=previous){fail();}
+				previous=index;
+				for(let i=0;i<6;i++){
+					const at=q+8+4*i,used=i<count||i===3||(i>=4&&(mask&(1<<(i-4))));
+					if(used?(!validate(Array.from(data.subarray(at,at+4)),5)||data[at+3]!==0):!zero(at,4)){fail();}
+				}
+			}
+		};
+		const entry=p=>{
+			const id=u32(p),flags=data[p+4],length=data[p+5];
+			if(!id||flags>=16||((flags&2)&&!(flags&1))||length>32||!zero(p+6,2)||!zero(p+8+length,56-length)){fail();}
+			let name;try{name=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data.subarray(p+8,p+8+length));}catch(_){fail();}
+			for(const c of name){const n=c.codePointAt(0);if(n<32||(n>=0x7f&&n<=0x9f)){fail();}}
+			checkImage(p+64);
+			return {id,name,profile:!!(flags&1),active:!!(flags&2),protected:!!(flags&4),recovery_required:!!(flags&8)};
+		};
+		try{
+			if(single){
+				if(!magic(0,'KCE')||data[3]!==1||u32(4)!==board||u32(8)!==imageBytes||u32(12)){fail();}
+				return {board,items:[entry(16)]};
+			}
+			const revision=u32(8),history=u32(12),profiles=u32(16),count=u32(20);
+			if(!magic(0,'KCH')||data[3]!==1||u32(4)!==board||!revision||!profiles||history+profiles>maxEntries||count<1||count>maxEntries||u32(24)!==imageBytes||u32(28)||!zero(32+count*entryBytes,(maxEntries-count)*entryBytes)){fail();}
+			const items=Array.from({length:count},(_,i)=>entry(32+i*entryBytes)),profileCount=items.filter(e=>e.profile).length;
+			if(new Set(items.map(e=>e.id)).size!==count||items.filter(e=>e.active).length!==1||profileCount>profiles||count-profileCount>history){fail();}
+			return {board,revision,history_limit:history,profile_limit:profiles,items};
+		}finally{data.fill(0);}
+	}
 	function freeze(value){if(value!==null&&typeof value==='object'){for(const v of Object.values(value)){freeze(v);}Object.freeze(value);}return value;}
 	// 本体Secure台帳の読み取りにも同じ厳格な形式検査を使用する。
 	function decodeInventory(data){
@@ -110,13 +157,28 @@ const RecoveryBackup=(()=>{
 		let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch(_){fail();}
 		const doc=strictJson(text);fields(doc,['version','sections']);const sections=doc.sections;
 		if(doc.version!==1||!object(sections)||!Object.keys(sections).length||Object.keys(sections).some(k=>!KINDS.includes(k))||(Object.hasOwn(sections,'keyboard')&&Object.hasOwn(sections,'revision'))){fail();}
-		for(const [kind,value] of Object.entries(sections)){if(kind==='inventory'){inventory(value);}else{history(value,kind==='revision');}}
+		for(const [kind,value] of Object.entries(sections)){if(kind==='inventory'){inventory(value);}else if(value?.version===2){deviceHistory(value,kind==='revision');}else{history(value,kind==='revision');}}
 		freeze(doc);accepted.add(doc);return doc;
 	}
-	// 検証済み文書からのみ部分抽出する。出力は暗号化処理へ渡す内部バッファであり、平文ファイルとして公開しない。
-	function select(doc,kinds){
-		if(!accepted.has(doc)||!Array.isArray(kinds)||!kinds.length||new Set(kinds).size!==kinds.length||kinds.some(k=>typeof k!=='string'||!Object.hasOwn(doc.sections,k))){fail();}
-		const sections=Object.create(null);for(const k of kinds){sections[k]=doc.sections[k];}const result=bytes({version:1,sections});decodeDocument(result);return result;
+	// 全履歴の検証後に指定IDの64B管理情報とKCHIだけをKCEとして取り出す。
+	function extractDeviceEntry(doc,id){
+		if(!integer(id,1,0xffffffff)){fail();}
+		const info=deviceHistory(doc,false),index=info.items.findIndex(item=>item.id===id);
+		if(index<0){fail();}
+		const data=Uint8Array.from(atob(doc.image),c=>c.charCodeAt(0)),out=new Uint8Array(2032);
+		try{
+			const v=new DataView(out.buffer);out.set([75,67,69,1]);v.setUint32(4,info.board,true);v.setUint32(8,1952,true);
+			const p=32+2016*index;out.set(data.subarray(p,p+2016),16);
+			const result={version:2,image:btoa(String.fromCharCode(...out))};deviceHistory(result,true);return result;
+		}finally{data.fill(0);out.fill(0);}
 	}
-	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,select,keymap:image});
+	// 検証済み文書からのみ部分抽出する。出力は暗号化処理へ渡す内部バッファであり、平文ファイルとして公開しない。
+	function select(doc,kinds,entryId=null){
+		if(!accepted.has(doc)||!Array.isArray(kinds)||!kinds.length||new Set(kinds).size!==kinds.length||kinds.some(k=>typeof k!=='string'||!Object.hasOwn(doc.sections,k))){fail();}
+		if(entryId!==null&&(!kinds.includes('keyboard')||doc.sections.keyboard.version!==2)){fail();}
+		const sections=Object.create(null);
+		for(const k of kinds){if(k==='keyboard'&&entryId!==null){sections.revision=extractDeviceEntry(doc.sections[k],entryId);}else{sections[k]=doc.sections[k];}}
+		const result=bytes({version:1,sections});decodeDocument(result);return result;
+	}
+	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,select,keymap:image,deviceHistory});
 })();

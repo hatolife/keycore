@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 現実装全ホスト回帰成功、残実装後の最終回帰・最新版生成・依存確認残り
+進捗: 通常C++回帰129/129・固定Mbed TLS各19/19・実TLS結合PASS、製品統合/最新ARM/全体回帰残り
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -112,3 +112,27 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 0015固定ソース回帰からの引継ぎ（2026-12-03）
 
 505b5b22a88b24668acf8ea3633f2ce5fca6d62d基準のC++14 ASan/UBSan共通CTestはGCC/Clang各84/85、manager_owner_authのみ失敗（tests/manager_owner_auth.cpp:27、DeletePasskeyのadmit条件）。1005e8b07215714d122cdb0f8163c864379372ee基準では追加されたkeycore_manager_inventory_document_testsのmbedtls/platform_util.h不足で全共通ビルド停止。SS44各24/24、選択保存系各7/7と新規通常保存1/1は成功。失敗を許可条件の緩和で回避せず、0028の認証境界と0027/固定版依存の結合確認を最終全体回帰に残す。詳細は0015。
+
+## 最新ホスト回帰・評価UF2からの引継ぎ（2026-12-04整理）
+
+0025の[検証記録](0025-manager-access.md)（e1b0bfa）を参照。ソース生成149235e（main f97979bと同じ追跡ソース）に70db0b2の試験import修正を適用した `scripts/test-local.sh host` は終了コード0、KeyCore CTest 97/97、SS44 CTest 26/26、Python 49実行単位・290試験、Node/shell・一覧整合性検査PASS。固定版Mbed TLSホスト検証と関連GCC/Clang ASan/UBSan各7/7も0025に記録済み。Pico 1 Basic NCM評価UF2はActions run 47103523242で生成成功（Flash 558336/1048576 B、静的RAM 123652/270336 B）。Secure/TLS込み製品生成や実行時RAMの評価ではない。
+
+今回の整理では新規試験を実行していない。全体sanitized/all、固定上流ステージ・OpenPGP.js相互運用・ブラウザー・FIDOエミュレーション・製品統合後の最新版生成と依存監査は引き続き残す。実機試験は0064配下。状態は作業中。
+
+## 全C++回帰（2026-12-04）
+
+生成専用Actions run 47251765759、artifact 15802666414によりmain `dd86b7f416f23265f3673887880715a468b700db` の追跡ソースを取得、SHA256を確認。ローカル `scripts/test-local.sh host` のGCC -Wall -Wextra -WerrorビルドとCTestは共通102/102、SS44 26/26 PASS。NodeおよびPythonの途中まで成功したが、実行時間制限で停止したため全host成功とは扱わない。最新mainの並行変更、残りPython・ブラウザー・sanitized・固定上流試験・製品生成・実機は未確認。0025の後続実lwIP/TLS結合試験はGCC/Clang各3/3 PASS（個別回帰、全体回帰とは区別）。
+
+### 2026-12-04 追加検証
+- dd86b7fの一括ホスト試験で時間切れとなった残りPython 31ファイル、固定上流検査、Codec同期、チケット索引検査を分割実行して成功。並行更新後のmain全件合格を意味しない。
+- 64252b9のPico 1 Basic評価ARM生成成功（run 47254782993）。UF2 SHA256一致、Flash 560128/1048576 B、静的RAM 123764/270336 B。実機・Secure製品・ピークRAM未検証。
+
+## 2026-12-04 統合試験の追加
+
+固定ソース795ee8cを起点に共通HTTP読取り排他、設定・履歴共通サービス、HTTP受信枠即時消去、所有者認証ルートを変更し、変更ファイルのblob SHAを照合。SS44履歴・KCHI結合試験、HTTP受信枠/交換試験、所有者認証試験をGCC/Clang C++14 ASan/UBSanで個別PASS。Secure認証/Flashは模擬であり、製品ARM、実機、全体最新回帰の合格とは扱わない。
+
+## 2026-12-04 更新後ローカル回帰
+
+固定ソース795ee8cに今回の変更を反映し、変更ファイルをGitHub blob SHAと照合。共通C++ CTest 103/103、SS44 CTest 26/26 PASS（GCC通常ホストビルド）。固定Mbed TLSの実暗号を利用した所有者ストア/HTTP認証/保存庫解除とアクセス試験をGCC/Clang ASan/UBSan各2/2 PASS。外部暗号ライブラリは通常Releaseビルド。製品ARM・実機・全体sanitized/allは未確認。
+
+追加検証: 固定版Mbed TLSを使う `test-manager-credential-host.sh` 相当の19試験プログラムをGCC/Clang C++14 ASan/UBSanで分割実行し各19/19（計38/38）PASS。実TLS結合試験7eb5224も両コンパイラPASS。ライブラリは通常Releaseビルド、実Flash/製品USB/ARMは未実施。

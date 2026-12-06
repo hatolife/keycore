@@ -12,17 +12,17 @@ class ManagerHttpSlot {
 	std::uint32_t generation_=0,started_=0,last_=0;
 	ManagerHttpPolicy policy_{};
 	ManagerHttpRequest request_{};
-	enum class State : std::uint8_t { Idle, Receiving, Ready, Taken };
+	enum class State : std::uint8_t { Idle, Receiving, Ready, Taken, Consumed };
 	State state_=State::Idle;
 	bool same(std::uint64_t channel,std::uint32_t generation) const{ return channel && channel_==channel && generation_==generation; }
+	void wipeRequest(){ volatile char* p=bytes_; for(std::size_t i=0;i<used_;++i){ p[i]=0; } used_=expected_=0; request_={}; }
 public:
 	ManagerHttpSlot()=default;
 	ManagerHttpSlot(const ManagerHttpSlot&)=delete;
 	ManagerHttpSlot& operator=(const ManagerHttpSlot&)=delete;
 	~ManagerHttpSlot(){ cancel(); }
 	void cancel(){
-		volatile char* p=bytes_; for(std::size_t i=0;i<used_;++i){ p[i]=0; }
-		used_=expected_=0; channel_=0; generation_=started_=last_=0; request_={}; policy_={}; state_=State::Idle;
+		wipeRequest(); channel_=0; generation_=started_=last_=0; policy_={}; state_=State::Idle;
 	}
 	bool poll(std::uint32_t generation,std::uint32_t now){
 		if(state_==State::Idle){ return false; }
@@ -55,11 +55,16 @@ public:
 		else if(!expected_ || expected_>Capacity || used_==Capacity){ cancel(); return R::TooLarge; }
 		return result;
 	}
-	// 取得は一度だけ。返したviewはfinish/cancelまで有効で、別実行文脈に渡さない。
+	// 取得は一度だけ。返したviewはrelease/finish/cancelまで有効で、別実行文脈に渡さない。
 	bool take(std::uint64_t channel,std::uint32_t generation,std::uint32_t now,ManagerHttpRequest& out){
 		out={};
 		if(!poll(generation,now) || !same(channel,generation) || state_!=State::Ready){ return false; }
 		out=request_; state_=State::Taken; return true;
+	}
+	// API処理が終わったら受信内容だけを消去する。応答配送の接続番号と期限は維持する。
+	bool release(std::uint64_t channel,std::uint32_t generation){
+		if(!same(channel,generation) || state_!=State::Taken){ return false; }
+		wipeRequest(); state_=State::Consumed; return true;
 	}
 	bool finish(std::uint64_t channel){ if(!channel || channel!=channel_){ return false; } cancel(); return true; }
 };

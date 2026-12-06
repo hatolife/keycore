@@ -1,5 +1,6 @@
 #pragma once
 #include <history_bank_flash.hpp>
+#include <history_backup_entry.hpp>
 #include <history_manager.hpp>
 #include <reserved_flash.hpp>
 namespace keycore {
@@ -90,6 +91,17 @@ public:
 		const bool ok=store_.inspectCommitted(scratch,board,geometry_,validator,[&](const Payload& committed){
 			if(scratch.revision!=context.revision || !readGuard()){ return false; }
 			out=committed; return true;
+		});
+		if(!leave() || !ok || !readGuard()){ out.fill(0); return false; }
+		return true;
+	}
+	// 選択された確定世代を直接KCEへ変換する。全履歴用の出力バッファは不要。
+	template<class Validator,class ReadGuard> bool readCommittedEntry(Snapshot& scratch,typename HistoryBackupEntry<Snapshot>::Bytes& out,std::uint32_t board,HistoryResizeContext context,std::uint32_t id,Validator validator,ReadGuard readGuard){
+		out.fill(0);
+		if(!id || !context.device || !context.session || !context.revision || pending() || state_==R::CommitUncertain || !readGuard() || !enter()){ return false; }
+		Lease lease{*this};
+		const bool ok=store_.inspectCommitted(scratch,board,geometry_,validator,[&](const Payload&){
+			return scratch.revision==context.revision && readGuard() && HistoryBackupEntry<Snapshot>::encode(scratch,id,board,geometry_,out,validator);
 		});
 		if(!leave() || !ok || !readGuard()){ out.fill(0); return false; }
 		return true;
