@@ -36,7 +36,7 @@ struct Fixture {
 	std::string body() const{ return {reinterpret_cast<const char*>(candidate.data()),candidate.size()}; }
 	S call(const std::string& path,const std::string& data,bool idle=true,std::size_t capacity=1952){
 		const char* origin="http://keycore.local"; if(peer.transport==T::VerifiedHttps){ origin="https://keycore.local"; }
-		const ManagerHttpPolicy policy{"keycore.local",origin,"0123456789abcdef0123456789abcdef",2048};
+		const ManagerHttpPolicy policy{"keycore.local",origin,"0123456789abcdef0123456789abcdef",4096};
 		const auto req="POST /api/v1/"+path+" HTTP/1.1\r\nHost: keycore.local\r\nOrigin: "+origin+"\r\nContent-Length: "+std::to_string(data.size())+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: 0123456789abcdef0123456789abcdef\r\n\r\n"+data;
 		CHECK(slot.begin(peer.channel,peer.generation,now,policy));
 		CHECK(slot.append(peer.channel,peer.generation,now,req.data(),req.size())==ManagerHttpResult::Ok);
@@ -149,4 +149,21 @@ void testRouterDelivery(){
 	CHECK(f.coordinator.physical(1,f.now));
 	CHECK(f.call("configuration-commit",id)==S::Ok && f.runtime.applies==1);
 }
-int main(){ testBasic(); testSecure(); testInvalidation(); testSharedFence(); testDeliveryCancellation(); testRouterDelivery(); std::cout<<"manager HTTP configuration tests PASS\n"; }
+void testCompareEdit(){
+	Fixture f; f.select(M::Basic);
+	const std::string baseline(reinterpret_cast<const char*>(f.runtime.current.data()),f.runtime.current.size());
+	const auto body=baseline+f.body();
+	CHECK(f.call("configuration-prepare-edit",body.substr(1))==S::Invalid);
+	f.runtime.current[16]=9;
+	CHECK(f.call("configuration-prepare-edit",body)==S::Conflict && !f.runtime.applies);
+	f.runtime.current[16]=0;
+	CHECK(f.call("configuration-prepare-edit",body,false)==S::Ok && f.written==8);
+	std::string id(reinterpret_cast<const char*>(f.output.data()),8);
+	CHECK(f.call("configuration-commit",id)==S::Denied && !f.runtime.applies);
+	CHECK(f.call("configuration-prepare-edit",body,false)==S::Ok && f.written==8);
+	id.assign(reinterpret_cast<const char*>(f.output.data()),8);
+	CHECK(f.coordinator.physical(1,f.now));
+	CHECK(f.call("configuration-commit",id)==S::Ok && f.runtime.current==f.candidate && f.runtime.applies==1);
+	CHECK(f.call("configuration-commit",id)==S::Denied);
+}
+int main(){ testCompareEdit(); testBasic(); testSecure(); testInvalidation(); testSharedFence(); testDeliveryCancellation(); testRouterDelivery(); std::cout<<"manager HTTP configuration tests PASS\n"; }

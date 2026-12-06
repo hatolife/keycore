@@ -38,7 +38,7 @@ public:
 	ManagerHttpConfiguration(Runtime& runtime,typename Runtime::Legacy& scratch,std::uint32_t board,ManagerAccess& access,ManagerWriteCoordinator& coordinator):access_(access),coordinator_(coordinator),tx_(runtime,board,30000),scratch_(scratch),board_(board){}
 	ManagerHttpConfiguration(const ManagerHttpConfiguration&)=delete;
 	ManagerHttpConfiguration& operator=(const ManagerHttpConfiguration&)=delete;
-	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare") || req.path.equals("/api/v1/configuration-auth-begin") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel")); }
+	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare") || req.path.equals("/api/v1/configuration-prepare-edit") || req.path.equals("/api/v1/configuration-auth-begin") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel")); }
 	void poll(std::uint32_t now){
 		if(pending_.target && (!coordinator_.reservationValid(pending_,now) || tx_.tick(access_.generation(),now,true,true)!=R::Ok)){ cancel(); }
 	}
@@ -70,13 +70,19 @@ public:
 			if(!ok){ return S::Invalid; }
 			written=tx_.imageSize(); return S::Ok;
 		}
-		if(req.path.equals("/api/v1/configuration-prepare")){
+		const bool compare=req.path.equals("/api/v1/configuration-prepare-edit");
+		if(compare || req.path.equals("/api/v1/configuration-prepare")){
 			if(pending_.target){ return S::Busy; }
-			if(!out || capacity<8 || req.body.size!=tx_.imageSize()){ return S::Invalid; }
+			const auto size=tx_.imageSize();
+			if(!out || capacity<8 || req.body.size!=size*(compare?2:1)){ return S::Invalid; }
 			if(!coordinator_.reserveNew(ManagerWriteKind::Apply,peer.channel,peer.transport,now,pending_)){ return S::Denied; }
 			transport_=peer.transport;
 			// 受信本文は借用せず、基準と候補の両方を内部へ固定する。
-			if(tx_.begin(board_,req.body.size,peer.generation,now,true,true,scratch_)!=R::Ok || tx_.append(0,reinterpret_cast<const std::uint8_t*>(req.body.data),req.body.size,peer.generation,now,true,true)!=R::Ok || !tx_.readyToCommit()){ cancel(); return S::Invalid; }
+			if(tx_.begin(board_,size,peer.generation,now,true,true,scratch_)!=R::Ok){ cancel(); return S::Invalid; }
+			const auto* data=reinterpret_cast<const std::uint8_t*>(req.body.data);
+			if(compare && !tx_.matchesBaseline(data,size)){ cancel(); return S::Conflict; }
+			if(compare){ data+=size; }
+			if(tx_.append(0,data,size,peer.generation,now,true,true)!=R::Ok || !tx_.readyToCommit()){ cancel(); return S::Invalid; }
 			reservationConnection_=peer.connection; writeId(out,pending_.target); written=8; return S::Ok;
 		}
 		if(!same(peer)){ return S::Denied; }
