@@ -170,3 +170,5 @@ KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero
 ## 初期実装統合版の生成
 
 固定上流・ARMツール・picotool/pioasmが準備済みの環境で `sh scripts/build-ss44-initial.sh` を実行する。左右共通UF2、FIDOローカル承認、左右v2、Basic Webキーマップ/Tap Dance編集・KCHI移行を一つの構成にまとめる。既存の48KiB予約・明示保存機能はそのまま使用するが、永続化の追加検証は初期実装後。実機試験は別途行う。
+
+2026-12-06: 初期統合版ARM生成 [run 47640856096](https://github.com/hatolife/KeyCore/actions/runs/47640856096) 成功。生成専用ブランチコミット `996e98e0c8bcecdce3ca49c3a28533dc12ac9f11`（mainの実装コミット `f5964de7137a6aad12a6e007d915af55b536580a`）。[artifact 15984265904](https://github.com/hatolife/KeyCore/actions/runs/47640856096/artifacts/15984265904)。取得ZIP SHA256 `ab5d822ff41cd6f5a5f20dc5d2cd31aee7374b4a672bf4203950accecbcbe734`、UF2 SHA256 `c9a7e3cdc4d86e552256d4ac820b00abe4be63a7201b59a7ccc9ad8629a317a7`。両者照合、48KiB予約領域検査2619ブロックPASS。Flash 670464/999424B、静的RAM 236996/270336B（未配置33340B）。実行時RAM余裕・実機USB検出・入力・認証・管理操作は未測定・未試験。

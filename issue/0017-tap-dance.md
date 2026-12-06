@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: SS44動的RAM/HID・KCHI一体保存/復元明示接続済み、GUI編集/Vial・統合検証残り
+進捗: 初期Tap Dance動的設定・Manager/KCHI編集とVial変換統合、ホスト/ARM成功。実機操作感・追加機能評価残り。
 
 - [x] 1〜3回タップ、長押し、割り込み時の確定、通信断キャンセル。
 - [x] モジュール独立、静的選択可能。通常Actionのみ出力。
@@ -63,3 +63,5 @@ KCTDは試験用。32割当で1040バイトのファイルとなる（実際のR
 [4246bed](https://github.com/hatolife/keycore/commit/4246bed) でKCKMとKCTDを同じKCHI保存予約・起動復元へ接続。旧8KiBでは従来どおりKCTD割当が存在する保存を拒否する。48KiB明示構成のみ対象。オンラインGUI [32e8d66](https://github.com/hatolife/keycore/commit/32e8d66) にKCTD読取り・表示・保存直前比較を追加した。編集GUI・Vial移行・実Masterの統合試験・最終評価は残る。今回の試験/ARMは未実施。
 
 0019連携: e0f87dc / de61789 でKCTD JSON編集・差分確認・RAM適用・全件読戻しをオンラインGUIへ接続し、操作単位承認構成のop15直接確定を禁止してop23–26経由とした。現行32割当/3回上限を維持。最新GUI/ARM検証とVial移行・製品Secure統合は残る。
+
+2026-12-06: 初期統合版では動的RAM、KCHI、Manager編集、対応Vial移行を統合しSS44ホスト30/30およびARM生成に成功（0088/0022）。実機操作感・遅延評価は0065で追跡。QMK/Vialの全機能互換を保証しない。
