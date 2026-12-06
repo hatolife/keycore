@@ -1,7 +1,7 @@
 # 0089 Milestone 4 拡張開発
 
 状態: 作業中
-進捗: SS44履歴管理画面・個別操作・容量変更を統合しホスト回帰合格。RAM試験復元・実機・新ARM生成確認が残る。
+進捗: 履歴RAM試験適用API・静的Flash分割配信・OATH登録形式を実装しホスト合格。履歴UI結合・機密保存/通信・実機残り。
 
 ## 方針
 
@@ -39,3 +39,17 @@ SS44の既存Basic編集ページとNCM実配線に `/api/v1/history-diagnostic`
 - Clang C++14 SS44 ASan/UBSan 30/30、共通HTTP関連GCC C++14 3/3、Node.js履歴通信・旧配信ページ・新管理画面・設定編集画面の模擬試験、HTML生成同期合格。試験した差分のGit blobを照合済み。前回のAPIのみのARM生成 [47642165263](https://github.com/hatolife/KeyCore/actions/runs/47642165263) は成功。今回のARM生成 [47644260569](https://github.com/hatolife/KeyCore/actions/runs/47644260569) は要求済み、記録時点で成否未確定。
 
 残りは履歴からのFlash非書込みRAM試験適用・差分確認、実ブラウザ通信・実機保存復元/電断、実行時RAM等。復元確定はRAM試験適用とは区別し、実機合格を宣言しない。実機は0064配下で追跡する。
+
+## 2026-12-06 静的Flash分割送信
+
+68c9ed0: SS44 Basic Managerの静的本文をFlashから借用し、ヘッダーとCSRFをRAMに構築して順次送信する。静的本文上限は256KiB（暫定、Flash予算・通信期限は別制約）。応答RAM枠16896→5120B。動的APIは従来の16KiB論理上限と実バッファ上限を維持し、SS44の実効本文容量は4608B。既存Pico/TLS連続応答、CSRF/CSP・送信直前許可・ACK/配送完了・失効時消去を維持。個別CSS/JS配信は未追加。模擬TCPで32768Bの静的送信と途中失効・ACK待ちを確認。ARM生成 [47645277845](https://github.com/hatolife/KeyCore/actions/runs/47645277845) 成功（実装68c9ed0、生成e6891e6）。比較対象の履歴管理ARM [47644260569](https://github.com/hatolife/KeyCore/actions/runs/47644260569) も成功。両ZIP SHA256、内側UF2 SHA256、48KiB予約境界を照合。Flash payload 700928→701952B、静的RAM 237020→225252B（11768B削減）、未配置領域45084B。実行時ピークと実USB/ブラウザは未測定。
+
+## 2026-12-06 OATH登録形式の共通化
+
+5c7bfc1: KCOA v1の672B登録候補をJSから生成しC++14で検証する。方式・HMAC種類・桁数・周期/カウンター、16〜128Bシード、issuer/account各256B以内の正規UTF-8・制御文字禁止、未使用領域ゼロを検査する。C++は借用ビューのみ、JSは呼出し元が候補を消去する。秘密の平文永続保存・外部APIは追加しない。GCC/Clang ASan/UBSan、Node→C++相互運用試験成功。製品固定ID・保護保存・Secure登録・出力処理は未接続。
+
+## 2026-12-06 履歴RAM試験適用API
+
+800a5ca: 確定済み履歴/プロファイルの画像を改訂とIDで指定して取得するhistory-imageをSS44の設定管理に接続。共有Flash読取り排他・保存状態・世代/権限を検証し、失敗出力を消去する。取得したKCHIを既存の比較付きRAM適用と物理承認へ渡す。実SS44クラス＋模擬Flashで過去設定に切替、元の画像へ復帰、キー/Tap Dance切替、Flash書込み回数・確定改訂不変、旧改訂/FIDO競合拒否を確認。共通109/109、SS44 30/30 Clang C++14 ASan/UBSan成功（ローカル、変更blob一致）。履歴画面の試験適用/差分/取消操作は未接続。最新変更のARM生成・実機は未確認。
+
+利用者の追加指示により主優先順位は保持しつつ、依存しないパスキー・OATH・バックアップ・入力拡張も並行して進める。機密処理はSecure・保護保存が成立するまで有効化しない。
