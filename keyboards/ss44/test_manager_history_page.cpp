@@ -42,9 +42,11 @@ using Settings=ManagerHttpSettingsService<HistoryRuntime,Store,Link>;
 #ifdef SS44_MANAGER_EDIT_PAGE_TEST
 using Page=ManagerHttpBasicConfigurationPage<Link>;
 constexpr std::size_t BodyCapacity=4096;
+constexpr bool Navigation=true;
 #else
 using Page=ManagerHttpBasicHistoryPage<Link>;
 constexpr std::size_t BodyCapacity=2048;
+constexpr bool Navigation=false;
 #endif
 using Result=ManagerHttpResult;
 using Send=ManagerUsbSendResult;
@@ -59,7 +61,7 @@ struct Fixture {
 	Page page{access,link,settings.configurationRoute(),settings.historyReadRoute()};
 #endif
 	int netif=0; unsigned closed=0; std::uint32_t generation=1; std::uint64_t connection=0; std::string token;
-	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",BodyCapacity,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this};
+	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",BodyCapacity,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this,Navigation};
 	#ifdef SS44_MANAGER_EDIT_PAGE_TEST
 	ManagerHttpExchange<5120,16896> exchange{channel}; ManagerUsbHttp<5120,16896> usb{access,exchange,&netif};
 #else
@@ -82,11 +84,11 @@ struct Fixture {
 	bool prepare(){ return usb.prepare(connection,[&](){ return page.clock(); },[&](std::uint8_t* out,std::size_t n){ return page.random(out,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ return page.render(r,p,csrf,out,cap,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ return page.api(r,p,now,out,cap,n); }); }
 	Send send(std::string& out){ return usb.send(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); },[&](const char* p,std::size_t n){ const auto size=std::min<std::size_t>(n,137); out.append(p,size); return size; }); }
 	std::string finish(){ std::string out; Send r=Send::Pending; for(unsigned i=0;i<150 && r==Send::Pending;++i){ r=send(out); } CHECK(r==Send::AwaitDelivery); CHECK(usb.delivered(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); })); page.responseComplete(connection,true); return out; }
-	void open(){
-		CHECK(request("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
+	void open(const std::string& path="/"){
+		CHECK(request("GET "+path+" HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
 		const std::string marker="name=\"keycore-csrf\" content=\""; const auto pos=response.find(marker); CHECK(pos!=std::string::npos); token=response.substr(pos+marker.size(),32);
 #ifdef SS44_MANAGER_EDIT_PAGE_TEST
-		CHECK(response.find("configuration-prepare-edit")!=std::string::npos && response.find("SS44 キーマップ編集")!=std::string::npos && response.size()>5120);
+		if(path=="/history"){ CHECK(response.find("本体履歴・プロファイル")!=std::string::npos && response.find("設定編集に戻る")!=std::string::npos && response.find("configuration-prepare-edit")==std::string::npos); }else{ CHECK(response.find("configuration-prepare-edit")!=std::string::npos && response.find("SS44 キーマップ編集")!=std::string::npos && response.size()>5120); }
 #else
 		CHECK(response.find("/api/v1/configuration")!=std::string::npos && response.find("/api/v1/history-diagnostic")!=std::string::npos && response.size()>5120);
 #endif
@@ -143,6 +145,61 @@ void testPage(){
 	Keymap restored=defaultKeymap(); DynamicKeymap restoredMap(restored.data(),KeyCount,Layers); Master restoredMaster(restored,175,10,60); Store restoredStore(restoredMaster,restoredMap,f.flash);
 	f.flash.boot=true; CHECK(restoredStore.restoreAtBoot()); f.flash.boot=false;
 	HistoryRuntime restoredRuntime(restoredMaster,restoredMap); HistoryRuntime::Image restoredImage{}; CHECK(restoredRuntime.capture(f.scratch,restoredImage)); CHECK(std::string(reinterpret_cast<const char*>(restoredImage.data()),restoredImage.size())==next);
+	const auto old=f.token; const auto savedOps=f.flash.operations;
+	CHECK(Fixture::body(f.call("ui-close","x"),400).empty() && f.closed==0);
+	CHECK(f.request("GET /history HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && !f.prepare());
+	id=Fixture::body(f.call("configuration-prepare-edit",next+baseline),200); CHECK(id.size()==8);
+	CHECK(Fixture::body(f.call("ui-close"),200).empty() && f.closed==1);
+	f.open("/history"); CHECK(f.token!=old && f.access.mode()==ManagerMode::Basic);
+	CHECK(f.post("history-diagnostic",Fixture::packet({1,20,8}),old)==Result::Forbidden);
+	CHECK(Fixture::body(f.call("configuration-commit",id),403).empty());
+	CHECK(Fixture::body(f.call("history-diagnostic",Fixture::packet({1,20,9})),200).size()==16);
+	CHECK(Fixture::body(f.call("ui-close"),200).empty() && f.closed==2);
+	f.open(); CHECK(f.flash.operations==savedOps);
+}
+void testHistoryEdits(){
+	Fixture f; f.boot(); f.open("/history");
+	std::uint64_t physical=0;
+	auto call=[&](const char* path,const std::string& data,unsigned status=200){ return Fixture::body(f.call(path,data),status); };
+	auto meta=[&](){ return call("history-diagnostic",Fixture::packet({1,20,1})); };
+	auto revision=[&](){ const auto d=meta(); CHECK(d.size()==16); return imageRead32(reinterpret_cast<const std::uint8_t*>(d.data()+12)); };
+	auto entry=[&](unsigned index){ ConfigPacket p{1,21,2}; imageWrite32(p.data()+4,revision()); p[8]=index; return call("history-diagnostic",Fixture::packet(p)); };
+	auto entryId=[&](unsigned index){ auto e=entry(index); return imageRead32(reinterpret_cast<const std::uint8_t*>(e.data()+10)); };
+	auto edit=[&](std::uint8_t kind,std::uint32_t id,const std::string& name={},bool protect=false,std::uint32_t evict=0){
+		std::string data(48,'\0'); auto* p=reinterpret_cast<std::uint8_t*>(&data[0]); imageWrite32(p,revision()); p[4]=kind; p[5]=name.size(); p[6]=protect; imageWrite32(p+8,id); imageWrite32(p+12,evict); std::copy(name.begin(),name.end(),p+16); return data;
+	};
+	auto apply=[&](const std::string& data,const char* route="history-prepare"){
+		const auto before=f.flash.operations; const auto rev=revision(); const auto id=call(route,data); CHECK(id.size()==8 && f.flash.operations==before);
+		CHECK(f.coordinator.physical(++physical,f.link.now)); CHECK(f.post("history-commit",id,f.token)==Result::Ok && f.prepare());
+		f.settings.advance(); CHECK(f.flash.operations==before);
+		CHECK(Fixture::body(f.finish(),200)==std::string(1,1) && f.flash.operations==before);
+		for(unsigned i=0;i<110;++i){ f.settings.advance(); }
+		CHECK(call("history-status",id)==std::string(1,2) && f.flash.operations>before && revision()==rev+1);
+	};
+	const auto active=entryId(0); CHECK(active && entry(0)[14]==3);
+	CHECK(call("history-prepare",edit(0,active,"main"),403).empty()); // RAMの未保存変更を保護する。
+	apply(call("configuration",{}),"history-save-prepare-edit");
+	CHECK(revision()==2 && meta()[7]==1 && meta()[8]==1);
+	const auto old=f.flash.operations; auto rename=edit(0,active,"main"); const auto id=call("history-prepare",rename); CHECK(id.size()==8 && call("history-commit",id)==std::string(1,4));
+	CHECK(f.flash.operations==old && revision()==2);
+	const auto interrupted=call("history-prepare",rename); CHECK(f.coordinator.physical(++physical,f.link.now));
+	CHECK(f.post("history-commit",interrupted,f.token)==Result::Ok && f.prepare());
+	f.settings.advance(); CHECK(f.flash.operations==old); f.usb.disconnected(f.connection); f.page.responseComplete(f.connection,false);
+	f.settings.advance(); CHECK(f.flash.operations==old && revision()==2);
+	apply(rename); CHECK(entry(0)[15]==4);
+	CHECK(call("history-prepare",rename,403).empty()); // 旧改訂を拒否する。
+	const auto history=entryId(1); CHECK(entry(1)[14]==0);
+	apply(edit(2,history,"copy")); CHECK(meta()[8]==2);
+	const auto copy=entryId(2); CHECK(entry(2)[14]==1);
+	apply(edit(1,copy,{},true)); CHECK(entry(2)[14]==5);
+	CHECK(call("history-prepare",edit(5,copy),409).empty()); // 保護した項目は削除しない。
+	apply(edit(3,copy)); CHECK(entry(2)[14]==7 && f.actions[0].usage==4 && f.master.danceCount()==0);
+	CHECK(call("history-prepare",edit(5,copy),409).empty()); // 現用項目は削除しない。
+	apply(edit(3,active)); CHECK(entry(0)[14]==3 && f.actions[0].usage==9 && f.master.danceCount()==1);
+	apply(edit(1,copy,{},false)); apply(edit(5,copy)); CHECK(meta()[8]==1);
+	apply(edit(4,history)); CHECK(f.actions[0].usage==4 && meta()[7]==2 && f.master.danceCount()==0);
+	std::string resize(48,'\0'); auto* p=reinterpret_cast<std::uint8_t*>(&resize[0]); imageWrite32(p,revision()); p[4]=6;p[5]=1;p[6]=3;p[7]=1;imageWrite32(p+8,entryId(2));
+	apply(resize); CHECK(meta()[5]==1 && meta()[7]==1);
 }
 #else
 void testPage(){
@@ -162,4 +219,9 @@ void testPage(){
 	CHECK(f.flash.operations==operations && f.master.danceCount()==1 && f.actions[0].usage==9);
 }
 #endif
-int main(){ testPage(); std::cout<<"SS44 Manager page PASS\n"; }
+int main(){ testPage();
+#ifdef SS44_MANAGER_EDIT_PAGE_TEST
+	testHistoryEdits();
+#endif
+	std::cout<<"SS44 Manager page PASS\n";
+}

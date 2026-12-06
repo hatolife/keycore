@@ -1,5 +1,6 @@
 #pragma once
 #include <keycore/manager_http_configuration_ui.hpp>
+#include <keycore/manager_http_history_ui.hpp>
 #include <keycore/manager_http_router.hpp>
 #include <initializer_list>
 namespace keycore {
@@ -12,7 +13,7 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 		return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare-edit") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel"));
 	}
 	static bool history(const ManagerHttpRequest& req){
-		return req.post && (req.path.equals("/api/v1/history-save-prepare-edit") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status"));
+		return req.post && (req.path.equals("/api/v1/history-prepare") || req.path.equals("/api/v1/history-save-prepare-edit") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status"));
 	}
 	static ManagerHttpRoute restrictRoute(ManagerHttpRoute route,bool save){
 		if(!route.context || !route.matches || !route.dispatch || !route.permit || !route.complete || !route.closed){ return {}; }
@@ -21,6 +22,8 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 		for(std::size_t i=0;i<4;++i){ const auto* path=save?writes[i]:config[i];
 			if(!route.matches({true,{path,std::strlen(path)}, {}})){ return {}; }
 		}
+		const char* edit="/api/v1/history-prepare";
+		if(save && !route.matches({true,{edit,std::strlen(edit)}, {}})){ return {}; }
 		route.matches=save?history:configuration; return route;
 	}
 	static bool diagnostic(const ManagerHttpRequest& req){ return req.post && req.path.equals("/api/v1/history-diagnostic"); }
@@ -42,12 +45,19 @@ public:
 	bool render(const ManagerHttpRequest& req,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& written){
 		written=0;
 		if(!linkPermit(p) || !router_.beginUi(p)){ return false; }
-		if(ManagerHttpConfigurationUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written)==ManagerUiResult::Ok){ return true; }
+		const auto result=req.path.equals("/history")?ManagerHttpHistoryUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written,true):ManagerHttpConfigurationUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written);
+		if(result==ManagerUiResult::Ok){ return true; }
 		router_.responseComplete(p.connection,false,clock()); return false;
 	}
 	ManagerHttpStatus api(const ManagerHttpRequest& req,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& written){
 		written=0;
 		if(!linkPermit(p)){ return ManagerHttpStatus::Denied; }
+		// 明示終了は配送完了後にチャネル側で失効し、予約を取り消す。
+		if(req.post && req.path.equals("/api/v1/ui-close")){
+			if(!router_.beginUi(p)){ return ManagerHttpStatus::Denied; }
+			if(req.body.size){ return ManagerHttpStatus::Invalid; }
+			return ManagerHttpStatus::Ok;
+		}
 		return router_.dispatch(req,p,now,out,cap,written);
 	}
 	bool permit(const ManagerHttpPeer& p){ return linkPermit(p) && router_.permit(p,clock()); }

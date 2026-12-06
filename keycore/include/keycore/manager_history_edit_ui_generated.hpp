@@ -1,0 +1,144 @@
+#pragma once
+// scripts/sync_manager_history_ui.py で生成する。直接編集しない。
+namespace keycore { namespace manager_history_edit_ui_detail {
+static constexpr char after[]=R"HTML("><title>KeyCore History</title></head><body><main id="history"></main><script>'use strict';
+function createHistoryHttpRequest(csrf,mode){
+const protocol=globalThis.location?.protocol;
+if(typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)||!((mode==='basic'&&protocol==='http:')||(mode==='secure'&&protocol==='https:'&&globalThis.isSecureContext))){throw Error('Invalid Manager context');}
+let pending=null;
+async function request(packet){
+if(pending||!(packet instanceof Uint8Array)||packet.length!==16||packet[0]!==1||packet[1]<20||packet[1]>22||packet[3]){throw Error('Invalid history request');}
+const controller=new AbortController();pending=controller;
+const timer=setTimeout(()=>controller.abort(),5000);
+try{
+const response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+if(controller.signal.aborted){throw Error('History unavailable');}
+if(packet[1]!==20&&response.status===409){throw new HistoryRevisionChanged();}
+if(response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'||response.headers.get('Content-Length')!=='16'){throw Error('History unavailable');}
+const data=new Uint8Array(await response.arrayBuffer());
+if(controller.signal.aborted||data.length!==16){throw Error('Invalid history response');}
+return data;
+}finally{clearTimeout(timer);pending=null;}
+}
+request.abort=()=>{if(pending){pending.abort();}};
+return request;
+}
+class HistoryRevisionChanged extends Error{}
+
+function createHistoryManager(request){
+if(typeof request!=='function'){throw Error('Invalid history transport');}
+let epoch=0,sequence=0,busy=false;
+const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+function current(e){if(e!==epoch){throw Error('Stale history session');}}
+async function exchange(e,op,revision=0,index=0,part=0){
+current(e);const packet=new Uint8Array(16),v=new DataView(packet.buffer);
+packet.set([1,op,++sequence&255]);v.setUint32(4,revision,true);packet[8]=index;packet[9]=part;
+const r=await request(packet);current(e);
+if(!(r instanceof Uint8Array)||r.length!==16||r[0]!==1||r[1]!==op||r[2]!==packet[2]||r[3]){throw Error('Invalid history response');}
+return r;
+}
+async function info(e){
+const r=await exchange(e,20),v=new DataView(r.buffer,r.byteOffset,r.byteLength);
+const [source,history,profiles,historyCount,profileCount,ready,max,kib]=r.slice(4,12),revision=v.getUint32(12,true);
+if(source>3||ready>1||max!==10||kib!==48||(source===0&&ready)){throw Error('Invalid history geometry');}
+if(source!==0&&(!profiles||history+profiles>max||historyCount>history||profileCount>profiles||(source===1&&(revision||historyCount||profileCount))||(source===2&&(revision!==1||historyCount||profileCount!==1))||(source===3&&(!revision||!profileCount)))){throw Error('Invalid history state');}
+return {raw:r.slice(),value:Object.freeze(ready?{source,history,profiles,historyCount,profileCount,ready:true,max,kib,revision}:{source,ready:false,max,kib})};
+}
+async function refresh(){
+if(busy){throw Error('History read in progress');}
+busy=true;const e=epoch;
+try{
+const {raw,value}=await info(e),entries=[],ids=new Set();
+if(value.ready){
+for(let i=0;i<value.historyCount+value.profileCount;i++){
+const r=await exchange(e,21,value.revision,i),v=new DataView(r.buffer,r.byteOffset,r.byteLength),id=v.getUint32(10,true),flags=r[14],length=r[15];
+if(v.getUint32(4,true)!==value.revision){throw new HistoryRevisionChanged();}
+if(r[8]!==i||r[9]||!id||ids.has(id)||flags>15||length>32||((flags&2)&&!(flags&1))){throw Error('Invalid history entry');}
+const bytes=new Uint8Array(32);
+for(let part=0;part<4;part++){
+const n=await exchange(e,22,value.revision,i,part);
+if(new DataView(n.buffer,n.byteOffset,n.byteLength).getUint32(4,true)!==value.revision){throw new HistoryRevisionChanged();}
+bytes.set(n.slice(8),part*8);
+}
+if(bytes.slice(length).some(Boolean)){throw Error('Invalid history name padding');}
+const name=decoder.decode(bytes.slice(0,length));
+if(/[\u0000-\u001f\u007f-\u009f]/u.test(name)){throw Error('Invalid history name');}
+ids.add(id);entries.push(Object.freeze({id,flags,name}));
+}
+if(entries.filter(x=>x.flags&1).length!==value.profileCount||entries.filter(x=>x.flags&2).length!==(value.profileCount?1:0)){throw Error('Invalid history counts');}
+const after=await info(e);
+if(!raw.slice(4).every((b,i)=>b===after.raw[i+4])){throw new HistoryRevisionChanged();}
+}
+current(e);return Object.freeze({diagnostic:value,entries:Object.freeze(entries)});
+}finally{busy=false;}
+}
+return {refresh,invalidate(){++epoch;if(typeof request.abort==='function'){request.abort();}}};
+}
+function mountHistoryEditor(root,csrf){
+const client=createHistoryManager(createHistoryHttpRequest(csrf,'basic')),doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
+const read=el('button','一覧を読込む'),back=el('button','設定編集に戻る'),status=el('p','未取得'),list=el('ul');
+const item=el('select'),action=el('select'),name=el('input'),evict=el('select'),hist=el('input'),profiles=el('input'),remove=el('select'),preview=el('p');
+const reserve=el('button','操作を予約'),commit=el('button','物理承認後に確定'),cancel=el('button','取消'),check=el('button','結果確認');
+name.type='text';name.maxLength=32;remove.multiple=true;remove.size=5;hist.type=profiles.type='number';hist.min='0';profiles.min='1';hist.max=profiles.max='10';
+const kinds=['名称変更','保護切替','プロファイル複製','現用プロファイル切替','履歴から復元','削除','保存数変更'];
+const option=(value,text)=>{const o=el('option',text);o.value=String(value);return o;};kinds.forEach((label,i)=>action.append(option(i,label)));
+function label(text,input){const x=el('label',text+' ');x.append(input);return x;}
+let active=true,busy=false,snapshot=null,id=null,pending=false,uncertain=false,controller=null;
+const align=(n,a)=>Math.ceil(n/a)*a,need=(h,p)=>(2*align(align(32+2016*(h+p)+12,256)+256,4096)+8192)/1024;
+const describe=x=>((x.flags&1)?'プロファイル':'履歴')+' #'+x.id+' '+(x.name||'（名称なし）')+((x.flags&2)?' [現用]':'')+((x.flags&4)?' [保護]':'')+((x.flags&8)?' [復帰必須]':'');
+const removable=x=>!(x.flags&14);
+function clearList(){snapshot=null;list.replaceChildren();item.replaceChildren();evict.replaceChildren();remove.replaceChildren();preview.textContent='';}
+function sync(){const locked=!active||busy||!!id||uncertain;read.disabled=locked;back.disabled=!active||busy||!!id;reserve.disabled=locked||!snapshot;commit.disabled=!active||busy||!id||pending||uncertain;cancel.disabled=commit.disabled;check.disabled=!active||busy||!id||(!pending&&!uncertain);for(const x of [item,action,name,evict,hist,profiles,remove]){x.disabled=locked||!snapshot;}}
+async function post(path,body,size){
+const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
+try{
+const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
+if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size))throw Error('HTTP error');
+const data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==size)throw Error('Response error');return data;
+}finally{clearTimeout(timer);controller=null;}
+}
+async function run(task,failed){if(!active||busy)return;busy=true;sync();try{await task();}catch(e){if(active)failed(e);}finally{busy=false;sync();}}
+function populate(data){
+clearList();if(!data.diagnostic.ready){status.textContent='確定状態を取得できません。';return;}
+snapshot=data;const h=data.diagnostic;hist.value=String(h.history);profiles.value=String(h.profiles);name.value='';
+status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 固定予約 '+h.kib+'KiB / 必要 '+need(h.history,h.profiles)+'KiB / 差 '+(h.kib-need(h.history,h.profiles))+'KiB';
+evict.append(option(0,'削除なし'));for(const x of data.entries){list.append(el('li',describe(x)));item.append(option(x.id,describe(x)));if(removable(x)){remove.append(option(x.id,describe(x)));if(!(x.flags&1))evict.append(option(x.id,describe(x)));}}
+if(data.entries.length)item.value=String(data.entries[0].id);evict.value='0';update();
+}
+read.onclick=()=>{if(read.disabled)return;return run(async()=>{clearList();status.textContent='読込み中。';const result=await client.refresh();if(active)populate(result);},()=>{clearList();status.textContent='取得失敗。再読込み。';});};
+function packet(){
+if(!snapshot||snapshot.diagnostic.source!==3||!snapshot.diagnostic.revision)throw Error('確定設定を先に保存してください。');
+const h=snapshot.diagnostic,k=Number(action.value),x=snapshot.entries.find(e=>e.id===Number(item.value)),body=new Uint8Array(48),v=new DataView(body.buffer);v.setUint32(0,h.revision,true);body[4]=k;
+if(k===6){
+const a=Number(hist.value),b=Number(profiles.value),ids=Array.from(remove.selectedOptions,o=>Number(o.value));
+if(hist.value===''||profiles.value===''||!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<1||a+b>10||need(a,b)>h.kib)throw Error('保存数・容量が不正です。');
+const selected=snapshot.entries.filter(e=>ids.includes(e.id)&&removable(e));if(selected.length!==ids.length||selected.filter(e=>e.flags&1).length!==Math.max(0,h.profileCount-b)||selected.filter(e=>!(e.flags&1)).length!==Math.max(0,h.historyCount-a))throw Error('削除対象：履歴 '+Math.max(0,h.historyCount-a)+'件、プロファイル '+Math.max(0,h.profileCount-b)+'件。必要 '+need(h.history,h.profiles)+' → '+need(a,b)+'KiB。');
+body[5]=a;body[6]=b;body[7]=ids.length;ids.forEach((n,i)=>v.setUint32(8+i*4,n,true));return {body,text:'保存数 '+h.history+'/'+h.profiles+' → '+a+'/'+b+'、必要 '+need(h.history,h.profiles)+' → '+need(a,b)+'KiB、削除 '+(selected.map(describe).join(' / ')||'なし')};
+}
+if(!x||!Number.isInteger(k)||k<0||k>5)throw Error('対象を選択してください。');v.setUint32(8,x.id,true);let detail=kinds[k]+'：'+describe(x);
+if(k===0||k===2){const bytes=new TextEncoder().encode(name.value);if(bytes.length>32||new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)!==name.value||/\p{Cc}/u.test(name.value)||(k===2&&!bytes.length))throw Error('名称はUTF-8で32バイト以内。');body[5]=bytes.length;body.set(bytes,16);detail+=' → '+name.value;}
+if(k===1){body[6]=(x.flags&4)?0:1;detail+=body[6]?' → 保護':' → 解除';}
+if(k===2&&h.profileCount>=h.profiles)throw Error('プロファイル枠が満杯です。');
+if(k===3&&(!(x.flags&1)||(x.flags&2)))throw Error('非現用プロファイルを選択してください。');
+if(k===4){if((x.flags&1)||snapshot.entries.some(e=>(e.flags&2)&&(e.flags&12)))throw Error('復元できない対象です。');const e=Number(evict.value),needed=h.historyCount>=h.history||h.historyCount+h.profileCount>=h.max;if(needed){const y=snapshot.entries.find(e2=>e2.id===e&&e2.id!==x.id&&!(e2.flags&1)&&removable(e2));if(!y)throw Error('削除する別の履歴を選択してください。');v.setUint32(12,e,true);detail+=' / 削除 '+describe(y);}else if(e)throw Error('削除対象は不要です。');}
+if(k===5&&!removable(x))throw Error('現用・保護・復帰必須の項目は削除不可。');
+return {body,text:detail};
+}
+function update(){try{preview.textContent=packet().text;}catch(e){preview.textContent=e.message;}}
+for(const x of [item,action,name,evict,hist,profiles,remove])x.oninput=x.onchange=update;
+reserve.onclick=()=>{if(reserve.disabled)return;let p;try{p=packet();}catch(e){preview.textContent=e.message;return;}return run(async()=>{const target=await post('history-prepare',p.body,8);if(!target.some(Boolean))throw Error('Invalid target');id=target;preview.textContent=p.text;status.textContent='予約済み。30秒以内に新規物理承認し確定。';},()=>{clearList();status.textContent='予約失敗。未保存RAM・競合・容量を確認。';});};
+function result(code){if(code===1){pending=true;uncertain=false;status.textContent='保存中。結果を確認してください。';return;}id=null;pending=uncertain=false;clearList();status.textContent=code===2?'保存完了。再読込み。':code===3?'変更なし。再読込み。':'未完了・結果不明 ('+code+')。再送せず本体を確認。';}
+function unknown(){uncertain=true;status.textContent='通信失敗。確定を再送せず結果を確認してください。';}
+commit.onclick=()=>{if(commit.disabled)return;return run(async()=>result((await post('history-commit',id,1))[0]),unknown);};
+check.onclick=()=>{if(check.disabled)return;return run(async()=>result((await post('history-status',id,1))[0]),unknown);};
+cancel.onclick=()=>{if(cancel.disabled)return;return run(async()=>{await post('history-cancel',id,0);id=null;clearList();status.textContent='取消しました。再読込み。';},unknown);};
+back.onclick=()=>{if(back.disabled)return;return run(async()=>{await post('ui-close',new Uint8Array(0),0);clear();location.assign('/');},()=>{status.textContent='切替失敗。再入場してください。';});};
+function clear(){active=false;if(controller)controller.abort();client.invalidate();clearList();id=null;name.value='';status.textContent='';root.replaceChildren();sync();}
+root.replaceChildren(el('h2','本体履歴・プロファイル'),read,back,status,list,label('対象',item),label('操作',action),label('名称',name),label('復元時削除',evict),label('履歴枠',hist),label('プロファイル枠',profiles),label('縮小時削除（複数選択）',remove),preview,reserve,commit,cancel,check);sync();return {clear};
+}
+const editor=mountHistoryEditor(document.getElementById('history'),document.querySelector('meta[name=keycore-csrf]').content);
+window.addEventListener('pagehide',()=>editor.clear());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
+</script></body></html>)HTML";
+static constexpr char hash[]="rEAY5S7/j3nsBSPSg9LVau+LGqvOfgfgd7cXfZVKmwY=";
+}}
