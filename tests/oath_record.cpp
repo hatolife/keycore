@@ -1,0 +1,27 @@
+#include "../keycore/auth/oath/record.hpp"
+#include <array>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+using Packet=std::array<std::uint8_t,OathRecordBytes>;
+void testRecord(){
+	Packet p{{'K','C','O','A',1,0,1,8,60,0,20,0,7,0,5}};
+	std::memcpy(p.data()+32,"Example",7); std::memcpy(p.data()+288,"alice",5); std::memcpy(p.data()+544,"12345678901234567890",20);
+	OathRecordView v; CHECK(viewOathRecord(p.data(),p.size(),v) && v.kind==OathKind::Totp && v.hash==1 && v.digits==8 && v.period==60 && v.seedSize==20 && v.seed==p.data()+544);
+	auto invalid=[&](std::size_t index,std::uint8_t value){ auto bad=p; bad[index]=value; CHECK(!viewOathRecord(bad.data(),bad.size(),v) && !v.seed && !v.account && !v.issuer); };
+	invalid(0,0); invalid(4,2); invalid(5,2); invalid(6,3); invalid(7,7); invalid(8,14); invalid(8,121); invalid(10,15); invalid(10,129); invalid(13,2); invalid(14,0); invalid(16,1); invalid(24,1); invalid(32,0x80); invalid(32,0x1f); invalid(39,1); invalid(293,1); invalid(564,1);
+	for(std::size_t i=0;i<p.size();++i){ CHECK(!viewOathRecord(p.data(),i,v) && !v.seed); }
+	CHECK(!viewOathRecord(nullptr,p.size(),v));
+	p[32]=0xc2; p[33]=0x80; CHECK(!viewOathRecord(p.data(),p.size(),v)); p[33]=0xa0; CHECK(viewOathRecord(p.data(),p.size(),v));
+	p[5]=1; p[8]=0; p[16]=0xfe; for(unsigned i=17;i<24;++i){ p[i]=0xff; }
+	CHECK(viewOathRecord(p.data(),p.size(),v) && v.kind==OathKind::Hotp && v.counter==UINT64_MAX-1); p[16]=0xff; CHECK(!viewOathRecord(p.data(),p.size(),v));
+}
+void testBrowserRecord(){
+	Packet p{}; std::cin.read(reinterpret_cast<char*>(p.data()),p.size()); CHECK(std::cin.gcount()==static_cast<std::streamsize>(p.size()) && std::cin.peek()==EOF);
+	OathRecordView v; CHECK(viewOathRecord(p.data(),p.size(),v) && v.kind==OathKind::Totp && v.hash==1 && v.digits==8 && v.period==60 && v.seedSize==20 && v.issuerSize==7 && v.accountSize==5);
+	CHECK(std::memcmp(v.seed,"12345678901234567890",20)==0 && std::memcmp(v.issuer,"Example",7)==0 && std::memcmp(v.account,"alice",5)==0);
+	volatile std::uint8_t* b=p.data(); for(std::size_t i=0;i<p.size();++i){ b[i]=0; }
+}
+int main(int argc,char** argv){ if(argc==2 && std::strcmp(argv[1],"--stdin")==0){ testBrowserRecord(); }else{ CHECK(argc==1); testRecord(); } std::cout<<"OATH record PASS\n"; }

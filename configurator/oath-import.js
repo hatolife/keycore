@@ -40,7 +40,22 @@ const KeyCoreOathImport=(()=>{
 		const secret=decodeBase32(params.get('secret'));
 		return {type,account,issuer,algorithm,digits:Number(digits),period:type==='totp'?Number(period):null,counter,secret};
 	}
+	// KCOA v1の登録候補を生成する。通信・保存・IDの割当は行わない。
+	function encodeRegistration(record){
+		if(!record || !['totp','hotp'].includes(record.type) || !['SHA1','SHA256','SHA512'].includes(record.algorithm) || ![6,8].includes(record.digits) || !(record.secret instanceof Uint8Array) || record.secret.length<16 || record.secret.length>128){ fail(); }
+		const totp=record.type==='totp';
+		if(totp?(!Number.isInteger(record.period)||record.period<15||record.period>120||record.counter!==null):(record.period!==null||typeof record.counter!=='bigint'||record.counter<0n||record.counter>=18446744073709551615n)){ fail(); }
+		const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+		function text(value,required){
+			if(typeof value!=='string'||value.length>256||(required&&!value)||/[\u0000-\u001f\u007f-\u009f]/u.test(value)){ fail(); }
+			const bytes=encoder.encode(value); if(bytes.length>256||decoder.decode(bytes)!==value){ fail(); } return bytes;
+		}
+		const issuer=text(record.issuer,false),account=text(record.account,true),out=new Uint8Array(672),view=new DataView(out.buffer);
+		out.set([75,67,79,65,1,totp?0:1,['SHA1','SHA256','SHA512'].indexOf(record.algorithm),record.digits]);
+		view.setUint16(8,totp?record.period:0,true);view.setUint16(10,record.secret.length,true);view.setUint16(12,issuer.length,true);view.setUint16(14,account.length,true);view.setBigUint64(16,totp?0n:record.counter,true);
+		out.set(issuer,32);out.set(account,288);out.set(record.secret,544);return out;
+	}
 	// 呼出し元は登録・取消時に返却バイト列を消去する。JS文字列の物理消去は保証できない。
-	return Object.freeze({decodeBase32,parseUri});
+	return Object.freeze({decodeBase32,parseUri,encodeRegistration});
 })();
 if(typeof module!=='undefined' && module.exports){ module.exports=KeyCoreOathImport; }

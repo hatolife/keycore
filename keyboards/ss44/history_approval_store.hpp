@@ -135,6 +135,15 @@ public:
 		if(!ready() || source_!=Source::Current || context.revision!=revision_ || queued_ || stagedPending() || historyPending_){ out.fill(0); return false; }
 		return service_.readCommittedEntry(scratch_,out,BoardId,context,id,codec_,guard);
 	}
+	// RAM試験適用の候補として確定KCHIだけを借用出力へコピーする。Flashは変更しない。
+	template<class ReadGuard> bool readCommittedHistoryImage(keycore::HistoryResizeContext context,std::uint32_t id,std::uint8_t* out,std::size_t capacity,std::size_t& written,ReadGuard guard){
+		written=0;
+		if(!out || capacity<Codec::ImageBytes){ return false; }
+		std::fill_n(out,Codec::ImageBytes,0);
+		if(!ready() || source_!=Source::Current || context.revision!=revision_ || queued_ || stagedPending() || historyPending_){ return false; }
+		if(!service_.readCommittedImage(scratch_,out,capacity,BoardId,context,id,codec_,guard)){ return false; }
+		written=Codec::ImageBytes; return true;
+	}
 	HistoryApprovalStore(Master& master,keycore::DynamicKeymap& map,Port& port):master_(master),map_(map),codec_(map),runtime_(master,map),service_(port,{Codec::ImageBytes,64,32,256,4096,40960}){}
 	HistoryApprovalStore(const HistoryApprovalStore&)=delete;
 	HistoryApprovalStore& operator=(const HistoryApprovalStore&)=delete;

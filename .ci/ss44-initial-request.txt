@@ -1,2 +1,2 @@
-Milestone 4 static Flash streaming and memory size
-main 68c9ed069be94e0d746d4e91a8b367194d7ab535
+Milestone 4 history RAM trial and OATH record verification
+main 93a5837643d0d2f378fec1ffe4ffc45939f9451c

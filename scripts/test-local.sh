@@ -19,6 +19,7 @@ run_cpp(){
 	python3 tests/test_history_backup_native.py "$root/build/test-$name/keycore_history_backup_codec_tests"
 	if command -v node >/dev/null 2>&1; then
 		"$root/build/test-$name/keycore_manager_http_history_ui_tests" --response | node tests/manager_history_page.js
+		node tests/oath_import.js --record | "$root/build/test-$name/keycore_oath_record_tests" --stdin
 	fi
 	cmake -S keyboards/ss44 -B "build/test-ss44-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DKEYCORE_ROOT="$root/keycore" "$@"
 	cmake --build "build/test-ss44-$name"

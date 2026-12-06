@@ -14,7 +14,7 @@ template<class Runtime,class Store,class Port> class ManagerHttpSettingsService 
 	History history_;
 	ManagerHttpHistoryRead<Store> read_;
 public:
-	ManagerHttpSettingsService(Runtime& runtime,typename Runtime::Legacy& scratch,Store& store,Port& port,std::uint32_t board,std::uint64_t device,ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator):port_(port),configuration_(runtime,scratch,board,access,coordinator),writer_(store,access,coordinator,device),history_(writer_,access,owner),read_(store,access,owner,coordinator){}
+	ManagerHttpSettingsService(Runtime& runtime,typename Runtime::Legacy& scratch,Store& store,Port& port,std::uint32_t board,std::uint64_t device,ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator):port_(port),configuration_(runtime,scratch,board,access,coordinator),writer_(store,access,coordinator,device),history_(writer_,access,owner),read_(store,access,owner,coordinator,device){}
 	ManagerHttpSettingsService(const ManagerHttpSettingsService&)=delete;
 	ManagerHttpSettingsService& operator=(const ManagerHttpSettingsService&)=delete;
 	ManagerHttpRoute configurationRoute(){

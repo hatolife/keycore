@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {decodeBase32,parseUri}=require('../configurator/oath-import.js');
+const {decodeBase32,parseUri,encodeRegistration}=require('../configurator/oath-import.js');
 const seed='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 assert.equal(Buffer.from(decodeBase32(seed.toLowerCase())).toString(),'12345678901234567890');
 const base='otpauth://totp/Example%3Aalice?secret='+seed;
@@ -14,4 +14,12 @@ for(const text of [base+'&secret='+seed,base+'&issuer=Other',base+'&counter=0',b
 for(const text of ['', '0'.repeat(32), 'A'.repeat(27)+'=', 'A'.repeat(207), 'A'.repeat(26)+'=']){ assert.throws(()=>decodeBase32(text)); }
 assert.equal(decodeBase32('A'.repeat(26)+'======').length,16);
 assert.equal(decodeBase32('A'.repeat(205)).length,128);
-console.log('OATH import PASS');
+const candidate=parseUri(base+'&issuer=Example&digits=8&algorithm=SHA256&period=60');
+const encoded=encodeRegistration(candidate),view=new DataView(encoded.buffer);
+assert.equal(encoded.length,672);assert.deepEqual(Array.from(encoded.slice(0,16)),[75,67,79,65,1,0,1,8,60,0,20,0,7,0,5,0]);
+assert.equal(view.getBigUint64(16,true),0n);assert.equal(Buffer.from(encoded.slice(544,564)).toString(),'12345678901234567890');assert(encoded.slice(564).every(x=>x===0));
+for(const bad of [{period:14},{counter:0n},{digits:7},{issuer:'\u0080'},{account:'あ'.repeat(86)},{account:'\ud800'},{account:''},{secret:new Uint8Array(15)}])assert.throws(()=>encodeRegistration({...candidate,...bad}));
+const hotp=parseUri(base.replace('/totp/','/hotp/')+'&counter=18446744073709551614'),hotpBytes=encodeRegistration(hotp);
+assert.equal(hotpBytes[5],1);assert.equal(new DataView(hotpBytes.buffer).getBigUint64(16,true),18446744073709551614n);hotp.secret.fill(0);hotpBytes.fill(0);
+if(process.argv[2]==='--record'){require('node:fs').writeFileSync(1,encoded);}else{console.log('OATH import PASS');}
+encoded.fill(0);candidate.secret.fill(0);

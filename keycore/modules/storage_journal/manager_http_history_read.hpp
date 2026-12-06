@@ -1,11 +1,13 @@
 #pragma once
 #include <configuration.hpp>
+#include <keymap_image.hpp>
+#include <history_resize_confirmation.hpp>
 #include <algorithm>
 #include <cstring>
 #include <keycore/manager_http_router.hpp>
 #include <keycore/manager_write_coordinator.hpp>
 namespace keycore {
-// 確定済み履歴の診断・項目メタデータのみを既存op20/21/22形式で返す。設定画像・Flash操作は公開しない。
+// 確定済み履歴の診断と、明示接続時のみ選択された非機密設定画像を返す。Flash操作は公開しない。
 template<class Store> class ManagerHttpHistoryRead {
 	using S=ManagerHttpStatus;
 	Store& store_;
@@ -15,6 +17,10 @@ template<class Store> class ManagerHttpHistoryRead {
 	ManagerHttpPeer response_{};
 	ConfigPacket baseline_{};
 	std::uint32_t session_=0;
+	const std::uint64_t device_;
+	// 既存の診断専用ストアは設定画像の取得を提供しない。
+	template<class Storage,class Guard> static auto readImage(Storage& s,HistoryResizeContext c,std::uint32_t id,std::uint8_t* out,std::size_t cap,std::size_t& n,Guard guard,int)->decltype(s.readCommittedHistoryImage(c,id,out,cap,n,guard)){ return s.readCommittedHistoryImage(c,id,out,cap,n,guard); }
+	template<class Storage,class Guard> static bool readImage(Storage&,HistoryResizeContext,std::uint32_t,std::uint8_t*,std::size_t,std::size_t&,Guard,long){ return false; }
 	void clear(){ response_={}; baseline_={}; session_=0; }
 	bool allowed(const ManagerHttpPeer& p,std::uint32_t now,std::uint32_t& session){
 		session=0;
@@ -34,15 +40,31 @@ template<class Store> class ManagerHttpHistoryRead {
 		}
 	}
 public:
-	ManagerHttpHistoryRead(Store& store,ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator):store_(store),access_(access),owner_(owner),coordinator_(coordinator){}
+	ManagerHttpHistoryRead(Store& store,ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,std::uint64_t device=0):store_(store),access_(access),owner_(owner),coordinator_(coordinator),device_(device){}
 	ManagerHttpHistoryRead(const ManagerHttpHistoryRead&)=delete;
 	ManagerHttpHistoryRead& operator=(const ManagerHttpHistoryRead&)=delete;
-	static bool matches(const ManagerHttpRequest& req){ return req.post && req.path.equals("/api/v1/history-diagnostic"); }
+	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/history-diagnostic") || req.path.equals("/api/v1/history-image")); }
 	S dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& peer,std::uint32_t now,std::uint8_t* out,std::size_t capacity,std::size_t& written){
 		written=0; clear();
 		if(!matches(req)){ return S::NotFound; }
 		std::uint32_t session=0;
 		if(!allowed(peer,now,session)){ return S::Denied; }
+		if(req.path.equals("/api/v1/history-image")){
+			if(!device_){ return S::NotFound; }
+			if(!req.body.data || req.body.size!=8 || !out){ return S::Invalid; }
+			const auto* data=reinterpret_cast<const std::uint8_t*>(req.body.data);
+			const auto revision=imageRead32(data),id=imageRead32(data+4);
+			if(!revision || !id){ return S::Invalid; }
+			const auto ticket=coordinator_.beginRead(now); if(!ticket){ return S::Busy; }
+			store_.diagnostic(baseline_);
+			std::uint32_t current=0;
+			auto guard=[&](){ ConfigPacket after{}; store_.diagnostic(after); return after==baseline_ && allowed(peer,now,current) && current==session; };
+			const bool sameRevision=baseline_[4]==3 && baseline_[9] && imageRead32(baseline_.data()+12)==revision;
+			const bool ok=sameRevision && readImage(store_,{device_,peer.channel,revision},id,out,capacity,written,guard,0);
+			const bool released=coordinator_.finishRead(ticket);
+			if(!ok || !released || !guard() || !written){ if(written<=capacity){ std::fill_n(out,written,0); } written=0; clear(); return sameRevision?S::Failed:S::Conflict; }
+			response_=peer; session_=session; return S::Ok;
+		}
 		if(!req.body.data || req.body.size!=ConfigPacket{}.size() || !out || capacity<ConfigPacket{}.size()){ return S::Invalid; }
 		ConfigPacket request{},result{}; std::memcpy(request.data(),req.body.data,request.size());
 		if(request[0]!=1 || request[1]<20 || request[1]>22 || request[3]){ return S::Invalid; }
