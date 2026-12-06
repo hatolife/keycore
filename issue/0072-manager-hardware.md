@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico自動開始診断版で本体HTTP GETとキーマップPOSTがともに200・配送完了。FIN修正後curl実機合格。ブラウザー読取り再試験・物理操作版・異常系等は未確認。
+進捗: Pico自動開始診断版で本体HTTP GET、キーマップPOST、ブラウザーKCKM形式・CRC・Board ID/寸法検証成功。物理操作版・異常系・変更/保存等は未確認。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -99,3 +99,8 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 
 - 利用者報告: `8055101` 修正後として、自動開始診断版でGET後 status=2、http_event=10、accepted=1、delivered=1、peer_fin=1。取得したCSRFでPOST /api/v1/keymapを実行し、HTTP 200 OK、application/octet-stream、Content-Length 40、curl終了コード0。POST後 status=2、http_event=10、accepted=2、delivered=2、peer_fin=2。正常FIN処理修正後に従来の接続リセットが解消し、GETから別TCP接続のPOSTまで実機通信成功と判定する。
 - 応答長はPico既定2層3キーのKCKM形式（16+4*2*3=40）と一致。実際の応答本文・CRC・Board IDと各アクションの照合は未実施。ブラウザーのRead keymap再試験は未実施。物理操作版の入場/停止・異常系・認証/キーボード並行動作・ビルドSHAとUF2 SHA256も未確認。完了条件は維持する。CSRF値は記録しない。
+
+### ブラウザーによる本体キーマップ読取り成功（2026-12-06）
+
+- 利用者からKeyCore Managerの `Board 5049434f / 2 layers / 3 keys` 表示画面を受領。自動開始診断版のRead keymap操作が成功し、既存JavaScriptのHTTP成功・Content-Type・Content-Length・KCKM magic/version・寸法・CRC32検査を通過したと判定する。Board IDと寸法はPicoの既定値と一致。
+- 各キーのアクション値は画面に表示されないため、全アクション内容の照合は未確認。物理操作必須版の入場/停止・期限・負試験、FIDO/Keyboardとの並行動作、書込み/永続化、Secure、SS44、実ビルドSHA/UF2 SHA256も未確認。0072の完了条件は維持する。
