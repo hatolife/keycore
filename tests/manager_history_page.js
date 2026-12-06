@@ -42,7 +42,7 @@ async function main(){
 		}
 		else{v.setUint32(4,7,true);if(p[1]===21){v.setUint32(10,1,true);r[14]=3;r[15]=3;}else if(p[9]===0){r.set([65,66,67],8);}}
 		if(delayed){await new Promise(resolve=>resume=resolve);}
-		return new Response(r,{headers:{'Content-Type':'application/octet-stream','Content-Length':'16'}});
+		return new Response(r,{status:historyMode==='conflict'&&p[1]===21?409:200,headers:{'Content-Type':'application/octet-stream','Content-Length':'16'}});
 	}});
 	vm.runInContext(script,context);
 	assert.equal(requests.length,0);
@@ -55,8 +55,14 @@ async function main(){
 	historyMode='full';
 	await button.onclick();assert.match(info.textContent,/固定予約との差 0KiB$/);
 	historyMode='stale';
-	await button.onclick();assert.match(info.textContent,/^取得に失敗しました。/);assert.doesNotMatch(info.textContent,/KiB/);assert.equal(list.children.length,0);
+	const staleStart=requests.length,staleRead=button.onclick();
+	assert.equal(list.children.length,0);assert.equal(info.textContent,'読み込み中。');
+	await staleRead;assert.deepEqual(requests.slice(staleStart),[20,21,22,22,22,22,20]);assert.match(info.textContent,/^確定履歴が更新されました。/);assert.doesNotMatch(info.textContent,/KiB/);assert.equal(list.children.length,0);
+	historyMode='conflict';
+	const conflictStart=requests.length;
+	await button.onclick();assert.deepEqual(requests.slice(conflictStart),[20,21]);assert.match(info.textContent,/^確定履歴が更新されました。/);assert.equal(list.children.length,0);
 	historyMode='default';
+	await button.onclick();assert.match(info.textContent,/^改訂 7 /);assert.equal(list.children.length,1);
 	const previousRequests=requests.length;
 	await read.onclick();assert.equal(status.textContent,'SS44 / 5 layers / 44 keys / Tap Dance 0 (current RAM)');
 	for(const mode of ['keymap-crc','dance-crc','padding','size','board','reserved','truncated','denied']){configMode=mode;await read.onclick();assert.match(status.textContent,/Read failed/);}
