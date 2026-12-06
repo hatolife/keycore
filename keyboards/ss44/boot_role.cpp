@@ -17,11 +17,11 @@ extern "C" void keycore_ss44_boot_role(){
 	bool master=false;
 	while(to_ms_since_boot(get_absolute_time())-start<2000u){
 		const bool reset=(usb_hw->sie_status & USB_SIE_STATUS_BUS_RESET_BITS)!=0;
-		if(reset){ usb_hw_clear->sie_status=USB_SIE_STATUS_BUS_RESET_BITS; }
+		if(reset){ usb_hw->sie_status=USB_SIE_STATUS_BUS_RESET_BITS; }
 		if(evidence.sample(reset,static_cast<std::uint16_t>(usb_hw->sof_rd & USB_SOF_RD_BITS))){ master=true; break; }
 		sleep_us(100);
 	}
-	usb_hw_clear->sie_ctrl=USB_SIE_CTRL_PULLUP_EN_BITS;
+	usb_hw->sie_ctrl &= ~USB_SIE_CTRL_PULLUP_EN_BITS;
 	reset_block(RESETS_RESET_USBCTRL_BITS);
 	unreset_block_wait(RESETS_RESET_USBCTRL_BITS);
 	if(!master){ ss44::runSlave(); }

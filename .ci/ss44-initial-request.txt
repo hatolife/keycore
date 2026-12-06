@@ -1,2 +1,2 @@
-SS44 initial unified UF2, fix strict declaration
-main c28ee20939ac212b3028026dc9af35b5eff3bce0
+SS44 initial unified UF2, pinned SDK register fix
+main f5964de7137a6aad12a6e007d915af55b536580a
