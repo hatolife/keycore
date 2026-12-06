@@ -11,6 +11,7 @@ def main():
 	root=Path(__file__).resolve().parents[1]/'configurator'
 	for source,marker,names in (
 		('kckm.js','KCKM CODEC',('index.html','online.html','vial-import.html')),
+		('kctd.js','KCTD CODEC',('online.html',)),
 		('key_layout.js','KEY LAYOUT',('index.html','online.html')),
 	):
 		code=(root/source).read_text(encoding='utf-8')

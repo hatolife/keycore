@@ -136,6 +136,14 @@ case "$manager_ncm" in
 		name="$name-manager-ncm-preview" ;;
 	*) printf 'Invalid KEYCORE_MANAGER_NCM_PREVIEW\n' >&2; exit 2 ;;
 esac
+# SS44のNCM評価版は既存の48KiB保存構成と個別承認を使用し、設定HIDを提供しない。
+ss44_manager_ncm=${KEYCORE_SS44_MANAGER_NCM_PREVIEW:-0}
+case "$ss44_manager_ncm" in
+	0) ;;
+	1) [ "$ss44_history" = 1 ] && [ "$ss44_presence" = 1 ] && [ "$ss44_source" = matrix ] && [ "$ss44_style" = operation ] && [ "$manager_ncm" = 0 ] && [ "$entropy_eval" = 0 ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] || { printf 'SS44 Manager NCM requires history48, local FIDO presence and matrix operation approval\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_MANAGER_NCM_PREVIEW=ON ;;
+	*) printf 'Invalid KEYCORE_SS44_MANAGER_NCM_PREVIEW\n' >&2; exit 2 ;;
+esac
 : "${PICO_FIDO_DIR:?Set PICO_FIDO_DIR to the Pico Fido checkout}"
 : "${PICO_SDK_PATH:?Set PICO_SDK_PATH to the Pico SDK checkout}"
 for cmd in git cmake ninja arm-none-eabi-gcc python3; do
@@ -160,13 +168,16 @@ build="$run/output"
 source="$PICO_FIDO_DIR"
 if [ "$mode" != baseline ]; then
 	source="$run/source"
-	if [ "$manager_ncm" = 1 ]; then
+	if [ "$manager_ncm" = 1 ] || [ "$ss44_manager_ncm" = 1 ]; then
 		python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode" --manager-ncm-preview
 	else
 		python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode"
 	fi
 fi
 if [ "$entropy_eval" = 1 ]; then python3 "$root/scripts/stage-entropy.py" "$source"; fi
+if [ "$ss44_manager_ncm" = 1 ]; then
+	python3 "$root/scripts/stage-manager-basic.py" "$source" --ss44
+fi
 if [ "$manager_ncm" = 1 ]; then
 	python3 "$root/scripts/stage-manager-basic.py" "$source"
 	python3 "$root/scripts/stage-tinyusb-ncm.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
@@ -186,9 +197,13 @@ case "$reserve" in
 	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
 esac
 if [ "$port" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source"; fi
-if [ "$ss44_restore" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source" --ss44-restore; fi
+if [ "$ss44_restore" = 1 ]; then
+	if [ "$ss44_manager_ncm" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source" --ss44-restore --manager-ncm;
+	else python3 "$root/scripts/attach-reserved-port.py" "$source" --ss44-restore; fi
+fi
 if [ "$usb_completion" = 1 ] || [ "$ram_config" = 1 ]; then
-	python3 "$root/scripts/stage-tinyusb-save.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
+	if [ "$ss44_manager_ncm" = 1 ]; then python3 "$root/scripts/stage-tinyusb-save.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb" --with-ncm;
+	else python3 "$root/scripts/stage-tinyusb-save.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"; fi
 	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb"
 fi
 if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON; fi
@@ -213,6 +228,7 @@ if [ "$ss44_style" != timed ]; then name="$name-$ss44_style"; fi
 if [ "$ss44_dance" = 1 ]; then name="$name-tap-dance"; fi
 if [ "$ss44_history" = 1 ]; then name="$name-history48"; fi
 if [ "$ss44_presence" = 1 ]; then name="$name-local-presence"; fi
+if [ "$ss44_manager_ncm" = 1 ]; then name="$name-manager-ncm"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 if [ "$ss44_history" = 1 ]; then profile=history48; fi

@@ -46,7 +46,7 @@ public:
 	ManagerHttpHistory(ManagerHistoryWrite<Store>& writer,ManagerAccess& access,ManagerOwnerSession& owner):writer_(writer),access_(access),owner_(owner){}
 	ManagerHttpHistory(const ManagerHttpHistory&)=delete;
 	ManagerHttpHistory& operator=(const ManagerHttpHistory&)=delete;
-	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/history-prepare") || req.path.equals("/api/v1/history-save-prepare") || req.path.equals("/api/v1/history-auth-begin") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status")); }
+	static bool matches(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/history-prepare") || req.path.equals("/api/v1/history-save-prepare") || req.path.equals("/api/v1/history-save-prepare-edit") || req.path.equals("/api/v1/history-auth-begin") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status")); }
 	void poll(std::uint32_t now){
 		if(!target_){ return; }
 		if(!same(peer_,target_,now)){ writer_.cancel(); clear(); return; }
@@ -60,14 +60,15 @@ public:
 		written=0; const auto now=clock(); poll(now);
 		if(!matches(req)){ return S::NotFound; }
 		if(!allowed(peer,now)){ return S::Denied; }
-		const bool save=req.path.equals("/api/v1/history-save-prepare");
-		if(!save && !req.body.data){ return S::Invalid; }
+		const bool compare=req.path.equals("/api/v1/history-save-prepare-edit");
+		const bool save=compare || req.path.equals("/api/v1/history-save-prepare");
+		if((!save || compare) && !req.body.data){ return S::Invalid; }
 		if(save || req.path.equals("/api/v1/history-prepare")){
 			if(writer_.pending()){ return S::Busy; }
-			if(!out || capacity<8 || (save && req.body.size) || (!save && req.body.size!=48)){ return S::Invalid; }
+			if(!out || capacity<8 || (save && !compare && req.body.size) || (compare && req.body.size!=std::tuple_size<typename Store::SaveImage>::value) || (!save && req.body.size!=48)){ return S::Invalid; }
 			std::uint64_t target=0;
 			if(save){
-				if(!peer.connection || !writer_.prepareSave(peer,target,clock,guard) || !target){ return S::Denied; }
+				if(!peer.connection || !writer_.prepareSave(peer,target,clock,guard,compare?reinterpret_cast<const std::uint8_t*>(req.body.data):nullptr,compare?req.body.size:0) || !target){ return S::Denied; }
 			}else{
 				const auto* p=reinterpret_cast<const std::uint8_t*>(req.body.data); const auto revision=imageRead32(p); const auto kind=p[4];
 				if(!revision || kind>6){ return S::Invalid; }

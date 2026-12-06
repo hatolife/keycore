@@ -8,7 +8,7 @@ import sys
 LOW_FLASH_BLOB = '3b6ad9ad10cb60bb22bf8108162603fc5ce2c22e'
 
 
-def attach(stage, ss44_restore=False):
+def attach(stage, ss44_restore=False, manager_ncm=False):
 	# 元の上流ソースではなく、prepare-firmware.pyで作成した統合ステージだけを変更する。
 	cmake = stage / 'CMakeLists.txt'
 	low = stage / 'pico-keys-sdk/src/fs/low_flash.c'
@@ -18,7 +18,9 @@ def attach(stage, ss44_restore=False):
 		raise ValueError('refuse to modify upstream checkout')
 	build, source, raw, entry = cmake.read_text(), usb.read_text(), low.read_bytes(), main.read_text()
 	blob = hashlib.sha1(b'blob '+str(len(raw)).encode('ascii')+b'\0'+raw).hexdigest()
-	if blob != LOW_FLASH_BLOB or '# KeyCore integration' not in build or 'if(KEYCORE_RESERVED_LINKER)' not in build or 'ITF_HID_CONFIG' not in source:
+	if manager_ncm and (not ss44_restore or 'SS44 Manager NCM evaluation' not in build or 'ITF_HID_CONFIG' in source):
+		raise ValueError('unexpected SS44 NCM stage')
+	if blob != LOW_FLASH_BLOB or '# KeyCore integration' not in build or 'if(KEYCORE_RESERVED_LINKER)' not in build or (not manager_ncm and 'ITF_HID_CONFIG' not in source):
 		raise ValueError('unexpected staged upstream source')
 	for anchor in ('static void *(*card_locked_func)(void *) = NULL;', 'bool is_busy(void) {', 'queue_t usb_to_card_q = {0};', 'queue_t card_to_usb_q = {0};'):
 		if source.count(anchor) != 1:
@@ -79,9 +81,10 @@ def main():
 	p = argparse.ArgumentParser(description=__doc__)
 	p.add_argument('stage', type=Path)
 	p.add_argument('--ss44-restore', action='store_true')
+	p.add_argument('--manager-ncm', action='store_true')
 	a = p.parse_args()
 	try:
-		attach(a.stage, a.ss44_restore)
+		attach(a.stage, a.ss44_restore, a.manager_ncm)
 	except (OSError, ValueError) as error:
 		print(error, file=sys.stderr)
 		return 1

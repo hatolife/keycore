@@ -39,6 +39,20 @@ class StageManagerBasicTest(unittest.TestCase):
 			with self.assertRaises(ValueError):
 				mod.stage(root)
 
+	def test_ss44_stage(self):
+		with tempfile.TemporaryDirectory() as directory:
+			root = Path(directory)
+			self.fixture(root,FILES)
+			mod.stage(root,ss44=True)
+			cm = (root/'CMakeLists.txt').read_text()
+			self.assertIn('NOT KEYCORE_SS44_MANAGER_NCM_PREVIEW',cm)
+			self.assertIn('NOT KEYCORE_SS44_HISTORY48_PREVIEW',cm)
+			self.assertIn('NOT KEYCORE_SS44_FIDO_LOCAL_PRESENCE',cm)
+			self.assertIn('add_compile_definitions(USB_ITF_LWIP=1 SS44_MANAGER_NCM_PREVIEW=1)',cm)
+			self.assertNotIn('manager_ncm_preview.cpp',cm)
+			self.assertIn('pico_lwip pico_lwip_nosys pico_unique_id',cm)
+			self.assertNotIn('rest_task', (root/'pico-keys-sdk/src/main.c').read_text())
+
 	def test_reject_unsafe_or_changed_stage(self):
 		for path, suffix in (('pico-keys-sdk/src/usb/usb.c','ITF_HID_CONFIG'),('pico-keys-sdk/src/usb/usb_descriptors.c','desc_hid_report_config'),('pico-keys-sdk/src/main.c','    rest_task();\n')):
 			with tempfile.TemporaryDirectory() as directory:

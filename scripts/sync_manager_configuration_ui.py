@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def generate(root):
-	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in ('kckm.js', 'manager-configuration.js'))
+	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in ('kckm.js', 'kctd.js', 'manager-configuration.js'))
 	script += "const editor=mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);\nwindow.addEventListener('pagehide',()=>editor.clear());\ndocument.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});\n"
 	if '</script' in script.lower() or ')HTML"' in script:
 		raise ValueError('unsafe script delimiter')

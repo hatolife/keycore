@@ -54,13 +54,17 @@ struct Fixture {
 	Link link; ManagerAccess access{{true,true,false}}; ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner};
 	Settings settings{runtime,scratch,store,link,BoardId,77,access,owner,coordinator};
 #ifdef SS44_MANAGER_EDIT_PAGE_TEST
-	Page page{access,link,settings.configurationRoute()};
+	Page page{access,link,settings.configurationRoute(),settings.historyRoute()};
 #else
 	Page page{access,link,settings.configurationRoute(),settings.historyReadRoute()};
 #endif
 	int netif=0; unsigned closed=0; std::uint32_t generation=1; std::uint64_t connection=0; std::string token;
 	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",BodyCapacity,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this};
+	#ifdef SS44_MANAGER_EDIT_PAGE_TEST
+	ManagerHttpExchange<5120,16896> exchange{channel}; ManagerUsbHttp<5120,16896> usb{access,exchange,&netif};
+#else
 	ManagerHttpExchange<5120,12288> exchange{channel}; ManagerUsbHttp<5120,12288> usb{access,exchange,&netif};
+#endif
 	void boot(){
 		flash.boot=true; CHECK(store.restoreAtBoot()); flash.boot=false; CHECK(store.ready());
 		CHECK(map.set(0,0,key(4))); auto yes=[](){ return true; }; CHECK(store.beginStagedSave(map,true,true,yes)==StagedStoreResult::Pending);
@@ -77,7 +81,7 @@ struct Fixture {
 	}
 	bool prepare(){ return usb.prepare(connection,[&](){ return page.clock(); },[&](std::uint8_t* out,std::size_t n){ return page.random(out,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ return page.render(r,p,csrf,out,cap,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ return page.api(r,p,now,out,cap,n); }); }
 	Send send(std::string& out){ return usb.send(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); },[&](const char* p,std::size_t n){ const auto size=std::min<std::size_t>(n,137); out.append(p,size); return size; }); }
-	std::string finish(){ std::string out; Send r=Send::Pending; for(unsigned i=0;i<100 && r==Send::Pending;++i){ r=send(out); } CHECK(r==Send::AwaitDelivery); CHECK(usb.delivered(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); })); page.responseComplete(connection,true); return out; }
+	std::string finish(){ std::string out; Send r=Send::Pending; for(unsigned i=0;i<150 && r==Send::Pending;++i){ r=send(out); } CHECK(r==Send::AwaitDelivery); CHECK(usb.delivered(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); })); page.responseComplete(connection,true); return out; }
 	void open(){
 		CHECK(request("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
 		const std::string marker="name=\"keycore-csrf\" content=\""; const auto pos=response.find(marker); CHECK(pos!=std::string::npos); token=response.substr(pos+marker.size(),32);
@@ -110,8 +114,27 @@ void testPage(){
 	CHECK(Fixture::body(f.call("configuration-prepare-edit",baseline+candidate),409).empty());
 	id=Fixture::body(f.call("configuration-prepare-edit",candidate+baseline),200); CHECK(id.size()==8);
 	CHECK(Fixture::body(f.call("configuration-cancel",id),200).empty()); CHECK(Fixture::body(f.call("configuration-commit",id),403).empty());
-	for(const auto* path:{"configuration-prepare","configuration-auth-begin","history-diagnostic","history-save-prepare","history-commit","credentials"}){ CHECK(Fixture::body(f.call(path),404).empty()); }
-	CHECK(f.flash.operations==operations && f.master.danceCount()==1 && f.actions[0].usage==10);
+	for(const auto* path:{"configuration-prepare","configuration-auth-begin","history-diagnostic","history-save-prepare","history-auth-begin","credentials"}){ CHECK(Fixture::body(f.call(path),404).empty()); }
+	// 既存Tap Danceを含む画像を新規割当へ変更し、実Masterへ適用する。
+	DanceEntry entries[2]={{1,0,{{key(20),{},{}},key(21),1}},{2,0,{{key(4),key(5),{}},key(6),2}}};
+	auto* dance=draft.data()+HistoryRuntime::Codec::HeaderBytes+keyBytes; const auto danceSize=danceImageSize(f.map,2);
+	std::fill(dance,draft.data()+draft.size(),0); CHECK(saveDanceImage(f.map,BoardId,entries,2,dance,danceSize)); imageWrite32(draft.data()+12,static_cast<std::uint32_t>(danceSize)); CHECK(f.runtime.valid(draft));
+	const std::string next(reinterpret_cast<const char*>(draft.data()),draft.size());
+	id=Fixture::body(f.call("configuration-prepare-edit",candidate+next),200); CHECK(id.size()==8 && f.coordinator.physical(2,f.link.now));
+	CHECK(Fixture::body(f.call("configuration-commit",id),200).empty() && Fixture::body(f.call("configuration"),200)==next);
+	CHECK(f.flash.operations==operations && f.master.danceCount()==2 && f.actions[0].usage==10);
+	CHECK(Fixture::body(f.call("history-save-prepare-edit",candidate),403).empty());
+	CHECK(Fixture::body(f.call("history-save-prepare-edit",next.substr(1)),400).empty());
+	id=Fixture::body(f.call("history-save-prepare-edit",next),200); CHECK(id.size()==8);
+	CHECK(Fixture::body(f.call("history-commit",id),200)==std::string(1,4)); CHECK(f.flash.operations==operations);
+	id=Fixture::body(f.call("history-save-prepare-edit",next),200); CHECK(id.size()==8 && f.coordinator.physical(3,f.link.now));
+	CHECK(Fixture::body(f.call("history-commit",id),200)==std::string(1,1)); CHECK(f.flash.operations==operations);
+	for(unsigned i=0;i<110;++i){ f.settings.advance(); }
+	CHECK(Fixture::body(f.call("history-status",id),200)==std::string(1,2)); CHECK(f.flash.operations>operations);
+	// 保存後に別のMasterを構築し、永続画像を復元して確認する。
+	Keymap restored=defaultKeymap(); DynamicKeymap restoredMap(restored.data(),KeyCount,Layers); Master restoredMaster(restored,175,10,60); Store restoredStore(restoredMaster,restoredMap,f.flash);
+	f.flash.boot=true; CHECK(restoredStore.restoreAtBoot()); f.flash.boot=false;
+	HistoryRuntime restoredRuntime(restoredMaster,restoredMap); HistoryRuntime::Image restoredImage{}; CHECK(restoredRuntime.capture(f.scratch,restoredImage)); CHECK(std::string(reinterpret_cast<const char*>(restoredImage.data()),restoredImage.size())==next);
 }
 #else
 void testPage(){

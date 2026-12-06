@@ -1,18 +1,18 @@
 # 0005 Pico 1 実機認証試験
 
 親: [0064 実機検証](0064-hardware-validation.md)
-状態: 未着手
-進捗: 最小認証版のUF2と書込み手順を準備済み。書込みと認証試験は未実施。
+状態: 作業中
+進捗: USB修正後minimalのFIDO HID列挙、PIN管理・保持、Yubico WebAuthn登録・認証・再接続後認証、物理承認と誤PINの負試験に成功。U2F、資格情報削除、更新時保持等の試験待ち。
 対象: A06
 依存: 0003
 
 ## 完了条件
 
-- [ ] 試作用 Pico 1 に UF2 を書き込み、USB 認識を確認する。
+- [x] 試作用 Pico 1 に UF2 を書き込み、USB 認識を確認する。
 - [ ] FIDO2/U2F、PIN 設定・変更・誤入力、物理承認の有無を確認する。
 - [ ] 認証情報の登録・使用・削除、電源再投入後の永続性を確認する。
 - [ ] 標準版と最小構成の違いを確認する。
-- [ ] ファームウェア更新後の認証情報保持を検証する。
+- [x] ファームウェア更新後の認証情報保持を検証する（minimal→integratedの試験範囲）。
 
 実アカウントの重要な鍵は登録しない。試験用認証情報を使用する。リセット等はデータ消失を明示した上で実施する。
 
@@ -37,3 +37,44 @@ SS44は対象ボードと左右の役割を確認してから各子チケット�
 5. 上の完了条件に沿って、FIDO2とU2F、PIN、再接続後の永続性を個別に記録する。
    OS、試験ツールの版、UF2のSHA-256、操作、期待結果、実測結果を残す。
    PIN・資格情報・秘密鍵の値は記録しない。
+
+## 実機試験（2026-12-06、Windows）
+
+- 試験用Pico 1にbaseline/minimal/integratedを書込み。UF2の個別SHA-256、OSビルド番号は未採取。
+- baseline: VID 2E8A/PID 10FE、HID-compliant fido、Keyboard、CCID、WebCCIDが正常列挙。Windows HelloのセキュリティキーPIN追加画面に到達。PIN登録・認証は未試験。
+- minimal: USB入力デバイス、HidUsb、Code 10、ProblemStatus 0xC000000E（STATUS_NO_SUCH_DEVICE）。Windows Helloは挿入待ち。FIDO認識失敗。
+- integrated: USB Composite DeviceがError。詳細ProblemCodeは未採取。[0066](0066-composite-hardware.md) 参照。
+- 固定上流のUSB 2.10宣言とWCID無効時のBOS非提供の不整合を修正候補とする。ステージング処理でWCID無効時はUSB 2.00を宣言。原因確定には修正後の実機比較が必要。
+
+### USB修正後の再試験（2026-12-06）
+
+- `cf4a042a823fcf28bf00788209d1b5ea2f3ffe97` のBOS非提供時USB 2.00宣言修正後の試験として、利用者からWindows PnPの `HID-compliant fido` および `USB 入力デバイス` がともに `OK`（VID 2E8A/PID 10FE、非複合HID構成）との報告を受領。minimalのUSB列挙・HID開始を合格とする。実際のビルドコミット・UF2 SHA-256は未採取。
+- 修正前のCode 10が解消したことからBOS不整合を有力な原因と判断する。USBパケットによる原因の直接確認は未実施。
+- CTAP通信、PIN、FIDO2/U2F登録・認証、物理承認、永続性および修正版integratedの実機試験は未確認。
+
+### Windows Hello PIN管理試験（2026-12-06）
+
+修正後minimalについて、利用者から次の5項目がすべて成功したとの報告を受領。
+
+- [x] Windows Helloのセキュリティキー管理で認識。
+- [x] タッチ要求時のBOOTSEL押下・解放で進行。
+- [x] PIN追加。
+- [x] USB再接続後のPIN保持。
+- [x] PIN変更。
+
+CTAPのPIN管理通信は合格とする。物理承認の省略・事前押下の拒否、誤PIN、FIDO2/U2Fの資格情報登録・認証・削除・永続化、ファームウェア更新時の保持は未確認。PIN値は記録しない。実際のビルドコミットおよびUF2 SHA-256は未採取。
+
+### WebAuthn登録試験（2026-12-06）
+
+- 利用者から [Yubico WebAuthn Technical Demo](https://demo.yubico.com/webauthn-technical/registration) の `Registration completed!` 画面を受領。修正後minimalを選択した前提でWebAuthn登録成功と記録する。`Device not verified / Unknown device` と表示され、アテステーションの信頼性は未検証。
+- 認証（GetAssertion）、discoverable credentialの有無、電源再投入後の資格情報保持、異常系は未確認。WebAuthn.ioとWebAuthn.meでは試験が進まなかったが、原因は未特定。
+
+### WebAuthn認証試験（2026-12-06）
+
+- 利用者からYubico WebAuthn Technical Demoの `Authentication successful!` 画面を受領。修正後minimalを選択した前提で登録済み資格情報による認証成功を記録する。
+- 利用者の試験チェックリスト5項目は全選択済み: 通常認証、USB再接続後認証、BOOTSEL未押下の拒否、認証要求前からの押下保持による承認の拒否、誤PINの拒否。利用者報告に基づく合格とする。
+- U2F専用経路、discoverable credentialの有無、個別資格情報削除、更新時の資格情報保持、アテステーションの信頼性、実際のビルドコミット・UF2 SHA-256は未確認。修正版integratedの検証は0066で継続する。
+
+### minimalからintegratedへの更新試験（2026-12-06）
+
+- 利用者の更新試験チェックリストでminimalのPIN保持、登録済みパスキーによる認証成功を確認。Yubico WebAuthnデモの登録・認証成功画面および複合USBの正常列挙ログを受領。minimal→integratedの更新時保持を利用者報告に基づき合格とする。他の更新経路、discoverable credential種別、UF2 SHA-256は未確認。[0066](0066-composite-hardware.md) 参照。

@@ -365,6 +365,7 @@ function renderKeyLayout(model,layer,selected,label,onSelect,disabled=false){
 // END GENERATED KEY LAYOUT
 function render(){renderKeyLayout(model,Number($('layer').value),selected,a=>a.join('/'),k=>{selected=k;render();edit();},busy);}
 function edit(){const a=model.actions[Number($('layer').value)*model.keys+selected];$('selection').textContent='キー '+selected;['usage','mods','hold','flags'].forEach((id,i)=>$(id).value=a[i]);$('editor').hidden=false;}
+// BEGIN GENERATED KCTD CODEC
 // KCTDの正規形と全アクションを検査して、保存対象の実データを明示する。
 function describeDance(data,m){
  const v=new DataView(data.buffer,data.byteOffset,data.byteLength);
@@ -405,6 +406,7 @@ function encodeDance(rows,m){
  });
  v.setUint32(data.length-4,crc32(data.subarray(0,-4)),true);describeDance(data,m);return data;
 }
+// END GENERATED KCTD CODEC
 function showDance(m){
  if(!m.dance)return;
  $('dance-panel').hidden=false;$('dance-json').value=JSON.stringify(danceRows(m.dance,m),null,2);
