@@ -24,3 +24,7 @@ USB両側同時接続・稼働中TRRS挿抜・右USB接続は非対応。役割�
 ## ホスト試験
 
 `boot_role.hpp` と `test_boot_role.cpp` をGit blob SHAと照合したローカル環境でGCC/Clang C++14、-Wall -Wextra -Werror -pedantic、ASan/UBSan各PASS。給電のみ、バスリセットなし、同一フレーム、再リセット、SOF周回を検査した。実USBレジスタ・RP2040起動・全体回帰の試験とは区別する。
+
+## 統合生成
+
+`scripts/build-ss44-initial.sh` と生成専用Actionsワークフローを追加する。既存SS44 NCM/KCHI/Tap Dance評価構成へ共通役割選択を組み合わせる。生成結果と実機合否は別に記録する。

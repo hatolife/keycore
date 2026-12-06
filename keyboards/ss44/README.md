@@ -166,3 +166,7 @@ KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero
 ```
 
 出力は `build/external-waveshare_rp2040_zero-integrated-unified/pico_fido.uf2`。左右に同じファイルを使用する。NCM/編集等の既存構成にもKEYCORE_SS44_UNIFIEDを明示追加できる。固定master/slaveの生成を比較・復旧用に残す。現段階ではARM・実USB未検証。TRRSは必ず電源切断状態で接続する。
+
+## 初期実装統合版の生成
+
+固定上流・ARMツール・picotool/pioasmが準備済みの環境で `sh scripts/build-ss44-initial.sh` を実行する。左右共通UF2、FIDOローカル承認、左右v2、Basic Webキーマップ/Tap Dance編集・KCHI移行を一つの構成にまとめる。既存の48KiB予約・明示保存機能はそのまま使用するが、永続化の追加検証は初期実装後。実機試験は別途行う。
