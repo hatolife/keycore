@@ -41,7 +41,7 @@ class ManagerNcmProbe {
 		auto& s=*static_cast<ManagerNcmProbe*>(ctx);
 		if(pcb!=s.active_){ if(p){ pbuf_free(p); } tcp_abort(pcb); return ERR_ABRT; }
 		bool ok=p && err==ERR_OK && ip_current_input_netif()==&s.net_ && p->tot_len && p->tot_len<sizeof(s.request_)-s.used_;
-		const auto total=p?p->tot_len:0; std::size_t copied=0;
+		const std::size_t total=p?p->tot_len:0; std::size_t copied=0;
 		for(auto* q=p;ok && q;q=q->next){
 			if(!q->payload || !q->len || q->len>total-copied){ ok=false; break; }
 			std::memcpy(s.request_+s.used_+copied,q->payload,q->len); copied+=q->len;
