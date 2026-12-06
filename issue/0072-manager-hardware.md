@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico自動開始版および物理診断版の本体HTTP/ブラウザーKCKM読取り合格。GP1長押し成立・Basic選択の診断実測を確認。停止・再入場・失効・非診断版は未確認。
+進捗: Pico物理診断版で入場・読取り・状態遷移8項目すべて合格。非診断版の再確認、認証/キーボード並行動作、書込み/永続化・Secure・SS44等は未確認。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -122,3 +122,18 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 - 利用者の8080診断実測: status=2、http_event=10、accepted=2、delivered=2、peer_fin=2、gpio=1、raw=0、stable=0、eligible=1、edges=24、max_low_ms=4602、max_gap_ms=3、max_held_gap_ms=2、blocked_samples=0、fired=1、selected=1。
 - 自動開始と排他的なGPIO診断構成の出力および長押し成立・Basic選択の各1回を確認。前回のブラウザー読取り成功画面と整合し、同構成の物理入場と読取りを合格とする。最大観測走査間隔は5ms以内。短絡中の接触不安定は過去の失敗原因候補だが、edgesは複数操作を含み得るため断定しない。長押し/走査条件は維持する。
 - LEDの実際の表示変化、停止・再入場、初期/切断/期限失効、短押し拒否、非診断物理版、並行動作、書込み・永続化、Secure、SS44および実ビルドSHA/UF2 SHA256は引き続き未確認。0072全体は作業中とする。
+
+### Pico物理診断版の状態遷移試験（2026-12-06）
+
+利用者の明示的なチェックリスト回答に基づき、以下8項目を合格とする。
+
+- [x] 物理2－3番を4秒短絡するとManagerが停止する。
+- [x] LEDが1回点滅に戻る。
+- [x] 停止後は80番ポートに接続できない。
+- [x] 約1秒の短絡ではManagerが起動しない。
+- [x] 4秒短絡すると再入場できる。
+- [x] 再入場後にRead keymapが成功する。
+- [x] USB抜き差しでRestrictedに戻る。
+- [x] 5分経過でManagerが自動停止する。
+
+同じGPIO診断構成での先行試験（物理入場、KCKM読取り、CRC検証）と合わせ、Picoの読取り専用Basic管理経路の基本状態遷移を合格とする。停止後の8080診断カウンターは未採取。非診断物理版で8080が存在しないこと、事前押下保持、FIDO/Keyboardとの並行動作、古いCSRFの再利用拒否、書込み・永続化、Secure、SS44、ビルドコミット・UF2 SHA256は未確認。0072全体の完了条件は維持する。
