@@ -62,6 +62,9 @@ public:
 		out=t; return true;
 	}
 	bool reservationValid(const ManagerWriteTarget& t,std::uint32_t now){ return poll(now) && pending_.target && pending_==t; }
+	// 信頼済み本体の物理入力層に、現在承認が必要な対象だけを通知する。
+	ManagerWriteTarget physicalTarget(std::uint32_t now){ if(!poll(now) || !physicalRequired_){ return {}; } return pending_; }
+	bool physicalFor(const ManagerWriteTarget& target,std::uint64_t event,std::uint32_t now){ return target.target && physicalTarget(now)==target && physical(event,now); }
 	bool cancelReservation(const ManagerWriteTarget& t){ if(!pending_.target || !(pending_==t)){ return false; } fence_.invalidate(); clear(); return true; }
 	// 操作別の再認証は同じ予約に対してのみ開始する。
 	std::uint32_t beginReauth(const ManagerWriteTarget& t,std::uint32_t now){
