@@ -1,2 +1,1 @@
-Issue 0020: regenerate strict-save and read-only Pico from d52351c5bf8c9d69d4ea5eb5f43841caf2123b10
-build
+2026-12-06 verification of main 8f2ca3a5d51035598532f5c8758540592555a046

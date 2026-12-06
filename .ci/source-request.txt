@@ -1,1 +1,1 @@
-0086: package pinned public sources for local Pico 1 presence checks
+2026-12-06 verification of main 8f2ca3a5d51035598532f5c8758540592555a046

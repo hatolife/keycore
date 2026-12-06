@@ -1,2 +1,1 @@
-0009 KCHI import integration verification
-main 3f97406e4dd55a423d27e2e8f10320936a4fdc81
+2026-12-06 verification of main 8f2ca3a5d51035598532f5c8758540592555a046

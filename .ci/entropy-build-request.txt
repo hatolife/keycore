@@ -1,1 +1,1 @@
-0030 isolated Pico and SS44 generation: d216ad87e343c7e2f03dc27f641713e30efaca97
+2026-12-06 verification of main 8f2ca3a5d51035598532f5c8758540592555a046
