@@ -34,7 +34,7 @@ Windowsで integrated を書込み、VID 2E8A/PID 10FE のUSB Composite Device�
 ## 2026-12-06 USB修正後の再試験
 
 - Windows PnP出力でUSB Composite Device、MI_00 HID-compliant fido、MI_01 HIDキーボード、MI_02 HID準拠ベンダー定義デバイスがすべてOK（VID 2E8A/PID 10FE）。子インターフェースの列挙を合格とする。
-- 利用者からYubico WebAuthnデモの登録・認証成功画面とminimalからのPIN・登録済み資格情報の保持成功の報告を受領。
+- 利用者からYubico WebAuthnデモの登録・認証成功画面を受領。minimalからのPIN・既存資格情報の保持は個別確認がなく未確認（以前の記録を訂正）。
 - GPIO2/3/4による実キー入力、設定HIDのFeature Report通信、認証待ち中の入力、負試験、ビルドコミットとUF2 SHA-256は未確認。
 
 ## 2026-12-06 Pico 1キーボード入力試験
