@@ -54,6 +54,14 @@ target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id
 	files[usb] = replace_once(files[usb], '        ITF_LWIP = ITF_TOTAL++;', '        ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;')
 	files[usb] = replace_once(files[usb], 'string_desc_itf[ITF_TOTAL - 1] = string_desc_arr[10];', 'string_desc_itf[ITF_LWIP] = string_desc_arr[10];')
 	files[desc] = replace_once(files[desc], '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0,\n    .bDeviceProtocol    = 0,', '.bDeviceClass       = 0xEF,\n    .bDeviceSubClass    = 0x02,\n    .bDeviceProtocol    = 0x01,')
+	# MAC文字列は12桁だけ返し、共通文字列処理による"MAC"の追記を防ぐ。
+	files[desc] = replace_once(files[desc], '''                _desc_str[1 + chr_count++] = "0123456789ABCDEF"[(tud_network_mac_address[i] >> 0) & 0xf];
+            }
+#endif''', '''                _desc_str[1 + chr_count++] = "0123456789ABCDEF"[(tud_network_mac_address[i] >> 0) & 0xf];
+            }
+            _desc_str[0] = (TUSB_DESC_STRING << 8) | (2 * chr_count + 2);
+            return _desc_str;
+#endif''')
 	files[main] = replace_once(files[main], '    rest_task();\n', '')
 	for path, text in files.items():
 		path.write_text(text)

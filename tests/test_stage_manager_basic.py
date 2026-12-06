@@ -9,7 +9,7 @@ spec.loader.exec_module(mod)
 FILES = {
 	'CMakeLists.txt':'include(pico-keys-sdk/picokeys_sdk_import.cmake)\n',
 	'pico-keys-sdk/src/usb/usb.c': 'enabled_usb_itf = PHY_USB_ITF_HID | PHY_USB_ITF_KB | PHY_USB_ITF_LWIP;\n        ITF_LWIP = ITF_TOTAL++;\nstring_desc_itf[ITF_TOTAL - 1] = string_desc_arr[10];\n',
-	'pico-keys-sdk/src/usb/usb_descriptors.c': '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0,\n    .bDeviceProtocol    = 0,\n',
+	'pico-keys-sdk/src/usb/usb_descriptors.c': '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0,\n    .bDeviceProtocol    = 0,\n                _desc_str[1 + chr_count++] = "0123456789ABCDEF"[(tud_network_mac_address[i] >> 0) & 0xf];\n            }\n#endif\n',
 	'pico-keys-sdk/src/main.c':'    service_traffic();\n    rest_task();\n',
 }
 
@@ -35,6 +35,7 @@ class StageManagerBasicTest(unittest.TestCase):
 			self.assertIn('manager_ncm_preview.cpp',cm)
 			self.assertIn('ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;', (root/'pico-keys-sdk/src/usb/usb.c').read_text())
 			self.assertIn('.bDeviceClass       = 0xEF,', (root/'pico-keys-sdk/src/usb/usb_descriptors.c').read_text())
+			self.assertIn('                _desc_str[1 + chr_count++] = "0123456789ABCDEF"[(tud_network_mac_address[i] >> 0) & 0xf];\n            }\n            _desc_str[0] = (TUSB_DESC_STRING << 8) | (2 * chr_count + 2);\n            return _desc_str;\n#endif', (root/'pico-keys-sdk/src/usb/usb_descriptors.c').read_text())
 			self.assertEqual((root/'pico-keys-sdk/src/main.c').read_text(),'    service_traffic();\n')
 			with self.assertRaises(ValueError):
 				mod.stage(root)
@@ -51,6 +52,7 @@ class StageManagerBasicTest(unittest.TestCase):
 			self.assertIn('add_compile_definitions(USB_ITF_LWIP=1 SS44_MANAGER_NCM_PREVIEW=1)',cm)
 			self.assertNotIn('manager_ncm_preview.cpp',cm)
 			self.assertIn('pico_lwip pico_lwip_nosys pico_unique_id',cm)
+			self.assertIn('                _desc_str[1 + chr_count++] = "0123456789ABCDEF"[(tud_network_mac_address[i] >> 0) & 0xf];\n            }\n            _desc_str[0] = (TUSB_DESC_STRING << 8) | (2 * chr_count + 2);\n            return _desc_str;\n#endif', (root/'pico-keys-sdk/src/usb/usb_descriptors.c').read_text())
 			self.assertNotIn('rest_task', (root/'pico-keys-sdk/src/main.c').read_text())
 
 	def test_reject_unsafe_or_changed_stage(self):

@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico 1 NCM評価版の複合USB/FIDO/Keyboard列挙成功、Windows UsbNcm開始失敗。上流互換修正を適用し再試験待ち。
+進捗: Pico 1 NCM評価版の複合USB/FIDO/Keyboard列挙成功、Windows UsbNcm開始失敗。NTB divisor修正後も開始失敗。MAC文字列記述子の修正後再試験待ち。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -29,3 +29,9 @@ Pico 1 NCM評価版の初回実機試験を実施済み。失敗時は原因を�
 - ProblemCode 10、ProblemStatus 0x80000005（STATUS_BUFFER_OVERFLOW）、Service UsbNcm、INF usbncm.inf、Class 02/SubClass 0d/Protocol 00。DHCP/HTTP/GP5起動の実通信は未到達。
 - 固定TinyUSB 86ad6e56 のNCM NTBパラメーターのwNdbInDivisor/wNdbOutDivisorは1。上流 [#3913](https://github.com/hathach/tinyusb/issues/3913) のWindows互換障害に対する [#3914](https://github.com/hathach/tinyusb/pull/3914)（merge 7b787daa）を既存ステージング処理にバックポートし両方4へ変更。上流の報告とはNTSTATUSが異なるので同一原因と断定しない。固定依存自体は変更しない。
 - 単独/保存併用のステージ試験fixtureを更新。回帰実行、修正版ARM/UF2生成、USB再試験、実際の試験ビルドコミットとSHA-256の採取は未実施。
+
+### NTB修正後の再試験とMAC文字列修正（2026-12-06）
+
+- `522d69e` 修正後の利用者報告でもNetwork InterfaceはError/Not Present、MAC表示なし、IP未割当。FIDO/Keyboard/複合USBの列挙はOK。修正後ProblemStatusと実ビルドSHAは未採取。
+- 固定Pico Keys SDK `7c5f4d9b` の `tud_descriptor_string_cb` はindex 5で12桁MACを生成した後、共通処理が文字列 `MAC` を追記して15文字（32byte）を返す。Microsoft公開NCMホスト実装 `host/device.cpp` のMAC読取りバッファはWCHAR[12]。初回のSTATUS_BUFFER_OVERFLOWと整合する有力候補。
+- `stage-manager-basic.py` でMAC生成直後に長さを設定してreturnし、26byteの文字列記述子を返す。Pico/SS44 NCMステージに限定。固定上流の対象アンカー1件を照合、両構成のfixtureを更新。NTB互換修正は維持する。実機での原因確定・再生成・全回帰は未実施。
