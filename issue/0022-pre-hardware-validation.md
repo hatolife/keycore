@@ -146,3 +146,7 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 2026-12-06 初期統合版の局所検証
 
 共通UF2役割選択の `boot_role.hpp` / `test_boot_role.cpp` はGit blobと一致するローカルGCC/Clang C++14厳格警告・ASan/UBSan各PASS。KCHI取込み追加後の生成JSはソースと一致し、既存Node試験シナリオをV8の模擬fs/vm/Response等で実行してPASS。CSPハッシュ計算・UTF-8本文16358/16384Bを確認。実Node/実ブラウザー、全体回帰、統合ARM生成は別途。実機は次回へ延期。
+
+## 2026-12-06 初期統合版ホスト回帰
+
+固定ソース93de89f（生成アーカイブSHA-256照合）をローカルに展開し、生成チケット一覧を再同期後 `scripts/test-local.sh host` が終了コード0。共通CTest 108/108、SS44 CTest 30/30、C++実Codec付きVial変換、Node.js Manager設定・KCHI取込み、Python各試験、生成HTML同期検査が成功。Vial実ブラウザ試験も別途4/4成功。Manager実ブラウザHTTP試験はローカル環境の管理者URL制限（ERR_BLOCKED_BY_ADMINISTRATOR）により未実施。固定上流追加試験、OpenPGP.js相互運用は依存不足でスキップ。初回ARM生成はnested extern、2回目はUSBレジスタ別名のコンパイルエラー。c28ee20/f5964deで修正、修正後のステージング試験2/2成功。実機未試験。

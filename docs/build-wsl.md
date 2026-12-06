@@ -43,8 +43,8 @@ sh scripts/build-wsl.sh --jobs 8 basic
 | モード | 処理 |
 | --- | --- |
 | `setup` | 固定上流取得・検証、picotool、pioasmの構築のみ |
-| `basic`（既定） | setupに加え、Pico minimal/integrated、SS44 master/slaveの4 UF2生成 |
-| `all` | basicに加え、Pico左右分割、SS44予約領域/v2/48KiB履歴、Manager NCM評価版の計10 UF2生成 |
+| `basic`（既定） | setupに加え、Pico minimal/integrated、SS44共通UF2と比較用master/slaveの計5 UF2生成 |
+| `all` | basicに加え、Pico左右分割、SS44予約領域/v2/48KiB履歴、Manager NCM評価版、SS44初期統合版の計12 UF2生成 |
 
 リポジトリ外に保存した場合は `sh /path/to/build-wsl.sh --repo ~/work/keycore basic` でも実行できる。`--install-deps` 指定時だけsudo/aptを実行する。途中の失敗で停止し、上流ソースの改変、Gitの自動更新、実機書込みは行わない。`all` は比較専用baselineとホスト試験を含まない。生成されたUF2のSHA-256とKeyCoreコミットは `build/wsl-SHA256SUMS` と `build/wsl-keycore-commit.txt` に保存する（最後の成功時の記録）。実験版は評価専用であり、通常の認証器への書込みには使用しない。
 
@@ -470,3 +470,7 @@ RAMはELFセクション割当量であり実行時の最大消費量ではな�
 - [Microsoft WSL開発環境](https://learn.microsoft.com/en-us/windows/wsl/setup/environment)
 - [Debian 13 Chromium](https://packages.debian.org/trixie/chromium)
 - [Ubuntu Chromiumパッケージ](https://packages.ubuntu.com/ja/chromium-browser)
+
+## SS44初期統合版（左右共通）
+
+依存準備済みの作業ツリーで `sh scripts/build-ss44-initial.sh` を実行する。`build-wsl.sh all` にも含まれる。出力は `build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2`。左右とも同じUF2、USBは物理左側のみ。試験用構成であり、実機未検証の間は実アカウントや既存保存データを使用しない。通常の固定役割版は比較用として残す。
