@@ -82,18 +82,34 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHistor
 	return '#pragma once\n// scripts/sync_manager_history_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace manager_history_ui_detail {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
 
 
+def generate_edit(root):
+	client = (root / 'configurator/manager-history.js').read_text(encoding='utf-8')
+	client = client.split('// 履歴情報をテキストとして表示する。', 1)[0]
+	editor = (root / 'configurator/manager-history-edit.js').read_text(encoding='utf-8')
+	script = "'use strict';\n" + client + editor + """const editor=mountHistoryEditor(document.getElementById('history'),document.querySelector('meta[name=keycore-csrf]').content);
+window.addEventListener('pagehide',()=>editor.clear());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
+"""
+	if '</script' in script.lower() or ')HTML"' in script or '`' in script or any(line.rstrip('\r\n').endswith('\\') for line in script.splitlines(keepends=True)):
+		raise ValueError('unsupported history editor script')
+	script = ''.join(line.lstrip('\t') for line in script.splitlines(keepends=True) if not line.lstrip().startswith('//'))
+	after = '\"><title>KeyCore History</title></head><body><main id="history"></main><script>' + script + '</script></body></html>'
+	digest = base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
+	return '#pragma once\n// scripts/sync_manager_history_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace manager_history_edit_ui_detail {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
+
+
 def main():
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument('--check', action='store_true')
 	args = parser.parse_args()
 	root = Path(__file__).resolve().parents[1]
-	path = root / 'keycore/include/keycore/manager_history_ui_generated.hpp'
-	content = generate(root)
-	if args.check:
-		if not path.is_file() or path.read_bytes() != content.encode('utf-8'):
-			parser.error('outdated Manager history UI')
-	else:
-		path.write_bytes(content.encode('utf-8'))
+	for filename, content in (('manager_history_ui_generated.hpp', generate(root)), ('manager_history_edit_ui_generated.hpp', generate_edit(root))):
+		path = root / 'keycore/include/keycore' / filename
+		if args.check:
+			if not path.is_file() or path.read_bytes() != content.encode('utf-8'):
+				parser.error('outdated Manager history UI: ' + filename)
+		else:
+			path.write_bytes(content.encode('utf-8'))
 
 
 if __name__ == '__main__':
