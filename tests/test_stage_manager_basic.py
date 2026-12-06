@@ -42,9 +42,10 @@ class StageManagerBasicTest(unittest.TestCase):
 			self.assertIn('keycore_manager_preview_led_status()',led)
 			self.assertIn('const uint32_t pulse_span = (status - 1u) * 500u + 250u;',led)
 			self.assertIn('const uint32_t period = pulse_span + 1000u;',led)
-			self.assertIn('const bool on = phase < pulse_span && phase % 500u < 250u;',led)
+			self.assertIn('const bool on = status == 9u || (phase < pulse_span && phase % 500u < 250u);',led)
 			self.assertIn('manager_start_ms = now;',led)
-			self.assertIn('#ifdef KEYCORE_MANAGER_NCM_AUTO_START\n        || led_mode == MODE_NOT_MOUNTED',led)
+			self.assertIn('led_mode == MODE_MOUNTED || led_mode == MODE_NOT_MOUNTED',led)
+			self.assertNotIn('KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC',cm)
 			self.assertIn('ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;', (root/'pico-keys-sdk/src/usb/usb.c').read_text())
 			self.assertIn('.bDeviceClass       = 0xEF,', (root/'pico-keys-sdk/src/usb/usb_descriptors.c').read_text())
 			self.assertIn('                _desc_str[1 + chr_count++] = "0123456789ABCDEF"[(tud_network_mac_address[i] >> 0) & 0xf];\n            }\n            _desc_str[0] = (TUSB_DESC_STRING << 8) | (2 * chr_count + 2);\n            return _desc_str;\n#endif', (root/'pico-keys-sdk/src/usb/usb_descriptors.c').read_text())
@@ -63,6 +64,20 @@ class StageManagerBasicTest(unittest.TestCase):
 			mod.stage(root,auto_start=True)
 			self.assertIn('KEYCORE_MANAGER_NCM_AUTO_START=1',(root/'CMakeLists.txt').read_text())
 			self.assertEqual((root/'pico-keys-sdk/src/usb/lwip/lwipopts.h').read_text(),'#define LWIP_SINGLE_NETIF               0\n')
+
+	def test_gpio_diagnostic_stage(self):
+		with tempfile.TemporaryDirectory() as directory:
+			root = Path(directory)
+			self.fixture(root,FILES)
+			for options in ({'ss44':True,'gpio_diagnostic':True},{'auto_start':True,'gpio_diagnostic':True}):
+				with self.assertRaises(ValueError):
+					mod.stage(root,**options)
+				for name,text in FILES.items():
+					self.assertEqual((root/name).read_text(),text)
+			mod.stage(root,gpio_diagnostic=True)
+			cm = (root/'CMakeLists.txt').read_text()
+			self.assertIn('KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC=1',cm)
+			self.assertNotIn('KEYCORE_MANAGER_NCM_AUTO_START',cm)
 
 	def test_ss44_stage(self):
 		with tempfile.TemporaryDirectory() as directory:

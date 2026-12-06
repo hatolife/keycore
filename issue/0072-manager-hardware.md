@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico自動開始診断版で本体HTTP GET、キーマップPOST、ブラウザーKCKM形式・CRC・Board ID/寸法検証成功。物理操作版・異常系・変更/保存等は未確認。
+進捗: Pico自動開始版の本体HTTP/ブラウザーKCKM読取り合格。物理操作版はGP1短絡1/3/5秒で入場せず。物理診断版・入力LED追加後再試験待ち。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -104,3 +104,10 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 
 - 利用者からKeyCore Managerの `Board 5049434f / 2 layers / 3 keys` 表示画面を受領。自動開始診断版のRead keymap操作が成功し、既存JavaScriptのHTTP成功・Content-Type・Content-Length・KCKM magic/version・寸法・CRC32検査を通過したと判定する。Board IDと寸法はPicoの既定値と一致。
 - 各キーのアクション値は画面に表示されないため、全アクション内容の照合は未確認。物理操作必須版の入場/停止・期限・負試験、FIDO/Keyboardとの並行動作、書込み/永続化、Secure、SS44、実ビルドSHA/UF2 SHA256も未確認。0072の完了条件は維持する。
+
+### 物理入場失敗とGPIO観測（2026-12-06）
+
+- 利用者報告: 自動開始を無効にした構成では初期から連続点滅（約2Hz）、物理2－3番を1/3/5秒短絡しても変化なし、Web接続不可。初期Restrictedの待受禁止は仕様どおりだが物理入場未成立。原因は未確定。
+- Pico NCM物理操作版のLEDを、Restrictedかつリンク成立・操作可能な通常時に1回点滅（250ms点灯、1000ms消灯）、GP1 Lowの間は連続点灯、Basic入場後は2連点滅とする。既存FIDO表示を優先し、認可・ジェスチャーの3秒保持/5ms走査/20ms解放条件は変更しない。
+- 明示的な `KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC=1` は物理入場必須の別UF2とし、8080でGPIO番号、生/安定入力、適格性、入力遷移、最大Low観測期間、最大走査間隔、Low中最大間隔、Lowかつ不適格のサンプル数、ジェスチャー成立/Basic選択回数を返す。診断値は認可に使用しない。80番の待受はRestricted中禁止、自動開始/SS44と併用不可、通常構成に8080を含めない。最大Low観測期間は連続電気的Lowの証明ではない。
+- ステージ分離と診断固定応答の試験を追加。ARM・実機未確認。

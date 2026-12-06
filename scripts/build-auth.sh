@@ -144,6 +144,14 @@ case "$manager_auto" in
 		name="$name-auto-start" ;;
 	*) printf 'Invalid KEYCORE_MANAGER_NCM_AUTO_START\n' >&2; exit 2 ;;
 esac
+# 物理操作診断版は自動開始せず、別成果物にする。
+manager_gpio=${KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC:-0}
+case "$manager_gpio" in
+	0) ;;
+	1) [ "$manager_ncm" = 1 ] && [ "$manager_auto" = 0 ] || { printf 'GPIO diagnostic requires physical Pico NCM preview\n' >&2; exit 2; }
+		name="$name-gpio-diagnostic" ;;
+	*) printf 'Invalid KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC\n' >&2; exit 2 ;;
+esac
 # SS44のNCM評価版は既存の48KiB保存構成と個別承認を使用し、設定HIDを提供しない。
 ss44_manager_ncm=${KEYCORE_SS44_MANAGER_NCM_PREVIEW:-0}
 case "$ss44_manager_ncm" in
@@ -188,6 +196,7 @@ if [ "$ss44_manager_ncm" = 1 ]; then
 fi
 if [ "$manager_ncm" = 1 ]; then
 	if [ "$manager_auto" = 1 ]; then python3 "$root/scripts/stage-manager-basic.py" "$source" --auto-start;
+	elif [ "$manager_gpio" = 1 ]; then python3 "$root/scripts/stage-manager-basic.py" "$source" --gpio-diagnostic;
 	else python3 "$root/scripts/stage-manager-basic.py" "$source"; fi
 	python3 "$root/scripts/stage-tinyusb-ncm.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
 	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb"

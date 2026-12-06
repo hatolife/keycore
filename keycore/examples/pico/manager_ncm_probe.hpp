@@ -5,12 +5,15 @@
 #include <cstddef>
 #include <cstring>
 #include <cstdio>
-#ifndef KEYCORE_MANAGER_NCM_AUTO_START
+#if !defined(KEYCORE_MANAGER_NCM_AUTO_START) && !defined(KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC)
 #error Diagnostic HTTP must not be included in normal firmware
 #endif
 namespace keycore {
 // 明示診断版の固定応答専用。Managerの認可・秘密・設定データには接続しない。
-struct ManagerNcmProbeDetails { unsigned event=0,accepted=0,delivered=0,fin=0; };
+struct ManagerNcmProbeDetails {
+	unsigned event=0,accepted=0,delivered=0,fin=0;
+	unsigned gpio=0,raw=0,stable=0,eligible=0,edges=0,lowMs=0,gapMs=0,heldGapMs=0,blocked=0,fired=0,selected=0;
+};
 class ManagerNcmProbe {
 	using Status=unsigned(*)(void*);
 	struct netif& net_;
@@ -56,8 +59,9 @@ class ManagerNcmProbe {
 		if(!end){ return ERR_OK; }
 		if(end+4!=s.request_+s.used_ || (std::strncmp(s.request_,"GET / HTTP/1.1\r\n",16)!=0 && std::strncmp(s.request_,"GET / HTTP/1.0\r\n",16)!=0)){ s.abortActive(); return ERR_ABRT; }
 		const auto d=s.details_?s.details_(s.context_):ManagerNcmProbeDetails{};
-		char body[192]; const int n=std::snprintf(body,sizeof(body),"KeyCore NCM diagnostic\nstatus=%u\nhttp_event=%u\naccepted=%u\ndelivered=%u\npeer_fin=%u\n",s.status_(s.context_),d.event,d.accepted,d.delivered,d.fin);
-		char response[384]; const int size=std::snprintf(response,sizeof(response),"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s",n,body);
+		char body[384]; const int n=std::snprintf(body,sizeof(body),"KeyCore NCM diagnostic\nstatus=%u\nhttp_event=%u\naccepted=%u\ndelivered=%u\npeer_fin=%u\ngpio=%u\nraw=%u\nstable=%u\neligible=%u\nedges=%u\nmax_low_ms=%u\nmax_gap_ms=%u\nmax_held_gap_ms=%u\nblocked_samples=%u\nfired=%u\nselected=%u\n",s.status_(s.context_),d.event,d.accepted,d.delivered,d.fin,d.gpio,d.raw,d.stable,d.eligible,d.edges,d.lowMs,d.gapMs,d.heldGapMs,d.blocked,d.fired,d.selected);
+		if(n<=0 || static_cast<std::size_t>(n)>=sizeof(body)){ s.abortActive(); return ERR_ABRT; }
+		char response[576]; const int size=std::snprintf(response,sizeof(response),"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s",n,body);
 		if(n<=0 || static_cast<std::size_t>(n)>=sizeof(body) || size<=0 || static_cast<std::size_t>(size)>=sizeof(response) || tcp_write(pcb,response,static_cast<u16_t>(size),TCP_WRITE_FLAG_COPY)!=ERR_OK){ s.abortActive(); return ERR_ABRT; }
 		s.clear(); tcp_arg(pcb,nullptr); tcp_recv(pcb,nullptr); tcp_err(pcb,nullptr);
 		if(tcp_close(pcb)!=ERR_OK){ tcp_abort(pcb); return ERR_ABRT; }

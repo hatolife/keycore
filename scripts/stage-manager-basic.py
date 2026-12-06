@@ -10,9 +10,9 @@ def replace_once(text, old, new):
 	return text.replace(old,new,1)
 
 
-def stage(root, ss44=False, auto_start=False):
-	if ss44 and auto_start:
-		raise ValueError('automatic Basic is limited to the isolated Pico diagnostic build')
+def stage(root, ss44=False, auto_start=False, gpio_diagnostic=False):
+	if (ss44 and (auto_start or gpio_diagnostic)) or (auto_start and gpio_diagnostic):
+		raise ValueError('diagnostic modes are mutually exclusive and limited to the isolated Pico build')
 	sdk = root/'pico-keys-sdk'
 	cmake = root/'CMakeLists.txt'
 	usb = sdk/'src/usb/usb.c'
@@ -59,19 +59,17 @@ target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id
 		addition = addition.replace('# KeyCore Manager Basic read-only NCM evaluation', '# SS44 Manager NCM evaluation').replace('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/manager_ncm_preview.cpp")\n# GP1を物理設定操作に使用するため、UART標準入出力を無効にする。\npico_enable_stdio_uart(pico_fido 0)\n', '')
 	if auto_start:
 		addition += '\n# 短絡操作なしの明示診断版。通常版とSS44には適用しない。\ntarget_compile_definitions(pico_fido PRIVATE KEYCORE_MANAGER_NCM_AUTO_START=1)\n'
+	if gpio_diagnostic:
+		addition += '\n# 物理操作必須の診断版。自動入場は無効。\ntarget_compile_definitions(pico_fido PRIVATE KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC=1)\n'
 	files[cmake] += addition
 	if not ss44:
 		files[led] = replace_once(files[led], 'static uint32_t led_mode = MODE_NOT_MOUNTED;', 'static uint32_t led_mode = MODE_NOT_MOUNTED;\nextern unsigned keycore_manager_preview_led_status(void);')
 		files[led] = replace_once(files[led], '    uint8_t state = led_state;', '''    // 診断コードは2Hzの点滅列と、最終点灯後1000msの消灯で区切る。
     static unsigned manager_status = 0;
     static uint32_t manager_start_ms = 0;
-    if (led_mode == MODE_MOUNTED
-#ifdef KEYCORE_MANAGER_NCM_AUTO_START
-        || led_mode == MODE_NOT_MOUNTED
-#endif
-    ) {
+    if (led_mode == MODE_MOUNTED || led_mode == MODE_NOT_MOUNTED) {
         const unsigned status = keycore_manager_preview_led_status();
-        if (status >= 2u && status <= 8u) {
+        if (status >= 1u && status <= 9u) {
             if (manager_status != status) {
                 manager_status = status;
                 manager_start_ms = now;
@@ -79,7 +77,7 @@ target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id
             const uint32_t pulse_span = (status - 1u) * 500u + 250u;
             const uint32_t period = pulse_span + 1000u;
             const uint32_t phase = (now - manager_start_ms) % period;
-            const bool on = phase < pulse_span && phase % 500u < 250u;
+            const bool on = status == 9u || (phase < pulse_span && phase % 500u < 250u);
             led_driver->set_color(on ? LED_COLOR_GREEN : LED_COLOR_OFF, on ? MAX_BTNESS : 0, on ? 1.0f : 0.0f);
             start_ms = stop_ms = now;
             return;
@@ -111,5 +109,6 @@ if __name__ == '__main__':
 	p.add_argument('stage',type=Path)
 	p.add_argument('--ss44',action='store_true')
 	p.add_argument('--auto-start',action='store_true')
+	p.add_argument('--gpio-diagnostic',action='store_true')
 	a=p.parse_args()
-	stage(a.stage,a.ss44,a.auto_start)
+	stage(a.stage,a.ss44,a.auto_start,a.gpio_diagnostic)
