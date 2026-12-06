@@ -168,3 +168,7 @@ ManagerHttpBasicHistoryPageで既存の実設定・履歴サービスの読取�
 ローカルソースアーカイブfdc364bにd10dc2dのmaster.cpp差分と229de76の一覧同期を適用し、固定Pico Fido指定のscripts/test-local.sh hostは終了0、共通CTest107/107、SS44 29/29、Python/Node/固定上流ステージ試験PASS。OpenPGP.js相互運用、実ブラウザー、上流FIDOエミュレーション、実USBはこの回帰ではSKIP。ARMは別途上記生成を確認。Web操作はホスト模擬通信検証であり、実機の成功ではない。
 
 0024のI1〜I6を完了とはしない。特に0028/0031で要求する信頼済み耐巻戻しペアアンカー・個体鍵・製品Flash接続は未成立。Basicへの機密機能降格を禁止する既存仕様を維持。非機密の履歴/プロファイル個別編集・復元Web UI、所有者登録/復旧GUI、認証情報管理、OATH、乱数強化との製品結合は残る。評価手順はkeyboards/ss44/README.md、実機試験は0072。
+
+## 2026-12-06 初期実装のKCHI移行経路
+
+SS44編集ページに変換済みKCHIのファイル読込みを追加し、既存の変更比較・物理承認付きRAM適用へ接続する。SS44のfetchに残っていたno-referrer明示指定をsame-originへ修正し、既存Origin完全一致とCSRF検査を維持する。生成HTML/CSPハッシュを更新。未対応Vial設定は変換レポートへ残す。Secureや保存条件は緩和しない。

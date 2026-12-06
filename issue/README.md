@@ -111,4 +111,4 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0085](0085-mono-led-notification.md) | I | 単色LEDの汎用設定通知ドライバー（将来拡張） | 未着手 | 初期SS44には不要、汎用通知バックエンドとして分離 | — |
 | [0086](0086-pico-hardware-readiness.md) | A/F | Pico 1 初回実機検証の準備 | 完了 | 最小認証版UF2を取得・照合し、ローカル試験と書込み手順を記録。実機検証は0005。 | [0014](0014-prehardware-a-g.md) |
 | [0087](0087-wsl-build.md) | A/E/F | WSLビルド環境構築と一括UF2生成 | 作業中 | 手順書・一括sh登録、基本4構成の手動生成成功。一括shの実WSL実行・追加構成検証待ち | — |
-| [0088](0088-ss44-unified-firmware.md) | E | SS44左右共通ファームウェア | 作業中 | 起動時USB役割判定・共通Slaveループ・明示UF2生成経路を実装、ARM・実機未確認 | [0019](0019-ss44-consumer.md) |
+| [0088](0088-ss44-unified-firmware.md) | E | SS44左右共通ファームウェア | 作業中 | 起動時USB役割判定・共通Slaveループ・明示UF2生成経路実装、C++14役割判定GCC/Clang試験合格、ARM・実機未確認。 | [0019](0019-ss44-consumer.md) |

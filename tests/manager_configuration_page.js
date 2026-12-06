@@ -21,7 +21,7 @@ async function main(){
 	let current=image(),pending=null,approved=false,lose=false,delayed=false,resume,saveState=0;
 	const id=new Uint8Array([1,0,0,0,0,0,0,0]);
 	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:'},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
-		assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.method,'POST');
+		assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.method,'POST');assert.equal(o.referrerPolicy,'same-origin');
 		const op=path.split('/').pop();calls.push(op);let status=200,out=new Uint8Array(0);
 		if(op==='configuration'){assert.equal(o.body.length,0);out=current.slice();if(delayed){await new Promise(r=>resume=r);}}
 		else if(op==='configuration-prepare-edit'){assert.equal(o.body.length,3904);if(o.body.subarray(0,1952).some((b,i)=>b!==current[i])){status=409;}else{pending=o.body.slice(1952);out=id;}}
@@ -35,7 +35,7 @@ async function main(){
 		return new Response(out,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(out.length)}});
 	}});
 	vm.runInContext(script,context);
-	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,check]=root.children;
+	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,check,,,importFile,importButton]=root.children;
 	const field=values.children[0].children[0];
 	assert.equal(prepare.disabled,true);assert.equal(commit.disabled,true);assert.equal(calls.length,0);
 	async function load(){await read.onclick();assert.match(status.textContent,/現用RAM設定を取得/);}
@@ -60,6 +60,12 @@ async function main(){
 	await check.onclick();assert.match(status.textContent,/保存処理中/);saveState=2;await check.onclick();assert.match(status.textContent,/Flash保存完了/);
 	await save.onclick();approved=true;lose=true;await commit.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(commit.disabled,true);assert.equal(save.disabled,true);assert.equal(calls.filter(x=>x==='history-commit').length,3);lose=false;
 	await load();current=image();await save.onclick();assert.match(status.textContent,/保存予約失敗/);assert.equal(commit.disabled,true);await load();
+	// 変換済みKCHIの読込みは通信を行わず、不正ファイルで既存候補を変更しない。
+	const imported=image(); imported[28]=7; let crc=0xffffffff;for(const x of imported.subarray(16,908)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}new DataView(imported.buffer).setUint32(908,(~crc)>>>0,true);
+	const previousCalls=calls.length;importFile.files=[{size:1952,arrayBuffer:async()=>imported.buffer}];await importButton.onclick();
+	assert.match(status.textContent,/KCHI読込み済み/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
+	const broken=imported.slice();broken[28]=8;importFile.files=[{size:1952,arrayBuffer:async()=>broken.buffer}];await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
+	await reserve();assert.deepEqual(pending,imported);approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.deepEqual(current,imported);
 	delayed=true;const reading=read.onclick();const n=calls.length;await read.onclick();assert.equal(calls.length,n);pageEvents.pagehide();resume();await reading;
 	assert.equal(root.children.length,0);assert.equal(commit.disabled,true);await read.onclick();assert.equal(calls.length,n);
 	console.log('Manager configuration page PASS');

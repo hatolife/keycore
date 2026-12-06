@@ -34,3 +34,7 @@ KCHIの `--inspect` は変換可能なら終了コード0、阻害項目があ�
 ## ローカルHTTP Manager用の共通API（試験段階）
 
 検証済み論理チャネル上のPOST `/api/v1/configuration`（本文なし、KCHI読取り）、`configuration-prepare`（KCHI全体、8Bの内部対象番号を返す）、`configuration-auth-begin`（対象番号、4Bの認証試行番号）、`configuration-commit` / `configuration-cancel`（同じ8B番号）。いずれも既存のHost/Origin/CSRF検査と権限・共有書込み排他を経由する。確定時に物理許可・必要な再認証・入力停止・現在画像の一致を検査し、RAMに一体適用する。Flash保存は別操作。HTTP本文の値から物理許可や本人認証を発行しない。実製品のルーティング・GUI接続は未完了。
+
+## SS44本体Managerへの移行
+
+変換済み1952B KCHIを本体の編集画面で現用設定の読込み後に選択し、「KCHIを編集候補に読み込む」を実行する。Board ID、寸法、KCKM/KCTD CRC・形式を検査し、通常キーとTap Danceの差分を表示する。読み込みだけでは本体への通信や書込みを行わない。変更を予約し、別の新規物理承認後にRAM適用・全画像読戻しを行う。Flash保存は別操作。一般タイミング設定と未対応のVial機能はレポートに残し、移行したとは扱わない。実機検証は後日。
