@@ -10,13 +10,18 @@ def replace_once(text, old, new):
 	return text.replace(old,new,1)
 
 
-def stage(root, ss44=False):
+def stage(root, ss44=False, auto_start=False):
+	if ss44 and auto_start:
+		raise ValueError('automatic Basic is limited to the isolated Pico diagnostic build')
 	sdk = root/'pico-keys-sdk'
 	cmake = root/'CMakeLists.txt'
 	usb = sdk/'src/usb/usb.c'
 	desc = sdk/'src/usb/usb_descriptors.c'
 	main = sdk/'src/main.c'
+	led = sdk/'src/led/led.c'
 	files = {p:p.read_text() for p in (cmake,usb,desc,main)}
+	if not ss44:
+		files[led] = led.read_text()
 	if 'ITF_HID_CONFIG' in files[usb] or 'desc_hid_report_config' in files[desc] or 'enabled_usb_itf = PHY_USB_ITF_HID | PHY_USB_ITF_KB | PHY_USB_ITF_LWIP;' not in files[usb]:
 		raise ValueError('Manager NCM requires its isolated integrated stage')
 	# CMake変数は有効にせず、USBドライバーの定義とlwIPだけを選択する。上流REST/TLS等はリンクしない。
@@ -51,7 +56,20 @@ target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id
 '''
 	if ss44:
 		addition = addition.replace('# KeyCore Manager Basic read-only NCM evaluation', '# SS44 Manager NCM evaluation').replace('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/manager_ncm_preview.cpp")\n# GP1を物理設定操作に使用するため、UART標準入出力を無効にする。\npico_enable_stdio_uart(pico_fido 0)\n', '')
+	if auto_start:
+		addition += '\n# 短絡操作なしの明示診断版。通常版とSS44には適用しない。\ntarget_compile_definitions(pico_fido PRIVATE KEYCORE_MANAGER_NCM_AUTO_START=1)\n'
 	files[cmake] += addition
+	if not ss44:
+		files[led] = replace_once(files[led], 'static uint32_t led_mode = MODE_NOT_MOUNTED;', 'static uint32_t led_mode = MODE_NOT_MOUNTED;\nextern bool keycore_manager_preview_led_active(void);')
+		files[led] = replace_once(files[led], '    uint8_t state = led_state;', '''    // 認証やUSB状態の既存表示を優先し、Basic有効中だけ2連点滅する。
+    if (led_mode == MODE_MOUNTED && keycore_manager_preview_led_active()) {
+        const uint32_t phase = now % 1000u;
+        const bool on = phase < 150u || (phase >= 300u && phase < 450u);
+        led_driver->set_color(on ? LED_COLOR_GREEN : LED_COLOR_OFF, on ? MAX_BTNESS : 0, on ? 1.0f : 0.0f);
+        start_ms = stop_ms = now;
+        return;
+    }
+    uint8_t state = led_state;''')
 	# NCMは制御とデータの2インターフェースを使用する。文字列は制御側に割り当てる。
 	files[usb] = replace_once(files[usb], '        ITF_LWIP = ITF_TOTAL++;', '        ITF_LWIP = ITF_TOTAL++;\n        ++ITF_TOTAL;')
 	files[usb] = replace_once(files[usb], 'string_desc_itf[ITF_TOTAL - 1] = string_desc_arr[10];', 'string_desc_itf[ITF_LWIP] = string_desc_arr[10];')
@@ -73,5 +91,6 @@ if __name__ == '__main__':
 	p = argparse.ArgumentParser(description=__doc__)
 	p.add_argument('stage',type=Path)
 	p.add_argument('--ss44',action='store_true')
+	p.add_argument('--auto-start',action='store_true')
 	a=p.parse_args()
-	stage(a.stage,a.ss44)
+	stage(a.stage,a.ss44,a.auto_start)

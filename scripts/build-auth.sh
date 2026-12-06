@@ -136,6 +136,14 @@ case "$manager_ncm" in
 		name="$name-manager-ncm-preview" ;;
 	*) printf 'Invalid KEYCORE_MANAGER_NCM_PREVIEW\n' >&2; exit 2 ;;
 esac
+# 短絡不要の診断版はPico読取り専用評価版だけに限定し、別成果物にする。
+manager_auto=${KEYCORE_MANAGER_NCM_AUTO_START:-0}
+case "$manager_auto" in
+	0) ;;
+	1) [ "$manager_ncm" = 1 ] || { printf 'Manager auto-start requires isolated Pico NCM preview\n' >&2; exit 2; }
+		name="$name-auto-start" ;;
+	*) printf 'Invalid KEYCORE_MANAGER_NCM_AUTO_START\n' >&2; exit 2 ;;
+esac
 # SS44のNCM評価版は既存の48KiB保存構成と個別承認を使用し、設定HIDを提供しない。
 ss44_manager_ncm=${KEYCORE_SS44_MANAGER_NCM_PREVIEW:-0}
 case "$ss44_manager_ncm" in
@@ -179,7 +187,8 @@ if [ "$ss44_manager_ncm" = 1 ]; then
 	python3 "$root/scripts/stage-manager-basic.py" "$source" --ss44
 fi
 if [ "$manager_ncm" = 1 ]; then
-	python3 "$root/scripts/stage-manager-basic.py" "$source"
+	if [ "$manager_auto" = 1 ]; then python3 "$root/scripts/stage-manager-basic.py" "$source" --auto-start;
+	else python3 "$root/scripts/stage-manager-basic.py" "$source"; fi
 	python3 "$root/scripts/stage-tinyusb-ncm.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
 	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb"
 fi

@@ -29,6 +29,9 @@ struct Service {
 	ConfigGesture gesture{{ConfigGestureKind::SingleHold,1,3000,150},1};
 	Debounce debounce;
 	std::uint32_t since=0;
+#ifdef KEYCORE_MANAGER_NCM_AUTO_START
+	std::uint32_t autoStartedGeneration=0;
+#endif
 	static bool canRead(void* ctx,const ManagerHttpPeer& p,std::uint32_t){
 		auto& self=*static_cast<Service*>(ctx);
 		return self.access.admit(ManagerOperation::ReadKeymap,{p.transport,false,false,false,false,p.generation});
@@ -51,6 +54,15 @@ struct Service {
 		expire(); const auto state=link.sample(); const auto now=clock(); const bool raw=!gpio_get(ConfigPin);
 		debounce.update(raw,now,5);
 		const bool eligible=state.ready && !is_busy() && !is_req_button_pending() && !keycore_entropy_capture_blocked() && keycore_rng_available()==0;
+		// 明示診断版だけ、リンク同期後に1 USB世代につき一度だけ読取り専用Basicを開始する。
+#ifdef KEYCORE_MANAGER_NCM_AUTO_START
+		if(eligible && state.generation && autoStartedGeneration!=state.generation){
+			autoStartedGeneration=state.generation;
+			if(access.mode()==ManagerMode::Restricted && access.select(ManagerMode::Basic,true)){ since=now; }
+			gesture.reset();
+			return;
+		}
+#endif
 		if(!gesture.sample(state.generation,eligible,raw?1u:0u,debounce.stable?1u:0u,now)){ return; }
 		if(access.mode()==ManagerMode::Basic){ access.stop(); }else if(access.select(ManagerMode::Basic,true)){ since=now; }
 	}
@@ -91,7 +103,9 @@ extern "C" int lwip_itf_init(){
 	lwip_init(); r.started=r.network.start(tud_network_mac_address); if(!r.started){ return -1; }
 	return 0;
 }
-extern "C" void service_traffic(){ auto& r=runtime(); if(r.started){ r.service.physical(); r.network.poll(); sys_check_timeouts(); } }
+extern "C" void service_traffic(){ auto& r=runtime(); if(r.started){ r.network.poll(); r.service.physical(); sys_check_timeouts(); } }
+// 既存LEDタスクだけが表示を所有する。物理受理とHTTP接続成功を混同しない。
+extern "C" bool keycore_manager_preview_led_active(){ auto& r=runtime(); return r.started && r.link.sample().ready && r.access.mode()==ManagerMode::Basic && !is_busy() && !is_req_button_pending() && !keycore_entropy_capture_blocked(); }
 extern "C" void keycore_ncm_reset(){ runtime().link.reset(); }
 extern "C" void keycore_ncm_alternate(bool enabled){ runtime().link.alternate(enabled); }
 extern "C" bool tud_network_recv_cb(const std::uint8_t* src,std::uint16_t size){ return runtime().network.receive(src,size); }
