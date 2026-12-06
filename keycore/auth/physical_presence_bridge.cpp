@@ -61,7 +61,8 @@ extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
 extern "C" int keycore_presence_poll(bool bootsel,std::uint32_t now){
 	if(!active){ return 2; }
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-	if(keycore_entropy_capture_blocked()){ return 2; }
+	// 競合で拒否した要求は収集終了後にも再開させない。
+	if(keycore_entropy_capture_blocked()){ presence.cancel(); return 2; }
 #endif
 	const auto sample=input();
 	presence.sample(sample.localPressed,bootsel,sample.dedicated,now,keycore_usb_generation(),sample.trusted && online(),sample.settingActive);
