@@ -31,7 +31,7 @@ async function main(){
 		return new Response(out,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(out.length)}});
 	}});
 	vm.runInContext(script,context);
-	const [,,read,row,values,edit,,changes,prepare,commit,cancel,status]=root.children;
+	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status]=root.children;
 	const field=values.children[0].children[0];
 	assert.equal(prepare.disabled,true);assert.equal(commit.disabled,true);assert.equal(calls.length,0);
 	async function load(){await read.onclick();assert.match(status.textContent,/現用RAM設定を取得/);}
@@ -45,6 +45,11 @@ async function main(){
 	current=image();await prepare.onclick();assert.match(status.textContent,/予約失敗/);assert.equal(commit.disabled,true);
 	await load();change(6);await reserve();approved=true;lose=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],6);assert.equal(calls.filter(x=>x==='configuration-commit').length,3);
 	await load();assert.equal(field.value,'6');
+	lose=false;
+	const binding={key:1,layer:0,term:180,taps:[[4,0,0,0],[5,0,0,0]],hold:[6,0,0,0],multiHolds:[[7,0,0,0],null]};
+	dance.value=JSON.stringify([binding,binding]);danceEdit.onclick();assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
+	dance.value=JSON.stringify([binding]);danceEdit.onclick();assert.equal(changes.children.length,1);await reserve();assert.equal(new DataView(pending.buffer).getUint32(12,true),48);approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.deepEqual(JSON.parse(dance.value),[binding]);assert.equal(current[28],6);
+	dance.value='[]';danceEdit.onclick();await reserve();approved=true;await commit.onclick();assert.equal(new DataView(current.buffer).getUint32(12,true),16);assert.deepEqual(JSON.parse(dance.value),[]);
 	delayed=true;const reading=read.onclick();const n=calls.length;await read.onclick();assert.equal(calls.length,n);pageEvents.pagehide();resume();await reading;
 	assert.equal(root.children.length,0);assert.equal(commit.disabled,true);await read.onclick();assert.equal(calls.length,n);
 	console.log('Manager configuration page PASS');
