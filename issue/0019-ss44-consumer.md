@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 48KiB履歴/3許可方式/FIDO保護設定の内部接続済み、Secure実通信/保護設定永続化/統合検証残り
+進捗: Basic NCM・FIDO・48KiB明示保存をARM統合済み、Secure/保護設定永続化と実機検証残り
 
 - [x] 既存SS44 keyboard.json、AGENTS、キーマップを確認。左右各22キー、4x6、COL2ROW、GP29通信。
 - [x] SS44の独立ブランチ [keycore-preview](https://github.com/hatolife/ss44/tree/keycore-preview/firmware/keycore) にボード定義、マスター・スレーブのホスト実装、外部CMake利用と試験を追加。

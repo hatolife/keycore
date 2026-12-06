@@ -154,3 +154,5 @@ python3 scripts/reserve-keymap-flash.py verify-history48-update "$out/pico_fido.
 7. FIDO物理承認は左物理ID20の1秒長押し後の解放で行う。設定用の同時長押しとは別操作であり、FIDO要求待ちにのみ承認する。
 
 最初のNCM ARM生成は [run 47628866904](https://github.com/hatolife/keycore/actions/runs/47628866904) で成功。予約領域検査PASS。静的RAM使用量247444/270336Bのため実行時余裕が小さく、d10dc2dで旧HID設定トランザクションをこの構成から除外した。実USB列挙、ブラウザー実通信、物理承認、実Flash保存・復元、FIDOとの競合時の挙動、実行時RAM最大使用量は実機での検証が必要。Secureの巻戻し耐性アンカーや個体鍵を通常Flashで代用しない。
+
+RAM削減後の再生成も成功（[NCM版](https://github.com/hatolife/keycore/actions/runs/47629521384)、[従来48KiB版](https://github.com/hatolife/keycore/actions/runs/47629521329)）。NCM版Flash 662784/999424B、静的RAM236972/270336B、未割当33364B。両版の取得ZIP SHA256と48KiB予約領域境界をローカルで再検査済み。実機検証は未実施。

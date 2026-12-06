@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico 1 NCM評価版の複合USB/FIDO/Keyboard列挙成功、Windows UsbNcm開始失敗。NTB divisor修正後も開始失敗。MAC文字列記述子の修正後再試験待ち。
+進捗: SS44 Basic NCM評価UF2生成・予約領域検査済み、実USB/ブラウザー・物理承認・実Flash試験待ち、Secureは前提実装待ち
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -35,3 +35,7 @@ Pico 1 NCM評価版の初回実機試験を実施済み。失敗時は原因を�
 - `522d69e` 修正後の利用者報告でもNetwork InterfaceはError/Not Present、MAC表示なし、IP未割当。FIDO/Keyboard/複合USBの列挙はOK。修正後ProblemStatusと実ビルドSHAは未採取。
 - 固定Pico Keys SDK `7c5f4d9b` の `tud_descriptor_string_cb` はindex 5で12桁MACを生成した後、共通処理が文字列 `MAC` を追記して15文字（32byte）を返す。Microsoft公開NCMホスト実装 `host/device.cpp` のMAC読取りバッファはWCHAR[12]。初回のSTATUS_BUFFER_OVERFLOWと整合する有力候補。
 - `stage-manager-basic.py` でMAC生成直後に長さを設定してreturnし、26byteの文字列記述子を返す。Pico/SS44 NCMステージに限定。固定上流の対象アンカー1件を照合、両構成のfixtureを更新。NTB互換修正は維持する。実機での原因確定・再生成・全回帰は未実施。
+
+## 2026-12-06 Basic NCM評価開始条件
+
+SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）。[SS44 README](../keyboards/ss44/README.md) に生成・接続・承認手順を記載。評価用機材でNCM列挙/DHCP、初期Restricted、物理入場、FIDOと設定操作の排他、RAM適用の読戻し、別承認付きFlash保存、電源再投入復元、切断/期限切れ/配送喪失、実行時RAM余裕を検証する。実行未確認。Secureの前提未成立のため実機のみ残る状態ではない。
