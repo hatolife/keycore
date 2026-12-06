@@ -95,6 +95,11 @@ MatrixGpio gpio;
 // PIO0は上流認証側のWS2812 LEDが使用するため、左右通信をPIO1に分離する。
 PioHalfDuplex port(pio1,SplitPin,0,1);
 DynamicKeymap dynamic(map.data(),KeyCount,Layers);
+#ifdef SS44_MANAGER_NCM_PREVIEW
+// NCMと旧設定HIDの受信画像・トランザクションを二重に保持しない。
+HistoryRuntime importRuntime(master,dynamic);
+HistoryRuntime::Legacy importScratch{};
+#else
 Configuration config(dynamic,BoardId);
 #ifdef SS44_RAM_CONFIG_PREVIEW
 KeymapTransaction<KeyCount*Layers> transaction(dynamic,BoardId,30000);
@@ -113,6 +118,7 @@ TransactionFeature<KeyCount*Layers> feature(config,transaction);
 #else
 ConfigFeature feature(config);
 #endif
+#endif
 ConfigSession session;
 bool initialized=false, linkOk=false;
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
@@ -129,6 +135,7 @@ ManagerAccess managerAccess({true,false,false,ManagerTransport::Http});
 ManagerAccess managerAccess({true,false,false,ManagerTransport::ConfigHid});
 #endif
 ConfigNoticeSettings noticeSettings(static_cast<ConfigNoticeStyle>(SS44_CONFIG_NOTICE_STYLE));
+#ifndef SS44_MANAGER_NCM_PREVIEW
 bool applyApprovalSettings(const ConfigApprovalPolicy& policy);
 bool acceptsApprovalSettings(const ConfigApprovalPolicy& policy);
 #ifdef SS44_FIDO_LOCAL_PRESENCE
@@ -149,16 +156,20 @@ ConfigGesture entryGesture(ConfigEntryGesture,ConfigAllowedKeys);
 std::uint32_t writeToken=0;
 bool releaseTracked=false,heldSaveReserved=false;
 std::uint32_t releaseMask=0;
+#endif
 bool writeCheck();
 #ifdef SS44_HISTORY48_PREVIEW
 StagedRp2040History48Port approvalPort(writeCheck);
 HistoryApprovalStore<Master,StagedRp2040History48Port> approvalStore(master,dynamic,approvalPort);
+#ifndef SS44_MANAGER_NCM_PREVIEW
 ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore),DanceSaveTarget<DanceCapacity>> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ApprovalPolicyAllowed,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs,ConfigExternalApproval,ConfigSourceGap);
+#endif
 #else
 StagedRp2040FlashPort approvalPort(writeCheck);
 ReservedKeymapStore<KeyCount*Layers,StagedRp2040FlashPort> approvalStore(approvalPort,BoardId);
 ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore)> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ApprovalPolicyAllowed,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs,ConfigExternalApproval,ConfigSourceGap);
 #endif
+#ifndef SS44_MANAGER_NCM_PREVIEW
 struct UsbCompletion {
 	bool response(std::uint8_t interfaceNumber,const std::uint8_t* data,std::size_t size,std::uint32_t board,std::uint32_t token){ return keycore_usb_save_response(interfaceNumber,data,size,board,token); }
 	bool consume(std::uint32_t board,std::uint32_t token){ return keycore_usb_save_consume(board,token); }
@@ -173,6 +184,7 @@ bool reserveHistoryCommand(const std::uint8_t* data,std::size_t size,std::uint32
 ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,historyDiagnostic,historyEntryDiagnostic,ConfigApprovalSource,static_cast<std::uint8_t>(ConfigInitialStyle),reserveHistoryCommand);
 #else
 ApprovalFeature<decltype(feature),decltype(approvalFlow),UsbCompletion> approvalHid(feature,approvalFlow,completion,BoardId,ConfigEntryGesture,ConfigApprovalGesture,nullptr,nullptr,ConfigApprovalSource,static_cast<std::uint8_t>(ConfigInitialStyle));
+#endif
 #endif
 #elif defined(SS44_APPROVAL_HOST_PREVIEW)
 // ホスト統合試験専用。保存を実行するポートを持たない。
@@ -247,7 +259,7 @@ void resetFeature(){
 bool syncSession(){ return session.sync(keycore_usb_generation(),available(),resetFeature); }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 FidoPresenceConfig fidoConfig(){
-#ifdef SS44_APPROVAL_SAVE_PREVIEW
+#if defined(SS44_APPROVAL_SAVE_PREVIEW) && !defined(SS44_MANAGER_NCM_PREVIEW)
 	return fidoSettings.policy();
 #else
 	return {};
@@ -265,7 +277,7 @@ void finishFidoCapture(bool replaySafe){
 PresenceInput readFidoPresence(){
 	const auto now=to_ms_since_boot(get_absolute_time());
 	bool writing=false;
-#ifdef SS44_APPROVAL_SAVE_PREVIEW
+#if defined(SS44_APPROVAL_SAVE_PREVIEW) && !defined(SS44_MANAGER_NCM_PREVIEW)
 	writing=writeToken!=0;
 #endif
 	const bool online=session.matches(keycore_usb_generation(),available());
@@ -331,6 +343,7 @@ bool entropyEligible(){ return syncSession() && linkOk && !is_busy() && !is_req_
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 bool usbQuiet();
+#ifndef SS44_MANAGER_NCM_PREVIEW
 bool transactionActive(){
 #ifdef SS44_TAP_DANCE_PREVIEW
 	return feature.active();
@@ -445,6 +458,7 @@ ApprovedSaveEvidence writeEvidence(){
 }
 #ifdef SS44_HISTORY48_PREVIEW
 HistoryApplyEvidence historyApplyEvidence(){ const auto e=writeEvidence(); return {e.now,e.readiness==SaveReadiness::Ready && e.context.eligible && !e.transactionActive,splitBus().remoteRawReleased(e.now)}; }
+#endif
 #endif
 // 共有mutex取得後と各物理操作直前にだけ使用する。USB処理・Flash処理を呼ばない。
 #ifdef SS44_MANAGER_NCM_PREVIEW
@@ -705,9 +719,11 @@ extern "C" uint16_t keycore_config_get(uint8_t* data,uint16_t size){
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 // 将来のSecure管理サービスは同一実行文脈でこの設定オブジェクトを使用する。
 keycore::ConfigNoticeSettings& ss44::configNoticeSettings(){ return noticeSettings; }
+#ifndef SS44_MANAGER_NCM_PREVIEW
 keycore::ConfigApprovalSettings& ss44::configApprovalSettings(){ return approvalSettings; }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 ss44::FidoPresenceSettings& ss44::fidoPresenceSettings(){ return fidoSettings; }
+#endif
 #endif
 // 上流LEDタスク専用。設定承認とは独立し、認証や切断の通知を上書きしない。
 extern "C" bool keycore_ss44_config_notice(std::uint32_t now,std::uint8_t* color,std::uint8_t* brightness){
