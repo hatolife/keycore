@@ -2,6 +2,7 @@
 #include "default_keymap.hpp"
 #include <manager_http_settings_service.hpp>
 #include <keycore/manager_http_basic_history_page.hpp>
+#include <keycore/manager_http_basic_configuration_page.hpp>
 #include <keycore/manager_usb_http.hpp>
 #include <history_rp2040_layout.hpp>
 #include <cstdlib>
@@ -38,7 +39,13 @@ struct Link {
 };
 using Store=HistoryApprovalStore<Master,FlashPort>;
 using Settings=ManagerHttpSettingsService<HistoryRuntime,Store,Link>;
+#ifdef SS44_MANAGER_EDIT_PAGE_TEST
+using Page=ManagerHttpBasicConfigurationPage<Link>;
+constexpr std::size_t BodyCapacity=4096;
+#else
 using Page=ManagerHttpBasicHistoryPage<Link>;
+constexpr std::size_t BodyCapacity=2048;
+#endif
 using Result=ManagerHttpResult;
 using Send=ManagerUsbSendResult;
 struct Fixture {
@@ -46,9 +53,13 @@ struct Fixture {
 	Store store{master,map,flash}; HistoryRuntime runtime{master,map}; HistoryRuntime::Legacy scratch{};
 	Link link; ManagerAccess access{{true,true,false}}; ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner};
 	Settings settings{runtime,scratch,store,link,BoardId,77,access,owner,coordinator};
+#ifdef SS44_MANAGER_EDIT_PAGE_TEST
+	Page page{access,link,settings.configurationRoute()};
+#else
 	Page page{access,link,settings.configurationRoute(),settings.historyReadRoute()};
+#endif
 	int netif=0; unsigned closed=0; std::uint32_t generation=1; std::uint64_t connection=0; std::string token;
-	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",2048,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this};
+	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",BodyCapacity,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this};
 	ManagerHttpExchange<5120,12288> exchange{channel}; ManagerUsbHttp<5120,12288> usb{access,exchange,&netif};
 	void boot(){
 		flash.boot=true; CHECK(store.restoreAtBoot()); flash.boot=false; CHECK(store.ready());
@@ -70,13 +81,39 @@ struct Fixture {
 	void open(){
 		CHECK(request("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
 		const std::string marker="name=\"keycore-csrf\" content=\""; const auto pos=response.find(marker); CHECK(pos!=std::string::npos); token=response.substr(pos+marker.size(),32);
+#ifdef SS44_MANAGER_EDIT_PAGE_TEST
+		CHECK(response.find("configuration-prepare-edit")!=std::string::npos && response.find("SS44 キーマップ編集")!=std::string::npos && response.size()>5120);
+#else
 		CHECK(response.find("/api/v1/configuration")!=std::string::npos && response.find("/api/v1/history-diagnostic")!=std::string::npos && response.size()>5120);
+#endif
 	}
 	Result post(const std::string& path,const std::string& body,const std::string& csrf){ return request("POST /api/v1/"+path+" HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Type: application/octet-stream\r\nContent-Length: "+std::to_string(body.size())+"\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"+body); }
 	std::string call(const std::string& path,const std::string& body={}){ CHECK(post(path,body,token)==Result::Ok && prepare()); return finish(); }
 	static std::string body(const std::string& response,unsigned status){ CHECK(response.find("HTTP/1.1 "+std::to_string(status)+" ")==0); const auto pos=response.find("\r\n\r\n"); CHECK(pos!=std::string::npos); return response.substr(pos+4); }
 	static std::string packet(ConfigPacket p){ return {reinterpret_cast<const char*>(p.data()),p.size()}; }
 };
+#ifdef SS44_MANAGER_EDIT_PAGE_TEST
+void testPage(){
+	Fixture f; f.boot(); const auto operations=f.flash.operations; f.open();
+	const auto baseline=Fixture::body(f.call("configuration"),200);
+	HistoryRuntime::Image draft{}; CHECK(baseline.size()==draft.size()); std::copy(baseline.begin(),baseline.end(),draft.begin());
+	auto* keys=draft.data()+HistoryRuntime::Codec::HeaderBytes; keys[12]=10;
+	const auto keyBytes=std::tuple_size<HistoryRuntime::Legacy>::value; imageWrite32(keys+keyBytes-4,keymapCrc(keys,keyBytes-4)); CHECK(f.runtime.valid(draft));
+	const std::string candidate(reinterpret_cast<const char*>(draft.data()),draft.size());
+	auto reserve=[&](){ auto id=Fixture::body(f.call("configuration-prepare-edit",baseline+candidate),200); CHECK(id.size()==8); return id; };
+	auto id=reserve(); CHECK(Fixture::body(f.call("configuration-commit",id),403).empty() && f.actions[0].usage==9);
+	id=reserve(); CHECK(f.coordinator.physical(1,f.link.now));
+	f.master.scan(f.link.now,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){});
+	CHECK(Fixture::body(f.call("configuration-commit",id),200).empty());
+	CHECK(Fixture::body(f.call("configuration"),200)==candidate && f.actions[0].usage==10);
+	CHECK(Fixture::body(f.call("configuration-commit",id),403).empty());
+	CHECK(Fixture::body(f.call("configuration-prepare-edit",baseline+candidate),409).empty());
+	id=Fixture::body(f.call("configuration-prepare-edit",candidate+baseline),200); CHECK(id.size()==8);
+	CHECK(Fixture::body(f.call("configuration-cancel",id),200).empty()); CHECK(Fixture::body(f.call("configuration-commit",id),403).empty());
+	for(const auto* path:{"configuration-prepare","configuration-auth-begin","history-diagnostic","history-save-prepare","history-commit","credentials"}){ CHECK(Fixture::body(f.call(path),404).empty()); }
+	CHECK(f.flash.operations==operations && f.master.danceCount()==1 && f.actions[0].usage==10);
+}
+#else
 void testPage(){
 	Fixture f; f.boot(); const auto operations=f.flash.operations; f.open();
 	HistoryRuntime::Image expected{}; CHECK(f.runtime.capture(f.scratch,expected));
@@ -93,4 +130,5 @@ void testPage(){
 	CHECK(Fixture::body(f.call("configuration"),200)==std::string(reinterpret_cast<const char*>(expected.data()),expected.size()));
 	CHECK(f.flash.operations==operations && f.master.danceCount()==1 && f.actions[0].usage==9);
 }
-int main(){ testPage(); std::cout<<"SS44 Manager read-only page PASS\n"; }
+#endif
+int main(){ testPage(); std::cout<<"SS44 Manager page PASS\n"; }
