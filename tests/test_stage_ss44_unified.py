@@ -7,7 +7,8 @@ import unittest
 spec = importlib.util.spec_from_file_location('stage',Path(__file__).resolve().parents[1]/'scripts/stage-ss44-unified.py')
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
-FIXTURE = '''int main(void) {
+FIXTURE = '''extern int rescue_migrate_keydev(void);
+int main(void) {
     serial_init();
     board_init();
     stdio_init_all();
@@ -31,6 +32,7 @@ class StageTest(unittest.TestCase):
 			mod.stage(root)
 			result = path.read_text()
 			self.assertIn('#ifdef KEYCORE_SS44_UNIFIED',result)
+			self.assertLess(result.index('extern void keycore_ss44_boot_role(void);'),result.index('int main(void)'))
 			self.assertLess(result.index('keycore_ss44_boot_role();'),result.index('random_init();'))
 			self.assertLess(result.index('keycore_ss44_boot_role();'),result.index('low_flash_init();'))
 			self.assertLess(result.index('keycore_ss44_boot_role();'),result.index('usb_init();'))

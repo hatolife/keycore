@@ -28,11 +28,11 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0002](0002-auth-upstream.md) | A | 上流認証実装の調査と版固定 | 完了 | 固定上流8ツリー照合・7構成生成・依存監査・ライセンス整備完了、最終製品構成は0022 | — |
 | [0003](0003-uf2-build.md) | A | 認証単体 UF2 の生成 | 完了 | 生成確認完了 | — |
 | [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 完了 | 製品最小パッチCTAP・実button_wait模擬試験完了、実機0066 | — |
-| [0005](0005-pico-hardware-test.md) | A | Pico 1 実機認証試験 | 作業中 | USB修正後minimalのFIDO HID列挙、PIN管理・保持、Yubico WebAuthn登録・認証・再接続後認証、物理承認と誤PINの負試験に成功。U2F、資格情報削除、更新時保持等の試験待ち。 | [0064](0064-hardware-validation.md) |
+| [0005](0005-pico-hardware-test.md) | A | Pico 1 実機認証試験 | 作業中 | USB修正後minimalのFIDO HID列挙、PIN追加・変更・再接続後PIN保持、Yubico WebAuthn登録・認証成功。認証資格情報の再接続後保持・負試験・更新保持等は未確認。 | [0064](0064-hardware-validation.md) |
 | [0006](0006-keyboard-core.md) | B | モジュール基盤・キーボードエンジン (B) | 作業中 | 基礎実装済み、動的設定・永続化の統合残り | — |
 | [0007](0007-composite.md) | C | 認証・キーボード統合 (C) | 作業中 | SS44明示ローカル入力3方式・通知接続（未検証）、Pico・Manager・非準拠実験分離・回帰残り | — |
 | [0008](0008-configuration.md) | D | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
-| [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | KCHI移行・実Master承認/保存・HTTP共通API試験済み、製品HTTP/タイミング設定残り | — |
+| [0009](0009-vial-import.md) | D/E | Vial設定移行ツール (D/E) | 作業中 | KCHI変換・事前検査・Managerのローカル候補読込みを接続。実ブラウザー/ARM/実機の最終検証、一般タイミング設定残り。 | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 完了 | Pico実験版SET完了証拠・ホスト試験・ARM生成、基本GUI試験完了、実機は0069 | — |
 | [0011](0011-configurator.md) | D | Configurator のオフライン編集 | 作業中 | 汎用配置・実験保存GUI試験済み、製品Manager統合残り | — |
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
@@ -87,16 +87,16 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0061](0061-ondevice-history-choice.md) | D | キーボード設定履歴の保存先 | 完了 | 初期本体保存・履歴3/プロファイル3・可変数・容量概算、将来保存先選択を決定 | [0052](0052-spec-decisions.md) |
 | [0062](0062-license-choice.md) | A | KeyCoreのライセンス・配布方針 | 完了 | 独自部分MIT・上流条件維持・サンプル配布/Fork生成を決定、監査は0002 | [0052](0052-spec-decisions.md) |
 | [0063](0063-presence-choice.md) | A/C | 通常物理キーによる認証承認 | 完了 | 承認方式選択・非準拠実験モード・ボード既定・通知・入力抑止を決定 | [0052](0052-spec-decisions.md) |
-| [0064](0064-hardware-validation.md) | A–G | 実機検証 | 未着手 | 未接続、0014の前提実装・生成完了および実機環境待ち | — |
+| [0064](0064-hardware-validation.md) | A–G | 実機検証 | 作業中 | Pico 1実機でFIDO登録・認証/PIN、キーボード基本入力、WebHID設定読取り、NCM Basic読取り・物理診断版状態遷移8項目・非診断版複合動作8項目合格。各子の残条件・SS44等は継続検証。 | — |
 | [0065](0065-keyboard-hardware.md) | B/E/F/G | キーボード入力・操作感の実機検証 | 作業中 | Pico 1 integratedの3キー入力・Mod Tap・Layer Tap・解放の基本7項目合格。SS44全キー、連続入力、切断復帰、Tap Dance等は未確認。 | [0064](0064-hardware-validation.md) |
-| [0066](0066-composite-hardware.md) | A/C/F | 複合USB・認証物理承認の実機検証 | 作業中 | USB修正後のPico 1 integratedで複合USB・FIDO/Keyboard/設定HIDの正常列挙、WebAuthn登録・認証に成功。通常時の実キー入力も7項目合格。WebHID設定読取りも成功。認証との並行動作は未確認。 | [0064](0064-hardware-validation.md) |
+| [0066](0066-composite-hardware.md) | A/C/F | 複合USB・認証物理承認の実機検証 | 作業中 | Pico 1 integratedの複合USB・FIDO/Keyboard/設定HID列挙、WebAuthn、基本入力7項目、WebHID読取りに成功。NCM非診断版でManager有効中と停止後のKeyboard/FIDO2動作も成功。認証待ち中の入力・厳密な並行動作と負試験は未確認。 | [0064](0064-hardware-validation.md) |
 | [0067](0067-flash-hardware.md) | D/E/F | 設定Flash永続化・電源断の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0068](0068-split-hardware.md) | E/F | 左右分割通信・PIO電気特性の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0069](0069-configuration-hardware.md) | D/E/F | 設定HID・SS44物理設定許可の実機検証 | 作業中 | Pico 1通常integratedのWindows/Chromium WebHIDによるBoard ID・キーマップ読取り成功。書込み拒否・実験版変更・SS44は未確認。 | [0064](0064-hardware-validation.md) |
 | [0070](0070-oath-hardware.md) | F/G | TOTP/HOTPの実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0071](0071-entropy-hardware.md) | A/C/F | 乱数源・補助エントロピーの実機評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
-| [0072](0072-manager-hardware.md) | D/F/G | Managerと実認証器の連携検証 | 作業中 | SS44 Basic NCM評価UF2生成・予約領域検査済み、実USB/ブラウザー・物理承認・実Flash試験待ち、Secureは前提実装待ち | [0064](0064-hardware-validation.md) |
-| [0073](0073-runtime-memory-hardware.md) | F | 初期構成の実行時RAM・安定性評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
+| [0072](0072-manager-hardware.md) | D/F/G | Managerと実認証器の連携検証 | 作業中 | Pico物理診断版の状態遷移8項目・非診断版複合動作8項目合格、非診断版UF2 SHA256・Flash/RAM静的計測値採取済み。ビルドコミット、厳密な並行動作、書込み/永続化・Secure・SS44等は未確認。 | [0064](0064-hardware-validation.md) |
+| [0073](0073-runtime-memory-hardware.md) | F | 初期構成の実行時RAM・安定性評価 | 作業中 | Pico NCM非診断版のUF2識別・Flash/RAM静的基準値を取得。スタック/ヒープ高水位、長時間・厳密な同時負荷、SS44は未評価。 | [0064](0064-hardware-validation.md) |
 | [0074](0074-secret-memory-hardware.md) | A/D/F/G | 秘密情報寿命・消去の実機評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
 | [0075](0075-keyboard-repository-policy.md) | B/E | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
 | [0076](0076-lost-device-revocation.md) | I | 盗難・紛失時の認証情報無効化支援（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0032](0032-credential-inventory.md) |

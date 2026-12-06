@@ -9,11 +9,12 @@ def stage(root):
 	main = root/'pico-keys-sdk/src/main.c'
 	text = main.read_text()
 	anchor = '    board_init();\n    stdio_init_all();'
-	if text.count(anchor) != 1 or 'keycore_ss44_boot_role' in text:
+	declaration = 'extern int rescue_migrate_keydev(void);'
+	if text.count(anchor) != 1 or text.count(declaration) != 1 or 'keycore_ss44_boot_role' in text:
 		raise ValueError('unexpected SS44 boot role anchor')
+	text = text.replace(declaration, declaration+'\n#ifdef KEYCORE_SS44_UNIFIED\nextern void keycore_ss44_boot_role(void);\n#endif', 1)
 	text = text.replace(anchor, '''    board_init();
 #ifdef KEYCORE_SS44_UNIFIED
-    extern void keycore_ss44_boot_role(void);
     keycore_ss44_boot_role();
 #endif
     stdio_init_all();''', 1)

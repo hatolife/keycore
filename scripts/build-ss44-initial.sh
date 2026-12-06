@@ -9,6 +9,7 @@ env KEYCORE_BOARD_DIR="$root/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040
 	KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1 KEYCORE_SS44_CONFIG_APPROVAL_SOURCE=matrix KEYCORE_SS44_CONFIG_APPROVAL_STYLE=operation \
 	KEYCORE_SS44_CONFIG_NOTICE=rgb KEYCORE_SS44_MANAGER_NCM_PREVIEW=1 KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=0 \
 	KEYCORE_MANAGER_NCM_PREVIEW=0 KEYCORE_MANAGER_NCM_AUTO_START=0 KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC=0 \
+	KEYCORE_EXPERIMENTAL_RESERVED_PORT=0 KEYCORE_EXPERIMENTAL_USB_COMPLETION=0 KEYCORE_EXPERIMENTAL_SAVE_WRITE=0 \
 	sh "$root/scripts/build-auth.sh" integrated
 out="$root/build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
 python3 "$root/scripts/reserve-keymap-flash.py" verify-history48-update "$out/pico_fido.uf2" "$out/history48-manifest.json"
