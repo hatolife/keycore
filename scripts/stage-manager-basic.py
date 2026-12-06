@@ -19,7 +19,8 @@ def stage(root, ss44=False, auto_start=False):
 	desc = sdk/'src/usb/usb_descriptors.c'
 	main = sdk/'src/main.c'
 	led = sdk/'src/led/led.c'
-	files = {p:p.read_text() for p in (cmake,usb,desc,main)}
+	lwip = sdk/'src/usb/lwip/lwipopts.h'
+	files = {p:p.read_text() for p in (cmake,usb,desc,main,lwip)}
 	if not ss44:
 		files[led] = led.read_text()
 	if 'ITF_HID_CONFIG' in files[usb] or 'desc_hid_report_config' in files[desc] or 'enabled_usb_itf = PHY_USB_ITF_HID | PHY_USB_ITF_KB | PHY_USB_ITF_LWIP;' not in files[usb]:
@@ -98,6 +99,8 @@ target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id
             _desc_str[0] = (TUSB_DESC_STRING << 8) | (2 * chr_count + 2);
             return _desc_str;
 #endif''')
+	# デフォルトnetifを設定しないため、TCPのnetif index検索に通常の一覧が必要になる。
+	files[lwip] = replace_once(files[lwip], '#define LWIP_SINGLE_NETIF               1', '#define LWIP_SINGLE_NETIF               0')
 	files[main] = replace_once(files[main], '    rest_task();\n', '')
 	for path, text in files.items():
 		path.write_text(text)

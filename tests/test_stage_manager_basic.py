@@ -11,6 +11,7 @@ FILES = {
 	'pico-keys-sdk/src/usb/usb.c': 'enabled_usb_itf = PHY_USB_ITF_HID | PHY_USB_ITF_KB | PHY_USB_ITF_LWIP;\n        ITF_LWIP = ITF_TOTAL++;\nstring_desc_itf[ITF_TOTAL - 1] = string_desc_arr[10];\n',
 	'pico-keys-sdk/src/usb/usb_descriptors.c': '.bDeviceClass       = 0x00,\n    .bDeviceSubClass    = 0,\n    .bDeviceProtocol    = 0,\n                _desc_str[1 + chr_count++] = "0123456789ABCDEF"[(tud_network_mac_address[i] >> 0) & 0xf];\n            }\n#endif\n',
 	'pico-keys-sdk/src/main.c':'    service_traffic();\n    rest_task();\n',
+	'pico-keys-sdk/src/usb/lwip/lwipopts.h':'#define LWIP_SINGLE_NETIF               1\n',
 	'pico-keys-sdk/src/led/led.c':'static uint32_t led_mode = MODE_NOT_MOUNTED;\n    uint8_t state = led_state;\n',
 }
 
@@ -35,6 +36,7 @@ class StageManagerBasicTest(unittest.TestCase):
 			self.assertIn('target_compile_definitions(pico_fido PRIVATE SO_REUSE=1)',cm)
 			self.assertIn('manager_ncm_preview.cpp',cm)
 			self.assertIn('pico_enable_stdio_uart(pico_fido 0)',cm)
+			self.assertEqual((root/'pico-keys-sdk/src/usb/lwip/lwipopts.h').read_text(),'#define LWIP_SINGLE_NETIF               0\n')
 			self.assertNotIn('KEYCORE_MANAGER_NCM_AUTO_START',cm)
 			led = (root/'pico-keys-sdk/src/led/led.c').read_text()
 			self.assertIn('keycore_manager_preview_led_status()',led)
@@ -60,6 +62,7 @@ class StageManagerBasicTest(unittest.TestCase):
 				self.assertEqual((root/name).read_text(),text)
 			mod.stage(root,auto_start=True)
 			self.assertIn('KEYCORE_MANAGER_NCM_AUTO_START=1',(root/'CMakeLists.txt').read_text())
+			self.assertEqual((root/'pico-keys-sdk/src/usb/lwip/lwipopts.h').read_text(),'#define LWIP_SINGLE_NETIF               0\n')
 
 	def test_ss44_stage(self):
 		with tempfile.TemporaryDirectory() as directory:
@@ -73,6 +76,7 @@ class StageManagerBasicTest(unittest.TestCase):
 			self.assertIn('add_compile_definitions(USB_ITF_LWIP=1 SS44_MANAGER_NCM_PREVIEW=1)',cm)
 			self.assertNotIn('manager_ncm_preview.cpp',cm)
 			self.assertNotIn('pico_enable_stdio_uart(pico_fido 0)',cm)
+			self.assertEqual((root/'pico-keys-sdk/src/usb/lwip/lwipopts.h').read_text(),'#define LWIP_SINGLE_NETIF               0\n')
 			self.assertNotIn('KEYCORE_MANAGER_NCM_AUTO_START',cm)
 			self.assertEqual((root/'pico-keys-sdk/src/led/led.c').read_text(),FILES['pico-keys-sdk/src/led/led.c'])
 			self.assertIn('pico_lwip pico_lwip_nosys pico_unique_id',cm)

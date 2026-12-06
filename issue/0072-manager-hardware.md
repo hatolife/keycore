@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico NCM DHCP/ICMP合格（以前の版）。独立診断版でも80/8080ともTCPタイムアウト。LED点滅間隔の改善後、起動状態とIP疎通を再確認する。
+進捗: Pico NCMリンクUp、ICMP 4/4、LEDコード2（Basic/80待受成立）。8080 TCPタイムアウト。固定lwIPのSINGLE_NETIF不整合修正後再試験待ち。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -70,3 +70,9 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 - 利用者報告: 8080/80ともTCP接続タイムアウト（各約5秒）。今回のビルドでのDHCP/ICMPは未再確認。点滅回数は判読困難（約2Hzとの目測）で状態コードは未確定。
 - LEDコード2〜8は全て250ms点灯・250ms消灯の2Hzに統一し、最後の点灯終了から次の列まで1000msの完全消灯を入れる。コード変化時は列を先頭から開始。自動診断版に限り未マウント表示中も状態コードを表示可能とする。FIDO処理・suspend・既存一時点滅の優先は維持。物理操作版はBasic有効時のみ同じ2連点滅。HTTP・乱数の認可条件は変更しない。
 - LED式の点灯数・最終消灯長についてコード2〜8の全周期を検査。ARM生成・実機表示は未確認。
+
+### TCP経路の不整合修正（2026-12-06）
+
+- 利用者報告: LED 2連点滅（診断コード2）、NCM Up、192.168.7.1 ICMP 4/4応答・損失0%、8080 TCP接続は5秒タイムアウト。80番の今回の再接続結果は未採取（前回はタイムアウト）。
+- 固定SDK `7c5f4d9b` の `src/usb/lwip/lwipopts.h` は `LWIP_SINGLE_NETIF=1`。固定Pico SDKのlwIP `0a0452b2` では `NETIF_FOREACH` はdefault netifだけを参照し、`netif_add` は一覧登録を省略する。KeyCoreの `ManagerNcmNetif` はdefaultを設定しないため、`tcp_bind_netif` のindexを `tcp_route` → `netif_get_by_index` で解決できず、TCP送信経路が失敗する。DHCPの明示netif送信、ICMP応答は成功し得る。コード上の不整合を確認したが実機での原因確定は再試験待ち。
+- Pico/SS44のNCM隔離ステージのみ `LWIP_SINGLE_NETIF=0` に変更。default netif、gateway、IP_FORWARD、管理インターフェース拘束・認可は変更しない。通常版・固定上流ツリーも変更しない。ステージfixtureに3構成の確認を追加。ARM・実機未確認。
