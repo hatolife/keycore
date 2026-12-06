@@ -183,3 +183,5 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでhistory_snapshot、history_sn
 ## Milestone 4：確定履歴読取りAPIの統合（2026-12-06）
 
 SS44の既存Basic編集ページとNCM実配線に `/api/v1/history-diagnostic` の読取り専用ルートを追加。設定編集・明示保存と同じアクセス・共有Coordinator・HTTP交換を使う。op20/21/22以外は拒否し、FIDO中の取得を拒否、読取りによるFlash操作なし、保存後の改訂・件数更新と旧改訂の拒否を確認。既存履歴JSのfetchはsame-originに修正して生成HTML/CSPハッシュを同期した。初期統合生成ソース996e98e（変更前6ファイルのGit blob一致）に差分を適用し、Clang ASan/UBSan SS44 CTest 30/30、Node.js履歴通信試験、HTML生成同期検査が成功。現用編集ページへの履歴一覧UI、個別履歴操作の製品配線、ARM生成と実機確認は未実施。固定応答バッファ・Flash予約容量は変更しない。
+
+実装コミット `1f90efda` の変更6ファイルは試験済みblobと一致。共通manager_http_history_ui 1/1および生成HTTP応答を用いたNode.jsページ試験PASS。ARM生成 [run 47642165263](https://github.com/hatolife/KeyCore/actions/runs/47642165263) を要求し成否未確定。現用編集ページの履歴一覧UI統合は未完了。
