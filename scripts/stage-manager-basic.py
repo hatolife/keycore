@@ -60,14 +60,17 @@ target_link_libraries(pico_fido PRIVATE pico_lwip pico_lwip_nosys pico_unique_id
 		addition += '\n# 短絡操作なしの明示診断版。通常版とSS44には適用しない。\ntarget_compile_definitions(pico_fido PRIVATE KEYCORE_MANAGER_NCM_AUTO_START=1)\n'
 	files[cmake] += addition
 	if not ss44:
-		files[led] = replace_once(files[led], 'static uint32_t led_mode = MODE_NOT_MOUNTED;', 'static uint32_t led_mode = MODE_NOT_MOUNTED;\nextern bool keycore_manager_preview_led_active(void);')
-		files[led] = replace_once(files[led], '    uint8_t state = led_state;', '''    // 認証やUSB状態の既存表示を優先し、Basic有効中だけ2連点滅する。
-    if (led_mode == MODE_MOUNTED && keycore_manager_preview_led_active()) {
-        const uint32_t phase = now % 1000u;
-        const bool on = phase < 150u || (phase >= 300u && phase < 450u);
-        led_driver->set_color(on ? LED_COLOR_GREEN : LED_COLOR_OFF, on ? MAX_BTNESS : 0, on ? 1.0f : 0.0f);
-        start_ms = stop_ms = now;
-        return;
+		files[led] = replace_once(files[led], 'static uint32_t led_mode = MODE_NOT_MOUNTED;', 'static uint32_t led_mode = MODE_NOT_MOUNTED;\nextern unsigned keycore_manager_preview_led_status(void);')
+		files[led] = replace_once(files[led], '    uint8_t state = led_state;', '''    // 認証・USB状態の既存表示を優先する。診断版では起動条件を点滅数で表示する。
+    if (led_mode == MODE_MOUNTED) {
+        const unsigned status = keycore_manager_preview_led_status();
+        if (status) {
+            const uint32_t phase = now % (status == 2 ? 1000u : 2500u);
+            const bool on = status == 2 ? (phase < 150u || (phase >= 300u && phase < 450u)) : (phase < status * 200u && phase % 200u < 100u);
+            led_driver->set_color(on ? LED_COLOR_GREEN : LED_COLOR_OFF, on ? MAX_BTNESS : 0, on ? 1.0f : 0.0f);
+            start_ms = stop_ms = now;
+            return;
+        }
     }
     uint8_t state = led_state;''')
 	# NCMは制御とデータの2インターフェースを使用する。文字列は制御側に割り当てる。

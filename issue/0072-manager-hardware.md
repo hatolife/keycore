@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico NCMのDHCP/ICMP成功。GP1変更後もHTTP未到達。短絡不要の隔離診断版とBasic受理LEDを追加し再試験待ち。
+進捗: Pico NCM DHCP/ICMP合格。物理操作版・自動開始版ともHTTP未到達。独立診断HTTP(8080)と起動条件表示を追加。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -58,3 +58,9 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 - GP1/GND操作へ変更後も利用者から接続失敗の報告。物理操作成立とHTTP待受障害を分離するため、Pico NCM読取り専用評価版に限り `KEYCORE_MANAGER_NCM_AUTO_START=1` で自動開始診断UF2を別出力する。通常版・SS44では無効。USBリンク同期後、既存FIDO/乱数の適格性が成立したUSB世代につき一度だけBasicを選択する。5分期限と切断失効を保持し、同一世代で自動再開しない。物理承認試験の合格には使用しない。
 - 通常物理操作版は従来GP1の3秒長押しを維持。Basic有効中は既存LEDタスクで1秒周期の2連点滅（150ms点灯×2）。USB/FIDO表示と既存一時点滅を優先。LEDはBasicモード成立の表示であってTCP/HTTP成功ではない。
 - 既存読取り専用API以外は追加しない。診断用ビルドは物理入場を省略するため、実資格情報のない試験専用Picoのみで使用。回帰実行、ARM生成、実機試験は未実施。
+
+### 自動開始版の失敗と独立診断（2026-12-06）
+
+- 利用者報告: 自動開始版もHTTP接続不可、LEDは従来の1秒周期。物理操作を省略しても失敗するため、Basic開始の適格条件（NCM世代、乱数、FIDO処理、収集排他）とHTTP待受を個別に検査する。
+- 明示自動開始診断版だけ、管理専用netifの8080で固定診断HTTPを提供する。GET /の起動状態コードのみを返し、設定や認証情報は読み出さない。暗号乱数・Basicの許可を必要とせず、既存80番Managerの認可・乱数要件は変更しない。1接続・1024byte受信上限・5秒期限・USB世代失効を適用。診断版以外には含めない。
+- LEDコード: 2=Basic有効かつ待受中（物理操作版ではBasic有効）、3=乱数不可、4=FIDO処理、5=乱数収集排他、6=Basicだが待受なし、7=Restricted、8=リンク未成立。既存USB/FIDO表示優先。診断版以外では異常コードを表示しない。ARM/実機未試験。

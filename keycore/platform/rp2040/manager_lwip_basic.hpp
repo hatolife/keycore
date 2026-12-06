@@ -85,6 +85,7 @@ public:
 	ManagerLwipBasic(const ManagerLwipBasic&)=delete;
 	ManagerLwipBasic& operator=(const ManagerLwipBasic&)=delete;
 	~ManagerLwipBasic(){ stop(); }
+	bool listening() const{ return listener_!=nullptr; }
 	// 共通モード切替時はTCPだけを停止し、共有PortのUSB状態を維持する。
 	void deactivate(){ abortActive(); closeListener(); notifyFailure(); generation_=0; online_=false; }
 	void stop(){ deactivate(); port_.syncLink(0,false); }

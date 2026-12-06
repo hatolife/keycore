@@ -10,6 +10,9 @@
 #include "manager_tinyusb_ncm.hpp"
 #include "manager_ncm_netif.hpp"
 #include "manager_lwip_basic.hpp"
+#ifdef KEYCORE_MANAGER_NCM_AUTO_START
+#include "manager_ncm_probe.hpp"
+#endif
 #include "entropy/rng_service.h"
 #include "entropy/capture_control.h"
 #if !defined(KEYCORE_MANAGER_NCM_PREVIEW) || !defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
@@ -92,6 +95,18 @@ struct Runtime {
 	ManagerLwipBasic<ManagerUsbHttp<>,Service> basic{port,service,net,[](void* ctx,std::uint64_t id,bool ok){ static_cast<Service*>(ctx)->responseComplete(id,ok); },&service};
 	ManagerNcmNetif<ManagerTinyUsbNcmLink,decltype(basic)> network{net,link,basic};
 	bool attempted=false,started=false;
+#ifdef KEYCORE_MANAGER_NCM_AUTO_START
+	unsigned diagnosticStatus(){
+		if(!started || !link.sample().ready){ return 8; }
+		if(keycore_entropy_capture_blocked()){ return 5; }
+		if(keycore_rng_available()!=0){ return 3; }
+		if(is_busy() || is_req_button_pending()){ return 4; }
+		if(access.mode()!=ManagerMode::Basic){ return 7; }
+		if(!basic.listening()){ return 6; }
+		return 2;
+	}
+	ManagerNcmProbe probe{net,[](void* ctx){ return static_cast<Runtime*>(ctx)->diagnosticStatus(); },this};
+#endif
 };
 Runtime& runtime(){ static Runtime instance; return instance; }
 }
@@ -103,9 +118,24 @@ extern "C" int lwip_itf_init(){
 	lwip_init(); r.started=r.network.start(tud_network_mac_address); if(!r.started){ return -1; }
 	return 0;
 }
-extern "C" void service_traffic(){ auto& r=runtime(); if(r.started){ r.network.poll(); r.service.physical(); sys_check_timeouts(); } }
-// 既存LEDタスクだけが表示を所有する。物理受理とHTTP接続成功を混同しない。
-extern "C" bool keycore_manager_preview_led_active(){ auto& r=runtime(); return r.started && r.link.sample().ready && r.access.mode()==ManagerMode::Basic && !is_busy() && !is_req_button_pending() && !keycore_entropy_capture_blocked(); }
+extern "C" void service_traffic(){
+	auto& r=runtime(); if(!r.started){ return; }
+	r.network.poll(); r.service.physical();
+#ifdef KEYCORE_MANAGER_NCM_AUTO_START
+	const auto state=r.link.sample(); r.probe.poll(state.generation,state.ready,r.service.clock());
+#endif
+	sys_check_timeouts();
+}
+// 既存LEDタスクだけが表示を所有する。診断版は起動条件を段階別に表示する。
+extern "C" unsigned keycore_manager_preview_led_status(){
+	auto& r=runtime();
+#ifdef KEYCORE_MANAGER_NCM_AUTO_START
+	return r.diagnosticStatus();
+#else
+	if(r.started && r.link.sample().ready && r.access.mode()==ManagerMode::Basic && !is_busy() && !is_req_button_pending() && !keycore_entropy_capture_blocked()){ return 2; }
+	return 0;
+#endif
+}
 extern "C" void keycore_ncm_reset(){ runtime().link.reset(); }
 extern "C" void keycore_ncm_alternate(bool enabled){ runtime().link.alternate(enabled); }
 extern "C" bool tud_network_recv_cb(const std::uint8_t* src,std::uint16_t size){ return runtime().network.receive(src,size); }
