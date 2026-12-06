@@ -27,6 +27,14 @@ Raspberry Pi Pico (RP2040) で Pico Fido の FIDO2/U2F 認証機能を単独で�
 
 GitHub Actions は当面 UF2 等の生成物作成専用とする。試験はローカルで実行する。
 
+Windows (WSL 2) での環境構築は [WSLビルド環境構築手順](docs/build-wsl.md) を参照。リポジトリルートから依存導入・ホストツール構築・基本4構成のUF2生成を一括実行できる。
+
+```sh
+sh scripts/build-wsl.sh --install-deps
+```
+
+依存導入済みなら `sh scripts/build-wsl.sh`、ホストツールのみは `sh scripts/build-wsl.sh setup`、実験構成を含む生成は `sh scripts/build-wsl.sh all` を使用する。
+
 上流の採用コミットは scripts/upstream-lock.sh に固定した。ARM GCC、CMake、Ninja を用意し、sh scripts/fetch-upstream.sh で取得する。picotool 2.1.1 も必要。
 
 ```sh

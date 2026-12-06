@@ -1,0 +1,121 @@
+#!/bin/sh
+set -eu
+
+usage(){
+	cat <<'USAGE'
+Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all]
+  setup          固定依存とホストツールのみ構築する。
+  basic          Pico minimal/integrated、SS44 master/slaveを生成する（既定）。
+  all            basicにPico分割、SS44予約/v2/48KiB、Manager NCM評価版を追加する。
+  --repo DIR     KeyCoreの既存作業ツリーを指定する。
+  --install-deps aptでビルド依存を導入する（sudoを使用する）。
+  --jobs N       CMake/Ninjaの最大並列数を指定する。
+USAGE
+}
+fail(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+step(){ printf '\n== %s ==\n' "$*"; }
+is_repo(){ [ -f "$1/scripts/build-auth.sh" ] && [ -f "$1/scripts/fetch-upstream.sh" ] && [ -f "$1/scripts/upstream-lock.sh" ]; }
+main(){
+	mode=basic
+	mode_set=0
+	repo=
+	install_deps=0
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			-h|--help) usage; return 0 ;;
+			--repo) [ "$#" -ge 2 ] || fail '--repo requires a directory'; repo=$2; shift ;;
+			--install-deps) install_deps=1 ;;
+			--jobs) [ "$#" -ge 2 ] || fail '--jobs requires a number'; case "$2" in ''|*[!0-9]*) fail 'Invalid jobs' ;; esac; [ "$2" -gt 0 ] || fail 'Invalid jobs'; export CMAKE_BUILD_PARALLEL_LEVEL="$2"; shift ;;
+			setup|basic|all) [ "$mode_set" = 0 ] || fail 'Specify only one build mode'; mode=$1; mode_set=1 ;;
+			*) usage >&2; fail "Unknown argument: $1" ;;
+		esac
+		shift
+	done
+	# ダウンロードしたスクリプトでもリポジトリ内に配置した場合でも実行できるようにする。
+	if [ -z "$repo" ]; then
+		script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+		if is_repo "$PWD"; then repo=$PWD;
+		elif is_repo "$script_dir"; then repo=$script_dir;
+		elif is_repo "$script_dir/.."; then repo=$script_dir/..;
+		else fail 'Run from the KeyCore root or specify --repo DIR'; fi
+	fi
+	cd "$repo" || fail "Cannot enter $repo"
+	root=$(pwd -P)
+	is_repo "$root" || fail 'Not a KeyCore checkout'
+	cd "$root"
+	# aptの実行は明示指定された場合に限定する。
+	if [ "$install_deps" = 1 ]; then
+		step 'Install build dependencies'
+		sudo apt-get update
+		sudo apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+	fi
+	for cmd in git cmake ninja python3 cc c++ arm-none-eabi-gcc arm-none-eabi-g++ sha256sum; do
+		command -v "$cmd" >/dev/null 2>&1 || fail "Missing tool: $cmd (see --install-deps)"
+	done
+	# 呼び出し元の実験構成を引き継がず、既知のビルド構成を生成する。
+	unset KEYCORE_BOARD_DIR KEYCORE_PICO_BOARD KEYCORE_ENTROPY_EXPERIMENTAL_ROSC KEYCORE_SPLIT_RAW_EVIDENCE KEYCORE_EXTERNAL_RAM_CONFIG KEYCORE_EXTERNAL_FLASH_RESTORE KEYCORE_SS44_CONFIG_APPROVAL_STYLE KEYCORE_SS44_CONFIG_APPROVAL_SOURCE KEYCORE_SS44_APPROVAL_SAVE_PREVIEW KEYCORE_SS44_CONFIG_NOTICE KEYCORE_SS44_TAP_DANCE_PREVIEW KEYCORE_SS44_HISTORY48_PREVIEW KEYCORE_SS44_FIDO_LOCAL_PRESENCE KEYCORE_EXPERIMENTAL_RESERVED_PORT KEYCORE_EXPERIMENTAL_USB_COMPLETION KEYCORE_EXPERIMENTAL_SAVE_WRITE KEYCORE_MANAGER_NCM_PREVIEW KEYCORE_RESERVE_KEYMAP_FLASH
+	unset PICOTOOL_FORCE_FETCH_FROM_GIT PICOTOOL_FETCH_FROM_GIT_PATH
+	# CMake 4と旧Mbed TLSの互換性を指定し、固定SDKには変更を加えない。
+	export CMAKE_POLICY_VERSION_MINIMUM=3.5
+	export PICO_FIDO_DIR="$root/third_party/local/pico-fido"
+	export PICO_SDK_PATH="$root/third_party/local/pico-sdk"
+	export CMAKE_PREFIX_PATH="$root/build/picotool-install:$root/build/pioasm-install"
+	export PATH="$root/build/picotool-install/bin:$root/build/pioasm-install/bin:$PATH"
+	step 'KeyCore revision / toolchain'
+	git rev-parse HEAD
+	git status --short
+	cmake --version
+	c++ --version
+	arm-none-eabi-gcc --version
+	python3 --version
+	step 'Fetch and verify pinned upstream'
+	sh scripts/fetch-upstream.sh
+	step 'Build picotool'
+	cmake -S third_party/local/picotool -B build/picotool -G Ninja -DCMAKE_BUILD_TYPE=Release -DPICO_SDK_PATH="$PICO_SDK_PATH" -DPICOTOOL_NO_LIBUSB=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX="$root/build/picotool-install"
+	cmake --build build/picotool
+	cmake --install build/picotool
+	build/picotool-install/bin/picotool version
+	step 'Build pioasm'
+	# GCC 15のヘッダー依存の変更に対応するため、pioasmだけにcstdintを強制インクルードする。
+	cmake -S "$PICO_SDK_PATH/tools/pioasm" -B build/pioasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS='-include cstdint' -DCMAKE_INSTALL_PREFIX="$root/build/pioasm-install"
+	cmake --build build/pioasm
+	cmake --install build/pioasm
+	[ -x build/pioasm-install/bin/pioasm ] || fail 'pioasm installation failed'
+	[ -f build/pioasm-install/lib/cmake/pioasm/pioasmConfig.cmake ] || fail 'pioasm CMake package is missing'
+	if [ "$mode" = setup ]; then step 'Host tools ready'; return 0; fi
+	step 'Pico minimal / integrated'
+	sh scripts/build-auth.sh minimal
+	sh scripts/build-auth.sh integrated
+	step 'SS44 master / slave'
+	build_ss44
+	cmake --fresh -S keyboards/ss44/slave -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$root/keycore" -Dpioasm_DIR="$root/build/pioasm-install/lib/cmake/pioasm" -DCMAKE_BUILD_TYPE=Release
+	cmake --build build/ss44-slave
+	set -- build/pico-minimal/pico_fido.uf2 build/pico-integrated/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 build/ss44-slave/ss44_slave.uf2
+	if [ "$mode" = all ]; then
+		step 'Pico split'
+		cmake --fresh -S keycore/examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico -Dpioasm_DIR="$root/build/pioasm-install/lib/cmake/pioasm" -DCMAKE_BUILD_TYPE=Release
+		cmake --build build/pico-split
+		step 'SS44 reserved / split v2 / history48 (experimental)'
+		build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1
+		build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1
+		build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 KEYCORE_SS44_HISTORY48_PREVIEW=1
+		history=build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48
+		python3 scripts/reserve-keymap-flash.py verify-history48-update "$history/pico_fido.uf2" "$history/history48-manifest.json"
+		step 'Manager NCM (evaluation only)'
+		KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 KEYCORE_MANAGER_NCM_PREVIEW=1 sh scripts/build-auth.sh integrated
+		set -- "$@" build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2 "$history/pico_fido.uf2" build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2
+	fi
+	step 'Verify output files and SHA-256'
+	for uf2 in "$@"; do [ -s "$uf2" ] || fail "Missing or empty UF2: $uf2"; done
+	# 一時ビルド先や過去の生成物を含めず、今回指定した構成だけを記録する。
+	sha256sum "$@" > build/wsl-SHA256SUMS
+	sha256sum -c build/wsl-SHA256SUMS
+	cat build/wsl-SHA256SUMS
+	git rev-parse HEAD > build/wsl-keycore-commit.txt
+	printf '\nBuild complete: %s (%s UF2 files)\n' "$mode" "$#"
+	printf 'Host tests, USB hardware tests and firmware flashing are not performed.\n'
+}
+build_ss44(){
+	env KEYCORE_BOARD_DIR="$root/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero "$@" sh scripts/build-auth.sh integrated
+}
+main "$@"
