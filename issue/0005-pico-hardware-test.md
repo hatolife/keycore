@@ -2,13 +2,13 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: Pico 1実機でbaselineのFIDO認識成功、minimalはWindowsのHID開始失敗。修正後の再試験待ち。
+進捗: Pico 1実機でbaselineおよびUSB修正後のminimalのFIDO HID列挙成功。PIN・認証・物理承認・永続性の試験待ち。
 対象: A06
 依存: 0003
 
 ## 完了条件
 
-- [ ] 試作用 Pico 1 に UF2 を書き込み、USB 認識を確認する。
+- [x] 試作用 Pico 1 に UF2 を書き込み、USB 認識を確認する。
 - [ ] FIDO2/U2F、PIN 設定・変更・誤入力、物理承認の有無を確認する。
 - [ ] 認証情報の登録・使用・削除、電源再投入後の永続性を確認する。
 - [ ] 標準版と最小構成の違いを確認する。
@@ -45,3 +45,9 @@ SS44は対象ボードと左右の役割を確認してから各子チケット�
 - minimal: USB入力デバイス、HidUsb、Code 10、ProblemStatus 0xC000000E（STATUS_NO_SUCH_DEVICE）。Windows Helloは挿入待ち。FIDO認識失敗。
 - integrated: USB Composite DeviceがError。詳細ProblemCodeは未採取。[0066](0066-composite-hardware.md) 参照。
 - 固定上流のUSB 2.10宣言とWCID無効時のBOS非提供の不整合を修正候補とする。ステージング処理でWCID無効時はUSB 2.00を宣言。原因確定には修正後の実機比較が必要。
+
+### USB修正後の再試験（2026-12-06）
+
+- `cf4a042a823fcf28bf00788209d1b5ea2f3ffe97` のBOS非提供時USB 2.00宣言修正後の試験として、利用者からWindows PnPの `HID-compliant fido` および `USB 入力デバイス` がともに `OK`（VID 2E8A/PID 10FE、非複合HID構成）との報告を受領。minimalのUSB列挙・HID開始を合格とする。実際のビルドコミット・UF2 SHA-256は未採取。
+- 修正前のCode 10が解消したことからBOS不整合を有力な原因と判断する。USBパケットによる原因の直接確認は未実施。
+- CTAP通信、PIN、FIDO2/U2F登録・認証、物理承認、永続性および修正版integratedの実機試験は未確認。
