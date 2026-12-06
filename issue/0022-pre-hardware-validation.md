@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 通常C++回帰129/129・固定Mbed TLS各19/19・実TLS結合PASS、製品統合/最新ARM/全体回帰残り
+進捗: 初期統合ホスト108+30件、修正後SS44 Clang ASan/UBSan 30件、Vial実ブラウザ4件、共通UF2生成・照合成功。未実施試験は継続追跡。
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -146,3 +146,9 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 2026-12-06 初期統合版の局所検証
 
 共通UF2役割選択の `boot_role.hpp` / `test_boot_role.cpp` はGit blobと一致するローカルGCC/Clang C++14厳格警告・ASan/UBSan各PASS。KCHI取込み追加後の生成JSはソースと一致し、既存Node試験シナリオをV8の模擬fs/vm/Response等で実行してPASS。CSPハッシュ計算・UTF-8本文16358/16384Bを確認。実Node/実ブラウザー、全体回帰、統合ARM生成は別途。実機は次回へ延期。
+
+## 2026-12-06 初期統合版ホスト回帰
+
+固定ソース93de89f（生成アーカイブSHA-256照合）をローカルに展開し、生成チケット一覧を再同期後 `scripts/test-local.sh host` が終了コード0。共通CTest 108/108、SS44 CTest 30/30、C++実Codec付きVial変換、Node.js Manager設定・KCHI取込み、Python各試験、生成HTML同期検査が成功。Vial実ブラウザ試験も別途4/4成功。Manager実ブラウザHTTP試験はローカル環境の管理者URL制限（ERR_BLOCKED_BY_ADMINISTRATOR）により未実施。固定上流追加試験、OpenPGP.js相互運用は依存不足でスキップ。初回ARM生成はnested extern、2回目はUSBレジスタ別名のコンパイルエラー。c28ee20/f5964deで修正、修正後のステージング試験2/2成功。実機未試験。
+
+初期統合版ARM生成 [run 47640856096](https://github.com/hatolife/KeyCore/actions/runs/47640856096) 成功。生成専用ブランチコミット `996e98e0c8bcecdce3ca49c3a28533dc12ac9f11`（mainの実装コミット `f5964de7137a6aad12a6e007d915af55b536580a`）。[artifact 15984265904](https://github.com/hatolife/KeyCore/actions/runs/47640856096/artifacts/15984265904)。取得ZIP SHA256 `ab5d822ff41cd6f5a5f20dc5d2cd31aee7374b4a672bf4203950accecbcbe734`、UF2 SHA256 `c9a7e3cdc4d86e552256d4ac820b00abe4be63a7201b59a7ccc9ad8629a317a7`。両者照合、48KiB予約領域検査2619ブロックPASS。Flash 670464/999424B、静的RAM 236996/270336B（未配置33340B）。実行時RAM余裕・実機USB検出・入力・認証・管理操作は未測定・未試験。

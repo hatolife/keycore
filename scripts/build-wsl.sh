@@ -5,8 +5,8 @@ usage(){
 	cat <<'USAGE'
 Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all]
   setup          固定依存とホストツールのみ構築する。
-  basic          Pico minimal/integrated、SS44 master/slaveを生成する（既定）。
-  all            basicにPico分割、SS44予約/v2/48KiB、Manager NCM評価版を追加する。
+  basic          Pico minimal/integrated、SS44共通UF2と比較用master/slaveを生成する（既定）。
+  all            basicにPico分割、SS44予約/v2/48KiB、Manager NCM評価版、SS44初期統合版を追加する。
   --repo DIR     KeyCoreの既存作業ツリーを指定する。
   --install-deps aptでビルド依存を導入する（sudoを使用する）。
   --jobs N       CMake/Ninjaの最大並列数を指定する。
@@ -86,7 +86,7 @@ main(){
 	step 'Pico minimal / integrated'
 	sh scripts/build-auth.sh minimal
 	sh scripts/build-auth.sh integrated
-	step 'SS44 master / slave'
+	step 'SS44 unified / fixed master / fixed slave'
 	build_ss44
 	build_ss44 KEYCORE_SS44_UNIFIED=1
 	cmake --fresh -S keyboards/ss44/slave -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$root/keycore" -Dpioasm_DIR="$root/build/pioasm-install/lib/cmake/pioasm" -DCMAKE_BUILD_TYPE=Release
@@ -102,9 +102,12 @@ main(){
 		build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 KEYCORE_SS44_HISTORY48_PREVIEW=1
 		history=build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48
 		python3 scripts/reserve-keymap-flash.py verify-history48-update "$history/pico_fido.uf2" "$history/history48-manifest.json"
+		step 'SS44 initial unified (evaluation only)'
+		sh scripts/build-ss44-initial.sh
+		initial=build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
 		step 'Manager NCM (evaluation only)'
 		KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 KEYCORE_MANAGER_NCM_PREVIEW=1 sh scripts/build-auth.sh integrated
-		set -- "$@" build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2 "$history/pico_fido.uf2" build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2
+		set -- "$@" build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2 "$history/pico_fido.uf2" "$initial/pico_fido.uf2" build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2
 	fi
 	step 'Verify output files and SHA-256'
 	for uf2 in "$@"; do [ -s "$uf2" ] || fail "Missing or empty UF2: $uf2"; done

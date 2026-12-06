@@ -39,7 +39,7 @@ function createHistoryHttpRequest(csrf,mode){
 		const controller=new AbortController();pending=controller;
 		const timer=setTimeout(()=>controller.abort(),5000);
 		try{
-			const response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+			const response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 			if(controller.signal.aborted){throw Error('History unavailable');}
 			if(packet[1]!==20&&response.status===409){throw new HistoryRevisionChanged();}
 			if(response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'||response.headers.get('Content-Length')!=='16'){throw Error('History unavailable');}
@@ -145,5 +145,5 @@ function clearHistory(){managerRetired=true;button.disabled=true;status.textCont
 window.addEventListener('pagehide',clearHistory);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHistory();});
 </script></body></html>)HTML";
-static constexpr char hash[]="/j2WZqE0jjTPoKMscDXoatUsG9+9k51RxqNNI4pZXgs=";
+static constexpr char hash[]="XUNwEZOXNmdDRu+FN3JuttU/RwOQrVnruf1TzDLc3MI=";
 }}
