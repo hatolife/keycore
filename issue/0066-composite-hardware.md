@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: USB修正後のPico 1 integratedで複合USB・FIDO/Keyboard/設定HIDの正常列挙、WebAuthn登録・認証に成功。通常時の実キー入力も7項目合格。設定通信・認証との並行動作は未確認。
+進捗: USB修正後のPico 1 integratedで複合USB・FIDO/Keyboard/設定HIDの正常列挙、WebAuthn登録・認証に成功。通常時の実キー入力も7項目合格。WebHID設定読取りも成功。認証との並行動作は未確認。
 
 関連: [0004](0004-auth-host-test.md)、[0007](0007-composite.md)、[0018](0018-ctap-e2e.md)、[0063](0063-presence-choice.md)
 
@@ -40,3 +40,7 @@ Windowsで integrated を書込み、VID 2E8A/PID 10FE のUSB Composite Device�
 ## 2026-12-06 Pico 1キーボード入力試験
 
 利用者報告でGP2/3/4の通常入力、Mod Tap、Layer Tap、レイヤー復帰、全解放の7項目が合格。[0065](0065-keyboard-hardware.md) に詳細を記録。認証待ち中の通常入力・GPIOによる承認の拒否・設定HID通信は未確認のため完了条件は維持する。
+
+## 2026-12-06 Pico 1設定HID実通信試験
+
+利用者報告およびOnline Configuratorの画面でBoard ID・Layer 0の既定3キー読取り成功を確認。[0069](0069-configuration-hardware.md) に詳細記録。認証待ち中の通常入力、GPIO操作による承認の拒否、各通信の同時動作は未確認のため完了条件は維持する。
