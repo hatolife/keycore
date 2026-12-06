@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: 本体HTTP GET合格。ブラウザーのOrigin等正常、curlでもGET直後POSTがreset。TCP FIN処理修正と診断カウンター追加後再試験待ち。
+進捗: Pico自動開始診断版で本体HTTP GETとキーマップPOSTがともに200・配送完了。FIN修正後curl実機合格。ブラウザー読取り再試験・物理操作版・異常系等は未確認。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -94,3 +94,8 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 - Basic TCP受信処理でFIN (p=nullptr)を一律異常切断扱いしていた。GETの最終ACKとFINが同じ受信処理に到着すると、配送完了poll前に論理チャネルが失効し得る。完全な要求の受信後の正常FINは受信方向終了として扱い、既存の応答・ACK・期限・権限検査を継続する。未完成要求のFINやRSTは従来どおり拒否。実際の障害原因は再試験待ち。
 - 8080診断応答に80番の受理・配送完了・正常FINカウンターと最終イベントを追加。event: 0未処理、1TCP受理拒否、2論理受理拒否、3受理、4受信不正/途中、5サイズ超過、6要求拒否、7解析完了、8応答準備失敗、9送信失敗、10配送成功、11配送完了失敗、12未完成FIN、13TCPエラー、14受信枠失効、15ACK不整合。秘密値・要求本文は出力しない。
 - 最終ACK直後・配送poll前のFINを模擬する回帰試験、診断応答の固定フィールド検査を追加。ARM・実機未確認。
+
+### FIN修正後のGET/POST実機成功（2026-12-06）
+
+- 利用者報告: `8055101` 修正後として、自動開始診断版でGET後 status=2、http_event=10、accepted=1、delivered=1、peer_fin=1。取得したCSRFでPOST /api/v1/keymapを実行し、HTTP 200 OK、application/octet-stream、Content-Length 40、curl終了コード0。POST後 status=2、http_event=10、accepted=2、delivered=2、peer_fin=2。正常FIN処理修正後に従来の接続リセットが解消し、GETから別TCP接続のPOSTまで実機通信成功と判定する。
+- 応答長はPico既定2層3キーのKCKM形式（16+4*2*3=40）と一致。実際の応答本文・CRC・Board IDと各アクションの照合は未実施。ブラウザーのRead keymap再試験は未実施。物理操作版の入場/停止・異常系・認証/キーボード並行動作・ビルドSHAとUF2 SHA256も未確認。完了条件は維持する。CSRF値は記録しない。
