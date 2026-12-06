@@ -57,7 +57,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 実KDF/AEADの明示保存庫解除・復旧/台帳試験済み、製品アンカー/入出力・GUI残り | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP要求即時消去・実TLS認証/鍵失効試験済み、継続状態・製品統合・実機評価残り | [0031](0031-encrypted-backup.md) |
-| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | SS44 Basic編集ページに確定履歴読取りAPIを統合しホスト回帰合格。履歴一覧UI・個別操作の製品統合残り。 | [0024](0024-local-management.md) |
+| [0034](0034-keymap-history.md) | D | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 確定履歴とプロファイルの管理画面・物理承認付き確定操作を製品経路に接続。RAM試験適用・実機検証が残る。 | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | KCH/KCE部分収録・復旧GUI選択試験済み、製品認証・部分復元反映残り | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | I | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | F | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
@@ -105,11 +105,11 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0079](0079-one-shot-module.md) | I | One Shotモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0080](0080-key-override-module.md) | I | Key Overrideモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0081](0081-nkro-module.md) | I | NKROモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
-| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 確定診断・履歴読取りAPIをSS44 Basic編集経路へ統合しホスト合格。個別操作・一覧UI・実機残り。 | [0015](0015-keymap-journal.md) |
+| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 管理画面で容量概算・削除対象指定・物理承認付き変更を接続しホスト合格。実Flash寿命・実機確認等は残る。 | [0015](0015-keymap-journal.md) |
 | [0083](0083-rp2350-board.md) | H | RP2350移行・新規基板（将来作業） | 未着手 | マイルストーンHの親、初期実装・実機検証とは別管理 | — |
 | [0084](0084-history-flash-budget-choice.md) | D | 初期設定履歴のFlash予約容量 (D) | 完了 | B案48KiB採用決定、実装・検証は0082/0015等 | [0052](0052-spec-decisions.md) |
 | [0085](0085-mono-led-notification.md) | I | 単色LEDの汎用設定通知ドライバー（将来拡張） | 未着手 | 初期SS44には不要、汎用通知バックエンドとして分離 | — |
 | [0086](0086-pico-hardware-readiness.md) | A/F | Pico 1 初回実機検証の準備 | 完了 | 最小認証版UF2を取得・照合し、ローカル試験と書込み手順を記録。実機検証は0005。 | [0014](0014-prehardware-a-g.md) |
 | [0087](0087-wsl-build.md) | A/E/F | WSLビルド環境構築と一括UF2生成 | 作業中 | 手順書・一括sh登録、基本4構成の手動生成成功。一括shの実WSL実行・追加構成検証待ち | — |
 | [0088](0088-ss44-unified-firmware.md) | E | SS44左右共通ファームウェア | 完了 | 共通UF2実装・ホスト試験・固定依存ARM生成・SHA256/予約領域検査完了。実機検証は0068へ移管（未実施）。 | [0019](0019-ss44-consumer.md) |
-| [0089](0089-expansion.md) | I | Milestone 4 拡張開発 | 作業中 | 設定履歴読取りAPIのSS44 Basic統合・ホスト回帰合格。画面統合・個別履歴操作が次。初期実機受入は0064。 | — |
+| [0089](0089-expansion.md) | I | Milestone 4 拡張開発 | 作業中 | SS44履歴管理画面・個別操作・容量変更を統合しホスト回帰合格。RAM試験復元・実機・新ARM生成確認が残る。 | — |
