@@ -2,7 +2,7 @@
 
 親: [0064 実機検証](0064-hardware-validation.md)
 状態: 作業中
-進捗: SINGLE_NETIF修正後、Pico自動診断8080/80ともHTTP 200・本体HTML配信成功。Read keymap失敗。HTML Referrer-PolicyとOrigin検査の整合修正後再試験待ち。
+進捗: Pico自動診断8080/80 HTTP 200・本体HTML配信成功。Referrer-Policy修正後の報告でもRead keymap失敗（約5ms、HTTPステータス未取得）。要求詳細・curlによる比較待ち。
 
 関連: [0024](0024-local-management.md)、[0025](0025-manager-access.md)、[0026](0026-passkey-management.md)、[0027](0027-passkey-metadata.md)、[0028](0028-manager-authentication.md)、[0032](0032-credential-inventory.md)、[0034](0034-keymap-history.md)、[0031](0031-encrypted-backup.md)、[0035](0035-selective-backup.md)
 
@@ -82,3 +82,8 @@ SS44 NCM評価版のARM生成・予約領域検査は完了（run 47629521384）
 - 利用者報告: `ee9fca5` 修正後の自動開始診断版でLED 2連点滅、8080 GET / はHTTP 200・status=2、80 GET / はHTTP 200・HTML 2177byte。ブラウザーで本体UIが表示され、Read keymap操作でRead failed表示。TCP経路修正後のGET配信を合格とする。POSTの実際のヘッダー・応答・UF2 SHA256は未採取。
 - HTML応答のReferrer-Policy no-referrerとPOST Origin完全一致検査に不整合の可能性がある。Fetch仕様のOrigin付加規則に合わせHTMLに限りsame-originへ変更。バイナリ応答no-referrer、CSP、Host/Origin/CSRFの完全一致検査、単一論理チャネル、物理承認・期限は維持。Origin nullは拒否する。
 - 既存ブラウザー試験はfetchを模擬していたため、ブラウザー自身が生成するOriginを確認する回帰ケースを追加。ローカルChromiumでHTTPナビゲーションを試みたが管理ポリシーで拒否されたためブラウザー実行・ARM・実機は未確認。現時点でPOST障害の原因は確定していない。
+
+### Referrer-Policy修正後の再試験（2026-12-06）
+
+- 利用者のDevTools画面では本体HTMLは200、Read keymap操作のfetchは約5msでfailed、0.0kB。HTTPステータスや要求ヘッダー、詳細エラーは画面から読み取れない。前回修正のみで解消したとは判定しない。試験ビルドSHAは未採取。
+- 次は実際のOrigin/Content-Length/Content-Type/CSRFヘッダーの有無と詳細ネットワークエラー、およびUSB再接続後にcurlでGETから同一論理チャネルのPOSTまで連続実行した結果を比較する。CSRF値自体は記録しない。認可条件は変更しない。
