@@ -53,11 +53,31 @@ const historyUi=mountHistoryManager(historyRoot,{
  invalidate(){historyClient.invalidate();}
 });
 function clearHistory(){managerRetired=true;button.disabled=true;status.textContent='';historyUi.clear();}
+if(location.pathname==='/history'){
+ const back=document.createElement('button');back.textContent='設定編集に戻る';historyRoot.append(back);
+ back.onclick=async()=>{
+  if(managerBusy||managerRetired)return;
+  managerBusy=true;back.disabled=true;button.disabled=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{
+   const response=await fetch('/api/v1/ui-close',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':document.querySelector('meta[name=keycore-csrf]').content},body:new Uint8Array(0),credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+   if(managerRetired||controller.signal.aborted||response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'||response.headers.get('Content-Length')!=='0'||(await response.arrayBuffer()).byteLength||managerRetired||controller.signal.aborted)throw Error('Navigation failed');
+   clearHistory();location.assign('/');
+  }catch(e){if(!managerRetired)status.textContent='切替失敗。再入場してください。';}
+  finally{clearTimeout(timer);managerBusy=false;back.disabled=button.disabled=managerRetired;}
+ };
+}
 window.addEventListener('pagehide',clearHistory);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHistory();});
 """
 	after = after.replace('</main>', '<div id="history"></div></main>').replace('</script>', client + boot + '</script>')
 	script = after.split('<script>', 1)[1].split('</script>', 1)[0]
+	# 既存の固定応答枠内で配信するため、行コメントと先頭TABだけを除く。
+	if '`' in script or any(line.rstrip('\r\n').endswith('\\') for line in script.splitlines(keepends=True)):
+		raise ValueError('unsupported multiline JavaScript syntax')
+	compact = ''.join(line.lstrip('\t') for line in script.splitlines(keepends=True) if not line.lstrip().startswith('//'))
+	after = after.replace('<script>' + script + '</script>', '<script>' + compact + '</script>')
+	script = compact
 	digest = base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
 	return '#pragma once\n// scripts/sync_manager_history_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace manager_history_ui_detail {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
 

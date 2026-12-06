@@ -18,9 +18,9 @@ async function main(){
 			let crc=0xffffffff;for(const x of b.subarray(offset,offset+size-4)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}v.setUint32(offset+size-4,(~crc)>>>0,true);
 		}return b;
 	}
-	let current=image(),pending=null,approved=false,lose=false,delayed=false,resume,saveState=0;
+	let current=image(),pending=null,approved=false,lose=false,delayed=false,resume,saveState=0,navigated=null;
 	const id=new Uint8Array([1,0,0,0,0,0,0,0]);
-	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:'},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
+	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:',assign:path=>navigated=path},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
 		assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.method,'POST');assert.equal(o.referrerPolicy,'same-origin');
 		const op=path.split('/').pop();calls.push(op);let status=200,out=new Uint8Array(0);
 		if(op==='configuration'){assert.equal(o.body.length,0);out=current.slice();if(delayed){await new Promise(r=>resume=r);}}
@@ -31,18 +31,19 @@ async function main(){
 		else if(op==='history-commit'){assert.deepEqual(o.body,id);out=Uint8Array.of(approved?1:4);approved=false;saveState=out[0];if(lose){throw Error('lost save response');}}
 		else if(op==='history-status'){assert.deepEqual(o.body,id);out=Uint8Array.of(saveState);}
 		else if(op==='history-cancel'){assert.deepEqual(o.body,id);saveState=0;}
+		else if(op==='ui-close'){assert.equal(o.body.length,0);}
 		else{assert.fail(path);}
 		return new Response(out,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(out.length)}});
 	}});
 	vm.runInContext(script,context);
-	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,check,,,importFile,importButton]=root.children;
+	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,check,,,importFile,importButton,history]=root.children;
 	const field=values.children[0].children[0];
 	assert.equal(prepare.disabled,true);assert.equal(commit.disabled,true);assert.equal(calls.length,0);
 	async function load(){await read.onclick();assert.match(status.textContent,/現用RAM設定を取得/);}
 	function change(v){field.value=String(v);edit.onclick();}
 	async function reserve(){await prepare.onclick();assert.match(status.textContent,/予約済み/);assert.equal(field.disabled,true);}
 	await load();change(1);assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
-	change(4);assert.equal(changes.children.length,1);await reserve();assert.deepEqual(pending.slice(912),current.slice(912));assert.equal(pending[28],4);
+	change(4);assert.equal(history.disabled,true);assert.equal(changes.children.length,1);await reserve();assert.equal(history.disabled,true);assert.deepEqual(pending.slice(912),current.slice(912));assert.equal(pending[28],4);
 	await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],0);assert.equal(commit.disabled,true);
 	await load();change(4);await reserve();approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(current[28],4);assert.equal(changes.children.length,0);
 	change(5);await reserve();await cancel.onclick();assert.match(status.textContent,/取消しました/);assert.equal(pending,null);assert.equal(current[28],4);
@@ -66,8 +67,10 @@ async function main(){
 	assert.match(status.textContent,/KCHI読込み済み/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
 	const broken=imported.slice();broken[28]=8;importFile.files=[{size:1952,arrayBuffer:async()=>broken.buffer}];await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
 	await reserve();assert.deepEqual(pending,imported);approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.deepEqual(current,imported);
-	delayed=true;const reading=read.onclick();const n=calls.length;await read.onclick();assert.equal(calls.length,n);pageEvents.pagehide();resume();await reading;
+	delayed=true;const reading=read.onclick();const n=calls.length;await read.onclick();assert.equal(calls.length,n);assert.equal(history.disabled,true);await history.onclick();assert.equal(calls.length,n);pageEvents.pagehide();resume();await reading;
 	assert.equal(root.children.length,0);assert.equal(commit.disabled,true);await read.onclick();assert.equal(calls.length,n);
+	delayed=false;vm.runInContext("mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content)",context);
+	const nav=root.children[root.children.length-1];assert.equal(nav.disabled,false);await nav.onclick();assert.equal(navigated,'/history');assert.equal(calls[calls.length-1],'ui-close');assert.equal(root.children.length,0);
 	console.log('Manager configuration page PASS');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,5 +1,6 @@
 #pragma once
 #include <keycore/manager_http_configuration_ui.hpp>
+#include <keycore/manager_http_history_ui.hpp>
 #include <keycore/manager_http_router.hpp>
 #include <initializer_list>
 namespace keycore {
@@ -42,12 +43,19 @@ public:
 	bool render(const ManagerHttpRequest& req,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& written){
 		written=0;
 		if(!linkPermit(p) || !router_.beginUi(p)){ return false; }
-		if(ManagerHttpConfigurationUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written)==ManagerUiResult::Ok){ return true; }
+		const auto result=req.path.equals("/history")?ManagerHttpHistoryUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written,true):ManagerHttpConfigurationUi::render(req,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,written);
+		if(result==ManagerUiResult::Ok){ return true; }
 		router_.responseComplete(p.connection,false,clock()); return false;
 	}
 	ManagerHttpStatus api(const ManagerHttpRequest& req,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& written){
 		written=0;
 		if(!linkPermit(p)){ return ManagerHttpStatus::Denied; }
+		// 明示終了は配送完了後にチャネル側で失効し、予約を取り消す。
+		if(req.post && req.path.equals("/api/v1/ui-close")){
+			if(!router_.beginUi(p)){ return ManagerHttpStatus::Denied; }
+			if(req.body.size){ return ManagerHttpStatus::Invalid; }
+			return ManagerHttpStatus::Ok;
+		}
 		return router_.dispatch(req,p,now,out,cap,written);
 	}
 	bool permit(const ManagerHttpPeer& p){ return linkPermit(p) && router_.permit(p,clock()); }

@@ -12,6 +12,7 @@ template<std::size_t Capacity=5120> class ManagerHttpChannel {
 	const char* const httpOrigin_;
 	const char* const httpsOrigin_;
 	const std::size_t maxBody_;
+	const bool navigation_;
 	const Closed closed_;
 	void* const context_;
 	ManagerHttpSlot<Capacity> slot_;
@@ -19,8 +20,8 @@ template<std::size_t Capacity=5120> class ManagerHttpChannel {
 	std::uint64_t connection_=0,lastConnection_=0,channel_=0,serial_=0;
 	std::uint32_t generation_=0,opened_=0,activity_=0,last_=0;
 	ManagerTransport transport_=ManagerTransport::Http;
-	bool clockSeen_=false,opening_=false,taken_=false;
-	void clearRequest(){ slot_.cancel(); connection_=0; opening_=taken_=false; }
+	bool clockSeen_=false,opening_=false,taken_=false,retiring_=false;
+	void clearRequest(){ slot_.cancel(); connection_=0; opening_=taken_=retiring_=false; }
 	void abortRequest(){ if(opening_){ close(); }else{ clearRequest(); } }
 	bool allowed(ManagerTransport t) const{
 		return (t==ManagerTransport::Http || t==ManagerTransport::VerifiedHttps) && access_.admit(ManagerOperation::PublicInfo,{t,false,false,false,false,access_.generation()});
@@ -37,7 +38,7 @@ template<std::size_t Capacity=5120> class ManagerHttpChannel {
 		return generated && nonzero;
 	}
 public:
-	ManagerHttpChannel(ManagerAccess& access,const char* host,const char* httpOrigin,const char* httpsOrigin,std::size_t maxBody,Closed closed,void* context):access_(access),host_(host),httpOrigin_(httpOrigin),httpsOrigin_(httpsOrigin),maxBody_(maxBody),closed_(closed),context_(context){}
+	ManagerHttpChannel(ManagerAccess& access,const char* host,const char* httpOrigin,const char* httpsOrigin,std::size_t maxBody,Closed closed,void* context,bool navigation=false):access_(access),host_(host),httpOrigin_(httpOrigin),httpsOrigin_(httpsOrigin),maxBody_(maxBody),navigation_(navigation),closed_(closed),context_(context){}
 	ManagerHttpChannel(const ManagerHttpChannel&)=delete;
 	ManagerHttpChannel& operator=(const ManagerHttpChannel&)=delete;
 	~ManagerHttpChannel(){ close(); }
@@ -57,7 +58,7 @@ public:
 	bool begin(std::uint64_t connection,ManagerTransport transport,bool usbManagement,std::uint32_t now){
 		if(!poll(now) || !closed_ || !usbManagement || !allowed(transport) || connection_ || connection<=lastConnection_ || (channel_ && transport_!=transport)){ return false; }
 		const char* origin=httpOrigin_; if(transport==ManagerTransport::VerifiedHttps){ origin=httpsOrigin_; }
-		if(!slot_.begin(connection,access_.generation(),now,{host_,origin,token_,maxBody_})){ return false; }
+		if(!slot_.begin(connection,access_.generation(),now,{host_,origin,token_,maxBody_,navigation_ && transport==ManagerTransport::Http && access_.mode()==ManagerMode::Basic})){ return false; }
 		connection_=lastConnection_=connection; transport_=transport; return true;
 	}
 	ManagerHttpResult append(std::uint64_t connection,std::uint32_t now,const char* data,std::size_t size){
@@ -80,6 +81,7 @@ public:
 		}else{
 			if(!channel_ || generation_!=access_.generation()){ clearRequest(); return false; }
 			activity_=now;
+			retiring_=navigation_ && transport_==ManagerTransport::Http && access_.mode()==ManagerMode::Basic && candidate.path.equals("/api/v1/ui-close") && !candidate.body.size;
 		}
 		taken_=true; request=candidate; peer={channel_,generation_,transport_,true,connection_}; return true;
 	}
@@ -92,7 +94,7 @@ public:
 	// GETの配送失敗はチャネルごと失効する。通常のTCP終了だけでは論理チャネルを失効させない。
 	bool finish(std::uint64_t connection,bool delivered){
 		if(!connection || connection!=connection_ || !taken_){ return false; }
-		if(opening_ && !delivered){ close(); }else{ clearRequest(); }
+		if((opening_ && !delivered) || (retiring_ && delivered)){ close(); }else{ clearRequest(); }
 		return true;
 	}
 	void connectionClosed(std::uint64_t connection){ if(connection && connection==connection_){ abortRequest(); } }

@@ -13,6 +13,7 @@ struct ManagerHttpPolicy {
 	const char* origin;
 	const char* csrf;
 	std::size_t maxBody;
+	bool historyPage=false;
 };
 enum class ManagerHttpResult : std::uint8_t { Ok, Invalid, TooLarge, Forbidden, Incomplete };
 struct ManagerHttpRequest {
@@ -78,7 +79,7 @@ public:
 		const ManagerHttpView path{v.data+prefix,v.size-prefix-9};
 		if(path.data[0]!='/' || path.size>128){ return R::Invalid; }
 		for(std::size_t i=0;i<path.size;++i){ const auto c=path.data[i]; if(!((c>='a' && c<='z') || (c>='0' && c<='9') || c=='/' || c=='-')){ return R::Invalid; } }
-		if(!post && !path.equals("/")){ return R::Forbidden; }
+		if(!post && !path.equals("/") && !(policy.historyPage && path.equals("/history"))){ return R::Forbidden; }
 		if(post && (path.size<=8 || std::memcmp(path.data,"/api/v1/",8)!=0)){ return R::Forbidden; }
 		unsigned seen=0; std::size_t length=0; unsigned headers=0;
 		for(;;){

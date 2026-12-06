@@ -10,7 +10,8 @@ using T=ManagerTransport;
 struct Fixture {
 	ManagerAccess access{{true,true,true}};
 	std::vector<std::uint64_t> closed;
-	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",1024,[](void* ctx,std::uint64_t id){ static_cast<Fixture*>(ctx)->closed.push_back(id); },this};
+	ManagerHttpChannel<> channel;
+	explicit Fixture(bool navigation=false):channel(access,"keycore.local","http://keycore.local","https://keycore.local",1024,[](void* ctx,std::uint64_t id){ static_cast<Fixture*>(ctx)->closed.push_back(id); },this,navigation){}
 	std::uint8_t counter=0;
 	bool rngFail=false,zero=false;
 	ManagerHttpRequest request;
@@ -64,4 +65,21 @@ void testFailure(){
 	const auto token=f.open(6,5005); CHECK(f.begin(7,5006) && f.send(7,5006,"P")==R::Incomplete); CHECK(f.channel.poll(10006) && f.closed.size()==3);
 	CHECK(f.begin(8,10007) && f.send(8,10007,Fixture::post(token))==R::Ok && f.take(8,10007) && f.channel.finish(8,true));
 }
-int main(){ testBasic(); testLifetime(); testFailure(); std::cout<<"manager HTTP channel tests PASS\n"; }
+void testNavigation(){
+	const std::string history="GET /history HTTP/1.1\r\nHost: keycore.local\r\n\r\n";
+	Fixture disabled; CHECK(disabled.access.select(ManagerMode::Basic,true));
+	CHECK(disabled.begin(1,0) && disabled.send(1,0,history)==R::Forbidden);
+	Fixture f(true); CHECK(f.access.select(ManagerMode::Basic,true));
+	const auto token=f.open(1,0); const auto old=f.peer.channel;
+	auto close=Fixture::post(token); close.replace(close.find("/keymap"),7,"/ui-close");
+	CHECK(f.begin(2,1) && f.send(2,1,history)==R::Ok && !f.take(2,1));
+	CHECK(f.begin(3,2) && f.send(3,2,close)==R::Ok && f.take(3,2) && f.channel.finish(3,false) && f.closed.empty());
+	auto bad=close; bad.replace(bad.find(token),token.size(),std::string(32,'f'));
+	CHECK(f.begin(4,3) && f.send(4,3,bad)==R::Forbidden && f.closed.empty());
+	CHECK(f.begin(5,4) && f.send(5,4,close)==R::Ok && f.take(5,4) && f.channel.finish(5,true)); CHECK(f.closed.size()==1 && f.closed[0]==old);
+	CHECK(f.begin(6,5) && f.send(6,5,history)==R::Ok && f.take(6,5) && f.request.path.equals("/history") && f.peer.channel!=old && f.csrf!=token && f.channel.finish(6,true));
+	CHECK(f.begin(7,6) && f.send(7,6,close)==R::Forbidden);
+	CHECK(f.access.mode()==ManagerMode::Basic);
+	Fixture secure(true); CHECK(secure.access.select(ManagerMode::Secure,true)); CHECK(secure.begin(1,0,T::VerifiedHttps) && secure.send(1,0,history)==R::Forbidden);
+}
+int main(){ testBasic(); testLifetime(); testFailure(); testNavigation(); std::cout<<"manager HTTP channel tests PASS\n"; }

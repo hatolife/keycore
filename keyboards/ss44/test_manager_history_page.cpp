@@ -42,9 +42,11 @@ using Settings=ManagerHttpSettingsService<HistoryRuntime,Store,Link>;
 #ifdef SS44_MANAGER_EDIT_PAGE_TEST
 using Page=ManagerHttpBasicConfigurationPage<Link>;
 constexpr std::size_t BodyCapacity=4096;
+constexpr bool Navigation=true;
 #else
 using Page=ManagerHttpBasicHistoryPage<Link>;
 constexpr std::size_t BodyCapacity=2048;
+constexpr bool Navigation=false;
 #endif
 using Result=ManagerHttpResult;
 using Send=ManagerUsbSendResult;
@@ -59,7 +61,7 @@ struct Fixture {
 	Page page{access,link,settings.configurationRoute(),settings.historyReadRoute()};
 #endif
 	int netif=0; unsigned closed=0; std::uint32_t generation=1; std::uint64_t connection=0; std::string token;
-	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",BodyCapacity,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this};
+	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",BodyCapacity,[](void* p,std::uint64_t id){ auto& f=*static_cast<Fixture*>(p); ++f.closed; f.page.channelClosed(id); },this,Navigation};
 	#ifdef SS44_MANAGER_EDIT_PAGE_TEST
 	ManagerHttpExchange<5120,16896> exchange{channel}; ManagerUsbHttp<5120,16896> usb{access,exchange,&netif};
 #else
@@ -82,11 +84,11 @@ struct Fixture {
 	bool prepare(){ return usb.prepare(connection,[&](){ return page.clock(); },[&](std::uint8_t* out,std::size_t n){ return page.random(out,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ return page.render(r,p,csrf,out,cap,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ return page.api(r,p,now,out,cap,n); }); }
 	Send send(std::string& out){ return usb.send(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); },[&](const char* p,std::size_t n){ const auto size=std::min<std::size_t>(n,137); out.append(p,size); return size; }); }
 	std::string finish(){ std::string out; Send r=Send::Pending; for(unsigned i=0;i<150 && r==Send::Pending;++i){ r=send(out); } CHECK(r==Send::AwaitDelivery); CHECK(usb.delivered(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); })); page.responseComplete(connection,true); return out; }
-	void open(){
-		CHECK(request("GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
+	void open(const std::string& path="/"){
+		CHECK(request("GET "+path+" HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
 		const std::string marker="name=\"keycore-csrf\" content=\""; const auto pos=response.find(marker); CHECK(pos!=std::string::npos); token=response.substr(pos+marker.size(),32);
 #ifdef SS44_MANAGER_EDIT_PAGE_TEST
-		CHECK(response.find("configuration-prepare-edit")!=std::string::npos && response.find("SS44 キーマップ編集")!=std::string::npos && response.size()>5120);
+		if(path=="/history"){ CHECK(response.find("本体履歴・プロファイル")!=std::string::npos && response.find("設定編集に戻る")!=std::string::npos && response.find("configuration-prepare-edit")==std::string::npos); }else{ CHECK(response.find("configuration-prepare-edit")!=std::string::npos && response.find("SS44 キーマップ編集")!=std::string::npos && response.size()>5120); }
 #else
 		CHECK(response.find("/api/v1/configuration")!=std::string::npos && response.find("/api/v1/history-diagnostic")!=std::string::npos && response.size()>5120);
 #endif
@@ -143,6 +145,17 @@ void testPage(){
 	Keymap restored=defaultKeymap(); DynamicKeymap restoredMap(restored.data(),KeyCount,Layers); Master restoredMaster(restored,175,10,60); Store restoredStore(restoredMaster,restoredMap,f.flash);
 	f.flash.boot=true; CHECK(restoredStore.restoreAtBoot()); f.flash.boot=false;
 	HistoryRuntime restoredRuntime(restoredMaster,restoredMap); HistoryRuntime::Image restoredImage{}; CHECK(restoredRuntime.capture(f.scratch,restoredImage)); CHECK(std::string(reinterpret_cast<const char*>(restoredImage.data()),restoredImage.size())==next);
+	const auto old=f.token; const auto savedOps=f.flash.operations;
+	CHECK(Fixture::body(f.call("ui-close","x"),400).empty() && f.closed==0);
+	CHECK(f.request("GET /history HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && !f.prepare());
+	id=Fixture::body(f.call("configuration-prepare-edit",next+baseline),200); CHECK(id.size()==8);
+	CHECK(Fixture::body(f.call("ui-close"),200).empty() && f.closed==1);
+	f.open("/history"); CHECK(f.token!=old && f.access.mode()==ManagerMode::Basic);
+	CHECK(f.post("history-diagnostic",Fixture::packet({1,20,8}),old)==Result::Forbidden);
+	CHECK(Fixture::body(f.call("configuration-commit",id),403).empty());
+	CHECK(Fixture::body(f.call("history-diagnostic",Fixture::packet({1,20,9})),200).size()==16);
+	CHECK(Fixture::body(f.call("ui-close"),200).empty() && f.closed==2);
+	f.open(); CHECK(f.flash.operations==savedOps);
 }
 #else
 void testPage(){
