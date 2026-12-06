@@ -211,3 +211,7 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 | 実機 | 0071へ分離済み。未評価ROSCの通常製品有効化は禁止 |
 
 0030は作業中を維持する。残存する条件を削除して完了としない。
+
+## 2026-12-06 固定上流と隔離乱数回帰
+
+固定上流の製品最小パッチとstage-entropy合成でCTAP/U2F 33/33、CTest5/5。固定版Mbed TLSのtest-ctr-drbg-host.sh、test-entropy-host.sh、test-stage-entropy-host.sh全成功。隔離乱数ARM生成run 47625853255成功。1839392の物理承認競合取消を局所試験と共通107/107で確認。ROSCの実機評価、通常製品への組込み、全残存消費経路とManager補助受付の製品結合は未完。隔離評価版の合格を製品の乱数品質保証としない。

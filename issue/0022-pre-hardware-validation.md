@@ -136,3 +136,9 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 固定ソース795ee8cに今回の変更を反映し、変更ファイルをGitHub blob SHAと照合。共通C++ CTest 103/103、SS44 CTest 26/26 PASS（GCC通常ホストビルド）。固定Mbed TLSの実暗号を利用した所有者ストア/HTTP認証/保存庫解除とアクセス試験をGCC/Clang ASan/UBSan各2/2 PASS。外部暗号ライブラリは通常Releaseビルド。製品ARM・実機・全体sanitized/allは未確認。
 
 追加検証: 固定版Mbed TLSを使う `test-manager-credential-host.sh` 相当の19試験プログラムをGCC/Clang C++14 ASan/UBSanで分割実行し各19/19（計38/38）PASS。実TLS結合試験7eb5224も両コンパイラPASS。ライブラリは通常Releaseビルド、実Flash/製品USB/ARMは未実施。
+
+## 2026-12-06 追加回帰とARM生成
+
+生成専用run 47625178426のKeyCoreソースartifact 15977128240（ZIP SHA256 88fbac43b806408568055ed733bc77247927e167433945360fcc7ad3a3a4bc74）を取得し内包SHA256・元コミットを照合。24d6c4f全体と8f2ca3aの検証済み差分で `scripts/test-local.sh host` 終了0、共通CTest 107/107、SS44 28/28、生成HTML/Node/Pythonの実行対象合格（固定上流、OpenPGP.js、ブラウザー、実機/ARMは同スクリプトではSKIP）。627d2a5のTap Dance差分はblob照合、生成同期・Node 2件・SS44の編集/読取りページCTest 2/2・Clang ASan/UBSan編集ページ1/1 PASS。後者の全host再実行は途中で停止したため全体再合格とは扱わない。
+
+固定上流artifact 15977154501（SHA256 4965a5b7b2876aa8d9f9baff105f95665692ab807c9a161de97196f14b5e600a）・依存artifact 15977573458（SHA256 0c718b072701a17f82527adc728673d5db9cfb42ff4778488f64d67ed3ff96a4）を照合し隔離展開。上流単体5/5、予約領域/製品物理承認、stage-entropy、CTR_DRBG、entropy、OATHの6スクリプト成功。製品最小＋隔離乱数版CTAP 33/33、CTest 5/5 PASS。ARM生成専用run 47625853258（Pico）、47625853295（SS44履歴48）、47625853255（隔離乱数評価）は8f2ca3a相当のソースで全成功。627d2a5の評価ページは製品ファームウェアへ未接続なのでこのUF2に含まない。実機未接続、Secure製品・全sanitized/all・最終統合回帰・実機は未完。

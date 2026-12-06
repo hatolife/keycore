@@ -208,3 +208,7 @@ ss44_approval_master CTestを登録し、実MatrixGpio/Master/ConfigApprovalFlow
 - 遠隔入力の取消イベントで保留中のローカル認証候補を通常入力として再生する問題を局所再現した。通信断等では候補を破棄し、捕捉済み押下の実解放まで通常入力に戻さない。取消イベント自体は通常エンジンに伝播する。
 - 正常な他キー入力での再生は維持する。追加取消を実解放と誤認しない。
 - tests相当のSS44局所回帰を追加・CTest登録。取得したヘッダー2件のblob一致を確認した再構成で修正前の失敗、修正後のGCC/Clang C++14・NDEBUG・ASan/UBSan合格を確認。全体・ARM・実機検証は未実施。
+
+## 2026-12-06 編集評価画面の実SS44 Master結合
+
+8f2ca3a/627d2a5で実Master、HistoryRuntime、HistoryApprovalStore、HTTP交換/ルーターを模擬リンク・模擬Flashへ接続し、キーマップとTap DanceのRAM編集、物理承認前拒否、承認後適用/読戻し、古い基準拒否、取消、Flash操作増加0を検証。GCC C++14 -Wall -Wextra -WerrorおよびClang ASan/UBSanで成功。製品SS44のNCM・共有権限/Flash配線・実機は未完。

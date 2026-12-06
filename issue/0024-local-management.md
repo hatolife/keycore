@@ -144,3 +144,7 @@ ManagerHttpBasicHistoryPageで既存の実設定・履歴サービスの読取�
 ## 2026-12-06 Basic設定編集評価ページ
 
 既存KCKM Codecを再利用し、SS44の現用KCHI読取り・割当編集・差分表示・比較付き予約・物理承認後RAM適用・読戻し・取消を実装した。Tap Dance領域は保持し、Flash保存・機密操作・旧比較なしprepareは評価ページのルートから除外する。既定の読取り専用構成は変更しない。Node.jsの生成スクリプト試験で正常、未承認、競合、取消、応答喪失時再送禁止、ページ離脱・重複要求を確認。生成同期検査PASS。実ブラウザーHTTP遷移は環境制約で拒否された。新規C++ページの製品配線、C++/ARM試験、容量評価、Secure・Flash・実機は未完。受信本文3904Bと応答約9KiBに対応した枠が必要。0024は作業中。
+
+## 2026-12-06 Basic編集評価ページの結合とTap Dance
+
+8f2ca3aで設定競合検査を含む実SS44 Master＋共通HTTPの局所統合試験を追加。627d2a5でKCTD Codecを共通化し、Web上のTap Dance JSON編集・追加・削除・差分確認・KCHIの一体適用を追加。生成HTMLの同期、Node.js正常/異常、既存HID Codec互換、GCC C++14とClang ASan/UBSanのSS44ページ結合試験PASS。評価用応答枠は16896B、製品既定枠は未変更。Basicの編集評価ページだけを拡張し、Flash保存・認証秘密は公開しない。製品のUSB/NCM配線、Secure認証/保護保存、履歴編集・復旧・OATHの統合、実機・実ブラウザーHTTPは残る。0024は作業中。
