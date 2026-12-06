@@ -82,8 +82,8 @@ function mountHistoryManager(root,client){
 			const h=result.diagnostic;
 			if(!h.ready){status.textContent='確定状態を取得できません。';return;}
 			const align=(n,a)=>Math.ceil(n/a)*a;
-			const required=2*align(align(32+2016*(h.history+h.profiles)+12,256)+256,4096)+8192;
-			status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 最小必要容量 '+required/1024+'KiB（固定予約 '+h.kib+'KiB）';
+			const requiredKiB=(2*align(align(32+2016*(h.history+h.profiles)+12,256)+256,4096)+8192)/1024;
+			status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 固定予約 '+h.kib+'KiB / 現在の上限での最小必要容量 '+requiredKiB+'KiB / 固定予約との差 '+(h.kib-requiredKiB)+'KiB';
 			for(const row of result.entries){list.append(el('li',((row.flags&1)?'プロファイル':'履歴')+' #'+row.id+' '+(row.name||'（名称なし）')+((row.flags&2)?' [現用]':'')+((row.flags&4)?' [保護]':'')+((row.flags&8)?' [復帰必須]':'')));}
 		}catch(_){if(active){list.replaceChildren();status.textContent='取得に失敗しました。再接続または再認証してください。';}}
 		finally{busy=false;if(active){refresh.disabled=false;}}
