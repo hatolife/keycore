@@ -14,4 +14,6 @@ for compiler in gcc clang; do
 	"$work/test"
 	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/auth/oath" -I"$MBEDTLS_DIR/include" "$root/tests/oath_record_hmac.cpp" "$work"/*.o -o "$work/record-test"
 	"$work/record-test"
+	"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/oath_registry_vault.cpp" "$work/platform_util.o" -o "$work/registry-vault-test"
+	"$work/registry-vault-test"
 done
