@@ -70,6 +70,7 @@ void testAuthorization(){
 	const auto fid=f.coordinator.beginFido(); CHECK(fid && !f.auth() && !f.provider.attempts && f.coordinator.finishFido(fid));
 	CHECK(!f.auth("9999") && f.provider.attempts==1 && f.request("/api/v1/passkeys-open")==S::Denied);
 	CHECK(f.auth()); f.open(); const auto fid2=f.coordinator.beginFido(); CHECK(fid2 && f.coordinator.finishFido(fid2) && !f.route.permit(f.peer,f.clock()));
+	CHECK(!f.provider.grant() && f.request("/api/v1/passkeys-open")==S::Denied && f.auth());
 	const auto view=f.open(); f.read(view); const auto first=f.cm.lease(f.peer,f.session(),f.clock()); CHECK(first);
 	CHECK(f.auth()); CHECK(f.cm.lease(f.peer,f.session(),f.clock())!=first && !f.route.permit(f.peer,f.clock()));
 	f.set(view); CHECK(f.request("/api/v1/passkeys-read",12)==S::Denied);

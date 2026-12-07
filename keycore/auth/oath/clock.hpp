@@ -22,13 +22,26 @@ public:
 		base_=now; utc_=utcMs; uncertainty_=uncertaintyMs; valid_=true; return true;
 	}
 	// 有効期限と推定誤差を検査する。失敗時は出力引数を変更しない。
-	bool read(std::uint64_t now,std::uint64_t& unixSeconds,std::uint32_t& uncertaintyMs){
+	bool readMilliseconds(std::uint64_t now,std::uint64_t& unixMs,std::uint32_t& uncertaintyMs){
 		if(!observe(now) || !valid_){ return false; }
 		const auto elapsed=now-base_;
 		if(elapsed>=MaxAgeMs){ invalidate(); return false; }
 		const auto error=uncertainty_+(elapsed*DriftPpm+999999)/1000000;
 		if(error>MaxUncertaintyMs){ invalidate(); return false; }
-		unixSeconds=(utc_+elapsed)/1000; uncertaintyMs=static_cast<std::uint32_t>(error); return true;
+		unixMs=utc_+elapsed; uncertaintyMs=static_cast<std::uint32_t>(error); return true;
+	}
+	bool read(std::uint64_t now,std::uint64_t& unixSeconds,std::uint32_t& uncertaintyMs){
+		std::uint64_t ms=0;
+		if(!readMilliseconds(now,ms,uncertaintyMs)){ return false; }
+		unixSeconds=ms/1000; return true;
+	}
+	// 誤差範囲がコードの更新境界を跨ぐ場合は出力しない。
+	bool readCounter(std::uint64_t now,std::uint16_t period,std::uint64_t& counter){
+		std::uint64_t ms=0; std::uint32_t error=0;
+		if(!period || !readMilliseconds(now,ms,error) || ms<error || ms>std::numeric_limits<std::uint64_t>::max()-error){ return false; }
+		const auto span=std::uint64_t(period)*1000;
+		if((ms-error)/span!=(ms+error)/span){ return false; }
+		counter=ms/span; return true;
 	}
 };
 }

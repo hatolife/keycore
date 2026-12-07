@@ -17,4 +17,6 @@ for cxx in g++ clang++; do
 		"$cxx" -DKEYCORE_VAULT_TEST_MBEDTLS=1 -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/include" -I"$root/keycore/auth/secret" -I"$root/keycore/modules/storage_journal" -I"$root/keycore/modules/configuration" -I"$root/keycore/modules/dynamic_keymap" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -o "$work/test"
 		"$work/test"
 	done
+	"$cxx" -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/include" -I"$root/keycore/auth/secret" -I"$root/keycore/auth/oath" -I"$MBEDTLS_DIR/include" "$root/tests/oath_vault_record.cpp" "$MBEDCRYPTO_LIB" -o "$work/oath-vault"
+	"$work/oath-vault"
 done

@@ -49,14 +49,21 @@ jobs:
           export PICO_FIDO_DIR="$PWD/third_party/local/pico-fido"
           export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
           export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
+          suffix=
+          export KEYCORE_SS44_NKRO_PREVIEW=0
+          if [ -f .ci/ss44-initial-request.txt ] && grep -qx 'variant=nkro' .ci/ss44-initial-request.txt; then
+            export KEYCORE_SS44_NKRO_PREVIEW=1
+            suffix=-nkro
+          fi
+          printf 'SS44_ARTIFACT_SUFFIX=%s\n' "$suffix" >> "$GITHUB_ENV"
           sh scripts/build-ss44-initial.sh
-          out=build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
+          out=build/external-waveshare_rp2040_zero-integrated-unified${suffix}-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
           mkdir -p artifacts
           cp "$out/pico_fido.uf2" "$out/history48-manifest.json" "$out/size.json" "$out/elf-size.json" "$out/SHA256SUMS" "$out/keycore-commit.txt" "$out/source-revisions.txt" artifacts/
           cat "$out/size.json" "$out/elf-size.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: ss44-initial-unified
+          name: ss44-initial-unified${{ env.SS44_ARTIFACT_SUFFIX }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 7

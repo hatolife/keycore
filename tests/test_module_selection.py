@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ModuleSelection(unittest.TestCase):
-	def configure(self, modules, extra='', error=None):
+	def configure(self, modules, extra='', error=None, build_test=False):
 		with tempfile.TemporaryDirectory() as name:
 			path = Path(name)
 			(path / 'CMakeLists.txt').write_text(
@@ -21,6 +21,10 @@ class ModuleSelection(unittest.TestCase):
 				stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
 			if error is None:
 				self.assertEqual(result.returncode, 0, result.stdout)
+				if build_test:
+					for command in (['cmake', '--build', str(path / 'build')], ['ctest', '--test-dir', str(path / 'build'), '--output-on-failure', '--no-tests=error']):
+						result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
+						self.assertEqual(result.returncode, 0, result.stdout)
 			else:
 				self.assertNotEqual(result.returncode, 0, result.stdout)
 				self.assertIn(error, result.stdout)
@@ -35,6 +39,17 @@ keycore_validate_input_pipeline(tap_hold keyboard_hid)
 		self.configure('tap_hold;tap_dance;keyboard_hid', 'keycore_validate_input_pipeline(tap_dance tap_hold keyboard_hid)')
 		self.configure('debounce;matrix;split;tap_hold;keyboard_hid', 'keycore_validate_input_pipeline(matrix split tap_hold keyboard_hid)')
 		self.configure('', 'if(TARGET keycore::tap_hold)\nmessage(FATAL_ERROR "Unexpected Tap Hold")\nendif()')
+
+	def test_nkro_selection(self):
+		self.configure('keyboard_hid', 'if(TARGET keycore::nkro)\nmessage(FATAL_ERROR "Unexpected NKRO")\nendif()')
+		self.configure('nkro', error='nkro requires keyboard_hid')
+		self.configure('keyboard_hid;nkro', f'''
+keycore_validate_input_pipeline(keyboard_hid)
+add_executable(nkro_test "{ROOT.as_posix()}/tests/nkro.cpp")
+target_link_libraries(nkro_test PRIVATE keycore::nkro)
+enable_testing()
+add_test(NAME nkro COMMAND nkro_test)
+''', build_test=True)
 
 	def test_oath_selection(self):
 		for totp in (False, True):

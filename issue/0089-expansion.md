@@ -1,7 +1,7 @@
 # 0089 Milestone 4 拡張開発
 
 状態: 作業中
-進捗: 履歴RAM試験・復帰UIとOATH一覧/枯渇処理を追加。共通109/109・SS44 30/30、実機・最新ARM生成等が残る。
+進捗: OATH実暗号化保存庫接続・CMバックエンド再試験・SS44 NKRO選択式実装を進行。最新ARM/実機、機密経路・他拡張は継続。
 
 ## 方針
 
@@ -61,3 +61,37 @@ SS44の既存Basic編集ページとNCM実配線に `/api/v1/history-diagnostic`
 ## 2026-12-07 OATH保存レコードの一覧とカウンター境界
 
 6030cfc: KCOAの登録候補と保存済みレコードを区別し、HOTPの最終カウンターから枯渇状態への遷移を許容する。枯渇値での新規登録・コード取得用カウンター更新は禁止する。シード・内部カウンターを含めない一覧用メタデータへの投影、旧値比較付きの一時画像更新を追加。GCC/Clang C++14 ASan/UBSan、JS登録形式相互運用を確認。暗号化保存の原子性・認証・世代拘束は既存保存庫/取得処理が担当し、単独の画像更新を永続化成功と扱わない。製品APIは追加していない。
+
+## 2026-12-07 OATH取得処理の共通結合
+
+000eb9a: OathRecordOutputを追加し、認証済み固定IDの借用レコード、出力権限・5秒間隔・生存検査とHMAC計算コールバックを結合。HOTPは同じ保存世代と旧カウンターを照合し原子的な保存が確定した場合だけ出力可能。保存不明時は出力せずカウンターを巻き戻さない。TOTPは推定ミリ秒時刻の誤差区間がステップ境界を跨ぐ場合に拒否する暫定安全側方針。桁数範囲、不正形式、未選択方式、カウンター枯渇、保存中の権限失効を検査する。GCC/Clang C++14 ASan/UBSanの局所試験合格。計算・認証済み保存庫は模擬であり、実HMAC/AEAD/永続CASおよび製品HTTP/HID入口は未接続。既存OTP計算・保存庫を再利用する接続が次工程。
+
+## 2026-12-07 独立CMリースのFIDO世代拘束
+
+2c967ed: CM認証成功時の標準FIDO世代を保持し、別のFIDO開始以降は同じ所有者セッションでもgrant/leaseを利用不能とする。借用中のstillAuthorizedは破壊的な消去をせず拒否し、poll/lease/grantForでProviderをinvalidateする。再CM認証を要求し、FIDO競合中は再認証も拒否する。GCC/Clang C++14 ASan/UBSanで独立単体試験合格。共通CTestに登録。既存Mbed TLS依存のCM backend試験の期待値を修正したが、固定版依存がローカルにないため同試験・実CTAP再試験は未実行。製品Provider・全FIDO入口の結合と実鍵消去は未完成。実ユーザーの認証情報には触れていない。
+
+## 2026-12-07 単一履歴の認証付きバックアップ読取り境界
+
+a68c177: ManagerHistoryBackupSourceを既存SS44 HistoryApprovalStoreのreadCommittedHistoryEntryへ結合。VerifiedHttps・所有者セッション・ExportBackup専用の一回限り再認証・改訂/対象ID・個体・30秒期限・FIDO世代に拘束し、共通Coordinatorの読取り排他下でKCEを暗号化Sinkへ借用する。平文作業枠は呼出し側の2032Bを使用し成功/失敗とも消去。Sinkは信頼済み内部処理のみ、候補公開はwithEntry成功後、失敗時は破棄する。HTTPルートは未登録、全履歴の大容量出力を追加せず、平文ファイル保存・機密シード/鍵出力なし。実SS44クラスと模擬Flash、模擬SinkのClang ASan/UBSan試験合格（Basic・未認証・再認証不足・別接続・再送・FIDO世代変更・期限・旧改訂・途中ロック拒否、Flash書込みなし、平文消去）。実OpenPGP接続・製品通信・全履歴輸送・部分復元の原子的反映・実機は未完成。
+
+## 2026-12-07 履歴RAM試験UIのARM生成確認
+
+[run 47725353923](https://github.com/hatolife/KeyCore/actions/runs/47725353923) 成功、生成専用commit 49deb24237e3067727eba1f469be866b35af7de1（main 6625509相当）。artifact 16019307840、ZIP SHA256 334510cfee5bd3ab9c223dd838fe0d01dad0eebb206a31692bb64e5379643774、UF2 SHA256 0d8c2c4948e9aea9cbdd5e1c035e64491d96234ca93ca08ccf14dd4dba8fc8a1。一致を確認。48KiB予約境界2799ブロックPASS。Flash 716544/999424B、静的RAM225260/270336B（未配置45076B）。実ブラウザ通信、実機の保存・復元、実行時ピークは未確認。
+
+### 今回の回帰
+
+前回生成ソース49deb242のZIP・内側SHA256を確認し展開、今回3実装の変更blobを照合して反映したローカルソースでClang C++14 ASan/UBSan共通CTest 111/111、SS44 CTest 30/30 PASS。新規OATH/CM単体はGCCでもASan/UBSan PASS。Node.js Manager履歴/設定・OATH登録・パスキーUI・バックアップ文書、JS/C++ KCOAとPython/C++ KCH/KCE相互運用、HTML生成同期PASS。実暗号依存のCM backend/実CTAP、OpenPGP暗号往復の再実行は今回対象外。今回の内部機密サービスは製品に未登録であり、ARM生成や実機での機能動作を保証しない。
+
+## 2026-12-07 NKRO選択式統合評価版
+
+7a961f5/de1e8af/51c9def: 既存Hidの参照カウントを共有しUsage 0x04〜0xdfの220bitと8bit修飾から29Bレポートを生成。Boot 8Bでは既存6KROのロールオーバーを維持する。NKROキューの形式切替では未送信履歴を破棄し現用状態を再送する。記述子はC/C++で共用、Report IDなし、LED出力1B、キーボードEP32B。GET_REPORTはキーボード入力のみ対応、FIDO/設定HID入口は既存経路を維持。SS44 Masterの出力にのみ接続し物理承認の入力源は変更しない。既定は6KROのまま。`KEYCORE_SS44_NKRO_PREVIEW=1 sh scripts/build-ss44-initial.sh` で独立したunified-nkro成果物を生成する。実験乱数構成との組合せは拒否する。
+
+固定ソース49deb242のアーカイブと変更ファイルのblob SHA照合済み。GCC/Clang C++14 ASan/UBSanの共通NKRO試験、記述子の入出力ビット長、選択/非選択と依存検査、重複キー/修飾、キュー溢れ、Boot切替・再送に合格。SS44の左右4+4キー・取消・解放を含むClang ASan/UBSan CTest 31/31（従来30件は従来構成、新規1件のみNKRO選択）成功。Pythonモジュール選択5/5・ステージ2/2、固定上流の隔離コピーに通常設定HIDとNCMの両方でステージ成功。ARM生成・実USB/OS/BIOS・実FIDO同時動作・実レポート遅延は未確認。NKRO版は試験専用とする。
+
+## 2026-12-07 OATH実暗号化保存庫との接続
+
+75c1912/c676316: KCOAアルゴリズム番号を固定Mbed TLSの既存HMAC実装に接続。OathVaultRecordStoreは解除済みDEKと許可を借用し、認証済みスナップショットから対象固定IDだけを選ぶ。HOTPは同一借用内で一度だけ旧値・保存世代を照合し、既存VaultAnchoredSnapshotStoreの比較交換で確定後に出力する。失敗/結果不明なら出力しない。固定上流アーカイブ15977154501のSHA256SUMS照合・内側upstream-lock一致。Mbed TLS 3.6.7をソースから生成。RFC HMAC/TOTP 3種とHOTPをGCC/Clang C++14 ASan/UBSanで合格。暗号化スナップショット結合では実AES-256-GCM/HKDF/HMACを使用し、模擬Flash・アンカーで書込み中断、旧値拒否、結果不明後の停止、再起動後の確定カウンター、旧Flash画像拒否、他レコード保持、シード平文非収録を確認。乱数・Flash・独立アンカーは試験用。全体のアンカー巻戻し耐性や実行時RAM、HOTP毎回保存のFlash寿命は未保証。製品登録管理・Secure/HID/時刻同期・実ストア結合は未完成。
+
+## 2026-12-07 CMバックエンド再試験
+
+2c967edの変更ファイルblob一致を確認し、固定上流アーカイブ15977154501のMbed TLS 3.6.7をローカル生成。実暗号ライブラリを用いたmanager_cm_backend.cppはGCC/Clang C++14 ASan/UBSanともPASS。Provider/CTAP接続は既存の模擬契約のまま。実CTAPと製品Secure通信の再試験は未実施。

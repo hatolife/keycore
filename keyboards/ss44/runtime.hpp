@@ -2,6 +2,9 @@
 #include "slave.hpp"
 #include <layer_tap.hpp>
 #include <keyboard_hid.hpp>
+#ifdef SS44_NKRO_PREVIEW
+#include <nkro.hpp>
+#endif
 #if defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC) && (defined(SS44_LOCAL_CAPTURE_PREVIEW) || defined(SS44_RAM_CONFIG_PREVIEW))
 #error Entropy evaluation must not share experimental approval or writable configuration
 #endif
@@ -21,13 +24,25 @@ constexpr std::size_t DanceCapacity=32;
 #endif
 class Master {
 	struct Resolve { Master* self; keycore::Action operator()(std::size_t i) const{ return self->layers_.resolve(i); } };
-	struct Emit { Master* self; void operator()(keycore::Action a,bool down) const{ self->layers_.hold(a.layer,down); self->hid_.apply(a,down); self->reports_.push(self->hid_.report()); } };
+	struct Emit { Master* self; void operator()(keycore::Action a,bool down) const{ self->layers_.hold(a.layer,down); self->hid_.apply(a,down); self->queueReport(); } };
 	std::array<keycore::Debounce,KeysPerSide> debounce_{};
 	keycore::Matrix matrix_{MatrixMap.data(),debounce_.data(),Rows,Cols,KeysPerSide};
 	std::array<keycore::TapState,KeyCount> states_{};
 	keycore::LayerMap layers_;
 	keycore::Hid hid_;
-	keycore::ReportQueue reports_;
+#ifdef SS44_NKRO_PREVIEW
+	using KeyboardQueue=keycore::NkroReportQueue;
+#else
+	using KeyboardQueue=keycore::ReportQueue;
+#endif
+	KeyboardQueue reports_;
+	void queueReport(){
+#ifdef SS44_NKRO_PREVIEW
+		reports_.push(keycore::nkroReport(hid_));
+#else
+		reports_.push(hid_.report());
+#endif
+	}
 #ifdef SS44_TAP_DANCE_PREVIEW
 	const keycore::DanceBinding* bindings_;
 	keycore::DanceTable<DanceCapacity> danceTable_;
@@ -203,6 +218,9 @@ public:
 		return true;
 	}
 	keycore::Report report() const{ return hid_.report(); }
-	keycore::ReportQueue& reports(){ return reports_; }
+#ifdef SS44_NKRO_PREVIEW
+	keycore::NkroReport nkroSnapshot() const{ return keycore::nkroReport(hid_); }
+#endif
+	KeyboardQueue& reports(){ return reports_; }
 };
 }

@@ -1,4 +1,5 @@
 #include <manager_http_settings_service.hpp>
+#include <manager_history_backup_source.hpp>
 #include <manager_http_history_read.hpp>
 #include <manager_http_history.hpp>
 #include <keycore/manager_usb_http.hpp>
@@ -441,4 +442,26 @@ void testCombinedSettingsService(bool secure){
 	Fixture reboot(p); p.boot=true; CHECK(reboot.store.restoreAtBoot()); p.boot=false; HistoryRuntime restored(reboot.master,reboot.map);
 	CHECK(restored.capture(scratch,out) && out==image && reboot.revision()==1 && p.entries==p.leaves && !p.active);
 }
-int main(){ testCombinedSettingsService(false); testCombinedSettingsService(true); testManagerNormalSave(false); testManagerNormalSave(true); testHistoryRead(); testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }
+void testBackupSource(){
+	Port p; Fixture f(p); p.boot=true; CHECK(f.store.restoreAtBoot()); p.boot=false; f.save();
+	const auto operations=p.operations; const auto revision=f.revision(),id=f.entry(0);
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHistoryBackupSource<Store> source(f.store,access,owner,coordinator,77);
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true}; Store::CommittedEntry scratch{}; std::uint32_t now=5; unsigned calls=0;
+	auto clock=[&](){ return now; }; auto zero=[&](){ return std::all_of(scratch.begin(),scratch.end(),[](std::uint8_t b){ return !b; }); };
+	auto sink=[&](const Store::CommittedEntry& bytes){ ++calls; CHECK(bytes[0]=='K' && bytes[1]=='C' && bytes[2]=='E' && imageRead32(bytes.data()+16)==id); CHECK(!coordinator.beginFido()); return true; };
+	auto begin=[&](){ return source.begin(peer,revision,id,now); };
+	auto run=[&](){ scratch.fill(0x5a); const bool ok=source.withEntry(peer,scratch,clock,sink); CHECK(zero()); return ok; };
+	CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation(); CHECK(!begin() && !run());
+	CHECK(access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); peer.transport=ManagerTransport::VerifiedHttps; CHECK(!begin() && !run());
+	const auto login=owner.beginLogin(peer.channel,peer.transport,now); CHECK(login && owner.complete(peer.channel,login,true,now));
+	CHECK(begin() && !run() && !calls);
+	auto auth=[&](){ const auto attempt=begin(); CHECK(attempt && owner.complete(peer.channel,attempt,true,now)); };
+	auth(); auto other=peer; other.channel=2; CHECK(!source.withEntry(other,scratch,clock,sink) && zero()); CHECK(run() && calls==1 && !run());
+	auth(); const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido)); CHECK(!run() && calls==1);
+	auth(); now+=30000; CHECK(!run() && calls==1);
+	const auto wrong=source.begin(peer,revision+1,id,now); CHECK(wrong && owner.complete(peer.channel,wrong,true,now)); CHECK(!run() && calls==1);
+	auth(); CHECK(!source.withEntry(peer,scratch,clock,[&](const Store::CommittedEntry&){ owner.lock(); return true; }) && zero());
+	CHECK(p.operations==operations && p.entries==p.leaves && !p.active);
+}
+int main(){ testBackupSource(); testCombinedSettingsService(false); testCombinedSettingsService(true); testManagerNormalSave(false); testManagerNormalSave(true); testHistoryRead(); testCommittedHistoryRead(); testCommittedHistoryEntryRead(); testQueuedHistoryCommand(); testHistoryHttp(); testHistoryHttpDelivery(); testSecureHistoryHttpDelivery(); testHistoryApply(); testManagerHistoryApproval(); testSecureHistoryApproval(); std::cout<<"SS44 history approval store PASS\n"; }

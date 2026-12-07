@@ -1,2 +1,3 @@
-Milestone 4 history RAM trial UI and OATH record boundary
-main 6625509715b003719192de78e68122ff0089c882
+Milestone 4 SS44 NKRO evaluation
+main 479cd4d8c604248502af414c117e869efd1d0839
+variant=nkro
