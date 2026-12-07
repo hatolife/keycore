@@ -1,0 +1,122 @@
+#include "history_approval_store.hpp"
+#include "history_compact_runtime.hpp"
+#include "default_keymap.hpp"
+#include <history_compact_reserved_service.hpp>
+#include <history_rp2040_layout.hpp>
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+using namespace keycore;
+using namespace ss44;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+struct Port {
+	Rp2040LayoutEvidence e{0x200000,0x10000000,0x100f3000,0x100f4000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000};
+	std::vector<std::uint8_t> data=std::vector<std::uint8_t>(0x200000,0xff);
+	bool active=false,boot=false,busy=false,failLeave=false,core0=true;
+	unsigned entries=0,leaves=0,operations=0,leaseOps=0;
+	bool onCore0() const{ return core0; }
+	FlashEnter enter(){ CHECK(!active && !boot); if(busy){ return FlashEnter::Busy; } active=true; leaseOps=0; ++entries; return FlashEnter::Acquired; }
+	bool leave(){ CHECK(active && leaseOps<=1); active=false; ++leaves; return !failLeave; }
+	std::size_t capacity(){ return e.capacity; }
+	bool layouts(FlashLayout& old,FlashLayout& next){ return (active || boot) && rp2040History48Layout(e,old,next); }
+	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); std::copy_n(data.begin()+off,n,out); return true; }
+	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; std::fill_n(data.begin()+off,n,0xff); return true; }
+	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(active && ++leaseOps==1 && n==256 && off>=0xf4000 && off+n<=0xfe000); ++operations; for(std::size_t i=0;i<n;++i){ CHECK((data[off+i]&in[i])==in[i]); data[off+i]&=in[i]; } return true; }
+};
+using Runtime=HistoryCompactRuntime;
+using Codec=Runtime::Codec;
+using Service=HistoryCompactReservedService<Codec,256,4096,Port>;
+using R=HistoryStoreResult;
+using S=CompactHistorySource;
+constexpr HistoryCapacityGeometry Geometry{HistoryRuntime::Codec::ImageBytes,64,32,256,4096,40960};
+constexpr std::uint64_t Reserved=(1ull<<20)|ConfigEntryKeys|ConfigApprovalKeys;
+struct Fixture {
+	Keymap actions=defaultKeymap(); DynamicKeymap map{actions.data(),KeyCount,Layers}; Master master{actions,175,10,60};
+	Runtime runtime{master,map}; Codec codec{map,Reserved}; Service service;
+	Codec::Payload current{},candidate{}; Codec::View view{}; Runtime::Workspace saved{},compare{}; InputExtensionsConfig scratch{};
+	explicit Fixture(Port& port):service(port,codec,BoardId,Geometry){}
+	void scan(std::uint32_t now){ master.scan(now,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){}); }
+	const Codec::Entry& active() const{ for(std::size_t i=0;i<view.count;++i){ if(view.entries[i].info.active){ return view.entries[i]; } } std::abort(); }
+	S boot(Port& p){ p.boot=true; const auto source=service.bootLoad(current,scratch,view); p.boot=false; if(source!=S::Invalid){ CHECK(runtime.restoreAtBoot(active(),Reserved,scratch)); } return source; }
+	void finish(){ for(unsigned i=0;i<110 && service.pending();++i){ service.advance([](){return true;}); } CHECK(service.state()==R::Saved); }
+};
+void seedLegacy(Port& port){
+	// 既存のSS44製品保存実装が書いたKCH v1を新処理で読む。
+	Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Master master(actions,175,10,60);
+	HistoryApprovalStore<Master,Port> store(master,map,port);
+	port.boot=true; CHECK(store.restoreAtBoot()); port.boot=false;
+	CHECK(map.set(0,22,key(4)));
+	CHECK(store.beginStagedSave(map,true,true,[](){return true;})==StagedStoreResult::Pending);
+	auto r=StagedStoreResult::Pending; for(unsigned i=0;i<110 && r==StagedStoreResult::Pending;++i){ r=store.advanceStagedSave(map,[](){return true;}); } CHECK(r==StagedStoreResult::Saved);
+}
+void testPort(){
+	Port p; seedLegacy(p); const auto seeded=p.data; auto yes=[](){return true;}; auto no=[](){return false;};
+	{
+		Fixture f(p); CHECK(f.boot(p)==S::LegacyV1 && f.view.revision==1 && f.actions[22].usage==4);
+		CHECK(f.service.read(f.current,f.scratch,f.view,no)==S::Invalid && !f.view.count);
+		unsigned reads=0; CHECK(f.service.read(f.current,f.scratch,f.view,[&](){return ++reads<3;})==S::Invalid && !f.view.count && std::all_of(f.current.begin(),f.current.end(),[](std::uint8_t b){return b==0;}));
+		CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::LegacyV1);
+		const auto ops=p.operations;
+		CHECK(f.service.beginMigration(f.current,f.scratch,1,false,yes)==R::Denied && p.operations==ops);
+		CHECK(f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending && p.operations==ops);
+		CHECK(f.service.advance(yes)==R::Pending && p.operations==ops+1); p.busy=true;
+		CHECK(f.service.advance(yes)==R::StorageError && !f.service.pending()); p.busy=false;
+		CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::LegacyV1 && f.view.revision==1);
+		CHECK(f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending); f.finish();
+		CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2 && f.view.revision==2 && f.runtime.matches(f.active(),f.compare,Reserved));
+		f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000}; c.overrideCount=1; c.overrides[0]={4,2,0,2,8,0,1};
+		CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true)); Runtime::Entry next{}; CHECK(f.runtime.capture(f.saved,Reserved,next) && next.extensionsSize);
+		CHECK(f.service.beginActiveSave(f.current,f.candidate,f.scratch,next,2,yes)==R::Pending); f.finish();
+		CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2 && f.view.revision==3 && f.view.count==2 && f.runtime.matches(f.active(),f.compare,Reserved));
+		CHECK(std::equal(seeded.begin(),seeded.begin()+0xf4000,p.data.begin()) && std::equal(seeded.begin()+0xfe000,seeded.end(),p.data.begin()+0xfe000));
+	}
+	Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==3 && reboot.runtime.matches(reboot.active(),reboot.compare,Reserved));
+	reboot.master.remote({30,true,6}); reboot.master.remote({30,false,7}); reboot.master.remote({22,true,8}); CHECK(reboot.master.report().keys[0]==8); reboot.master.remote({22,false,9});
+	const auto ops=p.operations; p.core0=false; CHECK(reboot.service.read(reboot.current,reboot.scratch,reboot.view,yes)==S::Invalid); p.core0=true;
+	HistoryEditRequest r{}; r.id=1; r.nameLength=1; r.name[0]='X';
+	CHECK(reboot.service.beginEdit(reboot.current,reboot.candidate,reboot.scratch,r,3,true,yes)==R::Pending && p.operations==ops);
+	p.failLeave=true; CHECK(reboot.service.advance(yes)==R::StorageError && reboot.service.faulted()); p.failLeave=false;
+	CHECK(reboot.service.read(reboot.current,reboot.scratch,reboot.view,yes)==S::Invalid && reboot.service.beginMigration(reboot.current,reboot.scratch,3,true,yes)==R::StorageError);
+	Fixture fresh(p); CHECK(fresh.boot(p)==S::CompactV2 && fresh.view.revision==3);
+	p.e.reservedStart+=4096; CHECK(fresh.service.read(fresh.current,fresh.scratch,fresh.view,yes)==S::Invalid); CHECK(p.entries==p.leaves && !p.active);
+}
+void testCommitLeaveFailure(){
+	Port p; seedLegacy(p); Fixture f(p); CHECK(f.boot(p)==S::LegacyV1); auto yes=[](){return true;};
+	CHECK(f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending);
+	for(unsigned i=0;i<104;++i){ CHECK(f.service.advance(yes)==R::Pending); }
+	// マーカー確定後に排他解除が失敗する場合はSavedを通知しない。
+	p.failLeave=true; CHECK(f.service.advance(yes)==R::CommitUncertain && f.service.faulted()); p.failLeave=false;
+	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::Invalid && f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::CommitUncertain);
+	Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==2 && p.entries==p.leaves);
+}
+void testDowngrade(){
+	Port p; seedLegacy(p); auto yes=[](){return true;};
+	{
+		Fixture f(p); CHECK(f.boot(p)==S::LegacyV1); CHECK(f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending); f.finish();
+		const auto ops=p.operations;
+		CHECK(f.service.beginDowngrade(f.current,f.scratch,2,false,yes)==R::Denied && p.operations==ops);
+		CHECK(f.service.beginDowngrade(f.current,f.scratch,1,true,yes)==R::Conflict && p.operations==ops);
+		CHECK(f.service.beginDowngrade(f.current,f.scratch,2,true,yes)==R::Pending && p.operations==ops); f.finish();
+		CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::LegacyV1 && f.view.revision==3);
+	}
+	// 旧製品実装が復帰後のKCH v1を読み書きできることを確認する。
+	{
+		Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Master master(actions,175,10,60);
+		HistoryApprovalStore<Master,Port> store(master,map,p); p.boot=true; CHECK(store.restoreAtBoot()); p.boot=false;
+		CHECK(actions[22].usage==4 && map.set(0,22,key(9)));
+		CHECK(store.beginStagedSave(map,true,true,yes)==StagedStoreResult::Pending);
+		auto r=StagedStoreResult::Pending; for(unsigned i=0;i<110 && r==StagedStoreResult::Pending;++i){ r=store.advanceStagedSave(map,yes); } CHECK(r==StagedStoreResult::Saved);
+	}
+	{
+		Fixture f(p); CHECK(f.boot(p)==S::LegacyV1 && f.view.revision==4 && f.view.count==2 && f.actions[22].usage==9);
+		CHECK(f.service.beginMigration(f.current,f.scratch,4,true,yes)==R::Pending); f.finish();
+	}
+	// 新形式のまま旧製品に戻した場合、旧製品は書込みを拒否する。
+	{
+		Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Master master(actions,175,10,60);
+		HistoryApprovalStore<Master,Port> store(master,map,p); p.boot=true; CHECK(!store.restoreAtBoot() && !store.ready()); p.boot=false;
+		const auto ops=p.operations; CHECK(store.beginStagedSave(map,true,true,yes)==StagedStoreResult::Denied && p.operations==ops);
+	}
+	Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==5 && reboot.actions[22].usage==9);
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); std::cout<<"compact history port PASS\n"; }

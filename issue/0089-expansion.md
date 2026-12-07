@@ -1,7 +1,7 @@
 # 0089 Milestone 4 拡張開発
 
 状態: 作業中
-進捗: 5入力拡張のSS44ホスト統合・全5機能評価ARM・SS44 34/34合格。動的設定・永続化・Vialと機密経路は継続。
+進捗: 全5入力拡張ARM・KCIX一括RAM反映/JS相互運用・可変長履歴試作合格。Manager/保存製品統合・Vial・機密経路は継続。
 
 ## 方針
 
@@ -127,3 +127,17 @@ Combo/Macro/NKRO評価ARM生成 [47774861994](https://github.com/hatolife/KeyCor
 固定ソース07436b6のZIP SHA256と内側チェックサム、9変更blob/モードを照合。Clang C++14厳格警告・ASan/UBSan SS44 CTest 34/34成功。追加修正後は変更2blob一致、Clang対象2/2・GCC対象4/4合格。シェル構文検査合格。実機未確認。
 
 全5機能評価版の固定依存ARM生成 [47778463071](https://github.com/hatolife/keycore/actions/runs/47778463071) 成功。生成専用commit 07436b66ed50418fafcd3789e10bc9e06a357f07（main 5046394相当）、artifact 16041782452。ZIP SHA256 6e9e826c21ad504d90afd8d9e906aba3d6843c05f077a6f2b93371ef6b835da1、UF2 SHA256 81e55fb97875e0bbcfb26830250802c021b23c5f76620fd6e8a9b66922c5ba88 を照合。48KiB予約境界2831ブロックPASS。Flash payload 724736/999424B、静的RAM 228428/270336B（未配置41908B）。実行時ピーク、実USB・入力遅延、物理承認との同時動作は未評価。世代失効修正後の再生成 [47779058593](https://github.com/hatolife/keycore/actions/runs/47779058593) は要求済み、記録時点で成否未確定。Manager動的設定・設定画像・Vial移行は未接続。
+
+## 2026-12-07 入力拡張の動的設定・可変長履歴の基盤
+
+前回のUSB世代失効修正版ARM生成 [47779058593](https://github.com/hatolife/keycore/actions/runs/47779058593) 成功。生成専用commit 7a0aae05e2c4e36ad55206e96b639e68b9a3adc8（main f1dd0ac相当）、artifact 16040694954。ZIP SHA256 4224bfe65cd630ad6172418dbb9494ce90460b6296a86648bbc93313309e92eb、UF2 SHA256 a2aeb2b992f9ac01a4e9df600dba942e3ec8ff481979aae310117df08a6e7c9b、48KiB境界2829ブロックPASS。Flash payload 724224/999424B、静的RAM 228428/270336B、未配置41908B。実行時ピークと実機は未確認。
+
+cc23388/dacb960/344364d: KCIX v1（24〜1112B）の共通C++/JS形式、全件検証、一括RAM適用と全設定読戻し。旧Macro→新Comboなどの割当交換を検証後に実行し、同一文脈・全入力停止・承認済みを前提とする。設定用物理キーは固定除外、実効FIDO承認キーは信頼済み呼出し側で指定する。NKROはビルド時選択。実行状態・物理承認・機密情報を画像に含めない。HTTP入口、世代/権限の実配線、Vial移行は未接続。
+
+489950a: 既存20KiB×2バンク＋旧8KiBの配置、20192BジャーナルPayloadを変えない可変長KCH v2候補。64Bの管理情報にKCKM/KCTD/KCIXの実サイズを詰め、枠数と総バイト数を別検査する。旧10枠のID・名称・保護/復旧フラグを維持してRAM変換し、旧形式では拡張なしと扱う。最大設定6枠18704B、7枠21816Bは容量超過として拒否。10枠の旧空Dance例9792B。自動削除・製品Flash更新・自動移行はしない。新形式確定後に旧ファームウェアが読めないため移行・復旧/ダウングレード方針を別途確定する。
+
+固定ソース7a0aae0のZIP SHA256/内側チェックサムを照合し、実装各コミットの変更blobとローカル試験ソース一致を確認。GCC/Clang C++14厳格警告・ASan/UBSan KCIX、相互運用、可変長履歴の局所試験合格。Clang SS44 CTest 34/34、GCC/Clang拡張4/4、モジュール選択8/8合格。旧KCH v1からv2への模擬ジャーナル保存を105段階の境界（0〜105）で中断し、確定前は旧、確定後は新Payloadが読み取れることを確認。実Flash/電断・寿命、製品保存・履歴編集・バックアップ接続と実行時RAMは未確認。新規実装のARM生成 [47784074364](https://github.com/hatolife/keycore/actions/runs/47784074364) 要求済み、記録時点で未確認。
+
+### 入力拡張設定基盤追加後のARM・回帰確認
+
+[47784074364](https://github.com/hatolife/keycore/actions/runs/47784074364) 成功。生成専用commit 092c2ba64816dfd7ac2059f4bdd260fa05f20e09（main 489950a相当）、artifact 16044420225、ZIP SHA256 8cde267e6eb585724562c7d21bb89aef0f9112f0fd1ddecc6ef511db86624022、UF2 SHA256 b3b2881033d8742e24f0dbfd9fce2ad9e79ca3a427eb03f74c25263fb42f5e3b を照合。48KiB予約境界2827ブロックPASS。Flash 723712/999424B、静的RAM 228428/270336B（未配置41908B）。同runの固定ソースartifact 16044141794のZIP SHA256 911008a8cd5b73d7fea07bd54131fe4da9790185bd3ccf70ee98278834656872、内側チェックサムを照合し、12変更実装/試験ファイルがローカル試験ソースとバイト一致することを確認。Clang C++14 ASan/UBSan 共通CTest 112/112、SS44 34/34、モジュール選択8/8、チケット一覧再生成blob一致。KCIX内部適用・KCH v2候補は製品入口から未使用であり、統合後のRAMピーク/Flash保存/実機動作を保証しない。

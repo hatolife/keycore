@@ -15,11 +15,10 @@ namespace history_edit_detail {
 inline bool validName(const HistoryEditRequest& r){ return history_snapshot_detail::validName(r.name,r.nameLength); }
 }
 // 現在の正規画像から保存候補だけを生成する。確認の単回消費、同一個体/接続、認証、物理許可、RAMとFlashの原子的反映は上位層の責務とする。
-template<class Snapshot> class HistorySnapshotEdit {
+template<class Snapshot,class ImagePolicy> class HistoryEditPlan {
 	using S=HistoryEditStatus;
 	using E=HistoryEditKind;
 	using K=HistoryEntryKind;
-	using Payload=typename Snapshot::Payload;
 	static std::size_t find(const Snapshot& s,std::uint32_t id){ for(std::size_t i=0;i<s.count;++i){ if(s.entries[i].info.id==id){ return i; } } return s.count; }
 	static std::size_t active(const Snapshot& s){ for(std::size_t i=0;i<s.count;++i){ if(s.entries[i].info.active){ return i; } } return s.count; }
 	static std::size_t count(const Snapshot& s,K kind){ std::size_t n=0; for(std::size_t i=0;i<s.count;++i){ if(s.entries[i].info.kind==kind){ ++n; } } return n; }
@@ -29,7 +28,7 @@ template<class Snapshot> class HistorySnapshotEdit {
 	static S restore(Snapshot& s,const HistoryEditRequest& r,std::size_t index){
 		const auto a=active(s);
 		if(a==s.count || s.entries[index].info.kind!=K::History){ return S::Invalid; }
-		if(s.entries[a].image==s.entries[index].image){ if(r.evict){ return S::Invalid; } return S::Unchanged; }
+		if(ImagePolicy::equal(s.entries[a],s.entries[index])){ if(r.evict){ return S::Invalid; } return S::Unchanged; }
 		if(s.entries[a].info.protectedEntry || s.entries[a].info.recoveryRequired){ return S::Protected; }
 		const auto id=nextId(s);
 		if(!id){ return S::CapacityExceeded; }
@@ -43,13 +42,13 @@ template<class Snapshot> class HistorySnapshotEdit {
 		const auto old=active(s),target=find(s,r.id);
 		if(old==s.count || target==s.count || s.count>=s.entries.size()){ return S::Invalid; }
 		auto& prior=s.entries[s.count++]; prior=s.entries[old]; prior.info={id,K::History,false,false,false};
-		s.entries[old].image=s.entries[target].image;
+		ImagePolicy::assign(s.entries[old],s.entries[target]);
 		return S::Ready;
 	}
 public:
-	// scratchは作業領域とする。Ready以外ではcandidateを変更しない。現在画像と出力の別領域を要求する。
-	template<class Validator> static S build(const Payload& expected,Snapshot& scratch,std::uint32_t board,std::uint32_t revision,const HistoryCapacityGeometry& g,const HistoryEditRequest& r,Payload& candidate,Validator validator){
-		if(&expected==&candidate || !r.id || !scratch.decode(expected,board,g,validator)){ return S::Invalid; }
+	// 全検証済みの作業ビューに共通の編集規則を適用する。永続画像は変更しない。
+	static S apply(Snapshot& scratch,std::uint32_t revision,const HistoryEditRequest& r){
+		if(!r.id){ return S::Invalid; }
 		if(scratch.revision!=revision){ return S::Conflict; }
 		if(r.kind!=E::RestoreHistory && r.evict){ return S::Invalid; }
 		if(r.kind!=E::SetProtection && r.protection){ return S::Invalid; }
@@ -95,8 +94,23 @@ public:
 		}
 		if(scratch.revision==UINT32_MAX){ return S::CapacityExceeded; }
 		++scratch.revision;
-		if(!scratch.encode(candidate,board,g,validator)){ return S::Invalid; }
 		return S::Ready;
+	}
+};
+// 旧固定長形式の公開APIと編集規則を維持する。
+template<class Snapshot> class HistorySnapshotEdit {
+	using S=HistoryEditStatus;
+	using Payload=typename Snapshot::Payload;
+	struct ImagePolicy {
+		static bool equal(const typename Snapshot::Entry& a,const typename Snapshot::Entry& b){ return a.image==b.image; }
+		static void assign(typename Snapshot::Entry& a,const typename Snapshot::Entry& b){ a.image=b.image; }
+	};
+public:
+	template<class Validator> static S build(const Payload& expected,Snapshot& scratch,std::uint32_t board,std::uint32_t revision,const HistoryCapacityGeometry& g,const HistoryEditRequest& r,Payload& candidate,Validator validator){
+		if(&expected==&candidate || !r.id || !scratch.decode(expected,board,g,validator)){ return S::Invalid; }
+		const auto status=HistoryEditPlan<Snapshot,ImagePolicy>::apply(scratch,revision,r);
+		if(status!=S::Ready){ return status; }
+		return scratch.encode(candidate,board,g,validator)?S::Ready:S::Invalid;
 	}
 };
 }

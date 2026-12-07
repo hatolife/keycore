@@ -166,6 +166,15 @@ class Master {
 		}
 	}
 #endif
+#if defined(SS44_COMBO_MACRO_PREVIEW) && defined(SS44_ONE_SHOT_OVERRIDE_PREVIEW)
+	// 全入力停止と候補の全検証を済ませた同一実行文脈からだけ呼ぶ。
+	bool installInputExtensions(const keycore::InputExtensionsConfig& c){
+		// 旧割当を先に除去することで、旧Macroと新Comboなどの交換も許容する。
+		interpretation_.configureOneShot(nullptr,0,0); installMacro(KeyCount,nullptr,0); installCombo(nullptr,0,30);
+		// idleと全入力範囲を検証済み。入力処理を挟まなければ下記の設定条件はすべて成立する。
+		return installCombo(c.combos.data(),c.comboCount,c.comboTerm) && installMacro(c.macroKey,c.steps.data(),c.stepCount) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount);
+	}
+#endif
 	bool logicalIdle() const{
 #ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
 		if(!interpretation_.idle()){ return false; }
@@ -285,10 +294,7 @@ public:
 	bool applyInputExtensions(const keycore::InputExtensionsConfig& c,std::uint64_t reserved,std::uint32_t now,bool allowed,bool remoteReleased){
 		reserved|=ConfigEntryKeys|ConfigApprovalKeys;
 		if(!allowed || !inputsReleased(now,remoteReleased) || !keycore::validateInputExtensions(c,KeyCount,Layers,reserved)){ return false; }
-		// 旧割当を先に除去することで、旧Macroと新Comboなどの交換も許容する。
-		interpretation_.configureOneShot(nullptr,0,0); installMacro(KeyCount,nullptr,0); installCombo(nullptr,0,30);
-		// idleと全入力範囲を検証済み。入力処理を挟まなければ下記の設定条件はすべて成立する。
-		return installCombo(c.combos.data(),c.comboCount,c.comboTerm) && installMacro(c.macroKey,c.steps.data(),c.stepCount) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount);
+		return installInputExtensions(c);
 	}
 #endif
 #ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
@@ -342,6 +348,17 @@ public:
 		if(!danceTable_.apply(map,BoardId,dance,danceSize,true,true) || !keycore::loadKeymap(map,BoardId,keys,keySize)){ return false; }
 		dynamicDance_=true; bootRestoreOpen_=false; return true;
 	}
+#if defined(SS44_COMBO_MACRO_PREVIEW) && defined(SS44_ONE_SHOT_OVERRIDE_PREVIEW)
+	// 起動時と稼働中ともに全3種類の設定を検査し、途中で入力処理を挟まずに反映する。
+	bool restoreCompactConfigurationAtBoot(keycore::DynamicKeymap& map,const std::uint8_t* keys,std::size_t keySize,const std::uint8_t* dance,std::size_t danceSize,const keycore::InputExtensionsConfig& c,std::uint64_t reserved){
+		if(!logicalIdle() || !keycore::validateInputExtensions(c,KeyCount,Layers,reserved|ConfigEntryKeys|ConfigApprovalKeys)){ return false; }
+		return restoreConfigurationAtBoot(map,keys,keySize,dance,danceSize) && installInputExtensions(c);
+	}
+	bool applyCompactConfigurationImage(keycore::DynamicKeymap& map,const std::uint8_t* keys,std::size_t keySize,const std::uint8_t* dance,std::size_t danceSize,const keycore::InputExtensionsConfig& c,std::uint64_t reserved,std::uint32_t now,bool allowed,bool remoteReleased){
+		if(!allowed || !keycore::validateInputExtensions(c,KeyCount,Layers,reserved|ConfigEntryKeys|ConfigApprovalKeys)){ return false; }
+		return applyConfigurationImage(map,keys,keySize,dance,danceSize,now,allowed,remoteReleased) && installInputExtensions(c);
+	}
+#endif
 	bool restoreConfigurationBeforeInput(keycore::DynamicKeymap& map,const std::uint8_t* keys,std::size_t keySize,const std::uint8_t* dance,std::size_t danceSize){ return restoreConfigurationAtBoot(map,keys,keySize,dance,danceSize); }
 	bool applyDanceImage(const keycore::DynamicKeymap& map,const std::uint8_t* image,std::size_t size,std::uint32_t now,bool allowed,bool remoteReleased){
 		if(map.keys()!=KeyCount || map.layers()!=Layers || !danceTable_.apply(map,BoardId,image,size,allowed,inputsReleased(now,remoteReleased))){ return false; }

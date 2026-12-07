@@ -2,7 +2,7 @@
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
 状態: 作業中
-進捗: SS44安定出力スロット・全5機能評価ARM・併用試験合格。動的設定・Vial・実機残り。
+進捗: SS44評価ARM・KCIX一括RAM反映/読戻し・JS相互運用合格。Manager製品接続・永続化・Vial・実機残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -37,3 +37,7 @@ a29fb4e/d3ffda2/1c8e0a8: Tap/Hold/Danceの物理キー単位、Combo1、Macro8�
 固定ソース07436b6のZIP SHA256と内側チェックサム、9変更blob/モードを照合。Clang C++14厳格警告・ASan/UBSan SS44 CTest 34/34成功。追加修正後は変更2blob一致、Clang対象2/2・GCC対象4/4合格。シェル構文検査合格。実機未確認。
 
 全5機能評価版の固定依存ARM生成 [47778463071](https://github.com/hatolife/keycore/actions/runs/47778463071) 成功。生成専用commit 07436b66ed50418fafcd3789e10bc9e06a357f07（main 5046394相当）、artifact 16041782452。ZIP SHA256 6e9e826c21ad504d90afd8d9e906aba3d6843c05f077a6f2b93371ef6b835da1、UF2 SHA256 81e55fb97875e0bbcfb26830250802c021b23c5f76620fd6e8a9b66922c5ba88 を照合。48KiB予約境界2831ブロックPASS。Flash payload 724736/999424B、静的RAM 228428/270336B（未配置41908B）。実行時ピーク、実USB・入力遅延、物理承認との同時動作は未評価。世代失効修正後の再生成 [47779058593](https://github.com/hatolife/keycore/actions/runs/47779058593) は要求済み、記録時点で成否未確定。Manager動的設定・設定画像・Vial移行は未接続。
+
+## 2026-12-07 共通設定接続
+
+cc23388/dacb960/344364d: KCIXの検証・SS44一括RAM適用/読戻し・C++/JS相互運用を追加。既定構成・固定評価割当・物理承認経路は変更しない。試験結果と可変長履歴候補は [0089](0089-expansion.md) を参照。製品のManager・永続化・Vial・実機は未完成。
