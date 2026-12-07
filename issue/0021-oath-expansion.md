@@ -112,3 +112,7 @@ OathManagerServiceで共有予約・ManagerSecretLifecycleの解除済みDEK借�
 ## 2026-12-08 OATH専用HTTPSルート
 
 ManagerHttpRouter登録用の5ルートを追加（oath-list/prepare/auth-begin/commit/cancel）。KCOL v1一覧は論理ID・方式・非秘密メタデータのみ。予約本文は固定長・操作番号を分離、commitは予約IDのみ。応答は同一TCP要求・所有者・解除・FIDO世代と5秒期限に拘束し、TOTPは配送時にも同一ステップを再確認する。未配送予約は取消、HOTP応答消失時はカウンターを巻き戻さない。応答容量不足ならcommit前に拒否。実HTTPルーター・Lifecycle・Coordinator・KCVS Codecと模擬Store/計算のGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。Mbed TLS 3.6.5のzeroizeのみ。Basic・未解除・不正長・未再認証・容量不足・HOTP応答消失・TOTP期限切れ・解除失効を検証。固定依存全体試験、製品登録・CSRF/TLS実通信・GUI・実HMAC/保護Store・HIDは未接続。HTTP失敗時は書込み結果不明の場合があるため再送禁止。
+
+## 2026-12-08 Managerブラウザ通信クライアント
+
+KCOL v1一覧の厳密検査、BigInt論理ID、登録・削除・時刻同期・個別表示/コピーの予約→再認証→確定を実装。HTTPS同一origin・CSRF・no-store・redirect拒否・固定パスと応答サイズ検査、機密バイト列消去、結果不明時の再送禁止を維持。PC時刻同期の暫定通信誤差1秒とprepare往復時間検査を追加（PC時計の正当性は保証しない）。Node.js模擬HTTP試験PASS、ローカル回帰に登録。実ブラウザ、DOM、C++ルートとの相互運用、製品ページ登録、QRデコーダー互換性、HIDは未完了。
