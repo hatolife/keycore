@@ -49,6 +49,10 @@ void testOneShotAndOverride(){
 	f.tap(30,186); m.tick(286); f.event(22,true,287); CHECK(f.has(4)); f.event(22,false,288); f.drain();
 	f.tap(30,289); f.event(29,false,291,true); f.event(22,true,292); CHECK(f.has(4)); f.event(22,false,293); f.drain();
 	f.tap(30,294); m.beginConditionalPresence(1); m.endConditionalPresence(false,false); f.event(22,true,296); CHECK(f.has(4)); f.event(22,false,297); f.drain();
+	// 接続世代失効で予約を破棄し、押下中のトリガーの重複イベントでは再予約しない。
+	f.event(30,true,298); m.cancelOneShot(); f.event(30,true,299); f.event(30,false,300);
+	f.event(22,true,301); CHECK(f.has(4) && !f.has(8)); f.event(22,false,302); f.drain();
+	f.tap(30,303); f.event(22,true,305); CHECK(f.has(8)); f.event(22,false,306); f.drain();
 }
 #ifdef SS44_COMBO_MACRO_PREVIEW
 void testCombined(){
