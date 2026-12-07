@@ -40,6 +40,7 @@ fi
 python3 tests/test_module_selection.py
 if command -v node >/dev/null 2>&1; then
 	node tests/oath_import.js
+	node tests/oath_qr.js
 	node tests/entropy_supplier.js
 	node tests/entropy_supplier_timeout.js
 	node tests/manager_passkeys.js
