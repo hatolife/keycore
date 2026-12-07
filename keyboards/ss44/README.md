@@ -214,3 +214,7 @@ One Shot/Key Overrideは1c8e0a8で選択式SS44ホスト入力経路まで接続
 ## 入力拡張設定の基盤（2026-12-07）
 
 世代失効修正版の全5機能評価ARM生成 [47779058593](https://github.com/hatolife/keycore/actions/runs/47779058593) 成功。Flash 724224/999424B、静的RAM 228428/270336B、48KiB予約境界検査PASS。今回のKCIX設定一括RAM反映/読戻し・ブラウザCodec・可変長KCH v2候補はホスト試験済み、製品のHTTP/Flash入口には未接続。詳しい仕様と残りは [0089](../../issue/0089-expansion.md)。
+
+### 入力拡張設定基盤追加後のARM・回帰確認
+
+[47784074364](https://github.com/hatolife/keycore/actions/runs/47784074364) 成功。生成専用commit 092c2ba64816dfd7ac2059f4bdd260fa05f20e09（main 489950a相当）、artifact 16044420225、ZIP SHA256 8cde267e6eb585724562c7d21bb89aef0f9112f0fd1ddecc6ef511db86624022、UF2 SHA256 b3b2881033d8742e24f0dbfd9fce2ad9e79ca3a427eb03f74c25263fb42f5e3b を照合。48KiB予約境界2827ブロックPASS。Flash 723712/999424B、静的RAM 228428/270336B（未配置41908B）。同runの固定ソースartifact 16044141794のZIP SHA256 911008a8cd5b73d7fea07bd54131fe4da9790185bd3ccf70ee98278834656872、内側チェックサムを照合し、12変更実装/試験ファイルがローカル試験ソースとバイト一致することを確認。Clang C++14 ASan/UBSan 共通CTest 112/112、SS44 34/34、モジュール選択8/8、チケット一覧再生成blob一致。KCIX内部適用・KCH v2候補は製品入口から未使用であり、統合後のRAMピーク/Flash保存/実機動作を保証しない。
