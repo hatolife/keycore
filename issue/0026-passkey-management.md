@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: ネイティブPIN/現用読取り隔離試験、標準FIDO世代による独立CM失効を実装。製品Provider/削除・Secure統合残り。
+進捗: 独立CM世代失効の固定Mbed TLSバックエンド試験もGCC/Clang合格。製品Provider/削除・Secure統合残り。
 
 - [ ] 接続中のKeyCoreに保存されたdiscoverable credentialの一覧を取得し、サービス/RP ID、アカウント名・表示名、件数・空き容量を表示する。検索・サービス別絞り込みにも対応する。
 - [ ] 個別削除は対象を明示して確認し、所有者確認と必要な物理操作を要求する。削除は復元できないこと、登録先サービス側の登録情報までは削除されないことを表示し、成功後に再取得する。初期版では一括削除を設けない。
@@ -128,3 +128,7 @@ PC側ローカル参照試験であり製品APIではない。単一実行文脈
 ## 2026-12-07 独立CMリースのFIDO世代拘束
 
 2c967ed: CM認証成功時の標準FIDO世代を保持し、別のFIDO開始以降は同じ所有者セッションでもgrant/leaseを利用不能とする。借用中のstillAuthorizedは破壊的な消去をせず拒否し、poll/lease/grantForでProviderをinvalidateする。再CM認証を要求し、FIDO競合中は再認証も拒否する。GCC/Clang C++14 ASan/UBSanで独立単体試験合格。共通CTestに登録。既存Mbed TLS依存のCM backend試験の期待値を修正したが、固定版依存がローカルにないため同試験・実CTAP再試験は未実行。製品Provider・全FIDO入口の結合と実鍵消去は未完成。実ユーザーの認証情報には触れていない。
+
+## 2026-12-07 CMバックエンド再試験
+
+2c967edの変更ファイルblob一致を確認し、固定上流アーカイブ15977154501のMbed TLS 3.6.7をローカル生成。実暗号ライブラリを用いたmanager_cm_backend.cppはGCC/Clang C++14 ASan/UBSanともPASS。Provider/CTAP接続は既存の模擬契約のまま。実CTAPと製品Secure通信の再試験は未実施。

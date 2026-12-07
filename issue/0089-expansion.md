@@ -1,7 +1,7 @@
 # 0089 Milestone 4 拡張開発
 
 状態: 作業中
-進捗: 履歴RAM試験UIのARM生成合格。OATH取得・CM世代失効・個別バックアップ読取り境界を追加し共通111/111・SS44 30/30。製品機密経路等は継続。
+進捗: OATH実暗号化保存庫接続・CMバックエンド再試験・SS44 NKRO選択式実装を進行。最新ARM/実機、機密経路・他拡張は継続。
 
 ## 方針
 
@@ -81,3 +81,17 @@ a68c177: ManagerHistoryBackupSourceを既存SS44 HistoryApprovalStoreのreadComm
 ### 今回の回帰
 
 前回生成ソース49deb242のZIP・内側SHA256を確認し展開、今回3実装の変更blobを照合して反映したローカルソースでClang C++14 ASan/UBSan共通CTest 111/111、SS44 CTest 30/30 PASS。新規OATH/CM単体はGCCでもASan/UBSan PASS。Node.js Manager履歴/設定・OATH登録・パスキーUI・バックアップ文書、JS/C++ KCOAとPython/C++ KCH/KCE相互運用、HTML生成同期PASS。実暗号依存のCM backend/実CTAP、OpenPGP暗号往復の再実行は今回対象外。今回の内部機密サービスは製品に未登録であり、ARM生成や実機での機能動作を保証しない。
+
+## 2026-12-07 NKRO選択式統合評価版
+
+7a961f5/de1e8af/51c9def: 既存Hidの参照カウントを共有しUsage 0x04〜0xdfの220bitと8bit修飾から29Bレポートを生成。Boot 8Bでは既存6KROのロールオーバーを維持する。NKROキューの形式切替では未送信履歴を破棄し現用状態を再送する。記述子はC/C++で共用、Report IDなし、LED出力1B、キーボードEP32B。GET_REPORTはキーボード入力のみ対応、FIDO/設定HID入口は既存経路を維持。SS44 Masterの出力にのみ接続し物理承認の入力源は変更しない。既定は6KROのまま。`KEYCORE_SS44_NKRO_PREVIEW=1 sh scripts/build-ss44-initial.sh` で独立したunified-nkro成果物を生成する。実験乱数構成との組合せは拒否する。
+
+固定ソース49deb242のアーカイブと変更ファイルのblob SHA照合済み。GCC/Clang C++14 ASan/UBSanの共通NKRO試験、記述子の入出力ビット長、選択/非選択と依存検査、重複キー/修飾、キュー溢れ、Boot切替・再送に合格。SS44の左右4+4キー・取消・解放を含むClang ASan/UBSan CTest 31/31（従来30件は従来構成、新規1件のみNKRO選択）成功。Pythonモジュール選択5/5・ステージ2/2、固定上流の隔離コピーに通常設定HIDとNCMの両方でステージ成功。ARM生成・実USB/OS/BIOS・実FIDO同時動作・実レポート遅延は未確認。NKRO版は試験専用とする。
+
+## 2026-12-07 OATH実暗号化保存庫との接続
+
+75c1912/c676316: KCOAアルゴリズム番号を固定Mbed TLSの既存HMAC実装に接続。OathVaultRecordStoreは解除済みDEKと許可を借用し、認証済みスナップショットから対象固定IDだけを選ぶ。HOTPは同一借用内で一度だけ旧値・保存世代を照合し、既存VaultAnchoredSnapshotStoreの比較交換で確定後に出力する。失敗/結果不明なら出力しない。固定上流アーカイブ15977154501のSHA256SUMS照合・内側upstream-lock一致。Mbed TLS 3.6.7をソースから生成。RFC HMAC/TOTP 3種とHOTPをGCC/Clang C++14 ASan/UBSanで合格。暗号化スナップショット結合では実AES-256-GCM/HKDF/HMACを使用し、模擬Flash・アンカーで書込み中断、旧値拒否、結果不明後の停止、再起動後の確定カウンター、旧Flash画像拒否、他レコード保持、シード平文非収録を確認。乱数・Flash・独立アンカーは試験用。全体のアンカー巻戻し耐性や実行時RAM、HOTP毎回保存のFlash寿命は未保証。製品登録管理・Secure/HID/時刻同期・実ストア結合は未完成。
+
+## 2026-12-07 CMバックエンド再試験
+
+2c967edの変更ファイルblob一致を確認し、固定上流アーカイブ15977154501のMbed TLS 3.6.7をローカル生成。実暗号ライブラリを用いたmanager_cm_backend.cppはGCC/Clang C++14 ASan/UBSanともPASS。Provider/CTAP接続は既存の模擬契約のまま。実CTAPと製品Secure通信の再試験は未実施。

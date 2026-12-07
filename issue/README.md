@@ -44,12 +44,12 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0018](0018-ctap-e2e.md) | A/C | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小CTAP18/18・単体5/5・物理承認模擬済み、0007/0030統合後回帰残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | E | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | 初期統合共通UF2生成・ホスト回帰合格。SS44実機は0068等、Secure/保護設定永続化等は初期実装後。 | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 完了 | 実験CLI/WebHID・安全停止・対象Pico ARM生成確認完了、製品統合/実機は関連チケット | [0014](0014-prehardware-a-g.md) |
-| [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | KCOA・一覧・HOTP境界と権限制御付き取得・TOTP時刻境界を結合。製品実HMAC/保護保存/通信/GUI/実HID残り。 | [0014](0014-prehardware-a-g.md) |
+| [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | 実HMAC・AES-GCM保存庫と取得処理を結合しホスト合格。製品アンカー・保存寿命/登録管理・Secure/HID残り。 | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 初期統合ホスト108+30件、修正後SS44 Clang ASan/UBSan 30件、Vial実ブラウザ4件、共通UF2生成・照合成功。未実施試験は継続追跡。 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | Basic静的HTMLのFlash分割送信・履歴管理API統合をホスト/ARM検証。最新履歴試験適用とSecure等は継続。 | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | Basic USB NCM実ファームウェア接続/ARM生成済み、個体信頼登録・Secure製品統合・実機通信検証残り | [0024](0024-local-management.md) |
-| [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | ネイティブPIN/現用読取り隔離試験、標準FIDO世代による独立CM失効を実装。製品Provider/削除・Secure統合残り。 | [0024](0024-local-management.md) |
+| [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 独立CM世代失効の固定Mbed TLSバックエンド試験もGCC/Clang合格。製品Provider/削除・Secure統合残り。 | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | C++台帳検証・Secure HTTP読取/編集・GUI・CM照合単体試験済み、製品の認証済みCM結合/Flash/TLS残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 実KDF/試行制限・HTTPS認証/保存庫解除試験済み、製品Flash/アンカー・登録/復旧GUI残り | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
@@ -104,7 +104,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0078](0078-macro-module.md) | I | Macroモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0079](0079-one-shot-module.md) | I | One Shotモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
 | [0080](0080-key-override-module.md) | I | Key Overrideモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
-| [0081](0081-nkro-module.md) | I | NKROモジュール（初期実装後） | 未着手 | 初期実装対象外・将来拡張 | [0023](0023-additional-modules.md) |
+| [0081](0081-nkro-module.md) | I | NKROモジュール（初期実装後） | 作業中 | NKRO選択式共通処理・SS44送信/記述子・Boot切替・生成経路を実装しホスト合格。ARMと実USB/OS/BIOS評価残り。 | [0023](0023-additional-modules.md) |
 | [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 容量概算・削除対象指定・確定操作・履歴画像読取りをホスト検証。実Flash寿命・実機確認等が残る。 | [0015](0015-keymap-journal.md) |
 | [0083](0083-rp2350-board.md) | H | RP2350移行・新規基板（将来作業） | 未着手 | マイルストーンHの親、初期実装・実機検証とは別管理 | — |
 | [0084](0084-history-flash-budget-choice.md) | D | 初期設定履歴のFlash予約容量 (D) | 完了 | B案48KiB採用決定、実装・検証は0082/0015等 | [0052](0052-spec-decisions.md) |
@@ -112,4 +112,4 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0086](0086-pico-hardware-readiness.md) | A/F | Pico 1 初回実機検証の準備 | 完了 | 最小認証版UF2を取得・照合し、ローカル試験と書込み手順を記録。実機検証は0005。 | [0014](0014-prehardware-a-g.md) |
 | [0087](0087-wsl-build.md) | A/E/F | WSLビルド環境構築と一括UF2生成 | 作業中 | 手順書・一括sh登録、基本4構成の手動生成成功。一括shの実WSL実行・追加構成検証待ち | — |
 | [0088](0088-ss44-unified-firmware.md) | E | SS44左右共通ファームウェア | 完了 | 共通UF2実装・ホスト試験・固定依存ARM生成・SHA256/予約領域検査完了。実機検証は0068へ移管（未実施）。 | [0019](0019-ss44-consumer.md) |
-| [0089](0089-expansion.md) | I | Milestone 4 拡張開発 | 作業中 | 履歴RAM試験UIのARM生成合格。OATH取得・CM世代失効・個別バックアップ読取り境界を追加し共通111/111・SS44 30/30。製品機密経路等は継続。 | — |
+| [0089](0089-expansion.md) | I | Milestone 4 拡張開発 | 作業中 | OATH実暗号化保存庫接続・CMバックエンド再試験・SS44 NKRO選択式実装を進行。最新ARM/実機、機密経路・他拡張は継続。 | — |

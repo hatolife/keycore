@@ -184,3 +184,7 @@ Basicモードで設定編集ページの「履歴・プロファイル」から
 ### 履歴のRAM試験適用（2026-12-07）
 
 履歴専用画面で対象を選び「RAM試験候補を取得」。差分確認後「RAM操作を予約」、新規物理承認後にRAM適用する。戻す場合は「元の設定への復帰を選択」から同じ手順で戻す。結果不明時は確定を再送せずRAM状態を確認する。試験中の確定履歴操作は禁止。試験設定を維持する場合は専用ボタンで編集画面に戻り、必要なら別途明示保存する。画面を離れると元のRAM画像は失われる。実機未試験。
+
+### NKRO評価版
+
+`KEYCORE_SS44_NKRO_PREVIEW=1 sh scripts/build-ss44-initial.sh` で既定の6KRO版とは別に生成する。出力は `build/external-waveshare_rp2040_zero-integrated-unified-nkro-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2`。左右同一UF2。ARM/実USB合格前は試験専用。通常版の選択条件や書込み領域は変更しない。
