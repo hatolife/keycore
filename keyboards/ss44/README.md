@@ -265,3 +265,5 @@ KEYCORE_RUNTIME_STACK_EVALUATION=1 KEYCORE_STACK_USAGE_REPORT=1 KEYCORE_SS44_NKR
 ```
 
 core1 16KiB/core0 8KiBをリンカーで独立予約する評価案。Flash48KiB境界を維持し、ヒープを縮小する。最新生成 [47872436591](https://github.com/hatolife/keycore/actions/runs/47872436591) は要求済み。スタックレポートは関数単体の静的計測で、実行時RAMピークではない。実機の高水位・ヒープ・負荷試験に合格するまで通常版への既定化を行わない。Secure製品条件は変更しない。
+
+追記: 修正版のARM生成は4構成すべて成功し、SHA256・新リンカー境界（core0=8192B/core1=16384B）・SS44のFlash予約境界を照合済み。詳細は[0050](../../issue/0050-runtime-memory.md)。SS44のヒープアドレス範囲24912B。実機評価・製品既定化は未完了。

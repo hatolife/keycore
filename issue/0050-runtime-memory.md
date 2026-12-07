@@ -1,7 +1,7 @@
 # 0050 実行時RAMの予算管理・割当制限（将来拡張）
 
 状態: 作業中
-進捗: ELF境界・関数スタック計測、CTAPスタック不足リスクを発見。16/8KiB評価生成・実行時計測残り。
+進捗: CTAPスタック不足リスク発見、16/8KiB独立予約ARM4構成生成・境界照合済み。実機高水位等残り。
 
 目的: RP2040/RP2350の限られたRAM内で認証・入力・設定処理を共存させ、実行時のメモリ不足・断片化・スタック破壊を予防する。0029の静的サイズ監視を補完する。初期実装および0014の完了条件には追加しない。現在必要な安全性確認や既存の容量監視は維持する。
 
@@ -27,3 +27,16 @@
 評価案: KEYCORE_RUNTIME_STACK_EVALUATION=1でcore1=16KiB、core0=8KiB、メインRAM/ヒープ上端0x2003c000とし、両スタックとヒープの重複をリンカーASSERTで拒否。Flashの予約境界は維持。初回隔離評価 [47871502426](https://github.com/hatolife/keycore/actions/runs/47871502426) はminimalにリンカー指定が適用されずSCRATCH_X 12288B超過で失敗。367a931でRAMリンカー指定をFlash予約フラグと分離しminimal/integrated双方へ適用、隔離構成の既存ガードを維持した。修正版の生成 [SS44](https://github.com/hatolife/keycore/actions/runs/47872436591) / [隔離ROSC](https://github.com/hatolife/keycore/actions/runs/47872436185) を要求済み。実機確認前に通常構成へ既定化しない。スタック増量はヒープ容量との交換であり、十分な予算かは未確定。Secure製品構成の成立を意味しない。
 
 実機: 生成物の新リンカー境界と固定上流起動コードを照合後、実アカウント/秘密を使用しない隔離機で両コア高水位、IRQネスト、ヒープ最大量/割当失敗、入力・認証・保存・左右通信の長時間負荷を測定する。実スタックの内容、秘密、ポインタを診断へ出さない。スタック増量だけで最悪時の安全性を保証しない。通常RP2040のSecure有効化条件は変更しない。
+
+### 修正版ARM生成・成果物確認
+
+生成専用commit 41e9e8f490de66d558d5ec3812deea2f44d7d665（main 367a931相当）の[SS44](https://github.com/hatolife/keycore/actions/runs/47872436591)と[隔離ROSC](https://github.com/hatolife/keycore/actions/runs/47872436185)は成功。両ZIPと4UF2のSHA256を照合。全4構成でcore0=8192B、core1=16384B、ヒープ上端0x2003c000、リンカー詳細availableを確認。SS44の48KiB境界2945ブロックPASS。
+
+| 構成 | FlashペイロードB | ALLOC RAM B | ヒープアドレス範囲B |
+|---|---:|---:|---:|
+| SS44全入力拡張 | 753920 | 237228 | 24912 |
+| Pico minimal ROSC | 465664 | 106308 | 155832 |
+| Pico integrated ROSC | 474112 | 108588 | 153552 |
+| SS44 split v2 ROSC | 497152 | 110672 | 151468 |
+
+SS44 artifact 16082179481、ZIP SHA256 aecc2cc795c2272639de97b2e54944e4445b98fb5ce1b4aa54c15155b8049969、UF2 SHA256 9068cee4cd208b1dbc42e54aadc2b7b7350d9c6f5b3011ee3e9c8b677be01c11。隔離ROSC artifact 16084720328、ZIP SHA256 0da5d3a9951721726f5d0d30b6d0e078270bbd69553ab43a4b2fe4b8c58c4064。GCC関数記録は順に2745/1891/1919/2335、上限不明dynamic 0、最大単体フレーム6792B。ALLOC RAMは非ALLOCのcore0予約等を含まない。ヒープ範囲はアロケータの管理領域や既使用量を差し引いていない。実行時高水位、最悪コールチェーン、実機エントロピーは未測定。実資格情報を使わない評価専用であり既定構成・製品Secure条件は変更しない。

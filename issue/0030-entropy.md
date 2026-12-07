@@ -2,7 +2,7 @@
 
 親: [0018 認証通信のローカル検証](0018-ctap-e2e.md)
 状態: 作業中
-進捗: ROSCクロック/収集故障注入・実CTR_DRBG再シード/消去のホスト合格。実機エントロピー評価残り。
+進捗: ROSCクロック/収集故障注入・実CTR_DRBG負試験合格、拡張スタックARM3構成生成済み。実機評価残り。
 
 ## 背景
 
@@ -221,3 +221,5 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 3a073f2/1643efa: ROSCのENABLED/STABLE/BADWRITEとREF/SYSのCTRL/SELECTEDを各サンプル前後で確認。REF=XOSC、SYS=REFまたはPLL_SYS/PLL_USB/XOSCの明示許可経路に限定する。ROSC駆動、切替中、外部入力クロック、異常な選択状態を拒否。GCC/Clang ASan/UBSanで65,536組合せ、起動1,024・収集4,096の故障位置、実評価しきい値（比例384/512と連続32）の境界、実ExperimentalBinarySource/CTR_DRBGの初期化・再シード失敗、1,024B生成中の必須再シード失敗による全出力消去、再初期化までの拒否を確認。各6試験PASS。補助入力・秘密バッファ消去・DRBG方針の回帰も両コンパイラ合格、最適化Releaseの消去呼出し確認。合成ビット列は故障伝播の検証専用で実機エントロピー推定ではない。実ROSC採取・統計・温度/電源/個体差・クロック切替実機検証は0071に残す。
 
 隔離3構成のARM生成 [47869435223](https://github.com/hatolife/keycore/actions/runs/47869435223) 成功。ただし0050でCTAPフレームに対して従来のcore1スタック予約不足リスクを発見したため、これらのUF2を実資格情報で使用しない。スタック拡張評価版生成 [47872436185](https://github.com/hatolife/keycore/actions/runs/47872436185) を要求済み、合否未確認。乱数評価版を製品に配布しない。
+
+追記: 修正版のARM生成は4構成すべて成功し、SHA256・新リンカー境界（core0=8192B/core1=16384B）・SS44のFlash予約境界を照合済み。詳細は[0050](0050-runtime-memory.md)。SS44のヒープアドレス範囲24912B。実機評価・製品既定化は未完了。
