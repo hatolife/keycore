@@ -134,3 +134,7 @@ OathHidSenderを追加。6/8桁の数字のみ、無修飾・Enterなし、押�
 ## 2026-12-08 OATHキーボード送信ポート
 
 OathKeyboardPortを追加。6KRO/Bootの8BとNKRO Reportの29Bの無修飾レポートを生成し、通常入力の空き・接続世代・プロトコルと転送ticketを検査する。中断時に通常キー排他を維持し、残存転送後に同じ接続へ全解放を送り、完了後に排他解除する。異なるUSB接続への再送なし。GCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、blob SHA照合、CTest登録。Backendの実TinyUSB完了通知・通常キューの排他・物理入力経路は未接続。解放完了が得られない間は排他を維持する設計（接続変更時解除）。全体回帰・ARM・実機未実施。
+
+## 2026-12-08 OATH HID配送世代
+
+OathHidDeliveryを追加。物理/Manager出力元、論理ID・USB接続・解除・FIDO・割当・所有者世代を固定し、周期tickの各転送前に信頼済み内部状態とTOTP生成ステップを再照合する。失効時は中断し、Portの解放処理を継続する。実OathHidSenderと模擬PortによるGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。依存headerと試験対象blob照合済み。共通取得サービスからの呼出し、実状態照合とTinyUSB接続、全体回帰・ARM・実機は未完了。
