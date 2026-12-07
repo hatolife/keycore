@@ -52,6 +52,9 @@ void testMigrationAndCapacity(){
 	v.count=6; v.limits={3,3}; Codec::Payload out{}; const auto n=f.codec.measure(Board,Geometry,v,f.scratch);
 	CHECK(n==32+6*(64+896+1040+1112) && n<=out.size()); CHECK(f.codec.encode(Board,Geometry,v,f.scratch,out));
 	Codec::View loaded; CHECK(f.codec.decode(Board,Geometry,out,f.scratch,loaded) && loaded.usedBytes==n && loaded.entries[5].extensionsSize==ext.size());
+	v.limits={3,4}; CHECK(f.codec.encode(Board,Geometry,v,f.scratch,out));
+	HistoryEditRequest duplicate{}; duplicate.kind=HistoryEditKind::DuplicateProfile; duplicate.id=1; duplicate.nameLength=1; duplicate.name[0]='X';
+	Codec::Payload oversized{}; const auto untouched=oversized; CHECK(HistoryCompactEdit<Codec>::build(f.codec,out,Board,v.revision,Geometry,duplicate,f.scratch,oversized)==HistoryEditStatus::CapacityExceeded && oversized==untouched);
 	v.count=7; v.limits={4,3}; const auto saved=out; CHECK(f.codec.measure(Board,Geometry,v,f.scratch)>out.size()); CHECK(!f.codec.encode(Board,Geometry,v,f.scratch,out) && saved==out);
 	for(auto at:{0u,3u,20u,24u,28u,36u,38u,72u,76u,80u,96u,992u,2032u}){ auto bad=saved; bad[at]^=0xff; CHECK(!f.codec.decode(Board,Geometry,bad,f.scratch,loaded) && !loaded.count); }
 	auto bad=saved; bad.back()=1; CHECK(!f.codec.decode(Board,Geometry,bad,f.scratch,loaded));
@@ -127,4 +130,38 @@ void testStore(){
 	flash.uncertain=false; current[3]=99; CHECK(reboot.beginSave(flash,current)); while(reboot.pending()){ reboot.advanceSaveSectorizedPrepared<4096>(flash,yes); }
 	CHECK(recovered.load(current,f.scratch,view)==CompactHistorySource::Invalid && !view.count);
 }
-int main(){ testMigrationAndCapacity(); testJournal(); testInPlaceMigration(); testStore(); std::cout<<"compact history PASS\n"; }
+void testCompactEdit(){
+	Fixture f; auto v=f.view; v.count=4; v.limits={3,3}; v.entries[1].info.kind=HistoryEntryKind::History;
+	std::array<std::uint8_t,InputExtensionsImage::MaxBytes> ext{}; InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
+	const auto n=InputExtensionsImage::size(c); CHECK(InputExtensionsImage::encode(Board,44,5,(1ull<<18)|(1ull<<20)|(1ull<<21),c,ext.data(),n)); v.entries[1].extensions=ext.data(); v.entries[1].extensionsSize=n;
+	Codec::Payload current{},candidate{}; CHECK(f.codec.encode(Board,Geometry,v,f.scratch,current));
+	using Edit=HistoryCompactEdit<Codec>; using S=HistoryEditStatus; using K=HistoryEditKind; using Z=HistorySnapshotResizeStatus;
+	HistoryEditRequest r{}; r.kind=K::Rename; r.id=2; r.nameLength=1; r.name[0]='X';
+	auto edit=[&](std::uint32_t rev){ return Edit::build(f.codec,current,Board,rev,Geometry,r,f.scratch,candidate); };
+	auto accept=[&](){ current=candidate; CHECK(f.codec.decode(Board,Geometry,current,f.scratch,v)); };
+	const auto before=candidate; CHECK(edit(2)==S::Conflict && candidate==before); CHECK(edit(1)==S::Ready); accept(); CHECK(v.revision==2 && v.entries[1].name[0]=='X' && v.entries[1].extensionsSize==n);
+	r={}; r.kind=K::SetProtection; r.id=2; r.protection=true; CHECK(edit(2)==S::Ready); accept();
+	r={}; r.kind=K::Remove; r.id=2; CHECK(edit(3)==S::Protected && candidate==current); r.id=1; CHECK(edit(3)==S::Protected);
+	r={}; r.kind=K::DuplicateProfile; r.id=2; r.nameLength=1; r.name[0]='Y'; CHECK(edit(3)==S::Ready); accept(); CHECK(v.count==5 && v.entries[4].info.id==5 && v.entries[4].extensionsSize==n && !v.entries[4].info.protectedEntry);
+	r={}; r.kind=K::SelectProfile; r.id=5; CHECK(edit(4)==S::Ready); accept(); CHECK(v.entries[4].info.active && !v.entries[0].info.active);
+	r={}; r.kind=K::RestoreHistory; r.id=4; CHECK(edit(5)==S::Ready); accept(); CHECK(v.revision==6 && v.count==6 && !v.entries[4].extensionsSize && v.entries[5].extensionsSize==n && v.entries[5].info.id==6);
+	CHECK(std::equal(ext.begin(),ext.begin()+n,v.entries[5].extensions));
+	r={}; r.kind=K::RestoreHistory; r.id=6; CHECK(edit(6)==S::SelectionRequired && candidate==current); r.evict=2; CHECK(edit(6)==S::Protected); r.evict=4; CHECK(edit(6)==S::Ready); accept(); CHECK(v.revision==7 && v.count==6);
+	std::uint32_t selected=2; std::size_t used=0;
+	auto resize=[&](const std::uint32_t* ids,std::size_t count){ return Edit::resize(f.codec,current,Board,7,Geometry,{2,3},ids,count,f.scratch,candidate,used); };
+	CHECK(resize(nullptr,0)==Z::SelectionRequired && !used && candidate==current); CHECK(resize(&selected,1)==Z::Protected); selected=6; CHECK(resize(&selected,1)==Z::Ready && used>0); accept(); CHECK(v.count==5 && v.revision==8 && v.limits.history==2 && v.usedBytes==used);
+	// 物理操作の前に承認と改訂を再照合し、保存時も全画像を維持する。
+	Flash flash; Journal journal; auto yes=[](){return true;}; CHECK(journal.beginSave(flash,current)); while(journal.pending()){ journal.advanceSaveSectorizedPrepared<4096>(flash,yes); }
+	Store store(flash,journal,f.codec,Board,Geometry); const auto committed=flash.slots;
+	r={}; r.kind=K::Rename; r.id=5; r.nameLength=1; r.name[0]='Z';
+	CHECK(store.beginEdit(current,candidate,f.scratch,r,8,false,yes)==HistoryStoreResult::Denied && flash.slots==committed);
+	CHECK(store.beginEdit(current,candidate,f.scratch,r,7,true,yes)==HistoryStoreResult::Conflict && flash.slots==committed);
+	CHECK(store.beginEdit(current,candidate,f.scratch,r,8,true,yes)==HistoryStoreResult::Pending && flash.slots==committed);
+	while(store.pending()){ store.advance(yes); } CHECK(store.state()==HistoryStoreResult::Saved);
+	CHECK(store.load(current,f.scratch,v)==CompactHistorySource::CompactV2 && v.revision==9 && v.count==5);
+	bool found=false; for(std::size_t i=0;i<v.count;++i){ if(v.entries[i].info.id==5){ found=true; CHECK(v.entries[i].name[0]=='Z' && v.entries[i].extensionsSize==n); } } CHECK(found);
+	CHECK(store.beginResize(current,candidate,f.scratch,{2,4},nullptr,0,9,true,yes)==HistoryStoreResult::Pending);
+	while(store.pending()){ store.advance(yes); } CHECK(store.state()==HistoryStoreResult::Saved);
+	CHECK(store.load(current,f.scratch,v)==CompactHistorySource::CompactV2 && v.revision==10 && v.limits.profiles==4);
+}
+int main(){ testMigrationAndCapacity(); testJournal(); testInPlaceMigration(); testStore(); testCompactEdit(); std::cout<<"compact history PASS\n"; }

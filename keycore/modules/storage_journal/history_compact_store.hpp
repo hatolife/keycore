@@ -1,5 +1,6 @@
 #pragma once
 #include <history_compact_snapshot.hpp>
+#include <history_compact_edit.hpp>
 #include <history_store.hpp>
 namespace keycore {
 enum class CompactHistorySource { Invalid, LegacyV1, CompactV2 };
@@ -82,6 +83,31 @@ public:
 		if(!required){ return finish(R::Invalid); }
 		if(required>candidate.size()){ return finish(R::Conflict); }
 		if(!codec_.encode(board_,geometry_,v,scratch,candidate)){ return finish(R::Invalid); }
+		return reserve(candidate,guard);
+	}
+	// 上位の単回確認と共有排他を受け取る。候補は最新の確定画像から生成し直す。
+	template<class Guard> R beginEdit(Payload& current,Payload& candidate,InputExtensionsConfig& scratch,const HistoryEditRequest& request,std::uint32_t expectedRevision,bool confirmed,Guard guard){
+		if(blocked()){ return R::Conflict; }
+		if(!confirmed || !guard()){ return finish(R::Denied); }
+		View v{}; const auto source=load(current,scratch,v);
+		if(source==CompactHistorySource::Invalid){ return finish(R::StorageError); }
+		if(source!=CompactHistorySource::CompactV2 || v.revision!=expectedRevision){ return finish(R::Conflict); }
+		const auto result=HistoryCompactEdit<Codec>::build(codec_,current,board_,expectedRevision,geometry_,request,scratch,candidate);
+		if(result==HistoryEditStatus::Unchanged){ return finish(R::Unchanged); }
+		if(result==HistoryEditStatus::Invalid){ return finish(R::Invalid); }
+		if(result!=HistoryEditStatus::Ready){ return finish(R::Conflict); }
+		return reserve(candidate,guard);
+	}
+	template<class Guard> R beginResize(Payload& current,Payload& candidate,InputExtensionsConfig& scratch,HistoryLimits requested,const std::uint32_t* selected,std::size_t selectedCount,std::uint32_t expectedRevision,bool confirmed,Guard guard){
+		if(blocked()){ return R::Conflict; }
+		if(!confirmed || !guard()){ return finish(R::Denied); }
+		View v{}; const auto source=load(current,scratch,v);
+		if(source==CompactHistorySource::Invalid){ return finish(R::StorageError); }
+		if(source!=CompactHistorySource::CompactV2 || v.revision!=expectedRevision){ return finish(R::Conflict); }
+		std::size_t used=0; const auto result=HistoryCompactEdit<Codec>::resize(codec_,current,board_,expectedRevision,geometry_,requested,selected,selectedCount,scratch,candidate,used);
+		if(result==HistorySnapshotResizeStatus::Unchanged){ return finish(R::Unchanged); }
+		if(result==HistorySnapshotResizeStatus::Invalid){ return finish(R::Invalid); }
+		if(result!=HistorySnapshotResizeStatus::Ready){ return finish(R::Conflict); }
 		return reserve(candidate,guard);
 	}
 	void abort(){ if(pending()){ journal_.abortSave(); finish(R::Aborted); } }
