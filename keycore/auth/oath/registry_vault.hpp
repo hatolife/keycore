@@ -3,6 +3,7 @@
 #include "../secret/manager_owner_log.hpp"
 #include "../secret/secret_buffer.hpp"
 namespace keycore {
+struct OathRegistryEntry { std::uint64_t id=0; OathMetadata metadata{}; };
 // 解除済みDEKと操作対象に拘束された許可を借用する。単一実行文脈・共有排他下で使用する。
 // Storeは認証済みスナップショットと独立アンカーによる原子的比較交換を提供する。
 template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class Guard> class OathRegistryVault {
@@ -25,7 +26,7 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 		return result;
 	}
 public:
-	struct Entry { std::uint64_t id=0; OathMetadata metadata{}; };
+	using Entry=OathRegistryEntry;
 	using Entries=std::array<Entry,Slots>;
 	OathRegistryVault(Store& store,const SecretBuffer<32>& dek,Aead& aead,Rng& rng,Guard guard):store_(store),dek_(dek),aead_(aead),rng_(rng),guard_(guard){}
 	OathRegistryVault(const OathRegistryVault&)=delete;

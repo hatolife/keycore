@@ -104,3 +104,7 @@ PNG/JPEG/WebPファイルとpasteイベントの単一画像を受け取るロ�
 ## 2026-12-08 Manager操作予約と共通Coordinator
 
 登録・削除・時刻同期・個別コード取得・Manager HID要求を共有Coordinatorに追加。既存enum値を維持し、Secure HTTPS・所有者再認証・同一解除世代・FIDO世代・30秒予約に拘束。登録内容はSecretBufferへ固定し、他の操作も予約時の対象と値を変更不可とする。取消・期限・切断・実行完了で消去し、Manager HIDは既存物理承認も必須。現段階では全取得に再認証を要求する内部経路のみ（項目別ポリシーは後続）。実Coordinator/Owner/Accessと模擬解除世代を使ったGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。ローカルMbed TLS共有ライブラリのzeroize使用、固定版試験スクリプトに登録（全体未実行）。HTTP・実Lifecycle/保存庫・コード/HID送信・製品有効化は未接続。
+
+## 2026-12-08 Manager内部サービス結合
+
+OathManagerServiceで共有予約・ManagerSecretLifecycleの解除済みDEK借用・登録台帳・保存庫・時刻・個別コード取得を結合。独立したReadOtpMetadataをSecure所有者に限定し、共有読取り排他で一覧を取得。再認証中の時刻経過を単調時計で補正し100ppm誤差を加算。HOTP保存確定前はコードを返さず、全項目共通5秒取得間隔を維持。数値コードと固定長応答は消去付き作業領域を利用する。実Lifecycle/Coordinator/Owner/Access/KCVS Codecと模擬Store/計算でGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS（Mbed TLS 3.6.5共有ライブラリのzeroizeのみ、固定依存試験全体は未実行）。登録・削除・一覧、未解除、未同期、HOTP更新、取得間隔、時刻同期遅延、削除済みID、旧世代、解除失効を検証。実HMACと保護Storeの結合、初回製品保存、応答配送時の再検証、HTTP/GUI、項目別ポリシー、共通取得制限を維持したHID接続は残る。製品APIは未公開、ARM/実機未検証。
