@@ -185,6 +185,27 @@ void testIdentityStore(Random& rng,Identity& authority){
 	ManagerTlsIdentityGate gate(42); CHECK(empty.activate(gate,record,true,random,&rng.rng));
 	mbedtls_x509_crt ca; mbedtls_x509_crt_init(&ca); CHECK(mbedtls_x509_crt_parse_der(&ca,cert->raw.p,cert->raw.len)==0);
 	Wire wire; ManagerTlsMbedTls tls; Client client(rng,wire.client,ca,"192.168.7.1"); CHECK(gate.start(tls,1,random,&rng.rng,&wire.server,Wire::send,Wire::recv)); handshake(tls,client); tls.close(); gate.revoke(); mbedtls_x509_crt_free(&ca);
+	// 保存途中の物理許可・独立登録記録の失効を全確認境界で拒否する。
+	virgin=true;
+	for(bool registration:{false,true}){
+		unsigned total=0;
+		for(unsigned cut=0;;++cut){
+			IdentityFlash interrupted; IdentityAnchor independent; Store::Log before(interrupted,auth,independent); Store pending(before,aead,42); unsigned calls=0;
+			auto alive=[&](){ ++calls; return !cut || calls<cut; };
+			auto check=[&](const ManagerTlsRegistration& r){ return confirm(r) && (!registration || alive()); };
+			auto permit=[&](){ return registration || alive(); };
+			const auto result=pending.registerInitial(source,record,protection,check,factory,permit,entropy);
+			if(!cut){ CHECK(result==W::Saved && independent.current.revision==1); total=calls; }
+			else{ CHECK(result==W::Denied && !independent.current.revision); }
+			if(cut==total){ break; }
+		}
+	}
+	// 復元後の最終確認で失効した場合も鍵候補を破棄する。
+	for(unsigned cut=1;cut<=3;++cut){
+		ManagerTlsIdentityCandidate rejected(42); unsigned calls=0;
+		auto check=[&](const ManagerTlsRegistration& r){return confirm(r) && ++calls<cut;};
+		CHECK(!restored.restore(rejected,record,protection,check,guard,random,&rng.rng) && !rejected.publicCertificate());
+	}
 	// 電源断の代表境界とアンカー確定結果不明。再起動後は独立アンカーが示す状態のみ採用する。
 	virgin=true;
 	for(std::size_t cut:{0u,1u,255u,256u,511u,512u,1023u,1535u}){
