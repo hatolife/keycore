@@ -1,0 +1,55 @@
+#pragma once
+#include <stdint.h>
+#include <stddef.h>
+
+#define KEYCORE_MEMORY_MARKER UINT32_C(0xa5c39e71)
+#if defined(__GNUC__)
+#define KEYCORE_MEMORY_INLINE static inline __attribute__((always_inline))
+#else
+#define KEYCORE_MEMORY_INLINE static inline
+#endif
+// 公開するのは容量・使用量・回数・異常フラグのみとする。
+typedef struct {
+	uint32_t capacity, painted_words, peak, samples, launches, invalid, bottom_touched;
+} keycore_stack_metrics_t;
+typedef struct {
+	uint32_t capacity, current, peak, requests, failed, invalid;
+} keycore_heap_metrics_t;
+typedef struct {
+	uint32_t version;
+	keycore_stack_metrics_t stack[2];
+	keycore_heap_metrics_t heap;
+} keycore_runtime_memory_t;
+KEYCORE_MEMORY_INLINE void keycore_memory_increment(volatile uint32_t* value){ if(*value!=UINT32_MAX){ ++*value; } }
+// 呼出し側は同じコアの割込みを停止し、現SPより下だけを渡す。
+KEYCORE_MEMORY_INLINE int keycore_stack_begin(volatile keycore_stack_metrics_t* m,volatile uint32_t* bottom,uint32_t words,uint32_t free_words){
+	m->painted_words=0;
+	if(!bottom || !words || words>UINT32_MAX/4 || free_words>words || !free_words){ m->invalid=1; return 0; }
+	m->capacity=words*4;
+	for(uint32_t i=0;i<free_words;++i){ bottom[i]=KEYCORE_MEMORY_MARKER; }
+	m->painted_words=free_words;
+	const uint32_t used=(words-free_words)*4;
+	if(used>m->peak){ m->peak=used; }
+	keycore_memory_increment(&m->launches); return 1;
+}
+// 現SPより上は読まない。マーカー一致による過小計測は残るため、安全余裕の保証には使わない。
+KEYCORE_MEMORY_INLINE int keycore_stack_sample(volatile keycore_stack_metrics_t* m,const volatile uint32_t* bottom,uint32_t words,uint32_t free_words){
+	if(!bottom || !words || words>UINT32_MAX/4 || words*4!=m->capacity || !m->painted_words || m->painted_words>words || free_words>words){ m->invalid=1; return 0; }
+	uint32_t limit=m->painted_words;
+	if(free_words<limit){ limit=free_words; }
+	uint32_t i=0;
+	while(i<limit && bottom[i]==KEYCORE_MEMORY_MARKER){ ++i; }
+	if(!i){ m->bottom_touched=1; }
+	const uint32_t used=(words-i)*4;
+	if(used>m->peak){ m->peak=used; }
+	keycore_memory_increment(&m->samples); return 1;
+}
+// _sbrkの現在位置をヒープ先頭からの差分で記録する。個々のmalloc生存量ではない。
+KEYCORE_MEMORY_INLINE void keycore_heap_observe(volatile keycore_heap_metrics_t* m,uintptr_t start,uintptr_t end,uintptr_t current,int failed){
+	keycore_memory_increment(&m->requests);
+	if(failed){ keycore_memory_increment(&m->failed); }
+	if(end<start || end-start>UINT32_MAX || current<start || current>end){ m->invalid=1; return; }
+	m->capacity=(uint32_t)(end-start); m->current=(uint32_t)(current-start);
+	if(m->current>m->peak){ m->peak=m->current; }
+}
+#undef KEYCORE_MEMORY_INLINE
