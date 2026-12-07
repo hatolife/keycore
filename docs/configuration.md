@@ -139,3 +139,23 @@ ManagerHttpSecureOwnerPageは信頼済みPortのsecureReadyとSecure/VerifiedHtt
 ManagerTlsIdentityGateは独立経路の信頼済み登録記録に含まれる個体ID・増加する改訂・公開証明書DERのSHA256を、実証明書および対応するECDSA秘密鍵と照合してtrustGenerationを発行する。TLS開始時に再照合し、不一致で失効する。証明書・秘密鍵を変更する前にrevokeして既存TLSを停止する。実際の登録・永続的な巻戻し拒否、PC側の正規の証明書信頼確認は別途必要。証明書警告を無視する運用は許可しない。
 
 操作別再認証は既存予約の対象・接続・所有者セッション・元の30秒期限を維持して試行数の永続更新を排他する。失敗時は元の予約/物理承認も取り消す。成功は操作の確定ではなく、確定時に既存の単回許可を消費する。新しい復旧・再認証発行画面と製品Secure経路は未接続。
+
+### 独立復旧キーによる認証再設定（ホスト評価）
+
+ManagerHttpRecoveryは初回登録と別のRecoverOwner予約を使う。登録済み最新所有者ストア、Secure/VerifiedHttps、同じ論理チャネル/アクセス世代/FIDO世代、二度の新しい物理承認を要求する。通常所有者認証の成功を復旧の条件にしない。復旧キー照合前に専用の永続試行回数を消費する。両鍵リースと所有者セッションは開始時に失効させる。HTTP受付中には永続更新しない。
+
+| POST /api/v1/ 以下 | 本文 | 応答 |
+|---|---|---|
+| owner-recovery-prepare | 空 | 初回予約ID 8B |
+| owner-recovery-begin | ID 8B + 旧復旧キー32B + 新パスフレーズ8〜128B | 1B (1: pending) |
+| owner-recovery-status | 現在ID 8B | 1B (1: pending, 5: 新復旧キー取得可能, 2: saved, 3: aborted, 4: uncertain) |
+| owner-recovery-token | 初回ID 8B | 新復旧キー32B（一度限り） |
+| owner-recovery-confirm | 初回ID 8B + 新復旧キー32B | 別の予約ID 8B |
+| owner-recovery-commit | 確定ID 8B | 1B (1: pending) |
+| owner-recovery-cancel | 現在ID 8B | 1B (3: aborted) |
+
+IDはLE。prepare配送と物理承認後のbeginで候補を保持し、その応答配送後に外側advanceで試行消費と復旧照合/候補生成を行う。tokenの配送失敗では候補を破棄する。確認後は別の物理承認、commit配送、advanceで比較交換する。通信失敗・取消で試行数の返却を保証しない。新旧復旧キーは保存成功確認まで保管する。結果不明時は自動再送しない。登録/復旧のHTTPルート、画面、実TLSホスト試験は合格、製品接続は未実施。最新画像の復旧でDEKと保存庫暗号文を維持し、旧Flash物理コピーや漏洩DEKの無効化は保証しない。
+
+### 個体証明書の内部生成候補（ホスト評価）
+
+ManagerTlsIdentityCandidateは信頼済み乱数から個体別ECDSA P-256鍵とIP SAN付き非CA自己署名X.509証明書をRAMに生成する。明示許可、非ゼロ個体ID、外側から供給された有効期間が必要。秘密鍵を取得する公開APIを持たず、生成済み候補は差し替えない。公開DERの指紋を別経路で確認した登録記録だけを既存Gateに渡す。実Mbed TLS検証クライアントでSS44の192.168.7.1をSANとして確認し、誤IPでは拒否する。証明書作成機能の製品暗号設定/容量、永続秘密鍵保護、OS信頼ストア登録、有効期間の信頼済み供給は未検証・未接続。
