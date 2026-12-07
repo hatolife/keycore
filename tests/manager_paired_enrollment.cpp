@@ -1,4 +1,8 @@
 #include "manager_paired_enrollment.hpp"
+#include "manager_http_enrollment.hpp"
+#include "manager_http_credential_provider.hpp"
+#include "manager_http_vault_unlock.hpp"
+#include <keycore/manager_http_owner_auth.hpp>
 #include "manager_vault_anchored_snapshot.hpp"
 #include "manager_credential_change.hpp"
 #include "manager_credential_auth.hpp"
@@ -88,4 +92,61 @@ void testPairedEnrollment(){
 	Pair reboot(of,oa,df,da,anchor); ManagerPairedOwnerView<Pair> o2(reboot); ManagerPairedDataView<Pair> d2(reboot); Owner reopened(o2,permit,factory,8); VaultPairedSnapshotStore<32,2,Pair,decltype(factory)> v2(d2,factory,specs,saved.binding.vault,7);
 	CHECK(reopened.loadRecovery(saved) && saved.binding.generation==3 && v2.load(plain,generation,dek,aead,yes) && generation==2);
 }
-int main(){ testPairedEnrollment(); std::cout<<"paired enrollment PASS\n"; }
+// 同じペアストアを初回登録・再起動後のログイン・解除で使用する。物理Flashと独立アンカーは模擬する。
+void testPairedHttp(){
+	using H=ManagerHttpStatus; using T=ManagerTransport; using M=ManagerMode;
+	Flash<512> of; Flash<256> df; Auth oa,da; oa.key.fill(0x42); da.key.fill(0x34); Anchor anchor; bool factoryVirgin=true,permitted=true;
+	auto factory=[&](){ return factoryVirgin; }; auto permit=[&](){ return permitted; }; auto yes=[](){ return true; };
+	const std::array<VaultSnapshotSpec,2> specs{{{1,3},{4,4}}}; const std::uint8_t bytes[]={4,5,6,7}; const VaultSnapshot<32,2>::Records records{{{1,nullptr,0},{4,bytes,4}}};
+	const char* password="test passphrase"; SecretBuffer<32> recovery;
+	struct Port {
+		std::uint32_t now=100,generation=0; bool live=true; Rng rng;
+		std::uint32_t clock(){ return now; }
+		bool connected(std::uint64_t channel,std::uint32_t gen){ return live && channel==1 && generation==gen; }
+		bool connected(const ManagerHttpPeer& p){ return connected(p.channel,p.generation); }
+		bool authenticationPermitted(const ManagerHttpPeer& p){ return connected(p); }
+		bool random(std::uint8_t* p,std::size_t n){ return rng(p,n); }
+		bool writeReady(){ return true; }
+		bool writePermitted(){ return live; }
+	};
+	{
+		Pair pair(of,oa,df,da,anchor); ManagerPairedEnrollmentStore<Pair,decltype(permit),decltype(factory)> initial(pair,permit,factory,8);
+		ManagerAccess access({true,true,false}); CHECK(access.select(M::Secure,true)); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); VaultMbedTlsAead aead; Port port; port.generation=access.generation();
+		using Policy=ManagerPairedInitialPolicy<32,2>; ManagerEnrollment<decltype(initial),VaultMbedTlsAead,Policy> enroll(access,initial,aead,8,Policy(specs,records,7));
+		ManagerHttpEnrollment<decltype(enroll),decltype(initial),Port> http(access,owner,coordinator,enroll,initial,port,ManagerKdfMin);
+		const ManagerHttpRoute routes[]={http.route()}; ManagerHttpRouter<1> router(access,routes); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,0};
+		SecretBuffer<128> out; std::size_t written=0;
+		auto call=[&](const char* path,const std::uint8_t* p,std::size_t n){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(p),n}},peer,port.now,out.data(),out.size(),written); };
+		auto ack=[&](){ CHECK(router.responseComplete(peer.connection,true,port.now)); out.clear(); };
+		CHECK(call("/api/v1/owner-enrollment-prepare",nullptr,0)==H::Ok && written==8); SecretBuffer<23> begin; std::copy_n(out.data(),8,begin.data()); std::memcpy(begin.data()+8,password,15); ack(); CHECK(coordinator.physical(1,port.now));
+		CHECK(call("/api/v1/owner-enrollment-begin",begin.data(),begin.size())==H::Ok && written==32); std::copy_n(out.data(),32,recovery.data()); ack();
+		SecretBuffer<40> confirm; std::copy_n(begin.data(),8,confirm.data()); std::copy_n(recovery.data(),32,confirm.data()+8); begin.clear();
+		CHECK(call("/api/v1/owner-enrollment-confirm",confirm.data(),confirm.size())==H::Ok && written==8); confirm.clear(); std::array<std::uint8_t,8> target{}; std::copy_n(out.data(),8,target.begin()); ack(); CHECK(coordinator.physical(2,port.now));
+		CHECK(call("/api/v1/owner-enrollment-commit",target.data(),target.size())==H::Ok && out.data()[0]==1 && !anchor.writes); ack(); http.advance();
+		CHECK(anchor.writes==1 && initial.initialState()==S::Occupied && !owner.authenticated(1,port.now));
+		CHECK(call("/api/v1/owner-enrollment-status",target.data(),target.size())==H::Ok && out.data()[0]==2); ack(); factoryVirgin=false;
+	}
+	// 再起動後の新規セッションでペア画像を認証し、専用ログインと解除を別々に行う。
+	Pair reboot(of,oa,df,da,anchor); ManagerPairedOwnerView<Pair> ownerView(reboot); ManagerPairedDataView<Pair> dataView(reboot);
+	using Owner=ManagerOwnerStore<decltype(ownerView),decltype(permit),decltype(factory)>; Owner store(ownerView,permit,factory,8); RecoverySnapshot saved; CHECK(store.loadRecovery(saved));
+	ManagerAccess access({true,true,false}); CHECK(access.select(M::Secure,true)); ManagerOwnerSession owner(access); ManagerSecretLifecycle secrets(access,owner); Port port; port.generation=access.generation(); VaultMbedTlsAead aead;
+	ManagerHttpCredentialProvider<Owner,Port> provider(owner,secrets,store,port,8); ManagerHttpOwnerAuth<decltype(provider)> auth(access,owner,provider); ManagerHttpVaultUnlock<decltype(provider),VaultMbedTlsAead> unlock(access,owner,secrets,provider,aead);
+	const ManagerHttpRoute routes[]={auth.route(),unlock.route()}; ManagerHttpRouter<2> router(access,routes); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,0};
+	std::uint8_t out[32]{}; std::size_t written=0;
+	auto call=[&](const char* path,const char* p=nullptr,std::size_t n=0){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{p,n}},peer,port.now,out,sizeof(out),written); };
+	auto ack=[&](bool success=true){ return router.responseComplete(peer.connection,success,port.now); };
+	auto login=[&](bool correct){ CHECK(call("/api/v1/owner-login-begin")==H::Ok && written==4); SecretBuffer<19> body; std::copy_n(out,4,body.data()); CHECK(ack()); std::memcpy(body.data()+4,password,15); if(!correct){ body.data()[4]^=1; } auto r=call("/api/v1/owner-authenticate",reinterpret_cast<const char*>(body.data()),body.size()); ack(); return r; };
+	const auto dataBefore=df.bytes; CHECK(call("/api/v1/vault-unlock",password,15)==H::Denied); ack(); CHECK(login(false)==H::Denied);
+	ManagerAttemptRecord attempts; CHECK(store.load(attempts) && attempts.remaining==7 && attempts.revision==2);
+	CHECK(login(true)==H::Ok && owner.authenticated(1,port.now) && !secrets.managerLease(1,port.now)); CHECK(store.load(attempts) && attempts.remaining==8 && attempts.revision==4);
+	CHECK(call("/api/v1/vault-unlock",password,15)==H::Ok && ack() && secrets.managerLease(1,port.now));
+	VaultPairedSnapshotStore<32,2,Pair,decltype(factory)> vault(dataView,factory,specs,saved.binding.vault,7); std::uint32_t generation=0; VaultSnapshot<32,2>::Records views{}; SecretBuffer<32> plain;
+	CHECK(secrets.withManagerKey(1,[&](){return port.now;},yes,[&](const SecretBuffer<32>& key){ return vault.load(plain,generation,key,aead,yes); }));
+	CHECK(generation==1 && vault.decode(views,plain) && views[1].size==4 && std::equal(bytes,bytes+4,views[1].data) && df.bytes==dataBefore); plain.clear();
+	CHECK(call("/api/v1/vault-lock")==H::Ok && ack() && !secrets.managerLease(1,port.now));
+	CHECK(call("/api/v1/vault-unlock",password,15)==H::Ok && !ack(false) && !owner.authenticated(1,port.now) && !secrets.managerLease(1,port.now));
+	CHECK(login(true)==H::Ok); CHECK(call("/api/v1/vault-unlock",password,15)==H::Ok && ack()); router.channelClosed(1,port.now); CHECK(!owner.authenticated(1,port.now) && !secrets.managerLease(1,port.now));
+	// 旧アンカーに合わないデータ画像を読めても認証済み所有者画像として扱わない。
+	df.bytes[0][0]^=1; df.bytes[1][0]^=1; CHECK(!store.loadRecovery(saved) && store.initialState()==S::Unavailable);
+}
+int main(){ testPairedHttp(); testPairedEnrollment(); std::cout<<"paired enrollment PASS\n"; }
