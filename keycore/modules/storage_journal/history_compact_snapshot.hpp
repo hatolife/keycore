@@ -124,6 +124,25 @@ public:
 		}
 		std::fill(q,p+image.size(),0); p[3]=2; write32(p+8,v.revision+1); write32(p+24,static_cast<std::uint32_t>(total)); return true;
 	}
+	// 拡張割当を含まないKCH v2だけを、全履歴を維持して旧形式へ戻す候補とする。
+	// 固定長に戻すため末尾から展開する。拡張画像が一つでもあれば入力を変更せず拒否する。
+	bool downgradeInPlace(std::uint32_t board,const HistoryCapacityGeometry& geometry,InputExtensionsConfig& scratch,Payload& image) const{
+		using namespace history_snapshot_detail;
+		View v{}; if(!decode(board,geometry,image,scratch,v) || v.revision==UINT32_MAX){ return false; }
+		for(std::size_t i=0;i<v.count;++i){ if(v.entries[i].extensionsSize){ return false; } }
+		auto* p=image.data(); constexpr auto stride=MetadataBytes+Codec::ImageBytes;
+		for(std::size_t i=v.count;i>0;--i){
+			const auto& e=v.entries[i-1]; auto* q=p+HeaderBytes+(i-1)*stride; auto* base=q+MetadataBytes;
+			// 移動先は元位置より後ろになる。Danceを先に退避し、未処理の前方レコードを維持する。
+			auto* dance=base+Codec::HeaderBytes+KeymapBytes;
+			std::memmove(dance,e.dance,e.danceSize); std::fill(dance+e.danceSize,base+Codec::ImageBytes,0);
+			std::memmove(base+Codec::HeaderBytes,e.keymap,KeymapBytes);
+			std::fill_n(base,Codec::HeaderBytes,0); base[0]='K'; base[1]='C'; base[2]='H'; base[3]='I'; base[4]=1;
+			write32(base+8,KeymapBytes); write32(base+12,static_cast<std::uint32_t>(e.danceSize));
+			std::memmove(q,e.keymap-MetadataBytes,MetadataBytes); std::fill(q+40,q+MetadataBytes,0);
+		}
+		std::fill(p+HeaderBytes+v.count*stride,p+image.size(),0); p[3]=1; write32(p+8,v.revision+1); write32(p+24,Codec::ImageBytes); return true;
+	}
 	// 旧KCH v1の全履歴・名称・ID・保護状態を維持したRAM上の移行候補を作る。Flash操作は行わない。
 	bool fromLegacy(std::uint32_t board,const HistoryCapacityGeometry& geometry,const LegacySnapshot& old,InputExtensionsConfig& scratch,Payload& out) const{
 		if(!old.valid(board,geometry,legacy_)){ return false; }

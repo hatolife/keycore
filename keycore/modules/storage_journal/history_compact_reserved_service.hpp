@@ -65,6 +65,10 @@ public:
 		if(pending()){ return R::Conflict; }
 		return write([&](){ return store_.beginMigration(image,scratch,revision,confirmed,guard); });
 	}
+	template<class Guard> R beginDowngrade(Payload& image,InputExtensionsConfig& scratch,std::uint32_t revision,bool confirmed,Guard guard){
+		if(pending()){ return R::Conflict; }
+		return write([&](){ return store_.beginDowngrade(image,scratch,revision,confirmed,guard); });
+	}
 	template<class Guard> R beginActiveSave(Payload& current,Payload& candidate,InputExtensionsConfig& scratch,const Entry& next,std::uint32_t revision,Guard guard){
 		if(pending()){ return R::Conflict; }
 		return write([&](){ return store_.beginActiveSave(current,candidate,scratch,next,revision,guard); });

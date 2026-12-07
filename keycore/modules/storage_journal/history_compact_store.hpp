@@ -58,6 +58,17 @@ public:
 		if(!codec_.migrateLegacyInPlace(board_,geometry_,scratch,image)){ return finish(R::Invalid); }
 		return reserve(image,guard);
 	}
+	// 旧ファームウェアへの復帰は明示承認と改訂照合が必須。拡張画像を捨てて戻す操作は提供しない。
+	template<class Guard> R beginDowngrade(Payload& image,InputExtensionsConfig& scratch,std::uint32_t expectedRevision,bool confirmed,Guard guard){
+		if(blocked()){ return R::Conflict; }
+		if(!confirmed || !guard()){ return finish(R::Denied); }
+		View v{}; const auto source=load(image,scratch,v);
+		if(source==CompactHistorySource::Invalid){ return finish(R::StorageError); }
+		if(source!=CompactHistorySource::CompactV2 || v.revision!=expectedRevision){ return finish(R::Conflict); }
+		for(std::size_t i=0;i<v.count;++i){ if(v.entries[i].extensionsSize){ return finish(R::Conflict); } }
+		if(!codec_.downgradeInPlace(board_,geometry_,scratch,image)){ return finish(R::Invalid); }
+		return reserve(image,guard);
+	}
 	// 現用設定を更新する。旧画像・保護状態・履歴枠を保持し、超過時は削除せず拒否する。
 	// nextは独立した検証候補であり、管理情報は現用エントリから引き継ぐ。
 	template<class Guard> R beginActiveSave(Payload& current,Payload& candidate,InputExtensionsConfig& scratch,const Entry& next,std::uint32_t expectedRevision,Guard guard){

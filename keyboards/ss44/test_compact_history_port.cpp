@@ -89,4 +89,34 @@ void testCommitLeaveFailure(){
 	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::Invalid && f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::CommitUncertain);
 	Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==2 && p.entries==p.leaves);
 }
-int main(){ testPort(); testCommitLeaveFailure(); std::cout<<"compact history port PASS\n"; }
+void testDowngrade(){
+	Port p; seedLegacy(p); auto yes=[](){return true;};
+	{
+		Fixture f(p); CHECK(f.boot(p)==S::LegacyV1); CHECK(f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending); f.finish();
+		const auto ops=p.operations;
+		CHECK(f.service.beginDowngrade(f.current,f.scratch,2,false,yes)==R::Denied && p.operations==ops);
+		CHECK(f.service.beginDowngrade(f.current,f.scratch,1,true,yes)==R::Conflict && p.operations==ops);
+		CHECK(f.service.beginDowngrade(f.current,f.scratch,2,true,yes)==R::Pending && p.operations==ops); f.finish();
+		CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::LegacyV1 && f.view.revision==3);
+	}
+	// 旧製品実装が復帰後のKCH v1を読み書きできることを確認する。
+	{
+		Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Master master(actions,175,10,60);
+		HistoryApprovalStore<Master,Port> store(master,map,p); p.boot=true; CHECK(store.restoreAtBoot()); p.boot=false;
+		CHECK(actions[22].usage==4 && map.set(0,22,key(9)));
+		CHECK(store.beginStagedSave(map,true,true,yes)==StagedStoreResult::Pending);
+		auto r=StagedStoreResult::Pending; for(unsigned i=0;i<110 && r==StagedStoreResult::Pending;++i){ r=store.advanceStagedSave(map,yes); } CHECK(r==StagedStoreResult::Saved);
+	}
+	{
+		Fixture f(p); CHECK(f.boot(p)==S::LegacyV1 && f.view.revision==4 && f.view.count==2 && f.actions[22].usage==9);
+		CHECK(f.service.beginMigration(f.current,f.scratch,4,true,yes)==R::Pending); f.finish();
+	}
+	// 新形式のまま旧製品に戻した場合、旧製品は書込みを拒否する。
+	{
+		Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Master master(actions,175,10,60);
+		HistoryApprovalStore<Master,Port> store(master,map,p); p.boot=true; CHECK(!store.restoreAtBoot() && !store.ready()); p.boot=false;
+		const auto ops=p.operations; CHECK(store.beginStagedSave(map,true,true,yes)==StagedStoreResult::Denied && p.operations==ops);
+	}
+	Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==5 && reboot.actions[22].usage==9);
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); std::cout<<"compact history port PASS\n"; }

@@ -52,6 +52,7 @@ void testMigrationAndCapacity(){
 	v.count=6; v.limits={3,3}; Codec::Payload out{}; const auto n=f.codec.measure(Board,Geometry,v,f.scratch);
 	CHECK(n==32+6*(64+896+1040+1112) && n<=out.size()); CHECK(f.codec.encode(Board,Geometry,v,f.scratch,out));
 	Codec::View loaded; CHECK(f.codec.decode(Board,Geometry,out,f.scratch,loaded) && loaded.usedBytes==n && loaded.entries[5].extensionsSize==ext.size());
+	auto noDowngrade=out; CHECK(!f.codec.downgradeInPlace(Board,Geometry,f.scratch,noDowngrade) && noDowngrade==out);
 	v.limits={3,4}; CHECK(f.codec.encode(Board,Geometry,v,f.scratch,out));
 	HistoryEditRequest duplicate{}; duplicate.kind=HistoryEditKind::DuplicateProfile; duplicate.id=1; duplicate.nameLength=1; duplicate.name[0]='X';
 	Codec::Payload oversized{}; const auto untouched=oversized; CHECK(HistoryCompactEdit<Codec>::build(f.codec,out,Board,v.revision,Geometry,duplicate,f.scratch,oversized)==HistoryEditStatus::CapacityExceeded && oversized==untouched);
@@ -84,6 +85,12 @@ void testInPlaceMigration(){
 	CHECK(f.codec.fromLegacy(Board,Geometry,f.old,f.scratch,f.packed)); imageWrite32(f.packed.data()+8,2);
 	auto actual=f.original; CHECK(f.codec.migrateLegacyInPlace(Board,Geometry,f.scratch,actual) && actual==f.packed);
 	CHECK(f.codec.decode(Board,Geometry,actual,f.scratch,v) && v.revision==2 && v.count==10);
+	auto downgraded=actual; auto oldExpected=f.original; imageWrite32(oldExpected.data()+8,3);
+	CHECK(f.codec.downgradeInPlace(Board,Geometry,f.scratch,downgraded) && downgraded==oldExpected);
+	Legacy decoded{}; CHECK(decoded.decode(downgraded,Board,Geometry,f.legacy) && decoded.count==10 && decoded.revision==3);
+	for(std::size_t i=0;i<decoded.count;++i){ CHECK(decoded.entries[i].image==f.old.entries[i].image && decoded.entries[i].name==f.old.entries[i].name); }
+	for(auto pos:{3u,24u,28u,38u,72u,96u,992u,20191u}){ auto bad=actual; bad[pos]^=0xff; const auto before=bad; CHECK(!f.codec.downgradeInPlace(Board,Geometry,f.scratch,bad) && bad==before); }
+	auto exhausted=actual; imageWrite32(exhausted.data()+8,UINT32_MAX); const auto exhaustedBefore=exhausted; CHECK(!f.codec.downgradeInPlace(Board,Geometry,f.scratch,exhausted) && exhausted==exhaustedBefore);
 	for(auto pos:{3u,24u,28u,38u,72u,96u,112u,1008u,20191u}){ auto bad=f.original; bad[pos]^=0xff; const auto before=bad; CHECK(!f.codec.migrateLegacyInPlace(Board,Geometry,f.scratch,bad) && bad==before); }
 	auto bad=f.original; imageWrite32(bad.data()+8,UINT32_MAX); const auto before=bad; CHECK(!f.codec.migrateLegacyInPlace(Board,Geometry,f.scratch,bad) && bad==before);
 }
@@ -119,6 +126,7 @@ void testStore(){
 	while(store.pending()){ store.advance(yes); } CHECK(store.state()==R::Saved);
 	CHECK(store.load(current,f.scratch,view)==CompactHistorySource::CompactV2 && view.revision==3 && view.count==2 && view.entries[0].extensionsSize==n && !view.entries[1].extensionsSize && view.entries[1].info.id==3 && !view.entries[1].info.active);
 	CHECK(std::equal(ext.begin(),ext.begin()+n,view.entries[0].extensions));
+	const auto beforeDowngrade=flash.slots; CHECK(store.beginDowngrade(current,f.scratch,3,true,yes)==R::Conflict && flash.slots==beforeDowngrade);
 	// 最終マーカー書込み後に失敗を返した場合、結果不明として同じ実行中の再保存と読取りを禁止する。
 	next.extensions=nullptr; next.extensionsSize=0; flash.uncertain=true;
 	CHECK(store.beginActiveSave(current,candidate,f.scratch,next,3,yes)==R::Pending);
