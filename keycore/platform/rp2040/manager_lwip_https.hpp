@@ -19,6 +19,8 @@ template<class Port,class Service,class Tls,class Bio,std::size_t ReadChunk=512,
 	std::uint32_t usb_=0,trust_=0;
 	std::uint64_t id_=0;
 	bool online_=false,closed_=false,graceful_=false,ready_=false,prepared_=false,draining_=false;
+	template<class S> static auto renderPage(S& s,const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail,int)->decltype(s.render(r,p,csrf,out,cap,n,tail)){ return s.render(r,p,csrf,out,cap,n,tail); }
+	template<class S> static bool renderPage(S& s,const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView*,long){ return s.render(r,p,csrf,out,cap,n); }
 	ManagerTlsLinkEpoch currentEpoch() const{ return {usb_,port_.secureGeneration(),service_.trustGeneration()}; }
 	bool validEpoch() const{ const auto current=currentEpoch(); return online_ && current.valid() && epoch_.matches(current); }
 	static void onClosed(void* ctx,bool graceful){ auto& self=*static_cast<ManagerLwipHttps*>(ctx); self.closed_=true; self.graceful_=graceful; }
@@ -93,7 +95,7 @@ public:
 			if(!ok){ abortActive(); } return;
 		}
 		if(!prepared_){
-			prepared_=port_.prepare(id_,[&](){ return service_.clock(); },[&](std::uint8_t* p,std::size_t n){ return service_.random(p,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ return service_.render(r,p,csrf,out,cap,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ return service_.api(r,p,time,out,cap,n); });
+			prepared_=port_.prepare(id_,[&](){ return service_.clock(); },[&](std::uint8_t* p,std::size_t n){ return service_.random(p,n); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){ return renderPage(service_,r,p,csrf,out,cap,n,tail,0); },[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ return service_.api(r,p,time,out,cap,n); });
 			if(!prepared_ || !validEpoch()){ abortActive(); return; }
 		}
 		const auto sent=port_.send(id_,service_.clock(),[&](const ManagerHttpPeer& p){ return validEpoch() && service_.permit(p) && validEpoch(); },[&](const char* p,std::size_t n)->std::size_t{
