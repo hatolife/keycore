@@ -4,6 +4,9 @@
 #ifdef SS44_COMBO_MACRO_PREVIEW
 #include "combo_macro_preview.hpp"
 #endif
+#ifdef SS44_COMPACT_HISTORY_TEST
+#include "history_compact_runtime.hpp"
+#endif
 #include <mod_tap.hpp>
 #include <cstdlib>
 #include <iostream>
@@ -99,6 +102,40 @@ void testCombined(){
 #endif
 }
 #endif
+#ifdef SS44_COMPACT_HISTORY_TEST
+void testCompactRuntime(){
+	constexpr std::uint64_t reserved=(1ull<<20)|ConfigEntryKeys|ConfigApprovalKeys;
+	HistoryCompactRuntime::Workspace saved{},before{},compare{}; HistoryCompactRuntime::Entry image{},baseline{}; InputExtensionsConfig scratch{};
+	Keymap srcMap{}; DynamicKeymap srcDynamic(srcMap.data(),KeyCount,Layers); CHECK(srcDynamic.set(0,22,key(4)));
+	CHECK(saveKeymap(srcDynamic,BoardId,saved.keys.data(),saved.keys.size()));
+	DanceEntry dance{}; dance.key=28; dance.binding.count=1; dance.binding.taps[0]=key(9);
+	CHECK(saveDanceImage(srcDynamic,BoardId,&dance,1,saved.dance.data(),48));
+	saved.config.comboCount=1; saved.config.combos[0]={(1ull<<23)|(1ull<<26),1,key(5)};
+	saved.config.stepCount=2; saved.config.macroKey=27; saved.config.steps[0]={MacroOp::Press,6}; saved.config.steps[1]={MacroOp::Release,6};
+	saved.config.triggerCount=1; saved.config.triggers[0]={30,2,0,1000}; saved.config.overrideCount=1; saved.config.overrides[0]={4,2,0,2,8,0,1};
+	const auto n=InputExtensionsImage::size(saved.config); CHECK(InputExtensionsImage::encode(BoardId,KeyCount,Layers,reserved,saved.config,saved.extensions.data(),n));
+	image.keymap=saved.keys.data(); image.dance=saved.dance.data(); image.danceSize=48; image.extensions=saved.extensions.data(); image.extensionsSize=n;
+	Keymap bootMap=defaultKeymap(); DynamicKeymap bootDynamic(bootMap.data(),KeyCount,Layers); Master boot(bootMap,100,10,60,nullptr,50,&previewInputExtensions(),&previewInterpretExtensions()); HistoryCompactRuntime bootRuntime(boot,bootDynamic);
+	CHECK(bootRuntime.capture(before,reserved,baseline)); CHECK(!bootRuntime.matches(baseline,before,reserved));
+	CHECK(!bootRuntime.restoreAtBoot(image,reserved|(1ull<<30),scratch) && bootRuntime.matches(baseline,compare,reserved));
+	saved.extensions[20]^=1; CHECK(!bootRuntime.restoreAtBoot(image,reserved,scratch) && bootRuntime.matches(baseline,compare,reserved)); saved.extensions[20]^=1;
+	saved.dance[12]^=1; CHECK(!bootRuntime.restoreAtBoot(image,reserved,scratch) && bootRuntime.matches(baseline,compare,reserved)); saved.dance[12]^=1;
+	CHECK(bootRuntime.restoreAtBoot(image,reserved,scratch) && bootRuntime.matches(image,compare,reserved)); CHECK(!bootRuntime.restoreAtBoot(image,reserved,scratch));
+	boot.remote({30,true,6}); boot.remote({30,false,7}); boot.remote({22,true,8}); CHECK(boot.report().keys[0]==8 && !boot.report().mods); boot.remote({22,false,9});
+	// 旧形式の拡張なしを復元すると、評価割当はすべて解除される。
+	Keymap oldMap=defaultKeymap(); DynamicKeymap oldDynamic(oldMap.data(),KeyCount,Layers); Master old(oldMap,100,10,60,nullptr,50,&previewInputExtensions(),&previewInterpretExtensions()); HistoryCompactRuntime oldRuntime(old,oldDynamic);
+	auto legacy=image; legacy.extensions=nullptr; legacy.extensionsSize=0;
+	CHECK(oldRuntime.restoreAtBoot(legacy,reserved,scratch) && oldRuntime.matches(legacy,compare,reserved)); CHECK(oldRuntime.capture(before,reserved,baseline) && !baseline.extensionsSize);
+	old.remote({22,true,6}); CHECK(old.report().keys[0]==4); old.remote({22,false,7}); while(old.reports().front()){ old.reports().pop(); }
+	old.scan(10,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){}); old.scan(15,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){});
+	CHECK(!oldRuntime.apply(image,reserved,scratch,15,false,true) && !oldRuntime.apply(image,reserved,scratch,15,true,false) && oldRuntime.matches(legacy,compare,reserved));
+	saved.keys[12]^=1; CHECK(!oldRuntime.apply(image,reserved,scratch,15,true,true)); saved.keys[12]^=1; CHECK(oldRuntime.matches(legacy,compare,reserved));
+	old.remote({22,true,15}); CHECK(!oldRuntime.apply(image,reserved,scratch,15,true,true)); old.remote({22,false,16}); while(old.reports().front()){ old.reports().pop(); }
+	old.scan(20,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){}); old.scan(25,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){});
+	CHECK(oldRuntime.apply(image,reserved,scratch,25,true,true) && oldRuntime.matches(image,compare,reserved));
+	old.remote({30,true,26}); old.remote({30,false,27}); old.remote({22,true,28}); CHECK(old.report().keys[0]==8); old.remote({22,false,29});
+}
+#endif
 void testPreviewDefaults(){
 	const auto map=defaultKeymap();
 	Master m(map,100,10,60,nullptr,50
@@ -118,6 +155,9 @@ void testPreviewDefaults(){
 int main(){ testOneShotAndOverride(); testPreviewDefaults();
 #ifdef SS44_COMBO_MACRO_PREVIEW
 	testCombined(); testConfigurationImage();
+#endif
+#ifdef SS44_COMPACT_HISTORY_TEST
+	testCompactRuntime();
 #endif
 	std::cout<<"SS44 One Shot/Override PASS\n";
 }
