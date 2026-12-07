@@ -126,3 +126,7 @@ mountOathManagerを追加。Base32/otpauth URI/QRファイル/paste画像の登�
 ## 2026-12-08 OATH HID転送状態機械
 
 OathHidSenderを追加。6/8桁の数字のみ、無修飾・Enterなし、押下/全解放の各USB転送完了を照合して逐次送信する。再入、権限失効、接続変更、時計逆行、5秒期限、送信失敗を拒否し、再送しない。送信終了時に保持usageを消去。GCC/Clang C++14 -Wall -Wextra -Werror -pedantic ASan/UBSanで模擬Port試験2/2 PASS、試験対象のblob SHAを照合。CTest登録。Portによる通常キー排他、USB転送番号照合、取消時の全解放と接続分離、共通取得ゲート・物理入力への接続は未実装。実機/全体回帰未実施。
+
+## 2026-12-08 OATH物理キー割当基盤
+
+既存4Bキーマップとは独立したレイヤー・物理キー・64bit論理ID割当と、デバウンス済みローカル走査用のOathPhysicalTriggerを追加。新規単独押下・全解放で一度だけ選択を返し、接続・解除・割当世代・レイヤー変更、複数キー、走査途絶、5秒以上の押下を取消す。共有キーマップの変更なし。GCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、blob SHA照合、CTest登録。割当認可・対象ID照合・永続化・Manager操作・実走査経路での通常アクション抑止・用途限定解除世代・共通取得ゲートとの接続は未完了。組合せ/Tap Dance連携は未実装。
