@@ -2,7 +2,7 @@
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
 状態: 作業中
-進捗: SS44安定出力スロット・修飾抑制・併用ホスト試験合格。評価ARM・Manager動的設定・Vial・実機残り。
+進捗: SS44安定出力スロット・全5機能評価ARM・併用試験合格。動的設定・Vial・実機残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -29,3 +29,11 @@ b54d005: 安定出力スロット単位で押下時に修飾/レイヤー条件�
 a29fb4e/d3ffda2/1c8e0a8: Tap/Hold/Danceの物理キー単位、Combo1、Macro8の計53論理スロットを使用。押下時レイヤーと元修飾条件で置換を固定し、置換強制修飾を条件に逆流させない。解放と6KRO/NKRO修飾抑制を一貫処理。最大32ルール。製品起動割当は未接続。
 
 固定取得ソースと対象変更blobを照合しローカル試験。GCC/Clang C++14厳格警告・ASan/UBSanで単独/併用試験合格、Clang ASan/UBSan共通112/112、SS44 34/34合格。既定構成は変更しない。設定保存画像・Manager動的設定・Vial移行は未統合。
+
+## 2026-12-07 全5入力拡張の評価ビルド
+
+5046394: One Shot/Key Overrideの明示選択CMake・起動割当・生成スクリプトを追加。右ID30はOne Shot Shift（1000ms）、基本レイヤーのShift+H（ID29）をF15へ置換する。評価割当のみで通常版・保存画像・物理承認経路は変更しない。f1dd0ac: USB世代失効/FIDO承認開始でOne Shot予約を破棄し、押下中の重複イベントで再予約しない試験を追加。
+
+固定ソース07436b6のZIP SHA256と内側チェックサム、9変更blob/モードを照合。Clang C++14厳格警告・ASan/UBSan SS44 CTest 34/34成功。追加修正後は変更2blob一致、Clang対象2/2・GCC対象4/4合格。シェル構文検査合格。実機未確認。
+
+全5機能評価版の固定依存ARM生成 [47778463071](https://github.com/hatolife/keycore/actions/runs/47778463071) 成功。生成専用commit 07436b66ed50418fafcd3789e10bc9e06a357f07（main 5046394相当）、artifact 16041782452。ZIP SHA256 6e9e826c21ad504d90afd8d9e906aba3d6843c05f077a6f2b93371ef6b835da1、UF2 SHA256 81e55fb97875e0bbcfb26830250802c021b23c5f76620fd6e8a9b66922c5ba88 を照合。48KiB予約境界2831ブロックPASS。Flash payload 724736/999424B、静的RAM 228428/270336B（未配置41908B）。実行時ピーク、実USB・入力遅延、物理承認との同時動作は未評価。世代失効修正後の再生成 [47779058593](https://github.com/hatolife/keycore/actions/runs/47779058593) は要求済み、記録時点で成否未確定。Manager動的設定・設定画像・Vial移行は未接続。
