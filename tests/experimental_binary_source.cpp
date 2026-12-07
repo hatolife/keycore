@@ -6,9 +6,9 @@ using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 struct Raw {
 	unsigned reads=0, stop=0;
-	bool stuck=false, failStart=false;
+	bool stuck=false, failStart=false, failFirst=false;
 	bool start(){ reads=0; return !failStart; }
-	bool sample(bool& bit){ if(stop && reads>=stop){ return false; } bit=!stuck && (reads%2); ++reads; return true; }
+	bool sample(bool& bit){ if((failFirst && !reads) || (stop && reads>=stop)){ return false; } bit=!stuck && (reads%2); ++reads; return true; }
 };
 void testSource(){
 	Raw raw; ExperimentalBinarySource<Raw> source(raw); std::array<unsigned char,32> out{}, expected{}, zero{};
@@ -28,11 +28,11 @@ void testSource(){
 void testSampleFaults(){
 	Raw raw; ExperimentalBinarySource<Raw> source(raw); std::array<unsigned char,34> out{};
 	for(unsigned cut=0;cut<1024;++cut){
-		raw.failStart=cut==0; raw.stop=cut;
-		CHECK(!source.start()); out.fill(0xff); CHECK(!source.fill(out.data()+1,32));
+		raw.failFirst=cut==0; raw.stop=cut;
+		CHECK(!source.start() && raw.reads==cut); out.fill(0xff); CHECK(!source.fill(out.data()+1,32));
 		CHECK(out.front()==0xff && out.back()==0xff && std::all_of(out.begin()+1,out.end()-1,[](unsigned char b){return !b;}));
 	}
-	raw.failStart=false;
+	raw.failFirst=false;
 	for(unsigned cut=0;cut<4096;++cut){
 		raw.stop=0; CHECK(source.start()); raw.stop=1024+cut; out.fill(0xff);
 		CHECK(!source.fill(out.data()+1,32)); CHECK(raw.reads==raw.stop);

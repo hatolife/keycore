@@ -32,20 +32,26 @@ jobs:
           export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
           export KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1
           export KEYCORE_STACK_USAGE_REPORT=1
+          suffix=
+          export KEYCORE_RUNTIME_STACK_EVALUATION=0
+          if [ -f .ci/entropy-build-request.txt ] && grep -qx 'variant=runtime-stack' .ci/entropy-build-request.txt; then
+            export KEYCORE_RUNTIME_STACK_EVALUATION=1
+            suffix=-stack16-8
+          fi
           sh scripts/build-auth.sh minimal
           sh scripts/build-auth.sh integrated
           for mode in minimal integrated; do
-            dir="build/pico-$mode-entropy-evaluation"
+            dir="build/pico-$mode-entropy-evaluation$suffix"
             sha256sum "$dir/pico_fido.uf2"
             cat "$dir/size.json" "$dir/elf-size.json"
           done
           KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero KEYCORE_SPLIT_RAW_EVIDENCE=1 sh scripts/build-auth.sh integrated
-          dir="build/external-waveshare_rp2040_zero-integrated-entropy-evaluation-split-v2"
+          dir="build/external-waveshare_rp2040_zero-integrated-entropy-evaluation$suffix-split-v2"
           sha256sum "$dir/pico_fido.uf2"
           cat "$dir/size.json" "$dir/elf-size.json"
           git rev-parse HEAD
           mkdir -p artifacts
-          for dir in build/pico-minimal-entropy-evaluation build/pico-integrated-entropy-evaluation build/external-waveshare_rp2040_zero-integrated-entropy-evaluation-split-v2; do
+          for dir in "build/pico-minimal-entropy-evaluation$suffix" "build/pico-integrated-entropy-evaluation$suffix" "build/external-waveshare_rp2040_zero-integrated-entropy-evaluation$suffix-split-v2"; do
             dst="artifacts/$(basename "$dir")"
             mkdir -p "$dst"
             cp "$dir/pico_fido.uf2" "$dir/size.json" "$dir/elf-size.json" "$dir/stack-usage.json" "$dir/source-revisions.txt" "$dst/"
