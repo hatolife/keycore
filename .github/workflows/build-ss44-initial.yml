@@ -71,10 +71,10 @@ jobs:
             suffix="$suffix-compact-history"
           fi
           printf 'SS44_ARTIFACT_SUFFIX=%s\n' "$suffix" >> "$GITHUB_ENV"
-          sh scripts/build-ss44-initial.sh
+          KEYCORE_STACK_USAGE_REPORT=1 sh scripts/build-ss44-initial.sh
           out=build/external-waveshare_rp2040_zero-integrated-unified${suffix}-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
           mkdir -p artifacts
-          cp "$out/pico_fido.uf2" "$out/history48-manifest.json" "$out/size.json" "$out/elf-size.json" "$out/SHA256SUMS" "$out/keycore-commit.txt" "$out/source-revisions.txt" artifacts/
+          cp "$out/pico_fido.uf2" "$out/history48-manifest.json" "$out/size.json" "$out/elf-size.json" "$out/stack-usage.json" "$out/SHA256SUMS" "$out/keycore-commit.txt" "$out/source-revisions.txt" artifacts/
           cat "$out/size.json" "$out/elf-size.json"
       - uses: actions/upload-artifact@v4
         with:

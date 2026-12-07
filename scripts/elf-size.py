@@ -21,6 +21,69 @@ def union_size(ranges):
 	return total
 
 
+# 固定版Pico SDKのRP2040標準リンカーが定義する境界だけを扱う。
+LINKER_SYMBOLS = ('__end__', '__HeapLimit', '__StackBottom', '__StackTop', '__StackOneBottom', '__StackOneTop')
+
+
+def linker_symbols(data, sections):
+	result = {}
+	for _, typ, _, _, offset, size, link, _, _, entsize in sections:
+		if typ != 2:
+			continue
+		if entsize != 16 or size % entsize or offset+size > len(data) or not 0 < link < len(sections):
+			raise ValueError('Invalid ELF symbol table')
+		_, string_type, _, _, start, length, *_ = sections[link]
+		if string_type != 3 or start+length > len(data):
+			raise ValueError('Invalid ELF symbol strings')
+		strings = data[start:start+length]
+		for pos in range(offset, offset+size, entsize):
+			name, value, _, _, _, section = struct.unpack_from('<IIIBBH', data, pos)
+			if not section:
+				continue
+			if name >= length:
+				raise ValueError('Invalid ELF symbol name')
+			end = strings.find(b'\0', name)
+			if end < 0:
+				raise ValueError('Invalid ELF symbol name')
+			key = strings[name:end].decode('ascii','replace')
+			if key in LINKER_SYMBOLS:
+				if key in result and result[key] != value:
+					raise ValueError('Conflicting ELF linker symbol')
+				result[key] = value
+	return result
+
+
+def linker_ram(symbols, ram):
+	# .stack*_dummyはサイズ算出用であり、実スタックの開始アドレスではない。
+	missing = [name for name in LINKER_SYMBOLS if name not in symbols]
+	if missing:
+		return {'status': 'unavailable', 'missing_symbols': missing}
+	heap_start, heap_limit, bottom0, top0, bottom1, top1 = (symbols[name] for name in LINKER_SYMBOLS)
+	main_end, scratch_end = 0x20040000, 0x20041000
+	if not (RAM_BASE <= heap_start <= heap_limit == main_end and top0 == RAM_END and scratch_end <= bottom0 <= top0 and top1 == scratch_end and main_end <= bottom1 <= top1):
+		return {'status': 'unsupported_linker_layout'}
+	dummy = {'.stack_dummy': (scratch_end, top0, bottom0), '.stack1_dummy': (main_end, top1, bottom1)}
+	for name, (base, top, bottom) in dummy.items():
+		sections = [(a,b) for a,b,e in ram if e['name'] == name]
+		if len(sections)>1 or (sections and not base <= sections[0][0] <= sections[0][1] <= top) or union_size(sections)!=top-bottom:
+			return {'status': 'unsupported_linker_layout'}
+	other = [(a,b,e) for a,b,e in ram if e['name'] not in dummy]
+	if any(a < heap_limit and b > heap_start and e['name'] != '.heap' for a,b,e in other):
+		return {'status': 'overlapping_layout'}
+	if any(e['name']=='.heap' and not heap_start <= a <= b <= heap_limit for a,b,e in other):
+		return {'status': 'overlapping_layout'}
+	stacks = []
+	for core, base, bottom, top in ((0,scratch_end,bottom0,top0),(1,main_end,bottom1,top1)):
+		used = [(a,b) for a,b,e in other if a < top and b > base]
+		floor = max([base]+[b for a,b in used])
+		if floor > bottom:
+			return {'status': 'overlapping_layout'}
+		stacks.append({'core': core, 'linker_reserved_bytes': top-bottom, 'contiguous_bytes_below_top': top-floor,
+			'bytes_below_reservation': bottom-floor})
+	return {'status': 'available', 'heap_address_span_bytes': heap_limit-heap_start, 'stacks': stacks,
+		'note': 'Linker bounds only. A zero stack reservation is not a zero stack use; contiguous span is not a safe runtime budget.'}
+
+
 def measure(data):
 	# RP2040用の32bit little-endian ARM実行ファイルだけを扱う。
 	if len(data) < 52:
@@ -60,6 +123,7 @@ def measure(data):
 		'ram_sections': [e for _,_,e in ram],
 		'flash_mapped_section_bytes': union_size((a,b) for a,b,_ in flash),
 		'other_allocated_sections': other,
+		'linker_ram': linker_ram(linker_symbols(data, sections), ram),
 		'note': 'Section VMA only; includes represented stack/heap reservations, not runtime high-water usage. UF2 measures Flash load image.'}
 
 

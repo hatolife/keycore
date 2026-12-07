@@ -8,7 +8,9 @@
 namespace keycore {
 // 個体鍵と自己署名サーバー証明書のRAM候補。生成だけでは信頼登録も永続化も成立しない。
 // 生成には外側の明示許可・信頼済み乱数・有効期間方針を要求する。TLSとGateより長寿命にする。
+template<std::size_t Page,class Backend,class Auth,class Anchor,class Aead> class ManagerTlsIdentityStore;
 class ManagerTlsIdentityCandidate {
+	template<std::size_t,class,class,class,class> friend class ManagerTlsIdentityStore;
 	const std::uint64_t device_;
 	mbedtls_pk_context key_;
 	mbedtls_x509_crt cert_;

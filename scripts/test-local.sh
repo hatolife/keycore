@@ -73,6 +73,7 @@ python3 tests/test_stage_ss44_ram.py
 python3 tests/test_stage_ss44_unified.py
 python3 tests/test_stage_ss44_nkro.py
 python3 tests/test_import_vial.py
+python3 tests/test_manager_tls_registration.py
 python3 tests/test_config_client.py
 python3 tests/test_board_id_client.py
 python3 tests/test_bulk_client.py
@@ -121,6 +122,7 @@ python3 tests/test_issue_index.py
 python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
 python3 tests/test_elf_size.py
+python3 tests/test_stack_usage.py
 python3 scripts/sync_configurator_codec.py --check
 python3 scripts/sync_manager_history_ui.py --check
 python3 scripts/sync_manager_configuration_ui.py --check
