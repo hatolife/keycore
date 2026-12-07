@@ -12,6 +12,8 @@ public:
 		if(a.usage){ auto& n=counts_[a.usage]; if(down){ ++n; }else if(n){ --n; } }
 		for(unsigned i=0;i<8;++i){ if(a.mods&(1u<<i)){ auto& n=mods_[i]; if(down){ ++n; }else if(n){ --n; } } }
 	}
+	// 6KROと追加レポート形式で同じ押下状態を参照する。
+	bool pressed(std::uint8_t usage) const{ return counts_[usage]!=0; }
 	Report report() const{
 		Report r;
 		for(unsigned i=0;i<8;++i){ if(mods_[i]){ r.mods|=1u<<i; } }
