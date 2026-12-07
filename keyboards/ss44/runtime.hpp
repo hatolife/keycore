@@ -5,6 +5,12 @@
 #ifdef SS44_NKRO_PREVIEW
 #include <nkro.hpp>
 #endif
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+#include "interpret_extensions.hpp"
+#if !defined(SS44_TAP_DANCE_PREVIEW) || defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
+#error One Shot/Override preview requires Tap Dance cancellation and non-entropy input
+#endif
+#endif
 #ifdef SS44_COMBO_MACRO_PREVIEW
 #include <combo.hpp>
 #include <macro.hpp>
@@ -40,13 +46,38 @@ struct InputExtensionDefaults {
 };
 #endif
 class Master {
-	struct Resolve { Master* self; keycore::Action operator()(std::size_t i) const{ return self->layers_.resolve(i); } };
-	struct Emit { Master* self; void operator()(keycore::Action a,bool down) const{ self->layers_.hold(a.layer,down); self->hid_.apply(a,down); self->queueReport(); } };
+	struct Resolve { Master* self; keycore::Action operator()(std::size_t i) const{ return self->resolveNormal(i); } };
+	struct Emit {
+		Master* self;
+		void operator()(keycore::Action a,bool down) const{ self->layers_.hold(a.layer,down); self->hid_.apply(a,down); self->queueReport(); }
+		void operator()(std::size_t slot,keycore::Action a,bool down) const{ self->emitFromSlot(slot,a,down); }
+	};
+#ifdef SS44_COMBO_MACRO_PREVIEW
+	struct ComboEmit { Master* self; void operator()(keycore::Action a,bool down) const{ self->emitFromSlot(KeyCount,a,down); } };
+	struct MacroEmit { Master* self; void operator()(std::size_t slot,keycore::Action a,bool down) const{ self->emitFromSlot(KeyCount+1+slot,a,down); } };
+#endif
 	std::array<keycore::Debounce,KeysPerSide> debounce_{};
 	keycore::Matrix matrix_{MatrixMap.data(),debounce_.data(),Rows,Cols,KeysPerSide};
 	std::array<keycore::TapState,KeyCount> states_{};
 	keycore::LayerMap layers_;
 	keycore::Hid hid_;
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+	InterpretExtensions interpretation_;
+#endif
+	void emitFromSlot(std::size_t slot,keycore::Action a,bool down){
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		interpretation_.emit(slot,a,down,layers_.activeLayer(),Emit{this});
+#else
+		(void)slot; Emit{this}(a,down);
+#endif
+	}
+	keycore::Action resolveNormal(std::size_t key){
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		return interpretation_.resolve(layers_,key,[this](std::size_t i){ return rawDance(i).valid(); });
+#else
+		return layers_.resolve(key);
+#endif
+	}
 #ifdef SS44_NKRO_PREVIEW
 	using KeyboardQueue=keycore::NkroReportQueue;
 #else
@@ -55,16 +86,21 @@ class Master {
 	KeyboardQueue reports_;
 	void queueReport(){
 #ifdef SS44_NKRO_PREVIEW
-		reports_.push(keycore::nkroReport(hid_));
+		reports_.push(nkroSnapshot());
 #else
-		reports_.push(hid_.report());
+		reports_.push(report());
 #endif
 	}
 #ifdef SS44_TAP_DANCE_PREVIEW
 	const keycore::DanceBinding* bindings_;
 	keycore::DanceTable<DanceCapacity> danceTable_;
 	bool dynamicDance_=false,bootRestoreOpen_=true;
-	struct ResolveDance { Master* self; keycore::DanceBinding operator()(std::size_t i) const{ if(self->dynamicDance_){ return self->danceTable_.resolve(self->layers_,i); } if(self->bindings_){ return self->bindings_[i]; } return {}; } };
+	keycore::DanceBinding rawDance(std::size_t i) const{ if(dynamicDance_){ return danceTable_.resolve(layers_,i); } if(bindings_){ return bindings_[i]; } return {}; }
+	struct ResolveDance { Master* self; keycore::DanceBinding operator()(std::size_t i) const{ const auto result=self->rawDance(i);
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		if(result.valid()){ self->interpretation_.resolved(i,self->layers_.activeLayer()); }
+#endif
+		return result; } };
 	std::array<keycore::DanceState,KeyCount> dancing_{};
 	keycore::DancePipeline<Resolve,ResolveDance,Emit> engine_;
 #else
@@ -82,11 +118,17 @@ class Master {
 		std::uint64_t keys=0;
 		for(std::size_t i=0;i<count;++i){ if((rules[i].keys>>KeyCount) || (rules[i].layers>>Layers)){ return false; } keys|=rules[i].keys; }
 		if(macroKey_<KeyCount && (keys&(std::uint64_t{1}<<macroKey_))){ return false; }
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		if(keys&interpretation_.triggerMask()){ return false; }
+#endif
 		if(!combo_.configure(rules,count,term)){ return false; } comboKeys_=keys; return true;
 	}
 	bool installMacro(std::size_t physical,const keycore::MacroStep* steps,std::size_t count){
 		if(!count){ macroCount_=0; macroKey_=KeyCount; return true; }
 		if(physical>=KeyCount || (comboKeys_&(std::uint64_t{1}<<physical)) || !keycore::MacroPlayer::validate(steps,count)){ return false; }
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		if(interpretation_.trigger(physical)){ return false; }
+#endif
 		for(std::size_t i=0;i<count;++i){ macroSteps_[i]=steps[i]; } macroCount_=count; macroKey_=physical; return true;
 	}
 	// コンストラクターからのみ実行し、不正な既定値では両機能を無効にする。
@@ -98,15 +140,36 @@ class Master {
 	}
 #endif
 	bool logicalIdle() const{
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		if(!interpretation_.idle()){ return false; }
+#endif
 #ifdef SS44_COMBO_MACRO_PREVIEW
 		if(!combo_.idle() || macro_.active() || macroDown_){ return false; }
 #endif
 		return engine_.idle();
 	}
 	void logicalEvent(keycore::Event e){
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		if(e.cancel){ interpretation_.cancelPending(); }else{ interpretation_.advance(e.ms); }
+		if(interpretation_.trigger(e.key)){
+			if(e.cancel){
+#ifdef SS44_COMBO_MACRO_PREVIEW
+				macro_.cancel(MacroEmit{this});
+#endif
+				engine_.event(e);
+			}else if(e.down && !interpretation_.triggerDown(e.key)){
+				engine_.tick(e.ms);
+#ifdef SS44_COMBO_MACRO_PREVIEW
+				combo_.tick(e.ms,32,[this](keycore::Event event){ engine_.event(event); });
+#endif
+				engine_.interrupt();
+			}
+			interpretation_.triggerEvent(e); return;
+		}
+#endif
 #ifdef SS44_COMBO_MACRO_PREVIEW
 		// 左右通信断でマクロを停止し、物理入力とは別の論理押下だけを解放する。
-		if(e.cancel){ macro_.cancel(Emit{this}); }
+		if(e.cancel){ macro_.cancel(MacroEmit{this}); }
 		else{
 			engine_.tick(e.ms);
 			bool pressed=combo_.pressed(e.key); if(e.key==macroKey_){ pressed=macroDown_; }
@@ -122,7 +185,7 @@ class Master {
 			macroDown_=e.down; return;
 		}
 		bool forwarded=false;
-		combo_.event(e,layers_.activeLayer(),[this,&forwarded](keycore::Event event){ forwarded=true; engine_.event(event); },Emit{this});
+		combo_.event(e,layers_.activeLayer(),[this,&forwarded](keycore::Event event){ forwarded=true; engine_.event(event); },ComboEmit{this});
 		// 解放済みキーの保留中Danceも切断時に破棄する。
 		if(e.cancel && !forwarded){ engine_.event(e); }
 #else
@@ -175,18 +238,30 @@ public:
 #endif
 	Master(const Master&)=delete;
 	Master& operator=(const Master&)=delete;
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+	bool configureOneShot(const OneShotTrigger* triggers,std::size_t count,std::uint32_t now,bool allowed,bool remoteReleased){
+		if(!allowed || !inputsReleased(now,remoteReleased)){ return false; }
+		std::uint64_t used=0;
+#ifdef SS44_COMBO_MACRO_PREVIEW
+		used=comboKeys_; if(macroKey_<KeyCount){ used|=std::uint64_t{1}<<macroKey_; }
+#endif
+		return interpretation_.configureOneShot(triggers,count,used);
+	}
+	bool configureOverride(const keycore::KeyOverrideRule* rules,std::size_t count,std::uint32_t now,bool allowed,bool remoteReleased){ return allowed && inputsReleased(now,remoteReleased) && interpretation_.configureOverride(rules,count); }
+	void cancelOneShot(){ interpretation_.cancelPending(); }
+#endif
 #ifdef SS44_COMBO_MACRO_PREVIEW
 	// 評価用の信頼済み設定入口。物理承認済みかつ全入力停止時だけ変更する。
 	bool configureCombo(const keycore::ComboRule* rules,std::size_t count,std::uint32_t term,std::uint32_t now,bool allowed,bool remoteReleased){ return allowed && inputsReleased(now,remoteReleased) && installCombo(rules,count,term); }
 	bool configureMacro(std::size_t physical,const keycore::MacroStep* steps,std::size_t count,std::uint32_t now,bool allowed,bool remoteReleased){ return allowed && inputsReleased(now,remoteReleased) && installMacro(physical,steps,count); }
 	// USB世代失効・切断時は次の再接続までマクロの開始を禁止する。
-	void macroConnection(bool online){ macroOnline_=online; if(!online){ macro_.cancel(Emit{this}); } }
+	void macroConnection(bool online){ macroOnline_=online; if(!online){ macro_.cancel(MacroEmit{this}); } }
 	void tickMacro(std::uint32_t now,bool ready){
 		if(!macroOnline_){ return; }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 		if(conditionalPresence_.pending()){ return; }
 #endif
-		macro_.tick(now,ready && !reports_.front(),Emit{this});
+		macro_.tick(now,ready && !reports_.front(),MacroEmit{this});
 	}
 #endif
 #ifdef SS44_TAP_DANCE_PREVIEW
@@ -246,7 +321,12 @@ public:
 	}
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 	// 信頼済みの承認待ち制御からのみ指定する。0は新規捕捉の停止とし、捕捉済みキーの解放は継続して消費する。
-	void requestLocalCapture(std::uint32_t mask){ physical_.reset(); capture_.request(mask); }
+	void requestLocalCapture(std::uint32_t mask){
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		if(mask){ cancelOneShot(); }
+#endif
+		physical_.reset(); capture_.request(mask);
+	}
 	// 左側の実走査が完了した直後にだけ取得し、承認処理へ渡す。
 	bool takeLocalPhysical(std::uint32_t now,LocalPhysicalSample& out){
 		out={}; LocalPhysicalSample candidate;
@@ -255,7 +335,12 @@ public:
 	}
 #endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
-	void beginConditionalPresence(std::uint32_t mask){ conditionalPresence_.begin(mask); }
+	void beginConditionalPresence(std::uint32_t mask){
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		if(mask){ cancelOneShot(); }
+#endif
+		conditionalPresence_.begin(mask);
+	}
 	void phaseConditionalPresence(bool armed,bool complete){ conditionalPresence_.phase(armed,complete); }
 	bool conditionalPresenceFailed() const{ return conditionalPresence_.failed(); }
 	std::uint32_t conditionalPresenceSeen() const{ return conditionalPresence_.seen(); }
@@ -289,6 +374,9 @@ public:
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 		if(conditionalPresence_.pending()){ return; }
 #endif
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		interpretation_.advance(now);
+#endif
 #ifdef SS44_COMBO_MACRO_PREVIEW
 		combo_.tick(now,layers_.activeLayer(),[this](keycore::Event event){ engine_.event(event); });
 #endif
@@ -316,9 +404,19 @@ public:
 		for(const auto& state:states_){ if(state.down || state.held){ return false; } }
 		return true;
 	}
-	keycore::Report report() const{ return hid_.report(); }
+	keycore::Report report() const{ auto r=hid_.report();
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		r.mods=interpretation_.reportMods(r.mods);
+#endif
+		return r;
+	}
 #ifdef SS44_NKRO_PREVIEW
-	keycore::NkroReport nkroSnapshot() const{ return keycore::nkroReport(hid_); }
+	keycore::NkroReport nkroSnapshot() const{ auto r=keycore::nkroReport(hid_);
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		r[0]=interpretation_.reportMods(r[0]);
+#endif
+		return r;
+	}
 #endif
 	KeyboardQueue& reports(){ return reports_; }
 };

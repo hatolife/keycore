@@ -1,0 +1,74 @@
+#include "runtime.hpp"
+#include <mod_tap.hpp>
+#include <cstdlib>
+#include <iostream>
+using namespace ss44;
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+struct Fixture {
+	std::array<Action,KeyCount*Layers> map{};
+	std::array<DanceBinding,KeyCount> dance{};
+	Master master;
+	Fixture():master(map,100,10,60,dance.data(),50){
+		map[22]=key(4); map[23]=key(4); map[24]=key(0,2); map[25]=modTap(4,1); map[26]=key(6); map[27]=key(9); map[KeyCount+22]=key(7);
+		dance[28]={{key(4),key(5),{}},key(4,4),2};
+		scan(0); scan(5);
+	}
+	void scan(std::uint32_t now){ master.scan(now,5,[](std::size_t){},[](std::size_t){ return false; },[](std::size_t){}); }
+	void drain(){ while(master.reports().front()){ master.reports().pop(); } }
+	void event(std::size_t key,bool down,std::uint32_t t,bool cancel=false){ master.remote({key,down,t,cancel}); }
+	void tap(std::size_t key,std::uint32_t t){ event(key,true,t); event(key,false,t+1); }
+	bool has(unsigned usage){ for(auto u:master.report().keys){ if(u==usage){ return true; } } return false; }
+};
+void testOneShotAndOverride(){
+	Fixture f; auto& m=f.master;
+	const OneShotTrigger triggers[]={{30,2,0,100},{31,0,1,100}};
+	const KeyOverrideRule rules[]={{4,2,0,2,8,0,1},{7,2,0,2,9,0,2},{4,1,0,1,10,8,1},{6,8,0,8,11,0,1}};
+	CHECK(!m.configureOneShot(triggers,2,5,false,true)); CHECK(m.configureOneShot(triggers,2,5,true,true)); CHECK(m.configureOverride(rules,4,5,true,true));
+	f.tap(30,6); CHECK(m.report()==Report{} && !m.inputsReleased(7,true));
+	f.event(22,true,8); CHECK(f.has(8) && !f.has(4) && !m.report().mods);
+#ifdef SS44_NKRO_PREVIEW
+	CHECK(!m.nkroSnapshot()[0] && (m.nkroSnapshot()[2]&1) && !(m.nkroSnapshot()[1]&16));
+#endif
+	f.event(22,false,9); CHECK(m.report()==Report{}); f.event(22,true,10); CHECK(f.has(4)); f.event(22,false,11); f.drain();
+	// 一時レイヤーと修飾を合成し、そのレイヤー条件のOverrideを使う。
+	f.tap(30,12); f.tap(31,14); f.event(22,true,16); CHECK(f.has(9) && !m.report().mods); f.event(22,false,17); CHECK(m.report()==Report{}); f.drain();
+	// 同一Usageを出す二つの物理キーを個別に解放する。
+	f.event(24,true,18); f.event(22,true,19); f.event(23,true,20); CHECK(f.has(8) && !m.report().mods);
+	f.event(22,false,21); CHECK(f.has(8)); f.event(23,false,22); CHECK(!f.has(8) && m.report().mods==2); f.event(24,false,23); CHECK(m.report()==Report{}); f.drain();
+	// 置換が強制した修飾は次のOverride条件にしない。
+	f.event(25,true,24); m.tick(124); CHECK(m.report().mods==1); f.event(22,true,125); CHECK(f.has(10) && m.report().mods==8);
+	f.event(26,true,126); CHECK(f.has(6) && !f.has(11)); f.event(26,false,127); f.event(22,false,128); CHECK(m.report().mods==1); f.event(25,false,129); CHECK(m.report()==Report{}); f.drain();
+	// Danceは予約を消費せず、次の通常キーへ適用する。
+	f.tap(30,130); f.tap(28,132); m.tick(183); CHECK(m.report()==Report{}); f.drain(); f.event(22,true,184); CHECK(f.has(8)); f.event(22,false,185); f.drain();
+	f.tap(30,186); m.tick(286); f.event(22,true,287); CHECK(f.has(4)); f.event(22,false,288); f.drain();
+	f.tap(30,289); f.event(29,false,291,true); f.event(22,true,292); CHECK(f.has(4)); f.event(22,false,293); f.drain();
+	f.tap(30,294); m.beginConditionalPresence(1); m.endConditionalPresence(false,false); f.event(22,true,296); CHECK(f.has(4)); f.event(22,false,297); f.drain();
+}
+#ifdef SS44_COMBO_MACRO_PREVIEW
+void testCombined(){
+	Fixture f; auto& m=f.master;
+	const OneShotTrigger t{30,2,0,1000}; const KeyOverrideRule rules[]={{4,2,0,2,8,0,1}};
+	const ComboRule combo{(1ull<<23)|(1ull<<26),1,key(4)};
+	const MacroStep macro[]={{MacroOp::Press,4},{MacroOp::Press,6},{MacroOp::Release,4},{MacroOp::Press,7},{MacroOp::Release,6},{MacroOp::Release,7}};
+	CHECK(m.configureOneShot(&t,1,5,true,true) && m.configureOverride(rules,1,5,true,true));
+	CHECK(m.configureCombo(&combo,1,30,5,true,true)); CHECK(!m.configureMacro(30,macro,6,5,true,true)); CHECK(m.configureMacro(27,macro,6,5,true,true));
+	const OneShotTrigger overlap{23,1,0,1000}; CHECK(!m.configureOneShot(&overlap,1,5,true,true));
+	m.macroConnection(true); f.tap(30,6); f.event(24,true,8); f.event(23,true,9); f.event(26,true,10); CHECK(f.has(8));
+	f.event(26,false,11); f.event(23,false,12); f.drain();
+	f.event(27,true,13); f.event(27,false,14); m.tickMacro(14,true); CHECK(f.has(8)); f.drain();
+	m.tickMacro(15,true); CHECK(f.has(8) && f.has(6)); f.drain(); m.tickMacro(16,true); CHECK(!f.has(8) && f.has(6)); f.drain();
+	m.tickMacro(17,true); CHECK(f.has(6) && f.has(7)); f.drain(); m.macroConnection(false); CHECK(!f.has(6) && !f.has(7) && m.report().mods==2); f.drain(); f.event(24,false,18);
+	// Combo/Macro出力はOne Shotを消費しない。
+	f.event(22,true,19); CHECK(f.has(8)); f.event(22,false,20); CHECK(m.report()==Report{});
+#ifdef SS44_NKRO_PREVIEW
+	CHECK(m.nkroSnapshot()==NkroReport{});
+#endif
+}
+#endif
+int main(){ testOneShotAndOverride();
+#ifdef SS44_COMBO_MACRO_PREVIEW
+	testCombined();
+#endif
+	std::cout<<"SS44 One Shot/Override PASS\n";
+}
