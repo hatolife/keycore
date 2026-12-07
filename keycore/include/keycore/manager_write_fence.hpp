@@ -50,6 +50,11 @@ public:
 		clear(); if(!ok){ return 0; }
 		write_=next(); if(write_){ active_=t; invalidated_=false; } return write_;
 	}
+	// 同じ予約に対する認証試行だけを排他し、対象・物理承認・元の期限を保持する。
+	std::uint64_t beginReservedAuthentication(const ManagerWriteTarget& t,std::uint32_t generation,std::uint32_t now){
+		if(!poll(generation,now) || !valid(t) || !(pending_==t) || write_ || fido_){ return 0; }
+		write_=next(); if(write_){ active_=t; invalidated_=false; } return write_;
+	}
 	// 失効後は新しい不可逆処理を開始しない。既に開始した処理は安全境界まで排他を維持する。
 	bool canContinue(std::uint64_t id,std::uint32_t generation,std::uint32_t now){ return poll(generation,now) && id && id==write_ && !invalidated_ && active_.generation==generation_; }
 	bool finishWrite(std::uint64_t id){ if(!id || id!=write_){ return false; } write_=0; active_={}; invalidated_=false; return true; }

@@ -122,5 +122,16 @@ void testHttpCredential(){
 	port.allowed=true; CHECK(verify(id,password,length)==Status::Ok && !deliver(false) && !owner.authenticated(peer.channel,port.now));
 	id=begin(); permitted=false; CHECK(verify(id,password,length)==Status::Denied); deliver(); CHECK(!owner.authenticated(peer.channel,port.now));
 	permitted=true; Log reboot(flash,auth); Store reopened(reboot,permit,factory,8); CHECK(reopened.load(attempts) && attempts.remaining==8 && attempts.revision==13);
+	// 実KDFと永続試行数を操作予約に結合する。失敗時は予約と物理承認も破棄する。
+	Flash reauthFlash; Log reauthLog(reauthFlash,auth); Store reauthStore(reauthLog,permit,factory,8); CHECK(reauthStore.commitInitial(initial.owner,[](){return true;})==C::Saved);
+	ManagerHttpCredentialProvider<Store,Port> reauthProvider(owner,coordinator,secrets,reauthStore,port,8); using A=ManagerAttemptResult;
+	id=owner.beginLogin(peer.channel,peer.transport,port.now); CHECK(id && reauthProvider.authenticate(peer,id,password,length)==A::Accepted);
+	ManagerWriteTarget target{}; CHECK(coordinator.reserveNew(ManagerWriteKind::Reset,peer.channel,peer.transport,port.now,target) && coordinator.physical(1,port.now));
+	id=coordinator.beginReauth(target,port.now); CHECK(id && reauthProvider.authenticate(peer,id,password,length-1)!=A::Accepted && !coordinator.reservationValid(target,port.now) && !coordinator.writeActive());
+	CHECK(reauthStore.load(attempts) && attempts.remaining==7);
+	CHECK(coordinator.reserveNew(ManagerWriteKind::Reset,peer.channel,peer.transport,port.now,target) && coordinator.physical(2,port.now));
+	id=coordinator.beginReauth(target,port.now); CHECK(id && reauthProvider.authenticate(peer,id,password,length)==A::Accepted && coordinator.reservationValid(target,port.now));
+	CHECK(reauthStore.load(attempts) && attempts.remaining==8); const auto ticket=coordinator.beginWrite(target,peer.transport,port.now);
+	CHECK(ticket && coordinator.finishWrite(ticket) && !coordinator.beginWrite(target,peer.transport,port.now));
 }
 int main(){ testStore(); testHttpCredential(); std::cout<<"owner store PASS\n"; }

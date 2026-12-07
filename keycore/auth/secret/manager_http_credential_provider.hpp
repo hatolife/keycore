@@ -15,7 +15,7 @@ template<class Store,class Port> class ManagerHttpCredentialProvider {
 	Port& port_;
 	ManagerAttemptBudget<Store> budget_;
 	std::uint64_t unlockSerial_=0;
-	struct Ticket { ManagerWriteCoordinator& coordinator; std::uint64_t id; ~Ticket(){ coordinator.finishWrite(id); } };
+	struct Ticket { ManagerWriteCoordinator& coordinator; std::uint64_t id; bool accepted=false; ~Ticket(){ coordinator.finishAuthentication(id,accepted); } };
 public:
 	ManagerHttpCredentialProvider(ManagerOwnerSession& session,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& secrets,Store& store,Port& port,std::uint8_t limit):session_(session),coordinator_(coordinator),secrets_(secrets),store_(store),port_(port),budget_(store,limit){}
 	ManagerHttpCredentialProvider(const ManagerHttpCredentialProvider&)=delete;
@@ -34,6 +34,7 @@ public:
 		RecoverySnapshot record;
 		if(!store_.loadRecovery(record)){ channelClosed(peer.channel); return R::StorageError; }
 		const auto result=authenticateManagerCredential(session_,budget_,peer.channel,id,now,live,record.owner.credential,password,size);
+		lease.accepted=result==R::Accepted && live(peer.channel);
 		if(result==R::StorageError || result==R::VerifyError || !live(peer.channel)){ channelClosed(peer.channel); }
 		return result;
 	}
@@ -56,7 +57,8 @@ public:
 		if(!session_.admit(peer.channel,op,target,false,now()) || !live(peer.channel)){ return false; }
 		VaultKeySlots slots;
 		if(!decodeVaultSlots(slots,record.binding,record.owner.keys.data(),record.owner.keys.size())){ channelClosed(peer.channel); return false; }
-		return secrets_.unlockManager(peer.channel,now,[&](){ return live(peer.channel); },[&](SecretBuffer<32>& dek){ return unwrapVaultKey(dek,slots.owner,record.binding,wrapping,aead); });
+		lease.accepted=secrets_.unlockManager(peer.channel,now,[&](){ return live(peer.channel); },[&](SecretBuffer<32>& dek){ return unwrapVaultKey(dek,slots.owner,record.binding,wrapping,aead); });
+		return lease.accepted;
 	}
 };
 }

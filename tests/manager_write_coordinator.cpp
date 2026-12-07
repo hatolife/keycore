@@ -94,4 +94,18 @@ void testAuthenticationFence(){
 	attempt=owner.beginReauth(1,ManagerOperation::UnlockVault,1,now); CHECK(attempt); id=c.beginAuthentication(1,T::VerifiedHttps,attempt,now); CHECK(id);
 	c.channelClosed(1); CHECK(!c.canContinue(id,now) && !c.beginFido() && c.finishWrite(id));
 }
-int main(){ testAuthenticationFence(); testEnrollmentFence(); testCoordinator(); testNoPhysical(); testReauthCancellation(); testHidRoute(); std::cout<<"manager write coordinator tests PASS\n"; }
+void testReservedAuthentication(){
+	ManagerAccess access({true,true,false},{true,A::Physical,A::Both}); ManagerOwnerSession owner(access); ManagerWriteCoordinator c(access,owner); std::uint32_t now=10;
+	CHECK(access.select(M::Secure,true)); const auto login=owner.beginLogin(1,T::VerifiedHttps,now); CHECK(login && owner.complete(1,login,true,now));
+	ManagerWriteTarget t{}; CHECK(c.reserveNew(K::Save,1,T::VerifiedHttps,now,t) && c.physical(1,now));
+	const auto unrelated=owner.beginReauth(1,ManagerOperation::UnlockVault,99,now); CHECK(unrelated && !c.beginAuthentication(1,T::VerifiedHttps,unrelated,now)); owner.cancelReauth(1,ManagerOperation::UnlockVault,99);
+	auto attempt=c.beginReauth(t,now); CHECK(attempt && !c.beginAuthentication(2,T::VerifiedHttps,attempt,now) && !c.beginAuthentication(1,T::Http,attempt,now));
+	auto id=c.beginAuthentication(1,T::VerifiedHttps,attempt,now); CHECK(id && c.canContinue(id,now) && !c.beginFido() && !c.beginRead(now) && !c.beginWrite(t,T::VerifiedHttps,now) && !c.physicalTarget(now).target);
+	CHECK(owner.complete(1,attempt,true,now) && c.finishAuthentication(id,true) && c.reservationValid(t,now));
+	id=c.beginWrite(t,T::VerifiedHttps,now); CHECK(id && c.finishWrite(id) && !c.beginWrite(t,T::VerifiedHttps,now));
+	CHECK(c.reserveNew(K::Save,1,T::VerifiedHttps,now,t) && c.physical(2,now)); attempt=c.beginReauth(t,now); CHECK(attempt); id=c.beginAuthentication(1,T::VerifiedHttps,attempt,now);
+	CHECK(id && !owner.complete(1,attempt,false,now) && c.finishAuthentication(id,false) && !c.reservationValid(t,now) && !c.beginWrite(t,T::VerifiedHttps,now));
+	CHECK(c.reserveNew(K::Save,1,T::VerifiedHttps,now,t) && c.physical(3,now)); attempt=c.beginReauth(t,now); id=c.beginAuthentication(1,T::VerifiedHttps,attempt,now); CHECK(id);
+	now+=30000; CHECK(!c.canContinue(id,now) && !c.beginFido() && c.finishAuthentication(id,false) && !c.reservationValid(t,now));
+}
+int main(){ testReservedAuthentication(); testAuthenticationFence(); testEnrollmentFence(); testCoordinator(); testNoPhysical(); testReauthCancellation(); testHidRoute(); std::cout<<"manager write coordinator tests PASS\n"; }
