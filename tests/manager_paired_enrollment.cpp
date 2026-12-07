@@ -196,7 +196,19 @@ void testRecoveryHttp(){
 	CHECK(verifyManagerCredential(saved.owner.credential,2,password,15,nullptr)==ManagerVerifyResult::Mismatch && verifyManagerCredential(saved.owner.credential,2,nextPassword,15,&wrapping)==ManagerVerifyResult::Match && unwrapVaultKey(actual,slots.owner,saved.binding,wrapping,aead) && !std::memcmp(dek.data(),actual.data(),32));
 	CHECK(deriveRecoveryWrappingKey(previous,wrapping) && !unwrapVaultKey(actual,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrapping,aead));
 	CHECK(deriveRecoveryWrappingKey(next,wrapping) && unwrapVaultKey(actual,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrapping,aead) && !std::memcmp(dek.data(),actual.data(),32));
+	// 復旧開始時には所有者と両鍵リースを失効させる。試行書込みの許可がなければ残数を変更しない。
+	std::copy_n(next.data(),32,previous.data()); const auto after=anchor.writes;
+	const auto login=owner.beginLogin(1,T::VerifiedHttps,port.now); CHECK(login && owner.complete(1,login,true,port.now));
+	auto load=[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; };
+	CHECK(secrets.configureFeature(true,false,{1000,2000}) && secrets.unlockFeature(1,now,yes,load) && secrets.unlockManager(1,now,yes,load));
+	prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok && !owner.authenticated(1,port.now) && !secrets.managerLease(1,port.now) && !secrets.withFeatureKey(now,yes,[](const SecretBuffer<32>&){return true;}));
+	ack(); port.permitted=false; api.advance(); status(3); port.permitted=true; CHECK(anchor.writes==after);
+	prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack(); port.now+=30000; api.advance(); CHECK(anchor.writes==after && !coordinator.writeActive());
+	trial(); peer.channel=2; CHECK(call("/api/v1/owner-recovery-token",id.data(),8)==H::Denied); ack(false); peer.channel=1;
+	CHECK(call("/api/v1/owner-recovery-token",id.data(),8)==H::Ok && written==32); ack(false);
+	CHECK(call("/api/v1/owner-recovery-token",id.data(),8)==H::Denied); ack(false); CHECK(store.loadRecovery(saved) && saved.binding.generation==2 && saved.owner.recoveryAttempts.remaining==7);
+	trial(); token(); CHECK(call("/api/v1/owner-recovery-token",id.data(),8)!=H::Ok); ack(false); CHECK(store.loadRecovery(saved) && saved.binding.generation==2 && saved.owner.recoveryAttempts.remaining==6);
 	// 結果不明時は同一実行中の復旧を再試行できない。
-	std::copy_n(next.data(),32,previous.data()); prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack(); anchor.result=OwnerAnchorWrite::Uncertain; api.advance(); status(4); CHECK(call("/api/v1/owner-recovery-prepare")==H::Denied); ack(false); CHECK(!owner.beginLogin(1,T::VerifiedHttps,port.now));
+	prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack(); anchor.result=OwnerAnchorWrite::Uncertain; api.advance(); status(4); CHECK(call("/api/v1/owner-recovery-prepare")==H::Denied); ack(false); CHECK(!owner.beginLogin(1,T::VerifiedHttps,port.now));
 }
 int main(){ testRecoveryHttp(); testPairedHttp(); testPairedEnrollment(); std::cout<<"paired enrollment PASS\n"; }
