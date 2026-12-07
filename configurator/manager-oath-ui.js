@@ -1,0 +1,71 @@
+// Secure Manager内でのみ使うOATH画面。状態管理は本体の権限判定を代替しない。
+function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard}={}){
+	const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
+	const qr=typeof module!=='undefined'&&module.exports?require('./oath-qr.js'):KeyCoreOathQr;
+	const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
+	const button=text=>{const e=el('button',text);e.type='button';return e;};
+	const input=(type,label)=>{const e=el('input');e.type=type;e.setAttribute('aria-label',label);e.autocomplete='off';return e;};
+	const select=(label,values)=>{const e=el('select');e.setAttribute('aria-label',label);for(const v of values){const o=el('option',v);o.value=v;e.append(o);}e.value=values[0]||'';return e;};
+	const label=(text,node)=>{const e=el('label',text+' ');e.append(node);return e;};
+	const section=el('section'),status=el('p','未取得'),catalogInfo=el('p'),rows=select('登録済み認証情報',[]),details=el('p'),code=el('pre');
+	const password=input('password','操作別再認証用パスフレーズ'),secret=input('password','Base32またはotpauth URI'),issuer=input('text','サービス名'),account=input('text','アカウント名');
+	const type=select('方式',['totp','hotp']),algorithm=select('ハッシュ',['SHA1','SHA256','SHA512']),digits=select('桁数',['6','8']),period=input('number','TOTP周期（秒）'),counter=input('text','HOTP初期カウンター');
+	const image=input('file','QR画像'),preview=button('登録候補を確認'),candidateInfo=el('p'),confirmRegister=input('checkbox','登録内容を確認'),confirmDelete=input('checkbox','削除対象を確認');
+	const refresh=button('一覧を取得'),register=button('この内容を登録'),discard=button('登録候補を破棄'),remove=button('選択項目を削除'),sync=button('PC時刻を同期'),show=button('コード表示'),getCopy=button('コピー用コード取得'),copy=button('クリップボードにコピー');
+	status.setAttribute('role','status');password.maxLength=128;secret.maxLength=4096;issuer.maxLength=account.maxLength=256;period.min='15';period.max='120';period.value='30';counter.maxLength=20;counter.value='0';image.accept='image/png,image/jpeg,image/webp';
+	let active=true,busy=false,epoch=0,catalog=null,candidate=null,previewTimer=null,codeTimer=null,copyBytes=null,previewUntil=0,codeUntil=0;
+	const selected=()=>catalog?.rows.find(r=>r.id.toString()===rows.value)||null;
+	function clearCode(){if(codeTimer!==null)clearTimeout(codeTimer);codeTimer=null;codeUntil=0;if(copyBytes)copyBytes.fill(0);copyBytes=null;client.wipeCode();code.textContent='';}
+	function clearCandidate(){if(previewTimer!==null)clearTimeout(previewTimer);previewTimer=null;previewUntil=0;if(candidate?.secret)candidate.secret.fill(0);candidate=null;secret.value='';image.value='';candidateInfo.textContent='';confirmRegister.checked=false;}
+	function clearCatalog(){catalog=null;rows.replaceChildren();rows.value='';catalogInfo.textContent=details.textContent='';confirmDelete.checked=false;}
+	function controls(){
+		const locked=!active||busy,row=selected();
+		for(const e of [refresh,password,secret,issuer,account,type,algorithm,digits,image,preview,sync])e.disabled=locked;
+		period.disabled=locked||type.value!=='totp';counter.disabled=locked||type.value!=='hotp';rows.disabled=locked||!catalog;
+		confirmRegister.disabled=locked||!candidate||!catalog;register.disabled=confirmRegister.disabled||!confirmRegister.checked;discard.disabled=locked||!candidate;
+		confirmDelete.disabled=locked||!row;remove.disabled=confirmDelete.disabled||!confirmDelete.checked;
+		show.disabled=locked||!row||row.exhausted;getCopy.disabled=show.disabled||typeof clipboard?.writeText!=='function';copy.disabled=locked||!copyBytes||typeof clipboard?.writeText!=='function';
+	}
+	function reset(){++epoch;client.invalidate();clearCode();clearCandidate();clearCatalog();password.value=issuer.value=account.value='';controls();}
+	function draw(value){clearCatalog();catalog=value;if(!value)return;catalogInfo.textContent='登録済み '+value.rows.length+' 件';for(const r of value.rows){const o=el('option',(r.issuer?r.issuer+' / ':'')+r.account+' ('+r.type.toUpperCase()+')');o.value=r.id.toString();rows.append(o);}rows.value=value.rows.length?value.rows[0].id.toString():'';selectRow();}
+	function selectRow(){clearCode();confirmDelete.checked=false;const r=selected();details.textContent=r?(r.issuer?r.issuer+' / ':'')+r.account+' / '+r.type.toUpperCase()+' / '+r.algorithm+' / '+r.digits+'桁'+(r.exhausted?' / カウンター枯渇':''):'';controls();}
+	function keepCandidate(record){
+		let checked;try{checked=importer.encodeRegistration(record);}catch(error){record.secret.fill(0);throw error;}finally{if(checked)checked.fill(0);}
+		candidate=record;candidateInfo.textContent=(record.issuer?record.issuer+' / ':'')+record.account+' / '+record.type.toUpperCase()+' / '+record.algorithm+' / '+record.digits+'桁 / '+(record.type==='totp'?record.period+'秒':'初期カウンター '+record.counter.toString());
+		previewUntil=performance.now()+30000;previewTimer=setTimeout(()=>{clearCandidate();controls();},30000);
+	}
+	function manual(text){
+		if(text.startsWith('otpauth://'))return importer.parseUri(text);
+		const hot=type.value==='hotp';if(hot&&!/^(0|[1-9][0-9]{0,19})$/.test(counter.value))throw Error('invalid counter');
+		return {type:type.value,issuer:issuer.value,account:account.value,algorithm:algorithm.value,digits:Number(digits.value),period:hot?null:Number(period.value),counter:hot?BigInt(counter.value):null,secret:importer.decodeBase32(text)};
+	}
+	function pass(){const b=new TextEncoder().encode(password.value);password.value='';return b;}
+	async function run(fn){if(!active||busy)return;busy=true;const e=epoch;controls();try{await fn(e);}catch{if(active&&e===epoch)status.textContent='操作できませんでした。自動再送は行いません。';}finally{busy=false;if(active)controls();}}
+	function valid(e){return active&&e===epoch;}
+	function showResult(result){
+		if(result.status==='unknown'){status.textContent='結果不明です。再送せず一覧を取得して確認してください。HOTPカウンターは既に進んでいる可能性があります。';return;}
+		if(result.status==='saved'){status.textContent='操作完了。一覧を再取得してください。';return;}
+		if(result.status!=='code'){status.textContent='操作は拒否されました。一覧を再取得してください。';return;}
+		if(result.mode==='display'){code.textContent=new TextDecoder().decode(result.code);status.textContent='コード表示中。5秒後に消去します。';}
+		else{copyBytes=result.code;status.textContent='5秒以内に「クリップボードにコピー」を押してください。';}
+		codeUntil=performance.now()+5000;codeTimer=setTimeout(()=>{clearCode();controls();},5000);
+	}
+	async function operate(fn){return run(async e=>{clearCode();const result=await fn(pass());if(!valid(e)){if(result.code)result.code.fill(0);return;}clearCatalog();clearCandidate();showResult(result);});}
+	refresh.onclick=()=>run(async e=>{clearCode();clearCandidate();const value=await client.refresh();if(!valid(e))return;draw(value);status.textContent=value?'一覧取得完了。':'取得できません。所有者ログインと保存庫解除を確認してください。';});
+	preview.onclick=()=>run(async()=>{const text=secret.value;clearCode();clearCandidate();keepCandidate(manual(text));status.textContent='登録候補を確認してください。シードは表示しません。';});
+	async function readQr(blob){return run(async e=>{clearCode();clearCandidate();const record=await qr.readImage(blob,{alive:()=>valid(e)});if(!valid(e)){record.secret.fill(0);return;}keepCandidate(record);status.textContent='QR登録候補を確認してください。';});}
+	image.onchange=()=>{const blob=image.files?.[0];image.value='';if(blob)return readQr(blob);};
+	secret.onpaste=e=>{if(!Array.from(e.clipboardData?.items||[]).some(item=>item.kind==='file'&&String(item.type).startsWith('image/')))return;e.preventDefault();if(!active||busy)return;try{return readQr(qr.clipboardImage(e.clipboardData));}catch{status.textContent='未対応または不正な画像です。';}};
+	discard.onclick=()=>{if(!busy){clearCandidate();controls();}};
+	register.onclick=()=>{if(register.disabled)return;if(performance.now()>=previewUntil){clearCandidate();controls();return;}const record=candidate;candidate=null;clearCandidate();return operate(async p=>{try{return await client.register(record,p,true);}finally{record.secret.fill(0);}});};
+	remove.onclick=()=>{if(remove.disabled)return;const r=selected();return operate(p=>client.remove(r,p,true));};
+	sync.onclick=()=>{if(!sync.disabled)return operate(p=>client.synchronize(p,true));};
+	show.onclick=()=>{if(show.disabled)return;const r=selected();return operate(p=>client.read(r,'display',p,true));};
+	getCopy.onclick=()=>{if(getCopy.disabled)return;const r=selected();return operate(p=>client.read(r,'copy',p,true));};
+	copy.onclick=async()=>{if(copy.disabled)return;if(performance.now()>=codeUntil){clearCode();controls();return;}const e=epoch;let pending;try{pending=clipboard.writeText(new TextDecoder().decode(copyBytes));}catch{clearCode();controls();status.textContent='コピーできませんでした。';return;}clearCode();controls();try{await pending;if(valid(e))status.textContent='コピーしました。クリップボード履歴に残る場合があります。';}catch{if(valid(e))status.textContent='コピーできませんでした。';}};
+	rows.onchange=selectRow;type.onchange=confirmRegister.onchange=confirmDelete.onchange=controls;
+	section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,copy,code,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
+	root.replaceChildren(section);controls();
+	return {reset,clear(){reset();active=false;controls();root.replaceChildren();}};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={mountOathManager};}

@@ -116,3 +116,7 @@ ManagerHttpRouter登録用の5ルートを追加（oath-list/prepare/auth-begin/
 ## 2026-12-08 Managerブラウザ通信クライアント
 
 KCOL v1一覧の厳密検査、BigInt論理ID、登録・削除・時刻同期・個別表示/コピーの予約→再認証→確定を実装。HTTPS同一origin・CSRF・no-store・redirect拒否・固定パスと応答サイズ検査、機密バイト列消去、結果不明時の再送禁止を維持。PC時刻同期の暫定通信誤差1秒とprepare往復時間検査を追加（PC時計の正当性は保証しない）。Node.js模擬HTTP試験PASS、ローカル回帰に登録。実ブラウザ、DOM、C++ルートとの相互運用、製品ページ登録、QRデコーダー互換性、HIDは未完了。
+
+## 2026-12-08 OATH管理画面の共通UI
+
+mountOathManagerを追加。Base32/otpauth URI/QRファイル/paste画像の登録候補確認、一覧選択・削除確認、PC時刻同期、個別表示/コピーを通信クライアントへ接続できる。候補30秒・コード5秒の暫定表示/保持期限、シード非表示、専用コピー操作、解除/画面終了時のreset/clear契約、結果不明の再送禁止。JS文字列/クリップボード履歴の物理消去は保証しない。Node模擬DOM/ClientとQR認識器の試験PASS、回帰スクリプト登録。実Secureページへの条件付き配信、所有者パネルとの状態連携、実ブラウザ/QR互換性、HID、ARM/実機は未完了。
