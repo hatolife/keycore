@@ -52,10 +52,10 @@ add_test(NAME nkro COMMAND nkro_test)
 ''', build_test=True)
 
 	def test_extra_input_selection(self):
-		self.configure('keyboard_hid', 'if(TARGET keycore::one_shot OR TARGET keycore::key_override OR TARGET keycore::macro)\nmessage(FATAL_ERROR "Unexpected extension")\nendif()')
+		self.configure('keyboard_hid', 'if(TARGET keycore::one_shot OR TARGET keycore::key_override OR TARGET keycore::macro OR TARGET keycore::combo)\nmessage(FATAL_ERROR "Unexpected extension")\nendif()')
 		self.configure('one_shot', error='one_shot requires layer')
-		self.configure('keyboard_hid;layer;one_shot;key_override;macro', f'''
-foreach(name one_shot key_override macro)
+		self.configure('keyboard_hid;layer;one_shot;key_override;macro;combo', f'''
+foreach(name one_shot key_override macro combo)
  add_executable(${{name}}_test "{ROOT.as_posix()}/tests/${{name}}.cpp")
  target_link_libraries(${{name}}_test PRIVATE keycore::${{name}} keycore::keyboard_hid)
  add_test(NAME ${{name}} COMMAND ${{name}}_test)
