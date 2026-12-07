@@ -4,6 +4,7 @@
 #include "manager_http_vault_unlock.hpp"
 #include "manager_vault_mbedtls.hpp"
 #include <keycore/manager_http_owner_auth.hpp>
+#include <keycore/manager_http_owner_ui.hpp>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
 #include <algorithm>
@@ -61,8 +62,8 @@ struct Fixture {
 	ManagerAccess access{{false,true,false}}; unsigned retired=0,calls=0,success=0,failure=0; std::uint32_t trust=1,now=1; bool allow=true;
 	std::string token;
 	bool secureRoutes=false; std::uint64_t logical=0;
-	CredentialStore store; ManagerOwnerSession owner{access}; ManagerSecretLifecycle secrets{access,owner}; VaultMbedTlsAead aead;
-	ManagerHttpCredentialProvider<CredentialStore,Fixture> credentials{owner,secrets,store,*this,8};
+	CredentialStore store; ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner}; ManagerSecretLifecycle secrets{access,owner}; VaultMbedTlsAead aead;
+	ManagerHttpCredentialProvider<CredentialStore,Fixture> credentials{owner,coordinator,secrets,store,*this,8};
 	ManagerHttpOwnerAuth<decltype(credentials)> ownerRoute{access,owner,credentials};
 	ManagerHttpVaultUnlock<decltype(credentials),VaultMbedTlsAead> vaultRoute{access,owner,secrets,credentials,aead};
 	const ManagerHttpRoute routes[2]={ownerRoute.route(),vaultRoute.route()}; ManagerHttpRouter<2> router{access,routes};
@@ -79,12 +80,12 @@ struct Fixture {
 		}
 	}
 	bool connected(const ManagerHttpPeer& p) const{ return allow && trust==1 && p.channel==logical && p.generation==access.generation() && access.mode()==ManagerMode::Secure; }
-	bool authenticationPermitted(const ManagerHttpPeer& p) const{ return connected(p); }
+	bool authenticationPermitted(const ManagerHttpPeer& p){ return connected(p) && coordinator.activeWritePermitted(now); }
 	std::uint32_t clock() const{ return now; }
 	std::uint32_t trustGeneration() const{ return trust; }
 	bool startTls(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ CHECK(g==trust && g); return t.start(identity.cert,identity.key,mbedtls_ctr_drbg_random,&rng.rng,&b,Bio::send,Bio::recv); }
 	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
-	bool render(const ManagerHttpRequest&,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n){ CHECK(p.transport==ManagerTransport::VerifiedHttps); if(secureRoutes){ if(!router.beginUi(p)){ return false; } logical=p.channel; } token=csrf; if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,token.size(),nullptr,out,cap,n) || token.size()>cap-n){ return false; } std::memcpy(out+n,token.data(),token.size()); n+=token.size(); return true; }
+	bool render(const ManagerHttpRequest& req,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){ CHECK(p.transport==ManagerTransport::VerifiedHttps); if(secureRoutes){ if(!router.beginUi(p)){ return false; } logical=p.channel; } token=csrf; if(secureRoutes){ return ManagerHttpOwnerUi::render(req,access,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,n,tail)==ManagerUiResult::Ok; } if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,token.size(),nullptr,out,cap,n) || token.size()>cap-n){ return false; } std::memcpy(out+n,token.data(),token.size()); n+=token.size(); return true; }
 	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); ++calls; if(secureRoutes){ return router.dispatch(r,p,time,out,cap,n); } std::memcpy(out,"abc",3); n=3; return ManagerHttpStatus::Ok; }
 	bool permit(const ManagerHttpPeer& p){ CHECK(p.transport==ManagerTransport::VerifiedHttps); return allow && (!secureRoutes || router.permit(p,now)); }
 	void responseComplete(std::uint64_t id,bool ok){ if(secureRoutes){ router.responseComplete(id,ok,now); } if(ok){ ++success; }else{ ++failure; } }
@@ -131,7 +132,7 @@ void exchange(Random& rng,Identity& identity){
 }
 void testOwnerVault(Random& rng,Identity& identity){
 	Fixture f(rng,identity,true); std::string csrf;
-	f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); const auto response=request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n"); csrf=response.substr(response.size()-32); }
+	f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); const auto response=request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n"); const auto split=response.find("\r\n\r\n"); CHECK(split!=std::string::npos && response.size()>5120 && response.find("Content-Length: "+std::to_string(response.size()-split-4)+"\r\n")!=std::string::npos && response.find("owner-enrollment-prepare")!=std::string::npos && response.find(f.token)!=std::string::npos); csrf=f.token; }
 	auto post=[&](const char* path,const std::string& body){ f.accept(); Client c(f,identity.cert,"keycore.test"); handshake(f,c); return request(f,c,std::string("POST /api/v1/")+path+" HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: "+std::to_string(body.size())+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"+body); };
 	auto begin=[&](){ const auto response=post("owner-login-begin",""); CHECK(response.find("200 OK")!=std::string::npos); const auto split=response.find("\r\n\r\n"); CHECK(split!=std::string::npos && response.size()==split+8); return response.substr(split+4); };
 	CHECK(post("vault-unlock","test passphrase").find("403 Forbidden")!=std::string::npos);

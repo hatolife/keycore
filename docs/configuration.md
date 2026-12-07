@@ -110,3 +110,24 @@ v1/v2の変換は全画像検証後に同一Payload内で行い、改訂を1増�
 HTTP本文上限4096Bを維持するため、画像長が2048Bを超えるRuntimeではPOST /api/v1/configuration-prepare-base (基準画像全体)で8Bの準備IDを返し、POST /api/v1/configuration-prepare-candidate (準備ID8B+候補画像全体)で物理承認対象IDを返す。基準応答の配送完了前、チャネル/接続世代/transport/FIDO世代不一致、期限失効、基準変更時は候補を受理しない。候補検証完了まで物理承認を要求しない。取消には現在の準備IDを使用できる。従来の単一準備要求は小さい画像に対して維持する。
 
 KCH v2起動判定では新領域が両方未確定の場合だけ旧8KiBを調べる。意味的破損・読取り異常時の初期化は禁止。旧8KiBは空Dance/空拡張の現用プロファイルへ変換し、明示承認で新領域にだけ保存する。Managerの履歴編集/容量変更は確定画像と操作の完全一致、単回確認を要求する。製品側の選択、明示移行UI、履歴画像読出し、ブラウザ対応は未接続。
+
+### SS44評価構成への接続（2026-12-07）
+
+KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1の明示評価版では新ストアとKCHI v2のNCMを選択する。通常版は従来の保存形式を維持する。履歴診断source=4は旧KCH v1、5はKCH v2、6は旧8KiB（新ストアによる読出し）。op23はsource=5に限定し、改訂u32 LE（offset4）、使用量u32 LE（offset8）、容量20192B（offset12）を返す。履歴準備要求48Bのkind=7は移行、8は復帰。offset0の改訂とoffset4のkind以外は0とし、既存の物理承認・確定処理を使用する。KCHI v1/v2両対応の画面では全入力設定を保持して編集・差分表示・試験適用する。Vial拡張直接変換・バックアップ・実機評価は未完了。
+
+## Secure初回所有者登録の内部HTTP契約（ホスト評価）
+
+既存のManagerHttpRouterに追加できるManagerHttpEnrollmentは未登録の所有者ストアと同一Enrollmentインスタンスを専有し、同一ManagerWriteCoordinator、検証済みHTTPS論理チャネル、信頼済み時刻・乱数・Flash実行区間を受け取る。HTTP本文のフラグを許可証拠に使わない。製品ルートは未登録。
+
+| POST /api/v1/ 以下 | 本文 | 応答 |
+|---|---|---|
+| owner-enrollment-prepare | 空 | 予約ID 8B LE |
+| owner-enrollment-begin | ID 8B + パスフレーズ8〜128B | 復旧キー32B |
+| owner-enrollment-confirm | 初回ID 8B + 復旧キー32B | 別の予約ID 8B LE |
+| owner-enrollment-commit | 確定予約ID 8B | 1B（1: pending） |
+| owner-enrollment-status | 確定予約ID 8B | 1B（1: pending、2: saved、3: aborted、4: uncertain） |
+| owner-enrollment-cancel | 現在の予約ID 8B | 1B（3: aborted） |
+
+準備応答配送後に初回の新規物理承認、復旧キーの配送完了と明示再入力後に別の新規物理承認を要求する。復旧キーの送信は一度限りで、配送失敗時は登録候補を破棄する。確定応答配送後、外側の安全な書込み実行区間でadvanceを呼び出す。登録中は論理チャネル・アクセス/FIDO世代を拘束し、全体120秒、予約/書込みは既存30秒制限を使用する。結果不明時は同じ実行中の再登録を拒否する。登録成功は所有者認証成功と別である。
+
+ManagerHttpCredentialProviderはログイン・保存庫解除の実試行に共通Coordinatorの認証専用排他を取得し、試行保存、KDF、検証、鍵解除まで生存と書込み許可を検査する。製品Portと永続ストアは各物理書込み境界でも許可を再確認する必要がある。物理承認不要の認証処理は一般設定の書込み権限を発行しない。独立アンカーと個体信頼登録の前提が成立するまでSecure製品有効化は禁止する。

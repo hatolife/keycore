@@ -70,6 +70,7 @@ public:
 	}
 	// 現在の接続と認証試行が一致する場合だけ認証プロバイダーを実行する。
 	bool pendingAttempt(std::uint64_t channel,std::uint32_t id,std::uint32_t now){ poll(now); return id && id==attempt_.id && channel==attempt_.channel; }
+	bool pendingReauth(std::uint64_t channel,std::uint32_t id,Operation op,std::uint64_t target,std::uint32_t now){ return pendingAttempt(channel,id,now) && live(channel) && target && attempt_.target==target && attempt_.op==op && critical(op); }
 	// verifiedは専用PIN等の信頼済み内部プロバイダーの検証結果だけを受け取る。
 	bool complete(std::uint64_t channel,std::uint32_t id,bool verified,std::uint32_t now){
 		poll(now);

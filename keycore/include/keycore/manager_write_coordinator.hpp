@@ -12,7 +12,7 @@ class ManagerWriteCoordinator {
 	ManagerTransport transport_=ManagerTransport::Http;
 	std::uint32_t pendingSession_=0,activeSession_=0,requested_=0;
 	std::uint64_t serial_=0,fidoGeneration_=1,activeTicket_=0;
-	bool physicalRequired_=false;
+	bool physicalRequired_=false,authentication_=false;
 	static bool operation(ManagerWriteKind kind,ManagerOperation& op){
 		switch(kind){
 		case ManagerWriteKind::Apply: op=ManagerOperation::ApplyKeymap; return true;
@@ -31,6 +31,7 @@ class ManagerWriteCoordinator {
 		pending_={}; pendingSession_=0; physicalRequired_=false;
 	}
 	bool sameOwner(const ManagerWriteTarget& t,std::uint32_t session,std::uint32_t now){
+		if(t.kind==ManagerWriteKind::EnrollOwner || t.kind==ManagerWriteKind::AuthenticateOwner){ return !session && access_.admit(ManagerOperation::OwnerAuthenticate,{ManagerTransport::VerifiedHttps,false,false,false,false,t.generation}); }
 		if(!session){ return access_.mode()==ManagerMode::Basic; }
 		return access_.mode()==ManagerMode::Secure && owner_.sessionId(t.channel,now)==session;
 	}
@@ -61,15 +62,47 @@ public:
 		if(!reserve(t,transport,now)){ return false; }
 		out=t; return true;
 	}
+	// 初回所有者登録専用。Virginは保護ストアを検証した内部結果とし、一般書込みの未認証許可には使用しない。
+	bool reserveEnrollment(std::uint64_t channel,ManagerTransport transport,std::uint32_t now,bool virgin,ManagerWriteTarget& out){
+		out={};
+		if(!virgin || !poll(now) || pending_.target || serial_==UINT64_MAX || transport!=ManagerTransport::VerifiedHttps || !access_.admit(ManagerOperation::OwnerAuthenticate,{transport,false,false,false,false,access_.generation()})){ return false; }
+		const ManagerWriteTarget t{access_.generation(),channel,serial_+1,ManagerWriteKind::EnrollOwner};
+		if(!fence_.reserve(t,access_.generation(),now)){ return false; }
+		pending_=t; pendingSession_=0; physicalRequired_=true; transport_=transport; requested_=now; serial_=t.target; out=t; return true;
+	}
+	// 一般beginWriteでは登録予約を消費できない。毎回新しい物理承認を要求する。
+	std::uint64_t beginEnrollment(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now,bool virgin){
+		if(active_.target || !poll(now) || !(pending_==t) || t.kind!=ManagerWriteKind::EnrollOwner){ return 0; }
+		if(!virgin || transport!=ManagerTransport::VerifiedHttps || transport!=transport_ || !sameOwner(t,0,now)){ cancelReservation(t); return 0; }
+		const auto id=fence_.beginWrite(t,true,access_.generation(),now); clear();
+		if(!id){ return 0; }
+		active_=t; activeSession_=0; activeTicket_=id; return id;
+	}
+	// 認証試行の永続消費と照合・復元だけを即時排他する。現在の内部試行が必要で、物理承認や一般書込み権限は発行しない。
+	std::uint64_t beginAuthentication(std::uint64_t channel,ManagerTransport transport,std::uint32_t attempt,std::uint32_t now){
+		if(!poll(now) || active_.target || transport!=ManagerTransport::VerifiedHttps || !access_.admit(ManagerOperation::OwnerAuthenticate,{transport,false,false,false,false,access_.generation()}) || !owner_.pendingAttempt(channel,attempt,now)){ return 0; }
+		if(pending_.target){
+			ManagerOperation op{};
+			if(!pendingSession_ || pending_.channel!=channel || transport_!=transport || !operation(pending_.kind,op) || !owner_.pendingReauth(channel,attempt,op,pending_.target,now)){ return 0; }
+			const auto id=fence_.beginReservedAuthentication(pending_,access_.generation(),now); if(!id){ return 0; }
+			active_=pending_; activeSession_=pendingSession_; activeTicket_=id; authentication_=true; return id;
+		}
+		if(serial_==UINT64_MAX){ return 0; }
+		const ManagerWriteTarget t{access_.generation(),channel,serial_+1,ManagerWriteKind::AuthenticateOwner};
+		if(!fence_.reserve(t,access_.generation(),now)){ return 0; }
+		serial_=t.target; const auto id=fence_.beginWrite(t,false,access_.generation(),now);
+		if(!id){ return 0; }
+		active_=t; activeSession_=0; activeTicket_=id; authentication_=true; return id;
+	}
 	bool reservationValid(const ManagerWriteTarget& t,std::uint32_t now){ return poll(now) && pending_.target && pending_==t; }
 	// 信頼済み本体の物理入力層に、現在承認が必要な対象だけを通知する。
-	ManagerWriteTarget physicalTarget(std::uint32_t now){ if(!poll(now) || !physicalRequired_){ return {}; } return pending_; }
+	ManagerWriteTarget physicalTarget(std::uint32_t now){ if(!poll(now) || active_.target || !physicalRequired_){ return {}; } return pending_; }
 	bool physicalFor(const ManagerWriteTarget& target,std::uint64_t event,std::uint32_t now){ return target.target && physicalTarget(now)==target && physical(event,now); }
 	bool cancelReservation(const ManagerWriteTarget& t){ if(!pending_.target || !(pending_==t)){ return false; } fence_.invalidate(); clear(); return true; }
 	// 操作別の再認証は同じ予約に対してのみ開始する。
 	std::uint32_t beginReauth(const ManagerWriteTarget& t,std::uint32_t now){
 		ManagerOperation op{};
-		if(!poll(now) || !(pending_==t) || !pendingSession_ || !operation(t.kind,op)){ return 0; }
+		if(!poll(now) || active_.target || !(pending_==t) || !pendingSession_ || !operation(t.kind,op)){ return 0; }
 		return owner_.beginReauth(t.channel,op,t.target,now);
 	}
 	bool physical(std::uint64_t event,std::uint32_t now){
@@ -77,7 +110,7 @@ public:
 		return ok && approved && physicalRequired_;
 	}
 	std::uint64_t beginWrite(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now){
-		if(active_.target){ return 0; }
+		if(active_.target || t.kind==ManagerWriteKind::EnrollOwner || t.kind==ManagerWriteKind::AuthenticateOwner){ return 0; }
 		ManagerOperation op{};
 		if(!poll(now) || !(pending_==t) || transport!=transport_ || !operation(t.kind,op)){ fence_.invalidate(); clear(); return 0; }
 		const bool physical=physicalRequired_; const auto session=pendingSession_;
@@ -98,7 +131,13 @@ public:
 	// 実FlashポートがIRQ停止中の最終検査で使用する。内部の実行中ticketは外部へ公開しない。
 	bool activeWritePermitted(std::uint32_t now){ return activeTicket_ && canContinue(activeTicket_,now); }
 	bool writeActive() const{ return activeTicket_!=0; }
-	bool finishWrite(std::uint64_t id){ if(!fence_.finishWrite(id)){ return false; } active_={}; activeSession_=0; activeTicket_=0; return true; }
+	bool finishWrite(std::uint64_t id){ if(!fence_.finishWrite(id)){ return false; } active_={}; activeSession_=0; activeTicket_=0; authentication_=false; return true; }
+	// 失敗した操作別再認証では、元の物理承認と予約も失効させる。
+	bool finishAuthentication(std::uint64_t id,bool accepted){
+		if(!authentication_ || !id || id!=activeTicket_){ return false; }
+		if(!accepted && pending_.target && pending_==active_){ cancelReservation(pending_); }
+		return finishWrite(id);
+	}
 	void channelClosed(std::uint64_t channel){
 		owner_.channelClosed(channel);
 		if(channel && (pending_.channel==channel || active_.channel==channel)){ fence_.invalidate(); clear(); }

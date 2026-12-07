@@ -2,4 +2,4 @@ variant=nkro
 variant=combo-macro
 variant=one-shot-override
 variant=compact-history
-source=179375139288c0e1b0f37bbac1e3024f0d2a0d11
+source=3920814da9e822dbaf6117ee6bf0612eb0a582a9

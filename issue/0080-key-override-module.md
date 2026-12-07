@@ -2,7 +2,7 @@
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
 状態: 作業中
-進捗: SS44評価ARM・KCIX一括RAM反映/読戻し・JS相互運用合格。Manager製品接続・永続化・Vial・実機残り。
+進捗: SS44評価ARM・Manager/KCH v2・Vial Key Override限定変換のホスト合格。未対応オプション・実機残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -41,3 +41,9 @@ a29fb4e/d3ffda2/1c8e0a8: Tap/Hold/Danceの物理キー単位、Combo1、Macro8�
 ## 2026-12-07 共通設定接続
 
 cc23388/dacb960/344364d: KCIXの検証・SS44一括RAM適用/読戻し・C++/JS相互運用を追加。既定構成・固定評価割当・物理承認経路は変更しない。試験結果と可変長履歴候補は [0089](0089-expansion.md) を参照。製品のManager・永続化・Vial・実機は未完成。
+
+## 2026-12-07 Vial入力拡張の限定移行
+
+753313b/ef9354a: 有効・押下時のみ・再登録なし・別キーで解除なし（options=0xb1）に限定して変換。左右いずれかの修飾条件等は拒否。完全なQMK挙動互換ではない。
+
+GCC/Clang C++14 ASan/UBSanの実Codec相互運用、Python/JSバイト一致、Chromiumオフライン移行試験合格。実USB・実機は未検証。

@@ -38,3 +38,28 @@ KCHIの `--inspect` は変換可能なら終了コード0、阻害項目があ�
 ## SS44本体Managerへの移行
 
 変換済み1952B KCHIを本体の編集画面で現用設定の読込み後に選択し、「KCHIを編集候補に読み込む」を実行する。Board ID、寸法、KCKM/KCTD CRC・形式を検査し、通常キーとTap Danceの差分を表示する。読み込みだけでは本体への通信や書込みを行わない。変更を予約し、別の新規物理承認後にRAM適用・全画像読戻しを行う。Flash保存は別操作。一般タイミング設定と未対応のVial機能はレポートに残し、移行したとは扱わない。実機検証は後日。
+
+## SS44入力拡張付きKCHI v2移行
+
+```sh
+python3 tools/import_vial_complete.py layout.vil --inspect
+python3 tools/import_vial_complete.py layout.vil --output layout.kchi --accept-behavior-differences
+```
+
+44キー×5層のSS44可変長履歴評価構成向け3072B KCHI v2を出力する。オフラインHTMLの「SS44用KCHI v2」でも同じ変換を利用できる。通常のKCKM/KCHI v1出力は従来どおり。原本・既存出力を上書きしない。行優先または明示した全物理キー順序表を使用する（実機と一致するか確認すること）。
+
+| 機能 | 対応範囲 |
+|---|---|
+| Combo | 2〜4通常キー、単一出力、物理位置が一意な組合せ。5層の全16有効集合を照合し、最高層ごとの物理集合が定まらない場合は拒否。最大16規則。settings 2の1〜100msが必要。 |
+| Macro | 全層で同じ物理トリガー1個。tap/down/up/delay、平衡したキー操作（最大64ステップ・8同時保持、待機1〜5000ms・合計20000ms）。settings 18は指定時に反映。文字列・複数非空スロットは拒否。 |
+| One Shot | 全層で同じOSM/OSLトリガー最大8個。settings 6の明示タイムアウト1〜60000msが必要。無期限・混合左右修飾・レイヤー依存割当は拒否。 |
+| Key Override | 有効・押下時のみ・再登録なし・別キーで解除なしのoptions=0xb1に限定。通常usage・修飾付き置換、最大32規則。左右いずれかの修飾条件等は拒否。 |
+| Tap Dance | 既存の限定変換を維持。 |
+
+設定トリガー用の予約キー・割当競合・容量超過を拒否する。マウス・QK_BOOTの除外は従来どおり明示指定のみ可能。入力拡張モードでは未対応の追加機能を一括除外するオプションを提供しない。VialとKeyCoreの処理順・タイミング・ロック等には挙動差があるため、変換可能でも動作一致を保証しない。CLIは挙動差の明示承認を要求する。事前検査の変換失敗は終了コード1、標準エラーの診断を返す（全阻害項目の一括JSON出力は未対応）。一般設定はレポートに残る。
+
+本体Managerの編集画面でKCHI v2を候補として読み込み、差分を確認し、既存の予約・物理承認・RAM適用・読戻し・Flash保存の順に進める。KCHI v2は空のKCIXも含めて入力拡張全体を置換する。KCHI v1は現用KCIXを保持する。旧ファームウェア向けにはv1を使用する。変換ツールは本体へ通信しない。
+
+**KCHI v2、Vial原本、変換レポートはローカルで管理する。** マクロに機密性のあるキー列が含まれる可能性があり、生成画像は暗号化されていない。入力に含まれるMacroの文字列を診断へ転記しない。実機および実ブラウザHTTPでの移行受入は未実施。
+
+参照: Vial GUIの `src/main/python/macro/macro_action.py`、`protocol/key_override.py`、`keycodes/keycodes.py`、`src/main/resources/base/qmk_settings.json`（vial-kb/vial-gui）。変換は保存形式と対応する意味を照合した独立実装。

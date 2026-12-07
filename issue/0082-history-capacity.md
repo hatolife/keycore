@@ -2,7 +2,7 @@
 
 親: [0015](0015-keymap-journal.md)
 状態: 作業中
-進捗: 48KiB KCH v2初期化・承認保存/読戻し・Manager履歴制御の模擬Flash試験合格。製品入口/画面/実機残り。
+進捗: 48KiB KCH v2のSS44明示評価構成・Manager移行/容量表示・模擬Flash試験合格。実機評価残り。
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -194,3 +194,11 @@ SS44の既存Basic編集ページとNCM実配線に `/api/v1/history-diagnostic`
 - d308515: 確定履歴の診断情報、ManagerHistoryWriteとの編集/容量変更接続。確認番号と全確定画像/編集内容/改訂を拘束し、再使用やRAM変更を拒否。別の全履歴バッファは追加しない。
 
 検証: Clang C++14 ASan/UBSan 共通112/112、SS44 35/35、モジュール選択8/8、GCC/Clang対象結合試験PASS。旧8KiB/空Flash/移行/復元は模擬Flash。前回のARM回帰生成 [47791620118](https://github.com/hatolife/keycore/actions/runs/47791620118) は成功。今回の実装はまだ製品master.cppから選択しない。実際のHTTP通信/USB/Flash/電断、RAMピーク、新形式の画面/明示移行操作、履歴画像の読出し、Vial/バックアップは未完了。旧製品ストアの通常動作を変更しない。
+
+## 2026-12-07 SS44可変長履歴評価構成とManager UI
+
+- 4646328/a960aed: 個体ID拘束、確定履歴KCHI v2読出し、SS44 master/NCMに明示評価構成を接続。通常構成は維持する。
+- 6f7e1d4/63adcc5/f41c852: KCHI v1/v2編集と分割HTTP、KCIX JSON編集、物理承認付き移行・復帰、実使用容量表示。v1のVial変換画像を読み込む際は現用KCIXを保持する。Vial拡張の直接変換は未実装。
+- b0ed12a/1793751: 拡張HTMLの全応答ホスト試験容量を16384Bへ更新し、5120B分割配信を検証。実機の応答作業領域は拡張しない。
+
+検証: Clang C++14 ASan/UBSan 共通112/112・SS44 35/35、モジュール選択8/8、生成UI整合性と新旧Node模擬画面試験PASS。最初の統合ARM生成 [47814878543](https://github.com/hatolife/keycore/actions/runs/47814878543) 成功、Flash 724736/999424B、静的RAM 222892/270336B、予約領域境界2831ブロックPASS。画面・移行追加後のARM生成は要求済み（artifact-build c3ca9d2）。実際のUSB通信・Flash電断・実行時RAMピークは未検証。通常版への既定化、Vial拡張直接変換、バックアップ、機密経路は残る。

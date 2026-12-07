@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 namespace keycore {
-enum class ManagerWriteKind : std::uint8_t { Apply, Save, ProtectedSetting, Reset, DeletePasskey, EditPasskeyMetadata };
+enum class ManagerWriteKind : std::uint8_t { Apply, Save, ProtectedSetting, Reset, DeletePasskey, EditPasskeyMetadata, EnrollOwner, AuthenticateOwner };
 struct ManagerWriteTarget {
 	std::uint32_t generation=0;
 	std::uint64_t channel=0,target=0;
@@ -15,7 +15,7 @@ class ManagerWriteFence {
 	ManagerWriteTarget pending_{},active_{};
 	bool clockSeen_=false,approved_=false,invalidated_=false;
 	void clear(){ pending_={}; approved_=false; }
-	bool valid(const ManagerWriteTarget& t) const{ return t.generation && t.generation==generation_ && t.channel && t.target && static_cast<unsigned>(t.kind)<=static_cast<unsigned>(ManagerWriteKind::EditPasskeyMetadata); }
+	bool valid(const ManagerWriteTarget& t) const{ return t.generation && t.generation==generation_ && t.channel && t.target && static_cast<unsigned>(t.kind)<=static_cast<unsigned>(ManagerWriteKind::AuthenticateOwner); }
 	std::uint64_t next(){ if(serial_==UINT64_MAX){ return 0; } return ++serial_; }
 public:
 	ManagerWriteFence()=default;
@@ -48,6 +48,11 @@ public:
 		if(!poll(generation,now) || !valid(t) || write_ || fido_){ return 0; }
 		const bool ok=pending_==t && (!requirePhysical || approved_);
 		clear(); if(!ok){ return 0; }
+		write_=next(); if(write_){ active_=t; invalidated_=false; } return write_;
+	}
+	// 同じ予約に対する認証試行だけを排他し、対象・物理承認・元の期限を保持する。
+	std::uint64_t beginReservedAuthentication(const ManagerWriteTarget& t,std::uint32_t generation,std::uint32_t now){
+		if(!poll(generation,now) || !valid(t) || !(pending_==t) || write_ || fido_){ return 0; }
 		write_=next(); if(write_){ active_=t; invalidated_=false; } return write_;
 	}
 	// 失効後は新しい不可逆処理を開始しない。既に開始した処理は安全境界まで排他を維持する。

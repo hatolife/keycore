@@ -53,7 +53,7 @@ main(){
 		command -v "$cmd" >/dev/null 2>&1 || fail "Missing tool: $cmd (see --install-deps)"
 	done
 	# 呼び出し元の実験構成を引き継がず、既知のビルド構成を生成する。
-	unset KEYCORE_BOARD_DIR KEYCORE_PICO_BOARD KEYCORE_SS44_UNIFIED KEYCORE_SS44_NKRO_PREVIEW KEYCORE_SS44_COMBO_MACRO_PREVIEW KEYCORE_ENTROPY_EXPERIMENTAL_ROSC KEYCORE_SPLIT_RAW_EVIDENCE KEYCORE_EXTERNAL_RAM_CONFIG KEYCORE_EXTERNAL_FLASH_RESTORE KEYCORE_SS44_CONFIG_APPROVAL_STYLE KEYCORE_SS44_CONFIG_APPROVAL_SOURCE KEYCORE_SS44_APPROVAL_SAVE_PREVIEW KEYCORE_SS44_CONFIG_NOTICE KEYCORE_SS44_TAP_DANCE_PREVIEW KEYCORE_SS44_HISTORY48_PREVIEW KEYCORE_SS44_FIDO_LOCAL_PRESENCE KEYCORE_EXPERIMENTAL_RESERVED_PORT KEYCORE_EXPERIMENTAL_USB_COMPLETION KEYCORE_EXPERIMENTAL_SAVE_WRITE KEYCORE_MANAGER_NCM_PREVIEW KEYCORE_MANAGER_NCM_AUTO_START KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC KEYCORE_RESERVE_KEYMAP_FLASH
+	unset KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW KEYCORE_SS44_COMPACT_HISTORY_PREVIEW KEYCORE_SS44_MANAGER_NCM_PREVIEW KEYCORE_BOARD_DIR KEYCORE_PICO_BOARD KEYCORE_SS44_UNIFIED KEYCORE_SS44_NKRO_PREVIEW KEYCORE_SS44_COMBO_MACRO_PREVIEW KEYCORE_ENTROPY_EXPERIMENTAL_ROSC KEYCORE_SPLIT_RAW_EVIDENCE KEYCORE_EXTERNAL_RAM_CONFIG KEYCORE_EXTERNAL_FLASH_RESTORE KEYCORE_SS44_CONFIG_APPROVAL_STYLE KEYCORE_SS44_CONFIG_APPROVAL_SOURCE KEYCORE_SS44_APPROVAL_SAVE_PREVIEW KEYCORE_SS44_CONFIG_NOTICE KEYCORE_SS44_TAP_DANCE_PREVIEW KEYCORE_SS44_HISTORY48_PREVIEW KEYCORE_SS44_FIDO_LOCAL_PRESENCE KEYCORE_EXPERIMENTAL_RESERVED_PORT KEYCORE_EXPERIMENTAL_USB_COMPLETION KEYCORE_EXPERIMENTAL_SAVE_WRITE KEYCORE_MANAGER_NCM_PREVIEW KEYCORE_MANAGER_NCM_AUTO_START KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC KEYCORE_RESERVE_KEYMAP_FLASH
 	unset PICOTOOL_FORCE_FETCH_FROM_GIT PICOTOOL_FETCH_FROM_GIT_PATH
 	# CMake 4と旧Mbed TLSの互換性を指定し、固定SDKには変更を加えない。
 	export CMAKE_POLICY_VERSION_MINIMUM=3.5
@@ -116,9 +116,59 @@ main(){
 	sha256sum -c build/wsl-SHA256SUMS
 	cat build/wsl-SHA256SUMS
 	git rev-parse HEAD > build/wsl-keycore-commit.txt
+	step 'Collect UF2 files'
+	collect_uf2 "$@"
 	printf '\nBuild complete: %s (%s UF2 files)\n' "$mode" "$#"
 	printf 'Host tests, USB hardware tests and firmware flashing are not performed.\n'
 }
+
+collect_uf2(){ (
+	# 今回の構成だけを集約し、前回の生成物と混在させない。
+	mkdir -p build/uf2
+	revision=$(git rev-parse HEAD)
+	short_revision=$(git rev-parse --short=7 HEAD)
+	stamp=$(TZ=JST-9 date +%Y%m%d-%H%M%S)
+	out="build/uf2/$stamp.$short_revision"
+	[ ! -e "$out" ] || fail "UF2 output already exists: $out"
+	stage=$(mktemp -d build/uf2/.pending.XXXXXX)
+	# 失敗時は未完成の集約先だけを削除する。
+	trap 'rm -rf -- "$stage"' 0
+	for uf2 in "$@"; do
+		case "$uf2" in
+			build/pico-minimal/pico_fido.uf2) name=keycore-pico-minimal.uf2 ;;
+			build/pico-integrated/pico_fido.uf2) name=keycore-pico-integrated.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2) name=keycore-ss44-master-fixed.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated-unified/pico_fido.uf2) name=keycore-ss44-unified.uf2 ;;
+			build/ss44-slave/ss44_slave.uf2) name=keycore-ss44-slave-fixed.uf2 ;;
+			build/pico-split/pico_split_master.uf2) name=keycore-pico-split-master.uf2 ;;
+			build/pico-split/pico_split_slave.uf2) name=keycore-pico-split-slave.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2) name=keycore-ss44-master-reserved-experimental.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2) name=keycore-ss44-master-split-v2-experimental.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48/pico_fido.uf2) name=keycore-ss44-master-history48-experimental.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-initial-unified-evaluation.uf2 ;;
+			build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2) name=keycore-pico-manager-ncm-entropy-evaluation.uf2 ;;
+			*) fail "Unknown UF2 configuration: $uf2" ;;
+		esac
+		[ ! -e "$stage/$name" ] || fail "Duplicate UF2 output: $name"
+		cp "$uf2" "$stage/$name"
+		cmp -s "$uf2" "$stage/$name" || fail "UF2 copy verification failed: $name"
+		printf '%s\t%s\n' "$name" "$uf2" >> "$stage/source-paths.tsv"
+	done
+	(
+		cd "$stage"
+		sha256sum ./*.uf2 > SHA256SUMS
+		sha256sum -c SHA256SUMS
+	)
+	printf '%s\n' "$revision" > "$stage/keycore-commit.txt"
+	git status --porcelain > "$stage/keycore-worktree-status.txt"
+	mv -T -- "$stage" "$out"
+	trap - 0
+	# 最後に成功した集約結果を固定パスから参照できるようにする。
+	ln -sfnT "$(basename "$out")" build/uf2/latest
+	printf '\nUF2 output: %s/%s\n' "$root" "$out"
+	printf 'Latest UF2: %s/build/uf2/latest\n' "$root"
+	ls -1 "$out"/*.uf2
+); }
 build_ss44(){
 	env KEYCORE_BOARD_DIR="$root/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero "$@" sh scripts/build-auth.sh integrated
 }

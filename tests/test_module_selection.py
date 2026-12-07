@@ -81,6 +81,10 @@ add_executable(history_compact_snapshot_test "{ROOT.as_posix()}/tests/history_co
 target_link_libraries(history_compact_snapshot_test PRIVATE keycore::storage_journal keycore::tap_dance keycore::one_shot keycore::key_override keycore::macro keycore::combo)
 enable_testing()
 add_test(NAME history_compact_snapshot COMMAND history_compact_snapshot_test)
+add_executable(vial_complete_decode_test "{ROOT.as_posix()}/tests/vial_complete_decode.cpp")
+target_link_libraries(vial_complete_decode_test PRIVATE keycore::storage_journal keycore::tap_dance keycore::one_shot keycore::key_override keycore::macro keycore::combo)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME vial_complete_import COMMAND "${{CMAKE_COMMAND}}" -E env "KEYCORE_VIAL_COMPLETE_DECODER=$<TARGET_FILE:vial_complete_decode_test>" "${{Python3_EXECUTABLE}}" "{ROOT.as_posix()}/tests/test_import_vial_complete.py")
 ''', build_test=True)
 
 	def test_oath_selection(self):
