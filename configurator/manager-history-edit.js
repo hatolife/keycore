@@ -22,8 +22,8 @@ function mountHistoryEditor(root,csrf){
 		const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
 		try{
 			const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
-			if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size))throw Error('HTTP error');
-			const data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==size)throw Error('Response error');return data;
+			if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream')throw Error('HTTP error');
+			const n=configurationResponseSize(r,size),data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==n)throw Error('Response error');return data;
 		}finally{clearTimeout(timer);controller=null;}
 	}
 	async function run(task,failed){if(!active||busy)return;busy=true;sync();try{await task();}catch(e){if(active)failed(e);}finally{busy=false;sync();}}
@@ -67,21 +67,21 @@ function mountHistoryEditor(root,csrf){
 	function diff(){
 		trialDiff.replaceChildren();const a=configurationMap(trial.current),b=configurationMap(trial.target);
 		b.actions.forEach((row,i)=>{if(row.some((v,j)=>v!==a.actions[i][j]))trialDiff.append(el('li','L'+Math.floor(i/44)+' Key '+i%44+': '+a.actions[i].join('/')+' → '+row.join('/')));});
-		const x=configurationDance(trial.current),y=configurationDance(trial.target);if(!equal(x,y))trialDiff.append(el('li',describeDance(x,a)+' → '+describeDance(y,b)));
+		const x=configurationDance(trial.current),y=configurationDance(trial.target);if(!equal(x,y))trialDiff.append(el('li',describeDance(x,a)+' → '+describeDance(y,b)));const e=configurationExtensions(trial.current),f=configurationExtensions(trial.target);if(!equal(e,f))trialDiff.append(el('li','入力拡張: '+configurationExtensionRows(trial.current)+' → '+configurationExtensionRows(trial.target)));
 	}
 	function discardTrial(){trial=null;trialDiff.replaceChildren();}
 	trialRead.onclick=()=>{if(trialRead.disabled)return;return run(async()=>{
 		const rev=snapshot.diagnostic.revision,selected=snapshot.entries.find(e=>e.id===Number(item.value));if(!rev||!selected)throw Error('Invalid selection');
 		const body=new Uint8Array(8),v=new DataView(body.buffer);v.setUint32(0,rev,true);v.setUint32(4,selected.id,true);
-		const original=await post('configuration',new Uint8Array(0),1952),candidate=await post('history-image',body,1952);configurationMap(original);configurationMap(candidate);
+		const original=await post('configuration',new Uint8Array(0),configurationSizes),candidate=await post('history-image',body,original.length);configurationMap(original);configurationMap(candidate);
 		trial={original,candidate,current:original,target:candidate,id:null,unknown:false};diff();status.textContent=equal(original,candidate)?'現用RAMと同一です。':'差分を確認し、RAM操作を予約してください。Flashは変更しません。';
 	},()=>{discardTrial();status.textContent='候補取得失敗。再読込みしてください。';});};
-	trialReserve.onclick=()=>{if(trialReserve.disabled)return;return run(async()=>{const body=new Uint8Array(3904);body.set(trial.current);body.set(trial.target,1952);const reservation=await post('configuration-prepare-edit',body,8);if(!reservation.some(Boolean))throw Error('Invalid reservation');trial.id=reservation;status.textContent='RAM予約済み。30秒以内に新規物理承認。';},()=>{trial.unknown=true;status.textContent='予約結果不明。RAM状態を確認してください。';});};
+	trialReserve.onclick=()=>{if(trialReserve.disabled)return;return run(async()=>{const reservation=await configurationPrepare(post,trial.current,trial.target);if(!reservation.some(Boolean))throw Error('Invalid reservation');trial.id=reservation;status.textContent='RAM予約済み。30秒以内に新規物理承認。';},()=>{trial.unknown=true;status.textContent='予約結果不明。RAM状態を確認してください。';});};
 	function verified(actual){configurationMap(actual);if(!equal(actual,trial.current)&&!equal(actual,trial.target))throw Error('Unexpected RAM');trial.current=actual;trial.id=null;trial.unknown=false;diff();status.textContent=equal(actual,trial.original)?'元のRAM設定を確認。Flashは変更していません。':'試験設定のRAM読戻し一致。Flashは変更していません。';}
 	function trialUnknown(){trial.unknown=true;status.textContent='結果未確認。再送せずRAM状態を確認してください。';}
-	trialCommit.onclick=()=>{if(trialCommit.disabled)return;return run(async()=>{await post('configuration-commit',trial.id,0);const actual=await post('configuration',new Uint8Array(0),1952);verified(actual);},trialUnknown);};
+	trialCommit.onclick=()=>{if(trialCommit.disabled)return;return run(async()=>{await post('configuration-commit',trial.id,0);const actual=await post('configuration',new Uint8Array(0),trial.current.length);verified(actual);},trialUnknown);};
 	trialCancel.onclick=()=>{if(trialCancel.disabled)return;return run(async()=>{await post('configuration-cancel',trial.id,0);trial.id=null;status.textContent='RAM予約を取消しました。';},trialUnknown);};
-	trialCheck.onclick=()=>{if(trialCheck.disabled)return;return run(async()=>{const actual=await post('configuration',new Uint8Array(0),1952);verified(actual);},()=>{status.textContent='RAM状態を確認できません。再送せず、Manager再入場または再起動で復帰してください。';});};
+	trialCheck.onclick=()=>{if(trialCheck.disabled)return;return run(async()=>{const actual=await post('configuration',new Uint8Array(0),trial.current.length);verified(actual);},()=>{status.textContent='RAM状態を確認できません。再送せず、Manager再入場または再起動で復帰してください。';});};
 	trialRestore.onclick=()=>{if(trialRestore.disabled)return;trial.target=trial.original;diff();status.textContent='元の設定への差分を確認してRAM操作を予約してください。';sync();};
 	trialDiscard.onclick=()=>{if(trialDiscard.disabled)return;discardTrial();status.textContent='試験候補を破棄しました。';sync();};
 	trialKeep.onclick=()=>{if(trialKeep.disabled)return;return run(async()=>{await post('ui-close',new Uint8Array(0),0);clear();location.assign('/');},()=>{status.textContent='切替失敗。再入場してください。';});};

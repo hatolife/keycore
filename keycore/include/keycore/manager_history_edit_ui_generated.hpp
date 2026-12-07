@@ -56,16 +56,109 @@ function encodeDance(rows,m){
  });
  v.setUint32(data.length-4,crc32(data.subarray(0,-4)),true);describeDance(data,m);return data;
 }
-function configurationDance(image){return image.subarray(912,912+new DataView(image.buffer,image.byteOffset,image.byteLength).getUint32(12,true));}
+const KeyCoreInputExtensions=(()=>{
+const fail=()=>{ throw new Error('入力拡張の設定形式または割当が不正です。'); };
+const uint=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max, usage=n=>uint(n,223)&&n>=4;
+const bits=(n,max)=>typeof n==='bigint'&&n>=0n&&n<=max;
+function crc32(bytes){ let c=0xffffffff; for(const b of bytes){ c^=b; for(let i=0;i<8;i++){ c=(c>>>1)^((c&1)?0xedb88320:0); } } return (~c)>>>0; }
+function geometry(g){
+if(!g||!uint(g.board,0xffffffff)||!g.board||!uint(g.keys,64)||!g.keys||!uint(g.layers,32)||!g.layers||!bits(g.reserved,(1n<<64n)-1n)){ fail(); }
+return {keyMask:(1n<<BigInt(g.keys))-1n,layerMask:(1n<<BigInt(g.layers))-1n};
+}
+function validate(c,g){
+const {keyMask,layerMask}=geometry(g);
+const layer=n=>uint(n,0xffffffff)&&n!==0&&(BigInt(n)&~layerMask)===0n, byte=n=>uint(n,255);
+if(!c||!Array.isArray(c.combos)||c.combos.length>16||!Array.isArray(c.steps)||c.steps.length>64||!Array.isArray(c.triggers)||c.triggers.length>8||!Array.isArray(c.overrides)||c.overrides.length>32||!uint(c.comboTerm,100)||!c.comboTerm){ fail(); }
+let used=g.reserved;
+for(let i=0;i<c.combos.length;i++){
+const r=c.combos[i]; if(!r||!bits(r.keys,keyMask)||(r.keys&g.reserved)||!layer(r.layers)||!usage(r.usage)||!byte(r.mods)){ fail(); }
+let count=0; for(let k=r.keys;k;k&=k-1n){ count++; } if(count<2||count>4){ fail(); }
+for(let j=0;j<i;j++){ const o=c.combos[j]; if((r.layers&o.layers)&&(r.keys&o.keys)){ fail(); } }
+used|=r.keys;
+}
+if(c.steps.length){
+if(!uint(c.macroKey,g.keys-1)||(used&(1n<<BigInt(c.macroKey)))){ fail(); } used|=1n<<BigInt(c.macroKey);
+}else if(c.macroKey!==64){ fail(); }
+const held=new Set(); let wait=0;
+for(const s of c.steps){
+if(!s||!uint(s.op,2)||!byte(s.usage)||!byte(s.mods)||!uint(s.ms,5000)){ fail(); }
+if(s.op===2){ if(s.usage||s.mods||!s.ms||(wait+=s.ms)>20000){ fail(); } continue; }
+if(s.ms||(s.usage&&!usage(s.usage))||(!s.usage&&!s.mods)){ fail(); }
+const id=s.usage*256+s.mods;
+if(s.op===0){ if(held.has(id)||held.size===8){ fail(); } held.add(id); }
+else if(!held.delete(id)){ fail(); }
+}
+if(held.size){ fail(); }
+for(const t of c.triggers){
+if(!t||!uint(t.key,g.keys-1)||!byte(t.mods)||!uint(t.layer,g.layers-1)||(!t.mods&&!t.layer)||!uint(t.timeout,60000)||!t.timeout||(used&(1n<<BigInt(t.key)))){ fail(); } used|=1n<<BigInt(t.key);
+}
+for(const r of c.overrides){
+if(!r||!usage(r.trigger)||!usage(r.replacement)||!byte(r.required)||!r.required||!byte(r.forbidden)||!byte(r.suppress)||!byte(r.replacementMods)||(r.required&r.forbidden)||(r.suppress&~r.required)||!layer(r.layers)){ fail(); }
+}
+}
+function length(nc,ns,nt,nr){ return 24+16*nc+6*ns+8*nt+12*nr; }
+function encode(c,g){
+validate(c,g); const nc=c.combos.length,ns=c.steps.length,nt=c.triggers.length,nr=c.overrides.length;
+const bytes=new Uint8Array(length(nc,ns,nt,nr)),v=new DataView(bytes.buffer);
+bytes.set([75,67,73,88,1,g.keys,g.layers,0]); v.setUint32(8,g.board,true); bytes.set([nc,ns,nt,nr,c.comboTerm,c.macroKey],12);
+let p=20;
+for(const r of c.combos){ v.setBigUint64(p,r.keys,true); v.setUint32(p+8,r.layers,true); bytes.set([r.usage,r.mods],p+12); p+=16; }
+for(const s of c.steps){ bytes.set([s.op,s.usage,s.mods],p); v.setUint16(p+4,s.ms,true); p+=6; }
+for(const t of c.triggers){ bytes.set([t.key,t.mods,t.layer],p); v.setUint32(p+4,t.timeout,true); p+=8; }
+for(const r of c.overrides){ bytes.set([r.trigger,r.required,r.forbidden,r.suppress,r.replacement,r.replacementMods],p); v.setUint32(p+8,r.layers,true); p+=12; }
+v.setUint32(p,crc32(bytes.subarray(0,p)),true); return bytes;
+}
+function decode(bytes,g){
+geometry(g);
+if(!(bytes instanceof Uint8Array)||bytes.length<24||bytes.length>1112||String.fromCharCode(...bytes.subarray(0,4))!=='KCIX'||bytes[4]!==1||bytes[5]!==g.keys||bytes[6]!==g.layers||bytes[7]||bytes[18]||bytes[19]){ fail(); }
+const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),nc=bytes[12],ns=bytes[13],nt=bytes[14],nr=bytes[15];
+if(v.getUint32(8,true)!==g.board||nc>16||ns>64||nt>8||nr>32||bytes.length!==length(nc,ns,nt,nr)||v.getUint32(bytes.length-4,true)!==crc32(bytes.subarray(0,-4))){ fail(); }
+const c={combos:[],steps:[],triggers:[],overrides:[],comboTerm:bytes[16],macroKey:bytes[17]}; let p=20;
+for(let i=0;i<nc;i++,p+=16){ if(bytes[p+14]||bytes[p+15]){ fail(); } c.combos.push({keys:v.getBigUint64(p,true),layers:v.getUint32(p+8,true),usage:bytes[p+12],mods:bytes[p+13]}); }
+for(let i=0;i<ns;i++,p+=6){ if(bytes[p+3]){ fail(); } c.steps.push({op:bytes[p],usage:bytes[p+1],mods:bytes[p+2],ms:v.getUint16(p+4,true)}); }
+for(let i=0;i<nt;i++,p+=8){ if(bytes[p+3]){ fail(); } c.triggers.push({key:bytes[p],mods:bytes[p+1],layer:bytes[p+2],timeout:v.getUint32(p+4,true)}); }
+for(let i=0;i<nr;i++,p+=12){ if(bytes[p+6]||bytes[p+7]){ fail(); } c.overrides.push({trigger:bytes[p],required:bytes[p+1],forbidden:bytes[p+2],suppress:bytes[p+3],replacement:bytes[p+4],replacementMods:bytes[p+5],layers:v.getUint32(p+8,true)}); }
+validate(c,g); return c;
+}
+return Object.freeze({encode,decode});
+})();
+if(typeof module!=='undefined'&&module.exports){ module.exports=KeyCoreInputExtensions; }
+const configurationSizes=[1952,3072],extensionGeometry={board:0x53533434,keys:44,layers:5,reserved:(1n<<18n)|(1n<<20n)|(1n<<21n)};
+function configurationHeader(image){return image[4]===2?24:16;}
+function configurationDance(image){const start=configurationHeader(image)+896;return image.subarray(start,start+new DataView(image.buffer,image.byteOffset,image.byteLength).getUint32(12,true));}
+function configurationExtensions(image){const start=configurationHeader(image)+896+configurationDance(image).length;return image.subarray(start,start+(image[4]===2?new DataView(image.buffer,image.byteOffset,image.byteLength).getUint32(16,true):0));}
 function configurationMap(image){
-if(!(image instanceof Uint8Array)||image.length!==1952||String.fromCharCode(...image.slice(0,4))!=='KCHI'||image[4]!==1||image.slice(5,8).some(Boolean)){throw Error('Invalid KCHI');}
-const v=new DataView(image.buffer,image.byteOffset,image.byteLength),n=v.getUint32(12,true);
-if(v.getUint32(8,true)!==896||n<16||n>1040||(n-16)%32||image.slice(912+n).some(Boolean)){throw Error('Invalid KCHI sizes');}
-const map=decode(image.subarray(16,912));
+if(!(image instanceof Uint8Array)||!configurationSizes.includes(image.length)||String.fromCharCode(...image.slice(0,4))!=='KCHI'||image[4]!==configurationSizes.indexOf(image.length)+1||image.slice(5,8).some(Boolean)){throw Error('Invalid KCHI');}
+const v=new DataView(image.buffer,image.byteOffset,image.byteLength),n=v.getUint32(12,true),header=configurationHeader(image),ext=header===24?v.getUint32(16,true):0;
+if(v.getUint32(8,true)!==896||n<16||n>1040||(n-16)%32||ext>1112||(ext&&ext<24)||(header===24&&image.slice(20,24).some(Boolean))||image.slice(header+896+n+ext).some(Boolean)){throw Error('Invalid KCHI sizes');}
+const map=decode(image.subarray(header,header+896));
 if(map.board!==0x53533434||map.layers!==5||map.keys!==44){throw Error('Invalid SS44 image');}
-describeDance(configurationDance(image),map);
+describeDance(configurationDance(image),map);if(ext){KeyCoreInputExtensions.decode(configurationExtensions(image),extensionGeometry);}
 return map;
 }
+function configurationPack(version,map,dance,extensions){
+if((version!==1&&version!==2)||(version===1&&extensions.length)||dance.length>1040||extensions.length>1112){throw Error('Invalid configuration parts');}
+const image=new Uint8Array(configurationSizes[version-1]),v=new DataView(image.buffer);image.set([75,67,72,73,version]);
+const offset=configurationHeader(image);v.setUint32(8,896,true);v.setUint32(12,dance.length,true);if(version===2)v.setUint32(16,extensions.length,true);
+image.set(encode(map),offset);image.set(dance,offset+896);image.set(extensions,offset+896+dance.length);configurationMap(image);return image;
+}
+function configurationExtensionRows(image){
+const data=configurationExtensions(image),c=data.length?KeyCoreInputExtensions.decode(data,extensionGeometry):{combos:[],steps:[],triggers:[],overrides:[],comboTerm:30,macroKey:64};
+return JSON.stringify(c,(_,v)=>typeof v==='bigint'?String(v):v,2);
+}
+function configurationEncodeExtensions(text){
+const c=JSON.parse(text);if(!c||!Array.isArray(c.combos)){throw Error('Invalid KCIX');}
+for(const r of c.combos){if(!r||typeof r.keys!=='string'||!/^(0|[1-9][0-9]{0,19})$/.test(r.keys)){throw Error('Invalid key mask');}r.keys=BigInt(r.keys);}
+const data=KeyCoreInputExtensions.encode(c,extensionGeometry);
+return data.length===24&&c.comboTerm===30&&c.macroKey===64?new Uint8Array(0):data;
+}
+async function configurationPrepare(post,base,candidate){
+configurationMap(base);configurationMap(candidate);if(base.length!==candidate.length){throw Error('Image version mismatch');}
+if(base[4]===1){const body=new Uint8Array(base.length*2);body.set(base);body.set(candidate,base.length);return post('configuration-prepare-edit',body,8);}
+const token=await post('configuration-prepare-base',base,8);if(!token.some(Boolean)){throw Error('Invalid base token');}
+const body=new Uint8Array(8+candidate.length);body.set(token);body.set(candidate,8);return post('configuration-prepare-candidate',body,8);
+}
+function configurationResponseSize(response,size){const n=Number(response.headers.get('Content-Length'));if(response.headers.get('Content-Length')!==String(n)||!(Array.isArray(size)?size.includes(n):size===n)){throw Error('Invalid response size');}return n;}
 function createHistoryHttpRequest(csrf,mode){
 const protocol=globalThis.location?.protocol;
 if(typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)||!((mode==='basic'&&protocol==='http:')||(mode==='secure'&&protocol==='https:'&&globalThis.isSecureContext))){throw Error('Invalid Manager context');}
@@ -161,8 +254,8 @@ async function post(path,body,size){
 const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
 try{
 const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
-if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size))throw Error('HTTP error');
-const data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==size)throw Error('Response error');return data;
+if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream')throw Error('HTTP error');
+const n=configurationResponseSize(r,size),data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==n)throw Error('Response error');return data;
 }finally{clearTimeout(timer);controller=null;}
 }
 async function run(task,failed){if(!active||busy)return;busy=true;sync();try{await task();}catch(e){if(active)failed(e);}finally{busy=false;sync();}}
@@ -205,21 +298,21 @@ function equal(a,b){return !!a&&!!b&&a.length===b.length&&a.every((v,i)=>v===b[i
 function diff(){
 trialDiff.replaceChildren();const a=configurationMap(trial.current),b=configurationMap(trial.target);
 b.actions.forEach((row,i)=>{if(row.some((v,j)=>v!==a.actions[i][j]))trialDiff.append(el('li','L'+Math.floor(i/44)+' Key '+i%44+': '+a.actions[i].join('/')+' → '+row.join('/')));});
-const x=configurationDance(trial.current),y=configurationDance(trial.target);if(!equal(x,y))trialDiff.append(el('li',describeDance(x,a)+' → '+describeDance(y,b)));
+const x=configurationDance(trial.current),y=configurationDance(trial.target);if(!equal(x,y))trialDiff.append(el('li',describeDance(x,a)+' → '+describeDance(y,b)));const e=configurationExtensions(trial.current),f=configurationExtensions(trial.target);if(!equal(e,f))trialDiff.append(el('li','入力拡張: '+configurationExtensionRows(trial.current)+' → '+configurationExtensionRows(trial.target)));
 }
 function discardTrial(){trial=null;trialDiff.replaceChildren();}
 trialRead.onclick=()=>{if(trialRead.disabled)return;return run(async()=>{
 const rev=snapshot.diagnostic.revision,selected=snapshot.entries.find(e=>e.id===Number(item.value));if(!rev||!selected)throw Error('Invalid selection');
 const body=new Uint8Array(8),v=new DataView(body.buffer);v.setUint32(0,rev,true);v.setUint32(4,selected.id,true);
-const original=await post('configuration',new Uint8Array(0),1952),candidate=await post('history-image',body,1952);configurationMap(original);configurationMap(candidate);
+const original=await post('configuration',new Uint8Array(0),configurationSizes),candidate=await post('history-image',body,original.length);configurationMap(original);configurationMap(candidate);
 trial={original,candidate,current:original,target:candidate,id:null,unknown:false};diff();status.textContent=equal(original,candidate)?'現用RAMと同一です。':'差分を確認し、RAM操作を予約してください。Flashは変更しません。';
 },()=>{discardTrial();status.textContent='候補取得失敗。再読込みしてください。';});};
-trialReserve.onclick=()=>{if(trialReserve.disabled)return;return run(async()=>{const body=new Uint8Array(3904);body.set(trial.current);body.set(trial.target,1952);const reservation=await post('configuration-prepare-edit',body,8);if(!reservation.some(Boolean))throw Error('Invalid reservation');trial.id=reservation;status.textContent='RAM予約済み。30秒以内に新規物理承認。';},()=>{trial.unknown=true;status.textContent='予約結果不明。RAM状態を確認してください。';});};
+trialReserve.onclick=()=>{if(trialReserve.disabled)return;return run(async()=>{const reservation=await configurationPrepare(post,trial.current,trial.target);if(!reservation.some(Boolean))throw Error('Invalid reservation');trial.id=reservation;status.textContent='RAM予約済み。30秒以内に新規物理承認。';},()=>{trial.unknown=true;status.textContent='予約結果不明。RAM状態を確認してください。';});};
 function verified(actual){configurationMap(actual);if(!equal(actual,trial.current)&&!equal(actual,trial.target))throw Error('Unexpected RAM');trial.current=actual;trial.id=null;trial.unknown=false;diff();status.textContent=equal(actual,trial.original)?'元のRAM設定を確認。Flashは変更していません。':'試験設定のRAM読戻し一致。Flashは変更していません。';}
 function trialUnknown(){trial.unknown=true;status.textContent='結果未確認。再送せずRAM状態を確認してください。';}
-trialCommit.onclick=()=>{if(trialCommit.disabled)return;return run(async()=>{await post('configuration-commit',trial.id,0);const actual=await post('configuration',new Uint8Array(0),1952);verified(actual);},trialUnknown);};
+trialCommit.onclick=()=>{if(trialCommit.disabled)return;return run(async()=>{await post('configuration-commit',trial.id,0);const actual=await post('configuration',new Uint8Array(0),trial.current.length);verified(actual);},trialUnknown);};
 trialCancel.onclick=()=>{if(trialCancel.disabled)return;return run(async()=>{await post('configuration-cancel',trial.id,0);trial.id=null;status.textContent='RAM予約を取消しました。';},trialUnknown);};
-trialCheck.onclick=()=>{if(trialCheck.disabled)return;return run(async()=>{const actual=await post('configuration',new Uint8Array(0),1952);verified(actual);},()=>{status.textContent='RAM状態を確認できません。再送せず、Manager再入場または再起動で復帰してください。';});};
+trialCheck.onclick=()=>{if(trialCheck.disabled)return;return run(async()=>{const actual=await post('configuration',new Uint8Array(0),trial.current.length);verified(actual);},()=>{status.textContent='RAM状態を確認できません。再送せず、Manager再入場または再起動で復帰してください。';});};
 trialRestore.onclick=()=>{if(trialRestore.disabled)return;trial.target=trial.original;diff();status.textContent='元の設定への差分を確認してRAM操作を予約してください。';sync();};
 trialDiscard.onclick=()=>{if(trialDiscard.disabled)return;discardTrial();status.textContent='試験候補を破棄しました。';sync();};
 trialKeep.onclick=()=>{if(trialKeep.disabled)return;return run(async()=>{await post('ui-close',new Uint8Array(0),0);clear();location.assign('/');},()=>{status.textContent='切替失敗。再入場してください。';});};
@@ -230,5 +323,5 @@ const editor=mountHistoryEditor(document.getElementById('history'),document.quer
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="LUOJEFOGOFdOzKtWiwS5gxjyQKhOxvq2jKAXqrw1TA4=";
+static constexpr char hash[]="keWxNQYCGA5Bph7KOhEqopEnCOWVQhUcXX4hz23G3LI=";
 }}

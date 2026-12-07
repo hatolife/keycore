@@ -1,14 +1,40 @@
-// SS44のKCHIを検査し、共通KCKM/KCTD Codecで編集する。
-function configurationDance(image){return image.subarray(912,912+new DataView(image.buffer,image.byteOffset,image.byteLength).getUint32(12,true));}
+// SS44のKCHI v1/v2を検査し、共通KCKM/KCTD/KCIX Codecで編集する。
+const configurationSizes=[1952,3072],extensionGeometry={board:0x53533434,keys:44,layers:5,reserved:(1n<<18n)|(1n<<20n)|(1n<<21n)};
+function configurationHeader(image){return image[4]===2?24:16;}
+function configurationDance(image){const start=configurationHeader(image)+896;return image.subarray(start,start+new DataView(image.buffer,image.byteOffset,image.byteLength).getUint32(12,true));}
+function configurationExtensions(image){const start=configurationHeader(image)+896+configurationDance(image).length;return image.subarray(start,start+(image[4]===2?new DataView(image.buffer,image.byteOffset,image.byteLength).getUint32(16,true):0));}
 function configurationMap(image){
-	if(!(image instanceof Uint8Array)||image.length!==1952||String.fromCharCode(...image.slice(0,4))!=='KCHI'||image[4]!==1||image.slice(5,8).some(Boolean)){throw Error('Invalid KCHI');}
-	const v=new DataView(image.buffer,image.byteOffset,image.byteLength),n=v.getUint32(12,true);
-	if(v.getUint32(8,true)!==896||n<16||n>1040||(n-16)%32||image.slice(912+n).some(Boolean)){throw Error('Invalid KCHI sizes');}
-	const map=decode(image.subarray(16,912));
+	if(!(image instanceof Uint8Array)||!configurationSizes.includes(image.length)||String.fromCharCode(...image.slice(0,4))!=='KCHI'||image[4]!==configurationSizes.indexOf(image.length)+1||image.slice(5,8).some(Boolean)){throw Error('Invalid KCHI');}
+	const v=new DataView(image.buffer,image.byteOffset,image.byteLength),n=v.getUint32(12,true),header=configurationHeader(image),ext=header===24?v.getUint32(16,true):0;
+	if(v.getUint32(8,true)!==896||n<16||n>1040||(n-16)%32||ext>1112||(ext&&ext<24)||(header===24&&image.slice(20,24).some(Boolean))||image.slice(header+896+n+ext).some(Boolean)){throw Error('Invalid KCHI sizes');}
+	const map=decode(image.subarray(header,header+896));
 	if(map.board!==0x53533434||map.layers!==5||map.keys!==44){throw Error('Invalid SS44 image');}
-	describeDance(configurationDance(image),map);
+	describeDance(configurationDance(image),map);if(ext){KeyCoreInputExtensions.decode(configurationExtensions(image),extensionGeometry);}
 	return map;
 }
+function configurationPack(version,map,dance,extensions){
+	if((version!==1&&version!==2)||(version===1&&extensions.length)||dance.length>1040||extensions.length>1112){throw Error('Invalid configuration parts');}
+	const image=new Uint8Array(configurationSizes[version-1]),v=new DataView(image.buffer);image.set([75,67,72,73,version]);
+	const offset=configurationHeader(image);v.setUint32(8,896,true);v.setUint32(12,dance.length,true);if(version===2)v.setUint32(16,extensions.length,true);
+	image.set(encode(map),offset);image.set(dance,offset+896);image.set(extensions,offset+896+dance.length);configurationMap(image);return image;
+}
+function configurationExtensionRows(image){
+	const data=configurationExtensions(image),c=data.length?KeyCoreInputExtensions.decode(data,extensionGeometry):{combos:[],steps:[],triggers:[],overrides:[],comboTerm:30,macroKey:64};
+	return JSON.stringify(c,(_,v)=>typeof v==='bigint'?String(v):v,2);
+}
+function configurationEncodeExtensions(text){
+	const c=JSON.parse(text);if(!c||!Array.isArray(c.combos)){throw Error('Invalid KCIX');}
+	for(const r of c.combos){if(!r||typeof r.keys!=='string'||!/^(0|[1-9][0-9]{0,19})$/.test(r.keys)){throw Error('Invalid key mask');}r.keys=BigInt(r.keys);}
+	const data=KeyCoreInputExtensions.encode(c,extensionGeometry);
+	return data.length===24&&c.comboTerm===30&&c.macroKey===64?new Uint8Array(0):data;
+}
+async function configurationPrepare(post,base,candidate){
+	configurationMap(base);configurationMap(candidate);if(base.length!==candidate.length){throw Error('Image version mismatch');}
+	if(base[4]===1){const body=new Uint8Array(base.length*2);body.set(base);body.set(candidate,base.length);return post('configuration-prepare-edit',body,8);}
+	const token=await post('configuration-prepare-base',base,8);if(!token.some(Boolean)){throw Error('Invalid base token');}
+	const body=new Uint8Array(8+candidate.length);body.set(token);body.set(candidate,8);return post('configuration-prepare-candidate',body,8);
+}
+function configurationResponseSize(response,size){const n=Number(response.headers.get('Content-Length'));if(response.headers.get('Content-Length')!==String(n)||!(Array.isArray(size)?size.includes(n):size===n)){throw Error('Invalid response size');}return n;}
 // 本体内の予約と物理承認が唯一の適用権限。通信失敗時に書込みを自動再送しない。
 function mountConfigurationEditor(root,csrf){
 	if(!root||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)||globalThis.location.protocol!=='http:'){throw Error('Invalid Manager context');}
@@ -18,46 +44,49 @@ function mountConfigurationEditor(root,csrf){
 	const importFile=el('input'),importButton=el('button','KCHIを編集候補に読み込む');importFile.type='file';importFile.accept='.kchi,application/octet-stream';
 	const layer=el('select'),key=el('select'),changes=el('ul'),fields=[],dance=el('textarea'),danceEdit=el('button','Tap Dance編集を反映');
 	dance.rows=12;dance.cols=60;dance.maxLength=65536;
+	const extPanel=el('section'),extensions=el('textarea'),extensionsEdit=el('button','入力拡張編集を反映');extensions.rows=16;extensions.cols=60;extensions.maxLength=65536;extPanel.hidden=true;
+	extPanel.append(el('h3','入力拡張 (KCIX JSON)'),el('p','Comboのkeysは10進数文字列の物理キービット集合。Macro opは0=Press/1=Release/2=Wait。One ShotとOverrideも同時編集できます。'),extensions,extensionsEdit);
 	let active=true,busy=false,baseline=null,draft=null,reservation=null,controller=null,dirty=false,saving=false,confirmed=false;
 	function labeled(name,input){const label=el('label',name+' ');label.append(input);return label;}
 	function options(select,count){for(let i=0;i<count;i++){const o=el('option',String(i));o.value=String(i);select.append(o);}}
 	for(let i=0;i<4;i++){const field=el('input');field.type='number';field.min='0';field.max='255';field.step='1';fields.push(field);}
 	options(layer,5);options(key,44);status.setAttribute('role','status');
-	function sync(){history.disabled=!active||busy||!!reservation||dirty;const editing=active&&!busy&&!!draft&&!reservation;read.disabled=!active||busy||!!reservation;prepare.disabled=!editing||!dirty;commit.disabled=!active||busy||!reservation;save.disabled=!editing||dirty;check.disabled=!active||busy||!reservation||!confirmed;commit.disabled=commit.disabled||confirmed;cancel.disabled=commit.disabled;commit.textContent=saving?'物理承認後にFlash保存':'物理承認後にRAM適用';edit.disabled=danceEdit.disabled=importButton.disabled=importFile.disabled=!editing;for(const f of [layer,key,...fields,dance]){f.disabled=!editing;}}
-	function clear(){baseline=draft=reservation=null;dirty=saving=confirmed=false;changes.replaceChildren();dance.value='';importFile.value='';for(const f of fields){f.value='';}}
-	function showChanges(){const before=configurationMap(baseline),after=configurationMap(draft);changes.replaceChildren();after.actions.forEach((a,i)=>{if(a.some((v,j)=>v!==before.actions[i][j])){changes.append(el('li','Layer '+Math.floor(i/44)+' / Key '+i%44+': '+before.actions[i].join(',')+' → '+a.join(',')));}});const a=configurationDance(baseline),b=configurationDance(draft);if(a.length!==b.length||a.some((v,i)=>v!==b[i])){changes.append(el('li','Tap Dance: '+describeDance(a,before)+' → '+describeDance(b,after)));}}
-	function displayDance(){dance.value=JSON.stringify(danceRows(configurationDance(draft),configurationMap(draft)),null,2);}
+	function sync(){history.disabled=!active||busy||!!reservation||dirty;const editing=active&&!busy&&!!draft&&!reservation;read.disabled=!active||busy||!!reservation;prepare.disabled=!editing||!dirty;commit.disabled=!active||busy||!reservation;save.disabled=!editing||dirty;check.disabled=!active||busy||!reservation||!confirmed;commit.disabled=commit.disabled||confirmed;cancel.disabled=commit.disabled;commit.textContent=saving?'物理承認後にFlash保存':'物理承認後にRAM適用';edit.disabled=danceEdit.disabled=importButton.disabled=importFile.disabled=!editing;for(const f of [layer,key,...fields,dance]){f.disabled=!editing;}extPanel.hidden=!draft||draft[4]!==2;extensions.disabled=extensionsEdit.disabled=!editing||extPanel.hidden;}
+	function clear(){baseline=draft=reservation=null;dirty=saving=confirmed=false;changes.replaceChildren();dance.value=extensions.value='';importFile.value='';for(const f of fields){f.value='';}}
+	function showChanges(){const before=configurationMap(baseline),after=configurationMap(draft);changes.replaceChildren();after.actions.forEach((a,i)=>{if(a.some((v,j)=>v!==before.actions[i][j])){changes.append(el('li','Layer '+Math.floor(i/44)+' / Key '+i%44+': '+before.actions[i].join(',')+' → '+a.join(',')));}});const a=configurationDance(baseline),b=configurationDance(draft);if(a.length!==b.length||a.some((v,i)=>v!==b[i])){changes.append(el('li','Tap Dance: '+describeDance(a,before)+' → '+describeDance(b,after)));}const x=configurationExtensions(baseline),y=configurationExtensions(draft);if(x.length!==y.length||x.some((v,i)=>v!==y[i])){changes.append(el('li','入力拡張: '+configurationExtensionRows(baseline)+' → '+configurationExtensionRows(draft)));}}
+	function displayDance(){dance.value=JSON.stringify(danceRows(configurationDance(draft),configurationMap(draft)),null,2);extensions.value=draft[4]===2?configurationExtensionRows(draft):'';}
 	function display(){const map=configurationMap(draft);const a=map.actions[Number(layer.value)*44+Number(key.value)];fields.forEach((f,i)=>{f.value=String(a[i]);});}
 	async function post(path,body,size){
 		const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
 		try{
 			const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
-			if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size)){throw Error('HTTP operation failed');}
-			const data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==size){throw Error('Invalid response');}return data;
+			if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'){throw Error('HTTP operation failed');}
+			const n=configurationResponseSize(r,size),data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==n){throw Error('Invalid response');}return data;
 		}finally{clearTimeout(timer);controller=null;}
 	}
 	async function run(task,failure){if(!active||busy){return;}busy=true;sync();try{await task();}catch(e){if(active){clear();status.textContent=failure;}}finally{busy=false;sync();}}
-	read.onclick=()=>run(async()=>{clear();const image=await post('configuration',new Uint8Array(0),1952);configurationMap(image);baseline=image;draft=image.slice();display();displayDance();status.textContent='現用RAM設定を取得。';},'取得失敗。再接続。');
+	read.onclick=()=>run(async()=>{clear();const image=await post('configuration',new Uint8Array(0),configurationSizes);configurationMap(image);baseline=image;draft=image.slice();display();displayDance();status.textContent='現用RAM設定を取得。';},'取得失敗。再接続。');
 	layer.onchange=key.onchange=()=>{if(draft&&!busy&&!reservation){display();}};
-	edit.onclick=()=>{if(!active||busy||!draft||reservation){return;}try{const map=configurationMap(draft),a=fields.map(f=>f.valueAsNumber);map.actions[Number(layer.value)*44+Number(key.value)]=a;const next=draft.slice();next.set(encode(map),16);configurationMap(next);draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();status.textContent=dirty?'編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='割当値が不正です。';}sync();};
-	danceEdit.onclick=()=>{if(!active||busy||!draft||reservation){return;}try{if(dance.value.length>65536){throw Error('Input too long');}const data=encodeDance(JSON.parse(dance.value),configurationMap(draft));const next=draft.slice();next.fill(0,912);next.set(data,912);new DataView(next.buffer).setUint32(12,data.length,true);configurationMap(next);draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();displayDance();status.textContent=dirty?'編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='Tap Dance割当が不正です。';}sync();};
+	edit.onclick=()=>{if(!active||busy||!draft||reservation){return;}try{const map=configurationMap(draft),a=fields.map(f=>f.valueAsNumber);map.actions[Number(layer.value)*44+Number(key.value)]=a;const next=draft.slice();next.set(encode(map),configurationHeader(next));configurationMap(next);draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();status.textContent=dirty?'編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='割当値が不正です。';}sync();};
+	danceEdit.onclick=()=>{if(!active||busy||!draft||reservation){return;}try{if(dance.value.length>65536){throw Error('Input too long');}const data=encodeDance(JSON.parse(dance.value),configurationMap(draft));const next=configurationPack(draft[4],configurationMap(draft),data,configurationExtensions(draft));draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();displayDance();status.textContent=dirty?'編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='Tap Dance割当が不正です。';}sync();};
+	extensionsEdit.onclick=()=>{if(extensionsEdit.disabled){return;}try{if(extensions.value.length>65536){throw Error('Input too long');}const next=configurationPack(2,configurationMap(draft),configurationDance(draft),configurationEncodeExtensions(extensions.value));draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();displayDance();status.textContent=dirty?'編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='入力拡張割当が不正です。';}sync();};
 	// 変換済みKCHIをRAM編集候補としてのみ受け付け、予約と物理承認は既存経路を使用する。
 	importButton.onclick=async()=>{
 		if(importButton.disabled){return;}
-		const file=importFile.files&&importFile.files[0];if(!file||file.size!==1952){status.textContent='SS44用KCHIを選択。';return;}
+		const file=importFile.files&&importFile.files[0];if(!file||!configurationSizes.includes(file.size)||(draft[4]===1&&file.size!==1952)){status.textContent='SS44用KCHIを選択。';return;}
 		busy=true;sync();
-		try{const image=new Uint8Array(await file.arrayBuffer());if(!active){return;}configurationMap(image);draft=image;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();display();displayDance();status.textContent=dirty?'KCHI読込み済み（未適用）。':'変更なし。';}
+		try{const image=new Uint8Array(await file.arrayBuffer());if(!active){return;}const map=configurationMap(image);draft=draft[4]===2&&image[4]===1?configurationPack(2,map,configurationDance(image),configurationExtensions(draft)):image;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();display();displayDance();status.textContent=dirty?'KCHI読込み済み（未適用）。':'変更なし。';}
 		catch(e){if(active){status.textContent='KCHIが不正です。';}}
 		finally{busy=false;importFile.value='';sync();}
 	};
-	prepare.onclick=()=>{if(!draft||!dirty||reservation){return;}return run(async()=>{const body=new Uint8Array(3904);body.set(baseline);body.set(draft,1952);const id=await post('configuration-prepare-edit',body,8);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;status.textContent='予約済み。30秒以内に新規物理承認しRAM適用。';},'予約失敗。再読込み。');};
+	prepare.onclick=()=>{if(!draft||!dirty||reservation){return;}return run(async()=>{const id=await configurationPrepare(post,baseline,draft);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;status.textContent='予約済み。30秒以内に新規物理承認しRAM適用。';},'予約失敗。再読込み。');};
 	function saveResult(code){if(code===1){confirmed=true;status.textContent='保存処理中。結果を確認してください。';return;}reservation=null;saving=confirmed=false;if(code===2||code===3){status.textContent=code===2?'Flash保存完了。':'保存済み（変更なし）。';}else{clear();status.textContent='保存未完了・不明 ('+code+')。再送せず本体を確認。';}}
 	save.onclick=()=>{if(save.disabled){return;}return run(async()=>{const id=await post('history-save-prepare-edit',baseline,8);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;saving=true;status.textContent='保存予約済み。30秒以内に新規物理承認。';},'保存予約失敗。現用設定を読み直してください。');};
 	check.onclick=()=>{if(check.disabled){return;}return run(async()=>saveResult((await post('history-status',reservation,1))[0]),'保存結果不明。再送せず本体を確認。');};
-	commit.onclick=()=>{if(commit.disabled||!reservation){return;}return run(async()=>{if(saving){saveResult((await post('history-commit',reservation,1))[0]);return;}const id=reservation;reservation=null;await post('configuration-commit',id,0);const actual=await post('configuration',new Uint8Array(0),1952);configurationMap(actual);if(actual.some((b,i)=>b!==draft[i])){throw Error('Readback mismatch');}baseline=actual;draft=actual.slice();dirty=false;showChanges();display();displayDance();status.textContent='RAM適用・読戻し一致。Flashには保存していません。';},saving?'保存結果不明。再送せず本体を確認。':'適用結果未確認。再送せず再読込み。');};
+	commit.onclick=()=>{if(commit.disabled||!reservation){return;}return run(async()=>{if(saving){saveResult((await post('history-commit',reservation,1))[0]);return;}const id=reservation;reservation=null;await post('configuration-commit',id,0);const actual=await post('configuration',new Uint8Array(0),draft.length);configurationMap(actual);if(actual.some((b,i)=>b!==draft[i])){throw Error('Readback mismatch');}baseline=actual;draft=actual.slice();dirty=false;showChanges();display();displayDance();status.textContent='RAM適用・読戻し一致。Flashには保存していません。';},saving?'保存結果不明。再送せず本体を確認。':'適用結果未確認。再送せず再読込み。');};
 	cancel.onclick=()=>{if(cancel.disabled||!reservation){return;}return run(async()=>{await post(saving?'history-cancel':'configuration-cancel',reservation,0);reservation=null;saving=confirmed=false;status.textContent='予約を取消しました。';},'取消結果未確認。期限後に再読込み。');};
 	history.onclick=()=>{if(history.disabled){return;}return run(async()=>{await post('ui-close',new Uint8Array(0),0);active=false;clear();root.replaceChildren();location.assign('/history');},'切替失敗。再入場してください。');};
-	const row=el('div');row.append(labeled('Layer ID',layer),labeled('Key ID',key));const values=el('div');fields.forEach((f,i)=>values.append(labeled(['HID Usage','Modifier mask','Target layer','Flags'][i],f)));
+	const row=el('div');row.append(labeled('Layer ID',layer),labeled('Key ID',key),extPanel);const values=el('div');fields.forEach((f,i)=>values.append(labeled(['HID Usage','Modifier mask','Target layer','Flags'][i],f)));
 	root.replaceChildren(el('h2','SS44 キーマップ編集'),el('p','RAM適用・明示保存。Flags: 0=通常、1=Dual、2=透過。'),read,row,values,edit,el('h3','Tap Dance (JSON)'),el('p','最大32件。key, layer, term, taps（1〜3）, hold, multiHolds（2/3回目、未指定null）。Actionは[Usage,Mod,Layer,Flags]。空配列で全削除。'),dance,danceEdit,el('h3','変更一覧 (Usage, Modifier, Layer, Flags)'),changes,prepare,commit,cancel,status,save,check,el('h3','Vial移行済みKCHI'),el('p','変換済みKCHI。'),importFile,importButton,history);sync();
 	return {clear(){active=false;if(controller){controller.abort();}clear();root.replaceChildren();sync();}};
 }

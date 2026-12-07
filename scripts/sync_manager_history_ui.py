@@ -87,7 +87,7 @@ def generate_edit(root):
 	client = client.split('// 履歴情報をテキストとして表示する。', 1)[0]
 	editor = (root / 'configurator/manager-history-edit.js').read_text(encoding='utf-8')
 	# 既存編集画面と同じKCHI検証を共用する。
-	codec = ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in ('kckm.js', 'kctd.js'))
+	codec = ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in ('kckm.js', 'kctd.js', 'kcix.js'))
 	codec += (root / 'configurator/manager-configuration.js').read_text(encoding='utf-8').split('// 本体内の予約と物理承認', 1)[0]
 	script = "'use strict';\n" + codec + client + editor + """const editor=mountHistoryEditor(document.getElementById('history'),document.querySelector('meta[name=keycore-csrf]').content);
 window.addEventListener('pagehide',()=>editor.clear());
