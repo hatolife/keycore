@@ -13,4 +13,10 @@ template<class Emit> void cancelInputRange(std::size_t total,std::size_t first,s
 struct Action { std::uint8_t usage=0, mods=0, layer=0; bool dual=false, transparent=false; };
 inline Action key(std::uint8_t usage, std::uint8_t mods=0){ Action a; a.usage=usage; a.mods=mods; return a; }
 inline Action transparent(){ Action a; a.transparent=true; return a; }
+// 追加モジュールには論理出力元スロットを通知し、従来の2引数出力も維持する。
+namespace input_detail {
+template<class Emit> auto emitSlot(Emit& emit,std::size_t slot,Action a,bool down,int)->decltype(emit(slot,a,down),void()){ emit(slot,a,down); }
+template<class Emit> void emitSlot(Emit& emit,std::size_t,Action a,bool down,long){ emit(a,down); }
+}
+template<class Emit> void emitLogicalSlot(Emit& emit,std::size_t slot,Action a,bool down){ input_detail::emitSlot(emit,slot,a,down,0); }
 }

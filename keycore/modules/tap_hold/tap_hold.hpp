@@ -9,12 +9,12 @@ template<class Resolve,class Emit> class TapHold {
 	std::uint32_t term_;
 	Resolve resolve_;
 	Emit emit_;
-	void hold(TapState& s){ s.held=true; auto a=s.action; if(a.dual){ a.usage=0; } emit_(a,true); }
+	void hold(std::size_t i){ auto& s=states_[i]; s.held=true; auto a=s.action; if(a.dual){ a.usage=0; } emitLogicalSlot(emit_,i,a,true); }
 public:
 	TapHold(TapState* states,std::size_t count,std::uint32_t term,Resolve resolve,Emit emit):states_(states),count_(count),term_(term),resolve_(resolve),emit_(emit){}
-	void tick(std::uint32_t now){ for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(s.down && !s.held && now-s.since>=term_){ hold(s); } } }
+	void tick(std::uint32_t now){ for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(s.down && !s.held && now-s.since>=term_){ hold(i); } } }
 	// 新規の物理押下によって保留中のHoldを確定する。
-	void interrupt(){ for(std::size_t i=0;i<count_;++i){ auto& p=states_[i]; if(p.down && !p.held){ hold(p); } } }
+	void interrupt(){ for(std::size_t i=0;i<count_;++i){ auto& p=states_[i]; if(p.down && !p.held){ hold(i); } } }
 	bool idle() const{ for(std::size_t i=0;i<count_;++i){ if(states_[i].down || states_[i].held){ return false; } } return true; }
 	void cancelRange(std::size_t first,std::size_t count,std::uint32_t now){ cancelInputRange(count_,first,count,now,[this](Event e){ event(e); }); }
 	void cancelAll(std::uint32_t now){ cancelRange(0,count_,now); }
@@ -26,10 +26,10 @@ public:
 		if(e.down){
 			interrupt();
 			s=TapState{}; s.down=true; s.since=e.ms; s.action=resolve_(e.key);
-			if(!s.action.dual){ hold(s); }
+			if(!s.action.dual){ hold(e.key); }
 		}else{
-			if(s.held){ auto a=s.action; if(a.dual){ a.usage=0; } emit_(a,false); }
-			else if(!e.cancel){ auto a=key(s.action.usage); emit_(a,true); emit_(a,false); }
+			if(s.held){ auto a=s.action; if(a.dual){ a.usage=0; } emitLogicalSlot(emit_,e.key,a,false); }
+			else if(!e.cancel){ auto a=key(s.action.usage); emitLogicalSlot(emit_,e.key,a,true); emitLogicalSlot(emit_,e.key,a,false); }
 			s=TapState{};
 		}
 	}
