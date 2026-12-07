@@ -1,4 +1,5 @@
 #include "manager_tls_mbedtls.hpp"
+#include "manager_tls_identity.hpp"
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
 #include <algorithm>
@@ -84,6 +85,24 @@ void exchange(Random& rng,Identity& identity){
 	bool closed=false,notified=false; for(unsigned i=0;i<1000 && !notified;++i){ if(!closed){ const auto r=server.shutdown(); CHECK(r==R::Pending || r==R::Closed); closed=r==R::Closed; } const auto r=mbedtls_ssl_read(&client.ssl,out,sizeof(out)); CHECK(r==MBEDTLS_ERR_SSL_WANT_READ || r==MBEDTLS_ERR_SSL_WANT_WRITE || r==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY); notified=r==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY; }
 	CHECK(closed && notified && !server.established());
 }
+// 同一ホスト名の別個体証明書でも、登録指紋が異なる場合はTLSを開始しない。
+void testIdentityGate(Random& rng,Identity& good,Identity& other){
+	ManagerTlsRegistration record{42,1,{}}; CHECK(managerCertificateFingerprint(good.cert,record.fingerprint));
+	ManagerTlsIdentityGate gate(42); auto random=mbedtls_ctr_drbg_random;
+	CHECK(!gate.activate(record,false,good.cert,good.key,random,&rng.rng) && !gate.trustGeneration());
+	auto wrong=record; wrong.device=43; CHECK(!gate.activate(wrong,true,good.cert,good.key,random,&rng.rng));
+	CHECK(!gate.activate(record,true,other.cert,other.key,random,&rng.rng) && !gate.activate(record,true,good.cert,other.key,random,&rng.rng));
+	CHECK(gate.activate(record,true,good.cert,good.key,random,&rng.rng) && gate.trustGeneration()==1);
+	Wire wire; ManagerTlsMbedTls tls; Client client(rng,wire.client,good.cert,"keycore.test");
+	CHECK(!gate.start(tls,2,random,&rng.rng,&wire.server,Wire::send,Wire::recv) && gate.trustGeneration()==1);
+	CHECK(gate.start(tls,1,random,&rng.rng,&wire.server,Wire::send,Wire::recv)); handshake(tls,client); tls.close();
+	gate.revoke(); CHECK(!gate.trustGeneration() && !gate.start(tls,1,random,&rng.rng,&wire.server,Wire::send,Wire::recv));
+	CHECK(!gate.activate(record,true,good.cert,good.key,random,&rng.rng)); ++record.revision;
+	CHECK(gate.activate(record,true,good.cert,good.key,random,&rng.rng) && gate.trustGeneration()==2);
+	// 証明書の差替えを検出した場合は旧世代を失効する。
+	good.cert.raw.p[0]^=1; CHECK(!gate.start(tls,2,random,&rng.rng,&wire.server,Wire::send,Wire::recv) && !gate.trustGeneration()); good.cert.raw.p[0]^=1;
+	CHECK(!gate.activate(record,true,good.cert,good.key,random,&rng.rng));
+}
 void testInvalidRetry(Random& rng,Identity& identity){
 	Wire wire; ManagerTlsMbedTls server; Client client(rng,wire.client,identity.cert,"keycore.test"); start(server,identity,rng,wire); handshake(server,client);
 	std::uint8_t a[]={1,2},b[]={1,2}; std::size_t n=0; wire.server.stall=true;
@@ -93,7 +112,7 @@ void testInvalidRetry(Random& rng,Identity& identity){
 int main(int argc,char** argv){
 	CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); Wire wire; ManagerTlsMbedTls server;
 	CHECK(!server.start(good.cert,other.key,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv));
-	exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);
+	testIdentityGate(rng,good,other); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);
 	start(server,good,rng,wire); wire.server.eof=true; bool failed=false; for(unsigned i=0;i<100 && !failed;++i){ failed=server.handshake()==R::Failed; } CHECK(failed && !server.established());
 	Wire plain; start(server,good,rng,plain); const unsigned char http[]="GET / HTTP/1.1\r\n\r\n"; plain.a.insert(plain.a.end(),http,http+sizeof(http)); failed=false;
 	for(unsigned i=0;i<100 && !failed;++i){ failed=server.handshake()==R::Failed; } CHECK(failed && !server.established());
