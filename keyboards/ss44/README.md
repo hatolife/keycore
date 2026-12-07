@@ -189,4 +189,12 @@ Basicモードで設定編集ページの「履歴・プロファイル」から
 
 `KEYCORE_SS44_NKRO_PREVIEW=1 sh scripts/build-ss44-initial.sh` で既定の6KRO版とは別に生成する。出力は `build/external-waveshare_rp2040_zero-integrated-unified-nkro-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2`。左右同一UF2。ARM/実USB合格前は試験専用。通常版の選択条件や書込み領域は変更しない。
 
-2026-12-07 NKRO評価版の固定依存ARM生成・UF2予約境界照合成功（run 47729806405）。既定6KRO維持。実USB/OS/BIOS等の受入は未試験。Combo/Macro/One Shot/Key Overrideは選択式共通処理のみで、SS44製品入力経路にはまだ接続していない。
+2026-12-07 NKRO評価版の固定依存ARM生成・UF2予約境界照合成功（run 47729806405）。既定6KRO維持。実USB/OS/BIOS等の受入は未試験。Combo/Macro/One Shot/Key Overrideの追加状況は次節を参照する。
+
+### Combo/Macro/NKRO統合評価版
+
+`KEYCORE_SS44_NKRO_PREVIEW=1 KEYCORE_SS44_COMBO_MACRO_PREVIEW=1 sh scripts/build-ss44-initial.sh` で独立評価版を生成する。物理キーID1と22の30ms以内の組合せ（Layer 0）でF13、ID23でF14を20ms押下するマクロを試す。通常版の割当と書込み境界は変更しない。設定画像には評価割当を保存しない。実機未試験。
+
+Combo/Macro/NKRO評価ARM生成 [47774861994](https://github.com/hatolife/KeyCore/actions/runs/47774861994) 成功。生成専用commit abb314686801345ed8e367f46d875c9520a20471（main ca3a41a相当）、artifact 16039927476、ZIP SHA256 9b9f058d7305b75a888108658fe3a42b8e71001227e57db682303dca6aee78b2、UF2 SHA256 413188ded7da071354d5af6740cab908f988c9103a895c4408f54de8ca7f5599、48KiB予約境界2810ブロックPASS。Flash 719360/999424B、静的RAM 227348/270336B（未配置42988B）。One Shot/Override統合後の生成ではない。実機・遅延・実行時RAMピーク未確認。
+
+One Shot/Key Overrideは1c8e0a8で選択式SS44ホスト入力経路まで接続。物理承認と論理出力を分離し、全5モジュール併用をホスト試験済み。起動割当/ARM有効化、動的設定/永続化、Vial移行は未接続。

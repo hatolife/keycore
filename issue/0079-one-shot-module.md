@@ -2,7 +2,7 @@
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
 状態: 作業中
-進捗: 選択式One Shot修飾/レイヤー共通処理・ホスト試験合格。SS44割当・動的設定・Vial・実機残り。
+進捗: SS44選択式統合と単独・併用ホスト試験合格。評価ARM・Manager動的設定・Vial・実機残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -23,3 +23,9 @@
 b54d005: OneShotBindingでレイヤーの一時解決と通常キーへの修飾合成、OneShotで予約・期限・取消を実装。複数修飾を合成、レイヤーは最後の指定。対象キー決定と押下解放のBinding保持はボード側の責務。既存レイヤー参照カウントを維持。SS44トリガー/Mod Tap/Tap Dance競合と動的設定・Vial・ARM/実機は未接続。
 
 固定ソース836d2fcの取得ZIPと内側SHA256を照合し展開。4モジュール8ファイルおよびCMake・選択試験のblobはmain 38632cbの対象内容と一致。各モジュールGCC/Clang C++14 -Wall -Wextra -Werror -pedantic ASan/UBSan合格、Pythonモジュール選択6/6（選択構成の4実行テスト・NKRO含む）合格。Clang ASan/UBSan共通CTest 111/111、SS44 CTest 31/31（NKRO選択時）合格。SS44に新4モジュールの実入力処理を接続した試験ではない。今回の変更は新規共通処理と選択設定のみ。
+
+## 2026-12-07 SS44入力統合
+
+1c8e0a8: 最大8物理トリガー、期限1〜60000ms、修飾合成と一時レイヤーを通常非Dualキーの解決前に適用する。Dance/Combo/Macro/修飾のみの出力は予約を消費しない。通信断・承認開始で予約取消。Combo/Macroとの物理割当重複を拒否。信頼済み呼出し側の許可・全入力停止を必要とする。製品起動割当は未接続。
+
+固定取得ソースと対象変更blobを照合しローカル試験。GCC/Clang C++14厳格警告・ASan/UBSanで単独/併用試験合格、Clang ASan/UBSan共通112/112、SS44 34/34合格。既定構成は変更しない。設定保存画像・Manager動的設定・Vial移行は未統合。

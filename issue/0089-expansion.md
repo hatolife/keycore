@@ -1,7 +1,7 @@
 # 0089 Milestone 4 拡張開発
 
 状態: 作業中
-進捗: NKRO ARM生成合格。Combo/Macro/One Shot/Key Override共通処理を追加し局所試験・共通111/111・SS44 31/31合格。製品設定・入力統合と機密経路は継続。
+進捗: 5入力拡張のSS44ホスト統合・共通112/112・SS44 34/34合格。Combo/Macro/NKRO ARM生成合格。設定永続化・Vial・残る評価ARMと機密経路は継続。
 
 ## 方針
 
@@ -111,3 +111,11 @@ NKRO固定依存ARM生成 [47729806405](https://github.com/hatolife/KeyCore/acti
 固定ソース836d2fcの取得ZIPと内側SHA256を照合し展開。4モジュール8ファイルおよびCMake・選択試験のblobはmain 38632cbの対象内容と一致。各モジュールGCC/Clang C++14 -Wall -Wextra -Werror -pedantic ASan/UBSan合格、Pythonモジュール選択6/6（選択構成の4実行テスト・NKRO含む）合格。Clang ASan/UBSan共通CTest 111/111、SS44 CTest 31/31（NKRO選択時）合格。SS44に新4モジュールの実入力処理を接続した試験ではない。今回の変更は新規共通処理と選択設定のみ。
 
 次はSS44で既存Tap/Hold/Danceの入出力と接続し、共通設定画像とManager/Vial移行へ結合する。未対応の設定は明示する。機密サービスの製品公開はSecure/保護保存を満たすまで行わない。
+
+## 2026-12-07 SS44入力統合
+
+da80027/ca3a41a: Combo/Macroを選択式SS44入力処理・評価起動割当・USB送信制御へ接続。a29fb4e/d3ffda2: 通常/Tap Dance/Macroの安定論理出力スロット、One Shot予約参照、Override元修飾の分離。1c8e0a8: One Shot/Key OverrideのSS44入力統合、単独および全5モジュール併用ホスト試験。One Shotは非Dual通常キーのみ消費、最大8トリガー・Override最大32ルール。機密サービス未変更。
+
+固定取得ソースと対象変更blobを照合しローカル試験。GCC/Clang C++14厳格警告・ASan/UBSanで単独/併用試験合格、Clang ASan/UBSan共通112/112、SS44 34/34合格。既定構成は変更しない。設定保存画像・Manager動的設定・Vial移行は未統合。
+
+Combo/Macro/NKRO評価ARM生成 [47774861994](https://github.com/hatolife/KeyCore/actions/runs/47774861994) 成功。生成専用commit abb314686801345ed8e367f46d875c9520a20471（main ca3a41a相当）、artifact 16039927476、ZIP SHA256 9b9f058d7305b75a888108658fe3a42b8e71001227e57db682303dca6aee78b2、UF2 SHA256 413188ded7da071354d5af6740cab908f988c9103a895c4408f54de8ca7f5599、48KiB予約境界2810ブロックPASS。Flash 719360/999424B、静的RAM 227348/270336B（未配置42988B）。One Shot/Override統合後の生成ではない。実機・遅延・実行時RAMピーク未確認。

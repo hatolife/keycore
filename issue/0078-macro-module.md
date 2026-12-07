@@ -2,7 +2,7 @@
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
 状態: 作業中
-進捗: 選択式Macroのキー列/待機/中断共通処理・ホスト試験合格。SS44起動条件・動的設定・Vial・実機残り。
+進捗: SS44起動・取消・HID送信制御と統合ARM生成合格。Manager動的設定・Vial・定型文/繰返し・実機残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -23,3 +23,11 @@
 4a7958d: 最大64命令、同時8論理アクション、1待機5秒・総待機20秒、全実行30秒の暫定制限。開始前に押下解放の整合を検証し固定領域へコピー、送信準備時に最大1出力/tick、取消時に自身の押下分だけ解放。未選択時は対象外。通常マクロに機密情報を保存する仕様は追加しない。SS44トリガー・実HIDペーシング・通信断接続・定型文/繰返し・動的設定/Vial/ARM/実機は未実施。
 
 固定ソース836d2fcの取得ZIPと内側SHA256を照合し展開。4モジュール8ファイルおよびCMake・選択試験のblobはmain 38632cbの対象内容と一致。各モジュールGCC/Clang C++14 -Wall -Wextra -Werror -pedantic ASan/UBSan合格、Pythonモジュール選択6/6（選択構成の4実行テスト・NKRO含む）合格。Clang ASan/UBSan共通CTest 111/111、SS44 CTest 31/31（NKRO選択時）合格。SS44に新4モジュールの実入力処理を接続した試験ではない。今回の変更は新規共通処理と選択設定のみ。
+
+## 2026-12-07 SS44入力統合
+
+da80027/ca3a41a: 選択式Macroを物理承認捕捉後に起動し、USB世代/認証状態/送信待ちを検査。切断・左右通信断時に自身の論理押下を解放する。F14評価割当はID23、20ms待機。d3ffda2で同時8アクションの安定出力スロットを付与。1c8e0a8でKey Overrideへ接続しOne Shotを消費しないことを確認。
+
+固定取得ソースと対象変更blobを照合しローカル試験。GCC/Clang C++14厳格警告・ASan/UBSanで単独/併用試験合格、Clang ASan/UBSan共通112/112、SS44 34/34合格。既定構成は変更しない。設定保存画像・Manager動的設定・Vial移行は未統合。
+
+Combo/Macro/NKRO評価ARM生成 [47774861994](https://github.com/hatolife/KeyCore/actions/runs/47774861994) 成功。生成専用commit abb314686801345ed8e367f46d875c9520a20471（main ca3a41a相当）、artifact 16039927476、ZIP SHA256 9b9f058d7305b75a888108658fe3a42b8e71001227e57db682303dca6aee78b2、UF2 SHA256 413188ded7da071354d5af6740cab908f988c9103a895c4408f54de8ca7f5599、48KiB予約境界2810ブロックPASS。Flash 719360/999424B、静的RAM 227348/270336B（未配置42988B）。One Shot/Override統合後の生成ではない。実機・遅延・実行時RAMピーク未確認。
