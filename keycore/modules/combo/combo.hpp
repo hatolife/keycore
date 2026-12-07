@@ -25,9 +25,13 @@ public:
 	bool pressed(std::size_t key) const{ return key<64 && (down_&(std::uint64_t{1}<<key)); }
 	bool idle() const{ return !down_ && !pending_ && !suppressed_ && !emitted_; }
 	// 同一レイヤーの重複する組合せを拒否し、優先順位の曖昧さを避ける。
-	bool configure(const ComboRule* rules,std::size_t count,std::uint32_t term){
-		if(!idle() || count>rules_.size() || (count && !rules) || !term || term>100){ return false; }
+	static bool validate(const ComboRule* rules,std::size_t count,std::uint32_t term){
+		if(count>16 || (count && !rules) || !term || term>100){ return false; }
 		for(std::size_t i=0;i<count;++i){ if(!valid(rules[i])){ return false; } for(std::size_t j=0;j<i;++j){ if((rules[i].layers&rules[j].layers) && (rules[i].keys&rules[j].keys)){ return false; } } }
+		return true;
+	}
+	bool configure(const ComboRule* rules,std::size_t count,std::uint32_t term){
+		if(!idle() || !validate(rules,count,term)){ return false; }
 		for(std::size_t i=0;i<count;++i){ rules_[i]=rules[i]; } count_=count; term_=term; return true;
 	}
 	template<class Forward> void tick(std::uint32_t now,unsigned layer,Forward forward){ if(pending_ && (layer!=layer_ || now-since_>=term_)){ flush(now,forward); } }

@@ -1,0 +1,45 @@
+#include <keycore/input_extensions_image.hpp>
+#include <cstdlib>
+#include <iostream>
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+constexpr std::uint32_t Board=0x53533434;
+constexpr std::uint64_t Reserved=(1ull<<18)|(1ull<<20)|(1ull<<21);
+using Bytes=std::array<std::uint8_t,InputExtensionsImage::MaxBytes>;
+InputExtensionsConfig example(){
+	InputExtensionsConfig c; c.comboCount=1; c.combos[0]={(1ull<<1)|(1ull<<42),1,key(104,2)};
+	c.stepCount=3; c.macroKey=23; c.steps[0]={MacroOp::Press,105}; c.steps[1]={MacroOp::Wait,0,0,20}; c.steps[2]={MacroOp::Release,105};
+	c.triggerCount=1; c.triggers[0]={30,2,1,1000}; c.overrideCount=1; c.overrides[0]={11,2,0,2,106,0,1}; return c;
+}
+void testRoundTrip(){
+	const auto c=example(); Bytes bytes{},again{}; InputExtensionsConfig out;
+	const auto n=InputExtensionsImage::size(c); CHECK(n==78); CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n));
+	CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n,out)); CHECK(out.combos[0].keys==c.combos[0].keys && out.steps[1].ms==20 && out.triggers[0].timeout==1000 && out.overrides[0].replacement==106);
+	CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,out,again.data(),n) && bytes==again);
+	for(std::size_t i=0;i<n;++i){ auto bad=bytes; bad[i]^=1; CHECK(!InputExtensionsImage::decode(Board,44,5,Reserved,bad.data(),n,out)); CHECK(!out.comboCount && !out.stepCount && !out.triggerCount && !out.overrideCount); }
+	for(std::size_t i=0;i<n;++i){ CHECK(!InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),i,out)); }
+	CHECK(!InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n+1,out)); CHECK(!InputExtensionsImage::decode(Board+1,44,5,Reserved,bytes.data(),n,out));
+	for(auto pos:{7u,18u,34u,39u,57u,68u}){ auto bad=bytes; bad[pos]=1; imageWrite32(bad.data()+n-4,keymapCrc(bad.data(),n-4)); CHECK(!InputExtensionsImage::decode(Board,44,5,Reserved,bad.data(),n,out)); }
+}
+void testPolicy(){
+	auto c=example(); Bytes bytes{}; const auto n=InputExtensionsImage::size(c); bytes.fill(0xaa); const auto before=bytes;
+	c.triggers[0].key=23; CHECK(!InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes==before);
+	c=example(); c.combos[0].keys|=Reserved; CHECK(!validateInputExtensions(c,44,5,Reserved));
+	c=example(); c.triggers[0].key=20; CHECK(!validateInputExtensions(c,44,5,Reserved));
+	c=example(); c.macroKey=42; CHECK(!validateInputExtensions(c,44,5,Reserved));
+	c=example(); c.steps[2].usage=106; CHECK(!validateInputExtensions(c,44,5,Reserved));
+	c=example(); c.overrides[0].layers=32; CHECK(!validateInputExtensions(c,44,5,Reserved));
+	c=example(); c.comboCount=2; c.combos[1]=c.combos[0]; CHECK(!validateInputExtensions(c,44,5,Reserved));
+	c=example(); c.triggers[0].timeout=60001; CHECK(!validateInputExtensions(c,44,5,Reserved));
+	c=example(); c.stepCount=0; CHECK(!validateInputExtensions(c,44,5,Reserved));
+	c=example(); c.comboCount=17; CHECK(!InputExtensionsImage::size(c)); CHECK(!validateInputExtensions(c,44,5,Reserved));
+}
+void testCapacity(){
+	InputExtensionsConfig c,out; Bytes bytes{}; CHECK(InputExtensionsImage::size(c)==24); CHECK(InputExtensionsImage::encode(Board,64,32,0,c,bytes.data(),24)); CHECK(InputExtensionsImage::decode(Board,64,32,0,bytes.data(),24,out));
+	c.comboCount=16; for(std::size_t i=0;i<16;++i){ c.combos[i]={3ull<<(2*i),1,key(4)}; }
+	c.stepCount=64; c.macroKey=63; for(std::size_t i=0;i<64;i+=2){ c.steps[i]={MacroOp::Press,4}; c.steps[i+1]={MacroOp::Release,4}; }
+	c.triggerCount=8; for(std::size_t i=0;i<8;++i){ c.triggers[i]={32+i,1,31,60000}; }
+	c.overrideCount=32; for(std::size_t i=0;i<32;++i){ c.overrides[i]={4,1,0,1,5,0,1u<<i}; }
+	CHECK(InputExtensionsImage::size(c)==bytes.size()); CHECK(InputExtensionsImage::encode(Board,64,32,0,c,bytes.data(),bytes.size())); CHECK(InputExtensionsImage::decode(Board,64,32,0,bytes.data(),bytes.size(),out)); CHECK(out.macroKey==63 && out.overrideCount==32);
+}
+int main(){ testRoundTrip(); testPolicy(); testCapacity(); std::cout<<"KCIX PASS\n"; }
