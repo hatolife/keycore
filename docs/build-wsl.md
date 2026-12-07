@@ -48,6 +48,33 @@ sh scripts/build-wsl.sh --jobs 8 basic
 
 リポジトリ外に保存した場合は `sh /path/to/build-wsl.sh --repo ~/work/keycore basic` でも実行できる。`--install-deps` 指定時だけsudo/aptを実行する。途中の失敗で停止し、上流ソースの改変、Gitの自動更新、実機書込みは行わない。`all` は比較専用baselineとホスト試験を含まない。生成されたUF2のSHA-256とKeyCoreコミットは `build/wsl-SHA256SUMS` と `build/wsl-keycore-commit.txt` に保存する（最後の成功時の記録）。実験版は評価専用であり、通常の認証器への書込みには使用しない。
 
+### UF2の集約先
+
+`basic` または `all` のビルド・既存検査がすべて成功すると、今回のUF2だけを `build/uf2/<JST日時>.<短縮コミットSHA>/` にコピーする。`build/uf2/latest/` は最後に集約が成功したディレクトリを指す。過去の成果物は保持し、`setup` では更新しない。
+
+```sh
+ls -l build/uf2/latest/
+(cd build/uf2/latest && sha256sum -c SHA256SUMS)
+explorer.exe "$(wslpath -w "$(readlink -f build/uf2/latest)")"
+```
+
+| モード | 集約後のUF2名 |
+| --- | --- |
+| basic | `keycore-pico-minimal.uf2` |
+| basic | `keycore-pico-integrated.uf2` |
+| basic | `keycore-ss44-master-fixed.uf2` |
+| basic | `keycore-ss44-unified.uf2` |
+| basic | `keycore-ss44-slave-fixed.uf2` |
+| all追加 | `keycore-pico-split-master.uf2` |
+| all追加 | `keycore-pico-split-slave.uf2` |
+| all追加 | `keycore-ss44-master-reserved-experimental.uf2` |
+| all追加 | `keycore-ss44-master-split-v2-experimental.uf2` |
+| all追加 | `keycore-ss44-master-history48-experimental.uf2` |
+| all追加 | `keycore-ss44-initial-unified-evaluation.uf2` |
+| all追加 | `keycore-pico-manager-ncm-entropy-evaluation.uf2` |
+
+集約先には `SHA256SUMS`、`keycore-commit.txt`、`keycore-worktree-status.txt`、`source-paths.tsv`（集約名と元のパス）も保存する。集約処理は実機への書込みや外部配布を行わない。実験版・評価版の利用制限は従来どおり。
+
 以下は一括スクリプトが行う構築の詳細と追加試験の手順である。
 
 ## 2. WSLの準備
@@ -383,10 +410,10 @@ Playwrightの標準ブラウザダウンロードのみでは、固定パスを�
 
 ## 9. Windows側へのUF2取り出し
 
-WSLからWindowsのエクスプローラーを開く。
+一括ビルド後、WSLからWindowsのエクスプローラーで最後の集約先を開く。個別ビルドのみの場合は元のビルドディレクトリを指定する。
 
 ```sh
-explorer.exe "$(wslpath -w "$PWD/build/pico-integrated")"
+explorer.exe "$(wslpath -w "$(readlink -f build/uf2/latest)")"
 ```
 
 またはWindowsのダウンロードディレクトリ等へ明示的にコピーする。
