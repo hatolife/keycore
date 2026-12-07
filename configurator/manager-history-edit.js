@@ -9,11 +9,15 @@ function mountHistoryEditor(root,csrf){
 	const option=(value,text)=>{const o=el('option',text);o.value=String(value);return o;};kinds.forEach((label,i)=>action.append(option(i,label)));
 	function label(text,input){const x=el('label',text+' ');x.append(input);return x;}
 	let active=true,busy=false,snapshot=null,id=null,pending=false,uncertain=false,controller=null;
+	const trialRead=el('button','RAM試験候補を取得'),trialReserve=el('button','RAM操作を予約'),trialCommit=el('button','物理承認後にRAM適用'),trialCancel=el('button','RAM予約を取消'),trialCheck=el('button','RAM状態を確認'),trialDiscard=el('button','試験候補を破棄'),trialRestore=el('button','元の設定への復帰を選択'),trialKeep=el('button','試験設定を維持して編集画面へ'),trialDiff=el('ul');
+	let trial=null;
 	const align=(n,a)=>Math.ceil(n/a)*a,need=(h,p)=>(2*align(align(32+2016*(h+p)+12,256)+256,4096)+8192)/1024;
 	const describe=x=>((x.flags&1)?'プロファイル':'履歴')+' #'+x.id+' '+(x.name||'（名称なし）')+((x.flags&2)?' [現用]':'')+((x.flags&4)?' [保護]':'')+((x.flags&8)?' [復帰必須]':'');
 	const removable=x=>!(x.flags&14);
 	function clearList(){snapshot=null;list.replaceChildren();item.replaceChildren();evict.replaceChildren();remove.replaceChildren();preview.textContent='';}
-	function sync(){const locked=!active||busy||!!id||uncertain;read.disabled=locked;back.disabled=!active||busy||!!id;reserve.disabled=locked||!snapshot;commit.disabled=!active||busy||!id||pending||uncertain;cancel.disabled=commit.disabled;check.disabled=!active||busy||!id||(!pending&&!uncertain);for(const x of [item,action,name,evict,hist,profiles,remove]){x.disabled=locked||!snapshot;}}
+	function sync(){const locked=!active||busy||!!id||uncertain||!!trial;read.disabled=locked;back.disabled=!active||busy||!!id||!!trial;reserve.disabled=locked||!snapshot;commit.disabled=!active||busy||!id||pending||uncertain;cancel.disabled=commit.disabled;check.disabled=!active||busy||!id||(!pending&&!uncertain);for(const x of [item,action,name,evict,hist,profiles,remove]){x.disabled=locked||!snapshot;}
+		const idle=active&&!busy&&!id&&!uncertain;trialRead.disabled=!idle||!!trial||!snapshot;trialReserve.disabled=!idle||!trial||!!trial.id||trial.unknown||!trial.target||equal(trial.current,trial.target);trialCommit.disabled=!idle||!trial||!trial.id||trial.unknown;trialCancel.disabled=trialCommit.disabled;trialCheck.disabled=!idle||!trial||!trial.unknown;trialDiscard.disabled=!idle||!trial||!!trial.id||trial.unknown||!equal(trial.current,trial.original);trialRestore.disabled=!idle||!trial||!!trial.id||trial.unknown||equal(trial.current,trial.original);trialKeep.disabled=!idle||!trial||!!trial.id||trial.unknown||!equal(trial.current,trial.candidate)||equal(trial.current,trial.original);
+	}
 	async function post(path,body,size){
 		const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
 		try{
@@ -58,6 +62,29 @@ function mountHistoryEditor(root,csrf){
 	check.onclick=()=>{if(check.disabled)return;return run(async()=>result((await post('history-status',id,1))[0]),unknown);};
 	cancel.onclick=()=>{if(cancel.disabled)return;return run(async()=>{await post('history-cancel',id,0);id=null;clearList();status.textContent='取消しました。再読込み。';},unknown);};
 	back.onclick=()=>{if(back.disabled)return;return run(async()=>{await post('ui-close',new Uint8Array(0),0);clear();location.assign('/');},()=>{status.textContent='切替失敗。再入場してください。';});};
-	function clear(){active=false;if(controller)controller.abort();client.invalidate();clearList();id=null;name.value='';status.textContent='';root.replaceChildren();sync();}
-	root.replaceChildren(el('h2','本体履歴・プロファイル'),read,back,status,list,label('対象',item),label('操作',action),label('名称',name),label('復元時削除',evict),label('履歴枠',hist),label('プロファイル枠',profiles),label('縮小時削除（複数選択）',remove),preview,reserve,commit,cancel,check);sync();return {clear};
+	// RAM試験はFlash確定操作から分離し、読戻しが一致するまで次の変更を許可しない。
+	function equal(a,b){return !!a&&!!b&&a.length===b.length&&a.every((v,i)=>v===b[i]);}
+	function diff(){
+		trialDiff.replaceChildren();const a=configurationMap(trial.current),b=configurationMap(trial.target);
+		b.actions.forEach((row,i)=>{if(row.some((v,j)=>v!==a.actions[i][j]))trialDiff.append(el('li','L'+Math.floor(i/44)+' Key '+i%44+': '+a.actions[i].join('/')+' → '+row.join('/')));});
+		const x=configurationDance(trial.current),y=configurationDance(trial.target);if(!equal(x,y))trialDiff.append(el('li',describeDance(x,a)+' → '+describeDance(y,b)));
+	}
+	function discardTrial(){trial=null;trialDiff.replaceChildren();}
+	trialRead.onclick=()=>{if(trialRead.disabled)return;return run(async()=>{
+		const rev=snapshot.diagnostic.revision,selected=snapshot.entries.find(e=>e.id===Number(item.value));if(!rev||!selected)throw Error('Invalid selection');
+		const body=new Uint8Array(8),v=new DataView(body.buffer);v.setUint32(0,rev,true);v.setUint32(4,selected.id,true);
+		const original=await post('configuration',new Uint8Array(0),1952),candidate=await post('history-image',body,1952);configurationMap(original);configurationMap(candidate);
+		trial={original,candidate,current:original,target:candidate,id:null,unknown:false};diff();status.textContent=equal(original,candidate)?'現用RAMと同一です。':'差分を確認し、RAM操作を予約してください。Flashは変更しません。';
+	},()=>{discardTrial();status.textContent='候補取得失敗。再読込みしてください。';});};
+	trialReserve.onclick=()=>{if(trialReserve.disabled)return;return run(async()=>{const body=new Uint8Array(3904);body.set(trial.current);body.set(trial.target,1952);const reservation=await post('configuration-prepare-edit',body,8);if(!reservation.some(Boolean))throw Error('Invalid reservation');trial.id=reservation;status.textContent='RAM予約済み。30秒以内に新規物理承認。';},()=>{trial.unknown=true;status.textContent='予約結果不明。RAM状態を確認してください。';});};
+	function verified(actual){configurationMap(actual);if(!equal(actual,trial.current)&&!equal(actual,trial.target))throw Error('Unexpected RAM');trial.current=actual;trial.id=null;trial.unknown=false;diff();status.textContent=equal(actual,trial.original)?'元のRAM設定を確認。Flashは変更していません。':'試験設定のRAM読戻し一致。Flashは変更していません。';}
+	function trialUnknown(){trial.unknown=true;status.textContent='結果未確認。再送せずRAM状態を確認してください。';}
+	trialCommit.onclick=()=>{if(trialCommit.disabled)return;return run(async()=>{await post('configuration-commit',trial.id,0);const actual=await post('configuration',new Uint8Array(0),1952);verified(actual);},trialUnknown);};
+	trialCancel.onclick=()=>{if(trialCancel.disabled)return;return run(async()=>{await post('configuration-cancel',trial.id,0);trial.id=null;status.textContent='RAM予約を取消しました。';},trialUnknown);};
+	trialCheck.onclick=()=>{if(trialCheck.disabled)return;return run(async()=>{const actual=await post('configuration',new Uint8Array(0),1952);verified(actual);},()=>{status.textContent='RAM状態を確認できません。再送せず、Manager再入場または再起動で復帰してください。';});};
+	trialRestore.onclick=()=>{if(trialRestore.disabled)return;trial.target=trial.original;diff();status.textContent='元の設定への差分を確認してRAM操作を予約してください。';sync();};
+	trialDiscard.onclick=()=>{if(trialDiscard.disabled)return;discardTrial();status.textContent='試験候補を破棄しました。';sync();};
+	trialKeep.onclick=()=>{if(trialKeep.disabled)return;return run(async()=>{await post('ui-close',new Uint8Array(0),0);clear();location.assign('/');},()=>{status.textContent='切替失敗。再入場してください。';});};
+	function clear(){active=false;if(controller)controller.abort();client.invalidate();discardTrial();clearList();id=null;name.value='';status.textContent='';root.replaceChildren();sync();}
+	root.replaceChildren(el('h2','本体履歴・プロファイル'),read,back,status,list,label('対象',item),label('操作',action),label('名称',name),label('復元時削除',evict),label('履歴枠',hist),label('プロファイル枠',profiles),label('縮小時削除（複数選択）',remove),preview,reserve,commit,cancel,check,el('h3','RAM試験適用（Flash保存なし）'),el('p','試験中は確定履歴操作を停止します。画面を離れると元のRAM画像は失われます。再起動で確定設定へ戻ります。'),trialRead,trialDiff,trialReserve,trialCommit,trialCancel,trialCheck,trialRestore,trialDiscard,trialKeep);sync();return {clear};
 }

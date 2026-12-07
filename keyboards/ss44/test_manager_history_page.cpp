@@ -94,7 +94,7 @@ struct Fixture {
 		CHECK(request("GET "+path+" HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
 		const std::string marker="name=\"keycore-csrf\" content=\""; const auto pos=response.find(marker); CHECK(pos!=std::string::npos); token=response.substr(pos+marker.size(),32);
 #ifdef SS44_MANAGER_EDIT_PAGE_TEST
-		if(path=="/history"){ CHECK(response.find("本体履歴・プロファイル")!=std::string::npos && response.find("設定編集に戻る")!=std::string::npos && response.find("configuration-prepare-edit")==std::string::npos); }else{ CHECK(response.find("configuration-prepare-edit")!=std::string::npos && response.find("SS44 キーマップ編集")!=std::string::npos && response.size()>5120); }
+		if(path=="/history"){ CHECK(response.find("本体履歴・プロファイル")!=std::string::npos && response.find("設定編集に戻る")!=std::string::npos && response.find("configuration-prepare-edit")!=std::string::npos && response.find("RAM試験適用")!=std::string::npos); }else{ CHECK(response.find("configuration-prepare-edit")!=std::string::npos && response.find("SS44 キーマップ編集")!=std::string::npos && response.size()>5120); }
 #else
 		CHECK(response.find("/api/v1/configuration")!=std::string::npos && response.find("/api/v1/history-diagnostic")!=std::string::npos && response.size()>5120);
 #endif
