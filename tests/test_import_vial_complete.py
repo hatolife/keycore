@@ -1,0 +1,134 @@
+import copy
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from import_vial_complete import convert_complete
+
+
+def example():
+	row = ['KC_NO'] * 44
+	row[:7] = ['KC_A', 'KC_B', 'M0', 'OSM(MOD_LSFT)', 'OSL(2)', 'TD(0)', 'KC_D']
+	return {'version': 1, 'layout': [[row[:]]] + [[['KC_TRNS'] * 44] for _ in range(4)],
+		'settings': {'2': 50, '6': 1000, '18': 10}, 'macro': [[['down', 'KC_LCTRL'], ['tap', 'KC_C'], ['up', 'KC_LCTRL'], ['delay', 20]], []],
+		'combo': [['KC_A', 'KC_B', 'KC_NO', 'KC_NO', 'KC_E']],
+		'key_override': [{'trigger': 'KC_D', 'replacement': 'KC_F', 'layers': 65535, 'trigger_mods': 2, 'negative_mod_mask': 1, 'suppressed_mods': 2, 'options': 177}],
+		'tap_dance': [['KC_A', 'KC_NO', 'KC_B', 'KC_C', 175]]}
+
+
+def parts(image):
+	nk, nd, ne = struct.unpack_from('<III', image, 8)
+	return image[24:24+nk], image[24+nk:24+nk+nd], image[24+nk+nd:24+nk+nd+ne]
+
+
+class CompleteImportTest(unittest.TestCase):
+	def test_conversion(self):
+		data = example()
+		before = copy.deepcopy(data)
+		image, report = convert_complete(data)
+		self.assertEqual(data, before)
+		self.assertEqual(len(image), 3072)
+		self.assertEqual(image[:8], b'KCHI\x02\0\0\0')
+		keys, dance, ext = parts(image)
+		self.assertEqual((len(keys), len(dance), len(ext)), (896, 48, 104))
+		self.assertEqual(ext[12:18], bytes([1, 6, 2, 1, 50, 2]))
+		self.assertEqual(struct.unpack_from('<QIBB', ext, 20), (3, 31, 8, 0))
+		self.assertEqual(struct.unpack_from('<BBBxH', ext, 36), (0, 0, 1, 0))
+		self.assertEqual(struct.unpack_from('<BBBxH', ext, 48), (2, 0, 0, 10))
+		self.assertEqual(struct.unpack_from('<BBBxI', ext, 72), (3, 2, 0, 1000))
+		self.assertEqual(struct.unpack_from('<BBBxI', ext, 80), (4, 0, 2, 1000))
+		self.assertEqual(struct.unpack_from('<6B2xI', ext, 88), (7, 2, 1, 2, 9, 0, 31))
+		for part in (keys, dance, ext):
+			self.assertEqual(struct.unpack('<I', part[-4:])[0], zlib.crc32(part[:-4]))
+		self.assertEqual(image[24+896+48+104:], bytes(2000))
+		self.assertEqual(report['converted_extensions'], {'combos': 1, 'macro_steps': 6, 'one_shot': 2, 'overrides': 1})
+		self.assertTrue(report['extension_behavior_differences'])
+		self.assertEqual(keys[12+2*4:12+5*4], bytes(12))
+		# 物理順序変更をすべてのトリガーに適用する。
+		_, _, reverse = parts(convert_complete(data, [(0, k) for k in reversed(range(44))])[0])
+		self.assertEqual(reverse[17], 41)
+		self.assertEqual(struct.unpack_from('<Q', reverse, 20)[0], (1<<43)|(1<<42))
+		self.assertEqual(reverse[72], 39)
+		self.assertEqual(reverse[80], 40)
+
+	def test_combo_layers(self):
+		data = example()
+		# 最高層から透過する際に下位層の状態で位置が変わると、正しい物理マスクを選べない。
+		data['layout'][1][0][0] = 'KC_NO'
+		data['layout'][1][0][7] = 'KC_A'
+		with self.assertRaisesRegex(ValueError, 'lower-layer'):
+			convert_complete(data)
+		for layer in data['layout'][2:]:
+			layer[0][0] = 'KC_A'
+			layer[0][7] = 'KC_NO'
+		_, _, ext = parts(convert_complete(data)[0])
+		self.assertEqual(ext[12], 2)
+		self.assertEqual(struct.unpack_from('<QIBB', ext, 20), (3, 29, 8, 0))
+		self.assertEqual(struct.unpack_from('<QIBB', ext, 36), (130, 2, 8, 0))
+
+	def test_rejections(self):
+		def reject(edit, message):
+			data = example()
+			edit(data)
+			with self.assertRaisesRegex(ValueError, message):
+				convert_complete(data)
+		reject(lambda d: d['layout'][1][0].__setitem__(2, 'KC_X'), 'layer-dependent')
+		reject(lambda d: d['layout'][0][0].__setitem__(7, 'KC_A'), 'ambiguous')
+		reject(lambda d: d['layout'][0][0].__setitem__(20, 'OSM(MOD_LCTL)'), 'reserved')
+		reject(lambda d: d['macro'][0].append(['text', 'secret-test-value']), 'unsupported macro action')
+		reject(lambda d: d['macro'][0].append(['down', 'KC_C']), 'balance')
+		reject(lambda d: d['macro'][1].append(['tap', 'KC_C']), 'unconverted nonempty')
+		reject(lambda d: d['combo'].append(['KC_A', 'KC_D', 'KC_NO', 'KC_NO', 'KC_G']), 'conflicting')
+		reject(lambda d: d['settings'].__setitem__('2', 101), 'combo term')
+		reject(lambda d: d['settings'].__setitem__('6', 0), 'one shot timeout')
+		reject(lambda d: d['key_override'][0].__setitem__('options', 135), 'override options')
+		reject(lambda d: d['key_override'][0].__setitem__('trigger_mods', 34), 'modifier or layer')
+		reject(lambda d: d.__setitem__('alt_repeat_key', [{'keycode':'KC_A','alt_keycode':'KC_B'}]), 'unsupported active features')
+
+	def test_cli(self):
+		with tempfile.TemporaryDirectory() as directory:
+			root = Path(directory)
+			src, out = root/'layout.vil', root/'layout.kchi'
+			src.write_text(json.dumps(example()))
+			cmd = [sys.executable, str(ROOT/'tools/import_vial_complete.py'), str(src)]
+			def run(*args):
+				return subprocess.run(cmd + list(args), capture_output=True, text=True)
+			self.assertEqual(run('--inspect').returncode, 0)
+			self.assertEqual(run('--output', str(out)).returncode, 1)
+			self.assertFalse(out.exists())
+			self.assertEqual(run('--output', str(out), '--accept-behavior-differences').returncode, 0)
+			self.assertEqual(out.read_bytes(), convert_complete(example())[0])
+			self.assertEqual(run('--output', str(out), '--accept-behavior-differences').returncode, 1)
+			data = example()
+			data['macro'][0].append(['text','secret-test-value'])
+			src.write_text(json.dumps(data))
+			result = run('--inspect')
+			self.assertEqual(result.returncode, 1)
+			self.assertNotIn('secret-test-value', result.stdout + result.stderr)
+
+	@unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+	def test_js_codec(self):
+		_, _, ext = parts(convert_complete(example())[0])
+		code = "const c=require('./configurator/kcix.js'),b=require('fs').readFileSync(0),g={board:0x53533434,keys:44,layers:5,reserved:(1n<<18n)|(1n<<20n)|(1n<<21n)}; process.stdout.write(c.encode(c.decode(b,g),g));"
+		self.assertEqual(subprocess.check_output(['node', '-e', code], cwd=ROOT, input=ext), ext)
+
+	@unittest.skipUnless(os.environ.get('KEYCORE_VIAL_COMPLETE_DECODER'), 'native decoder not configured')
+	def test_cpp_codec(self):
+		image, _ = convert_complete(example())
+		with tempfile.TemporaryDirectory() as directory:
+			path = Path(directory)/'layout.kchi'
+			path.write_bytes(image)
+			subprocess.run([os.environ['KEYCORE_VIAL_COMPLETE_DECODER'], str(path)], check=True)
+
+
+if __name__ == '__main__':
+	unittest.main()
