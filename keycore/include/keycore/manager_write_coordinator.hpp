@@ -31,7 +31,7 @@ class ManagerWriteCoordinator {
 		pending_={}; pendingSession_=0; physicalRequired_=false;
 	}
 	bool sameOwner(const ManagerWriteTarget& t,std::uint32_t session,std::uint32_t now){
-		if(t.kind==ManagerWriteKind::EnrollOwner){ return !session && access_.admit(ManagerOperation::OwnerAuthenticate,{ManagerTransport::VerifiedHttps,false,false,false,false,t.generation}); }
+		if(t.kind==ManagerWriteKind::EnrollOwner || t.kind==ManagerWriteKind::AuthenticateOwner){ return !session && access_.admit(ManagerOperation::OwnerAuthenticate,{ManagerTransport::VerifiedHttps,false,false,false,false,t.generation}); }
 		if(!session){ return access_.mode()==ManagerMode::Basic; }
 		return access_.mode()==ManagerMode::Secure && owner_.sessionId(t.channel,now)==session;
 	}
@@ -78,6 +78,15 @@ public:
 		if(!id){ return 0; }
 		active_=t; activeSession_=0; activeTicket_=id; return id;
 	}
+	// 認証試行の永続消費と照合・復元だけを即時排他する。現在の内部試行が必要で、物理承認や一般書込み権限は発行しない。
+	std::uint64_t beginAuthentication(std::uint64_t channel,ManagerTransport transport,std::uint32_t attempt,std::uint32_t now){
+		if(!poll(now) || pending_.target || active_.target || serial_==UINT64_MAX || transport!=ManagerTransport::VerifiedHttps || !access_.admit(ManagerOperation::OwnerAuthenticate,{transport,false,false,false,false,access_.generation()}) || !owner_.pendingAttempt(channel,attempt,now)){ return 0; }
+		const ManagerWriteTarget t{access_.generation(),channel,serial_+1,ManagerWriteKind::AuthenticateOwner};
+		if(!fence_.reserve(t,access_.generation(),now)){ return 0; }
+		serial_=t.target; const auto id=fence_.beginWrite(t,false,access_.generation(),now);
+		if(!id){ return 0; }
+		active_=t; activeSession_=0; activeTicket_=id; return id;
+	}
 	bool reservationValid(const ManagerWriteTarget& t,std::uint32_t now){ return poll(now) && pending_.target && pending_==t; }
 	// 信頼済み本体の物理入力層に、現在承認が必要な対象だけを通知する。
 	ManagerWriteTarget physicalTarget(std::uint32_t now){ if(!poll(now) || !physicalRequired_){ return {}; } return pending_; }
@@ -94,7 +103,7 @@ public:
 		return ok && approved && physicalRequired_;
 	}
 	std::uint64_t beginWrite(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now){
-		if(active_.target || t.kind==ManagerWriteKind::EnrollOwner){ return 0; }
+		if(active_.target || t.kind==ManagerWriteKind::EnrollOwner || t.kind==ManagerWriteKind::AuthenticateOwner){ return 0; }
 		ManagerOperation op{};
 		if(!poll(now) || !(pending_==t) || transport!=transport_ || !operation(t.kind,op)){ fence_.invalidate(); clear(); return 0; }
 		const bool physical=physicalRequired_; const auto session=pendingSession_;

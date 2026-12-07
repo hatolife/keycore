@@ -88,14 +88,14 @@ void testHttpCredential(){
 	CHECK(unwrapVaultKey(dek,slots.owner,initial.binding,wrapping,aead)); wrapping.clear(); recovery.clear();
 	CHECK(store.commitInitial(initial.owner,[](){ return true; })==C::Saved);
 	ManagerAccess access({true,true,false}); CHECK(access.select(ManagerMode::Secure,true));
-	ManagerOwnerSession owner(access); ManagerSecretLifecycle secrets(access,owner);
+	ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle secrets(access,owner);
 	struct Port {
 		std::uint32_t now=10; bool live=true,allowed=true;
 		std::uint32_t clock() const{ return now; }
 		bool connected(const ManagerHttpPeer&) const{ return live; }
 		bool authenticationPermitted(const ManagerHttpPeer&) const{ return allowed; }
 	} port;
-	ManagerHttpCredentialProvider<Store,Port> provider(owner,secrets,store,port,8);
+	ManagerHttpCredentialProvider<Store,Port> provider(owner,coordinator,secrets,store,port,8);
 	ManagerHttpOwnerAuth<decltype(provider)> service(access,owner,provider); ManagerHttpVaultUnlock<decltype(provider),VaultMbedTlsAead> vault(access,owner,secrets,provider,aead); const ManagerHttpRoute routes[]={service.route(),vault.route()}; ManagerHttpRouter<2> router(access,routes);
 	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,0}; std::uint8_t out[32]{}; std::size_t written=0;
 	using Status=ManagerHttpStatus;
@@ -103,12 +103,14 @@ void testHttpCredential(){
 	auto deliver=[&](bool delivered=true){ return router.responseComplete(peer.connection,delivered,port.now); };
 	auto begin=[&](){ CHECK(request("/api/v1/owner-login-begin",nullptr,0)==Status::Ok && written==4); const auto id=manager_owner_format_detail::get32(out); CHECK(id && deliver()); return id; };
 	auto verify=[&](std::uint32_t id,const std::uint8_t* pass,std::size_t n){ std::uint8_t body[132]{}; manager_owner_format_detail::put32(body,id); std::copy_n(pass,n,body+4); return request("/api/v1/owner-authenticate",reinterpret_cast<const char*>(body),n+4); };
-	auto id=begin(); CHECK(verify(id,password,length-1)==Status::Denied); deliver();
+	auto id=begin(); const auto fid=coordinator.beginFido(); CHECK(fid && verify(id,password,length-1)==Status::Busy); deliver(); CHECK(coordinator.finishFido(fid));
+	CHECK(verify(id,password,length-1)==Status::Denied); deliver();
 	ManagerAttemptRecord attempts; CHECK(store.load(attempts) && attempts.remaining==7);
 	id=begin(); CHECK(verify(id,password,length)==Status::Ok && deliver()); CHECK(owner.authenticated(peer.channel,port.now) && !secrets.managerLease(peer.channel,port.now));
 	CHECK(store.load(attempts) && attempts.remaining==8 && attempts.revision==4);
 	auto unlock=[&](std::size_t n){ return request("/api/v1/vault-unlock",reinterpret_cast<const char*>(password),n); };
 	CHECK(unlock(length-1)==Status::Denied); deliver(); CHECK(!secrets.managerLease(peer.channel,port.now) && store.load(attempts) && attempts.remaining==7);
+	const auto fido=coordinator.beginFido(); CHECK(fido && unlock(length)==Status::Denied); deliver(); CHECK(coordinator.finishFido(fido) && !coordinator.writeActive());
 	CHECK(unlock(length)==Status::Ok && !written && deliver()); const auto lease=secrets.managerLease(peer.channel,port.now); CHECK(lease);
 	CHECK(secrets.withManagerKey(peer.channel,[&](){ return port.now; },[](){ return true; },[&](const SecretBuffer<32>& key){ return std::equal(key.data(),key.data()+32,dek.data()); }));
 	CHECK(request("/api/v1/vault-lock",nullptr,0)==Status::Ok && deliver() && !secrets.managerLease(peer.channel,port.now) && owner.authenticated(peer.channel,port.now));

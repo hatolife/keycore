@@ -81,4 +81,17 @@ void testEnrollmentFence(){
 	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && c.physical(4,now)); now+=30000; CHECK(!c.beginEnrollment(t,T::VerifiedHttps,now,true));
 	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && c.physical(5,now)); CHECK(access.select(M::Basic,true)); CHECK(!c.beginEnrollment(t,T::VerifiedHttps,now,true));
 }
-int main(){ testEnrollmentFence(); testCoordinator(); testNoPhysical(); testReauthCancellation(); testHidRoute(); std::cout<<"manager write coordinator tests PASS\n"; }
+void testAuthenticationFence(){
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator c(access,owner); std::uint32_t now=10;
+	CHECK(access.select(M::Secure,true)); auto attempt=owner.beginLogin(1,T::VerifiedHttps,now); CHECK(attempt);
+	ManagerWriteTarget t{}; CHECK(!c.reserveNew(K::AuthenticateOwner,1,T::VerifiedHttps,now,t));
+	CHECK(!c.beginAuthentication(2,T::VerifiedHttps,attempt,now) && !c.beginAuthentication(1,T::Http,attempt,now) && !c.beginAuthentication(1,T::VerifiedHttps,attempt+1,now));
+	const auto fid=c.beginFido(); CHECK(fid && !c.beginAuthentication(1,T::VerifiedHttps,attempt,now) && c.finishFido(fid));
+	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && !c.beginAuthentication(1,T::VerifiedHttps,attempt,now) && c.cancelReservation(t));
+	auto id=c.beginAuthentication(1,T::VerifiedHttps,attempt,now); CHECK(id && c.canContinue(id,now) && !c.physicalTarget(now).target && !c.beginFido() && !c.beginRead(now));
+	CHECK(!c.reserveNew(K::Apply,1,T::VerifiedHttps,now,t) && !c.beginAuthentication(1,T::VerifiedHttps,attempt,now));
+	CHECK(owner.complete(1,attempt,true,now) && c.canContinue(id,now) && c.finishWrite(id)); CHECK(!c.beginAuthentication(1,T::VerifiedHttps,attempt,now));
+	attempt=owner.beginReauth(1,ManagerOperation::UnlockVault,1,now); CHECK(attempt); id=c.beginAuthentication(1,T::VerifiedHttps,attempt,now); CHECK(id);
+	c.channelClosed(1); CHECK(!c.canContinue(id,now) && !c.beginFido() && c.finishWrite(id));
+}
+int main(){ testAuthenticationFence(); testEnrollmentFence(); testCoordinator(); testNoPhysical(); testReauthCancellation(); testHidRoute(); std::cout<<"manager write coordinator tests PASS\n"; }

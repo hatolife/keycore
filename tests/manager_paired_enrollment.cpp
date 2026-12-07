@@ -129,8 +129,8 @@ void testPairedHttp(){
 	// 再起動後の新規セッションでペア画像を認証し、専用ログインと解除を別々に行う。
 	Pair reboot(of,oa,df,da,anchor); ManagerPairedOwnerView<Pair> ownerView(reboot); ManagerPairedDataView<Pair> dataView(reboot);
 	using Owner=ManagerOwnerStore<decltype(ownerView),decltype(permit),decltype(factory)>; Owner store(ownerView,permit,factory,8); RecoverySnapshot saved; CHECK(store.loadRecovery(saved));
-	ManagerAccess access({true,true,false}); CHECK(access.select(M::Secure,true)); ManagerOwnerSession owner(access); ManagerSecretLifecycle secrets(access,owner); Port port; port.generation=access.generation(); VaultMbedTlsAead aead;
-	ManagerHttpCredentialProvider<Owner,Port> provider(owner,secrets,store,port,8); ManagerHttpOwnerAuth<decltype(provider)> auth(access,owner,provider); ManagerHttpVaultUnlock<decltype(provider),VaultMbedTlsAead> unlock(access,owner,secrets,provider,aead);
+	ManagerAccess access({true,true,false}); CHECK(access.select(M::Secure,true)); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle secrets(access,owner); Port port; port.generation=access.generation(); VaultMbedTlsAead aead;
+	ManagerHttpCredentialProvider<Owner,Port> provider(owner,coordinator,secrets,store,port,8); ManagerHttpOwnerAuth<decltype(provider)> auth(access,owner,provider); ManagerHttpVaultUnlock<decltype(provider),VaultMbedTlsAead> unlock(access,owner,secrets,provider,aead);
 	const ManagerHttpRoute routes[]={auth.route(),unlock.route()}; ManagerHttpRouter<2> router(access,routes); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,0};
 	std::uint8_t out[32]{}; std::size_t written=0;
 	auto call=[&](const char* path,const char* p=nullptr,std::size_t n=0){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{p,n}},peer,port.now,out,sizeof(out),written); };

@@ -61,8 +61,8 @@ struct Fixture {
 	ManagerAccess access{{false,true,false}}; unsigned retired=0,calls=0,success=0,failure=0; std::uint32_t trust=1,now=1; bool allow=true;
 	std::string token;
 	bool secureRoutes=false; std::uint64_t logical=0;
-	CredentialStore store; ManagerOwnerSession owner{access}; ManagerSecretLifecycle secrets{access,owner}; VaultMbedTlsAead aead;
-	ManagerHttpCredentialProvider<CredentialStore,Fixture> credentials{owner,secrets,store,*this,8};
+	CredentialStore store; ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner}; ManagerSecretLifecycle secrets{access,owner}; VaultMbedTlsAead aead;
+	ManagerHttpCredentialProvider<CredentialStore,Fixture> credentials{owner,coordinator,secrets,store,*this,8};
 	ManagerHttpOwnerAuth<decltype(credentials)> ownerRoute{access,owner,credentials};
 	ManagerHttpVaultUnlock<decltype(credentials),VaultMbedTlsAead> vaultRoute{access,owner,secrets,credentials,aead};
 	const ManagerHttpRoute routes[2]={ownerRoute.route(),vaultRoute.route()}; ManagerHttpRouter<2> router{access,routes};
@@ -79,7 +79,7 @@ struct Fixture {
 		}
 	}
 	bool connected(const ManagerHttpPeer& p) const{ return allow && trust==1 && p.channel==logical && p.generation==access.generation() && access.mode()==ManagerMode::Secure; }
-	bool authenticationPermitted(const ManagerHttpPeer& p) const{ return connected(p); }
+	bool authenticationPermitted(const ManagerHttpPeer& p){ return connected(p) && coordinator.activeWritePermitted(now); }
 	std::uint32_t clock() const{ return now; }
 	std::uint32_t trustGeneration() const{ return trust; }
 	bool startTls(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ CHECK(g==trust && g); return t.start(identity.cert,identity.key,mbedtls_ctr_drbg_random,&rng.rng,&b,Bio::send,Bio::recv); }
