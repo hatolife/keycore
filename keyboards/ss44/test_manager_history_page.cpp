@@ -89,7 +89,7 @@ struct Fixture {
 #endif
 	},[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ return page.api(r,p,now,out,cap,n); }); }
 	Send send(std::string& out){ return usb.send(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); },[&](const char* p,std::size_t n){ const auto size=std::min<std::size_t>(n,137); out.append(p,size); return size; }); }
-	std::string finish(){ std::string out; Send r=Send::Pending; for(unsigned i=0;i<150 && r==Send::Pending;++i){ r=send(out); } CHECK(r==Send::AwaitDelivery); CHECK(usb.delivered(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); })); page.responseComplete(connection,true); return out; }
+	std::string finish(){ std::string out; Send r=Send::Pending; for(unsigned i=0;i<ManagerHttpResponse::MaxStaticBody/137+16 && r==Send::Pending;++i){ r=send(out); } CHECK(r==Send::AwaitDelivery); CHECK(usb.delivered(connection,link.now,[&](const ManagerHttpPeer& p){ return page.permit(p); })); page.responseComplete(connection,true); return out; }
 	void open(const std::string& path="/"){
 		CHECK(request("GET "+path+" HTTP/1.1\r\nHost: keycore.local\r\n\r\n")==Result::Ok && prepare()); const auto response=finish();
 		const std::string marker="name=\"keycore-csrf\" content=\""; const auto pos=response.find(marker); CHECK(pos!=std::string::npos); token=response.substr(pos+marker.size(),32);
