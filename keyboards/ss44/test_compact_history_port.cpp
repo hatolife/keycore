@@ -371,4 +371,17 @@ void testManagerFormat(){
 	}
 	Port blank; ApprovalFixture empty(blank); CHECK(empty.boot(blank)); ConfigPacket packet{}; empty.store.diagnostic(packet); CHECK(packet[4]==1 && packet[5]==3 && packet[6]==3 && packet[9]);
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+// PCの合成バックアップを実機用Codecで検証する。通常のホスト試験は維持する。
+int verifyBackup(bool single){
+	Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Codec codec(map,Reserved); InputExtensionsConfig scratch{};
+	using Backup=HistoryCompactBackupEntry<Codec>; Backup::Bytes out{};
+	if(single){
+		Codec::Entry entry{};
+		if(!std::cin.read(reinterpret_cast<char*>(out.data()),out.size()) || std::cin.peek()!=std::char_traits<char>::eof() || !Backup::decode(codec,BoardId,out,scratch,entry)){ return 1; }
+	}else{
+		Codec::Payload data{}; Codec::View view{};
+		if(!std::cin.read(reinterpret_cast<char*>(data.data()),data.size()) || std::cin.peek()!=std::char_traits<char>::eof() || !codec.decode(BoardId,Geometry,data,scratch,view) || view.count<2 || !Backup::encode(codec,BoardId,Geometry,view,view.entries[1].info.id,scratch,out)){ return 1; }
+	}
+	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
+}
+int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
