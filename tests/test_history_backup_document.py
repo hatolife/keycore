@@ -32,6 +32,33 @@ def fixture():
 	return image, whole, single
 
 
+def compact_fixture():
+	_, whole, _ = fixture()
+	image = whole[96:96+IMAGE_BYTES]; n = struct.unpack_from('<I',image,12)[0]
+	# 予約されていない物理キー30のOne Shotを含むKCIXを生成する。
+	ext = struct.pack('<4sBBBBI8B',b'KCIX',1,44,5,0,BOARD,0,0,1,0,30,64,0,0)+struct.pack('<BBBBI',30,2,0,0,1000)
+	ext += struct.pack('<I',zlib.crc32(ext))
+	entries = []
+	for i in range(2):
+		p = 32+i*ENTRY_BYTES
+		entries.append(whole[p:p+40]+struct.pack('<II16x',n,len(ext))+image[16:912]+image[912:912+n]+ext)
+	body = b''.join(entries)
+	data = (struct.pack('<4s7I',b'KCH\x02',BOARD,22,3,3,2,32+len(body),0)+body).ljust(len(whole),b'\0')
+	complete = (struct.pack('<4sB3xIII4x',b'KCHI',2,896,n,len(ext))+image[16:912+n]+ext).ljust(3072,b'\0')
+	single = struct.pack('<4sIII',b'KCE\x02',BOARD,3072,0)+entries[1][:40]+bytes(24)+complete
+	return data,single
+
+
+def malformed_compact(data):
+	n, x = struct.unpack_from('<II',data,72); at=32+960+n
+	for offset in (24,28,38,71,72,76,80,32+64,len(data)-1):
+		bad=bytearray(data);bad[offset]^=255;yield bytes(bad)
+	for offset,value in ((20,18),(21,0),(22,5),(23,1),(27,255),(16,0),(17,30)):
+		bad=bytearray(data);bad[at+offset]=value
+		struct.pack_into('<I',bad,at+x-4,zlib.crc32(bad[at:at+x-4]))
+		yield bytes(bad)
+
+
 def malformed(whole):
 	# CRCを再計算した不正アクションも検証する。CRC一致だけでは受理しない。
 	start = 32 + 64
@@ -70,6 +97,15 @@ class DeviceHistoryBackupTest(unittest.TestCase):
 			bad=bytearray(single);bad[offset]=value
 			with self.assertRaises(ValueError):
 				inspect_image(bytes(bad), True)
+
+	def test_compact(self):
+		whole,single = compact_fixture()
+		self.assertEqual(inspect_image(whole)['items'][1:],inspect_image(single,True)['items'])
+		self.assertEqual(extract_entry(whole,20),single)
+		self.assertEqual(base64.b64decode(decode(export_device_entry(whole,20))['revision']['image']),single)
+		for bad in malformed_compact(whole):
+			with self.assertRaises(ValueError): inspect_image(bad)
+			with self.assertRaises(ValueError): extract_entry(bad,20)
 
 	def test_document_selection(self):
 		image, whole, single = fixture()
@@ -112,7 +148,8 @@ class DeviceHistoryBackupTest(unittest.TestCase):
 	def test_browser_equivalence(self):
 		_, whole, single = fixture()
 		cases = []
-		for kind,raw in [('keyboard',whole),('revision',single)]+[('keyboard',bad) for bad in malformed(whole)]:
+		compact,one=compact_fixture()
+		for kind,raw in [('keyboard',whole),('revision',single),('keyboard',compact),('revision',one)]+[('keyboard',bad) for bad in [*malformed(whole),*malformed_compact(compact)]]:
 			section = dict(version=2,image=base64.b64encode(raw).decode('ascii'))
 			doc = dict(version=1,sections={kind:section,'inventory':dict(version=1,items=[])})
 			try:
@@ -121,7 +158,7 @@ class DeviceHistoryBackupTest(unittest.TestCase):
 				expected=None
 			cases.append(dict(doc=doc,kind=kind,expected=expected,entry=make_section(extract_entry(raw,20),True) if expected and kind=='keyboard' else None))
 		script = '''const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const backup=vm.runInThisContext(['kckm.js','backup_document.js'].map(p=>fs.readFileSync('configurator/'+p,'utf8')).join('\\n')+'\\n;RecoveryBackup;');
+const backup=vm.runInThisContext(['kckm.js','kcix.js','backup_document.js'].map(p=>fs.readFileSync('configurator/'+p,'utf8')).join('\\n')+'\\n;RecoveryBackup;');
 const pack=d=>new TextEncoder().encode(JSON.stringify(d));
 for(const {doc,kind,expected,entry} of JSON.parse(fs.readFileSync(0,'utf8'))){
  if(expected===null){assert.throws(()=>backup.decode(pack(doc)));continue;}

@@ -98,21 +98,20 @@ const RecoveryBackup=(()=>{
 		}
 		if(!ids.has(doc.active)||!integer(doc.next_id,last+1,2**53)){fail();}
 	}
-	// 本体のSS44 KCH/KCE v1は旧PC履歴とは別の版2セクションで収録する。
+	// 本体のSS44 KCH/KCE v1/v2は旧PC履歴とは別の版2セクションで収録する。
 	function deviceHistory(doc,single){
 		fields(doc,['version','image']);
-		const board=0x53533434,imageBytes=1952,entryBytes=64+imageBytes,maxEntries=10,size=single?16+entryBytes:32+maxEntries*entryBytes;
-		if(doc.version!==2||typeof doc.image!=='string'||doc.image.length!==4*Math.ceil(size/3)){fail();}
+		const board=0x53533434,imageBytes=1952,entryBytes=64+imageBytes,maxEntries=10,sizes=single?[2032,3152]:[20192];
+		if(doc.version!==2||typeof doc.image!=='string'||!sizes.some(size=>doc.image.length===4*Math.ceil(size/3))){fail();}
 		let raw;try{raw=atob(doc.image);}catch(_){fail();}
-		if(raw.length!==size||btoa(raw)!==doc.image){fail();}
+		if(!sizes.includes(raw.length)||btoa(raw)!==doc.image){fail();}
 		const data=Uint8Array.from(raw,c=>c.charCodeAt(0));
 		const view=new DataView(data.buffer),u32=p=>view.getUint32(p,true),u16=p=>view.getUint16(p,true),zero=(p,n)=>!data.subarray(p,p+n).some(x=>x);
 		const magic=(p,s)=>Array.from(s,(c,i)=>data[p+i]===c.charCodeAt(0)).every(Boolean);
-		const checkImage=p=>{
-			if(!magic(p,'KCHI')||data[p+4]!==1||!zero(p+5,3)||u32(p+8)!==896){fail();}
-			const n=u32(p+12),d=p+912;
-			if(n<16||n>1040||(n-16)%32||!zero(d+n,1040-n)){fail();}
-			const map=decode(data.subarray(p+16,d));
+		const checkParts=(k,n,x)=>{
+			const d=k+896;
+			if(n<16||n>1040||(n-16)%32||x>1112){fail();}
+			const map=decode(data.subarray(k,d));
 			if(map.board!==board||map.keys!==44||map.layers!==5||!magic(d,'KCTD')||data[d+4]!==1||data[d+5]!==5||u16(d+6)!==44||u32(d+8)!==board||u32(d+n-4)!==crc32(data.subarray(d,d+n-4))){fail();}
 			let previous=-1;
 			for(let q=d+12;q<d+n-4;q+=32){
@@ -124,23 +123,43 @@ const RecoveryBackup=(()=>{
 					if(used?(!validate(Array.from(data.subarray(at,at+4)),5)||data[at+3]!==0):!zero(at,4)){fail();}
 				}
 			}
+			if(x){KeyCoreInputExtensions.decode(data.subarray(d+n,d+n+x),{board,keys:44,layers:5,reserved:(1n<<18n)|(1n<<20n)|(1n<<21n)});}
 		};
-		const entry=p=>{
+		const checkImage=(p,version)=>{
+			if(!magic(p,'KCHI')||data[p+4]!==version||!zero(p+5,3)||u32(p+8)!==896){fail();}
+			const n=u32(p+12),x=version===2?u32(p+16):0,k=p+(version===2?24:16),end=k+896+n+x,limit=p+(version===2?3072:1952);
+			if(end>limit||(version===2&&!zero(p+20,4))||!zero(end,limit-end)){fail();}
+			checkParts(k,n,x);
+		};
+		const entry=(p,compact=false)=>{
 			const id=u32(p),flags=data[p+4],length=data[p+5];
-			if(!id||flags>=16||((flags&2)&&!(flags&1))||length>32||!zero(p+6,2)||!zero(p+8+length,56-length)){fail();}
+			if(!id||flags>=16||((flags&2)&&!(flags&1))||length>32||!zero(p+6,2)||!zero(p+8+length,(compact?32:56)-length)||(compact&&!zero(p+48,16))){fail();}
 			let name;try{name=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data.subarray(p+8,p+8+length));}catch(_){fail();}
 			for(const c of name){const n=c.codePointAt(0);if(n<32||(n>=0x7f&&n<=0x9f)){fail();}}
-			checkImage(p+64);
 			return {id,name,profile:!!(flags&1),active:!!(flags&2),protected:!!(flags&4),recovery_required:!!(flags&8)};
 		};
 		try{
 			if(single){
-				if(!magic(0,'KCE')||data[3]!==1||u32(4)!==board||u32(8)!==imageBytes||u32(12)){fail();}
-				return {board,items:[entry(16)]};
+				const version=data[3],size=version===2?3072:1952;
+				if(!magic(0,'KCE')||![1,2].includes(version)||data.length!==80+size||u32(4)!==board||u32(8)!==size||u32(12)){fail();}
+				checkImage(80,version);return {board,items:[entry(16)]};
 			}
 			const revision=u32(8),history=u32(12),profiles=u32(16),count=u32(20);
-			if(!magic(0,'KCH')||data[3]!==1||u32(4)!==board||!revision||!profiles||history+profiles>maxEntries||count<1||count>maxEntries||u32(24)!==imageBytes||u32(28)||!zero(32+count*entryBytes,(maxEntries-count)*entryBytes)){fail();}
-			const items=Array.from({length:count},(_,i)=>entry(32+i*entryBytes)),profileCount=items.filter(e=>e.profile).length;
+			const version=data[3],size=u32(24),items=[];
+			if(!magic(0,'KCH')||![1,2].includes(version)||u32(4)!==board||!revision||!profiles||history+profiles>maxEntries||count<1||count>maxEntries||u32(28)){fail();}
+			if(version===1){
+				if(size!==imageBytes||!zero(32+count*entryBytes,(maxEntries-count)*entryBytes)){fail();}
+				for(let i=0;i<count;i++){const p=32+i*entryBytes;items.push(entry(p));checkImage(p+64,1);}
+			}else{
+				if(size<32||size>data.length||!zero(size,data.length-size)){fail();}
+				let p=32;
+				for(let i=0;i<count;i++){
+					if(p+960>size){fail();}const n=u32(p+40),x=u32(p+44),end=p+960+n+x;
+					if(end>size){fail();}items.push(entry(p,true));checkParts(p+64,n,x);p=end;
+				}
+				if(p!==size){fail();}
+			}
+			const profileCount=items.filter(e=>e.profile).length;
 			if(new Set(items.map(e=>e.id)).size!==count||items.filter(e=>e.active).length!==1||profileCount>profiles||count-profileCount>history){fail();}
 			return {board,revision,history_limit:history,profile_limit:profiles,items};
 		}finally{data.fill(0);}
@@ -165,10 +184,17 @@ const RecoveryBackup=(()=>{
 		if(!integer(id,1,0xffffffff)){fail();}
 		const info=deviceHistory(doc,false),index=info.items.findIndex(item=>item.id===id);
 		if(index<0){fail();}
-		const data=Uint8Array.from(atob(doc.image),c=>c.charCodeAt(0)),out=new Uint8Array(2032);
+		const data=Uint8Array.from(atob(doc.image),c=>c.charCodeAt(0)),out=new Uint8Array(data[3]===2?3152:2032);
 		try{
-			const v=new DataView(out.buffer);out.set([75,67,69,1]);v.setUint32(4,info.board,true);v.setUint32(8,1952,true);
-			const p=32+2016*index;out.set(data.subarray(p,p+2016),16);
+			const v=new DataView(out.buffer),version=data[3];out.set([75,67,69,version]);v.setUint32(4,info.board,true);v.setUint32(8,out.length-80,true);
+			if(version===1){const p=32+2016*index;out.set(data.subarray(p,p+2016),16);}
+			else{
+				const source=new DataView(data.buffer);let p=32;
+				for(let i=0;i<index;i++){p+=960+source.getUint32(p+40,true)+source.getUint32(p+44,true);}
+				const n=source.getUint32(p+40,true),x=source.getUint32(p+44,true);
+				out.set(data.subarray(p,p+40),16);out.set([75,67,72,73,2],80);
+				v.setUint32(88,896,true);v.setUint32(92,n,true);v.setUint32(96,x,true);out.set(data.subarray(p+64,p+960+n+x),104);
+			}
 			const result={version:2,image:btoa(String.fromCharCode(...out))};deviceHistory(result,true);return result;
 		}finally{data.fill(0);out.fill(0);}
 	}
