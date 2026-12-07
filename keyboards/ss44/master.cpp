@@ -5,6 +5,9 @@
 #ifdef SS44_COMBO_MACRO_PREVIEW
 #include "combo_macro_preview.hpp"
 #endif
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+#include "one_shot_override_preview.hpp"
+#endif
 #include <pico/rand.h>
 #include <pio_half_duplex.hpp>
 #include <bus.hpp>
@@ -96,8 +99,15 @@ extern "C" std::uint32_t keycore_usb_generation(void);
 extern "C" bool is_busy(void);
 namespace {
 Keymap map=defaultKeymap();
+#if defined(SS44_COMBO_MACRO_PREVIEW) || defined(SS44_ONE_SHOT_OVERRIDE_PREVIEW)
+Master master(map,300,24,60,nullptr,175
 #ifdef SS44_COMBO_MACRO_PREVIEW
-Master master(map,300,24,60,nullptr,175,&previewInputExtensions());
+	,&previewInputExtensions()
+#endif
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+	,&previewInterpretExtensions()
+#endif
+);
 #else
 Master master(map,300,24,60);
 #endif

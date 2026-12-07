@@ -45,6 +45,14 @@ struct InputExtensionDefaults {
 	std::size_t stepCount=0;
 };
 #endif
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+struct InterpretExtensionDefaults {
+	const OneShotTrigger* triggers=nullptr;
+	std::size_t triggerCount=0;
+	const keycore::KeyOverrideRule* rules=nullptr;
+	std::size_t ruleCount=0;
+};
+#endif
 class Master {
 	struct Resolve { Master* self; keycore::Action operator()(std::size_t i) const{ return self->resolveNormal(i); } };
 	struct Emit {
@@ -139,6 +147,22 @@ class Master {
 		}
 	}
 #endif
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+	std::uint64_t interpretationUsedKeys() const{
+		std::uint64_t used=0;
+#ifdef SS44_COMBO_MACRO_PREVIEW
+		used=comboKeys_; if(macroKey_<KeyCount){ used|=std::uint64_t{1}<<macroKey_; }
+#endif
+		return used;
+	}
+	// 起動時の固定評価割当だけを設定し、不正な組合せでは両機能を無効にする。
+	void installInterpretDefaults(const InterpretExtensionDefaults* defaults){
+		if(!defaults){ return; }
+		if(!interpretation_.configureOneShot(defaults->triggers,defaults->triggerCount,interpretationUsedKeys()) || !interpretation_.configureOverride(defaults->rules,defaults->ruleCount)){
+			interpretation_.configureOneShot(nullptr,0,0); interpretation_.configureOverride(nullptr,0);
+		}
+	}
+#endif
 	bool logicalIdle() const{
 #ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
 		if(!interpretation_.idle()){ return false; }
@@ -228,9 +252,15 @@ public:
 #ifdef SS44_COMBO_MACRO_PREVIEW
 		,const InputExtensionDefaults* extensions=nullptr
 #endif
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		,const InterpretExtensionDefaults* interpretationDefaults=nullptr
+#endif
 	):layers_(map.data(),KeyCount,Layers),bindings_(bindings),engine_(states_.data(),dancing_.data(),KeyCount,tappingTerm,danceTerm,Resolve{this},ResolveDance{this},Emit{this}),link_(KeysPerSide,replyTimeout,linkTimeout,0,false,true){
 #ifdef SS44_COMBO_MACRO_PREVIEW
 		installDefaults(extensions);
+#endif
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+		installInterpretDefaults(interpretationDefaults);
 #endif
 	}
 #else
@@ -241,11 +271,7 @@ public:
 #ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
 	bool configureOneShot(const OneShotTrigger* triggers,std::size_t count,std::uint32_t now,bool allowed,bool remoteReleased){
 		if(!allowed || !inputsReleased(now,remoteReleased)){ return false; }
-		std::uint64_t used=0;
-#ifdef SS44_COMBO_MACRO_PREVIEW
-		used=comboKeys_; if(macroKey_<KeyCount){ used|=std::uint64_t{1}<<macroKey_; }
-#endif
-		return interpretation_.configureOneShot(triggers,count,used);
+		return interpretation_.configureOneShot(triggers,count,interpretationUsedKeys());
 	}
 	bool configureOverride(const keycore::KeyOverrideRule* rules,std::size_t count,std::uint32_t now,bool allowed,bool remoteReleased){ return allowed && inputsReleased(now,remoteReleased) && interpretation_.configureOverride(rules,count); }
 	void cancelOneShot(){ interpretation_.cancelPending(); }

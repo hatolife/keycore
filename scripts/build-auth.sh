@@ -49,6 +49,18 @@ case "$ss44_combo_macro" in
 		name="$name-combo-macro" ;;
 	*) printf 'Invalid KEYCORE_SS44_COMBO_MACRO_PREVIEW\n' >&2; exit 2 ;;
 esac
+# One Shot/Key Overrideも通常版や既存評価版とは別の成果物にする。
+ss44_interpret=${KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW:-0}
+case "$ss44_interpret" in
+	0) ;;
+	1) [ "$mode" = integrated ] && [ "$board" = waveshare_rp2040_zero ] && [ "${KEYCORE_BOARD_DIR:-}" = "$root/keyboards/ss44" ] && [ "${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}" = 0 ] && [ "${KEYCORE_SS44_TAP_DANCE_PREVIEW:-0}" = 1 ] && [ "${KEYCORE_SS44_FIDO_LOCAL_PRESENCE:-0}" = 1 ] && [ "${KEYCORE_EXTERNAL_RAM_CONFIG:-0}" = 1 ] || { printf 'One Shot/Key Override requires guarded SS44 Tap Dance/local presence\n' >&2; exit 2; }
+		modules='debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal;tap_dance;one_shot;key_override'
+		if [ "$ss44_nkro" = 1 ]; then modules="$modules;nkro"; fi
+		if [ "$ss44_combo_macro" = 1 ]; then modules="$modules;combo;macro"; fi
+		set -- "$@" -DKEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=ON "-DKEYCORE_MODULES=$modules"
+		name="$name-one-shot-override" ;;
+	*) printf 'Invalid KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW\n' >&2; exit 2 ;;
+esac
 # 未評価のROSCはPico 1とSS44の明示評価版だけに接続する。
 entropy_eval=${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}
 case "$entropy_eval" in

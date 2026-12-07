@@ -198,3 +198,7 @@ Basicモードで設定編集ページの「履歴・プロファイル」から
 Combo/Macro/NKRO評価ARM生成 [47774861994](https://github.com/hatolife/KeyCore/actions/runs/47774861994) 成功。生成専用commit abb314686801345ed8e367f46d875c9520a20471（main ca3a41a相当）、artifact 16039927476、ZIP SHA256 9b9f058d7305b75a888108658fe3a42b8e71001227e57db682303dca6aee78b2、UF2 SHA256 413188ded7da071354d5af6740cab908f988c9103a895c4408f54de8ca7f5599、48KiB予約境界2810ブロックPASS。Flash 719360/999424B、静的RAM 227348/270336B（未配置42988B）。One Shot/Override統合後の生成ではない。実機・遅延・実行時RAMピーク未確認。
 
 One Shot/Key Overrideは1c8e0a8で選択式SS44ホスト入力経路まで接続。物理承認と論理出力を分離し、全5モジュール併用をホスト試験済み。起動割当/ARM有効化、動的設定/永続化、Vial移行は未接続。
+
+### One Shot/Key Override評価版
+
+`KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=1 sh scripts/build-ss44-initial.sh` で独立した評価版を生成できる構成を追加。右物理ID30をOne Shot Shift（1000ms）、基本レイヤーでShift+HをF15に置換する固定評価割当とする。ID29のHで確認できる。ID30はこの評価版で通常入力に使わない。Combo/Macro/NKROと併用可能。保存画像・既定構成・物理承認は変更しない。今回のコードはホスト/ARM未検証、実機書込み前に生成・回帰試験が必要。

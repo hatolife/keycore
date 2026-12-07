@@ -1,4 +1,9 @@
 #include "runtime.hpp"
+#include "default_keymap.hpp"
+#include "one_shot_override_preview.hpp"
+#ifdef SS44_COMBO_MACRO_PREVIEW
+#include "combo_macro_preview.hpp"
+#endif
 #include <mod_tap.hpp>
 #include <cstdlib>
 #include <iostream>
@@ -66,7 +71,23 @@ void testCombined(){
 #endif
 }
 #endif
-int main(){ testOneShotAndOverride();
+void testPreviewDefaults(){
+	const auto map=defaultKeymap();
+	Master m(map,100,10,60,nullptr,50
+#ifdef SS44_COMBO_MACRO_PREVIEW
+		,&previewInputExtensions()
+#endif
+		,&previewInterpretExtensions());
+	// 実際の既定配列で右ID30のOne Shot ShiftとID29のH→F15を確認する。
+	m.remote({30,true,6,false}); m.remote({30,false,7,false});
+	CHECK(m.report()==Report{});
+	m.remote({29,true,8,false});
+	CHECK(m.report().keys[0]==106 && !m.report().mods);
+	m.remote({29,false,9,false}); CHECK(m.report()==Report{});
+	m.remote({29,true,10,false}); CHECK(m.report().keys[0]==11 && !m.report().mods);
+	m.remote({29,false,11,false}); CHECK(m.report()==Report{});
+}
+int main(){ testOneShotAndOverride(); testPreviewDefaults();
 #ifdef SS44_COMBO_MACRO_PREVIEW
 	testCombined();
 #endif

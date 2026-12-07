@@ -60,6 +60,11 @@ jobs:
             export KEYCORE_SS44_COMBO_MACRO_PREVIEW=1
             suffix="$suffix-combo-macro"
           fi
+          export KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=0
+          if [ -f .ci/ss44-initial-request.txt ] && grep -qx 'variant=one-shot-override' .ci/ss44-initial-request.txt; then
+            export KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=1
+            suffix="$suffix-one-shot-override"
+          fi
           printf 'SS44_ARTIFACT_SUFFIX=%s\n' "$suffix" >> "$GITHUB_ENV"
           sh scripts/build-ss44-initial.sh
           out=build/external-waveshare_rp2040_zero-integrated-unified${suffix}-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
