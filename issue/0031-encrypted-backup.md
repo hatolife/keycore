@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 実KDF/AEADの明示保存庫解除・復旧/台帳試験済み、製品アンカー/入出力・GUI残り
+進捗: 実KDF/AEAD保存庫解除・復旧/台帳試験、再認証付きKCE読取り境界を追加。製品アンカー/暗号化接続/入出力・GUI残り。
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -241,3 +241,7 @@ manager_inventory_rekey.hppは旧DEK・保存庫IDからkey_checkを導出して
 ## 2026-12-04 所有者認証からの明示保存庫解除
 
 通常ログインと独立した `UnlockVault` 操作（6e8406e、f5b6e85、f214f7f、9f1f287）を追加。実KDFから用途別保護鍵を一時生成し、認証済み最新所有者画像のAES-256-GCM保護DEKを復号し、期限付きリースに保持。操作対象限定の再認証と永続試行制限を利用、解除鍵は外部出力しない。明示ロック・応答配送失敗で消去。固定版Mbed TLSを使う所有者ストア結合試験（ea19209）はGCC/Clang C++14 ASan/UBSan各PASS。Flash・TLS接続は模擬、台帳画面/実機/製品アンカーは未接続。
+
+## 2026-12-07 単一履歴の認証付きバックアップ読取り境界
+
+a68c177: ManagerHistoryBackupSourceを既存SS44 HistoryApprovalStoreのreadCommittedHistoryEntryへ結合。VerifiedHttps・所有者セッション・ExportBackup専用の一回限り再認証・改訂/対象ID・個体・30秒期限・FIDO世代に拘束し、共通Coordinatorの読取り排他下でKCEを暗号化Sinkへ借用する。平文作業枠は呼出し側の2032Bを使用し成功/失敗とも消去。Sinkは信頼済み内部処理のみ、候補公開はwithEntry成功後、失敗時は破棄する。HTTPルートは未登録、全履歴の大容量出力を追加せず、平文ファイル保存・機密シード/鍵出力なし。実SS44クラスと模擬Flash、模擬SinkのClang ASan/UBSan試験合格（Basic・未認証・再認証不足・別接続・再送・FIDO世代変更・期限・旧改訂・途中ロック拒否、Flash書込みなし、平文消去）。実OpenPGP接続・製品通信・全履歴輸送・部分復元の原子的反映・実機は未完成。

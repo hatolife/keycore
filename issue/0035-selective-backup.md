@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: KCH/KCE部分収録・復旧GUI選択試験済み、製品認証・部分復元反映残り
+進捗: KCH/KCE部分収録・復旧GUI選択・再認証付き単一KCE読取りを試験。製品暗号化・部分復元反映残り。
 
 ## 目的
 
@@ -74,3 +74,7 @@ Pythonのextract_entry/export_device_entryとJavaScriptのRecoveryBackup.select�
 ローカル試験: Python 4/4 PASS（Node.jsとの正常/異常35ケース比較、個別KCEのバイト一致を含む）、Chromium/Playwrightの実DOM操作・遅延暗号化模擬試験PASS。実装・試験のGit blob SHA照合済み。config_client.pyは使用するvalidate_actionのみ同一内容を利用した。今回の試験は実暗号処理や本体通信ではない。scripts/test-local.shに両試験を登録済み。全体回帰・ARM・実機・C++との実画像相互試験・製品認証付き入出力/復元保存は未実施。
 
 実装: 671133a、95630f3、6fb7a29、8593c1f、2da4935、5502af2、f64f439、ed345da。試験: 4f521b4、a0b42f9、6defb4e。登録: 53aa07c、f32797f。
+
+## 2026-12-07 単一履歴の認証付きバックアップ読取り境界
+
+a68c177: ManagerHistoryBackupSourceを既存SS44 HistoryApprovalStoreのreadCommittedHistoryEntryへ結合。VerifiedHttps・所有者セッション・ExportBackup専用の一回限り再認証・改訂/対象ID・個体・30秒期限・FIDO世代に拘束し、共通Coordinatorの読取り排他下でKCEを暗号化Sinkへ借用する。平文作業枠は呼出し側の2032Bを使用し成功/失敗とも消去。Sinkは信頼済み内部処理のみ、候補公開はwithEntry成功後、失敗時は破棄する。HTTPルートは未登録、全履歴の大容量出力を追加せず、平文ファイル保存・機密シード/鍵出力なし。実SS44クラスと模擬Flash、模擬SinkのClang ASan/UBSan試験合格（Basic・未認証・再認証不足・別接続・再送・FIDO世代変更・期限・旧改訂・途中ロック拒否、Flash書込みなし、平文消去）。実OpenPGP接続・製品通信・全履歴輸送・部分復元の原子的反映・実機は未完成。

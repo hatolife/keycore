@@ -1,7 +1,7 @@
 # 0089 Milestone 4 拡張開発
 
 状態: 作業中
-進捗: 履歴RAM試験・復帰UIとOATH一覧/枯渇処理を追加。共通109/109・SS44 30/30、実機・最新ARM生成等が残る。
+進捗: 履歴RAM試験UIのARM生成合格。OATH取得・CM世代失効・個別バックアップ読取り境界を追加し共通111/111・SS44 30/30。製品機密経路等は継続。
 
 ## 方針
 
@@ -61,3 +61,23 @@ SS44の既存Basic編集ページとNCM実配線に `/api/v1/history-diagnostic`
 ## 2026-12-07 OATH保存レコードの一覧とカウンター境界
 
 6030cfc: KCOAの登録候補と保存済みレコードを区別し、HOTPの最終カウンターから枯渇状態への遷移を許容する。枯渇値での新規登録・コード取得用カウンター更新は禁止する。シード・内部カウンターを含めない一覧用メタデータへの投影、旧値比較付きの一時画像更新を追加。GCC/Clang C++14 ASan/UBSan、JS登録形式相互運用を確認。暗号化保存の原子性・認証・世代拘束は既存保存庫/取得処理が担当し、単独の画像更新を永続化成功と扱わない。製品APIは追加していない。
+
+## 2026-12-07 OATH取得処理の共通結合
+
+000eb9a: OathRecordOutputを追加し、認証済み固定IDの借用レコード、出力権限・5秒間隔・生存検査とHMAC計算コールバックを結合。HOTPは同じ保存世代と旧カウンターを照合し原子的な保存が確定した場合だけ出力可能。保存不明時は出力せずカウンターを巻き戻さない。TOTPは推定ミリ秒時刻の誤差区間がステップ境界を跨ぐ場合に拒否する暫定安全側方針。桁数範囲、不正形式、未選択方式、カウンター枯渇、保存中の権限失効を検査する。GCC/Clang C++14 ASan/UBSanの局所試験合格。計算・認証済み保存庫は模擬であり、実HMAC/AEAD/永続CASおよび製品HTTP/HID入口は未接続。既存OTP計算・保存庫を再利用する接続が次工程。
+
+## 2026-12-07 独立CMリースのFIDO世代拘束
+
+2c967ed: CM認証成功時の標準FIDO世代を保持し、別のFIDO開始以降は同じ所有者セッションでもgrant/leaseを利用不能とする。借用中のstillAuthorizedは破壊的な消去をせず拒否し、poll/lease/grantForでProviderをinvalidateする。再CM認証を要求し、FIDO競合中は再認証も拒否する。GCC/Clang C++14 ASan/UBSanで独立単体試験合格。共通CTestに登録。既存Mbed TLS依存のCM backend試験の期待値を修正したが、固定版依存がローカルにないため同試験・実CTAP再試験は未実行。製品Provider・全FIDO入口の結合と実鍵消去は未完成。実ユーザーの認証情報には触れていない。
+
+## 2026-12-07 単一履歴の認証付きバックアップ読取り境界
+
+a68c177: ManagerHistoryBackupSourceを既存SS44 HistoryApprovalStoreのreadCommittedHistoryEntryへ結合。VerifiedHttps・所有者セッション・ExportBackup専用の一回限り再認証・改訂/対象ID・個体・30秒期限・FIDO世代に拘束し、共通Coordinatorの読取り排他下でKCEを暗号化Sinkへ借用する。平文作業枠は呼出し側の2032Bを使用し成功/失敗とも消去。Sinkは信頼済み内部処理のみ、候補公開はwithEntry成功後、失敗時は破棄する。HTTPルートは未登録、全履歴の大容量出力を追加せず、平文ファイル保存・機密シード/鍵出力なし。実SS44クラスと模擬Flash、模擬SinkのClang ASan/UBSan試験合格（Basic・未認証・再認証不足・別接続・再送・FIDO世代変更・期限・旧改訂・途中ロック拒否、Flash書込みなし、平文消去）。実OpenPGP接続・製品通信・全履歴輸送・部分復元の原子的反映・実機は未完成。
+
+## 2026-12-07 履歴RAM試験UIのARM生成確認
+
+[run 47725353923](https://github.com/hatolife/KeyCore/actions/runs/47725353923) 成功、生成専用commit 49deb24237e3067727eba1f469be866b35af7de1（main 6625509相当）。artifact 16019307840、ZIP SHA256 334510cfee5bd3ab9c223dd838fe0d01dad0eebb206a31692bb64e5379643774、UF2 SHA256 0d8c2c4948e9aea9cbdd5e1c035e64491d96234ca93ca08ccf14dd4dba8fc8a1。一致を確認。48KiB予約境界2799ブロックPASS。Flash 716544/999424B、静的RAM225260/270336B（未配置45076B）。実ブラウザ通信、実機の保存・復元、実行時ピークは未確認。
+
+### 今回の回帰
+
+前回生成ソース49deb242のZIP・内側SHA256を確認し展開、今回3実装の変更blobを照合して反映したローカルソースでClang C++14 ASan/UBSan共通CTest 111/111、SS44 CTest 30/30 PASS。新規OATH/CM単体はGCCでもASan/UBSan PASS。Node.js Manager履歴/設定・OATH登録・パスキーUI・バックアップ文書、JS/C++ KCOAとPython/C++ KCH/KCE相互運用、HTML生成同期PASS。実暗号依存のCM backend/実CTAP、OpenPGP暗号往復の再実行は今回対象外。今回の内部機密サービスは製品に未登録であり、ARM生成や実機での機能動作を保証しない。
