@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
-"""Secure所有者認証ページを生成する。"""
+"""Secure所有者認証ページと選択式OATHページを生成する。"""
 import argparse
 import base64
 import hashlib
 from pathlib import Path
 
 
-def generate(root):
-	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in ('manager-owner.js',))
-	script += "const editor=mountOwner(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);\nwindow.addEventListener('pagehide',()=>editor.clear());\ndocument.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});\n"
+def generate(root, oath=False):
+	names = ('manager-owner.js', 'oath-import.js', 'oath-qr.js', 'manager-oath.js', 'manager-oath-ui.js') if oath else ('manager-owner.js',)
+	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in names)
+	if oath:
+		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,oathRoot=document.getElementById('oath');\nlet oathPanel=null;\nfunction clearOath(){if(oathPanel){oathPanel.clear();oathPanel=null;}}\nconst editor=mountOwner(document.getElementById('editor'),csrf,{beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));}});\n"
+	else:
+		script += "const editor=mountOwner(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);\n"
+	script += "window.addEventListener('pagehide',()=>editor.clear());\ndocument.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});\n"
 	# 複数行文字列を許さず、行コメントと先頭TABだけを除く。
 	if '`' in script or any(line.rstrip('\r\n').endswith('\\') for line in script.splitlines(keepends=True)):
 		raise ValueError('unsupported multiline JavaScript syntax')
 	script = ''.join(line.lstrip('\t') for line in script.splitlines(keepends=True) if not line.lstrip().startswith('//'))
 	if '</script' in script.lower() or ')HTML"' in script:
 		raise ValueError('unsafe script delimiter')
-	after = '"><title>KeyCore Secure Manager</title></head><body><main><h1>KeyCore Secure Manager</h1><div id="editor"></div></main><script>' + script + '</script></body></html>'
+	oath_div = '<div id="oath"></div>' if oath else ''
+	after = '"><title>KeyCore Secure Manager</title></head><body><main><h1>KeyCore Secure Manager</h1><div id="editor"></div>' + oath_div + '</main><script>' + script + '</script></body></html>'
 	before = "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"keycore-csrf\" content=\""
 	if len((before + '0' * 32 + after).encode('utf-8')) > 256*1024:
 		raise ValueError('Manager HTML exceeds static page limit')
 	digest = base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
-	return '#pragma once\n// scripts/sync_manager_owner_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace manager_owner_ui_detail {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
+	namespace = 'manager_oath_ui_detail' if oath else 'manager_owner_ui_detail'
+	return '#pragma once\n// scripts/sync_manager_owner_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace ' + namespace + ' {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
 
 
 def main():
@@ -28,13 +35,14 @@ def main():
 	parser.add_argument('--check', action='store_true')
 	args = parser.parse_args()
 	root = Path(__file__).resolve().parents[1]
-	path = root / 'keycore/include/keycore/manager_owner_ui_generated.hpp'
-	content = generate(root).encode('utf-8')
-	if args.check:
-		if not path.is_file() or path.read_bytes() != content:
-			parser.error('outdated Manager owner UI')
-	else:
-		path.write_bytes(content)
+	for oath, name in ((False, 'manager_owner_ui_generated.hpp'), (True, 'manager_oath_ui_generated.hpp')):
+		path = root / 'keycore/include/keycore' / name
+		content = generate(root, oath).encode('utf-8')
+		if args.check:
+			if not path.is_file() or path.read_bytes() != content:
+				parser.error('outdated Manager UI: ' + name)
+		else:
+			path.write_bytes(content)
 
 
 if __name__ == '__main__':

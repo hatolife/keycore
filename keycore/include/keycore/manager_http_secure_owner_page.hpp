@@ -3,7 +3,7 @@
 #include <keycore/manager_http_router.hpp>
 namespace keycore {
 // 個体信頼確立済みのPortからのみ利用する。Basicページや一般機密操作を登録しない。
-template<class Port> class ManagerHttpSecureOwnerPage {
+template<class Port,class Ui=ManagerHttpOwnerUi> class ManagerHttpSecureOwnerPage {
 	ManagerAccess& access_;
 	Port& port_;
 	static bool enrollment(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/owner-enrollment-prepare") || r.path.equals("/api/v1/owner-enrollment-begin") || r.path.equals("/api/v1/owner-enrollment-confirm") || r.path.equals("/api/v1/owner-enrollment-commit") || r.path.equals("/api/v1/owner-enrollment-status") || r.path.equals("/api/v1/owner-enrollment-cancel")); }
@@ -19,12 +19,14 @@ template<class Port> class ManagerHttpSecureOwnerPage {
 	static ManagerHttpRoute authRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-login-begin","/api/v1/owner-authenticate","/api/v1/owner-logout"}; return restrictRoute(r,authentication,paths,3); }
 	static ManagerHttpRoute vaultRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/vault-unlock","/api/v1/vault-lock"}; return restrictRoute(r,vault,paths,2); }
 	static ManagerHttpRoute recoveryRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-recovery-prepare","/api/v1/owner-recovery-begin","/api/v1/owner-recovery-token","/api/v1/owner-recovery-confirm","/api/v1/owner-recovery-commit","/api/v1/owner-recovery-status","/api/v1/owner-recovery-cancel"}; return restrictRoute(r,recovery,paths,7); }
-	const ManagerHttpRoute routes_[4];
-	ManagerHttpRouter<4> router_;
-	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
+	static bool oath(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/oath-list") || r.path.equals("/api/v1/oath-prepare") || r.path.equals("/api/v1/oath-auth-begin") || r.path.equals("/api/v1/oath-commit") || r.path.equals("/api/v1/oath-cancel")); }
+	static ManagerHttpRoute oathRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/oath-list","/api/v1/oath-prepare","/api/v1/oath-auth-begin","/api/v1/oath-commit","/api/v1/oath-cancel"}; return restrictRoute(r,oath,paths,5); }
+	const ManagerHttpRoute routes_[5];
+	ManagerHttpRouter<5> router_;
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
 	bool allowed(const ManagerHttpPeer& p){ return ready() && p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}); }
 public:
-	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover)},router_(access,routes_){}
+	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{}},router_(access,routes_){}
 	ManagerHttpSecureOwnerPage(const ManagerHttpSecureOwnerPage&)=delete;
 	ManagerHttpSecureOwnerPage& operator=(const ManagerHttpSecureOwnerPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }
@@ -32,7 +34,7 @@ public:
 	bool render(const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail=nullptr){
 		n=0; if(tail){ *tail={}; }
 		if(!allowed(p) || !router_.beginUi(p)){ return false; }
-		if(ManagerHttpOwnerUi::render(r,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,n,tail)==ManagerUiResult::Ok){ return true; }
+		if(Ui::render(r,access_,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,n,tail)==ManagerUiResult::Ok){ return true; }
 		router_.responseComplete(p.connection,false,clock()); return false;
 	}
 	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ n=0; if(!allowed(p)){ return ManagerHttpStatus::Denied; } return router_.dispatch(r,p,now,out,cap,n); }
