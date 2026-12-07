@@ -21,6 +21,7 @@ public:
 		if((!mods && !layer) || layer>=32 || !timeout || timeout>60000){ return false; }
 		tick(now); pending_.mods|=mods; if(layer){ pending_.layer=layer; } since_=now; timeout_=timeout; return true;
 	}
+	OneShotBinding peek() const{ return pending_; }
 	bool pending() const{ return pending_.mods || pending_.layer; }
 	// 呼出し側が対象キーかどうかを決め、取得したBindingを対応する解放まで保持する。
 	OneShotBinding take(std::uint32_t now,bool eligible){

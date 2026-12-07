@@ -8,7 +8,7 @@ int main(){
 	LayerMap map(keys,2,3); OneShot shot; Hid hid;
 	CHECK(!shot.arm(0,0,0,100) && !shot.arm(2,32,0,100) && !shot.arm(2,0,0,0));
 	CHECK(shot.arm(2,1,0,100) && shot.arm(1,0,10,100));
-	CHECK(!shot.take(20,false).mods && shot.pending());
+	CHECK(!shot.take(20,false).mods && shot.pending() && shot.peek().mods==3 && shot.peek().layer==1);
 	const auto binding=shot.take(20,true); CHECK(binding.mods==3 && binding.layer==1 && !shot.pending());
 	const auto a=binding.decorate(binding.resolve(map,0)); CHECK(a.usage==6 && a.mods==3 && map.resolve(0).usage==4);
 	CHECK(binding.resolve(map,1).usage==5);
