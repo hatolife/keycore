@@ -254,6 +254,10 @@ bool available(){ return initialized && tud_mounted() && !tud_suspended() && ITF
 void resetWeb();
 #endif
 void resetFeature(){
+#ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
+	// USB世代失効・FIDO承認開始時に未消費の予約を破棄する。
+	master.cancelOneShot();
+#endif
 #ifdef SS44_COMBO_MACRO_PREVIEW
 	master.macroConnection(false);
 #endif
