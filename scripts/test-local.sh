@@ -49,6 +49,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/manager_compact_history_page.js
 	node tests/manager_configuration_page.js
 	node tests/manager_complete_configuration_page.js
+	node tests/manager_owner_page.js
 	if [ -n "${KEYCORE_OPENPGP_JS:-}" ] && command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
 		node tests/recovery_crypto.js
 	else
@@ -123,6 +124,7 @@ python3 tests/test_elf_size.py
 python3 scripts/sync_configurator_codec.py --check
 python3 scripts/sync_manager_history_ui.py --check
 python3 scripts/sync_manager_configuration_ui.py --check
+python3 scripts/sync_manager_owner_ui.py --check
 python3 scripts/update-issue-index.py --check
 if [ "$mode" = all ]; then
 	python3 tests/test_configurator.py
