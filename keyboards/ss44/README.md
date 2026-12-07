@@ -255,3 +255,13 @@ One Shot/Key Overrideは1c8e0a8で選択式SS44ホスト入力経路まで接続
 ```sh
 KEYCORE_SS44_NKRO_PREVIEW=1 KEYCORE_SS44_COMBO_MACRO_PREVIEW=1 KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=1 KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1 sh scripts/build-ss44-initial.sh
 ```
+
+## 2026-12-08 スタック予約不足のリスク・隔離評価構成
+
+**従来生成版を実資格情報で使用しない。** 0050のGCC計測でCTAP GetAssertion単体6792Bに対してcore1予約2048Bという不足リスクを発見した。実機での破壊観測は未実施。修正版の評価生成例（通常版とは区別、実機未検証）:
+
+```sh
+KEYCORE_RUNTIME_STACK_EVALUATION=1 KEYCORE_STACK_USAGE_REPORT=1 KEYCORE_SS44_NKRO_PREVIEW=1 KEYCORE_SS44_COMBO_MACRO_PREVIEW=1 KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=1 KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1 sh scripts/build-ss44-initial.sh
+```
+
+core1 16KiB/core0 8KiBをリンカーで独立予約する評価案。Flash48KiB境界を維持し、ヒープを縮小する。最新生成 [47872436591](https://github.com/hatolife/keycore/actions/runs/47872436591) は要求済み。スタックレポートは関数単体の静的計測で、実行時RAMピークではない。実機の高水位・ヒープ・負荷試験に合格するまで通常版への既定化を行わない。Secure製品条件は変更しない。
