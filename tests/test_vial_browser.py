@@ -10,6 +10,8 @@ sys.path.insert(0,str(ROOT/'tools'))
 from import_vial import convert, inspect
 from import_vial_history import BOARD, convert_history
 from test_import_vial_history import example
+from import_vial_complete import convert_complete
+from test_import_vial_complete import example as complete_example
 
 
 class VialBrowserTest(unittest.TestCase):
@@ -133,6 +135,43 @@ class VialBrowserTest(unittest.TestCase):
 			page.locator('#inspect').click()
 			expect(page.locator('#status')).to_contain_text('requires SS44 Board ID')
 			expect(page.locator('#export')).to_be_disabled()
+			browser.close()
+
+	def test_complete_import(self):
+		with sync_playwright() as pw:
+			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+			page=browser.new_page(accept_downloads=True)
+			errors=[]
+			page.on('pageerror',lambda e:errors.append(str(e)))
+			page.set_content((ROOT/'configurator/vial-import.html').read_text(encoding='utf-8'))
+			page.locator('#board').fill(hex(BOARD))
+			page.locator('#allow_advanced').check()
+			page.locator('#complete').check()
+			expect(page.locator('#allow_advanced')).not_to_be_checked()
+			expect(page.locator('#allow_advanced')).to_be_disabled()
+			for mapping in (None, [(0,k) for k in reversed(range(44))]):
+				data=complete_example()
+				page.locator('#source').set_input_files({'name':'layout.vil','mimeType':'application/json','buffer':json.dumps(data).encode()})
+				if mapping:
+					page.locator('#order').set_input_files({'name':'order.json','mimeType':'application/json','buffer':json.dumps(mapping).encode()})
+				page.locator('#inspect').click()
+				expect(page.locator('#status')).to_contain_text('変換可能')
+				expected,report=convert_complete(data,mapping)
+				self.assertEqual(json.loads(page.locator('#report').input_value()),json.loads(json.dumps(report)))
+				expect(page.locator('#export')).to_be_disabled()
+				page.locator('#confirm').check()
+				with page.expect_download() as download:
+					page.locator('#export').click()
+				self.assertEqual(Path(download.value.path()).read_bytes(),expected)
+			page.locator('#order').set_input_files([])
+			data=complete_example();data['macro'][0].append(['text','secret-test-value'])
+			page.locator('#source').set_input_files({'name':'layout.vil','mimeType':'application/json','buffer':json.dumps(data).encode()})
+			expect(page.locator('#export')).to_be_disabled()
+			page.locator('#inspect').click()
+			expect(page.locator('#status')).to_contain_text('unsupported macro action')
+			self.assertNotIn('secret-test-value',page.locator('#status').inner_text())
+			expect(page.locator('#export')).to_be_disabled()
+			self.assertEqual(errors,[])
 			browser.close()
 
 
