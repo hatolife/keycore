@@ -1,6 +1,7 @@
 #pragma once
 #include <layer.hpp>
 namespace keycore {
+struct OneShotTrigger { std::size_t key=64; std::uint8_t mods=0,layer=0; std::uint32_t timeout=1000; };
 // 予約は物理承認ではない。次の対象キーの解決時だけ消費する。
 struct OneShotBinding {
 	std::uint8_t mods=0,layer=0;

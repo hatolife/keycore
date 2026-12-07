@@ -3,7 +3,7 @@
 #include <one_shot.hpp>
 #include <key_override.hpp>
 namespace ss44 {
-struct OneShotTrigger { std::size_t key=KeyCount; std::uint8_t mods=0,layer=0; std::uint32_t timeout=1000; };
+using OneShotTrigger=keycore::OneShotTrigger;
 // 物理入力の予約と解釈済み論理出力の置換を別段階で扱う。承認処理へ出力を戻さない。
 class InterpretExtensions {
 	keycore::OneShot shot_;
@@ -16,6 +16,10 @@ class InterpretExtensions {
 	std::size_t ruleCount_=0;
 	std::array<std::uint8_t,KeyCount> layers_{};
 public:
+	std::size_t triggerCount() const{ return triggerCount_; }
+	std::size_t ruleCount() const{ return ruleCount_; }
+	const OneShotTrigger* triggers() const{ return triggers_.data(); }
+	const keycore::KeyOverrideRule* rules() const{ return rules_.data(); }
 	bool idle() const{ return !shot_.pending() && !down_ && overrides_.idle(); }
 	std::uint64_t triggerMask() const{ return mask_; }
 	bool trigger(std::size_t key) const{ return key<KeyCount && (mask_&(std::uint64_t{1}<<key)); }

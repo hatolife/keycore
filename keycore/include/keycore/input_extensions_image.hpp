@@ -2,9 +2,9 @@
 #include <combo.hpp>
 #include <macro.hpp>
 #include <key_override.hpp>
+#include <one_shot.hpp>
 #include <keymap_image.hpp>
 namespace keycore {
-struct OneShotTrigger { std::size_t key=64; std::uint8_t mods=0,layer=0; std::uint32_t timeout=1000; };
 // 現行モジュールの上限に合わせた設定候補。NKROのUSB記述子はビルド時に選択する。
 struct InputExtensionsConfig {
 	std::array<ComboRule,16> combos{};

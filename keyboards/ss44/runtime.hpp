@@ -18,6 +18,9 @@
 #error Combo/Macro preview requires Tap Dance cancellation and non-entropy input
 #endif
 #endif
+#if defined(SS44_COMBO_MACRO_PREVIEW) && defined(SS44_ONE_SHOT_OVERRIDE_PREVIEW)
+#include <keycore/input_extensions_image.hpp>
+#endif
 #if defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC) && (defined(SS44_LOCAL_CAPTURE_PREVIEW) || defined(SS44_RAM_CONFIG_PREVIEW))
 #error Entropy evaluation must not share experimental approval or writable configuration
 #endif
@@ -268,6 +271,26 @@ public:
 #endif
 	Master(const Master&)=delete;
 	Master& operator=(const Master&)=delete;
+#if defined(SS44_COMBO_MACRO_PREVIEW) && defined(SS44_ONE_SHOT_OVERRIDE_PREVIEW)
+	// 内部処理専用。呼出し側の候補領域に設定だけを取得し、実行状態は含めない。
+	void captureInputExtensions(keycore::InputExtensionsConfig& c) const{
+		c.comboCount=combo_.ruleCount(); c.comboTerm=combo_.term(); c.stepCount=macroCount_; c.macroKey=64; if(macroCount_){ c.macroKey=macroKey_; }
+		c.triggerCount=interpretation_.triggerCount(); c.overrideCount=interpretation_.ruleCount();
+		for(std::size_t i=0;i<c.comboCount;++i){ c.combos[i]=combo_.rules()[i]; }
+		for(std::size_t i=0;i<c.stepCount;++i){ c.steps[i]=macroSteps_[i]; }
+		for(std::size_t i=0;i<c.triggerCount;++i){ c.triggers[i]=interpretation_.triggers()[i]; }
+		for(std::size_t i=0;i<c.overrideCount;++i){ c.overrides[i]=interpretation_.rules()[i]; }
+	}
+	// 呼出し側が現行承認キー・世代・排他を保証する。同一実行文脈で全候補を検査後に一括反映する。
+	bool applyInputExtensions(const keycore::InputExtensionsConfig& c,std::uint64_t reserved,std::uint32_t now,bool allowed,bool remoteReleased){
+		reserved|=ConfigEntryKeys|ConfigApprovalKeys;
+		if(!allowed || !inputsReleased(now,remoteReleased) || !keycore::validateInputExtensions(c,KeyCount,Layers,reserved)){ return false; }
+		// 旧割当を先に除去することで、旧Macroと新Comboなどの交換も許容する。
+		interpretation_.configureOneShot(nullptr,0,0); installMacro(KeyCount,nullptr,0); installCombo(nullptr,0,30);
+		// idleと全入力範囲を検証済み。入力処理を挟まなければ下記の設定条件はすべて成立する。
+		return installCombo(c.combos.data(),c.comboCount,c.comboTerm) && installMacro(c.macroKey,c.steps.data(),c.stepCount) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount);
+	}
+#endif
 #ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
 	bool configureOneShot(const OneShotTrigger* triggers,std::size_t count,std::uint32_t now,bool allowed,bool remoteReleased){
 		if(!allowed || !inputsReleased(now,remoteReleased)){ return false; }

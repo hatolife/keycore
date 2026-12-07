@@ -55,6 +55,30 @@ void testOneShotAndOverride(){
 	f.tap(30,303); f.event(22,true,305); CHECK(f.has(8)); f.event(22,false,306); f.drain();
 }
 #ifdef SS44_COMBO_MACRO_PREVIEW
+void testConfigurationImage(){
+	Fixture f; auto& m=f.master; InputExtensionsConfig c,readback; std::array<std::uint8_t,InputExtensionsImage::MaxBytes> image{},actual{};
+	constexpr std::uint64_t reserved=(1ull<<20)|ConfigEntryKeys|ConfigApprovalKeys;
+	c.comboCount=1; c.combos[0]={(1ull<<23)|(1ull<<26),1,key(4)};
+	c.macroKey=27; c.stepCount=2; c.steps[0]={MacroOp::Press,5}; c.steps[1]={MacroOp::Release,5};
+	c.triggerCount=1; c.triggers[0]={30,2,0,1000}; c.overrideCount=1; c.overrides[0]={4,2,0,2,8,0,1};
+	CHECK(!m.applyInputExtensions(c,reserved,5,false,true) && !m.applyInputExtensions(c,reserved,5,true,false));
+	CHECK(m.applyInputExtensions(c,reserved,5,true,true));
+	// 旧Macroを新Comboに、旧One Shotを新Macroに、旧Comboを新One Shotに割り当て直す。
+	c.combos[0].keys=(1ull<<27)|(1ull<<26); c.macroKey=30; c.triggers[0].key=23;
+	const auto n=InputExtensionsImage::size(c); CHECK(InputExtensionsImage::encode(BoardId,KeyCount,Layers,reserved,c,image.data(),n));
+	CHECK(InputExtensionsImage::decode(BoardId,KeyCount,Layers,reserved,image.data(),n,readback));
+	CHECK(m.applyInputExtensions(readback,reserved,5,true,true));
+	m.captureInputExtensions(readback); CHECK(InputExtensionsImage::encode(BoardId,KeyCount,Layers,reserved,readback,actual.data(),n) && image==actual);
+	c.triggers[0].key=20; CHECK(!m.applyInputExtensions(c,reserved,5,true,true));
+	c.triggers[0].key=18; CHECK(!m.applyInputExtensions(c,0,5,true,true));
+	f.tap(23,6); CHECK(!m.applyInputExtensions(readback,reserved,8,true,true));
+	f.event(22,true,8); CHECK(f.has(8)); f.event(22,false,9); f.drain();
+	m.macroConnection(true); f.tap(30,10); m.tickMacro(12,true); CHECK(f.has(5)); f.drain(); m.tickMacro(13,true); CHECK(!f.has(5)); f.drain();
+	f.event(27,true,14); f.event(26,true,15); CHECK(f.has(4)); f.event(27,false,16); f.event(26,false,17); f.drain();
+	m.captureInputExtensions(readback); CHECK(InputExtensionsImage::encode(BoardId,KeyCount,Layers,reserved,readback,actual.data(),n) && image==actual);
+	InputExtensionsConfig empty; f.scan(20); f.scan(25); CHECK(m.applyInputExtensions(empty,reserved,25,true,true));
+	m.captureInputExtensions(readback); CHECK(InputExtensionsImage::size(readback)==24 && readback.macroKey==64);
+}
 void testCombined(){
 	Fixture f; auto& m=f.master;
 	const OneShotTrigger t{30,2,0,1000}; const KeyOverrideRule rules[]={{4,2,0,2,8,0,1}};
@@ -93,7 +117,7 @@ void testPreviewDefaults(){
 }
 int main(){ testOneShotAndOverride(); testPreviewDefaults();
 #ifdef SS44_COMBO_MACRO_PREVIEW
-	testCombined();
+	testCombined(); testConfigurationImage();
 #endif
 	std::cout<<"SS44 One Shot/Override PASS\n";
 }

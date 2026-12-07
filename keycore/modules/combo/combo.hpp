@@ -10,7 +10,7 @@ class Combo {
 	std::size_t count_=0,ordered_=0;
 	std::uint64_t down_=0,forwarded_=0,pending_=0,suppressed_=0;
 	ComboRule candidate_{};
-	std::uint32_t since_=0,term_=0;
+	std::uint32_t since_=0,term_=30;
 	unsigned layer_=0;
 	bool emitted_=false;
 	static unsigned bits(std::uint64_t mask){ unsigned n=0; while(mask){ mask&=mask-1; ++n; } return n; }
@@ -22,6 +22,9 @@ class Combo {
 		clearPending();
 	}
 public:
+	std::size_t ruleCount() const{ return count_; }
+	std::uint32_t term() const{ return term_; }
+	const ComboRule* rules() const{ return rules_.data(); }
 	bool pressed(std::size_t key) const{ return key<64 && (down_&(std::uint64_t{1}<<key)); }
 	bool idle() const{ return !down_ && !pending_ && !suppressed_ && !emitted_; }
 	// 同一レイヤーの重複する組合せを拒否し、優先順位の曖昧さを避ける。
