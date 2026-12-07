@@ -131,6 +131,7 @@ int button_wait(void) {
                 main = (stage / 'pico-keys-sdk/src/main.c').read_text()
                 self.assertEqual('keycore_keyboard_task();' in main, integrated)
                 cmake = (stage / 'CMakeLists.txt').read_text()
+                self.assertIn('if(KEYCORE_RUNTIME_LINKER)\n    pico_set_linker_script(pico_fido "${KEYCORE_RUNTIME_LINKER}")\nelseif(KEYCORE_RESERVED_LINKER)', cmake)
                 self.assertEqual('keycore::keyboard_hid' in cmake, integrated)
                 self.assertEqual('auth/usb_generation.cpp' in cmake, integrated)
                 self.assertEqual('auth/physical_presence_bridge.cpp' in cmake, integrated)
