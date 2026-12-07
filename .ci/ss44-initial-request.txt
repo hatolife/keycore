@@ -1,2 +1,2 @@
-Milestone 4 history RAM trial and OATH record verification
-main 93a5837643d0d2f378fec1ffe4ffc45939f9451c
+Milestone 4 history RAM trial UI and OATH record boundary
+main 6625509715b003719192de78e68122ff0089c882

@@ -1,5 +1,6 @@
 #pragma once
 #include "selection.hpp"
+#include <array>
 #include <cstddef>
 #include <cstdint>
 namespace keycore {
@@ -34,15 +35,39 @@ inline bool text(const std::uint8_t* p,std::size_t size){
 }
 }
 // 構造検証のみ行う。借用ビューは元の秘密バッファの寿命内で使用し、登録・計算権限の代用にしない。
-inline bool viewOathRecord(const std::uint8_t* p,std::size_t size,OathRecordView& out){
+inline bool viewOathRecord(const std::uint8_t* p,std::size_t size,OathRecordView& out,bool stored=false){
 	using namespace oath_record_detail;
 	out={};
 	if(!p || size!=OathRecordBytes || p[0]!='K' || p[1]!='C' || p[2]!='O' || p[3]!='A' || p[4]!=1 || p[5]>1 || p[6]>2 || (p[7]!=6 && p[7]!=8) || !zero(p+24,8)){ return false; }
 	OathRecordView v; v.kind=static_cast<OathKind>(p[5]); v.hash=p[6]; v.digits=p[7]; v.period=read16(p+8); v.seedSize=read16(p+10); v.issuerSize=read16(p+12); v.accountSize=read16(p+14);
 	for(unsigned i=0;i<8;++i){ v.counter|=std::uint64_t(p[16+i])<<(8*i); }
 	if(v.kind==OathKind::Totp){ if(v.period<15 || v.period>120 || v.counter){ return false; } }
-	else if(v.period || v.counter==UINT64_MAX){ return false; }
+	else if(v.period || (!stored && v.counter==UINT64_MAX)){ return false; }
 	if(v.seedSize<16 || v.seedSize>128 || !v.accountSize || !text(p+32,v.issuerSize) || !text(p+288,v.accountSize) || !zero(p+544+v.seedSize,128-v.seedSize)){ return false; }
 	v.issuer=p+32; v.account=p+288; v.seed=p+544; out=v; return true;
+}
+// 認証済み保存庫から取り出したレコードを一覧用に投影する。シードと内部カウンターは含めない。
+struct OathMetadata {
+	OathKind kind=OathKind::Totp;
+	std::uint8_t hash=0,digits=0;
+	std::uint16_t period=0,issuerSize=0,accountSize=0;
+	bool exhausted=false;
+	std::array<std::uint8_t,256> issuer{},account{};
+};
+inline bool readOathMetadata(const std::uint8_t* p,std::size_t size,OathMetadata& out){
+	out={}; OathRecordView v;
+	if(!viewOathRecord(p,size,v,true)){ return false; }
+	out.kind=v.kind; out.hash=v.hash; out.digits=v.digits; out.period=v.period; out.issuerSize=v.issuerSize; out.accountSize=v.accountSize; out.exhausted=v.kind==OathKind::Hotp && v.counter==UINT64_MAX;
+	for(std::size_t i=0;i<v.issuerSize;++i){ out.issuer[i]=v.issuer[i]; }
+	for(std::size_t i=0;i<v.accountSize;++i){ out.account[i]=v.account[i]; }
+	return true;
+}
+// 認証済みレコードの一時バッファだけを更新する。原子的な暗号化保存と結果の確定は呼出し側の責務とする。
+inline bool advanceOathRecordCounter(std::uint8_t* p,std::size_t size,std::uint64_t expected){
+	OathRecordView v;
+	if(!viewOathRecord(p,size,v,true) || v.kind!=OathKind::Hotp || v.counter!=expected || expected==UINT64_MAX){ return false; }
+	const auto next=expected+1;
+	for(unsigned i=0;i<8;++i){ p[16+i]=static_cast<std::uint8_t>(next>>(8*i)); }
+	return true;
 }
 }
