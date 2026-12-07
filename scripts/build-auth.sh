@@ -29,6 +29,15 @@ case "$ss44_unified" in
 		name="$name-unified" ;;
 	*) printf 'Invalid KEYCORE_SS44_UNIFIED\n' >&2; exit 2 ;;
 esac
+# NKRO版は独立した成果物にし、既存6KRO版は変更しない。
+ss44_nkro=${KEYCORE_SS44_NKRO_PREVIEW:-0}
+case "$ss44_nkro" in
+	0) ;;
+	1) [ "$board" = waveshare_rp2040_zero ] && [ "${KEYCORE_BOARD_DIR:-}" = "$root/keyboards/ss44" ] && [ "${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}" = 0 ] || { printf 'NKRO requires non-entropy migrated SS44 RP2040-Zero\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_NKRO_PREVIEW=ON '-DKEYCORE_MODULES=debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal;tap_dance;nkro'
+		name="$name-nkro" ;;
+	*) printf 'Invalid KEYCORE_SS44_NKRO_PREVIEW\n' >&2; exit 2 ;;
+esac
 # 未評価のROSCはPico 1とSS44の明示評価版だけに接続する。
 entropy_eval=${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}
 case "$entropy_eval" in
@@ -201,6 +210,7 @@ if [ "$mode" != baseline ]; then
 fi
 if [ "$entropy_eval" = 1 ]; then python3 "$root/scripts/stage-entropy.py" "$source"; fi
 if [ "$ss44_unified" = 1 ]; then python3 "$root/scripts/stage-ss44-unified.py" "$source"; fi
+if [ "$ss44_nkro" = 1 ]; then python3 "$root/scripts/stage-ss44-nkro.py" "$source"; fi
 if [ "$ss44_manager_ncm" = 1 ]; then
 	python3 "$root/scripts/stage-manager-basic.py" "$source" --ss44
 fi

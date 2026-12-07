@@ -7,6 +7,9 @@
 #include <bus.hpp>
 #include <feature.hpp>
 #include <tusb.h>
+#ifdef SS44_NKRO_PREVIEW
+#include <algorithm>
+#endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 #include "fido_presence_settings.hpp"
 #include <physical_presence_bridge.h>
@@ -544,6 +547,15 @@ extern "C" void keycore_ss44_config_bootsel_sample(std::uint32_t now,bool presse
 	approvalButton.sample(pressed,now);
 }
 #endif
+#ifdef SS44_NKRO_PREVIEW
+// キーボードのGET_REPORTだけに応答し、FIDO・設定HIDには影響させない。
+extern "C" std::uint16_t keycore_ss44_nkro_get(std::uint8_t* out,std::uint16_t capacity){
+	if(!out || !available()){ return 0; }
+	const auto report=keycore::keyboardWireReport(master.nkroSnapshot(),static_cast<keycore::KeyboardProtocol>(tud_hid_n_get_protocol(ITF_HID_KB)));
+	if(!report.size || capacity<report.size){ return 0; }
+	std::copy_n(report.bytes.data(),report.size,out); return static_cast<std::uint16_t>(report.size);
+}
+#endif
 extern "C" void keycore_keyboard_task(void){
 	if(!initialized){
 		gpio.init(); linkOk=port.init(38400); initialized=true;
@@ -627,8 +639,13 @@ extern "C" void keycore_keyboard_task(void){
 	feature.tick(keycore_usb_generation(),current,allowed,authIdle() && inputsIdle(current));
 #endif
 #endif
+#ifdef SS44_NKRO_PREVIEW
+	keycore::KeyboardWireReport report;
+	if(queue.select(static_cast<keycore::KeyboardProtocol>(tud_hid_n_get_protocol(ITF_HID_KB))) && queue.next(report) && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_report(ITF_HID_KB,0,report.bytes.data(),static_cast<std::uint16_t>(report.size))){ queue.pop(); }
+#else
 	const auto* r=queue.front();
 	if(r && tud_hid_n_ready(ITF_HID_KB) && tud_hid_n_keyboard_report(ITF_HID_KB,0,r->mods,r->keys.data())){ queue.pop(); }
+#endif
 }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 // 物理承認の結果だけを示す。認証処理全体の成功や本人認証の成立を表さない。

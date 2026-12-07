@@ -1,8 +1,9 @@
 #pragma once
 #include <keyboard_hid.hpp>
+#include "nkro_descriptor.h"
 namespace keycore {
 // Report Protocol用の修飾8bitとUsage 0x00〜0xdfのビットマップ。Boot Protocolは既存6KROを使用する。
-using NkroReport=std::array<std::uint8_t,29>;
+using NkroReport=std::array<std::uint8_t,KEYCORE_NKRO_REPORT_BYTES>;
 inline NkroReport nkroReport(const Hid& hid){
 	NkroReport out{}; out[0]=hid.report().mods;
 	for(unsigned usage=4;usage<0xe0;++usage){ if(hid.pressed(static_cast<std::uint8_t>(usage))){ out[1+usage/8]|=static_cast<std::uint8_t>(1u<<(usage%8)); } }
@@ -15,12 +16,7 @@ inline std::array<std::uint8_t,8> bootKeyboardReport(const Hid& hid){
 	return out;
 }
 // Report IDなしのBoot対応キーボードインターフェース用記述子。LED出力は従来の1バイトを維持する。
-constexpr std::uint8_t NkroReportDescriptor[]={
-	0x05,0x01,0x09,0x06,0xa1,0x01,
-	0x05,0x07,0x19,0xe0,0x29,0xe7,0x15,0x00,0x25,0x01,0x75,0x01,0x95,0x08,0x81,0x02,
-	0x19,0x00,0x29,0xdf,0x75,0x01,0x95,0xe0,0x81,0x02,
-	0x05,0x08,0x19,0x01,0x29,0x05,0x75,0x01,0x95,0x05,0x91,0x02,0x75,0x03,0x95,0x01,0x91,0x01,0xc0
-};
+constexpr std::uint8_t NkroReportDescriptor[]={KEYCORE_NKRO_REPORT_DESCRIPTOR};
 enum class KeyboardProtocol : std::uint8_t { Boot=0, Report=1 };
 struct KeyboardWireReport { NkroReport bytes{}; std::size_t size=0; };
 // 同じスナップショットを現在のUSBプロトコルに対応する形式へ変換する。
