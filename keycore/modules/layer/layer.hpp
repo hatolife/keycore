@@ -15,6 +15,7 @@ public:
 		for(std::size_t l=layers_;l>0;--l){ if(l==1 || active_[l-1]){ if(hasOverride(l-1,key) || !map_[(l-1)*keys_+key].transparent){ return l-1; } } }
 		return layers_;
 	}
+	unsigned activeLayer() const{ for(std::size_t l=layers_;l>1;--l){ if(active_[l-1]){ return static_cast<unsigned>(l-1); } } return 0; }
 	Action resolve(std::size_t key) const{
 		if(key>=keys_ || !map_){ return {}; }
 		for(std::size_t l=layers_;l>0;--l){ if(l==1 || active_[l-1]){ auto a=map_[(l-1)*keys_+key]; if(!a.transparent){ return a; } } }

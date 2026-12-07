@@ -28,6 +28,7 @@ class MacroPlayer {
 	}
 public:
 	bool active() const{ return count_!=0; }
+	static bool validate(const MacroStep* steps,std::size_t count){ return valid(steps,count); }
 	// 全命令を検証してから固定長領域へコピーする。実行中の差替えは拒否する。
 	bool start(const MacroStep* steps,std::size_t count,std::uint32_t now){
 		if(active() || !valid(steps,count)){ return false; }
