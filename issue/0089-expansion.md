@@ -1,7 +1,7 @@
 # 0089 Milestone 4 拡張開発
 
 状態: 作業中
-進捗: KCH v2/KCHI v2評価構成・Manager編集/移行/容量表示・Vial限定直接変換とホスト試験合格。機密経路・バックアップ・実機評価を継続。
+進捗: KCH v2/KCHI v2評価構成・Vial限定変換、Secure初回登録/ペア保存/認証排他のホスト合格。製品Secure・バックアップ・実機は継続。
 
 ## 方針
 
@@ -180,3 +180,12 @@ cc23388/dacb960/344364d: KCIX v1（24〜1112B）の共通C++/JS形式、全件�
 - 検証: 新CLI 6/6（GCC・Clang C++14 ASan/UBSanの実Codec）、旧KCKM 8/8、旧KCHI 7/7（Clang実Codec含む）、Chromium 5/5、KCIX/生成Codec同期、Manager新設定/履歴Node試験合格。Vial対応範囲は [移行手順](../docs/vial-import.md) を参照。今回の変更はオフラインツールでありFWを変更しない。
 - 前回の画面統合ARM生成 [47817438054](https://github.com/hatolife/keycore/actions/runs/47817438054) 成功。生成commit c3ca9d27d63ae96ac48b291c19d6efb8fa471719（main 1793751相当）、artifact 16058254444、ZIP SHA256 dd9d6f582a911fddd4fb73e71ebca03815387b662285b04edda208cb7125d474、UF2 SHA256 363e8dd873669158a939ccb8aa3b9d635bbfe5636d1b75eccd7d426746eb4981。予約領域境界2941ブロックPASS。Flash 752896/999424B、静的RAM 222892/270336B（未配置47444B）。
 - 残り: 対応範囲外のVial機能、一般設定、Macro拡張、実ブラウザHTTPとSS44実機、実行時RAMピーク、通常版への既定化。Milestone 4の次の優先対象はSecure通信・所有者認証。
+
+## 2026-12-07 Secure初回登録・認証排他の結合
+
+- f5d008a: 真正なVirginを信頼済み内部ストアが検証した場合に限り、VerifiedHttps/Secureで初回登録専用予約を生成。一般書込み/再認証とは区別し、新規物理承認・FIDO/読取り/書込み排他を要求。
+- 03ee9c7: 初回登録HTTPルート。準備応答配送、新規物理承認、パスフレーズ入力、復旧キー一回配送、再入力照合、別の物理承認、確定要求の配送を要求する。HTTP内で初回保存せず、外側の信頼済み書込み実行区間へ渡す。接続/FIDO世代/期限/応答配送失敗で破棄、結果不明時は再試行しない。登録成功でログイン権限を発行しない。
+- 60acf56: 実PBKDF2/HKDF/AES-GCM/HMACと既存ペア保存を用い、登録、再起動、誤入力の試行数保存、ログイン、独立の保存庫解除、復号、ロック、配送失敗/切断による失効を結合。保存庫破損時の所有者画像読取り拒否も確認。
+- 06dd3fa: ログイン/解除の試行消費・資格情報照合を共有Coordinatorの認証専用即時排他に拘束。物理承認・一般書込み権限は発行しない。既存試行ID/論理チャネル/世代と一致する内部操作のみ許可し、FIDO/書込み予約等との競合を拒否。認証プロバイダーは同一Coordinatorを必須とする。
+- 検証: GCC/Clang C++14 ASan/UBSanでmanager_write_coordinator、manager_http_enrollment、manager_paired_enrollment、manager_owner_store合格。固定Mbed TLSコミット068ff080b369adfac81509f9b57b2afabaf82dc5（取得artifact 16040513334、ZIP SHA256 9a20f10c43320d04a73f6828146d52721d6dae3019c53f2538c521fa0448bf41）からローカルRelease生成。manager_tls_mbedtls/manager_lwip_https_mbedtlsもGCC/Clangで合格。ライブラリ自体はサニタイザー未計装。新登録ルートの通信/Flash/アンカーは模擬、既存ログイン/解除は実TLSと模擬TCPで回帰。実lwIP、製品ARM、全体回帰、実機は今回未実施。
+- 残り: 個体証明書の別経路信頼登録、独立した耐巻戻しペアアンカーと真正な初期状態の根拠、製品Flash排他/乱数源、SS44物理承認・TLS実配線、登録/復旧UI、操作別予約と再認証の統合、RP2040 KDF時間とRAMピーク。通常ログイン/解除の即時排他は既存書込み予約を保持した操作別再認証の代替ではない。製品Secureは有効化せずBasicへ機密操作を降格しない。

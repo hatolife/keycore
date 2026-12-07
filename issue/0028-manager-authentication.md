@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 実KDF/試行制限・HTTPS認証/保存庫解除試験済み、製品Flash/アンカー・登録/復旧GUI残り
+進捗: 初回登録二段物理承認・実KDF/ペア保存/試行制限・再起動後認証/解除のホスト合格。製品アンカー・登録/復旧UI残り。
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -173,3 +173,12 @@ GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan 各PASS。tests/manager_enrollm
 `manager_http_credential_provider.hpp`（110c495、f214f7f）で固定版KDF・認証済み所有者ストア・永続試行制限・秘密寿命へ接続。通常ログインで鍵を保持せず、明示解除は別操作の一度限りの再認証とする。`manager_http_vault_unlock.hpp`（9f1f287）で検証済みHTTPSの解除/ロックを追加。鍵・解除世代をHTTPへ返さない。試験681479e、ea19209、cbe272f。artifact 15703291719のSHA256とMbed TLS固定コミット068ff080b369adfac81509f9b57b2afabaf82dc5を確認しローカルReleaseビルド。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanで所有者ストア・アクセス試験各2/2 PASS。実PBKDF2/HKDF/AES-GCMと模擬Flash/検証済み接続ポートを使用。実Flash排他・製品アンカー・KDFのRP2040計測・登録/復旧/GUI・実TLSと製品接続は未完了。
 
 追加検証: 7eb5224の実TLS接続経由で所有者認証・誤入力・保存庫の解除/ロック・信頼失効をGCC/Clang各PASS。認証済み永続ストアは別の模擬Flash試験、今回のTLS結合ではメモリストア。
+
+## 2026-12-07 Secure初回登録・認証排他の結合
+
+- f5d008a: 真正なVirginを信頼済み内部ストアが検証した場合に限り、VerifiedHttps/Secureで初回登録専用予約を生成。一般書込み/再認証とは区別し、新規物理承認・FIDO/読取り/書込み排他を要求。
+- 03ee9c7: 初回登録HTTPルート。準備応答配送、新規物理承認、パスフレーズ入力、復旧キー一回配送、再入力照合、別の物理承認、確定要求の配送を要求する。HTTP内で初回保存せず、外側の信頼済み書込み実行区間へ渡す。接続/FIDO世代/期限/応答配送失敗で破棄、結果不明時は再試行しない。登録成功でログイン権限を発行しない。
+- 60acf56: 実PBKDF2/HKDF/AES-GCM/HMACと既存ペア保存を用い、登録、再起動、誤入力の試行数保存、ログイン、独立の保存庫解除、復号、ロック、配送失敗/切断による失効を結合。保存庫破損時の所有者画像読取り拒否も確認。
+- 06dd3fa: ログイン/解除の試行消費・資格情報照合を共有Coordinatorの認証専用即時排他に拘束。物理承認・一般書込み権限は発行しない。既存試行ID/論理チャネル/世代と一致する内部操作のみ許可し、FIDO/書込み予約等との競合を拒否。認証プロバイダーは同一Coordinatorを必須とする。
+- 検証: GCC/Clang C++14 ASan/UBSanでmanager_write_coordinator、manager_http_enrollment、manager_paired_enrollment、manager_owner_store合格。固定Mbed TLSコミット068ff080b369adfac81509f9b57b2afabaf82dc5（取得artifact 16040513334、ZIP SHA256 9a20f10c43320d04a73f6828146d52721d6dae3019c53f2538c521fa0448bf41）からローカルRelease生成。manager_tls_mbedtls/manager_lwip_https_mbedtlsもGCC/Clangで合格。ライブラリ自体はサニタイザー未計装。新登録ルートの通信/Flash/アンカーは模擬、既存ログイン/解除は実TLSと模擬TCPで回帰。実lwIP、製品ARM、全体回帰、実機は今回未実施。
+- 残り: 個体証明書の別経路信頼登録、独立した耐巻戻しペアアンカーと真正な初期状態の根拠、製品Flash排他/乱数源、SS44物理承認・TLS実配線、登録/復旧UI、操作別予約と再認証の統合、RP2040 KDF時間とRAMピーク。通常ログイン/解除の即時排他は既存書込み予約を保持した操作別再認証の代替ではない。製品Secureは有効化せずBasicへ機密操作を降格しない。
