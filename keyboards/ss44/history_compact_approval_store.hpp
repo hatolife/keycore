@@ -2,6 +2,7 @@
 #include "history_compact_runtime.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_complete_configuration_image.hpp>
+#include <history_compact_backup_entry.hpp>
 #include <keymap_store.hpp>
 #include <history_manager.hpp>
 #include <configuration.hpp>
@@ -19,6 +20,8 @@ public:
 	using Source=keycore::CompactHistorySource;
 	using CompleteImage=keycore::HistoryCompleteConfigurationImage<Codec>;
 	using SaveImage=typename CompleteImage::Image;
+	using Backup=keycore::HistoryCompactBackupEntry<Codec>;
+	using CommittedEntry=typename Backup::Bytes;
 	using Result=keycore::StagedStoreResult;
 	using HistoryView=keycore::HistoryManagerView<View>;
 private:
@@ -203,6 +206,14 @@ public:
 		const auto index=request[8],part=request[9]; if(index>=committedCount_ || part>=4){ return 2; }
 		for(std::size_t i=10;i<request.size();++i){ if(request[i]){ return 2; } }
 		keycore::imageWrite32(response.data()+4,revision_); std::copy_n(committed_[index].name.data()+part*8,8,response.data()+8); return 0;
+	}
+	// 暗号化バックアップ内部用KCE v2。公開経路はManagerHistoryBackupSourceの認証境界に限定する。
+	template<class Guard> bool readCommittedHistoryEntry(keycore::HistoryResizeContext c,std::uint32_t id,CommittedEntry& out,Guard guard){
+		out.fill(0);
+		if(!id || !validContext(c) || proposal_ || !guard()){ return false; }
+		View view{}; if(service_.read(current_,scratch_,view,guard)!=Source::CompactV2 || view.revision!=revision_){ return false; }
+		if(Backup::encode(codec_,BoardId,geometry(),view,id,scratch_,out) && guard()){ return true; }
+		out.fill(0); return false;
 	}
 	// 確定履歴だけをKCHI v2として返す。全画像の追加バッファは確保しない。
 	template<class Guard> bool readCommittedHistoryImage(keycore::HistoryResizeContext c,std::uint32_t id,std::uint8_t* out,std::size_t capacity,std::size_t& written,Guard guard){

@@ -7,6 +7,7 @@
 #include <manager_history_write.hpp>
 #include <manager_http_history.hpp>
 #include <manager_http_history_read.hpp>
+#include <manager_history_backup_source.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_rp2040_layout.hpp>
@@ -315,6 +316,37 @@ void testDeviceAndHistoryRead(){
 	CHECK(!f.store.readCommittedHistoryImage({device,1,1},1,actual.data(),actual.size(),n,yes));
 	CHECK(f.store.confirmHistoryEdit({device,1,1},edit,proposal,true,yes)==StagedStoreResult::Pending && f.finish()==R::Saved);
 }
+// 可変長履歴を既存Secure専用バックアップ読取り境界へ接続する。
+void testCompactBackup(){
+	Port p; ApprovalFixture f(p); constexpr std::uint64_t device=0x1122334455667788ull; CHECK(f.boot(p,device)); auto yes=[](){return true;};
+	f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
+	Approval::CommittedEntry out{},expected{}; Approval::SaveImage image{}; CHECK(f.store.captureManagerSave(image));
+	const auto revision=f.store.revision(),operations=p.operations; const auto before=p.data;
+	CHECK(out.size()==3152 && f.store.readCommittedHistoryEntry({device,1,revision},1,out,yes)); expected=out;
+	CHECK(out[3]==2 && imageRead32(out.data()+8)==3072 && std::equal(image.begin(),image.end(),out.begin()+80));
+	Codec codec(f.map,Reserved); Codec::Entry entry{}; InputExtensionsConfig scratch{};
+	CHECK(Approval::Backup::decode(codec,BoardId,out,scratch,entry) && entry.info.id==1 && entry.info.active && entry.extensionsSize==32 && scratch.triggerCount==1);
+	for(auto i:{0u,3u,4u,8u,12u,20u,21u,22u,56u,80u,84u,96u,3151u}){ auto bad=out; bad[i]^=0xff; CHECK(!Approval::Backup::decode(codec,BoardId,bad,scratch,entry) && !entry.keymap); }
+	{ auto bad=out; imageWrite32(bad.data()+16,0); CHECK(!Approval::Backup::decode(codec,BoardId,bad,scratch,entry) && !entry.keymap); }
+	auto zero=[&](){return std::all_of(out.begin(),out.end(),[](std::uint8_t b){return !b;});};
+	CHECK(!f.store.readCommittedHistoryEntry({device,1,revision+1},1,out,yes) && zero());
+	CHECK(!f.store.readCommittedHistoryEntry({BoardId,1,revision},1,out,yes) && zero());
+	CHECK(!f.store.readCommittedHistoryEntry({device,1,revision},99,out,yes) && zero());
+	unsigned checks=0; CHECK(f.store.readCommittedHistoryEntry({device,1,revision},1,out,[&](){++checks;return true;}));
+	for(unsigned limit=1;limit<=checks;++limit){ unsigned calls=0; out.fill(0xff); CHECK(!f.store.readCommittedHistoryEntry({device,1,revision},1,out,[&](){return ++calls<limit;}) && zero()); }
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerHistoryBackupSource<Approval> source(f.store,access,owner,coordinator,device);
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true}; std::uint32_t now=5; auto clock=[&](){return now;}; unsigned sinks=0;
+	auto sink=[&](const Approval::CommittedEntry& b){++sinks; CHECK(b==expected && !coordinator.beginFido()); return true;};
+	auto run=[&](){const bool ok=source.withEntry(peer,out,clock,sink); CHECK(zero()); return ok;};
+	CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation(); CHECK(!source.begin(peer,revision,1,now) && !run());
+	CHECK(access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); peer.transport=ManagerTransport::VerifiedHttps; CHECK(!source.begin(peer,revision,1,now) && !run());
+	const auto login=owner.beginLogin(1,peer.transport,now); CHECK(login && owner.complete(1,login,true,now));
+	auto auth=[&](){const auto attempt=source.begin(peer,revision,1,now); CHECK(attempt && owner.complete(1,attempt,true,now));};
+	auth(); CHECK(run() && sinks==1 && !run());
+	auth(); CHECK(!source.withEntry(peer,out,clock,[&](const Approval::CommittedEntry&){owner.lock(); return true;}) && zero());
+	CHECK(p.operations==operations && p.data==before && p.entries==p.leaves);
+}
 void testManagerFormat(){
 	using H=ManagerHttpStatus; auto yes=[](){return true;}; auto clock=[](){return 5u;};
 	for(bool old:{false,true}){
@@ -339,4 +371,4 @@ void testManagerFormat(){
 	}
 	Port blank; ApprovalFixture empty(blank); CHECK(empty.boot(blank)); ConfigPacket packet{}; empty.store.diagnostic(packet); CHECK(packet[4]==1 && packet[5]==3 && packet[6]==3 && packet[9]);
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
