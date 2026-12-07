@@ -8,8 +8,8 @@ namespace keycore {
 // Manager内部サービス。HTTP交換層・HID送信・実機の保護Storeは別途接続する。
 // Clockは信頼済み64bit単調ミリ秒時計、Calculateは既存HMAC実装とする。
 struct OathManagerReply {
-	std::uint64_t id=0; unsigned digits=0; SecretBuffer<8> code;
-	void clear(){ id=0; digits=0; code.clear(); }
+	std::uint64_t id=0; unsigned digits=0; SecretBuffer<8> code; OathCodeWindow window{};
+	void clear(){ id=0; digits=0; code.clear(); window={}; }
 };
 template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class Clock,class Calculate> class OathManagerService {
 	ManagerAccess& access_; ManagerOwnerSession& owner_; ManagerWriteCoordinator& coordinator_; ManagerSecretLifecycle& lifecycle_;
@@ -33,6 +33,10 @@ public:
 		const auto id=reservation_.prepare(p,request,data,size,static_cast<std::uint32_t>(current)); if(id){ preparedAt_=current; } return id;
 	}
 	std::uint32_t beginReauth(const ManagerHttpPeer& p,std::uint64_t id){ return reservation_.beginReauth(p,id,now()); }
+	bool validFor(const ManagerHttpPeer& p,std::uint64_t id){ return reservation_.validFor(p,id,now()); }
+	bool cancelFor(const ManagerHttpPeer& p,std::uint64_t id){ return reservation_.cancelFor(p,id,now()); }
+	// TOTPは生成時と同じステップ内だけ配送する。HOTPは外側の配送期限に従う。
+	bool codeCurrent(const OathCodeWindow& w){ if(!w.period){ return true; } std::uint64_t counter=0; return time_.readCounter(clock_(),w.period,counter) && counter==w.counter; }
 	// 一覧はSecure・所有者・解除済み鍵・共有読取り排他に拘束する。シードは返さない。
 	bool list(const ManagerHttpPeer& p,Entries& out,std::uint32_t& generation){
 		out={}; generation=0;
@@ -64,7 +68,7 @@ public:
 					const auto mode=r.copy?OathOutput::Copy:OathOutput::Display; std::uint32_t code=0; OathCodeCleanup cleanup(code); bool consumed=false;
 					const auto grant=[&](std::uint64_t selected,OathOutput m,OathEvidence& evidence){ if(consumed || selected!=r.id || m!=mode || !guard()){ return false; } consumed=true; evidence={true,true,true,false,false}; return true; };
 					const auto live=[&](std::uint64_t selected,OathOutput m){ return selected==r.id && m==mode && guard(); };
-					if(!output_.get(vault,time_,r.id,mode,{true,false},clock_(),grant,live,calculate_,code,candidate.digits) || !formatOathCode(code,candidate.digits,candidate.code.data(),candidate.digits)){ result=W::Failed; return guard(); }
+					if(!output_.get(vault,time_,r.id,mode,{true,false},clock_(),grant,live,calculate_,code,candidate.digits,&candidate.window) || !codeCurrent(candidate.window) || !formatOathCode(code,candidate.digits,candidate.code.data(),candidate.digits)){ result=W::Failed; return guard(); }
 					candidate.id=r.id; result=W::Saved; break;
 				}
 				default: return false;
@@ -73,7 +77,7 @@ public:
 			});
 		});
 		if(!ok){ if(synchronized){ time_.invalidate(); } if(result==W::Saved){ return W::Uncertain; } return result; }
-		if(result==W::Saved){ reply.id=candidate.id; reply.digits=candidate.digits; std::copy_n(candidate.code.data(),candidate.code.size(),reply.code.data()); } return result;
+		if(result==W::Saved){ reply.id=candidate.id; reply.digits=candidate.digits; reply.window=candidate.window; std::copy_n(candidate.code.data(),candidate.code.size(),reply.code.data()); } return result;
 	}
 };
 }

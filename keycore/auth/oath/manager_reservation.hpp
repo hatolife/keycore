@@ -42,6 +42,8 @@ public:
 	void cancel(){ if(busy_){ revoked_=true; return; } if(target_.target){ coordinator_.cancelReservation(target_); } clear(); }
 	void poll(std::uint32_t now){ if(!busy_ && target_.target && (!live(now) || !coordinator_.reservationValid(target_,now))){ cancel(); } }
 	void channelClosed(std::uint64_t channel){ if(channel && channel==peer_.channel){ cancel(); } }
+	bool validFor(const ManagerHttpPeer& p,std::uint64_t id,std::uint32_t now){ poll(now); return !busy_ && id && id==target_.target && same(p); }
+	bool cancelFor(const ManagerHttpPeer& p,std::uint64_t id,std::uint32_t now){ if(!validFor(p,id,now)){ return false; } cancel(); return true; }
 	// 本文を予約時に固定し、以後は予約番号だけで再認証と実行を要求する。
 	std::uint64_t prepare(const ManagerHttpPeer& p,const OathManagerRequest& request,const std::uint8_t* data,std::size_t size,std::uint32_t now){
 		if(busy_){ return 0; } poll(now);

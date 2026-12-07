@@ -108,3 +108,7 @@ PNG/JPEG/WebPファイルとpasteイベントの単一画像を受け取るロ�
 ## 2026-12-08 Manager内部サービス結合
 
 OathManagerServiceで共有予約・ManagerSecretLifecycleの解除済みDEK借用・登録台帳・保存庫・時刻・個別コード取得を結合。独立したReadOtpMetadataをSecure所有者に限定し、共有読取り排他で一覧を取得。再認証中の時刻経過を単調時計で補正し100ppm誤差を加算。HOTP保存確定前はコードを返さず、全項目共通5秒取得間隔を維持。数値コードと固定長応答は消去付き作業領域を利用する。実Lifecycle/Coordinator/Owner/Access/KCVS Codecと模擬Store/計算でGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS（Mbed TLS 3.6.5共有ライブラリのzeroizeのみ、固定依存試験全体は未実行）。登録・削除・一覧、未解除、未同期、HOTP更新、取得間隔、時刻同期遅延、削除済みID、旧世代、解除失効を検証。実HMACと保護Storeの結合、初回製品保存、応答配送時の再検証、HTTP/GUI、項目別ポリシー、共通取得制限を維持したHID接続は残る。製品APIは未公開、ARM/実機未検証。
+
+## 2026-12-08 OATH専用HTTPSルート
+
+ManagerHttpRouter登録用の5ルートを追加（oath-list/prepare/auth-begin/commit/cancel）。KCOL v1一覧は論理ID・方式・非秘密メタデータのみ。予約本文は固定長・操作番号を分離、commitは予約IDのみ。応答は同一TCP要求・所有者・解除・FIDO世代と5秒期限に拘束し、TOTPは配送時にも同一ステップを再確認する。未配送予約は取消、HOTP応答消失時はカウンターを巻き戻さない。応答容量不足ならcommit前に拒否。実HTTPルーター・Lifecycle・Coordinator・KCVS Codecと模擬Store/計算のGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。Mbed TLS 3.6.5のzeroizeのみ。Basic・未解除・不正長・未再認証・容量不足・HOTP応答消失・TOTP期限切れ・解除失効を検証。固定依存全体試験、製品登録・CSRF/TLS実通信・GUI・実HMAC/保護Store・HIDは未接続。HTTP失敗時は書込み結果不明の場合があるため再送禁止。
