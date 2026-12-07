@@ -31,7 +31,7 @@ class ManagerWriteCoordinator {
 		pending_={}; pendingSession_=0; physicalRequired_=false;
 	}
 	bool sameOwner(const ManagerWriteTarget& t,std::uint32_t session,std::uint32_t now){
-		if(t.kind==ManagerWriteKind::EnrollOwner || t.kind==ManagerWriteKind::AuthenticateOwner){ return !session && access_.admit(ManagerOperation::OwnerAuthenticate,{ManagerTransport::VerifiedHttps,false,false,false,false,t.generation}); }
+		if(t.kind==ManagerWriteKind::EnrollOwner || t.kind==ManagerWriteKind::AuthenticateOwner || t.kind==ManagerWriteKind::RecoverOwner){ return !session && access_.admit(ManagerOperation::OwnerAuthenticate,{ManagerTransport::VerifiedHttps,false,false,false,false,t.generation}); }
 		if(!session){ return access_.mode()==ManagerMode::Basic; }
 		return access_.mode()==ManagerMode::Secure && owner_.sessionId(t.channel,now)==session;
 	}
@@ -78,6 +78,21 @@ public:
 		if(!id){ return 0; }
 		active_=t; activeSession_=0; activeTicket_=id; return id;
 	}
+	// 所有者復旧専用。真正な登録済み状態と新規物理承認を要求する。
+	bool reserveRecovery(std::uint64_t channel,ManagerTransport transport,std::uint32_t now,bool occupied,ManagerWriteTarget& out){
+		out={};
+		if(!occupied || !poll(now) || pending_.target || serial_==UINT64_MAX || transport!=ManagerTransport::VerifiedHttps || !access_.admit(ManagerOperation::OwnerAuthenticate,{transport,false,false,false,false,access_.generation()})){ return false; }
+		const ManagerWriteTarget t{access_.generation(),channel,serial_+1,ManagerWriteKind::RecoverOwner};
+		if(!fence_.reserve(t,access_.generation(),now)){ return false; }
+		pending_=t; pendingSession_=0; physicalRequired_=true; transport_=transport; requested_=now; serial_=t.target; out=t; return true;
+	}
+	std::uint64_t beginRecovery(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now,bool occupied){
+		if(active_.target || !poll(now) || !(pending_==t) || t.kind!=ManagerWriteKind::RecoverOwner){ return 0; }
+		if(!occupied || transport!=ManagerTransport::VerifiedHttps || transport!=transport_ || !sameOwner(t,0,now)){ cancelReservation(t); return 0; }
+		const auto id=fence_.beginWrite(t,true,access_.generation(),now); clear();
+		if(!id){ return 0; }
+		active_=t; activeSession_=0; activeTicket_=id; return id;
+	}
 	// 認証試行の永続消費と照合・復元だけを即時排他する。現在の内部試行が必要で、物理承認や一般書込み権限は発行しない。
 	std::uint64_t beginAuthentication(std::uint64_t channel,ManagerTransport transport,std::uint32_t attempt,std::uint32_t now){
 		if(!poll(now) || active_.target || transport!=ManagerTransport::VerifiedHttps || !access_.admit(ManagerOperation::OwnerAuthenticate,{transport,false,false,false,false,access_.generation()}) || !owner_.pendingAttempt(channel,attempt,now)){ return 0; }
@@ -110,7 +125,7 @@ public:
 		return ok && approved && physicalRequired_;
 	}
 	std::uint64_t beginWrite(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now){
-		if(active_.target || t.kind==ManagerWriteKind::EnrollOwner || t.kind==ManagerWriteKind::AuthenticateOwner){ return 0; }
+		if(active_.target || t.kind==ManagerWriteKind::EnrollOwner || t.kind==ManagerWriteKind::AuthenticateOwner || t.kind==ManagerWriteKind::RecoverOwner){ return 0; }
 		ManagerOperation op{};
 		if(!poll(now) || !(pending_==t) || transport!=transport_ || !operation(t.kind,op)){ fence_.invalidate(); clear(); return 0; }
 		const bool physical=physicalRequired_; const auto session=pendingSession_;
