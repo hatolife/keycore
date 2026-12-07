@@ -2,6 +2,7 @@
 #include "manager_tls_identity.hpp"
 #include "manager_tls_identity_candidate.hpp"
 #include "manager_tls_identity_store.hpp"
+#include "manager_tls_registration_proof.hpp"
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
@@ -124,6 +125,21 @@ void testGeneratedIdentity(Random& rng){
 	CHECK(first.activate(gate,record,true,random,&rng.rng)); Wire wire; ManagerTlsMbedTls tls; Client client(rng,wire.client,anchor,"192.168.7.1");
 	CHECK(gate.start(tls,1,random,&rng.rng,&wire.server,Wire::send,Wire::recv)); handshake(tls,client); tls.close(); gate.revoke(); mbedtls_x509_crt_free(&anchor);
 }
+// 独立登録局署名を検証する。署名鍵はホスト試験でのみ生成する。
+void testRegistrationProof(Random& rng,Identity& authority,Identity& other){
+	ManagerTlsRegistration record{0x1122334455667788ull,0x01020304,{}}; record.fingerprint.fill(0xab);
+	ManagerTlsRegistrationMessage message{}; CHECK(managerTlsRegistrationMessage(message,record));
+	const std::uint8_t prefix[]={'K','C','T','R',1,0,0,0,0x88,0x77,0x66,0x55,0x44,0x33,0x22,0x11,4,3,2,1};
+	CHECK(std::equal(prefix,prefix+sizeof(prefix),message.begin()) && std::all_of(message.begin()+20,message.end(),[](std::uint8_t b){return b==0xab;}));
+	std::array<std::uint8_t,32> hash{}; std::array<std::uint8_t,73> signature{}; std::size_t n=0;
+	CHECK(mbedtls_sha256(message.data(),message.size(),hash.data(),0)==0 && mbedtls_pk_sign(&authority.key,MBEDTLS_MD_SHA256,hash.data(),hash.size(),signature.data(),signature.size(),&n,mbedtls_ctr_drbg_random,&rng.rng)==0);
+	auto verify=[&](const ManagerTlsRegistration& r){return verifyManagerTlsRegistration(r,authority.cert.pk,signature.data(),n);};
+	CHECK(verify(record) && !verifyManagerTlsRegistration(record,other.cert.pk,signature.data(),n));
+	auto changed=record; ++changed.device; CHECK(!verify(changed)); changed=record; ++changed.revision; CHECK(!verify(changed)); changed=record; changed.fingerprint[0]^=1; CHECK(!verify(changed));
+	changed=record; changed.revision=0; CHECK(!verify(changed)); changed=record; changed.fingerprint.fill(0); CHECK(!verify(changed));
+	CHECK(!verifyManagerTlsRegistration(record,authority.cert.pk,nullptr,n) && !verifyManagerTlsRegistration(record,authority.cert.pk,signature.data(),n-1) && !verifyManagerTlsRegistration(record,authority.cert.pk,signature.data(),n+1));
+	signature[n-1]^=1; CHECK(!verify(record)); signature[n-1]^=1; CHECK(verify(record));
+}
 // 独立アンカーとFlashの模擬。鍵生成・認証暗号・TLSには実ライブラリを使用する。
 struct IdentityFlash {
 	std::array<std::array<std::uint8_t,1536>,2> banks{}; std::size_t budget=1536;
@@ -141,7 +157,7 @@ struct IdentityAnchor {
 	bool load(OwnerAnchor& out){ out=current; return true; }
 	template<class Guard> OwnerAnchorWrite replace(const OwnerAnchor& before,const OwnerAnchor& after,Guard guard){ if(!(before==current)){ return OwnerAnchorWrite::Conflict; } if(!guard()){ return OwnerAnchorWrite::Denied; } if(result==OwnerAnchorWrite::Saved || saved){ current=after; } return result; }
 };
-void testIdentityStore(Random& rng){
+void testIdentityStore(Random& rng,Identity& authority){
 	using Store=ManagerTlsIdentityStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,VaultMbedTlsAead>; using W=OwnerLogWrite;
 	CHECK(Store::Log::recordBytes()==1536);
 	ManagerTlsIdentityCandidate source(42); auto random=mbedtls_ctr_drbg_random;
@@ -150,7 +166,9 @@ void testIdentityStore(Random& rng){
 	SecretBuffer<32> protection,wrongKey; CHECK(random(&rng.rng,protection.data(),32)==0 && random(&rng.rng,wrongKey.data(),32)==0);
 	IdentityAuth auth; CHECK(random(&rng.rng,auth.key.data(),32)==0); VaultMbedTlsAead aead; IdentityFlash flash; IdentityAnchor anchor;
 	bool trusted=true,virgin=true,permitted=true;
-	auto confirm=[&](const ManagerTlsRegistration& r){ return trusted && r.device==record.device && r.revision==record.revision && r.fingerprint==record.fingerprint; };
+	ManagerTlsRegistrationMessage message{}; std::array<std::uint8_t,32> hash{}; std::array<std::uint8_t,72> signature{}; std::size_t sigSize=0;
+	CHECK(managerTlsRegistrationMessage(message,record) && mbedtls_sha256(message.data(),message.size(),hash.data(),0)==0 && mbedtls_pk_sign(&authority.key,MBEDTLS_MD_SHA256,hash.data(),hash.size(),signature.data(),signature.size(),&sigSize,random,&rng.rng)==0);
+	auto confirm=[&](const ManagerTlsRegistration& r){ return trusted && r.device==record.device && r.revision==record.revision && r.fingerprint==record.fingerprint && verifyManagerTlsRegistration(r,authority.cert.pk,signature.data(),sigSize); };
 	auto factory=[&](){ return virgin; }; auto guard=[&](){ return permitted; }; auto entropy=[&](std::uint8_t* p,std::size_t n){ return random(&rng.rng,p,n)==0; };
 	Store::Log log(flash,auth,anchor); Store store(log,aead,42);
 	auto save=[&](){ return store.registerInitial(source,record,protection,confirm,factory,guard,entropy); };
@@ -195,7 +213,7 @@ void testInvalidRetry(Random& rng,Identity& identity){
 int main(int argc,char** argv){
 	CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); Wire wire; ManagerTlsMbedTls server;
 	CHECK(!server.start(good.cert,other.key,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv));
-	testIdentityStore(rng); testGeneratedIdentity(rng); testIdentityGate(rng,good,other); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);
+	testRegistrationProof(rng,good,other); testIdentityStore(rng,good); testGeneratedIdentity(rng); testIdentityGate(rng,good,other); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);
 	start(server,good,rng,wire); wire.server.eof=true; bool failed=false; for(unsigned i=0;i<100 && !failed;++i){ failed=server.handshake()==R::Failed; } CHECK(failed && !server.established());
 	Wire plain; start(server,good,rng,plain); const unsigned char http[]="GET / HTTP/1.1\r\n\r\n"; plain.a.insert(plain.a.end(),http,http+sizeof(http)); failed=false;
 	for(unsigned i=0;i<100 && !failed;++i){ failed=server.handshake()==R::Failed; } CHECK(failed && !server.established());

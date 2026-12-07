@@ -73,6 +73,7 @@ python3 tests/test_stage_ss44_ram.py
 python3 tests/test_stage_ss44_unified.py
 python3 tests/test_stage_ss44_nkro.py
 python3 tests/test_import_vial.py
+python3 tests/test_manager_tls_registration.py
 python3 tests/test_config_client.py
 python3 tests/test_board_id_client.py
 python3 tests/test_bulk_client.py
