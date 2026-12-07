@@ -2,6 +2,9 @@
 #include "config_session.hpp"
 #include "matrix_gpio.hpp"
 #include "default_keymap.hpp"
+#ifdef SS44_COMBO_MACRO_PREVIEW
+#include "combo_macro_preview.hpp"
+#endif
 #include <pico/rand.h>
 #include <pio_half_duplex.hpp>
 #include <bus.hpp>
@@ -93,7 +96,11 @@ extern "C" std::uint32_t keycore_usb_generation(void);
 extern "C" bool is_busy(void);
 namespace {
 Keymap map=defaultKeymap();
+#ifdef SS44_COMBO_MACRO_PREVIEW
+Master master(map,300,24,60,nullptr,175,&previewInputExtensions());
+#else
 Master master(map,300,24,60);
+#endif
 MatrixGpio gpio;
 // PIO0は上流認証側のWS2812 LEDが使用するため、左右通信をPIO1に分離する。
 PioHalfDuplex port(pio1,SplitPin,0,1);
@@ -237,6 +244,9 @@ bool available(){ return initialized && tud_mounted() && !tud_suspended() && ITF
 void resetWeb();
 #endif
 void resetFeature(){
+#ifdef SS44_COMBO_MACRO_PREVIEW
+	master.macroConnection(false);
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	entropyCapture.cancel();
 #endif
@@ -584,6 +594,9 @@ extern "C" void keycore_keyboard_task(void){
 	approvalFlow.beforeScan(approvalEvidence(now));
 #endif
 #endif
+#ifdef SS44_COMBO_MACRO_PREVIEW
+	master.macroConnection(session.matches(keycore_usb_generation(),available()) && authIdle());
+#endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 	beforeFidoScan(now);
 #endif
@@ -638,6 +651,9 @@ extern "C" void keycore_keyboard_task(void){
 #else
 	feature.tick(keycore_usb_generation(),current,allowed,authIdle() && inputsIdle(current));
 #endif
+#endif
+#ifdef SS44_COMBO_MACRO_PREVIEW
+	master.macroConnection(authIdle()); master.tickMacro(now,tud_hid_n_ready(ITF_HID_KB));
 #endif
 #ifdef SS44_NKRO_PREVIEW
 	keycore::KeyboardWireReport report;

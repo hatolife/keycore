@@ -24,6 +24,10 @@ run_cpp(){
 	cmake -S keyboards/ss44 -B "build/test-ss44-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DKEYCORE_ROOT="$root/keycore" "$@"
 	cmake --build "build/test-ss44-$name"
 	ctest --test-dir "build/test-ss44-$name" --output-on-failure --no-tests=error
+	# 既定構成とは別に追加入力モジュールのボード結合を検査する。
+	cmake -S keyboards/ss44 -B "build/test-ss44-extensions-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -DKEYCORE_ROOT="$root/keycore" '-DKEYCORE_MODULES=debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal;tap_dance;nkro;combo;macro' "$@"
+	cmake --build "build/test-ss44-extensions-$name" --target ss44_combo_macro_test ss44_nkro_test
+	ctest --test-dir "build/test-ss44-extensions-$name" --output-on-failure --no-tests=error -R '^ss44_(combo_macro|nkro)$'
 }
 if [ "$mode" = host ]; then
 	run_cpp "${CXX:-c++}" host '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror' '-DCMAKE_EXE_LINKER_FLAGS='

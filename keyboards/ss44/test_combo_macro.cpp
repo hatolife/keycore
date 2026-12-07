@@ -1,4 +1,4 @@
-#include "runtime.hpp"
+#include "combo_macro_preview.hpp"
 #include <cstdlib>
 #include <iostream>
 using namespace ss44;
@@ -11,7 +11,7 @@ struct Fixture {
 	bool raw[Rows][Cols]{};
 	Fixture():master(map,175,10,60,dances.data(),100){
 		for(std::size_t i=0;i<KeyCount;++i){ map[i]=key(static_cast<std::uint8_t>(4+i)); }
-		map[KeysPerSide+4]=momentary(1); map[KeyCount+2]=key(80);
+		map[KeysPerSide+4]=layerTap(55,1); map[KeyCount+2]=key(80);
 		dances[KeysPerSide+3].taps={{key(90),key(91),{}}}; dances[KeysPerSide+3].count=2;
 		scan(0); scan(5); master.macroConnection(true);
 	}
@@ -59,4 +59,12 @@ void testPresenceAndTimeout(){
 	LocalPhysicalSample sample; f.scan(31); CHECK(m.localPresenceSample(31,sample) && !sample.raw && !sample.stable);
 	m.tick(90); CHECK(m.report()==Report{}); f.drain();
 }
-int main(){ testCombo(); testMacro(); testPresenceAndTimeout(); std::cout<<"SS44 Combo/Macro PASS\n"; }
+void testDefaults(){
+	std::array<Action,KeyCount*Layers> map{}; map[KeysPerSide+1]=key(4);
+	Master master(map,175,10,60,nullptr,175,&previewInputExtensions());
+	master.macroConnection(true); master.remote({KeysPerSide+1,true,0}); master.tickMacro(0,true); CHECK(master.report().keys[0]==105);
+	master.macroConnection(false); CHECK(master.report()==Report{});
+	auto bad=previewInputExtensions(); bad.macroKey=KeysPerSide;
+	Master rejected(map,175,10,60,nullptr,175,&bad); rejected.macroConnection(true); rejected.remote({KeysPerSide+1,true,0}); CHECK(rejected.report().keys[0]==4);
+}
+int main(){ testCombo(); testMacro(); testPresenceAndTimeout(); testDefaults(); std::cout<<"SS44 Combo/Macro PASS\n"; }

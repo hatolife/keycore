@@ -22,6 +22,7 @@ class Combo {
 		clearPending();
 	}
 public:
+	bool pressed(std::size_t key) const{ return key<64 && (down_&(std::uint64_t{1}<<key)); }
 	bool idle() const{ return !down_ && !pending_ && !suppressed_ && !emitted_; }
 	// 同一レイヤーの重複する組合せを拒否し、優先順位の曖昧さを避ける。
 	bool configure(const ComboRule* rules,std::size_t count,std::uint32_t term){

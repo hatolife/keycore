@@ -13,6 +13,8 @@ public:
 	DancePipeline(TapState* normal,DanceState* dancing,std::size_t count,std::uint32_t holdTerm,std::uint32_t danceTerm,Resolve resolve,ResolveDance resolveDance,Emit emit):normal_(normal),dancing_(dancing),count_(count),hold_(normal,count,holdTerm,resolve,emit),dance_(dancing,count,danceTerm,resolveDance,emit){}
 	DancePipeline(const DancePipeline&)=delete;
 	DancePipeline& operator=(const DancePipeline&)=delete;
+	// 前段の物理押下で、既に下流へ渡した通常Holdを確定する。
+	void interrupt(){ hold_.interrupt(); }
 	void tick(std::uint32_t now){ hold_.tick(now); dance_.tick(now); }
 	bool idle() const{ for(std::size_t i=0;i<count_;++i){ if(normal_[i].down || dancing_[i].active){ return false; } } return true; }
 	void event(Event e){
