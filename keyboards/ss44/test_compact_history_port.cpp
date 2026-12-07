@@ -4,6 +4,7 @@
 #include "history_complete_runtime.hpp"
 #include <history_configuration_transaction.hpp>
 #include <manager_http_configuration.hpp>
+#include <manager_history_write.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_rp2040_layout.hpp>
@@ -276,4 +277,25 @@ void testSplitHttp(){
 	begin(); api.responseComplete(peer.connection,true,now); CHECK(upload()==H::Ok); api.responseComplete(peer.connection,true,now);
 	CHECK(coordinator.physical(2,now)); CHECK(call("/api/v1/configuration-commit",token.data(),token.size())==H::Ok && runtime.matchesCaptured(candidate) && !p.operations);
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); std::cout<<"compact history port PASS\n"; }
+void testCompactHistoryManager(){
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p)); auto yes=[](){return true;}; auto clock=[](){return 5u;}; using Result=StagedStoreResult;
+	CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved); f.scan(0); f.scan(5);
+	HistoryEditRequest edit{}; edit.kind=HistoryEditKind::Rename; edit.id=1; edit.nameLength=1; edit.name[0]='A';
+	HistoryResizeContext context{BoardId,1,1}; HistoryEditStatus status{}; std::uint64_t proposal=0;
+	CHECK(f.store.prepareHistoryEdit(context,edit,status,proposal,yes) && status==HistoryEditStatus::Ready && proposal);
+	const auto operations=p.operations; auto changed=edit; changed.name[0]='B';
+	CHECK(f.store.confirmHistoryEdit(context,changed,proposal,true,yes)==Result::Conflict);
+	CHECK(f.store.confirmHistoryEdit(context,edit,proposal,true,yes)==Result::Conflict && p.operations==operations);
+	CHECK(f.store.prepareHistoryEdit(context,edit,status,proposal,yes) && proposal);
+	CHECK(f.map.set(0,22,key(9))); CHECK(f.store.confirmHistoryEdit(context,edit,proposal,true,yes)==Result::Conflict && p.operations==operations);
+	CHECK(f.map.set(0,22,defaultKeymap()[22]));
+	ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); CHECK(access.select(ManagerMode::Basic,true));
+	ManagerHistoryWrite<Approval> writer(f.store,access,coordinator,BoardId); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1}; std::uint64_t target=0;
+	CHECK(writer.prepareEdit(peer,1,edit,status,target,clock,yes) && target); CHECK(coordinator.physical(1,5)); CHECK(writer.confirm(peer,target,true,clock,yes)==Result::Pending);
+	auto advance=[&](){ auto result=Result::Pending; for(unsigned i=0;i<110 && result==Result::Pending;++i){ result=writer.advance(clock,yes,[](){return HistoryApplyEvidence{5,true,true};}); } return result; };
+	CHECK(advance()==Result::Saved && f.store.revision()==2);
+	ConfigPacket request{},response{}; imageWrite32(request.data()+4,2); CHECK(f.store.entryDiagnostic(request,response)==0 && response[15]==1); CHECK(f.store.entryName(request,response)==0 && response[8]=='A');
+	Approval::HistoryView view{}; CHECK(writer.prepareResize(peer,2,{2,2},nullptr,0,view,target,clock,yes) && target && view.status==HistorySnapshotResizeStatus::AwaitingConfirmation); CHECK(coordinator.physical(2,5)); CHECK(writer.confirm(peer,target,true,clock,yes)==Result::Pending && advance()==Result::Saved);
+	CHECK(f.store.revision()==3); f.store.diagnostic(response); CHECK(response[5]==2 && response[6]==2 && response[8]==1);
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); std::cout<<"compact history port PASS\n"; }
