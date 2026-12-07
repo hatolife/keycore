@@ -62,4 +62,23 @@ void testHidRoute(){
 	CHECK(access.select(M::Basic,true)); ManagerWriteTarget t; CHECK(!c.reserveNew(K::Apply,1,T::Http,1,t)); CHECK(c.reserveNew(K::Apply,1,T::ConfigHid,1,t));
 	CHECK(c.physical(1,1)); const auto id=c.beginWrite(t,T::ConfigHid,1); CHECK(id && !c.beginFido() && c.canContinue(id,1)); CHECK(c.finishWrite(id));
 }
-int main(){ testCoordinator(); testNoPhysical(); testReauthCancellation(); testHidRoute(); std::cout<<"manager write coordinator tests PASS\n"; }
+void testEnrollmentFence(){
+	ManagerAccess access({true,true,false},{false,A::Session,A::Session}); ManagerOwnerSession owner(access); ManagerWriteCoordinator c(access,owner);
+	std::uint32_t now=100; ManagerWriteTarget t{};
+	CHECK(!c.reserveEnrollment(1,T::VerifiedHttps,now,true,t)); CHECK(access.select(M::Basic,true)); CHECK(!c.reserveEnrollment(1,T::Http,now,true,t));
+	CHECK(access.select(M::Secure,true)); CHECK(!c.reserveEnrollment(1,T::Http,now,true,t) && !c.reserveEnrollment(1,T::VerifiedHttps,now,false,t));
+	CHECK(!c.reserveNew(K::EnrollOwner,1,T::VerifiedHttps,now,t) && !c.reserveNew(K::Apply,1,T::VerifiedHttps,now,t));
+	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && c.physicalTarget(now)==t && !c.beginRead(now) && !c.beginReauth(t,now));
+	CHECK(!c.beginWrite(t,T::VerifiedHttps,now) && c.reservationValid(t,now)); CHECK(!c.beginEnrollment(t,T::VerifiedHttps,now,true));
+	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && c.physical(1,now)); CHECK(!c.beginEnrollment(t,T::VerifiedHttps,now,false));
+	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && c.physical(2,now)); auto wrong=t; ++wrong.channel;
+	CHECK(!c.beginEnrollment(wrong,T::VerifiedHttps,now,true) && c.reservationValid(t,now)); auto id=c.beginEnrollment(t,T::VerifiedHttps,now,true);
+	CHECK(id && c.canContinue(id,now) && !c.beginFido() && !c.beginRead(now) && !c.beginEnrollment(t,T::VerifiedHttps,now,true));
+	CHECK(c.finishWrite(id) && !c.beginEnrollment(t,T::VerifiedHttps,now,true));
+	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && !c.physical(2,now)); const auto fid=c.beginFido(); CHECK(fid && c.finishFido(fid) && !c.beginEnrollment(t,T::VerifiedHttps,now,true));
+	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && c.physical(3,now)); id=c.beginEnrollment(t,T::VerifiedHttps,now,true); CHECK(id);
+	c.channelClosed(1); CHECK(!c.canContinue(id,now) && !c.beginFido() && c.finishWrite(id));
+	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && c.physical(4,now)); now+=30000; CHECK(!c.beginEnrollment(t,T::VerifiedHttps,now,true));
+	CHECK(c.reserveEnrollment(1,T::VerifiedHttps,now,true,t) && c.physical(5,now)); CHECK(access.select(M::Basic,true)); CHECK(!c.beginEnrollment(t,T::VerifiedHttps,now,true));
+}
+int main(){ testEnrollmentFence(); testCoordinator(); testNoPhysical(); testReauthCancellation(); testHidRoute(); std::cout<<"manager write coordinator tests PASS\n"; }
