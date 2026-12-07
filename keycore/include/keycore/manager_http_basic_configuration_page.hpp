@@ -12,6 +12,9 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 	static bool configuration(const ManagerHttpRequest& req){
 		return req.post && (req.path.equals("/api/v1/configuration") || req.path.equals("/api/v1/configuration-prepare-edit") || req.path.equals("/api/v1/configuration-commit") || req.path.equals("/api/v1/configuration-cancel"));
 	}
+	static bool splitConfiguration(const ManagerHttpRequest& req){
+		return configuration(req) || (req.post && (req.path.equals("/api/v1/configuration-prepare-base") || req.path.equals("/api/v1/configuration-prepare-candidate")));
+	}
 	static bool history(const ManagerHttpRequest& req){
 		return req.post && (req.path.equals("/api/v1/history-prepare") || req.path.equals("/api/v1/history-save-prepare-edit") || req.path.equals("/api/v1/history-commit") || req.path.equals("/api/v1/history-cancel") || req.path.equals("/api/v1/history-status"));
 	}
@@ -24,7 +27,9 @@ template<class Port> class ManagerHttpBasicConfigurationPage {
 		}
 		const char* edit="/api/v1/history-prepare";
 		if(save && !route.matches({true,{edit,std::strlen(edit)}, {}})){ return {}; }
-		route.matches=save?history:configuration; return route;
+		const char* base="/api/v1/configuration-prepare-base"; const char* candidate="/api/v1/configuration-prepare-candidate";
+		const bool split=!save && route.matches({true,{base,std::strlen(base)},{}}) && route.matches({true,{candidate,std::strlen(candidate)},{}});
+		route.matches=save?history:(split?splitConfiguration:configuration); return route;
 	}
 	static bool diagnostic(const ManagerHttpRequest& req){ return req.post && (req.path.equals("/api/v1/history-diagnostic") || req.path.equals("/api/v1/history-image")); }
 	static ManagerHttpRoute restrictDiagnostic(ManagerHttpRoute route){

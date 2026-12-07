@@ -3,6 +3,7 @@
 #include "history_compact_approval_store.hpp"
 #include "history_complete_runtime.hpp"
 #include <history_configuration_transaction.hpp>
+#include <manager_http_configuration.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_rp2040_layout.hpp>
@@ -249,4 +250,30 @@ void testCompleteTransaction(){
 	CHECK(tx.commit(4,5,true,true)==T::Ok && !tx.active() && tx.read(scratch,actual.data(),actual.size()) && actual==candidate && !p.operations);
 	f.master.remote({30,true,6}); f.master.remote({30,false,7}); f.master.remote({22,true,8}); CHECK(f.master.report().keys[0]==8); f.master.remote({22,false,9});
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); std::cout<<"compact history port PASS\n"; }
+void testSplitHttp(){
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p)); HistoryCompleteRuntime::Legacy scratch{};
+	HistoryCompleteRuntime runtime(f.master,f.map,scratch,Reserved);
+	ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	CHECK(access.select(ManagerMode::Basic,true)); ManagerHttpConfiguration<HistoryCompleteRuntime> api(runtime,scratch,BoardId,access,coordinator);
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1}; using H=ManagerHttpStatus;
+	HistoryCompleteRuntime::Image base{},candidate{},out{}; std::size_t written=0; std::uint32_t now=5;
+	CHECK(runtime.capture(scratch,base)); f.scan(0); f.scan(5); CHECK(f.map.set(0,22,key(4)) && runtime.capture(scratch,candidate) && runtime.apply(base,5,true,true));
+	std::array<std::uint8_t,8> token{}; std::array<std::uint8_t,3080> body{};
+	auto call=[&](const char* path,const std::uint8_t* data,std::size_t size){
+		const ManagerHttpRequest req{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}};
+		return api.dispatch(req,peer,now,true,out.data(),out.size(),written);
+	};
+	auto begin=[&](){ ++peer.connection; CHECK(call("/api/v1/configuration-prepare-base",base.data(),base.size())==H::Ok && written==8); std::copy_n(out.begin(),8,token.begin()); std::copy(token.begin(),token.end(),body.begin()); std::copy(candidate.begin(),candidate.end(),body.begin()+8); CHECK(!coordinator.physicalTarget(now).target); };
+	auto upload=[&](){ ++peer.connection; const auto status=call("/api/v1/configuration-prepare-candidate",body.data(),body.size()); if(status==H::Ok){ CHECK(written==8); std::copy_n(out.begin(),8,token.begin()); } return status; };
+	begin(); const auto first=peer.connection; CHECK(!coordinator.physical(1,now)); CHECK(upload()==H::Denied); api.responseComplete(first,true,now);
+	peer.channel=2; CHECK(upload()==H::Denied); peer.channel=1; CHECK(upload()==H::Ok && coordinator.physicalTarget(now).target);
+	api.responseComplete(peer.connection,true,now); CHECK(call("/api/v1/configuration-commit",token.data(),token.size())==H::Denied && runtime.matchesCaptured(base));
+	begin(); api.responseComplete(peer.connection,true,now); CHECK(f.map.set(0,22,key(9))); CHECK(upload()==H::Conflict && !coordinator.physicalTarget(now).target); CHECK(runtime.apply(base,5,true,true));
+	begin(); api.responseComplete(peer.connection,true,now); const auto ticket=coordinator.beginFido(); CHECK(ticket && coordinator.finishFido(ticket)); CHECK(upload()==H::Denied);
+	begin(); api.responseComplete(peer.connection,false,now); CHECK(upload()==H::Denied);
+	begin(); api.responseComplete(peer.connection,true,now); CHECK(call("/api/v1/configuration-cancel",token.data(),token.size())==H::Ok && upload()==H::Denied);
+	begin(); api.responseComplete(peer.connection,true,now); now+=30000; CHECK(upload()==H::Denied); f.scan(now-5); f.scan(now);
+	begin(); api.responseComplete(peer.connection,true,now); CHECK(upload()==H::Ok); api.responseComplete(peer.connection,true,now);
+	CHECK(coordinator.physical(2,now)); CHECK(call("/api/v1/configuration-commit",token.data(),token.size())==H::Ok && runtime.matchesCaptured(candidate) && !p.operations);
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); std::cout<<"compact history port PASS\n"; }
