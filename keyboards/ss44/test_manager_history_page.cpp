@@ -65,7 +65,7 @@ struct Fixture {
 	#ifdef SS44_MANAGER_EDIT_PAGE_TEST
 	ManagerHttpExchange<5120,5120> exchange{channel}; ManagerUsbHttp<5120,5120> usb{access,exchange,&netif};
 #else
-	ManagerHttpExchange<5120,12288> exchange{channel}; ManagerUsbHttp<5120,12288> usb{access,exchange,&netif};
+	ManagerHttpExchange<5120,16384> exchange{channel}; ManagerUsbHttp<5120,16384> usb{access,exchange,&netif};
 #endif
 	void boot(){
 		flash.boot=true; CHECK(store.restoreAtBoot()); flash.boot=false; CHECK(store.ready());
