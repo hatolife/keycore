@@ -49,10 +49,22 @@ private:
 	bool capture(){ return runtime_.capture(saved_,reserved_,captured_); }
 	bool unchanged(){ return runtime_.matches(captured_,compare_,reserved_); }
 	void cache(Source source,const View& view){
-		source_=source; revision_=view.revision; usedBytes_=view.usedBytes; limits_=view.limits; committedCount_=view.count;
+		source_=source; revision_=view.revision; usedBytes_=view.usedBytes; limits_=view.limits; if(source==Source::Empty){ limits_={3,3}; } committedCount_=view.count;
 		for(std::size_t i=0;i<view.count;++i){ const auto& e=view.entries[i]; committed_[i]={e.info,e.nameLength,e.name}; }
 	}
-	bool validContext(keycore::HistoryResizeContext c) const{ return ready() && !pending() && source_==Source::CompactV2 && c.device==device_ && c.session && c.revision==revision_; }
+	bool matchesContext(keycore::HistoryResizeContext c) const{ return ready() && !pending() && c.device==device_ && c.session && c.revision==revision_; }
+	bool validContext(keycore::HistoryResizeContext c) const{ return matchesContext(c) && source_==Source::CompactV2; }
+	static bool formatEdit(const keycore::HistoryEditRequest& r){ return r.kind==keycore::HistoryEditKind::MigrateFormat || r.kind==keycore::HistoryEditKind::DowngradeFormat; }
+	// 全確定画像と現用RAMの一致、変換可能な形式、明示要求の正規形を検査する。
+	template<class Guard> bool checkFormatBase(keycore::HistoryResizeContext c,const keycore::HistoryEditRequest& r,Guard guard){
+		using K=keycore::HistoryEditKind;
+		if(!matchesContext(c) || !formatEdit(r) || r.id || r.evict || r.protection || r.nameLength || !keycore::history_edit_detail::validName(r) || revision_==UINT32_MAX || !guard()){ return false; }
+		if(r.kind==K::MigrateFormat && source_!=Source::Legacy8KiB && source_!=Source::LegacyV1){ return false; }
+		if(r.kind==K::DowngradeFormat && source_!=Source::CompactV2){ return false; }
+		View view{}; if(service_.readProbe(current_,scratch_,view,{3,3},guard)!=source_ || view.revision!=revision_){ return false; }
+		if(r.kind==K::DowngradeFormat){ for(std::size_t i=0;i<view.count;++i){ if(view.entries[i].extensionsSize){ return false; } } }
+		const auto* e=active(view); return e && runtime_.matches(*e,compare_,reserved_) && guard();
+	}
 	static bool same(keycore::HistoryResizeContext a,keycore::HistoryResizeContext b){ return a.device==b.device && a.session==b.session && a.revision==b.revision; }
 	static bool same(const keycore::HistoryEditRequest& a,const keycore::HistoryEditRequest& b){ return a.kind==b.kind && a.id==b.id && a.evict==b.evict && a.protection==b.protection && a.nameLength==b.nameLength && a.name==b.name; }
 	void clearProposal(){ proposal_=0; resizing_=false; }
@@ -167,10 +179,17 @@ public:
 	// 確定済みのメタデータだけを既存Managerの診断形式で返す。
 	void diagnostic(keycore::ConfigPacket& response) const{
 		response[4]=0;
-		if(source_==Source::Empty){ response[4]=1; }else if(source_==Source::Legacy8KiB){ response[4]=2; }else if(source_==Source::CompactV2){ response[4]=3; }else if(source_==Source::LegacyV1){ response[4]=4; }
+		if(source_==Source::Empty){ response[4]=1; }else if(source_==Source::Legacy8KiB){ response[4]=6; }else if(source_==Source::CompactV2){ response[4]=5; }else if(source_==Source::LegacyV1){ response[4]=4; }
 		response[5]=static_cast<std::uint8_t>(limits_.history); response[6]=static_cast<std::uint8_t>(limits_.profiles); response[7]=response[8]=0;
 		for(std::size_t i=0;i<committedCount_;++i){ if(committed_[i].info.kind==keycore::HistoryEntryKind::History){ ++response[7]; }else{ ++response[8]; } }
 		response[9]=ready(); response[10]=10; response[11]=48; keycore::imageWrite32(response.data()+12,revision_);
+	}
+	// op23は可変長形式の確定済み実バイト数を返す。候補の使用量は含めない。
+	std::uint8_t capacityDiagnostic(const keycore::ConfigPacket& request,keycore::ConfigPacket& response) const{
+		if(!ready() || source_!=Source::CompactV2){ return 4; }
+		if(keycore::imageRead32(request.data()+4)!=revision_){ return 7; }
+		for(std::size_t i=8;i<request.size();++i){ if(request[i]){ return 2; } }
+		keycore::imageWrite32(response.data()+4,revision_); keycore::imageWrite32(response.data()+8,static_cast<std::uint32_t>(usedBytes_)); keycore::imageWrite32(response.data()+12,std::tuple_size<typename Codec::Payload>::value); return 0;
 	}
 	std::uint8_t entryDiagnostic(const keycore::ConfigPacket& request,keycore::ConfigPacket& response) const{
 		if(!ready()){ return 4; } if(keycore::imageRead32(request.data()+4)!=revision_){ return 7; }
@@ -202,6 +221,10 @@ public:
 	// 準備時の確定画像を既存候補領域に保持し、別の全画像領域を追加しない。
 	template<class Guard> bool prepareHistoryEdit(keycore::HistoryResizeContext c,const keycore::HistoryEditRequest& request,keycore::HistoryEditStatus& status,std::uint64_t& id,Guard guard){
 		using E=keycore::HistoryEditStatus; status=E::Invalid; id=0; clearProposal();
+		if(formatEdit(request)){
+			if(!checkFormatBase(c,request,guard) || !reserveProposal(c)){ return false; }
+			edit_=request; id=proposal_; status=E::Ready; return true;
+		}
 		if(!validContext(c) || !cleanCommitted(guard)){ return false; }
 		status=keycore::HistoryCompactEdit<Codec>::build(codec_,current_,BoardId,revision_,geometry(),request,scratch_,candidate_);
 		if(!guard()){ status=E::Invalid; return false; }
@@ -225,9 +248,13 @@ public:
 		return true;
 	}
 	template<class Guard> Result confirmHistoryEdit(keycore::HistoryResizeContext c,const keycore::HistoryEditRequest& request,std::uint64_t id,bool confirmed,Guard guard){
-		const bool accepted=confirmed && id && id==proposal_ && !resizing_ && same(context_,c) && same(edit_,request) && checkProposal(c,guard); clearProposal();
+		const bool accepted=confirmed && id && id==proposal_ && !resizing_ && same(context_,c) && same(edit_,request) && (formatEdit(request)?(checkFormatBase(c,request,guard) && current_==candidate_):checkProposal(c,guard)); clearProposal();
 		if(!accepted){ return Result::Conflict; }
-		const auto r=beginEdit(revision_,request,true,guard); historyOperation_=r==R::Pending; return stagedResult(r);
+		auto r=R::Invalid;
+		if(request.kind==keycore::HistoryEditKind::MigrateFormat){ r=beginMigration(revision_,true,guard); }
+		else if(request.kind==keycore::HistoryEditKind::DowngradeFormat){ r=beginDowngrade(revision_,true,guard); }
+		else{ r=beginEdit(revision_,request,true,guard); }
+		historyOperation_=r==R::Pending; return stagedResult(r);
 	}
 	template<class Guard> Result confirmHistoryResize(keycore::HistoryResizeContext c,keycore::HistoryLimits requested,const std::uint32_t* selected,std::size_t count,std::uint64_t id,bool confirmed,Guard guard){
 		const bool accepted=confirmed && id && id==proposal_ && resizing_ && same(context_,c) && requested.history==requested_.history && requested.profiles==requested_.profiles && count==selectedCount_ && (!count || (selected && std::equal(selected_.begin(),selected_.begin()+count,selected))) && checkProposal(c,guard); clearProposal();

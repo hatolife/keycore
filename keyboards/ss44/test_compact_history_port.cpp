@@ -5,6 +5,8 @@
 #include <history_configuration_transaction.hpp>
 #include <manager_http_configuration.hpp>
 #include <manager_history_write.hpp>
+#include <manager_http_history.hpp>
+#include <manager_http_history_read.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_rp2040_layout.hpp>
@@ -313,4 +315,28 @@ void testDeviceAndHistoryRead(){
 	CHECK(!f.store.readCommittedHistoryImage({device,1,1},1,actual.data(),actual.size(),n,yes));
 	CHECK(f.store.confirmHistoryEdit({device,1,1},edit,proposal,true,yes)==StagedStoreResult::Pending && f.finish()==R::Saved);
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); std::cout<<"compact history port PASS\n"; }
+void testManagerFormat(){
+	using H=ManagerHttpStatus; auto yes=[](){return true;}; auto clock=[](){return 5u;};
+	for(bool old:{false,true}){
+		Port p; if(old){ seedOld8(p); }else{ seedLegacy(p); } ApprovalFixture f(p); constexpr std::uint64_t device=0x8877665544332211ull; CHECK(f.boot(p,device));
+		ConfigPacket diagnostic{}; f.store.diagnostic(diagnostic); CHECK(diagnostic[4]==(old?6:4));
+		ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); CHECK(access.select(ManagerMode::Basic,true));
+		ManagerHistoryWrite<Approval> writer(f.store,access,coordinator,device); ManagerHttpHistory<Approval> api(writer,access,owner); ManagerHttpHistoryRead<Approval> reader(f.store,access,owner,coordinator,device);
+		ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1}; std::array<std::uint8_t,48> body{}; Approval::SaveImage out{}; std::size_t n=0; std::array<std::uint8_t,8> id{};
+		auto call=[&](const char* path,const std::uint8_t* bytes,std::size_t size){ ++peer.connection; return api.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(bytes),size}},peer,clock,yes,out.data(),out.size(),n); };
+		auto prepare=[&](unsigned kind){ body.fill(0); imageWrite32(body.data(),f.store.revision()); body[4]=kind; CHECK(call("/api/v1/history-prepare",body.data(),body.size())==H::Ok && n==8); std::copy_n(out.begin(),8,id.begin()); api.responseComplete(peer.connection,true,5); };
+		auto finish=[&](unsigned physical){ CHECK(coordinator.physical(physical,5)); CHECK(call("/api/v1/history-commit",id.data(),id.size())==H::Ok && n==1 && out[0]==1); CHECK(api.responseComplete(peer.connection,true,5)); for(unsigned i=0;i<110;++i){ api.advance(clock,yes,[](){return HistoryApplyEvidence{5,true,true};}); } CHECK(call("/api/v1/history-status",id.data(),id.size())==H::Ok && out[0]==2); };
+		const auto ops=p.operations; prepare(7); CHECK(call("/api/v1/history-commit",id.data(),id.size())==H::Ok && out[0]!=1 && p.operations==ops);
+		prepare(7); finish(1); CHECK(f.store.source()==S::CompactV2 && f.store.revision()==(old?1:2)); f.store.diagnostic(diagnostic); CHECK(diagnostic[4]==5);
+		std::array<std::uint8_t,8> request{}; imageWrite32(request.data(),f.store.revision()); imageWrite32(request.data()+4,1); const char* path="/api/v1/history-image"; ++peer.connection;
+		CHECK(reader.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(request.data()),request.size()}},peer,5,out.data(),out.size(),n)==H::Ok && n==out.size() && out[4]==2);
+		CHECK(reader.permit(peer,5)); reader.responseComplete(peer.connection);
+		ConfigPacket cap{}; cap[0]=1; cap[1]=23; imageWrite32(cap.data()+4,f.store.revision()); path="/api/v1/history-diagnostic"; ++peer.connection;
+		CHECK(reader.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(cap.data()),cap.size()}},peer,5,out.data(),out.size(),n)==H::Ok && n==16 && imageRead32(out.data()+8)==f.store.usedBytes() && imageRead32(out.data()+12)==20192);
+		CHECK(reader.permit(peer,5)); reader.responseComplete(peer.connection);
+		cap[8]=1; CHECK(reader.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(cap.data()),cap.size()}},peer,5,out.data(),out.size(),n)==H::Invalid && !n);
+		prepare(8); finish(2); CHECK(f.store.source()==S::LegacyV1); f.store.diagnostic(diagnostic); CHECK(diagnostic[4]==4);
+	}
+	Port blank; ApprovalFixture empty(blank); CHECK(empty.boot(blank)); ConfigPacket packet{}; empty.store.diagnostic(packet); CHECK(packet[4]==1 && packet[5]==3 && packet[6]==3 && packet[9]);
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }

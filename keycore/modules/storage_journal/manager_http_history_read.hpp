@@ -21,6 +21,8 @@ template<class Store> class ManagerHttpHistoryRead {
 	// 既存の診断専用ストアは設定画像の取得を提供しない。
 	template<class Storage,class Guard> static auto readImage(Storage& s,HistoryResizeContext c,std::uint32_t id,std::uint8_t* out,std::size_t cap,std::size_t& n,Guard guard,int)->decltype(s.readCommittedHistoryImage(c,id,out,cap,n,guard)){ return s.readCommittedHistoryImage(c,id,out,cap,n,guard); }
 	template<class Storage,class Guard> static bool readImage(Storage&,HistoryResizeContext,std::uint32_t,std::uint8_t*,std::size_t,std::size_t&,Guard,long){ return false; }
+	template<class Storage> static auto capacityInfo(Storage& s,const ConfigPacket& req,ConfigPacket& out,int)->decltype(s.capacityDiagnostic(req,out)){ return s.capacityDiagnostic(req,out); }
+	template<class Storage> static std::uint8_t capacityInfo(Storage&,const ConfigPacket&,ConfigPacket&,long){ return 2; }
 	void clear(){ response_={}; baseline_={}; session_=0; }
 	bool allowed(const ManagerHttpPeer& p,std::uint32_t now,std::uint32_t& session){
 		session=0;
@@ -59,7 +61,7 @@ public:
 			store_.diagnostic(baseline_);
 			std::uint32_t current=0;
 			auto guard=[&](){ ConfigPacket after{}; store_.diagnostic(after); return after==baseline_ && allowed(peer,now,current) && current==session; };
-			const bool sameRevision=baseline_[4]==3 && baseline_[9] && imageRead32(baseline_.data()+12)==revision;
+			const bool sameRevision=(baseline_[4]==3 || baseline_[4]==5) && baseline_[9] && imageRead32(baseline_.data()+12)==revision;
 			const bool ok=sameRevision && readImage(store_,{device_,peer.channel,revision},id,out,capacity,written,guard,0);
 			const bool released=coordinator_.finishRead(ticket);
 			if(!ok || !released || !guard() || !written){ if(written<=capacity){ std::fill_n(out,written,0); } written=0; clear(); return sameRevision?S::Failed:S::Conflict; }
@@ -67,8 +69,8 @@ public:
 		}
 		if(!req.body.data || req.body.size!=ConfigPacket{}.size() || !out || capacity<ConfigPacket{}.size()){ return S::Invalid; }
 		ConfigPacket request{},result{}; std::memcpy(request.data(),req.body.data,request.size());
-		if(request[0]!=1 || request[1]<20 || request[1]>22 || request[3]){ return S::Invalid; }
-		std::size_t reserved=10; if(request[1]==20){ reserved=4; }
+		if(request[0]!=1 || request[1]<20 || request[1]>23 || request[3]){ return S::Invalid; }
+		std::size_t reserved=10; if(request[1]==20){ reserved=4; }else if(request[1]==23){ reserved=8; }
 		for(std::size_t i=reserved;i<request.size();++i){ if(request[i]){ return S::Invalid; } }
 		if((request[1]==21 && request[9]) || (request[1]==22 && request[9]>=4)){ return S::Invalid; }
 		const auto ticket=coordinator_.beginRead(now); if(!ticket){ return S::Busy; }
@@ -76,7 +78,7 @@ public:
 		auto code=S::Ok;
 		if(request[1]==20){ store_.diagnostic(result); }
 		else if(request[1]==21){ code=status(store_.entryDiagnostic(request,result)); }
-		else{ code=status(store_.entryName(request,result)); }
+		else if(request[1]==22){ code=status(store_.entryName(request,result)); }else{ code=status(capacityInfo(store_,request,result,0)); }
 		ConfigPacket after{}; store_.diagnostic(after);
 		if(!coordinator_.finishRead(ticket) || after!=baseline_){ clear(); return S::Failed; }
 		if(code!=S::Ok){ clear(); return code; }

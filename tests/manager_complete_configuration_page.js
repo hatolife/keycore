@@ -1,0 +1,43 @@
+'use strict';
+// KCHI v2の実配信スクリプトを使い、全入力設定の分割予約・編集・読戻しを確認する。
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
+async function main(){
+	const generated=fs.readFileSync('keycore/include/keycore/manager_configuration_ui_generated.hpp','utf8'),script=generated.match(/<script>([\s\S]*?)<\/script>/)[1];
+	assert.ok(generated.includes('hash[]="'+crypto.createHash('sha256').update(script).digest('base64')+'"'));
+	const node=tag=>({tag,textContent:'',children:[],value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);},append(...items){if(tag==='select'&&!this.children.length)this.value=items[0].value;this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(){}});
+	const root=node('main'),token='0123456789abcdef0123456789abcdef',calls=[];
+	const document={hidden:false,createElement:node,getElementById:()=>root,querySelector:()=>({content:token}),addEventListener(){}};root.ownerDocument=document;
+	let current,base=null,pending=null,approved=false,lost=false;
+	const baseId=Uint8Array.of(1,0,0,0,0,0,0,0),id=Uint8Array.of(2,0,0,0,0,0,0,0);
+	const ctx=vm.createContext({document,window:{addEventListener(){}},location:{protocol:'http:'},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
+		const op=path.split('/').pop();calls.push(op);assert.equal(o.headers['X-KeyCore-CSRF'],token);let result=new Uint8Array(0),status=200;
+		if(op==='configuration'){result=current.slice();}
+		else if(op==='configuration-prepare-base'){assert.equal(o.body.length,3072);assert.deepEqual(o.body,current);base=o.body.slice();result=baseId;}
+		else if(op==='configuration-prepare-candidate'){assert.deepEqual(o.body.slice(0,8),baseId);assert.equal(o.body.length,3080);assert.deepEqual(base,current);pending=o.body.slice(8);base=null;result=id;}
+		else if(op==='configuration-commit'){assert.deepEqual(o.body,id);if(!approved)status=403;else current=pending;approved=false;pending=null;if(lost)throw Error('lost');}
+		else if(op==='configuration-cancel'){assert.deepEqual(o.body,id);pending=null;}
+		else if(op==='history-save-prepare-edit'){assert.deepEqual(o.body,current);result=id;}
+		else if(op==='history-commit'){assert(approved);approved=false;result=Uint8Array.of(2);}
+		else assert.fail(path);
+		return new Response(result,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(result.length)}});
+	}});
+	vm.runInContext(script,ctx);
+	const legacy=vm.runInContext('configurationPack(1,{board:0x53533434,keys:44,layers:5,actions:Array.from({length:220},()=>[0,0,0,0])},encodeDance([],{board:0x53533434,keys:44,layers:5}),new Uint8Array(0))',ctx);
+	ctx.legacy=legacy;current=vm.runInContext('configurationPack(2,configurationMap(legacy),configurationDance(legacy),new Uint8Array(0))',ctx);
+	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,,,,importFile,importButton]=root.children;
+	const extPanel=row.children[2],extensions=extPanel.children[2],extEdit=extPanel.children[3];
+	await read.onclick();assert.equal(extPanel.hidden,false);assert.match(status.textContent,/現用RAM設定を取得/);
+	const c=JSON.parse(extensions.value);c.triggers=[{key:20,mods:2,layer:0,timeout:1000}];extensions.value=JSON.stringify(c);extEdit.onclick();assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
+	c.triggers[0].key=30;extensions.value=JSON.stringify(c);extEdit.onclick();assert.equal(changes.children.length,1);
+	await prepare.onclick();assert.deepEqual(calls.slice(-2),['configuration-prepare-base','configuration-prepare-candidate']);assert.equal(new DataView(pending.buffer).getUint32(16,true),32);
+	approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(JSON.parse(extensions.value).triggers[0].key,30);
+	const ext=current.slice(24+896+16,24+896+16+32);
+	const binding={key:1,layer:0,term:180,taps:[[4,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]};dance.value=JSON.stringify([binding]);danceEdit.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),48);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);approved=true;await commit.onclick();
+	const field=values.children[0].children[0];field.value='4';edit.onclick();await prepare.onclick();assert.equal(pending[36],4);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);await cancel.onclick();
+	// 旧Vial画像を読み込んでも現用拡張設定は失わない。
+	importFile.files=[{size:legacy.length,arrayBuffer:async()=>legacy.buffer}];await importButton.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),16);assert.deepEqual(pending.slice(24+896+16,24+896+16+32),ext);approved=true;await commit.onclick();
+	await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/Flash保存完了/);
+	field.value='5';edit.onclick();await prepare.onclick();approved=true;lost=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(commit.disabled,true);await read.onclick();assert.equal(field.value,'5');
+	console.log('Manager KCHI v2 configuration page PASS');
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

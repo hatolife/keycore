@@ -34,7 +34,8 @@ const protocol=globalThis.location?.protocol;
 if(typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)||!((mode==='basic'&&protocol==='http:')||(mode==='secure'&&protocol==='https:'&&globalThis.isSecureContext))){throw Error('Invalid Manager context');}
 let pending=null;
 async function request(packet){
-if(pending||!(packet instanceof Uint8Array)||packet.length!==16||packet[0]!==1||packet[1]<20||packet[1]>22||packet[3]){throw Error('Invalid history request');}
+if(pending||!(packet instanceof Uint8Array)||packet.length!==16||packet[0]!==1||packet[1]<20||packet[1]>23||packet[3]){throw Error('Invalid history request');}
+if(packet[1]===23&&(!new DataView(packet.buffer,packet.byteOffset,packet.byteLength).getUint32(4,true)||packet.slice(8).some(Boolean))){throw Error('Invalid capacity request');}
 const controller=new AbortController();pending=controller;
 const timer=setTimeout(()=>controller.abort(),5000);
 try{
@@ -67,15 +68,15 @@ return r;
 async function info(e){
 const r=await exchange(e,20),v=new DataView(r.buffer,r.byteOffset,r.byteLength);
 const [source,history,profiles,historyCount,profileCount,ready,max,kib]=r.slice(4,12),revision=v.getUint32(12,true);
-if(source>3||ready>1||max!==10||kib!==48||(source===0&&ready)){throw Error('Invalid history geometry');}
-if(source!==0&&(!profiles||history+profiles>max||historyCount>history||profileCount>profiles||(source===1&&(revision||historyCount||profileCount))||(source===2&&(revision!==1||historyCount||profileCount!==1))||(source===3&&(!revision||!profileCount)))){throw Error('Invalid history state');}
+if(source>6||ready>1||max!==10||kib!==48||(source===0&&ready)){throw Error('Invalid history geometry');}
+if(source!==0&&(!profiles||history+profiles>max||historyCount>history||profileCount>profiles||(source===1&&(revision||historyCount||profileCount))||((source===2||source===6)&&(revision!==1||historyCount||profileCount!==1))||([3,4,5].includes(source)&&(!revision||!profileCount)))){throw Error('Invalid history state');}
 return {raw:r.slice(),value:Object.freeze(ready?{source,history,profiles,historyCount,profileCount,ready:true,max,kib,revision}:{source,ready:false,max,kib})};
 }
 async function refresh(){
 if(busy){throw Error('History read in progress');}
 busy=true;const e=epoch;
 try{
-const {raw,value}=await info(e),entries=[],ids=new Set();
+const {raw,value}=await info(e),entries=[],ids=new Set();let capacity=null;
 if(value.ready){
 for(let i=0;i<value.historyCount+value.profileCount;i++){
 const r=await exchange(e,21,value.revision,i),v=new DataView(r.buffer,r.byteOffset,r.byteLength),id=v.getUint32(10,true),flags=r[14],length=r[15];
@@ -93,10 +94,11 @@ if(/[\u0000-\u001f\u007f-\u009f]/u.test(name)){throw Error('Invalid history name
 ids.add(id);entries.push(Object.freeze({id,flags,name}));
 }
 if(entries.filter(x=>x.flags&1).length!==value.profileCount||entries.filter(x=>x.flags&2).length!==(value.profileCount?1:0)){throw Error('Invalid history counts');}
+if(value.source===5){const r=await exchange(e,23,value.revision),v=new DataView(r.buffer,r.byteOffset,r.byteLength),used=v.getUint32(8,true),total=v.getUint32(12,true);if(v.getUint32(4,true)!==value.revision||total!==20192||used<32||used>total){throw Error('Invalid history capacity');}capacity=Object.freeze({used,total});}
 const after=await info(e);
 if(!raw.slice(4).every((b,i)=>b===after.raw[i+4])){throw new HistoryRevisionChanged();}
 }
-current(e);return Object.freeze({diagnostic:value,entries:Object.freeze(entries)});
+current(e);return Object.freeze({diagnostic:value,entries:Object.freeze(entries),...(capacity?{capacity}:{})});
 }finally{busy=false;}
 }
 return {refresh,invalidate(){++epoch;if(typeof request.abort==='function'){request.abort();}}};
@@ -116,7 +118,7 @@ const h=result.diagnostic;
 if(!h.ready){status.textContent='確定状態を取得できません。';return;}
 const align=(n,a)=>Math.ceil(n/a)*a;
 const requiredKiB=(2*align(align(32+2016*(h.history+h.profiles)+12,256)+256,4096)+8192)/1024;
-status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 固定予約 '+h.kib+'KiB / 現在の上限での最小必要容量 '+requiredKiB+'KiB / 固定予約との差 '+(h.kib-requiredKiB)+'KiB';
+status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 固定予約 '+h.kib+'KiB'+(result.capacity?' / 有効データ '+result.capacity.used+' / '+result.capacity.total+' B':' / 現在の上限での最小必要容量 '+requiredKiB+'KiB / 固定予約との差 '+(h.kib-requiredKiB)+'KiB');
 for(const row of result.entries){list.append(el('li',((row.flags&1)?'プロファイル':'履歴')+' #'+row.id+' '+(row.name||'（名称なし）')+((row.flags&2)?' [現用]':'')+((row.flags&4)?' [保護]':'')+((row.flags&8)?' [復帰必須]':'')));}
 }catch(error){
 if(active){
@@ -156,5 +158,5 @@ if(location.pathname==='/history'){
 window.addEventListener('pagehide',clearHistory);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHistory();});
 </script></body></html>)HTML";
-static constexpr char hash[]="NkBad11DMStieIoiFB6zA9XtTTDxFGcf253pPePou0I=";
+static constexpr char hash[]="BRLvleGnlslN2IaHCtk+5oNS8v9P/Vugv2BT4eNq5WU=";
 }}

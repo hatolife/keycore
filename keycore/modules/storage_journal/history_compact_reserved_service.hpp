@@ -73,6 +73,15 @@ public:
 		if(!leave() || source==Source::Invalid || !guard()){ view={}; image.fill(0); return Source::Invalid; }
 		return source;
 	}
+	// 旧8KiBも含めた現在形式を、稼働中の共有排他区間で照合する。
+	template<class Guard> Source readProbe(Payload& image,InputExtensionsConfig& scratch,View& view,HistoryLimits limits,Guard guard){
+		view={};
+		if(pending() || !guard() || !enter()){ image.fill(0); return Source::Invalid; }
+		Lease lease{*this}; auto source=Source::Invalid;
+		if(guard()){ auto old=flash_.legacy(); source=store_.probe(legacyJournal_,old,legacyKeys_,image,scratch,limits,view); }
+		if(!leave() || source==Source::Invalid || !guard()){ view={}; image.fill(0); return Source::Invalid; }
+		return source;
+	}
 	template<class Guard> R beginMigration(Payload& image,InputExtensionsConfig& scratch,std::uint32_t revision,bool confirmed,Guard guard){
 		if(pending()){ return R::Conflict; }
 		return write([&](){ return store_.beginMigration(image,scratch,revision,confirmed,guard); });

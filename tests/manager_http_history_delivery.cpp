@@ -37,7 +37,7 @@ template<std::size_t Capacity> struct Fixture {
 	R post(ConfigPacket p,bool csrf=true){ const std::string req="POST /api/v1/history-diagnostic HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Length: 16\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+(csrf?token:std::string(32,'0'))+"\r\n\r\n"; return send(req+std::string(reinterpret_cast<const char*>(p.data()),p.size())); }
 };
 void testDelivery(){
-	Fixture<12288> f; CHECK(f.access.select(ManagerMode::Basic,true)); CHECK(f.open()); ManagerHttpView v; CHECK(f.view(v)); CHECK(v.size>5120 && std::string(v.data,v.size).find(f.token)!=std::string::npos && f.finish(true));
+	Fixture<16384> f; CHECK(f.access.select(ManagerMode::Basic,true)); CHECK(f.open()); ManagerHttpView v; CHECK(f.view(v)); CHECK(v.size>5120 && std::string(v.data,v.size).find(f.token)!=std::string::npos && f.finish(true));
 	ConfigPacket req{1,20,1}; CHECK(f.post(req,false)==R::Forbidden && !f.prepare());
 	CHECK(f.post(req)==R::Ok && f.prepare() && f.view(v)); CHECK(std::string(v.data,v.size).find("Content-Length: 16\r\n")!=std::string::npos); CHECK(std::memcmp(v.data+v.size-16,req.data(),3)==0 && static_cast<unsigned char>(v.data[v.size-4])==7); CHECK(f.finish(true));
 	req={1,21,2,0,7}; CHECK(f.post(req)==R::Ok && f.prepare() && f.view(v)); CHECK(static_cast<unsigned char>(v.data[v.size-2])==3); CHECK(f.finish(true));
