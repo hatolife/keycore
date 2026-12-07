@@ -2,7 +2,7 @@
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
 状態: 作業中
-進捗: SS44評価ARM・KCIX一括RAM反映/読戻し・JS相互運用合格。Manager製品接続・永続化・Vial・定型文/繰返し・実機残り。
+進捗: SS44評価ARM・KCIX一括RAM反映/読戻し・JS相互運用合格。Manager/KCH v2評価構成・ホスト試験合格。Vial・定型文/繰返し・実機残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
