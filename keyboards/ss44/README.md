@@ -188,3 +188,5 @@ Basicモードで設定編集ページの「履歴・プロファイル」から
 ### NKRO評価版
 
 `KEYCORE_SS44_NKRO_PREVIEW=1 sh scripts/build-ss44-initial.sh` で既定の6KRO版とは別に生成する。出力は `build/external-waveshare_rp2040_zero-integrated-unified-nkro-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2`。左右同一UF2。ARM/実USB合格前は試験専用。通常版の選択条件や書込み領域は変更しない。
+
+2026-12-07 NKRO評価版の固定依存ARM生成・UF2予約境界照合成功（run 47729806405）。既定6KRO維持。実USB/OS/BIOS等の受入は未試験。Combo/Macro/One Shot/Key Overrideは選択式共通処理のみで、SS44製品入力経路にはまだ接続していない。
