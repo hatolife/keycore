@@ -105,11 +105,11 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0079](0079-one-shot-module.md) | I | One Shotモジュール（初期実装後） | 作業中 | SS44評価ARM・KCIX一括RAM反映/読戻し・JS相互運用合格。Manager製品接続・永続化・Vial・実機残り。 | [0023](0023-additional-modules.md) |
 | [0080](0080-key-override-module.md) | I | Key Overrideモジュール（初期実装後） | 作業中 | SS44評価ARM・KCIX一括RAM反映/読戻し・JS相互運用合格。Manager製品接続・永続化・Vial・実機残り。 | [0023](0023-additional-modules.md) |
 | [0081](0081-nkro-module.md) | I | NKROモジュール（初期実装後） | 作業中 | SS44 NKRO/Boot選択式実装・固定依存ARM生成・UF2照合合格。実USB/OS/BIOS・FIDO同時動作評価残り。 | [0023](0023-additional-modules.md) |
-| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 48KiB維持のKCH v2移行/復帰・履歴編集・模擬Flash保存/復元合格。製品入口/初期化/実機残り。 | [0015](0015-keymap-journal.md) |
+| [0082](0082-history-capacity.md) | D | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 48KiB KCH v2初期化・承認保存/読戻し・Manager履歴制御の模擬Flash試験合格。製品入口/画面/実機残り。 | [0015](0015-keymap-journal.md) |
 | [0083](0083-rp2350-board.md) | H | RP2350移行・新規基板（将来作業） | 未着手 | マイルストーンHの親、初期実装・実機検証とは別管理 | — |
 | [0084](0084-history-flash-budget-choice.md) | D | 初期設定履歴のFlash予約容量 (D) | 完了 | B案48KiB採用決定、実装・検証は0082/0015等 | [0052](0052-spec-decisions.md) |
 | [0085](0085-mono-led-notification.md) | I | 単色LEDの汎用設定通知ドライバー（将来拡張） | 未着手 | 初期SS44には不要、汎用通知バックエンドとして分離 | — |
 | [0086](0086-pico-hardware-readiness.md) | A/F | Pico 1 初回実機検証の準備 | 完了 | 最小認証版UF2を取得・照合し、ローカル試験と書込み手順を記録。実機検証は0005。 | [0014](0014-prehardware-a-g.md) |
 | [0087](0087-wsl-build.md) | A/E/F | WSLビルド環境構築と一括UF2生成 | 作業中 | 手順書・一括sh登録、基本4構成の手動生成成功。一括shの実WSL実行・追加構成検証待ち | — |
 | [0088](0088-ss44-unified-firmware.md) | E | SS44左右共通ファームウェア | 完了 | 共通UF2実装・ホスト試験・固定依存ARM生成・SHA256/予約領域検査完了。実機検証は0068へ移管（未実施）。 | [0019](0019-ss44-consumer.md) |
-| [0089](0089-expansion.md) | I | Milestone 4 拡張開発 | 作業中 | 全5入力拡張ARM・可変長履歴の移行/復帰/編集/模擬Flash保存合格。製品入口・Manager・Vial・機密経路は継続。 | — |
+| [0089](0089-expansion.md) | I | Milestone 4 拡張開発 | 作業中 | KCH v2初期化・KCHI v2承認/分割HTTP・Manager履歴制御のホスト試験合格。製品入口・UI・Vial・機密経路は継続。 | — |
