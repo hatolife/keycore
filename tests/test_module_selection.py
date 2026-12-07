@@ -75,6 +75,14 @@ if(KEYCORE_TEST_NODE)
 endif()
 ''', build_test=True)
 
+	def test_compact_history(self):
+		self.configure('layer;tap_hold;tap_dance;dynamic_keymap;configuration;storage_journal;one_shot;key_override;macro;combo', f'''
+add_executable(history_compact_snapshot_test "{ROOT.as_posix()}/tests/history_compact_snapshot.cpp")
+target_link_libraries(history_compact_snapshot_test PRIVATE keycore::storage_journal keycore::tap_dance keycore::one_shot keycore::key_override keycore::macro keycore::combo)
+enable_testing()
+add_test(NAME history_compact_snapshot COMMAND history_compact_snapshot_test)
+''', build_test=True)
+
 	def test_oath_selection(self):
 		for totp in (False, True):
 			for hotp in (False, True):
