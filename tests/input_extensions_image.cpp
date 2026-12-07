@@ -1,6 +1,7 @@
 #include <keycore/input_extensions_image.hpp>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 constexpr std::uint32_t Board=0x53533434;
@@ -42,4 +43,12 @@ void testCapacity(){
 	c.overrideCount=32; for(std::size_t i=0;i<32;++i){ c.overrides[i]={4,1,0,1,5,0,1u<<i}; }
 	CHECK(InputExtensionsImage::size(c)==bytes.size()); CHECK(InputExtensionsImage::encode(Board,64,32,0,c,bytes.data(),bytes.size())); CHECK(InputExtensionsImage::decode(Board,64,32,0,bytes.data(),bytes.size(),out)); CHECK(out.macroKey==63 && out.overrideCount==32);
 }
-int main(){ testRoundTrip(); testPolicy(); testCapacity(); std::cout<<"KCIX PASS\n"; }
+int main(int argc,char** argv){
+	if(argc==2){
+		const auto c=example(); Bytes expected{},input{}; const auto n=InputExtensionsImage::size(c); CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,expected.data(),n));
+		if(std::string(argv[1])=="--record"){ std::cout.write(reinterpret_cast<const char*>(expected.data()),n); return std::cout?0:1; }
+		if(std::string(argv[1])=="--stdin"){ InputExtensionsConfig decoded; std::cin.read(reinterpret_cast<char*>(input.data()),n); CHECK(std::cin.gcount()==static_cast<std::streamsize>(n) && std::cin.peek()==std::char_traits<char>::eof()); CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,input.data(),n,decoded) && input==expected); std::cout<<"JS → C++ KCIX PASS\n"; return 0; }
+		return 2;
+	}
+	testRoundTrip(); testPolicy(); testCapacity(); std::cout<<"KCIX PASS\n";
+}
