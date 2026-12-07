@@ -23,4 +23,20 @@ void testFault(){
 		CHECK(!h.observe(bit) && h.failed());
 	}
 }
-int main(){ testStartup(); testFault(); std::cout<<"raw bit health tests PASS\n"; }
+// 実評価しきい値で、比例検査の等号と窓をまたぐ連続検査を確認する。
+void testEvaluationThresholds(){
+	using Evaluation=RawBitHealth<32,512,384,2>;
+	for(bool value:{false,true}){
+		Evaluation h;
+		for(unsigned i=0;i<1024;++i){ CHECK(h.observe(i%4==3?!value:value)); }
+		CHECK(h.ready());
+		for(unsigned i=0;i<511;++i){ CHECK(h.observe(i%4==3 && i!=3?!value:value)); }
+		CHECK(!h.observe(!value) && h.failed() && !h.ready());
+		// 窓境界の前後で32連続になるようにする。
+		h.reset();
+		for(unsigned i=0;i<496;++i){ CHECK(h.observe(i%2==0?value:!value)); }
+		for(unsigned i=0;i<31;++i){ CHECK(h.observe(value)); }
+		CHECK(!h.observe(value) && h.failed());
+	}
+}
+int main(){ testEvaluationThresholds(); testStartup(); testFault(); std::cout<<"raw bit health tests PASS\n"; }
