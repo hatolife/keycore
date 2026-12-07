@@ -179,10 +179,17 @@ public:
 	// 確定済みのメタデータだけを既存Managerの診断形式で返す。
 	void diagnostic(keycore::ConfigPacket& response) const{
 		response[4]=0;
-		if(source_==Source::Empty){ response[4]=1; }else if(source_==Source::Legacy8KiB){ response[4]=2; }else if(source_==Source::CompactV2){ response[4]=5; }else if(source_==Source::LegacyV1){ response[4]=4; }
+		if(source_==Source::Empty){ response[4]=1; }else if(source_==Source::Legacy8KiB){ response[4]=6; }else if(source_==Source::CompactV2){ response[4]=5; }else if(source_==Source::LegacyV1){ response[4]=4; }
 		response[5]=static_cast<std::uint8_t>(limits_.history); response[6]=static_cast<std::uint8_t>(limits_.profiles); response[7]=response[8]=0;
 		for(std::size_t i=0;i<committedCount_;++i){ if(committed_[i].info.kind==keycore::HistoryEntryKind::History){ ++response[7]; }else{ ++response[8]; } }
 		response[9]=ready(); response[10]=10; response[11]=48; keycore::imageWrite32(response.data()+12,revision_);
+	}
+	// op23は可変長形式の確定済み実バイト数を返す。候補の使用量は含めない。
+	std::uint8_t capacityDiagnostic(const keycore::ConfigPacket& request,keycore::ConfigPacket& response) const{
+		if(!ready() || source_!=Source::CompactV2){ return 4; }
+		if(keycore::imageRead32(request.data()+4)!=revision_){ return 7; }
+		for(std::size_t i=8;i<request.size();++i){ if(request[i]){ return 2; } }
+		keycore::imageWrite32(response.data()+4,revision_); keycore::imageWrite32(response.data()+8,static_cast<std::uint32_t>(usedBytes_)); keycore::imageWrite32(response.data()+12,std::tuple_size<typename Codec::Payload>::value); return 0;
 	}
 	std::uint8_t entryDiagnostic(const keycore::ConfigPacket& request,keycore::ConfigPacket& response) const{
 		if(!ready()){ return 4; } if(keycore::imageRead32(request.data()+4)!=revision_){ return 7; }

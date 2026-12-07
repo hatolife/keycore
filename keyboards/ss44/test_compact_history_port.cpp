@@ -319,7 +319,7 @@ void testManagerFormat(){
 	using H=ManagerHttpStatus; auto yes=[](){return true;}; auto clock=[](){return 5u;};
 	for(bool old:{false,true}){
 		Port p; if(old){ seedOld8(p); }else{ seedLegacy(p); } ApprovalFixture f(p); constexpr std::uint64_t device=0x8877665544332211ull; CHECK(f.boot(p,device));
-		ConfigPacket diagnostic{}; f.store.diagnostic(diagnostic); CHECK(diagnostic[4]==(old?2:4));
+		ConfigPacket diagnostic{}; f.store.diagnostic(diagnostic); CHECK(diagnostic[4]==(old?6:4));
 		ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); CHECK(access.select(ManagerMode::Basic,true));
 		ManagerHistoryWrite<Approval> writer(f.store,access,coordinator,device); ManagerHttpHistory<Approval> api(writer,access,owner); ManagerHttpHistoryRead<Approval> reader(f.store,access,owner,coordinator,device);
 		ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1}; std::array<std::uint8_t,48> body{}; Approval::SaveImage out{}; std::size_t n=0; std::array<std::uint8_t,8> id{};
@@ -331,6 +331,10 @@ void testManagerFormat(){
 		std::array<std::uint8_t,8> request{}; imageWrite32(request.data(),f.store.revision()); imageWrite32(request.data()+4,1); const char* path="/api/v1/history-image"; ++peer.connection;
 		CHECK(reader.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(request.data()),request.size()}},peer,5,out.data(),out.size(),n)==H::Ok && n==out.size() && out[4]==2);
 		CHECK(reader.permit(peer,5)); reader.responseComplete(peer.connection);
+		ConfigPacket cap{}; cap[0]=1; cap[1]=23; imageWrite32(cap.data()+4,f.store.revision()); path="/api/v1/history-diagnostic"; ++peer.connection;
+		CHECK(reader.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(cap.data()),cap.size()}},peer,5,out.data(),out.size(),n)==H::Ok && n==16 && imageRead32(out.data()+8)==f.store.usedBytes() && imageRead32(out.data()+12)==20192);
+		CHECK(reader.permit(peer,5)); reader.responseComplete(peer.connection);
+		cap[8]=1; CHECK(reader.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(cap.data()),cap.size()}},peer,5,out.data(),out.size(),n)==H::Invalid && !n);
 		prepare(8); finish(2); CHECK(f.store.source()==S::LegacyV1); f.store.diagnostic(diagnostic); CHECK(diagnostic[4]==4);
 	}
 	Port blank; ApprovalFixture empty(blank); CHECK(empty.boot(blank)); ConfigPacket packet{}; empty.store.diagnostic(packet); CHECK(packet[4]==1 && packet[5]==3 && packet[6]==3 && packet[9]);

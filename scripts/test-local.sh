@@ -46,6 +46,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/history_import_online.js
 	node tests/manager_history.js
 	node tests/manager_history_edit_page.js
+	node tests/manager_compact_history_page.js
 	node tests/manager_configuration_page.js
 	node tests/manager_complete_configuration_page.js
 	if [ -n "${KEYCORE_OPENPGP_JS:-}" ] && command -v gpg >/dev/null 2>&1 && command -v gpgconf >/dev/null 2>&1; then
