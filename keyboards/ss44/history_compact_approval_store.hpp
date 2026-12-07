@@ -1,6 +1,8 @@
 #pragma once
 #include "history_compact_runtime.hpp"
 #include <history_compact_reserved_service.hpp>
+#include <history_complete_configuration_image.hpp>
+#include <keymap_store.hpp>
 namespace ss44 {
 // 旧ストアを置き換えるための内部制御。物理承認とUSB世代の検査は外側のCoordinatorに委ねる。
 // 同一ポートの旧ストアとの共存は禁止する。実効承認キー集合はこのインスタンスの寿命中固定する。
@@ -13,6 +15,9 @@ template<class MasterType,class Port> class HistoryCompactApprovalStore {
 public:
 	using R=keycore::HistoryStoreResult;
 	using Source=keycore::CompactHistorySource;
+	using CompleteImage=keycore::HistoryCompleteConfigurationImage<Codec>;
+	using SaveImage=typename CompleteImage::Image;
+	using Result=keycore::StagedStoreResult;
 private:
 	const std::uint64_t reserved_;
 	Codec codec_;
@@ -62,6 +67,42 @@ public:
 		if(source==Source::Invalid){ return false; }
 		if(source!=Source::Empty){ const auto* e=active(view); if(!e || !runtime_.restoreAtBoot(*e,reserved_,scratch_)){ return false; } }
 		cache(source,view); return true;
+	}
+	// Managerの通常保存予約では全3種を同じ承認画像に固定する。旧版への暗黙フォールバックはしない。
+	bool captureManagerSave(SaveImage& image){
+		image.fill(0); Entry entry{};
+		return ready() && !pending() && (source_==Source::Empty || source_==Source::CompactV2) && runtime_.capture(compare_,reserved_,entry) && CompleteImage::encode(codec_,BoardId,entry,scratch_,image);
+	}
+	bool matchesManagerSave(const SaveImage& image){
+		Entry entry{}; return ready() && (source_==Source::Empty || source_==Source::CompactV2) && CompleteImage::view(codec_,BoardId,image,scratch_,entry) && runtime_.matches(entry,compare_,reserved_);
+	}
+	static Result stagedResult(R r){
+		switch(r){
+		case R::Idle: return Result::Idle;
+		case R::Pending: return Result::Pending;
+		case R::Saved: return Result::Saved;
+		case R::Unchanged: return Result::Unchanged;
+		case R::Denied: return Result::Denied;
+		case R::Conflict: return Result::Conflict;
+		case R::Invalid: return Result::Invalid;
+		case R::Aborted: return Result::Aborted;
+		case R::CommitUncertain: return Result::CommitUncertain;
+		default: return Result::StorageError;
+		}
+	}
+	bool stagedPending() const{ return pending(); }
+	Result stagedState() const{ return stagedResult(state_); }
+	void abortStagedSave(){ abort(); }
+	template<class Guard> Result beginManagerSave(const SaveImage& image,Guard guard){
+		if(pending()){ return Result::Busy; }
+		if(state_==R::CommitUncertain){ return Result::CommitUncertain; }
+		if(!guard() || !matchesManagerSave(image)){ return Result::Conflict; }
+		return stagedResult(beginSave(revision_,true,[&](){ return guard() && matchesManagerSave(image); }));
+	}
+	template<class Guard> Result advanceManagerSave(const SaveImage& image,Guard guard){
+		struct NoApply { std::uint32_t now=0; bool allowed=false,remoteReleased=false; };
+		// 通常保存ではRAM切替を許可しない。承認画像の変更を全段階で拒否する。
+		return stagedResult(advance([&](){ return guard() && matchesManagerSave(image); },[](){ return NoApply{}; }));
 	}
 	// 通常保存で旧形式を暗黙移行しない。未初期化状態では初回保存を明示承認する。
 	template<class Guard> R beginSave(std::uint32_t expected,bool confirmed,Guard guard){

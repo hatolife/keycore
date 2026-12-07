@@ -211,4 +211,20 @@ void testApprovalStore(){
 		CHECK(f.store.source()==S::CompactV2 && f.store.revision()==(old?1:2));
 	}
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); std::cout<<"compact history port PASS\n"; }
+void testManagerSaveImage(){
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p)); auto yes=[](){return true;}; using Result=StagedStoreResult;
+	Approval::SaveImage image{}; CHECK(f.store.captureManagerSave(image) && image.size()==3072 && image[4]==2 && f.store.matchesManagerSave(image));
+	for(auto pos:{0u,4u,5u,8u,12u,16u,20u,24u,920u,3071u}){ auto bad=image; bad[pos]^=0xff; CHECK(!f.store.matchesManagerSave(bad)); }
+	f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && !f.store.matchesManagerSave(image));
+	CHECK(f.store.beginManagerSave(image,yes)==Result::Conflict && !p.operations);
+	CHECK(f.store.captureManagerSave(image) && imageRead32(image.data()+16)==32 && f.store.matchesManagerSave(image));
+	auto bad=image; bad[24+896+16+20]^=1; CHECK(!f.store.matchesManagerSave(bad));
+	CHECK(f.store.beginManagerSave(image,yes)==Result::Pending);
+	CHECK(f.store.advanceManagerSave(bad,yes)==Result::Aborted && !p.operations);
+	CHECK(f.store.beginManagerSave(image,yes)==Result::Pending);
+	for(unsigned i=0;i<110 && f.store.stagedPending();++i){ f.store.advanceManagerSave(image,yes); }
+	CHECK(f.store.stagedState()==Result::Saved && f.store.revision()==1 && f.store.matchesManagerSave(image));
+	ApprovalFixture reboot(p); CHECK(reboot.boot(p) && reboot.store.matchesManagerSave(image));
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); std::cout<<"compact history port PASS\n"; }

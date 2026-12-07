@@ -39,13 +39,15 @@ private:
 		const auto a=reinterpret_cast<std::uintptr_t>(out.data()), b=reinterpret_cast<std::uintptr_t>(p);
 		return b>=a?b-a<out.size():a-b<n;
 	}
-	bool validEntry(std::uint32_t board,const Entry& e,InputExtensionsConfig& scratch) const{
+	bool validEntry(std::uint32_t board,const Entry& e,InputExtensionsConfig& scratch) const{ return history_snapshot_detail::validName(e.name,e.nameLength) && validConfiguration(board,e,scratch); }
+public:
+	// 管理情報を除いた全設定の検証を、保存形式と承認対象画像で共有する。
+	bool validConfiguration(std::uint32_t board,const Entry& e,InputExtensionsConfig& scratch) const{
 		std::size_t n=0;
-		if(!history_snapshot_detail::validName(e.name,e.nameLength) || !validateKeymapImage(map_,board,e.keymap,KeymapBytes) || e.danceSize<16 || e.danceSize>Codec::MaxDanceBytes || !validateDanceImage(map_,board,e.dance,e.danceSize,MaxDanceEntries,n)){ return false; }
+		if(!board || !validateKeymapImage(map_,board,e.keymap,KeymapBytes) || e.danceSize<16 || e.danceSize>Codec::MaxDanceBytes || !validateDanceImage(map_,board,e.dance,e.danceSize,MaxDanceEntries,n)){ return false; }
 		// KCIXなしは旧画像から移行した拡張なしの設定を表す。実行時に評価割当を復活させない。
 		return !e.extensionsSize ? !e.extensions : InputExtensionsImage::decode(board,map_.keys(),map_.layers(),reserved_,e.extensions,e.extensionsSize,scratch);
 	}
-public:
 	// 枠数の制約と実際の総バイト数を別に検査する。収まらない場合も必要サイズを返す。
 	std::size_t measure(std::uint32_t board,const HistoryCapacityGeometry& geometry,const View& v,InputExtensionsConfig& scratch) const{
 		if(!board || v.board!=board || !v.revision || !v.count || v.count>MaxEntries || !v.limits.profiles || v.limits.profiles>MaxEntries || v.limits.history>MaxEntries-v.limits.profiles || geometry.imageBytes!=Codec::ImageBytes || geometry.entryMetadataBytes!=MetadataBytes || geometry.bankMetadataBytes!=HeaderBytes || estimateHistoryCapacity(geometry,0,MaxEntries).status!=HistoryCapacityStatus::Fits){ return 0; }
