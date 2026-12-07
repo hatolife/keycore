@@ -10,7 +10,7 @@ function mountOwner(root,csrf){
 	const trusted=location.protocol==='https:'&&window.isSecureContext===true&&/^[0-9a-f]{32}$/.test(csrf);
 	function erase(){password.value=recovery.value=token.textContent='';}
 	function forget(){erase();if(id)id.fill(0);id=null;}
-	function sync(){const allowed={idle:[0,6,9],start:[1,5],recovery:[2,5],final:[3,5],queued:[4,5],owner:[7,8,9],unknown:[9]}[stage]||[];buttons.forEach((b,i)=>b.disabled=!trusted||closed||busy||!allowed.includes(i));password.disabled=closed||busy||!['idle','start','owner'].includes(stage);recovery.disabled=closed||busy||stage!=='recovery';}
+	function sync(){const allowed={idle:[0,6,9],start:[1,5],recovery:[2,5],final:[3,5],queued:[4,5],owner:[7,8,9],unknown:[9]}[stage]||[];buttons.forEach((b,i)=>b.disabled=!trusted||closed||busy||!allowed.includes(i));password.disabled=!trusted||closed||busy||!['idle','start','owner'].includes(stage);recovery.disabled=!trusted||closed||busy||stage!=='recovery';}
 	async function post(op,body,size){
 		const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),120000);
 		try{const r=await fetch('/api/v1/'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});if(closed||c.signal.aborted||!r.ok||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size))throw Error('request failed');const data=new Uint8Array(await r.arrayBuffer());if(closed||c.signal.aborted||data.length!==size){data.fill(0);throw Error('response failed');}return data;}finally{clearTimeout(timer);controller=null;body.fill(0);}

@@ -25,7 +25,7 @@ async function main(){
 	password.value='test passphrase';await buttons[6].onclick();assert(!buttons[7].disabled);password.value='test passphrase';await buttons[7].onclick();await buttons[8].onclick();assert.match(status.textContent,/ロック/);
 	lost=true;password.value='test passphrase';await buttons[7].onclick();assert.match(status.textContent,/自動再送しません/);assert(buttons[7].disabled);assert.equal(password.value,'');await buttons[9].onclick();assert.match(status.textContent,/ログアウト/);
 	assert(bodies.every(b=>b.every(x=>x===0)));password.value='test passphrase';handlers.pagehide();assert.equal(password.value,'');assert(buttons.every(b=>b.disabled));
-	const count=calls.length;root.children=[];context.location.protocol='http:';vm.runInNewContext(script,{...context});const insecure=root.children.slice(6,16);assert(insecure.every(b=>b.disabled));await insecure[0].onclick();assert.equal(calls.length,count);
+	const count=calls.length;root.children=[];context.location.protocol='http:';vm.runInNewContext(script,{...context});const insecure=root.children.slice(6,16);assert(insecure.every(b=>b.disabled)&&root.children[2].disabled&&root.children[4].disabled);await insecure[0].onclick();assert.equal(calls.length,count);
 	console.log('secure owner browser page PASS');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
