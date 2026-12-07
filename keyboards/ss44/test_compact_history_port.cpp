@@ -1,6 +1,8 @@
 #include "history_approval_store.hpp"
 #include "history_compact_runtime.hpp"
 #include "history_compact_approval_store.hpp"
+#include "history_complete_runtime.hpp"
+#include <history_configuration_transaction.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_rp2040_layout.hpp>
@@ -227,4 +229,24 @@ void testManagerSaveImage(){
 	CHECK(f.store.stagedState()==Result::Saved && f.store.revision()==1 && f.store.matchesManagerSave(image));
 	ApprovalFixture reboot(p); CHECK(reboot.boot(p) && reboot.store.matchesManagerSave(image));
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); std::cout<<"compact history port PASS\n"; }
+void testCompleteTransaction(){
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p)); HistoryCompleteRuntime::Legacy scratch{};
+	HistoryCompleteRuntime runtime(f.master,f.map,scratch,Reserved); HistoryConfigurationTransaction<HistoryCompleteRuntime> tx(runtime,BoardId,30000);
+	using T=TransactionResult; HistoryCompleteRuntime::Image baseline{},candidate{},actual{};
+	CHECK(runtime.capture(scratch,baseline) && runtime.valid(baseline));
+	f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000}; c.overrideCount=1; c.overrides[0]={4,2,0,2,8,0,1};
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.map.set(0,22,key(4)) && runtime.capture(scratch,candidate));
+	CHECK(runtime.apply(baseline,5,true,true) && runtime.matchesCaptured(baseline));
+	CHECK(tx.begin(BoardId,candidate.size(),1,5,true,true,scratch)==T::Ok && tx.matchesBaseline(baseline.data(),baseline.size()));
+	CHECK(tx.append(0,candidate.data(),1024,1,5,true,true)==T::Ok);
+	CHECK(tx.append(1024,candidate.data()+1024,candidate.size()-1024,1,5,true,true)==T::Ok && tx.readyToCommit());
+	// KCIXだけの基準変更でも、承認済み候補の適用を拒否する。
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true)); CHECK(tx.commit(1,5,true,true)==T::Conflict && !tx.active());
+	CHECK(runtime.apply(baseline,5,true,true));
+	CHECK(tx.begin(BoardId,candidate.size(),2,5,true,true,scratch)==T::Ok && tx.append(0,candidate.data(),candidate.size(),2,5,true,true)==T::Ok);
+	CHECK(tx.commit(3,5,true,true)==T::Denied && !tx.active() && runtime.matchesCaptured(baseline));
+	CHECK(tx.begin(BoardId,candidate.size(),4,5,true,true,scratch)==T::Ok && tx.append(0,candidate.data(),candidate.size(),4,5,true,true)==T::Ok);
+	CHECK(tx.commit(4,5,true,true)==T::Ok && !tx.active() && tx.read(scratch,actual.data(),actual.size()) && actual==candidate && !p.operations);
+	f.master.remote({30,true,6}); f.master.remote({30,false,7}); f.master.remote({22,true,8}); CHECK(f.master.report().keys[0]==8); f.master.remote({22,false,9});
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); std::cout<<"compact history port PASS\n"; }
