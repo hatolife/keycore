@@ -227,6 +227,14 @@ verify_upstream_checkout "$PICO_SDK_PATH" "$PICO_SDK_REV"
 verify_upstream_checkout "$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls" "$MBEDTLS_REV"
 verify_upstream_checkout "$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor" "$TINYCBOR_REV"
 verify_upstream_checkout "$PICO_SDK_PATH/lib/tinyusb" "$TINYUSB_REV"
+# 大きなCTAPスタックフレームを隔離評価する。通常版の既定値は変更しない。
+stack_eval=${KEYCORE_RUNTIME_STACK_EVALUATION:-0}
+case "$stack_eval" in
+	0) ;;
+	1) [ "$mode" != baseline ] && { [ "$board" = pico ] || [ "$board" = waveshare_rp2040_zero ]; } || { printf 'Stack evaluation requires RP2040 minimal/integrated\n' >&2; exit 2; }
+		name="$name-stack16-8" ;;
+	*) printf 'Invalid KEYCORE_RUNTIME_STACK_EVALUATION\n' >&2; exit 2 ;;
+esac
 # 前回のCMakeキャッシュや生成物を再利用しない。
 mkdir -p "$root/build"
 run=$(mktemp -d "$root/build/$name.XXXXXX")
@@ -253,6 +261,7 @@ if [ "$manager_ncm" = 1 ]; then
 	python3 "$root/scripts/stage-tinyusb-ncm.py" "$PICO_SDK_PATH/lib/tinyusb" "$run/tinyusb"
 	set -- "$@" "-DPICO_TINYUSB_PATH=$run/tinyusb"
 fi
+linker="$PICO_SDK_PATH/src/rp2_common/pico_crt0/rp2040/memmap_default.ld"
 # 対象の2MiB RP2040ボードでのみ予約領域を有効にする。
 reserve=${KEYCORE_RESERVE_KEYMAP_FLASH:-0}
 case "$reserve" in
@@ -262,10 +271,17 @@ case "$reserve" in
 		case "$board" in pico|waveshare_rp2040_zero) ;; *) printf 'Unsupported Flash layout\n' >&2; exit 2 ;; esac
 		if [ "$ss44_history" = 1 ]; then history_flag=--history-48; else history_flag=; fi
 		python3 "$root/scripts/reserve-keymap-flash.py" reserve "$PICO_SDK_PATH/src/rp2_common/pico_crt0/rp2040/memmap_default.ld" "$run/keycore-reserved.ld" $history_flag
-		set -- "$@" "-DKEYCORE_RESERVED_LINKER=$run/keycore-reserved.ld"
+		linker="$run/keycore-reserved.ld"
 		;;
 	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
 esac
+if [ "$stack_eval" = 1 ]; then
+	python3 "$root/scripts/reserve-runtime-stack.py" "$linker" "$run/keycore-stack.ld"
+	linker="$run/keycore-stack.ld"
+	flags='-DPICO_STACK_SIZE=8192 -DPICO_CORE1_STACK_SIZE=16384'
+	export CFLAGS="${CFLAGS:-} $flags" CXXFLAGS="${CXXFLAGS:-} $flags" ASMFLAGS="${ASMFLAGS:-} $flags"
+fi
+if [ "$stack_eval" = 1 ] || [ "$reserve" = 1 ]; then set -- "$@" "-DKEYCORE_RESERVED_LINKER=$linker"; fi
 if [ "$port" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source"; fi
 if [ "$ss44_restore" = 1 ]; then
 	if [ "$ss44_manager_ncm" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source" --ss44-restore --manager-ncm;

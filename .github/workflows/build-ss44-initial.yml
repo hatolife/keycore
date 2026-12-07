@@ -70,6 +70,11 @@ jobs:
             export KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1
             suffix="$suffix-compact-history"
           fi
+          export KEYCORE_RUNTIME_STACK_EVALUATION=0
+          if [ -f .ci/ss44-initial-request.txt ] && grep -qx 'variant=runtime-stack' .ci/ss44-initial-request.txt; then
+            export KEYCORE_RUNTIME_STACK_EVALUATION=1
+            suffix="$suffix-stack16-8"
+          fi
           printf 'SS44_ARTIFACT_SUFFIX=%s\n' "$suffix" >> "$GITHUB_ENV"
           KEYCORE_STACK_USAGE_REPORT=1 sh scripts/build-ss44-initial.sh
           out=build/external-waveshare_rp2040_zero-integrated-unified${suffix}-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm

@@ -71,6 +71,20 @@ class ElfSizeTest(unittest.TestCase):
 		self.assertEqual(r['heap_address_span_bytes'],0x40000-64)
 		self.assertEqual(r['stacks'],[{'core':0,'linker_reserved_bytes':0,'contiguous_bytes_below_top':3968,'bytes_below_reservation':3968},{'core':1,'linker_reserved_bytes':1024,'contiguous_bytes_below_top':4096,'bytes_below_reservation':3072}])
 
+	def test_extended_layout(self):
+		values = dict(zip(MODULE.LINKER_SYMBOLS,(0x20000040,0x2003c000,0x20040000,0x20042000,0x2003c000,0x20040000)))
+		b=image_with_symbols(values); shoff, = struct.unpack_from('<I',b,32)
+		struct.pack_into('<I',b,shoff+40*4+12,0x2003c000)
+		struct.pack_into('<I',b,shoff+40*4+20,16384)
+		struct.pack_into('<I',b,shoff+40*6+20,0)
+		# GCCのcore0ダミーがSHF_ALLOCを持たない場合もシンボルから予約量を得る。
+		r=MODULE.measure(b)['linker_ram']; self.assertEqual(r['status'],'available')
+		self.assertEqual(r['heap_address_span_bytes'],0x3c000-64)
+		self.assertEqual([s['linker_reserved_bytes'] for s in r['stacks']],[8192,16384])
+		self.assertEqual([s['bytes_below_reservation'] for s in r['stacks']],[0,0])
+		struct.pack_into('<I',b,shoff+40*6+20,128)
+		self.assertEqual(MODULE.measure(b)['linker_ram']['status'],'overlapping_layout')
+
 	def test_linker_bounds_errors(self):
 		values = dict(zip(MODULE.LINKER_SYMBOLS,(0x20000040,0x20040000,0x20042000,0x20042000,0x20040c00,0x20041000)))
 		for key,value,status in [('__end__',0x20000020,'overlapping_layout'),('__HeapLimit',0x20041000,'unsupported_linker_layout'),('__StackOneBottom',0x20040800,'unsupported_linker_layout')]:

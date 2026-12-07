@@ -59,29 +59,29 @@ def linker_ram(symbols, ram):
 	if missing:
 		return {'status': 'unavailable', 'missing_symbols': missing}
 	heap_start, heap_limit, bottom0, top0, bottom1, top1 = (symbols[name] for name in LINKER_SYMBOLS)
-	main_end, scratch_end = 0x20040000, 0x20041000
-	if not (RAM_BASE <= heap_start <= heap_limit == main_end and top0 == RAM_END and scratch_end <= bottom0 <= top0 and top1 == scratch_end and main_end <= bottom1 <= top1):
-		return {'status': 'unsupported_linker_layout'}
-	dummy = {'.stack_dummy': (scratch_end, top0, bottom0), '.stack1_dummy': (main_end, top1, bottom1)}
+	values = {name: f'{value:#010x}' for name,value in symbols.items()}
+	if not (RAM_BASE <= heap_start <= heap_limit <= 0x20040000 and heap_limit <= bottom1 <= top1 <= bottom0 <= top0 == RAM_END and heap_limit < top1 < top0):
+		return {'status': 'unsupported_linker_layout', 'symbols': values}
+	dummy = {'.stack_dummy': (top1, top0, bottom0), '.stack1_dummy': (heap_limit, top1, bottom1)}
 	for name, (base, top, bottom) in dummy.items():
 		sections = [(a,b) for a,b,e in ram if e['name'] == name]
-		if len(sections)>1 or (sections and not base <= sections[0][0] <= sections[0][1] <= top) or union_size(sections)!=top-bottom:
-			return {'status': 'unsupported_linker_layout'}
+		if len(sections)>1 or (sections and (not base <= sections[0][0] <= sections[0][1] <= top or union_size(sections)!=top-bottom)):
+			return {'status': 'unsupported_linker_layout', 'symbols': values}
 	other = [(a,b,e) for a,b,e in ram if e['name'] not in dummy]
 	if any(a < heap_limit and b > heap_start and e['name'] != '.heap' for a,b,e in other):
 		return {'status': 'overlapping_layout'}
 	if any(e['name']=='.heap' and not heap_start <= a <= b <= heap_limit for a,b,e in other):
 		return {'status': 'overlapping_layout'}
 	stacks = []
-	for core, base, bottom, top in ((0,scratch_end,bottom0,top0),(1,main_end,bottom1,top1)):
+	for core, base, bottom, top in ((0,top1,bottom0,top0),(1,heap_limit,bottom1,top1)):
 		used = [(a,b) for a,b,e in other if a < top and b > base]
 		floor = max([base]+[b for a,b in used])
 		if floor > bottom:
 			return {'status': 'overlapping_layout'}
 		stacks.append({'core': core, 'linker_reserved_bytes': top-bottom, 'contiguous_bytes_below_top': top-floor,
 			'bytes_below_reservation': bottom-floor})
-	return {'status': 'available', 'heap_address_span_bytes': heap_limit-heap_start, 'stacks': stacks,
-		'note': 'Linker bounds only. A zero stack reservation is not a zero stack use; contiguous span is not a safe runtime budget.'}
+	return {'status': 'available', 'symbols': values, 'heap_address_span_bytes': heap_limit-heap_start, 'stacks': stacks,
+		'note': 'Linker bounds only. Stack symbols also describe non-ALLOC dummy reservations. Contiguous span is not a safe runtime budget.'}
 
 
 def measure(data):

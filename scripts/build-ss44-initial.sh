@@ -9,6 +9,8 @@ interpret=${KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW:-0}
 case "$interpret" in 0) ;; 1) suffix="$suffix-one-shot-override" ;; *) exit 2 ;; esac
 compact=${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}
 case "$compact" in 0) ;; 1) suffix="$suffix-compact-history" ;; *) exit 2 ;; esac
+stack_eval=${KEYCORE_RUNTIME_STACK_EVALUATION:-0}
+case "$stack_eval" in 0) ;; 1) suffix="$suffix-stack16-8" ;; *) exit 2 ;; esac
 # 初期統合版の既存48KiB配置と物理承認を維持し、左右共通UF2を生成する。
 env KEYCORE_BOARD_DIR="$root/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero \
 	KEYCORE_SS44_UNIFIED=1 KEYCORE_SS44_NKRO_PREVIEW="$nkro" KEYCORE_SS44_COMBO_MACRO_PREVIEW="$combo_macro" KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW="$interpret" KEYCORE_SS44_COMPACT_HISTORY_PREVIEW="$compact" KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 \
