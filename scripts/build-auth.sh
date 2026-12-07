@@ -61,6 +61,15 @@ case "$ss44_interpret" in
 		name="$name-one-shot-override" ;;
 	*) printf 'Invalid KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW\n' >&2; exit 2 ;;
 esac
+# 可変長履歴はNCM・全入力拡張との明示評価版に限定する。
+ss44_compact=${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}
+case "$ss44_compact" in
+	0) ;;
+	1) [ "$ss44_combo_macro" = 1 ] && [ "$ss44_interpret" = 1 ] && [ "${KEYCORE_SS44_MANAGER_NCM_PREVIEW:-0}" = 1 ] && [ "${KEYCORE_SS44_HISTORY48_PREVIEW:-0}" = 1 ] || { printf 'Compact history requires SS44 NCM/history48/all extensions\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_SS44_COMPACT_HISTORY_PREVIEW=ON
+		name="$name-compact-history" ;;
+	*) printf 'Invalid KEYCORE_SS44_COMPACT_HISTORY_PREVIEW\n' >&2; exit 2 ;;
+esac
 # 未評価のROSCはPico 1とSS44の明示評価版だけに接続する。
 entropy_eval=${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}
 case "$entropy_eval" in
