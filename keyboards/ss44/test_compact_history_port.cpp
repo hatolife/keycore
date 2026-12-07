@@ -1,5 +1,6 @@
 #include "history_approval_store.hpp"
 #include "history_compact_runtime.hpp"
+#include "history_compact_approval_store.hpp"
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_rp2040_layout.hpp>
@@ -168,4 +169,46 @@ void testInitialize(){
 		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},S::Empty,&initial,true,yes)==R::StorageError && p.data==before && !p.operations);
 	}
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); std::cout<<"compact history port PASS\n"; }
+using Approval=HistoryCompactApprovalStore<Master,Port>;
+struct ApprovalFixture {
+	Keymap actions=defaultKeymap(); DynamicKeymap map{actions.data(),KeyCount,Layers}; Master master{actions,175,10,60}; Approval store;
+	explicit ApprovalFixture(Port& p):store(master,map,p,Reserved){}
+	bool boot(Port& p){ p.boot=true; const bool result=store.restoreAtBoot(); p.boot=false; return result; }
+	void scan(std::uint32_t now){ master.scan(now,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){}); }
+	R finish(bool allowApply=true){ auto yes=[](){return true;}; for(unsigned i=0;i<110 && store.pending();++i){ store.advance(yes,[&](){return HistoryApplyEvidence{5,allowApply,true};}); } return store.state(); }
+};
+void testApprovalStore(){
+	Port p; auto yes=[](){return true;}; auto no=[](){return false;};
+	{
+		ApprovalFixture f(p); CHECK(f.boot(p) && f.store.source()==S::Empty && !f.store.revision()); CHECK(!f.boot(p));
+		CHECK(f.map.set(0,22,key(4))); CHECK(f.store.beginSave(0,false,yes)==R::Denied); CHECK(f.store.beginSave(0,true,yes)==R::Pending);
+		// 保存予約後にRAMを書き換えた場合、最初の消去も行わない。
+		CHECK(f.map.set(0,22,key(5))); CHECK(f.finish()==R::Aborted && p.operations==0 && !f.store.revision());
+		CHECK(f.map.set(0,22,key(4))); CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==1);
+		CHECK(f.store.beginSave(1,true,yes)==R::Unchanged);
+		f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
+		CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.map.set(0,22,key(9)));
+		CHECK(f.store.beginSave(1,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==2);
+		HistoryEditRequest restore{}; restore.kind=HistoryEditKind::RestoreHistory; restore.id=2;
+		CHECK(f.map.set(0,22,key(10))); CHECK(f.store.beginEdit(2,restore,true,yes)==R::Conflict); CHECK(f.map.set(0,22,key(9)));
+		CHECK(f.store.beginEdit(2,restore,true,no)==R::Denied);
+		CHECK(f.store.beginEdit(2,restore,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==3 && f.actions[22].usage==4);
+		f.master.captureInputExtensions(c); CHECK(!c.triggerCount);
+		// 確定後にRAM適用条件が失効した場合、古いRAMからの追加保存を拒否する。
+		restore.id=3; CHECK(f.store.beginEdit(3,restore,true,yes)==R::Pending && f.finish(false)==R::CommitUncertain && !f.store.ready() && f.actions[22].usage==4);
+		CHECK(f.store.beginSave(3,true,yes)==R::CommitUncertain);
+	}
+	ApprovalFixture reboot(p); CHECK(reboot.boot(p) && reboot.store.revision()==4 && reboot.actions[22].usage==9);
+	InputExtensionsConfig c; reboot.master.captureInputExtensions(c); CHECK(c.triggerCount==1);
+	CHECK(reboot.store.beginDowngrade(4,true,yes)==R::Conflict);
+	for(bool old:{false,true}){
+		Port legacy; if(old){ seedOld8(legacy); }else{ seedLegacy(legacy); }
+		ApprovalFixture f(legacy); CHECK(f.boot(legacy) && f.store.source()==(old?S::Legacy8KiB:S::LegacyV1));
+		CHECK(f.store.beginSave(1,true,yes)==R::Conflict);
+		const auto usage=f.actions[22].usage; CHECK(f.map.set(0,22,key(10))); const auto ops=legacy.operations;
+		CHECK(f.store.beginMigration(1,true,yes)==R::Conflict && legacy.operations==ops);
+		CHECK(f.map.set(0,22,key(usage))); CHECK(f.store.beginMigration(1,true,yes)==R::Pending && f.finish()==R::Saved);
+		CHECK(f.store.source()==S::CompactV2 && f.store.revision()==(old?1:2));
+	}
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); std::cout<<"compact history port PASS\n"; }
