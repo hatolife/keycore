@@ -1,3 +1,4 @@
-Milestone 4 SS44 NKRO evaluation
-main 479cd4d8c604248502af414c117e869efd1d0839
+Milestone 4 SS44 Combo/Macro and NKRO evaluation
+main ca3a41ae80e2d8023350a8f8b3c9c1ab99fef0a0
 variant=nkro
+variant=combo-macro

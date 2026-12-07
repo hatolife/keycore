@@ -5,6 +5,13 @@
 #ifdef SS44_NKRO_PREVIEW
 #include <nkro.hpp>
 #endif
+#ifdef SS44_COMBO_MACRO_PREVIEW
+#include <combo.hpp>
+#include <macro.hpp>
+#if !defined(SS44_TAP_DANCE_PREVIEW) || defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
+#error Combo/Macro preview requires Tap Dance cancellation and non-entropy input
+#endif
+#endif
 #if defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC) && (defined(SS44_LOCAL_CAPTURE_PREVIEW) || defined(SS44_RAM_CONFIG_PREVIEW))
 #error Entropy evaluation must not share experimental approval or writable configuration
 #endif
@@ -21,6 +28,16 @@
 namespace ss44 {
 #ifdef SS44_TAP_DANCE_PREVIEW
 constexpr std::size_t DanceCapacity=32;
+#endif
+#ifdef SS44_COMBO_MACRO_PREVIEW
+struct InputExtensionDefaults {
+	const keycore::ComboRule* combos=nullptr;
+	std::size_t comboCount=0;
+	std::uint32_t comboTerm=30;
+	std::size_t macroKey=KeyCount;
+	const keycore::MacroStep* steps=nullptr;
+	std::size_t stepCount=0;
+};
 #endif
 class Master {
 	struct Resolve { Master* self; keycore::Action operator()(std::size_t i) const{ return self->layers_.resolve(i); } };
@@ -53,6 +70,65 @@ class Master {
 #else
 	keycore::TapHold<Resolve,Emit> engine_;
 #endif
+#ifdef SS44_COMBO_MACRO_PREVIEW
+	keycore::Combo combo_;
+	keycore::MacroPlayer macro_;
+	std::array<keycore::MacroStep,64> macroSteps_{};
+	std::size_t macroCount_=0,macroKey_=KeyCount;
+	std::uint64_t comboKeys_=0;
+	bool macroDown_=false,macroOnline_=false;
+	bool installCombo(const keycore::ComboRule* rules,std::size_t count,std::uint32_t term){
+		if(count>16 || (count && !rules)){ return false; }
+		std::uint64_t keys=0;
+		for(std::size_t i=0;i<count;++i){ if((rules[i].keys>>KeyCount) || (rules[i].layers>>Layers)){ return false; } keys|=rules[i].keys; }
+		if(macroKey_<KeyCount && (keys&(std::uint64_t{1}<<macroKey_))){ return false; }
+		if(!combo_.configure(rules,count,term)){ return false; } comboKeys_=keys; return true;
+	}
+	bool installMacro(std::size_t physical,const keycore::MacroStep* steps,std::size_t count){
+		if(!count){ macroCount_=0; macroKey_=KeyCount; return true; }
+		if(physical>=KeyCount || (comboKeys_&(std::uint64_t{1}<<physical)) || !keycore::MacroPlayer::validate(steps,count)){ return false; }
+		for(std::size_t i=0;i<count;++i){ macroSteps_[i]=steps[i]; } macroCount_=count; macroKey_=physical; return true;
+	}
+	// コンストラクターからのみ実行し、不正な既定値では両機能を無効にする。
+	void installDefaults(const InputExtensionDefaults* defaults){
+		if(!defaults){ return; }
+		if(!installCombo(defaults->combos,defaults->comboCount,defaults->comboTerm) || !installMacro(defaults->macroKey,defaults->steps,defaults->stepCount)){
+			installMacro(KeyCount,nullptr,0); installCombo(nullptr,0,30);
+		}
+	}
+#endif
+	bool logicalIdle() const{
+#ifdef SS44_COMBO_MACRO_PREVIEW
+		if(!combo_.idle() || macro_.active() || macroDown_){ return false; }
+#endif
+		return engine_.idle();
+	}
+	void logicalEvent(keycore::Event e){
+#ifdef SS44_COMBO_MACRO_PREVIEW
+		// 左右通信断でマクロを停止し、物理入力とは別の論理押下だけを解放する。
+		if(e.cancel){ macro_.cancel(Emit{this}); }
+		else{
+			engine_.tick(e.ms);
+			bool pressed=combo_.pressed(e.key); if(e.key==macroKey_){ pressed=macroDown_; }
+			if(e.down && !pressed){ engine_.interrupt(); }
+		}
+		if(e.key==macroKey_){
+			if(e.cancel){ macroDown_=false; engine_.event(e); return; }
+			if(e.down && !macroDown_){
+				// マクロ起動キーも無関係な物理押下として保留Comboを確定する。
+				combo_.tick(e.ms,32,[this](keycore::Event event){ engine_.event(event); }); engine_.interrupt();
+				if(macroOnline_){ macro_.start(macroSteps_.data(),macroCount_,e.ms); }
+			}
+			macroDown_=e.down; return;
+		}
+		bool forwarded=false;
+		combo_.event(e,layers_.activeLayer(),[this,&forwarded](keycore::Event event){ forwarded=true; engine_.event(event); },Emit{this});
+		// 解放済みキーの保留中Danceも切断時に破棄する。
+		if(e.cancel && !forwarded){ engine_.event(e); }
+#else
+		engine_.event(e);
+#endif
+	}
 	keycore::SplitMaster<KeysPerSide> link_;
 	ScanQuiet quiet_;
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
@@ -75,9 +151,9 @@ class Master {
 		(void)local;
 #endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
-		if(!conditionalPresence_.forward(e,local,engine_.idle() && !reports_.front() && hid_.report()==keycore::Report{},[this](keycore::Event event){ engine_.event(event); })){ return; }
+		if(!conditionalPresence_.forward(e,local,logicalIdle() && !reports_.front() && hid_.report()==keycore::Report{},[this](keycore::Event event){ logicalEvent(event); })){ return; }
 #endif
-		engine_.event(e);
+		logicalEvent(e);
 	}
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 	LocalCapture<KeysPerSide> capture_;
@@ -85,12 +161,34 @@ class Master {
 #endif
 public:
 #ifdef SS44_TAP_DANCE_PREVIEW
-	Master(const std::array<keycore::Action,KeyCount*Layers>& map,std::uint32_t tappingTerm,std::uint32_t replyTimeout,std::uint32_t linkTimeout,const keycore::DanceBinding* bindings=nullptr,std::uint32_t danceTerm=175):layers_(map.data(),KeyCount,Layers),bindings_(bindings),engine_(states_.data(),dancing_.data(),KeyCount,tappingTerm,danceTerm,Resolve{this},ResolveDance{this},Emit{this}),link_(KeysPerSide,replyTimeout,linkTimeout,0,false,true){}
+	Master(const std::array<keycore::Action,KeyCount*Layers>& map,std::uint32_t tappingTerm,std::uint32_t replyTimeout,std::uint32_t linkTimeout,const keycore::DanceBinding* bindings=nullptr,std::uint32_t danceTerm=175
+#ifdef SS44_COMBO_MACRO_PREVIEW
+		,const InputExtensionDefaults* extensions=nullptr
+#endif
+	):layers_(map.data(),KeyCount,Layers),bindings_(bindings),engine_(states_.data(),dancing_.data(),KeyCount,tappingTerm,danceTerm,Resolve{this},ResolveDance{this},Emit{this}),link_(KeysPerSide,replyTimeout,linkTimeout,0,false,true){
+#ifdef SS44_COMBO_MACRO_PREVIEW
+		installDefaults(extensions);
+#endif
+	}
 #else
 	Master(const std::array<keycore::Action,KeyCount*Layers>& map,std::uint32_t tappingTerm,std::uint32_t replyTimeout,std::uint32_t linkTimeout):layers_(map.data(),KeyCount,Layers),engine_(states_.data(),KeyCount,tappingTerm,Resolve{this},Emit{this}),link_(KeysPerSide,replyTimeout,linkTimeout){}
 #endif
 	Master(const Master&)=delete;
 	Master& operator=(const Master&)=delete;
+#ifdef SS44_COMBO_MACRO_PREVIEW
+	// 評価用の信頼済み設定入口。物理承認済みかつ全入力停止時だけ変更する。
+	bool configureCombo(const keycore::ComboRule* rules,std::size_t count,std::uint32_t term,std::uint32_t now,bool allowed,bool remoteReleased){ return allowed && inputsReleased(now,remoteReleased) && installCombo(rules,count,term); }
+	bool configureMacro(std::size_t physical,const keycore::MacroStep* steps,std::size_t count,std::uint32_t now,bool allowed,bool remoteReleased){ return allowed && inputsReleased(now,remoteReleased) && installMacro(physical,steps,count); }
+	// USB世代失効・切断時は次の再接続までマクロの開始を禁止する。
+	void macroConnection(bool online){ macroOnline_=online; if(!online){ macro_.cancel(Emit{this}); } }
+	void tickMacro(std::uint32_t now,bool ready){
+		if(!macroOnline_){ return; }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		if(conditionalPresence_.pending()){ return; }
+#endif
+		macro_.tick(now,ready && !reports_.front(),Emit{this});
+	}
+#endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 	// 信頼済みの設定処理からのみ呼び出し、許可・入力停止を同時に検査する。
 	std::size_t danceCount() const{ return danceTable_.count(); }
@@ -161,7 +259,7 @@ public:
 	void phaseConditionalPresence(bool armed,bool complete){ conditionalPresence_.phase(armed,complete); }
 	bool conditionalPresenceFailed() const{ return conditionalPresence_.failed(); }
 	std::uint32_t conditionalPresenceSeen() const{ return conditionalPresence_.seen(); }
-	void endConditionalPresence(bool accepted,bool replaySafe){ conditionalPresence_.end(accepted,replaySafe,[this](keycore::Event event){ engine_.event(event); }); }
+	void endConditionalPresence(bool accepted,bool replaySafe){ conditionalPresence_.end(accepted,replaySafe,[this](keycore::Event event){ logicalEvent(event); }); }
 	// 現在の左側実走査の証拠だけを返す。右側・論理入力を含めない。
 	bool localPresenceSample(std::uint32_t now,LocalPhysicalSample& out) const{
 		out={}; if(!quiet_.fresh(now)){ return false; }
@@ -191,6 +289,9 @@ public:
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 		if(conditionalPresence_.pending()){ return; }
 #endif
+#ifdef SS44_COMBO_MACRO_PREVIEW
+		combo_.tick(now,layers_.activeLayer(),[this](keycore::Event event){ engine_.event(event); });
+#endif
 		engine_.tick(now);
 	}
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
@@ -211,9 +312,7 @@ public:
 	// 右側の状態鮮度とUSB IN完了は呼出し側が保証する。設定許可そのものではない。
 	bool inputsReleased(std::uint32_t now,bool remoteReleased) const{
 		if(!quiet_.released(now) || !remoteReleased || reports_.front() || !(hid_.report()==keycore::Report{})){ return false; }
-#ifdef SS44_TAP_DANCE_PREVIEW
-		if(!engine_.idle()){ return false; }
-#endif
+		if(!logicalIdle()){ return false; }
 		for(const auto& state:states_){ if(state.down || state.held){ return false; } }
 		return true;
 	}

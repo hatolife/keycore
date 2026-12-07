@@ -38,6 +38,17 @@ case "$ss44_nkro" in
 		name="$name-nkro" ;;
 	*) printf 'Invalid KEYCORE_SS44_NKRO_PREVIEW\n' >&2; exit 2 ;;
 esac
+# Combo/Macroの評価版は試験割当を含むため独立した成果物にする。
+ss44_combo_macro=${KEYCORE_SS44_COMBO_MACRO_PREVIEW:-0}
+case "$ss44_combo_macro" in
+	0) ;;
+	1) [ "$board" = waveshare_rp2040_zero ] && [ "${KEYCORE_BOARD_DIR:-}" = "$root/keyboards/ss44" ] && [ "${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}" = 0 ] && [ "${KEYCORE_SS44_TAP_DANCE_PREVIEW:-0}" = 1 ] && [ "${KEYCORE_SS44_FIDO_LOCAL_PRESENCE:-0}" = 1 ] || { printf 'Combo/Macro requires guarded SS44 Tap Dance/local presence\n' >&2; exit 2; }
+		modules='debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal;tap_dance;combo;macro'
+		if [ "$ss44_nkro" = 1 ]; then modules="$modules;nkro"; fi
+		set -- "$@" -DKEYCORE_SS44_COMBO_MACRO_PREVIEW=ON "-DKEYCORE_MODULES=$modules"
+		name="$name-combo-macro" ;;
+	*) printf 'Invalid KEYCORE_SS44_COMBO_MACRO_PREVIEW\n' >&2; exit 2 ;;
+esac
 # 未評価のROSCはPico 1とSS44の明示評価版だけに接続する。
 entropy_eval=${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}
 case "$entropy_eval" in

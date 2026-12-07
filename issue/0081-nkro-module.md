@@ -2,7 +2,7 @@
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
 状態: 作業中
-進捗: NKRO選択式共通処理・SS44送信/記述子・Boot切替・生成経路を実装しホスト合格。ARMと実USB/OS/BIOS評価残り。
+進捗: SS44 NKRO/Boot選択式実装・固定依存ARM生成・UF2照合合格。実USB/OS/BIOS・FIDO同時動作評価残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -23,3 +23,7 @@
 7a961f5/de1e8af/51c9def: 既存Hidの参照カウントを共有しUsage 0x04〜0xdfの220bitと8bit修飾から29Bレポートを生成。Boot 8Bでは既存6KROのロールオーバーを維持する。NKROキューの形式切替では未送信履歴を破棄し現用状態を再送する。記述子はC/C++で共用、Report IDなし、LED出力1B、キーボードEP32B。GET_REPORTはキーボード入力のみ対応、FIDO/設定HID入口は既存経路を維持。SS44 Masterの出力にのみ接続し物理承認の入力源は変更しない。既定は6KROのまま。`KEYCORE_SS44_NKRO_PREVIEW=1 sh scripts/build-ss44-initial.sh` で独立したunified-nkro成果物を生成する。実験乱数構成との組合せは拒否する。
 
 固定ソース49deb242のアーカイブと変更ファイルのblob SHA照合済み。GCC/Clang C++14 ASan/UBSanの共通NKRO試験、記述子の入出力ビット長、選択/非選択と依存検査、重複キー/修飾、キュー溢れ、Boot切替・再送に合格。SS44の左右4+4キー・取消・解放を含むClang ASan/UBSan CTest 31/31（従来30件は従来構成、新規1件のみNKRO選択）成功。Pythonモジュール選択5/5・ステージ2/2、固定上流の隔離コピーに通常設定HIDとNCMの両方でステージ成功。ARM生成・実USB/OS/BIOS・実FIDO同時動作・実レポート遅延は未確認。NKRO版は試験専用とする。
+
+## 2026-12-07 共通処理・生成の進捗
+
+NKRO固定依存ARM生成 [47729806405](https://github.com/hatolife/KeyCore/actions/runs/47729806405) 成功。生成専用commit 836d2fc8b7beb2a393df7c8dccfba1c4c5bd3146（main 479cd4d相当）、artifact 16021311644、ZIP SHA256 5674a7b827c2c9af2be2232b80cd82ee8e5847a0544d7b2d637116d7921f4383、UF2 SHA256 34cbc6647b97d0803ff9a1cd506e40ee4a15c7101d352f03a0625fac4f86799f を照合。48KiB予約領域2771ブロックPASS。Flash payload 709376/999424B、静的RAM 225988/270336B（未配置44348B）。実行時ピーク・実USB、OS/BIOS、FIDO同時動作は未確認。既定6KROを維持。
