@@ -23,6 +23,30 @@ def image():
 	return bytearray(h+payload+names+b''.join(struct.pack('<10I',*e) for e in entries))
 
 
+def image_with_symbols(values=None):
+	# 実SDKのシンボル配置と同じ絶対値・ダミーセクションを模擬する。
+	b = image()
+	old_shoff, = struct.unpack_from('<I',b,32)
+	entries = [list(struct.unpack_from('<10I',b,old_shoff+i*40)) for i in range(6)]
+	data = b[:old_shoff]
+	old_names = bytes(data[entries[5][4]:entries[5][4]+entries[5][5]])
+	names = old_names+b'.strtab\0.symtab\0.stack1_dummy\0.scratch_y\0'
+	entries[5][4:6] = [len(data),len(names)]; data += names
+	entries[4][0] = names.index(b'.stack1_dummy'); entries[4][3] = 0x20040000
+	entries.append([names.index(b'.scratch_y'),8,3,0x20041000,0,128,0,0,4,0])
+	if values is None:
+		values = dict(zip(MODULE.LINKER_SYMBOLS,(0x20000040,0x20040000,0x20042000,0x20042000,0x20040c00,0x20041000)))
+	strings, symbols = bytearray(b'\0'), bytearray(16)
+	for name,value in values.items():
+		symbols += struct.pack('<IIIBBH',len(strings),value,0,16,0,0xfff1)
+		strings += name.encode('ascii')+b'\0'
+	entries.append([names.index(b'.strtab'),3,0,0,len(data),len(strings),0,0,1,0]); data += strings
+	entries.append([names.index(b'.symtab'),2,0,0,len(data),len(symbols),7,1,4,16]); data += symbols
+	struct.pack_into('<I',data,32,len(data)); struct.pack_into('<H',data,48,len(entries))
+	data += b''.join(struct.pack('<10I',*entry) for entry in entries)
+	return data
+
+
 class ElfSizeTest(unittest.TestCase):
 	def test_report(self):
 		r = MODULE.measure(image())
@@ -31,6 +55,7 @@ class ElfSizeTest(unittest.TestCase):
 		self.assertEqual(r['flash_mapped_section_bytes'],64)
 		self.assertEqual([e['name'] for e in r['ram_sections']],['.data','.bss','.stack_dummy'])
 		self.assertEqual(r['other_allocated_sections'],[])
+		self.assertEqual(r['linker_ram']['status'],'unavailable')
 
 	def test_ranges(self):
 		self.assertEqual(MODULE.union_size([(0,8),(4,12),(20,24),(20,22)]),16)
@@ -39,6 +64,25 @@ class ElfSizeTest(unittest.TestCase):
 		r = MODULE.measure(b)
 		self.assertEqual(r['ram_allocated_section_bytes'],64)
 		self.assertEqual(r['other_allocated_sections'][0]['name'],'.stack_dummy')
+
+	def test_linker_bounds(self):
+		r = MODULE.measure(image_with_symbols())['linker_ram']
+		self.assertEqual(r['status'],'available')
+		self.assertEqual(r['heap_address_span_bytes'],0x40000-64)
+		self.assertEqual(r['stacks'],[{'core':0,'linker_reserved_bytes':0,'contiguous_bytes_below_top':3968,'bytes_below_reservation':3968},{'core':1,'linker_reserved_bytes':1024,'contiguous_bytes_below_top':4096,'bytes_below_reservation':3072}])
+
+	def test_linker_bounds_errors(self):
+		values = dict(zip(MODULE.LINKER_SYMBOLS,(0x20000040,0x20040000,0x20042000,0x20042000,0x20040c00,0x20041000)))
+		for key,value,status in [('__end__',0x20000020,'overlapping_layout'),('__HeapLimit',0x20041000,'unsupported_linker_layout'),('__StackOneBottom',0x20040800,'unsupported_linker_layout')]:
+			bad = dict(values); bad[key] = value
+			self.assertEqual(MODULE.measure(image_with_symbols(bad))['linker_ram']['status'],status)
+		del values['__StackBottom']
+		self.assertEqual(MODULE.measure(image_with_symbols(values))['linker_ram']['status'],'unavailable')
+		b = image_with_symbols(); shoff, = struct.unpack_from('<I',b,32)
+		for field,value in [(6,99),(9,0),(4,len(b))]:
+			bad = b[:]; struct.pack_into('<I',bad,shoff+8*40+field*4,value)
+			with self.assertRaises(ValueError):
+				MODULE.measure(bad)
 
 	def test_invalid(self):
 		b = image()
