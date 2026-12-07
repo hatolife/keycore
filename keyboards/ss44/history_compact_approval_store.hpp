@@ -33,6 +33,7 @@ private:
 	Source source_=Source::Invalid;
 	R state_=R::Idle;
 	std::uint32_t revision_=0;
+	std::uint64_t device_=0;
 	std::size_t usedBytes_=0;
 	bool booted_=false,historyOperation_=false,resizing_=false;
 	std::uint64_t serial_=0,proposal_=0;
@@ -51,7 +52,7 @@ private:
 		source_=source; revision_=view.revision; usedBytes_=view.usedBytes; limits_=view.limits; committedCount_=view.count;
 		for(std::size_t i=0;i<view.count;++i){ const auto& e=view.entries[i]; committed_[i]={e.info,e.nameLength,e.name}; }
 	}
-	bool validContext(keycore::HistoryResizeContext c) const{ return ready() && !pending() && source_==Source::CompactV2 && c.device==BoardId && c.session && c.revision==revision_; }
+	bool validContext(keycore::HistoryResizeContext c) const{ return ready() && !pending() && source_==Source::CompactV2 && c.device==device_ && c.session && c.revision==revision_; }
 	static bool same(keycore::HistoryResizeContext a,keycore::HistoryResizeContext b){ return a.device==b.device && a.session==b.session && a.revision==b.revision; }
 	static bool same(const keycore::HistoryEditRequest& a,const keycore::HistoryEditRequest& b){ return a.kind==b.kind && a.id==b.id && a.evict==b.evict && a.protection==b.protection && a.nameLength==b.nameLength && a.name==b.name; }
 	void clearProposal(){ proposal_=0; resizing_=false; }
@@ -80,8 +81,8 @@ public:
 	Source source() const{ return source_; }
 	std::uint32_t revision() const{ return revision_; }
 	std::size_t usedBytes() const{ return usedBytes_; }
-	bool restoreAtBoot(){
-		if(booted_){ return false; } booted_=true;
+	bool restoreAtBoot(std::uint64_t device=BoardId){
+		if(booted_ || !device){ return false; } booted_=true; device_=device;
 		View view{}; const auto source=service_.bootProbe(current_,scratch_,view,{3,3});
 		if(source==Source::Invalid){ return false; }
 		if(source!=Source::Empty){ const auto* e=active(view); if(!e || !runtime_.restoreAtBoot(*e,reserved_,scratch_)){ return false; } }
@@ -183,6 +184,20 @@ public:
 		const auto index=request[8],part=request[9]; if(index>=committedCount_ || part>=4){ return 2; }
 		for(std::size_t i=10;i<request.size();++i){ if(request[i]){ return 2; } }
 		keycore::imageWrite32(response.data()+4,revision_); std::copy_n(committed_[index].name.data()+part*8,8,response.data()+8); return 0;
+	}
+	// 確定履歴だけをKCHI v2として返す。全画像の追加バッファは確保しない。
+	template<class Guard> bool readCommittedHistoryImage(keycore::HistoryResizeContext c,std::uint32_t id,std::uint8_t* out,std::size_t capacity,std::size_t& written,Guard guard){
+		written=0;
+		if(!out || capacity<CompleteImage::ImageBytes){ return false; }
+		std::fill_n(out,CompleteImage::ImageBytes,0);
+		if(!id || !validContext(c) || proposal_ || !guard()){ return false; }
+		View view{}; if(service_.read(current_,scratch_,view,guard)!=Source::CompactV2 || view.revision!=revision_){ return false; }
+		for(std::size_t i=0;i<view.count;++i){
+			const auto& e=view.entries[i]; if(e.info.id!=id){ continue; }
+			if(CompleteImage::encodeTo(codec_,BoardId,e,scratch_,out,capacity) && guard()){ written=CompleteImage::ImageBytes; return true; }
+			std::fill_n(out,CompleteImage::ImageBytes,0); return false;
+		}
+		return false;
 	}
 	// 準備時の確定画像を既存候補領域に保持し、別の全画像領域を追加しない。
 	template<class Guard> bool prepareHistoryEdit(keycore::HistoryResizeContext c,const keycore::HistoryEditRequest& request,keycore::HistoryEditStatus& status,std::uint64_t& id,Guard guard){

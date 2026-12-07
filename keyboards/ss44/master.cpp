@@ -53,6 +53,10 @@ extern "C" bool is_req_button_pending(void);
 #include <reserved_keymap_store.hpp>
 #ifdef SS44_HISTORY48_PREVIEW
 #include "history_approval_store.hpp"
+#ifdef SS44_COMPACT_HISTORY_PREVIEW
+#include "history_compact_approval_store.hpp"
+#include "history_complete_runtime.hpp"
+#endif
 #include <history_configuration_feature.hpp>
 #include <flash/staged_history_port.hpp>
 #ifdef SS44_MANAGER_NCM_PREVIEW
@@ -99,7 +103,7 @@ extern "C" std::uint32_t keycore_usb_generation(void);
 extern "C" bool is_busy(void);
 namespace {
 Keymap map=defaultKeymap();
-#if defined(SS44_COMBO_MACRO_PREVIEW) || defined(SS44_ONE_SHOT_OVERRIDE_PREVIEW)
+#if !defined(SS44_COMPACT_HISTORY_PREVIEW) && (defined(SS44_COMBO_MACRO_PREVIEW) || defined(SS44_ONE_SHOT_OVERRIDE_PREVIEW))
 Master master(map,300,24,60,nullptr,175
 #ifdef SS44_COMBO_MACRO_PREVIEW
 	,&previewInputExtensions()
@@ -117,8 +121,15 @@ PioHalfDuplex port(pio1,SplitPin,0,1);
 DynamicKeymap dynamic(map.data(),KeyCount,Layers);
 #ifdef SS44_MANAGER_NCM_PREVIEW
 // NCMと旧設定HIDの受信画像・トランザクションを二重に保持しない。
-HistoryRuntime importRuntime(master,dynamic);
-HistoryRuntime::Legacy importScratch{};
+#ifdef SS44_COMPACT_HISTORY_PREVIEW
+using ManagerRuntime=HistoryCompleteRuntime;
+ManagerRuntime::Legacy importScratch{};
+ManagerRuntime importRuntime(master,dynamic,importScratch,FidoCaptureMask);
+#else
+using ManagerRuntime=HistoryRuntime;
+ManagerRuntime importRuntime(master,dynamic);
+ManagerRuntime::Legacy importScratch{};
+#endif
 #else
 Configuration config(dynamic,BoardId);
 #ifdef SS44_RAM_CONFIG_PREVIEW
@@ -180,7 +191,11 @@ std::uint32_t releaseMask=0;
 bool writeCheck();
 #ifdef SS44_HISTORY48_PREVIEW
 StagedRp2040History48Port approvalPort(writeCheck);
+#ifdef SS44_COMPACT_HISTORY_PREVIEW
+HistoryCompactApprovalStore<Master,StagedRp2040History48Port> approvalStore(master,dynamic,approvalPort,FidoCaptureMask);
+#else
 HistoryApprovalStore<Master,StagedRp2040History48Port> approvalStore(master,dynamic,approvalPort);
+#endif
 #ifndef SS44_MANAGER_NCM_PREVIEW
 ConfigApprovalFlow<Master,KeyCount*Layers,decltype(approvalStore),DanceSaveTarget<DanceCapacity>> approvalFlow(master,dynamic,approvalStore,BoardId,ConfigApprovalGesture,ApprovalPolicyAllowed,ConfigInitialWaitMs,ConfigSessionMs,ConfigSaveMs,ConfigExternalApproval,ConfigSourceGap);
 #endif
@@ -539,7 +554,7 @@ std::uint64_t webDeviceId(){
 	pico_unique_board_id_t id; pico_get_unique_board_id(&id); std::uint64_t value=0;
 	for(std::size_t i=0;i<sizeof(id.id) && i<8;++i){ value|=std::uint64_t(id.id[i])<<(i*8); } return value;
 }
-auto& web(){ static WebBoard board; static ManagerNcm<WebBoard,HistoryRuntime,decltype(approvalStore)> runtime(managerAccess,board,importRuntime,importScratch,approvalStore,webDeviceId()); return runtime; }
+auto& web(){ static WebBoard board; static ManagerNcm<WebBoard,ManagerRuntime,decltype(approvalStore)> runtime(managerAccess,board,importRuntime,importScratch,approvalStore,webDeviceId()); return runtime; }
 void resetWeb(){ web().reset(); }
 bool webWriteCheck(){ return web().writeCheck(); }
 #endif
@@ -549,7 +564,11 @@ bool webWriteCheck(){ return web().writeCheck(); }
 extern "C" bool keycore_restore_at_boot(void){
 	if(initialized || get_core_num()!=0){ return false; }
 #ifdef SS44_HISTORY48_PREVIEW
+#ifdef SS44_COMPACT_HISTORY_PREVIEW
+	return approvalStore.restoreAtBoot(webDeviceId());
+#else
 	return approvalStore.restoreAtBoot();
+#endif
 #else
 	static StartupRestore<KeyCount*Layers> restore;
 	Rp2040FlashPort reader;

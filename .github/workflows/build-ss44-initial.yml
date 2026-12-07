@@ -65,6 +65,11 @@ jobs:
             export KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=1
             suffix="$suffix-one-shot-override"
           fi
+          export KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=0
+          if [ -f .ci/ss44-initial-request.txt ] && grep -qx 'variant=compact-history' .ci/ss44-initial-request.txt; then
+            export KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1
+            suffix="$suffix-compact-history"
+          fi
           printf 'SS44_ARTIFACT_SUFFIX=%s\n' "$suffix" >> "$GITHUB_ENV"
           sh scripts/build-ss44-initial.sh
           out=build/external-waveshare_rp2040_zero-integrated-unified${suffix}-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm

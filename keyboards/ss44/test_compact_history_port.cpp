@@ -177,7 +177,7 @@ using Approval=HistoryCompactApprovalStore<Master,Port>;
 struct ApprovalFixture {
 	Keymap actions=defaultKeymap(); DynamicKeymap map{actions.data(),KeyCount,Layers}; Master master{actions,175,10,60}; Approval store;
 	explicit ApprovalFixture(Port& p):store(master,map,p,Reserved){}
-	bool boot(Port& p){ p.boot=true; const bool result=store.restoreAtBoot(); p.boot=false; return result; }
+	bool boot(Port& p,std::uint64_t device=BoardId){ p.boot=true; const bool result=store.restoreAtBoot(device); p.boot=false; return result; }
 	void scan(std::uint32_t now){ master.scan(now,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){}); }
 	R finish(bool allowApply=true){ auto yes=[](){return true;}; for(unsigned i=0;i<110 && store.pending();++i){ store.advance(yes,[&](){return HistoryApplyEvidence{5,allowApply,true};}); } return store.state(); }
 };
@@ -298,4 +298,19 @@ void testCompactHistoryManager(){
 	Approval::HistoryView view{}; CHECK(writer.prepareResize(peer,2,{2,2},nullptr,0,view,target,clock,yes) && target && view.status==HistorySnapshotResizeStatus::AwaitingConfirmation); CHECK(coordinator.physical(2,5)); CHECK(writer.confirm(peer,target,true,clock,yes)==Result::Pending && advance()==Result::Saved);
 	CHECK(f.store.revision()==3); f.store.diagnostic(response); CHECK(response[5]==2 && response[6]==2 && response[8]==1);
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); std::cout<<"compact history port PASS\n"; }
+void testDeviceAndHistoryRead(){
+	Port p; ApprovalFixture f(p); constexpr std::uint64_t device=0x1122334455667788ull; CHECK(f.boot(p,device)); auto yes=[](){return true;};
+	CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
+	Approval::SaveImage baseline{},actual{}; CHECK(f.store.captureManagerSave(baseline)); std::size_t n=0;
+	CHECK(!f.store.readCommittedHistoryImage({BoardId,1,1},1,actual.data(),actual.size(),n,yes) && !n);
+	CHECK(!f.store.readCommittedHistoryImage({device,1,2},1,actual.data(),actual.size(),n,yes) && !n);
+	CHECK(!f.store.readCommittedHistoryImage({device,1,1},99,actual.data(),actual.size(),n,yes) && !n);
+	CHECK(f.store.readCommittedHistoryImage({device,1,1},1,actual.data(),actual.size(),n,yes) && n==actual.size() && baseline==actual);
+	unsigned calls=0; CHECK(!f.store.readCommittedHistoryImage({device,1,1},1,actual.data(),actual.size(),n,[&](){return ++calls<5;}) && !n && std::all_of(actual.begin(),actual.end(),[](std::uint8_t b){return b==0;}));
+	HistoryEditRequest edit{}; edit.id=1; edit.nameLength=1; edit.name[0]='D'; HistoryEditStatus status{}; std::uint64_t proposal=0;
+	CHECK(!f.store.prepareHistoryEdit({BoardId,1,1},edit,status,proposal,yes));
+	CHECK(f.store.prepareHistoryEdit({device,1,1},edit,status,proposal,yes) && proposal);
+	CHECK(!f.store.readCommittedHistoryImage({device,1,1},1,actual.data(),actual.size(),n,yes));
+	CHECK(f.store.confirmHistoryEdit({device,1,1},edit,proposal,true,yes)==StagedStoreResult::Pending && f.finish()==R::Saved);
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); std::cout<<"compact history port PASS\n"; }

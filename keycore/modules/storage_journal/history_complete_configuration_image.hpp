@@ -10,21 +10,22 @@ public:
 	using Image=std::array<std::uint8_t,ImageBytes>;
 	using Entry=typename Codec::Entry;
 private:
-	static bool overlaps(const Image& out,const std::uint8_t* data,std::size_t size){
+	static bool overlaps(const std::uint8_t* out,const std::uint8_t* data,std::size_t size){
 		if(!data || !size){ return false; }
-		const auto a=reinterpret_cast<std::uintptr_t>(out.data()),b=reinterpret_cast<std::uintptr_t>(data);
-		return b>=a?b-a<out.size():a-b<size;
+		const auto a=reinterpret_cast<std::uintptr_t>(out),b=reinterpret_cast<std::uintptr_t>(data);
+		return b>=a?b-a<ImageBytes:a-b<size;
 	}
 public:
 	// 候補の全検証後にだけ出力する。別名の入力を拒否する。
-	static bool encode(const Codec& codec,std::uint32_t board,const Entry& e,InputExtensionsConfig& scratch,Image& out){
-		if(!codec.validConfiguration(board,e,scratch) || overlaps(out,e.keymap,Codec::KeymapSize) || overlaps(out,e.dance,e.danceSize) || overlaps(out,e.extensions,e.extensionsSize)){ return false; }
-		out.fill(0); auto* p=out.data(); p[0]='K'; p[1]='C'; p[2]='H'; p[3]='I'; p[4]=2;
+	static bool encodeTo(const Codec& codec,std::uint32_t board,const Entry& e,InputExtensionsConfig& scratch,std::uint8_t* out,std::size_t capacity){
+		if(!out || capacity<ImageBytes || !codec.validConfiguration(board,e,scratch) || overlaps(out,e.keymap,Codec::KeymapSize) || overlaps(out,e.dance,e.danceSize) || overlaps(out,e.extensions,e.extensionsSize)){ return false; }
+		std::fill_n(out,ImageBytes,0); auto* p=out; p[0]='K'; p[1]='C'; p[2]='H'; p[3]='I'; p[4]=2;
 		imageWrite32(p+8,Codec::KeymapSize); imageWrite32(p+12,static_cast<std::uint32_t>(e.danceSize)); imageWrite32(p+16,static_cast<std::uint32_t>(e.extensionsSize));
 		p+=HeaderBytes; std::copy_n(e.keymap,Codec::KeymapSize,p); p+=Codec::KeymapSize; std::copy_n(e.dance,e.danceSize,p); p+=e.danceSize;
 		if(e.extensionsSize){ std::copy_n(e.extensions,e.extensionsSize,p); }
 		return true;
 	}
+	static bool encode(const Codec& codec,std::uint32_t board,const Entry& e,InputExtensionsConfig& scratch,Image& out){ return encodeTo(codec,board,e,scratch,out.data(),out.size()); }
 	// 旧版を暗黙に受理せず、全検証が成功した場合だけ借用ビューを返す。
 	static bool view(const Codec& codec,std::uint32_t board,const Image& image,InputExtensionsConfig& scratch,Entry& out){
 		out={}; const auto* p=image.data();
