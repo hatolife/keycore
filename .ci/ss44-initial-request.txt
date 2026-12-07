@@ -3,4 +3,5 @@ variant=combo-macro
 variant=one-shot-override
 variant=compact-history
 variant=runtime-stack
-source=367a931b040608f9c5f2f1b498985d4deb87a328
+variant=runtime-memory
+source=a9acc230c5159d958d77a2d5b2a1db96cc069aad

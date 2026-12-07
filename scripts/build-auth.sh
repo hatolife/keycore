@@ -235,6 +235,14 @@ case "$stack_eval" in
 		name="$name-stack16-8" ;;
 	*) printf 'Invalid KEYCORE_RUNTIME_STACK_EVALUATION\n' >&2; exit 2 ;;
 esac
+# 実行時計測は拡張スタックを確保した隔離評価版だけに接続する。
+memory_eval=${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}
+case "$memory_eval" in
+	0) ;;
+	1) [ "$stack_eval" = 1 ] || { printf 'Runtime memory evaluation requires extended stacks\n' >&2; exit 2; }
+		name="$name-memory-evaluation" ;;
+	*) printf 'Invalid KEYCORE_RUNTIME_MEMORY_EVALUATION\n' >&2; exit 2 ;;
+esac
 # 前回のCMakeキャッシュや生成物を再利用しない。
 mkdir -p "$root/build"
 run=$(mktemp -d "$root/build/$name.XXXXXX")
@@ -296,6 +304,7 @@ if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLE
 if [ "$ram_config" = 1 ] || [ "$ss44_presence" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
 if [ "$write_save" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_SAVE_WRITE=ON; fi
 # GCCの関数単位フレーム情報を明示評価時だけ生成する。実行時ピークとは別に扱う。
+if [ "$memory_eval" = 1 ]; then python3 "$root/scripts/stage-runtime-memory.py" "$source"; fi
 stack_report=${KEYCORE_STACK_USAGE_REPORT:-0}
 case "$stack_report" in
 	0) ;;
@@ -331,6 +340,14 @@ out="$root/build/$name"
 mkdir -p "$out"
 cp "$run/elf-size.json" "$out/elf-size.json"
 cp "$run/size.json" "$out/size.json"
+if [ "$memory_eval" = 1 ]; then
+	# 評価版のELFはデバッガーから数値を確認するために保存する。
+	arm-none-eabi-objdump -d --disassemble=_sbrk_r "$build/pico_fido.elf" > "$out/runtime-memory-sbrk.txt"
+	grep -q '<__wrap__sbrk>' "$out/runtime-memory-sbrk.txt" || { printf 'Runtime memory sbrk wrapper not linked\n' >&2; exit 1; }
+	cp "$build/pico_fido.elf" "$out/runtime-memory.elf"
+else
+	rm -f "$out/runtime-memory.elf" "$out/runtime-memory-sbrk.txt"
+fi
 if [ "$stack_report" = 1 ]; then
 	python3 "$root/scripts/stack-usage.py" "$build" --output "$out/stack-usage.json"
 else

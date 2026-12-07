@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: HTTP要求即時消去・実TLS認証/鍵失効試験済み、継続状態・製品統合・実機評価残り
+進捗: HTTP/TLS鍵失効・乱数失敗時全出力消去・Release消去呼出し検査済み。製品統合・実機残り。
 
 ## 目的
 
@@ -82,3 +82,5 @@ minimal/integratedの固定版Pico Fido PIN経路にGCC/Clang cleanup属性に�
 ## 2026-12-04 HTTP入力の即時消去
 
 HTTP受信枠の要求データをdispatch直後（成功・失敗とも）に消去し、応答配送に必要な状態だけを保持する。b9242e7、cb660c7、f6a65d8。受信枠・交換試験（8192a79、c05a66f）はGCC/Clang C++14 ASan/UBSan各2/2 PASS。TLS/lwIP/ブラウザーの別所有バッファ、実機と全体回帰は未確認。
+
+2026-12-08: 1643efaの実CTR_DRBG結合負試験で1,024B一括生成途中の再シード失敗でも生成済み部分を含む全出力消去を確認。GCC/Clang ASan/UBSanおよびReleaseのSecretBuffer消去呼出し確認PASS。スタック残留/実機RAM全体の消去を保証しない。
