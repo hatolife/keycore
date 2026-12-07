@@ -59,7 +59,7 @@ public:
 			store_.diagnostic(baseline_);
 			std::uint32_t current=0;
 			auto guard=[&](){ ConfigPacket after{}; store_.diagnostic(after); return after==baseline_ && allowed(peer,now,current) && current==session; };
-			const bool sameRevision=baseline_[4]==3 && baseline_[9] && imageRead32(baseline_.data()+12)==revision;
+			const bool sameRevision=(baseline_[4]==3 || baseline_[4]==5) && baseline_[9] && imageRead32(baseline_.data()+12)==revision;
 			const bool ok=sameRevision && readImage(store_,{device_,peer.channel,revision},id,out,capacity,written,guard,0);
 			const bool released=coordinator_.finishRead(ticket);
 			if(!ok || !released || !guard() || !written){ if(written<=capacity){ std::fill_n(out,written,0); } written=0; clear(); return sameRevision?S::Failed:S::Conflict; }

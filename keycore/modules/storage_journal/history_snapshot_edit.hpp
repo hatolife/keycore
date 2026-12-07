@@ -1,7 +1,7 @@
 #pragma once
 #include "history_snapshot.hpp"
 namespace keycore {
-enum class HistoryEditKind { Rename, SetProtection, DuplicateProfile, SelectProfile, RestoreHistory, Remove };
+enum class HistoryEditKind { Rename, SetProtection, DuplicateProfile, SelectProfile, RestoreHistory, Remove, MigrateFormat=7, DowngradeFormat=8 };
 enum class HistoryEditStatus { Invalid, Conflict, Protected, CapacityExceeded, SelectionRequired, Unchanged, Ready };
 struct HistoryEditRequest {
 	HistoryEditKind kind=HistoryEditKind::Rename;

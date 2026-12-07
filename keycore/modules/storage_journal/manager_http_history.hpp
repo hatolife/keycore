@@ -71,8 +71,13 @@ public:
 				if(!peer.connection || !writer_.prepareSave(peer,target,clock,guard,compare?reinterpret_cast<const std::uint8_t*>(req.body.data):nullptr,compare?req.body.size:0) || !target){ return S::Denied; }
 			}else{
 				const auto* p=reinterpret_cast<const std::uint8_t*>(req.body.data); const auto revision=imageRead32(p); const auto kind=p[4];
-				if(!revision || kind>6){ return S::Invalid; }
-				if(kind==6){
+				if(!revision || kind>8){ return S::Invalid; }
+				if(kind==7 || kind==8){
+					for(std::size_t i=5;i<48;++i){ if(p[i]){ return S::Invalid; } }
+					HistoryEditRequest edit{}; edit.kind=static_cast<HistoryEditKind>(kind); HistoryEditStatus status;
+					if(!writer_.prepareEdit(peer,revision,edit,status,target,clock,guard)){ return S::Denied; }
+					if(!target){ return S::Conflict; }
+				}else if(kind==6){
 					std::array<std::uint32_t,10> selected{}; const auto count=p[7];
 					if(!p[6] || unsigned(p[5])+p[6]>10 || count>selected.size()){ return S::Invalid; }
 					for(std::size_t i=0;i<selected.size();++i){ selected[i]=imageRead32(p+8+i*4); if((i<count)!=bool(selected[i])){ return S::Invalid; } }
