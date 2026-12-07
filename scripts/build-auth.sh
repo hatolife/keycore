@@ -279,6 +279,13 @@ fi
 if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON; fi
 if [ "$ram_config" = 1 ] || [ "$ss44_presence" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
 if [ "$write_save" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_SAVE_WRITE=ON; fi
+# GCCの関数単位フレーム情報を明示評価時だけ生成する。実行時ピークとは別に扱う。
+stack_report=${KEYCORE_STACK_USAGE_REPORT:-0}
+case "$stack_report" in
+	0) ;;
+	1) export CFLAGS="${CFLAGS:-} -fstack-usage" CXXFLAGS="${CXXFLAGS:-} -fstack-usage" ;;
+	*) printf 'Invalid KEYCORE_STACK_USAGE_REPORT\n' >&2; exit 2 ;;
+esac
 cmake -S "$source" -B "$build" -G Ninja -DPICO_BOARD="$board" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DENABLE_EDDSA=OFF -DENABLE_PQC=OFF -DPICOKEYS_FETCH_DEPS_ON_DEMAND=OFF -DKEYCORE_ROOT="$root/keycore" "$@"
 cmake --build "$build"
 [ -s "$build/pico_fido.uf2" ] || { printf 'UF2 not found\n' >&2; exit 1; }
@@ -308,6 +315,11 @@ out="$root/build/$name"
 mkdir -p "$out"
 cp "$run/elf-size.json" "$out/elf-size.json"
 cp "$run/size.json" "$out/size.json"
+if [ "$stack_report" = 1 ]; then
+	python3 "$root/scripts/stack-usage.py" "$build" --output "$out/stack-usage.json"
+else
+	rm -f "$out/stack-usage.json"
+fi
 # コンパイル・インクルード・リンクの調査資料をローカルに保存する。
 cp "$build/compile_commands.json" "$out/compile_commands.json"
 cp "$build/pico_fido.elf.map" "$out/pico_fido.elf.map"

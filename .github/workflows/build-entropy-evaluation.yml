@@ -31,6 +31,7 @@ jobs:
           export PICO_SDK_PATH="$PWD/third_party/local/pico-sdk"
           export CMAKE_PREFIX_PATH="$PWD/build/picotool-install"
           export KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1
+          export KEYCORE_STACK_USAGE_REPORT=1
           sh scripts/build-auth.sh minimal
           sh scripts/build-auth.sh integrated
           for mode in minimal integrated; do
@@ -43,3 +44,17 @@ jobs:
           sha256sum "$dir/pico_fido.uf2"
           cat "$dir/size.json" "$dir/elf-size.json"
           git rev-parse HEAD
+          mkdir -p artifacts
+          for dir in build/pico-minimal-entropy-evaluation build/pico-integrated-entropy-evaluation build/external-waveshare_rp2040_zero-integrated-entropy-evaluation-split-v2; do
+            dst="artifacts/$(basename "$dir")"
+            mkdir -p "$dst"
+            cp "$dir/pico_fido.uf2" "$dir/size.json" "$dir/elf-size.json" "$dir/stack-usage.json" "$dir/source-revisions.txt" "$dst/"
+            (cd "$dst" && sha256sum pico_fido.uf2 > SHA256SUMS)
+            git rev-parse HEAD > "$dst/keycore-commit.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-entropy-evaluation-not-for-distribution
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
