@@ -19,6 +19,8 @@ private:
 	Port& port_;
 	Flash flash_;
 	Journal journal_;
+	typename Store::LegacyJournal legacyJournal_;
+	typename Store::LegacyImage legacyKeys_{};
 	Store store_;
 	bool active_=false,faulted_=false;
 	R state_=R::Idle;
@@ -51,6 +53,16 @@ public:
 		view={};
 		if(active_ || faulted_ || pending() || state_==R::CommitUncertain || !port_.onCore0()){ return Source::Invalid; }
 		return store_.load(image,scratch,view);
+	}
+	// 起動時の全保存形式の判定。旧8KiBはRAM変換だけを行う。
+	Source bootProbe(Payload& image,InputExtensionsConfig& scratch,View& view,HistoryLimits limits){
+		view={};
+		if(active_ || faulted_ || pending() || state_==R::CommitUncertain || !port_.onCore0()){ return Source::Invalid; }
+		auto old=flash_.legacy(); return store_.probe(legacyJournal_,old,legacyKeys_,image,scratch,limits,view);
+	}
+	template<class Guard> R beginInitialize(Payload& image,InputExtensionsConfig& scratch,HistoryLimits limits,Source expected,const Entry* initial,bool confirmed,Guard guard){
+		if(pending()){ return R::Conflict; }
+		return write([&](){ auto old=flash_.legacy(); return store_.beginInitialize(legacyJournal_,old,legacyKeys_,image,scratch,limits,expected,initial,confirmed,guard); });
 	}
 	// 認証・世代確認を外側と共有排他区間内で実施し、失敗時に借用ビューを公開しない。
 	template<class Guard> Source read(Payload& image,InputExtensionsConfig& scratch,View& view,Guard guard){

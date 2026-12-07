@@ -3,6 +3,7 @@
 #include <array>
 #include <algorithm>
 namespace keycore {
+enum class JournalLoadStatus { Valid, Uncommitted, Invalid };
 enum class JournalSaveStep { Idle, Pending, Saved, Aborted, Failed, CommitUncertain };
 // バックエンドは独立した2スロットを所有し、ページ単位の書き込みを提供する。
 // 作業バッファをインスタンスに保持するため、組込みでは静的に確保し単一の実行文脈から使用する。
@@ -11,7 +12,7 @@ template<std::size_t N,std::size_t Page> class StorageJournal {
 	static constexpr std::size_t Body=((N+12+Page-1)/Page)*Page;
 	using Bytes=std::array<std::uint8_t,Body>;
 	using Marker=std::array<std::uint8_t,Page>;
-	struct Record { bool valid=false; std::uint32_t generation=0; };
+	struct Record { bool valid=false,blank=false; std::uint32_t generation=0; };
 	Bytes body_{};
 	Marker page_{};
 	JournalSaveStep state_=JournalSaveStep::Idle;
@@ -26,6 +27,7 @@ template<std::size_t N,std::size_t Page> class StorageJournal {
 		if(!b.read(slot,Body,page_.data(),Page) || !b.read(slot,0,body_.data(),Body)){ return false; }
 		const auto* p=body_.data();
 		r.valid=committed(page_) && p[0]=='K' && p[1]=='C' && p[2]=='J' && p[3]==1 && imageRead32(p+8+N)==keymapCrc(p,8+N);
+		r.blank=std::all_of(page_.begin(),page_.end(),[](std::uint8_t v){ return v==0xff; });
 		r.generation=imageRead32(p+4); return true;
 	}
 	static int latest(const Record& a,const Record& b){
@@ -106,13 +108,18 @@ public:
 		static_assert(Sector>=Page && Sector%Page==0 && VerifyBytes>=Page && VerifyBytes%Page==0,"invalid prepared save geometry");
 		return advanceSaveImpl(b,guard,Sector,[&](unsigned slot,std::size_t offset){ return b.eraseSector(slot,offset); },VerifyBytes);
 	}
-	template<class Backend> bool load(Backend& b,Payload& out){
-		if(pending()){ return false; }
-		Record a,brec; if(!read(b,0,a) || !read(b,1,brec)){ return false; }
-		const int slot=latest(a,brec); if(slot<0){ return false; }
-		if(slot==0){ Record selected; if(!read(b,0,selected) || !selected.valid || selected.generation!=a.generation){ return false; } }
-		std::copy_n(body_.begin()+8,N,out.begin()); return true;
+	// 読取り失敗・曖昧な世代・破損マーカーを未確定状態から区別する。
+	template<class Backend> JournalLoadStatus loadStatus(Backend& b,Payload& out){
+		using S=JournalLoadStatus;
+		if(pending()){ return S::Invalid; }
+		Record a,brec; if(!read(b,0,a) || !read(b,1,brec)){ return S::Invalid; }
+		const int slot=latest(a,brec);
+		if(slot==-1 && a.blank && brec.blank){ return S::Uncommitted; }
+		if(slot<0){ return S::Invalid; }
+		if(slot==0){ Record selected; if(!read(b,0,selected) || !selected.valid || selected.generation!=a.generation){ return S::Invalid; } }
+		std::copy_n(body_.begin()+8,N,out.begin()); return S::Valid;
 	}
+	template<class Backend> bool load(Backend& b,Payload& out){ return loadStatus(b,out)==JournalLoadStatus::Valid; }
 	// 古い有効スロットは消さず、書き込みと読み戻しが成功した後だけコミットマーカーを書く。
 	template<class Backend> bool save(Backend& b,const Payload& data){
 		if(!beginSave(b,data)){ return false; }

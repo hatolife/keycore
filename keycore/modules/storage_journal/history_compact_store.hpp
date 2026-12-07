@@ -3,7 +3,7 @@
 #include <history_compact_edit.hpp>
 #include <history_store.hpp>
 namespace keycore {
-enum class CompactHistorySource { Invalid, LegacyV1, CompactV2 };
+enum class CompactHistorySource { Invalid, LegacyV1, CompactV2, Empty, Legacy8KiB };
 // 既存のジャーナルと作業領域を借用する移行・通常保存入口。旧ストアとの同時利用は禁止する。
 // 呼出し側は共有排他・物理承認・接続世代と実効承認キーを保証する。製品からは未接続。
 template<class Codec,std::size_t Page,std::size_t Sector,class Backend> class HistoryCompactStore {
@@ -13,6 +13,8 @@ public:
 	using Entry=typename Codec::Entry;
 	using Journal=StorageJournal<std::tuple_size<Payload>::value,Page>;
 	using R=HistoryStoreResult;
+	using LegacyJournal=StorageJournal<Codec::KeymapSize,Page>;
+	using LegacyImage=typename LegacyJournal::Payload;
 private:
 	Backend& backend_;
 	Journal& journal_;
@@ -47,6 +49,44 @@ public:
 		if(image[3]==1 && codec_.viewLegacy(board_,geometry_,image,scratch,out)){ return CompactHistorySource::LegacyV1; }
 		if(image[3]==2 && codec_.decode(board_,geometry_,image,scratch,out)){ return CompactHistorySource::CompactV2; }
 		return CompactHistorySource::Invalid;
+	}
+	// 両バンクが未確定の場合だけ旧8KiBを読む。I/O異常や意味的破損ではフォールバックしない。
+	template<class Old> CompactHistorySource probe(LegacyJournal& legacyJournal,Old& old,LegacyImage& keys,Payload& image,InputExtensionsConfig& scratch,HistoryLimits limits,View& out){
+		using S=CompactHistorySource; out={};
+		if(blocked() || !geometryMatches()){ return S::Invalid; }
+		const auto result=journal_.loadStatus(backend_,image);
+		if(result==JournalLoadStatus::Valid){
+			if(image[3]==1 && codec_.viewLegacy(board_,geometry_,image,scratch,out)){ return S::LegacyV1; }
+			if(image[3]==2 && codec_.decode(board_,geometry_,image,scratch,out)){ return S::CompactV2; }
+			return S::Invalid;
+		}
+		if(result!=JournalLoadStatus::Uncommitted){ return S::Invalid; }
+		const auto previous=legacyJournal.loadStatus(old,keys);
+		if(previous==JournalLoadStatus::Valid){
+			if(!codec_.fromLegacyKeymap(board_,geometry_,limits,keys,scratch,image) || !codec_.decode(board_,geometry_,image,scratch,out)){ return S::Invalid; }
+			return S::Legacy8KiB;
+		}
+		if(previous!=JournalLoadStatus::Uncommitted){ return S::Invalid; }
+		image.fill(0); return S::Empty;
+	}
+	// 初期保存と旧8KiB移行を明示的に分ける。旧データを上書きせず、新領域にだけ確定する。
+	template<class Old,class Guard> R beginInitialize(LegacyJournal& legacyJournal,Old& old,LegacyImage& keys,Payload& image,InputExtensionsConfig& scratch,HistoryLimits limits,CompactHistorySource expected,const Entry* initial,bool confirmed,Guard guard){
+		using S=CompactHistorySource;
+		if(blocked()){ return R::Conflict; }
+		if(!confirmed || !guard()){ return finish(R::Denied); }
+		if(expected!=S::Empty && expected!=S::Legacy8KiB){ return finish(R::Invalid); }
+		if(expected==S::Empty){
+			if(!initial || !initial->keymap || !initial->dance || initial->danceSize<16 || initial->danceSize>Codec::MaxDanceSize || initial->extensionsSize>InputExtensionsImage::MaxBytes || overlaps(image,initial->keymap,Codec::KeymapSize) || overlaps(image,initial->dance,initial->danceSize) || overlaps(image,initial->extensions,initial->extensionsSize)){ return finish(R::Invalid); }
+		}else if(initial){ return finish(R::Invalid); }
+		View v{}; const auto source=probe(legacyJournal,old,keys,image,scratch,limits,v);
+		if(source==S::Invalid){ return finish(R::StorageError); }
+		if(source!=expected){ return finish(R::Conflict); }
+		if(source==S::Empty){
+			v.board=board_; v.revision=1; v.limits=limits; v.count=1; v.entries[0]=*initial;
+			auto& e=v.entries[0]; e.info={1,HistoryEntryKind::Profile,true,false,false}; e.nameLength=0; e.name.fill(0);
+			if(!codec_.encode(board_,geometry_,v,scratch,image)){ return finish(R::Invalid); }
+		}
+		return reserve(image,guard);
 	}
 	// 旧形式の閲覧とは別の明示操作。承認済み改訂と最新状態が一致する場合のみ予約する。
 	template<class Guard> R beginMigration(Payload& image,InputExtensionsConfig& scratch,std::uint32_t expectedRevision,bool confirmed,Guard guard){

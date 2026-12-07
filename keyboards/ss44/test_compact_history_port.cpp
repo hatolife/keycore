@@ -1,5 +1,10 @@
 #include "history_approval_store.hpp"
 #include "history_compact_runtime.hpp"
+#include "history_compact_approval_store.hpp"
+#include "history_complete_runtime.hpp"
+#include <history_configuration_transaction.hpp>
+#include <manager_http_configuration.hpp>
+#include <manager_history_write.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_rp2040_layout.hpp>
@@ -13,13 +18,14 @@ struct Port {
 	Rp2040LayoutEvidence e{0x200000,0x10000000,0x100f3000,0x100f4000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000};
 	std::vector<std::uint8_t> data=std::vector<std::uint8_t>(0x200000,0xff);
 	bool active=false,boot=false,busy=false,failLeave=false,core0=true;
+	std::size_t failRead=0;
 	unsigned entries=0,leaves=0,operations=0,leaseOps=0;
 	bool onCore0() const{ return core0; }
 	FlashEnter enter(){ CHECK(!active && !boot); if(busy){ return FlashEnter::Busy; } active=true; leaseOps=0; ++entries; return FlashEnter::Acquired; }
 	bool leave(){ CHECK(active && leaseOps<=1); active=false; ++leaves; return !failLeave; }
 	std::size_t capacity(){ return e.capacity; }
 	bool layouts(FlashLayout& old,FlashLayout& next){ return (active || boot) && rp2040History48Layout(e,old,next); }
-	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); std::copy_n(data.begin()+off,n,out); return true; }
+	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); if(failRead && off<=failRead && failRead-off<n){ return false; } std::copy_n(data.begin()+off,n,out); return true; }
 	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; std::fill_n(data.begin()+off,n,0xff); return true; }
 	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(active && ++leaseOps==1 && n==256 && off>=0xf4000 && off+n<=0xfe000); ++operations; for(std::size_t i=0;i<n;++i){ CHECK((data[off+i]&in[i])==in[i]); data[off+i]&=in[i]; } return true; }
 };
@@ -119,4 +125,177 @@ void testDowngrade(){
 	}
 	Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==5 && reboot.actions[22].usage==9);
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); std::cout<<"compact history port PASS\n"; }
+// 旧8KiBの正常なジャーナルを模擬Flashに作る。新サービスからは書込みできない領域とする。
+void seedOld8(Port& p){
+	using Old=StorageJournal<Codec::KeymapSize,256>;
+	struct Backend {
+		Port& p;
+		std::size_t address(unsigned s,std::size_t off){ return 0xfe000+s*4096+off; }
+		bool read(unsigned s,std::size_t off,std::uint8_t* out,std::size_t n){ std::copy_n(p.data.begin()+address(s,off),n,out); return true; }
+		bool erase(unsigned s){ std::fill_n(p.data.begin()+address(s,0),4096,0xff); return true; }
+		bool program(unsigned s,std::size_t off,const std::uint8_t* in,std::size_t n){ std::copy_n(in,n,p.data.begin()+address(s,off)); return true; }
+	} backend{p};
+	Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); CHECK(map.set(0,22,key(9)));
+	Old journal; Old::Payload keys{}; CHECK(saveKeymap(map,BoardId,keys.data(),keys.size()) && journal.save(backend,keys));
+}
+void testInitialize(){
+	auto yes=[](){return true;}; auto no=[](){return false;};
+	for(bool old:{false,true}){
+		Port p; if(old){ seedOld8(p); } const auto before=p.data;
+		Fixture f(p); const auto expected=old?S::Legacy8KiB:S::Empty;
+		p.boot=true; CHECK(f.service.bootProbe(f.current,f.scratch,f.view,{3,3})==expected); p.boot=false;
+		CHECK(p.data==before && p.operations==0);
+		if(old){ CHECK(f.view.revision==1 && f.view.count==1 && f.runtime.restoreAtBoot(f.active(),Reserved,f.scratch) && f.actions[22].usage==9); }
+		else{ CHECK(!f.view.count && !f.view.revision); }
+		Runtime::Entry initial{}; CHECK(f.runtime.capture(f.saved,Reserved,initial)); const auto* next=old?nullptr:&initial;
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},expected,next,false,yes)==R::Denied);
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},expected,next,true,no)==R::Denied);
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},old?S::Empty:S::Legacy8KiB,old?&initial:nullptr,true,yes)==R::Conflict);
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},expected,next,true,yes)==R::Pending && p.data==before);
+		CHECK(f.service.advance(yes)==R::Pending); CHECK(f.service.advance(no)==R::Aborted);
+		// 未コミットの本体が残っても、旧8KiBまたは空状態を再判定できる。
+		p.data[0xf4000]=0; p.boot=true; CHECK(f.service.bootProbe(f.current,f.scratch,f.view,{3,3})==expected); p.boot=false;
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},expected,next,true,yes)==R::Pending); f.finish();
+		CHECK(std::equal(before.begin()+0xfe000,before.end(),p.data.begin()+0xfe000));
+		Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==1 && reboot.view.count==1 && reboot.runtime.matches(reboot.active(),reboot.compare,Reserved));
+		if(old){ CHECK(reboot.actions[22].usage==9); }
+		CHECK(reboot.service.beginInitialize(reboot.current,reboot.scratch,{3,3},expected,next,true,yes)==R::Conflict);
+	}
+	// コミット痕跡の破損、旧画像CRC破損、読取りエラーでは初期化を拒否する。
+	for(unsigned fault=0;fault<4;++fault){
+		Port p; seedOld8(p);
+		if(fault==0){ p.data[0xf4000+20224]=0; }
+		if(fault==1){ p.data[0xfe000+8]^=1; }
+		if(fault==2){ p.failRead=0xf4000; }
+		if(fault==3){ p.failRead=0xfe000; }
+		Fixture f(p); p.boot=true; CHECK(f.service.bootProbe(f.current,f.scratch,f.view,{3,3})==S::Invalid && !f.view.count); p.boot=false;
+		Runtime::Entry initial{}; CHECK(f.runtime.capture(f.saved,Reserved,initial)); const auto before=p.data;
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},S::Empty,&initial,true,yes)==R::StorageError && p.data==before && !p.operations);
+	}
+}
+using Approval=HistoryCompactApprovalStore<Master,Port>;
+struct ApprovalFixture {
+	Keymap actions=defaultKeymap(); DynamicKeymap map{actions.data(),KeyCount,Layers}; Master master{actions,175,10,60}; Approval store;
+	explicit ApprovalFixture(Port& p):store(master,map,p,Reserved){}
+	bool boot(Port& p){ p.boot=true; const bool result=store.restoreAtBoot(); p.boot=false; return result; }
+	void scan(std::uint32_t now){ master.scan(now,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){}); }
+	R finish(bool allowApply=true){ auto yes=[](){return true;}; for(unsigned i=0;i<110 && store.pending();++i){ store.advance(yes,[&](){return HistoryApplyEvidence{5,allowApply,true};}); } return store.state(); }
+};
+void testApprovalStore(){
+	Port p; auto yes=[](){return true;}; auto no=[](){return false;};
+	{
+		ApprovalFixture f(p); CHECK(f.boot(p) && f.store.source()==S::Empty && !f.store.revision()); CHECK(!f.boot(p));
+		CHECK(f.map.set(0,22,key(4))); CHECK(f.store.beginSave(0,false,yes)==R::Denied); CHECK(f.store.beginSave(0,true,yes)==R::Pending);
+		// 保存予約後にRAMを書き換えた場合、最初の消去も行わない。
+		CHECK(f.map.set(0,22,key(5))); CHECK(f.finish()==R::Aborted && p.operations==0 && !f.store.revision());
+		CHECK(f.map.set(0,22,key(4))); CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==1);
+		CHECK(f.store.beginSave(1,true,yes)==R::Unchanged);
+		f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
+		CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.map.set(0,22,key(9)));
+		CHECK(f.store.beginSave(1,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==2);
+		HistoryEditRequest restore{}; restore.kind=HistoryEditKind::RestoreHistory; restore.id=2;
+		CHECK(f.map.set(0,22,key(10))); CHECK(f.store.beginEdit(2,restore,true,yes)==R::Conflict); CHECK(f.map.set(0,22,key(9)));
+		CHECK(f.store.beginEdit(2,restore,true,no)==R::Denied);
+		CHECK(f.store.beginEdit(2,restore,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==3 && f.actions[22].usage==4);
+		f.master.captureInputExtensions(c); CHECK(!c.triggerCount);
+		// 確定後にRAM適用条件が失効した場合、古いRAMからの追加保存を拒否する。
+		restore.id=3; CHECK(f.store.beginEdit(3,restore,true,yes)==R::Pending && f.finish(false)==R::CommitUncertain && !f.store.ready() && f.actions[22].usage==4);
+		CHECK(f.store.beginSave(3,true,yes)==R::CommitUncertain);
+	}
+	ApprovalFixture reboot(p); CHECK(reboot.boot(p) && reboot.store.revision()==4 && reboot.actions[22].usage==9);
+	InputExtensionsConfig c; reboot.master.captureInputExtensions(c); CHECK(c.triggerCount==1);
+	CHECK(reboot.store.beginDowngrade(4,true,yes)==R::Conflict);
+	for(bool old:{false,true}){
+		Port legacy; if(old){ seedOld8(legacy); }else{ seedLegacy(legacy); }
+		ApprovalFixture f(legacy); CHECK(f.boot(legacy) && f.store.source()==(old?S::Legacy8KiB:S::LegacyV1));
+		CHECK(f.store.beginSave(1,true,yes)==R::Conflict);
+		const auto usage=f.actions[22].usage; CHECK(f.map.set(0,22,key(10))); const auto ops=legacy.operations;
+		CHECK(f.store.beginMigration(1,true,yes)==R::Conflict && legacy.operations==ops);
+		CHECK(f.map.set(0,22,key(usage))); CHECK(f.store.beginMigration(1,true,yes)==R::Pending && f.finish()==R::Saved);
+		CHECK(f.store.source()==S::CompactV2 && f.store.revision()==(old?1:2));
+	}
+}
+void testManagerSaveImage(){
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p)); auto yes=[](){return true;}; using Result=StagedStoreResult;
+	Approval::SaveImage image{}; CHECK(f.store.captureManagerSave(image) && image.size()==3072 && image[4]==2 && f.store.matchesManagerSave(image));
+	for(auto pos:{0u,4u,5u,8u,12u,16u,20u,24u,920u,3071u}){ auto bad=image; bad[pos]^=0xff; CHECK(!f.store.matchesManagerSave(bad)); }
+	f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && !f.store.matchesManagerSave(image));
+	CHECK(f.store.beginManagerSave(image,yes)==Result::Conflict && !p.operations);
+	CHECK(f.store.captureManagerSave(image) && imageRead32(image.data()+16)==32 && f.store.matchesManagerSave(image));
+	auto bad=image; bad[24+896+16+20]^=1; CHECK(!f.store.matchesManagerSave(bad));
+	CHECK(f.store.beginManagerSave(image,yes)==Result::Pending);
+	CHECK(f.store.advanceManagerSave(bad,yes)==Result::Aborted && !p.operations);
+	CHECK(f.store.beginManagerSave(image,yes)==Result::Pending);
+	for(unsigned i=0;i<110 && f.store.stagedPending();++i){ f.store.advanceManagerSave(image,yes); }
+	CHECK(f.store.stagedState()==Result::Saved && f.store.revision()==1 && f.store.matchesManagerSave(image));
+	ApprovalFixture reboot(p); CHECK(reboot.boot(p) && reboot.store.matchesManagerSave(image));
+}
+void testCompleteTransaction(){
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p)); HistoryCompleteRuntime::Legacy scratch{};
+	HistoryCompleteRuntime runtime(f.master,f.map,scratch,Reserved); HistoryConfigurationTransaction<HistoryCompleteRuntime> tx(runtime,BoardId,30000);
+	using T=TransactionResult; HistoryCompleteRuntime::Image baseline{},candidate{},actual{};
+	CHECK(runtime.capture(scratch,baseline) && runtime.valid(baseline));
+	f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000}; c.overrideCount=1; c.overrides[0]={4,2,0,2,8,0,1};
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.map.set(0,22,key(4)) && runtime.capture(scratch,candidate));
+	CHECK(runtime.apply(baseline,5,true,true) && runtime.matchesCaptured(baseline));
+	CHECK(tx.begin(BoardId,candidate.size(),1,5,true,true,scratch)==T::Ok && tx.matchesBaseline(baseline.data(),baseline.size()));
+	CHECK(tx.append(0,candidate.data(),1024,1,5,true,true)==T::Ok);
+	CHECK(tx.append(1024,candidate.data()+1024,candidate.size()-1024,1,5,true,true)==T::Ok && tx.readyToCommit());
+	// KCIXだけの基準変更でも、承認済み候補の適用を拒否する。
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true)); CHECK(tx.commit(1,5,true,true)==T::Conflict && !tx.active());
+	CHECK(runtime.apply(baseline,5,true,true));
+	CHECK(tx.begin(BoardId,candidate.size(),2,5,true,true,scratch)==T::Ok && tx.append(0,candidate.data(),candidate.size(),2,5,true,true)==T::Ok);
+	CHECK(tx.commit(3,5,true,true)==T::Denied && !tx.active() && runtime.matchesCaptured(baseline));
+	CHECK(tx.begin(BoardId,candidate.size(),4,5,true,true,scratch)==T::Ok && tx.append(0,candidate.data(),candidate.size(),4,5,true,true)==T::Ok);
+	CHECK(tx.commit(4,5,true,true)==T::Ok && !tx.active() && tx.read(scratch,actual.data(),actual.size()) && actual==candidate && !p.operations);
+	f.master.remote({30,true,6}); f.master.remote({30,false,7}); f.master.remote({22,true,8}); CHECK(f.master.report().keys[0]==8); f.master.remote({22,false,9});
+}
+void testSplitHttp(){
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p)); HistoryCompleteRuntime::Legacy scratch{};
+	HistoryCompleteRuntime runtime(f.master,f.map,scratch,Reserved);
+	ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	CHECK(access.select(ManagerMode::Basic,true)); ManagerHttpConfiguration<HistoryCompleteRuntime> api(runtime,scratch,BoardId,access,coordinator);
+	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1}; using H=ManagerHttpStatus;
+	HistoryCompleteRuntime::Image base{},candidate{},out{}; std::size_t written=0; std::uint32_t now=5;
+	CHECK(runtime.capture(scratch,base)); f.scan(0); f.scan(5); CHECK(f.map.set(0,22,key(4)) && runtime.capture(scratch,candidate) && runtime.apply(base,5,true,true));
+	std::array<std::uint8_t,8> token{}; std::array<std::uint8_t,3080> body{};
+	auto call=[&](const char* path,const std::uint8_t* data,std::size_t size){
+		const ManagerHttpRequest req{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}};
+		return api.dispatch(req,peer,now,true,out.data(),out.size(),written);
+	};
+	auto begin=[&](){ ++peer.connection; CHECK(call("/api/v1/configuration-prepare-base",base.data(),base.size())==H::Ok && written==8); std::copy_n(out.begin(),8,token.begin()); std::copy(token.begin(),token.end(),body.begin()); std::copy(candidate.begin(),candidate.end(),body.begin()+8); CHECK(!coordinator.physicalTarget(now).target); };
+	auto upload=[&](){ ++peer.connection; const auto status=call("/api/v1/configuration-prepare-candidate",body.data(),body.size()); if(status==H::Ok){ CHECK(written==8); std::copy_n(out.begin(),8,token.begin()); } return status; };
+	begin(); const auto first=peer.connection; CHECK(!coordinator.physical(1,now)); CHECK(upload()==H::Denied); api.responseComplete(first,true,now);
+	peer.channel=2; CHECK(upload()==H::Denied); peer.channel=1; CHECK(upload()==H::Ok && coordinator.physicalTarget(now).target);
+	api.responseComplete(peer.connection,true,now); CHECK(call("/api/v1/configuration-commit",token.data(),token.size())==H::Denied && runtime.matchesCaptured(base));
+	begin(); api.responseComplete(peer.connection,true,now); CHECK(f.map.set(0,22,key(9))); CHECK(upload()==H::Conflict && !coordinator.physicalTarget(now).target); CHECK(runtime.apply(base,5,true,true));
+	begin(); api.responseComplete(peer.connection,true,now); const auto ticket=coordinator.beginFido(); CHECK(ticket && coordinator.finishFido(ticket)); CHECK(upload()==H::Denied);
+	begin(); api.responseComplete(peer.connection,false,now); CHECK(upload()==H::Denied);
+	begin(); api.responseComplete(peer.connection,true,now); CHECK(call("/api/v1/configuration-cancel",token.data(),token.size())==H::Ok && upload()==H::Denied);
+	begin(); api.responseComplete(peer.connection,true,now); now+=30000; CHECK(upload()==H::Denied); f.scan(now-5); f.scan(now);
+	begin(); api.responseComplete(peer.connection,true,now); CHECK(upload()==H::Ok); api.responseComplete(peer.connection,true,now);
+	CHECK(coordinator.physical(2,now)); CHECK(call("/api/v1/configuration-commit",token.data(),token.size())==H::Ok && runtime.matchesCaptured(candidate) && !p.operations);
+}
+void testCompactHistoryManager(){
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p)); auto yes=[](){return true;}; auto clock=[](){return 5u;}; using Result=StagedStoreResult;
+	CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved); f.scan(0); f.scan(5);
+	HistoryEditRequest edit{}; edit.kind=HistoryEditKind::Rename; edit.id=1; edit.nameLength=1; edit.name[0]='A';
+	HistoryResizeContext context{BoardId,1,1}; HistoryEditStatus status{}; std::uint64_t proposal=0;
+	CHECK(f.store.prepareHistoryEdit(context,edit,status,proposal,yes) && status==HistoryEditStatus::Ready && proposal);
+	const auto operations=p.operations; auto changed=edit; changed.name[0]='B';
+	CHECK(f.store.confirmHistoryEdit(context,changed,proposal,true,yes)==Result::Conflict);
+	CHECK(f.store.confirmHistoryEdit(context,edit,proposal,true,yes)==Result::Conflict && p.operations==operations);
+	CHECK(f.store.prepareHistoryEdit(context,edit,status,proposal,yes) && proposal);
+	CHECK(f.map.set(0,22,key(9))); CHECK(f.store.confirmHistoryEdit(context,edit,proposal,true,yes)==Result::Conflict && p.operations==operations);
+	CHECK(f.map.set(0,22,defaultKeymap()[22]));
+	ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); CHECK(access.select(ManagerMode::Basic,true));
+	ManagerHistoryWrite<Approval> writer(f.store,access,coordinator,BoardId); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1}; std::uint64_t target=0;
+	CHECK(writer.prepareEdit(peer,1,edit,status,target,clock,yes) && target); CHECK(coordinator.physical(1,5)); CHECK(writer.confirm(peer,target,true,clock,yes)==Result::Pending);
+	auto advance=[&](){ auto result=Result::Pending; for(unsigned i=0;i<110 && result==Result::Pending;++i){ result=writer.advance(clock,yes,[](){return HistoryApplyEvidence{5,true,true};}); } return result; };
+	CHECK(advance()==Result::Saved && f.store.revision()==2);
+	ConfigPacket request{},response{}; imageWrite32(request.data()+4,2); CHECK(f.store.entryDiagnostic(request,response)==0 && response[15]==1); CHECK(f.store.entryName(request,response)==0 && response[8]=='A');
+	Approval::HistoryView view{}; CHECK(writer.prepareResize(peer,2,{2,2},nullptr,0,view,target,clock,yes) && target && view.status==HistorySnapshotResizeStatus::AwaitingConfirmation); CHECK(coordinator.physical(2,5)); CHECK(writer.confirm(peer,target,true,clock,yes)==Result::Pending && advance()==Result::Saved);
+	CHECK(f.store.revision()==3); f.store.diagnostic(response); CHECK(response[5]==2 && response[6]==2 && response[8]==1);
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); std::cout<<"compact history port PASS\n"; }
