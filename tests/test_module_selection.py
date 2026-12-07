@@ -63,6 +63,26 @@ endforeach()
 enable_testing()
 ''', build_test=True)
 
+	def test_input_extensions_image(self):
+		self.configure('layer;dynamic_keymap;configuration;one_shot;key_override;macro;combo', f'''
+add_executable(input_extensions_image_test "{ROOT.as_posix()}/tests/input_extensions_image.cpp")
+target_link_libraries(input_extensions_image_test PRIVATE keycore::configuration keycore::one_shot keycore::key_override keycore::macro keycore::combo)
+enable_testing()
+add_test(NAME input_extensions_image COMMAND input_extensions_image_test)
+find_program(KEYCORE_TEST_NODE node)
+if(KEYCORE_TEST_NODE)
+ add_test(NAME input_extensions_image_js COMMAND "${{KEYCORE_TEST_NODE}}" "{ROOT.as_posix()}/tests/input_extensions_image.js" --native $<TARGET_FILE:input_extensions_image_test>)
+endif()
+''', build_test=True)
+
+	def test_compact_history(self):
+		self.configure('layer;tap_hold;tap_dance;dynamic_keymap;configuration;storage_journal;one_shot;key_override;macro;combo', f'''
+add_executable(history_compact_snapshot_test "{ROOT.as_posix()}/tests/history_compact_snapshot.cpp")
+target_link_libraries(history_compact_snapshot_test PRIVATE keycore::storage_journal keycore::tap_dance keycore::one_shot keycore::key_override keycore::macro keycore::combo)
+enable_testing()
+add_test(NAME history_compact_snapshot COMMAND history_compact_snapshot_test)
+''', build_test=True)
+
 	def test_oath_selection(self):
 		for totp in (False, True):
 			for hotp in (False, True):

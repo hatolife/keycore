@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {encode,decode}=require('../configurator/kcix.js');
+const g={board:0x53533434,keys:44,layers:5,reserved:(1n<<18n)|(1n<<20n)|(1n<<21n)};
+const c={combos:[{keys:(1n<<1n)|(1n<<42n),layers:1,usage:104,mods:2}],steps:[{op:0,usage:105,mods:0,ms:0},{op:2,usage:0,mods:0,ms:20},{op:1,usage:105,mods:0,ms:0}],triggers:[{key:30,mods:2,layer:1,timeout:1000}],overrides:[{trigger:11,required:2,forbidden:0,suppress:2,replacement:106,replacementMods:0,layers:1}],comboTerm:30,macroKey:23};
+const bytes=encode(c,g); assert.equal(bytes.length,78); assert.deepEqual(decode(bytes,g),c);
+for(let i=0;i<bytes.length;i++){ const bad=bytes.slice(); bad[i]^=1; assert.throws(()=>decode(bad,g)); assert.throws(()=>decode(bytes.subarray(0,i),g)); }
+assert.throws(()=>decode(bytes,{...g,board:g.board+1})); assert.throws(()=>decode(bytes,{...g,reserved:g.reserved|(1n<<42n)}));
+for(const bad of [{macroKey:42},{triggers:[{...c.triggers[0],key:23}]},{steps:c.steps.slice(0,2)},{comboTerm:101},{overrides:[{...c.overrides[0],layers:32}]},{combos:[...c.combos,...c.combos]},{triggers:[{...c.triggers[0],timeout:60001}]}]){ assert.throws(()=>encode({...c,...bad},g)); }
+const wide={board:1,keys:64,layers:32,reserved:0n},full={combos:Array.from({length:16},(_,i)=>({keys:3n<<BigInt(2*i),layers:1,usage:4,mods:0})),steps:Array.from({length:64},(_,i)=>({op:i%2,usage:4,mods:0,ms:0})),triggers:Array.from({length:8},(_,i)=>({key:32+i,mods:1,layer:31,timeout:60000})),overrides:Array.from({length:32},(_,i)=>({trigger:4,required:1,forbidden:0,suppress:1,replacement:5,replacementMods:0,layers:2**i})),comboTerm:100,macroKey:63};
+assert.equal(encode(full,wide).length,1112); assert.deepEqual(decode(encode(full,wide),wide),full);
+if(process.argv[2]==='--record'){ fs.writeFileSync(1,bytes); }
+else if(process.argv[2]==='--stdin'){ assert.deepEqual(decode(new Uint8Array(fs.readFileSync(0)),g),c); console.log('C++ → JS KCIX PASS'); }
+else if(process.argv[2]==='--native'){
+	const {execFileSync}=require('node:child_process'),native=process.argv[3];
+	assert.deepEqual(decode(new Uint8Array(execFileSync(native,['--record'])),g),c);
+	assert.match(execFileSync(native,['--stdin'],{input:bytes,encoding:'utf8'}),/KCIX PASS/);
+	console.log('KCIX JS/C++ PASS');
+}
+else{ console.log('KCIX JS PASS'); }
