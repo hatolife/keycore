@@ -100,3 +100,7 @@ OathRegistryVaultを追加。空台帳の真正な初回保存、世代比較付
 ## 2026-12-08 QR画像入力の共通部
 
 PNG/JPEG/WebPファイルとpasteイベントの単一画像を受け取るローカルQR入力アダプターを追加。8MiB入力・4096px/12Mi画素のデコード後寸法上限、単一QR、otpauth URIの既存検査、取消時の結果破棄、bitmap解放を実装。標準BarcodeDetector対応ブラウザ用であり、非対応ブラウザの同梱デコーダー・実画像によるブラウザ試験・Manager画面接続は未実施。画像展開前の寸法保証ではない。Nodeの模擬認識器と実URI解析の局所試験PASS、ローカル回帰スクリプト登録。外部CDN/通信を追加しない。
+
+## 2026-12-08 Manager操作予約と共通Coordinator
+
+登録・削除・時刻同期・個別コード取得・Manager HID要求を共有Coordinatorに追加。既存enum値を維持し、Secure HTTPS・所有者再認証・同一解除世代・FIDO世代・30秒予約に拘束。登録内容はSecretBufferへ固定し、他の操作も予約時の対象と値を変更不可とする。取消・期限・切断・実行完了で消去し、Manager HIDは既存物理承認も必須。現段階では全取得に再認証を要求する内部経路のみ（項目別ポリシーは後続）。実Coordinator/Owner/Accessと模擬解除世代を使ったGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。ローカルMbed TLS共有ライブラリのzeroize使用、固定版試験スクリプトに登録（全体未実行）。HTTP・実Lifecycle/保存庫・コード/HID送信・製品有効化は未接続。

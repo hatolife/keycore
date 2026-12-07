@@ -21,6 +21,11 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::DeletePasskey: op=ManagerOperation::DeletePasskey; return true;
 		case ManagerWriteKind::EditPasskeyMetadata: op=ManagerOperation::EditPasskeyMetadata; return true;
 		case ManagerWriteKind::Reset: op=ManagerOperation::FactoryReset; return true;
+		case ManagerWriteKind::RegisterOtp: op=ManagerOperation::RegisterOtp; return true;
+		case ManagerWriteKind::DeleteOtp: op=ManagerOperation::DeleteOtp; return true;
+		case ManagerWriteKind::SynchronizeOtpTime: op=ManagerOperation::SynchronizeOtpTime; return true;
+		case ManagerWriteKind::ReadOtpCodeFresh: op=ManagerOperation::ReadOtpCodeFresh; return true;
+		case ManagerWriteKind::RequestOtpHidFresh: op=ManagerOperation::RequestOtpHidFresh; return true;
 		default: return false;
 		}
 	}
