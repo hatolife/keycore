@@ -1,6 +1,8 @@
 #include "manager_tls_mbedtls.hpp"
 #include "manager_tls_identity.hpp"
 #include "manager_tls_identity_candidate.hpp"
+#include "manager_tls_identity_store.hpp"
+#include <manager_vault_mbedtls.hpp>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
 #include <algorithm>
@@ -122,6 +124,68 @@ void testGeneratedIdentity(Random& rng){
 	CHECK(first.activate(gate,record,true,random,&rng.rng)); Wire wire; ManagerTlsMbedTls tls; Client client(rng,wire.client,anchor,"192.168.7.1");
 	CHECK(gate.start(tls,1,random,&rng.rng,&wire.server,Wire::send,Wire::recv)); handshake(tls,client); tls.close(); gate.revoke(); mbedtls_x509_crt_free(&anchor);
 }
+// 独立アンカーとFlashの模擬。鍵生成・認証暗号・TLSには実ライブラリを使用する。
+struct IdentityFlash {
+	std::array<std::array<std::uint8_t,1536>,2> banks{}; std::size_t budget=1536;
+	IdentityFlash(){ for(auto& bank:banks){ bank.fill(0xff); } }
+	bool read(unsigned s,std::size_t p,std::uint8_t* out,std::size_t n){ if(s>=2 || p>1536 || n>1536-p){ return false; } std::copy_n(banks[s].data()+p,n,out); return true; }
+	bool erase(unsigned s){ if(s>=2){ return false; } banks[s].fill(0xff); return true; }
+	bool program(unsigned s,std::size_t p,const std::uint8_t* in,std::size_t n){ if(s>=2 || p>1536 || n>1536-p){ return false; } for(std::size_t i=0;i<n;++i){ if(!budget || (banks[s][p+i]&in[i])!=in[i]){ return false; } --budget; banks[s][p+i]&=in[i]; } return true; }
+};
+struct IdentityAuth {
+	SecretBuffer<32> key;
+	bool mac(const std::uint8_t* p,std::size_t n,std::uint8_t* out){ return mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),key.data(),key.size(),p,n,out)==0; }
+};
+struct IdentityAnchor {
+	OwnerAnchor current{}; OwnerAnchorWrite result=OwnerAnchorWrite::Saved; bool saved=false;
+	bool load(OwnerAnchor& out){ out=current; return true; }
+	template<class Guard> OwnerAnchorWrite replace(const OwnerAnchor& before,const OwnerAnchor& after,Guard guard){ if(!(before==current)){ return OwnerAnchorWrite::Conflict; } if(!guard()){ return OwnerAnchorWrite::Denied; } if(result==OwnerAnchorWrite::Saved || saved){ current=after; } return result; }
+};
+void testIdentityStore(Random& rng){
+	using Store=ManagerTlsIdentityStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,VaultMbedTlsAead>; using W=OwnerLogWrite;
+	CHECK(Store::Log::recordBytes()==1536);
+	ManagerTlsIdentityCandidate source(42); auto random=mbedtls_ctr_drbg_random;
+	CHECK(source.generateIpv4({{192,168,7,1}},"20200101000000","20400101000000",true,random,&rng.rng));
+	ManagerTlsRegistration record{42,1,{}}; CHECK(source.fingerprint(record.fingerprint));
+	SecretBuffer<32> protection,wrongKey; CHECK(random(&rng.rng,protection.data(),32)==0 && random(&rng.rng,wrongKey.data(),32)==0);
+	IdentityAuth auth; CHECK(random(&rng.rng,auth.key.data(),32)==0); VaultMbedTlsAead aead; IdentityFlash flash; IdentityAnchor anchor;
+	bool trusted=true,virgin=true,permitted=true;
+	auto confirm=[&](const ManagerTlsRegistration& r){ return trusted && r.device==record.device && r.revision==record.revision && r.fingerprint==record.fingerprint; };
+	auto factory=[&](){ return virgin; }; auto guard=[&](){ return permitted; }; auto entropy=[&](std::uint8_t* p,std::size_t n){ return random(&rng.rng,p,n)==0; };
+	Store::Log log(flash,auth,anchor); Store store(log,aead,42);
+	auto save=[&](){ return store.registerInitial(source,record,protection,confirm,factory,guard,entropy); };
+	trusted=false; CHECK(save()==W::Denied); trusted=true; virgin=false; CHECK(save()==W::Denied); virgin=true; permitted=false; CHECK(save()==W::Denied); permitted=true;
+	ManagerTlsIdentityCandidate empty(42); CHECK(!store.restore(empty,record,protection,confirm,guard,random,&rng.rng));
+	CHECK(save()==W::Saved && anchor.current.revision==1); CHECK(save()==W::Conflict); virgin=false;
+	// 保存画像は証明書DERも含めて暗号化され、平文はFlashへ書き込まない。
+	const auto* cert=source.publicCertificate(); CHECK(std::search(flash.banks[0].begin(),flash.banks[0].end(),cert->raw.p,cert->raw.p+cert->raw.len)==flash.banks[0].end());
+	Store::Log reboot(flash,auth,anchor); Store restored(reboot,aead,42);
+	auto restore=[&](const ManagerTlsRegistration& r,const SecretBuffer<32>& key){ return restored.restore(empty,r,key,confirm,guard,random,&rng.rng); };
+	trusted=false; CHECK(!restore(record,protection)); trusted=true; CHECK(!restore(record,wrongKey));
+	auto bad=record; ++bad.revision; CHECK(!restore(bad,protection)); bad=record; bad.fingerprint[0]^=1; CHECK(!restore(bad,protection)); bad=record; ++bad.device; CHECK(!restore(bad,protection));
+	CHECK(!empty.publicCertificate() && restore(record,protection) && !restore(record,protection));
+	ManagerTlsIdentityGate gate(42); CHECK(empty.activate(gate,record,true,random,&rng.rng));
+	mbedtls_x509_crt ca; mbedtls_x509_crt_init(&ca); CHECK(mbedtls_x509_crt_parse_der(&ca,cert->raw.p,cert->raw.len)==0);
+	Wire wire; ManagerTlsMbedTls tls; Client client(rng,wire.client,ca,"192.168.7.1"); CHECK(gate.start(tls,1,random,&rng.rng,&wire.server,Wire::send,Wire::recv)); handshake(tls,client); tls.close(); gate.revoke(); mbedtls_x509_crt_free(&ca);
+	// 電源断の代表境界とアンカー確定結果不明。再起動後は独立アンカーが示す状態のみ採用する。
+	virgin=true;
+	for(std::size_t cut:{0u,1u,255u,256u,511u,512u,1023u,1535u}){
+		IdentityFlash interrupted; interrupted.budget=cut; IdentityAnchor independent; Store::Log before(interrupted,auth,independent); Store pending(before,aead,42);
+		CHECK(pending.registerInitial(source,record,protection,confirm,factory,guard,entropy)==W::Failed && !independent.current.revision);
+		Store::Log after(interrupted,auth,independent); Store boot(after,aead,42); ManagerTlsIdentityCandidate rejected(42); CHECK(!boot.restore(rejected,record,protection,confirm,guard,random,&rng.rng));
+	}
+	for(bool saved:{false,true}){
+		IdentityFlash uncertain; IdentityAnchor independent; independent.result=OwnerAnchorWrite::Uncertain; independent.saved=saved;
+		Store::Log before(uncertain,auth,independent); Store pending(before,aead,42); ManagerTlsIdentityCandidate rejected(42);
+		CHECK(pending.registerInitial(source,record,protection,confirm,factory,guard,entropy)==W::Uncertain && pending.registerInitial(source,record,protection,confirm,factory,guard,entropy)==W::Uncertain && !pending.restore(rejected,record,protection,confirm,guard,random,&rng.rng));
+		Store::Log after(uncertain,auth,independent); Store boot(after,aead,42); CHECK(boot.restore(rejected,record,protection,confirm,guard,random,&rng.rng)==saved);
+	}
+	// 認証済み領域の破損や初期Flashへの巻戻しは、独立アンカーが現用のままなら拒否する。
+	for(bool erase:{false,true}){
+		auto corrupted=flash; if(erase){ corrupted.banks[0].fill(0xff); }else{ corrupted.banks[0][100]^=1; }
+		Store::Log badLog(corrupted,auth,anchor); Store badStore(badLog,aead,42); ManagerTlsIdentityCandidate rejected(42); CHECK(!badStore.restore(rejected,record,protection,confirm,guard,random,&rng.rng) && !rejected.publicCertificate());
+	}
+}
 void testInvalidRetry(Random& rng,Identity& identity){
 	Wire wire; ManagerTlsMbedTls server; Client client(rng,wire.client,identity.cert,"keycore.test"); start(server,identity,rng,wire); handshake(server,client);
 	std::uint8_t a[]={1,2},b[]={1,2}; std::size_t n=0; wire.server.stall=true;
@@ -131,7 +195,7 @@ void testInvalidRetry(Random& rng,Identity& identity){
 int main(int argc,char** argv){
 	CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); Wire wire; ManagerTlsMbedTls server;
 	CHECK(!server.start(good.cert,other.key,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv));
-	testGeneratedIdentity(rng); testIdentityGate(rng,good,other); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);
+	testIdentityStore(rng); testGeneratedIdentity(rng); testIdentityGate(rng,good,other); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);
 	start(server,good,rng,wire); wire.server.eof=true; bool failed=false; for(unsigned i=0;i<100 && !failed;++i){ failed=server.handshake()==R::Failed; } CHECK(failed && !server.established());
 	Wire plain; start(server,good,rng,plain); const unsigned char http[]="GET / HTTP/1.1\r\n\r\n"; plain.a.insert(plain.a.end(),http,http+sizeof(http)); failed=false;
 	for(unsigned i=0;i<100 && !failed;++i){ failed=server.handshake()==R::Failed; } CHECK(failed && !server.established());
