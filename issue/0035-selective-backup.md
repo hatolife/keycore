@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: KCH/KCE部分収録・復旧GUI選択・再認証付き単一KCE読取りを試験。製品暗号化・部分復元反映残り。
+進捗: KCH/KCE v1/v2の選択・抽出・暗号化往復、Secure単一履歴読取り試験合格。製品復元接続残り。
 
 ## 目的
 
@@ -78,3 +78,11 @@ Pythonのextract_entry/export_device_entryとJavaScriptのRecoveryBackup.select�
 ## 2026-12-07 単一履歴の認証付きバックアップ読取り境界
 
 a68c177: ManagerHistoryBackupSourceを既存SS44 HistoryApprovalStoreのreadCommittedHistoryEntryへ結合。VerifiedHttps・所有者セッション・ExportBackup専用の一回限り再認証・改訂/対象ID・個体・30秒期限・FIDO世代に拘束し、共通Coordinatorの読取り排他下でKCEを暗号化Sinkへ借用する。平文作業枠は呼出し側の2032Bを使用し成功/失敗とも消去。Sinkは信頼済み内部処理のみ、候補公開はwithEntry成功後、失敗時は破棄する。HTTPルートは未登録、全履歴の大容量出力を追加せず、平文ファイル保存・機密シード/鍵出力なし。実SS44クラスと模擬Flash、模擬SinkのClang ASan/UBSan試験合格（Basic・未認証・再認証不足・別接続・再送・FIDO世代変更・期限・旧改訂・途中ロック拒否、Flash書込みなし、平文消去）。実OpenPGP接続・製品通信・全履歴輸送・部分復元の原子的反映・実機は未完成。
+
+## 2026-12-08 可変長履歴の暗号化バックアップ互換
+
+1463499/d7be3dc/b3cb96e: KCH v2（20192B）の単一履歴をKCE v2（3152B）へ抽出する本体Codecを追加。16Bヘッダー、64B管理情報、3072B KCHI v2を使用し、Tap DanceとKCIX入力拡張を保持する。KCE v1と旧PC履歴の形式は維持。SS44の確定KCH v2から同一機器/改訂/IDの画像を取得し、既存ManagerHistoryBackupSourceのSecure・操作別再認証・共有読み取り排他に接続するホスト試験を追加。Basicや未認証へ新規公開せず、再認証を単回消費し、読取り出力を処理終了時に消去する。Flash変更なし。新しい製品HTTPルートは未登録。
+
+PCのPython/JavaScriptでKCH/KCE v1/v2を検証し、全履歴を検証後に単一履歴の正規画像を抽出する。KCKM/KCTD/KCIXの長さ・CRC・形式・予約キー・モジュール内割当を検査。KCE v2の単一画像は入力拡張の暗黙削除を行わない。復旧HTML生成に共有KCIX Codecを収録する。暗号化済み文書内部のsection.version=2は維持し、内側magic/versionで識別する。C++との合成画像バイト一致、壊れた長さ・名前・予約領域・CRC再計算済み不正One Shotの拒否をGCC/Clangで確認。文書試験5/5（Node相互照合含む）、既存選択5/5、Nodeバックアップ、旧C++ Codec相互照合、回復プレビューPASS。GnuPGによる旧/新全履歴・単一履歴のパスフレーズ/公開鍵/併用暗号化往復と改ざん拒否PASS。今回の新規相互運用データはTap Dance/One Shotを含む合成データであり、全入力機能組合せ・実機通信・実ブラウザ暗号化は未評価。
+
+残り: KCE v2の復元・全履歴/部分移行の確定書込み経路、製品Secureエクスポート/インポートAPI・Manager画面、容量超過時の明示選択/別物理承認、実機検証。認証鍵やパスキーの秘密鍵をKCEへ含めない。設定マクロは機密性を持ち得るので平文ファイルとして公開しない。PCのオフライン文書検証は実機の権限/物理承認の代替ではない。

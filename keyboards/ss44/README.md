@@ -267,3 +267,13 @@ KEYCORE_RUNTIME_STACK_EVALUATION=1 KEYCORE_STACK_USAGE_REPORT=1 KEYCORE_SS44_NKR
 core1 16KiB/core0 8KiBをリンカーで独立予約する評価案。Flash48KiB境界を維持し、ヒープを縮小する。最新生成 [47872436591](https://github.com/hatolife/keycore/actions/runs/47872436591) は要求済み。スタックレポートは関数単体の静的計測で、実行時RAMピークではない。実機の高水位・ヒープ・負荷試験に合格するまで通常版への既定化を行わない。Secure製品条件は変更しない。
 
 追記: 修正版のARM生成は4構成すべて成功し、SHA256・新リンカー境界（core0=8192B/core1=16384B）・SS44のFlash予約境界を照合済み。詳細は[0050](../../issue/0050-runtime-memory.md)。SS44のヒープアドレス範囲24912B。実機評価・製品既定化は未完了。
+
+### 実行時RAM計測版（隔離評価専用）
+
+通常構成と区別するため、既存16/8KiB拡張スタック評価に `KEYCORE_RUNTIME_MEMORY_EVALUATION=1` を追加する。全入力拡張の生成例:
+
+```sh
+KEYCORE_RUNTIME_STACK_EVALUATION=1 KEYCORE_RUNTIME_MEMORY_EVALUATION=1 KEYCORE_STACK_USAGE_REPORT=1 KEYCORE_SS44_NKRO_PREVIEW=1 KEYCORE_SS44_COMBO_MACRO_PREVIEW=1 KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=1 KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1 sh scripts/build-ss44-initial.sh
+```
+
+[生成物47878452323](https://github.com/hatolife/keycore/actions/runs/47878452323) はUF2/ELF/リンカー境界/関数スタックレポート/_sbrk_r逆アセンブルを含む。デバッガーを接続し両コア停止後、対応ELFのシンボルで `p keycore_runtime_memory` を確認する。生RAMのダンプや秘密を出力しない。stack[0/1] のpeak/capacity/samples/launches/invalid/bottom_touchedとheapのcurrent/peak/capacity/requests/failed/invalidを観測する。MPUが有効なら保護を維持しスタック計測を拒否する。実行時の値は未取得。ヒープ範囲24828Bを実行時空き容量とみなさない。実資格情報を使わない。通常版への既定化は保留。
