@@ -74,3 +74,27 @@ op9/10の受付番号・追加物理承認・USB応答完了証拠を通常保�
 ### HTTP履歴診断（共通ルート試作）
 
 POST `/api/v1/history-diagnostic` の本文は上記op20/21/22の16バイト要求と同じ。成功時は16バイト応答を返す。不正形式、改訂不一致、権限不足、排他競合はHTTPエラーとして扱う。Basicでは管理用USB上のHTTP、Secureでは検証済みHTTPSと所有者セッションを要求する。共有Coordinatorの読取り排他を使用し、応答配送時にも要求番号・チャネル・接続世代・所有者セッション・確定診断状態を再確認する。画像や秘密情報を返さず、Flash書込みを行わない。製品のHTTPルート登録・GUI・実通信は未接続。
+
+## 入力拡張設定画像 KCIX v1（内部候補）
+
+C++ `keycore/include/keycore/input_extensions_image.hpp` とJS `configurator/kcix.js`。現行の4モジュール（Combo/Macro/One Shot/Key Override）を一体で検査する。NKROはUSB記述子を伴うため当面ビルド時選択。予約・実行中の入力・認証情報を保存しない。整数はLE、CRC32は破損検出であり認証ではない。
+
+| 位置 | 内容 |
+|---|---|
+| 0–3 | KCIX |
+| 4–7 | version=1、物理キー数1〜64、層数1〜32、予約0 |
+| 8–11 | Board ID |
+| 12–15 | Combo件数0〜16、Macro命令0〜64、One Shot件数0〜8、Override件数0〜32 |
+| 16–19 | Combo期限1〜100ms、Macro物理ID（未割当64）、予約2B=0 |
+| 20以降 | Combo→Macro→One Shot→Overrideの順に可変長レコード |
+| 最終4B | 先行全バイトのCRC32 |
+
+Combo 16B: 64bit物理キー集合、32bit層集合、Usage、修飾、予約2B。Macro 6B: 命令（0=Press/1=Release/2=Wait）、Usage、修飾、予約1B、待機ms u16。One Shot 8B: 物理ID、修飾、層、予約1B、期限ms u32。Override 12B: trigger/required/forbidden/suppress/replacement/replacementMods各u8、予約2B、層集合u32。予約値は0。サイズ=24+16×Combo+6×Macro+8×One Shot+12×Override（最大1112B）。Macroは単一トリガー、One Shotは通常非Dualキーのみ消費する現行暫定仕様。
+
+ボード寸法・ID、実効物理承認キー集合、重複/競合、Usage、押下解放、待機、期限、予約値、全長を検査する。SS44全拡張版の内部RAM反映は全入力停止と許可を要求し、信頼済み呼出し側が現行の承認キー・世代・排他を保証する。HTTP/USB入口は未公開。
+
+## 可変長履歴KCH v2候補（製品未接続）
+
+従来KCH v1の20192B Payloadと20KiB×2バンクの物理配置は維持する。新候補は32Bヘッダー（version=2、offset24に使用総長、offset28の4Bは予約0）と、各64B管理情報に続く固定長KCKM・実長KCTD・任意KCIX。各管理情報offset40/44にKCTD/KCIXの長さをu32で格納し、offset48〜63は予約0。KCIX長0は旧設定に拡張割当がないことを表す。余剰Payloadはゼロ。外側の既存CRC・世代・コミットマーカーを維持する。
+
+旧KCH v1の全履歴と管理情報をRAM変換する。既定3+3は最大割当でも収まる。枠数上限10を維持する候補だが全画像の実バイト数で保存可否が変わる。超過時に自動削除しない。新形式は旧ファームウェアで読めないので、実際の移行・復旧・ダウングレードの扱いを確定するまで書込経路に接続しない。
