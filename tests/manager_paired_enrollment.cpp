@@ -1,5 +1,6 @@
 #include "manager_paired_enrollment.hpp"
 #include "manager_http_enrollment.hpp"
+#include "manager_http_recovery.hpp"
 #include "manager_http_credential_provider.hpp"
 #include "manager_http_vault_unlock.hpp"
 #include <keycore/manager_http_owner_auth.hpp>
@@ -149,4 +150,65 @@ void testPairedHttp(){
 	// 旧アンカーに合わないデータ画像を読めても認証済み所有者画像として扱わない。
 	df.bytes[0][0]^=1; df.bytes[1][0]^=1; CHECK(!store.loadRecovery(saved) && store.initialState()==S::Unavailable);
 }
-int main(){ testPairedHttp(); testPairedEnrollment(); std::cout<<"paired enrollment PASS\n"; }
+// 復旧HTTPを実暗号とペア保存に接続し、試行消費と確定の両方を配送後に実行する。
+void testRecoveryHttp(){
+	using H=ManagerHttpStatus; using T=ManagerTransport; using M=ManagerMode;
+	Flash<512> of; Flash<256> df; Auth oa,da; oa.key.fill(0x42); da.key.fill(0x34); Anchor anchor; Pair pair(of,oa,df,da,anchor);
+	bool virgin=true; auto factory=[&](){return virgin;}; auto yes=[](){return true;};
+	ManagerPairedOwnerView<Pair> view(pair); ManagerOwnerStore<decltype(view),decltype(yes),decltype(factory)> store(view,yes,factory,8);
+	ManagerPairedEnrollmentStore<Pair,decltype(yes),decltype(factory)> initial(pair,yes,factory,8);
+	ManagerAccess access({true,true,false}); CHECK(access.select(M::Secure,true)); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle secrets(access,owner); VaultMbedTlsAead aead;
+	const std::array<VaultSnapshotSpec,2> specs{{{1,3},{4,4}}}; const std::uint8_t bytes[]={4,5,6,7}; const VaultSnapshot<32,2>::Records records{{{1,nullptr,0},{4,bytes,4}}};
+	using Policy=ManagerPairedInitialPolicy<32,2>; ManagerEnrollment<decltype(initial),VaultMbedTlsAead,Policy> enroll(access,initial,aead,8,Policy(specs,records,7));
+	struct Port {
+		std::uint32_t now=100,generation=0; bool ready=true,permitted=true,live=true; Rng rng;
+		std::uint32_t clock(){ return now; }
+		bool connected(std::uint64_t c,std::uint32_t g){ return live && c==1 && g==generation; }
+		bool random(std::uint8_t* p,std::size_t n){ return rng(p,n); }
+		bool writeReady(){ return ready; }
+		bool writePermitted(){ return permitted; }
+	} port; port.generation=access.generation();
+	const auto* password=reinterpret_cast<const std::uint8_t*>("test passphrase"); const auto* nextPassword=reinterpret_cast<const std::uint8_t*>("next passphrase"); auto now=[&](){return port.now;}; auto live=[](std::uint64_t c){return c==1;};
+	SecretBuffer<32> previous,next,wrapping,dek,actual; CHECK(enroll.begin(1,T::VerifiedHttps,true,now,live,password,15,ManagerKdfMin,port.rng) && enroll.takeRecovery(1,now,live,previous) && enroll.confirmRecovery(1,now,live,previous.data(),32) && enroll.commit(1,now,live,yes)==C::Saved); virgin=false;
+	RecoverySnapshot saved; VaultKeySlots slots; CHECK(store.loadRecovery(saved) && decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()) && verifyManagerCredential(saved.owner.credential,1,password,15,&wrapping)==ManagerVerifyResult::Match && unwrapVaultKey(dek,slots.owner,saved.binding,wrapping,aead));
+	const auto dataBefore=df.bytes; const auto dataAnchor=anchor.current.data;
+	ManagerRecovery<decltype(store),VaultMbedTlsAead> recovery(access,store,aead,8,owner); ManagerHttpRecovery<decltype(recovery),decltype(store),Port> api(access,coordinator,secrets,recovery,store,port,ManagerKdfMin);
+	const ManagerHttpRoute routes[]={api.route()}; ManagerHttpRouter<1> router(access,routes); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,0}; SecretBuffer<128> out; std::size_t written=0; std::array<std::uint8_t,8> id{}; std::uint64_t event=0;
+	auto call=[&](const char* path,const std::uint8_t* p=nullptr,std::size_t n=0){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(p),n}},peer,port.now,out.data(),out.size(),written); };
+	auto ack=[&](bool ok=true){ CHECK(router.responseComplete(peer.connection,ok,port.now)==ok); out.clear(); };
+	auto prepare=[&](){ CHECK(call("/api/v1/owner-recovery-prepare")==H::Ok && written==8); std::copy_n(out.data(),8,id.begin()); ack(); CHECK(coordinator.physicalTarget(port.now).kind==ManagerWriteKind::RecoverOwner); };
+	auto begin=[&](bool good=true){ SecretBuffer<55> body; std::copy(id.begin(),id.end(),body.data()); std::copy_n(previous.data(),32,body.data()+8); if(!good){ body.data()[8]^=1; } std::copy_n(nextPassword,15,body.data()+40); return call("/api/v1/owner-recovery-begin",body.data(),body.size()); };
+	auto status=[&](unsigned expected){ CHECK(call("/api/v1/owner-recovery-status",id.data(),8)==H::Ok && written==1 && out.data()[0]==expected); ack(); };
+	auto trial=[&](){ prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok && out.data()[0]==1); ack(); api.advance(); status(5); CHECK(!owner.beginLogin(1,T::VerifiedHttps,port.now)); };
+	auto token=[&](){ CHECK(call("/api/v1/owner-recovery-token",id.data(),8)==H::Ok && written==32); std::copy_n(out.data(),32,next.data()); ack(); };
+	auto confirm=[&](){ SecretBuffer<40> body; std::copy(id.begin(),id.end(),body.data()); std::copy_n(next.data(),32,body.data()+8); CHECK(call("/api/v1/owner-recovery-confirm",body.data(),40)==H::Ok && written==8 && !std::equal(id.begin(),id.end(),out.data())); std::copy_n(out.data(),8,id.begin()); ack(); };
+	auto commit=[&](){ return call("/api/v1/owner-recovery-commit",id.data(),8); };
+	const auto writes=anchor.writes; prepare(); CHECK(begin()==H::Denied); ack(false); CHECK(anchor.writes==writes);
+	prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); api.advance(); CHECK(anchor.writes==writes); ack(false); api.advance(); CHECK(anchor.writes==writes && !coordinator.writeActive());
+	prepare(); CHECK(coordinator.physical(++event,port.now) && begin(false)==H::Ok); ack(); port.ready=false; api.advance(); status(1); CHECK(anchor.writes==writes); port.ready=true; api.advance(); status(3);
+	CHECK(store.loadRecovery(saved) && saved.owner.recoveryAttempts.remaining==7 && saved.owner.attempts.remaining==8 && saved.binding.generation==1);
+	trial(); token(); confirm(); CHECK(commit()==H::Denied); ack(false); CHECK(store.loadRecovery(saved) && saved.owner.recoveryAttempts.remaining==6 && saved.binding.generation==1);
+	trial(); token(); const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido)); api.poll(); CHECK(owner.beginLogin(1,T::VerifiedHttps,port.now)); owner.lock();
+	trial(); token(); confirm(); CHECK(coordinator.physical(++event,port.now) && commit()==H::Ok); ack(false); api.advance(); CHECK(store.loadRecovery(saved) && saved.binding.generation==1 && saved.owner.recoveryAttempts.remaining==4);
+	trial(); token(); confirm(); CHECK(coordinator.physical(++event,port.now) && commit()==H::Ok); ack(); api.advance(); status(2);
+	CHECK(store.loadRecovery(saved) && saved.binding.generation==2 && saved.owner.recoveryAttempts.remaining==8 && saved.owner.attempts.remaining==8 && !owner.authenticated(1,port.now));
+	CHECK(df.bytes==dataBefore && anchor.current.data==dataAnchor && decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()));
+	CHECK(verifyManagerCredential(saved.owner.credential,2,password,15,nullptr)==ManagerVerifyResult::Mismatch && verifyManagerCredential(saved.owner.credential,2,nextPassword,15,&wrapping)==ManagerVerifyResult::Match && unwrapVaultKey(actual,slots.owner,saved.binding,wrapping,aead) && !std::memcmp(dek.data(),actual.data(),32));
+	CHECK(deriveRecoveryWrappingKey(previous,wrapping) && !unwrapVaultKey(actual,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrapping,aead));
+	CHECK(deriveRecoveryWrappingKey(next,wrapping) && unwrapVaultKey(actual,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrapping,aead) && !std::memcmp(dek.data(),actual.data(),32));
+	// 復旧開始時には所有者と両鍵リースを失効させる。試行書込みの許可がなければ残数を変更しない。
+	std::copy_n(next.data(),32,previous.data()); const auto after=anchor.writes;
+	const auto login=owner.beginLogin(1,T::VerifiedHttps,port.now); CHECK(login && owner.complete(1,login,true,port.now));
+	auto load=[&](SecretBuffer<32>& key){ std::copy_n(dek.data(),32,key.data()); return true; };
+	CHECK(secrets.configureFeature(true,false,{1000,2000}) && secrets.unlockFeature(1,now,yes,load) && secrets.unlockManager(1,now,yes,load));
+	prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok && !owner.authenticated(1,port.now) && !secrets.managerLease(1,port.now) && !secrets.withFeatureKey(now,yes,[](const SecretBuffer<32>&){return true;}));
+	ack(); port.permitted=false; api.advance(); status(3); port.permitted=true; CHECK(anchor.writes==after);
+	prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack(); port.now+=30000; api.advance(); CHECK(anchor.writes==after && !coordinator.writeActive());
+	trial(); peer.channel=2; CHECK(call("/api/v1/owner-recovery-token",id.data(),8)==H::Denied); ack(false); peer.channel=1;
+	CHECK(call("/api/v1/owner-recovery-token",id.data(),8)==H::Ok && written==32); ack(false);
+	CHECK(call("/api/v1/owner-recovery-token",id.data(),8)==H::Denied); ack(false); CHECK(store.loadRecovery(saved) && saved.binding.generation==2 && saved.owner.recoveryAttempts.remaining==7);
+	trial(); token(); CHECK(call("/api/v1/owner-recovery-token",id.data(),8)!=H::Ok); ack(false); CHECK(store.loadRecovery(saved) && saved.binding.generation==2 && saved.owner.recoveryAttempts.remaining==6);
+	// 結果不明時は同一実行中の復旧を再試行できない。
+	prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack(); anchor.result=OwnerAnchorWrite::Uncertain; api.advance(); status(4); CHECK(call("/api/v1/owner-recovery-prepare")==H::Denied); ack(false); CHECK(!owner.beginLogin(1,T::VerifiedHttps,port.now));
+}
+int main(){ testRecoveryHttp(); testPairedHttp(); testPairedEnrollment(); std::cout<<"paired enrollment PASS\n"; }

@@ -47,11 +47,11 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0021](0021-oath-expansion.md) | G | TOTP/HOTP拡張 (G) | 作業中 | 実HMAC・AES-GCM保存庫と取得処理を結合しホスト合格。製品アンカー・保存寿命/登録管理・Secure/HID残り。 | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F | 実機前の回帰・評価 (F) | 作業中 | 初期統合ホスト108+30件、修正後SS44 Clang ASan/UBSan 30件、Vial実ブラウザ4件、共通UF2生成・照合成功。未実施試験は継続追跡。 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
-| [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 初回所有者登録HTTP・ペア保存・再起動後認証/解除のホスト結合合格。個体信頼・製品アンカー/Flash・Secure UI残り。 | [0020](0020-online-configurator.md) |
-| [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | Basic製品接続済み。Secure初回登録/認証専用排他のホスト試験合格。個体信頼登録・製品統合・実機残り。 | [0024](0024-local-management.md) |
+| [0024](0024-local-management.md) | D/G | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | Secure登録/復旧/認証UI・実TLS・個体証明書RAM生成のホスト合格。独立信頼登録・製品アンカー/Flash接続残り。 | [0020](0020-online-configurator.md) |
+| [0025](0025-manager-access.md) | D | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | Basic製品接続済み。Secure実TLS・個体証明書生成/照合のホスト合格。独立登録・永続鍵/製品統合残り。 | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | D/G | パスキー管理 (D/G) | 作業中 | 独立CM世代失効の固定Mbed TLSバックエンド試験もGCC/Clang合格。製品Provider/削除・Secure統合残り。 | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | D/G | パスキーのメモ・付加情報 (D/G) | 作業中 | C++台帳検証・Secure HTTP読取/編集・GUI・CM照合単体試験済み、製品の認証済みCM結合/Flash/TLS残り | [0024](0024-local-management.md) |
-| [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録二段物理承認・実KDF/ペア保存/試行制限・再起動後認証/解除のホスト合格。製品アンカー・登録/復旧UI残り。 | [0024](0024-local-management.md) |
+| [0028](0028-manager-authentication.md) | D/G | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録/独立復旧キー再設定HTTP/UI・予約付き再認証のホスト合格。製品アンカー/操作発行/実機残り。 | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | F | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | A/C | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | 局所195・実CTAP/U2F33・CTest5合格、最新ARM生成・残存経路・製品通信残り | [0018](0018-ctap-e2e.md) |
 | [0031](0031-encrypted-backup.md) | D/G | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 実KDF/AEAD保存庫解除・復旧/台帳試験、再認証付きKCE読取り境界を追加。製品アンカー/暗号化接続/入出力・GUI残り。 | [0024](0024-local-management.md) |
@@ -112,4 +112,4 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0086](0086-pico-hardware-readiness.md) | A/F | Pico 1 初回実機検証の準備 | 完了 | 最小認証版UF2を取得・照合し、ローカル試験と書込み手順を記録。実機検証は0005。 | [0014](0014-prehardware-a-g.md) |
 | [0087](0087-wsl-build.md) | A/E/F | WSLビルド環境構築と一括UF2生成 | 作業中 | 手順書・一括sh登録、基本4構成の手動生成成功。一括shの実WSL実行・追加構成検証待ち | — |
 | [0088](0088-ss44-unified-firmware.md) | E | SS44左右共通ファームウェア | 完了 | 共通UF2実装・ホスト試験・固定依存ARM生成・SHA256/予約領域検査完了。実機検証は0068へ移管（未実施）。 | [0019](0019-ss44-consumer.md) |
-| [0089](0089-expansion.md) | I | Milestone 4 拡張開発 | 作業中 | KCH v2/KCHI v2評価構成・Vial限定変換、Secure初回登録/ペア保存/認証排他のホスト合格。製品Secure・バックアップ・実機は継続。 | — |
+| [0089](0089-expansion.md) | I | Milestone 4 拡張開発 | 作業中 | KCH v2/KCHI v2・Vial限定変換、Secure登録/復旧UI・実TLS・個体証明書生成のホスト合格。製品Secure等継続。 | — |

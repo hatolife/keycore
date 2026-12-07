@@ -7,6 +7,7 @@ template<class Port> class ManagerHttpSecureOwnerPage {
 	ManagerAccess& access_;
 	Port& port_;
 	static bool enrollment(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/owner-enrollment-prepare") || r.path.equals("/api/v1/owner-enrollment-begin") || r.path.equals("/api/v1/owner-enrollment-confirm") || r.path.equals("/api/v1/owner-enrollment-commit") || r.path.equals("/api/v1/owner-enrollment-status") || r.path.equals("/api/v1/owner-enrollment-cancel")); }
+	static bool recovery(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/owner-recovery-prepare") || r.path.equals("/api/v1/owner-recovery-begin") || r.path.equals("/api/v1/owner-recovery-token") || r.path.equals("/api/v1/owner-recovery-confirm") || r.path.equals("/api/v1/owner-recovery-commit") || r.path.equals("/api/v1/owner-recovery-status") || r.path.equals("/api/v1/owner-recovery-cancel")); }
 	static bool authentication(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/owner-login-begin") || r.path.equals("/api/v1/owner-authenticate") || r.path.equals("/api/v1/owner-logout")); }
 	static bool vault(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/vault-unlock") || r.path.equals("/api/v1/vault-lock")); }
 	static ManagerHttpRoute restrictRoute(ManagerHttpRoute r,bool (*matches)(const ManagerHttpRequest&),const char* const* paths,std::size_t count){
@@ -17,12 +18,13 @@ template<class Port> class ManagerHttpSecureOwnerPage {
 	static ManagerHttpRoute enrollRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-enrollment-prepare","/api/v1/owner-enrollment-begin","/api/v1/owner-enrollment-confirm","/api/v1/owner-enrollment-commit","/api/v1/owner-enrollment-status","/api/v1/owner-enrollment-cancel"}; return restrictRoute(r,enrollment,paths,6); }
 	static ManagerHttpRoute authRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-login-begin","/api/v1/owner-authenticate","/api/v1/owner-logout"}; return restrictRoute(r,authentication,paths,3); }
 	static ManagerHttpRoute vaultRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/vault-unlock","/api/v1/vault-lock"}; return restrictRoute(r,vault,paths,2); }
-	const ManagerHttpRoute routes_[3];
-	ManagerHttpRouter<3> router_;
-	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
+	static ManagerHttpRoute recoveryRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-recovery-prepare","/api/v1/owner-recovery-begin","/api/v1/owner-recovery-token","/api/v1/owner-recovery-confirm","/api/v1/owner-recovery-commit","/api/v1/owner-recovery-status","/api/v1/owner-recovery-cancel"}; return restrictRoute(r,recovery,paths,7); }
+	const ManagerHttpRoute routes_[4];
+	ManagerHttpRouter<4> router_;
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
 	bool allowed(const ManagerHttpPeer& p){ return ready() && p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}); }
 public:
-	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock)},router_(access,routes_){}
+	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover)},router_(access,routes_){}
 	ManagerHttpSecureOwnerPage(const ManagerHttpSecureOwnerPage&)=delete;
 	ManagerHttpSecureOwnerPage& operator=(const ManagerHttpSecureOwnerPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }
