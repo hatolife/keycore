@@ -1,0 +1,4 @@
+variant=nkro
+variant=combo-macro
+variant=one-shot-override
+source=50463943e31266b54e03a3dbe997029371dc4f23
