@@ -275,13 +275,13 @@ case "$reserve" in
 		;;
 	*) printf 'Invalid KEYCORE_RESERVE_KEYMAP_FLASH\n' >&2; exit 2 ;;
 esac
+if [ "$reserve" = 1 ]; then set -- "$@" "-DKEYCORE_RESERVED_LINKER=$linker"; fi
 if [ "$stack_eval" = 1 ]; then
 	python3 "$root/scripts/reserve-runtime-stack.py" "$linker" "$run/keycore-stack.ld"
-	linker="$run/keycore-stack.ld"
+	set -- "$@" "-DKEYCORE_RUNTIME_LINKER=$run/keycore-stack.ld"
 	flags='-DPICO_STACK_SIZE=8192 -DPICO_CORE1_STACK_SIZE=16384'
 	export CFLAGS="${CFLAGS:-} $flags" CXXFLAGS="${CXXFLAGS:-} $flags" ASMFLAGS="${ASMFLAGS:-} $flags"
 fi
-if [ "$stack_eval" = 1 ] || [ "$reserve" = 1 ]; then set -- "$@" "-DKEYCORE_RESERVED_LINKER=$linker"; fi
 if [ "$port" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source"; fi
 if [ "$ss44_restore" = 1 ]; then
 	if [ "$ss44_manager_ncm" = 1 ]; then python3 "$root/scripts/attach-reserved-port.py" "$source" --ss44-restore --manager-ncm;
