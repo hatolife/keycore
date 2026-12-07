@@ -92,6 +92,14 @@ public:
 		if(offset!=total || measure(board,geometry,v,scratch)!=total){ return false; }
 		v.usedBytes=total; out=v; return true;
 	}
+	// 旧8KiBのKCKMを空Dance・空拡張の現用プロファイルへ変換する。
+	bool fromLegacyKeymap(std::uint32_t board,const HistoryCapacityGeometry& geometry,HistoryLimits limits,const std::array<std::uint8_t,KeymapBytes>& keys,InputExtensionsConfig& scratch,Payload& out) const{
+		std::array<std::uint8_t,16> dance{};
+		if(!saveDanceImage(map_,board,nullptr,0,dance.data(),dance.size())){ return false; }
+		View v{}; v.board=board; v.revision=1; v.limits=limits; v.count=1;
+		auto& e=v.entries[0]; e.info={1,HistoryEntryKind::Profile,true,false,false}; e.keymap=keys.data(); e.dance=dance.data(); e.danceSize=dance.size();
+		return encode(board,geometry,v,scratch,out);
+	}
 	// 旧KCH v1を複製せず検証し、同じ借用ビューを返す。失敗時にはビューを公開しない。
 	bool viewLegacy(std::uint32_t board,const HistoryCapacityGeometry& geometry,const Payload& in,InputExtensionsConfig& scratch,View& out) const{
 		using namespace history_snapshot_detail;

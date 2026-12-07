@@ -13,13 +13,14 @@ struct Port {
 	Rp2040LayoutEvidence e{0x200000,0x10000000,0x100f3000,0x100f4000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000};
 	std::vector<std::uint8_t> data=std::vector<std::uint8_t>(0x200000,0xff);
 	bool active=false,boot=false,busy=false,failLeave=false,core0=true;
+	std::size_t failRead=0;
 	unsigned entries=0,leaves=0,operations=0,leaseOps=0;
 	bool onCore0() const{ return core0; }
 	FlashEnter enter(){ CHECK(!active && !boot); if(busy){ return FlashEnter::Busy; } active=true; leaseOps=0; ++entries; return FlashEnter::Acquired; }
 	bool leave(){ CHECK(active && leaseOps<=1); active=false; ++leaves; return !failLeave; }
 	std::size_t capacity(){ return e.capacity; }
 	bool layouts(FlashLayout& old,FlashLayout& next){ return (active || boot) && rp2040History48Layout(e,old,next); }
-	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); std::copy_n(data.begin()+off,n,out); return true; }
+	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); if(failRead && off<=failRead && failRead-off<n){ return false; } std::copy_n(data.begin()+off,n,out); return true; }
 	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; std::fill_n(data.begin()+off,n,0xff); return true; }
 	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(active && ++leaseOps==1 && n==256 && off>=0xf4000 && off+n<=0xfe000); ++operations; for(std::size_t i=0;i<n;++i){ CHECK((data[off+i]&in[i])==in[i]); data[off+i]&=in[i]; } return true; }
 };
@@ -119,4 +120,52 @@ void testDowngrade(){
 	}
 	Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==5 && reboot.actions[22].usage==9);
 }
-int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); std::cout<<"compact history port PASS\n"; }
+// 旧8KiBの正常なジャーナルを模擬Flashに作る。新サービスからは書込みできない領域とする。
+void seedOld8(Port& p){
+	using Old=StorageJournal<Codec::KeymapSize,256>;
+	struct Backend {
+		Port& p;
+		std::size_t address(unsigned s,std::size_t off){ return 0xfe000+s*4096+off; }
+		bool read(unsigned s,std::size_t off,std::uint8_t* out,std::size_t n){ std::copy_n(p.data.begin()+address(s,off),n,out); return true; }
+		bool erase(unsigned s){ std::fill_n(p.data.begin()+address(s,0),4096,0xff); return true; }
+		bool program(unsigned s,std::size_t off,const std::uint8_t* in,std::size_t n){ std::copy_n(in,n,p.data.begin()+address(s,off)); return true; }
+	} backend{p};
+	Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); CHECK(map.set(0,22,key(9)));
+	Old journal; Old::Payload keys{}; CHECK(saveKeymap(map,BoardId,keys.data(),keys.size()) && journal.save(backend,keys));
+}
+void testInitialize(){
+	auto yes=[](){return true;}; auto no=[](){return false;};
+	for(bool old:{false,true}){
+		Port p; if(old){ seedOld8(p); } const auto before=p.data;
+		Fixture f(p); const auto expected=old?S::Legacy8KiB:S::Empty;
+		p.boot=true; CHECK(f.service.bootProbe(f.current,f.scratch,f.view,{3,3})==expected); p.boot=false;
+		CHECK(p.data==before && p.operations==0);
+		if(old){ CHECK(f.view.revision==1 && f.view.count==1 && f.runtime.restoreAtBoot(f.active(),Reserved,f.scratch) && f.actions[22].usage==9); }
+		else{ CHECK(!f.view.count && !f.view.revision); }
+		Runtime::Entry initial{}; CHECK(f.runtime.capture(f.saved,Reserved,initial)); const auto* next=old?nullptr:&initial;
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},expected,next,false,yes)==R::Denied);
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},expected,next,true,no)==R::Denied);
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},old?S::Empty:S::Legacy8KiB,old?&initial:nullptr,true,yes)==R::Conflict);
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},expected,next,true,yes)==R::Pending && p.data==before);
+		CHECK(f.service.advance(yes)==R::Pending); CHECK(f.service.advance(no)==R::Aborted);
+		// 未コミットの本体が残っても、旧8KiBまたは空状態を再判定できる。
+		p.data[0xf4000]=0; p.boot=true; CHECK(f.service.bootProbe(f.current,f.scratch,f.view,{3,3})==expected); p.boot=false;
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},expected,next,true,yes)==R::Pending); f.finish();
+		CHECK(std::equal(before.begin()+0xfe000,before.end(),p.data.begin()+0xfe000));
+		Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.view.revision==1 && reboot.view.count==1 && reboot.runtime.matches(reboot.active(),reboot.compare,Reserved));
+		if(old){ CHECK(reboot.actions[22].usage==9); }
+		CHECK(reboot.service.beginInitialize(reboot.current,reboot.scratch,{3,3},expected,next,true,yes)==R::Conflict);
+	}
+	// コミット痕跡の破損、旧画像CRC破損、読取りエラーでは初期化を拒否する。
+	for(unsigned fault=0;fault<4;++fault){
+		Port p; seedOld8(p);
+		if(fault==0){ p.data[0xf4000+20224]=0; }
+		if(fault==1){ p.data[0xfe000+8]^=1; }
+		if(fault==2){ p.failRead=0xf4000; }
+		if(fault==3){ p.failRead=0xfe000; }
+		Fixture f(p); p.boot=true; CHECK(f.service.bootProbe(f.current,f.scratch,f.view,{3,3})==S::Invalid && !f.view.count); p.boot=false;
+		Runtime::Entry initial{}; CHECK(f.runtime.capture(f.saved,Reserved,initial)); const auto before=p.data;
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},S::Empty,&initial,true,yes)==R::StorageError && p.data==before && !p.operations);
+	}
+}
+int main(){ testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); std::cout<<"compact history port PASS\n"; }
