@@ -27,6 +27,7 @@ struct Clock {
 #elif defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
 #include "pico.h"
 #include "experimental_binary_source.hpp"
+#include "rosc_clock_health.hpp"
 #include "hardware/structs/rosc.h"
 #include "hardware/structs/clocks.h"
 #include "hardware/clocks.h"
@@ -38,8 +39,13 @@ struct Clock {
 namespace {
 // 0071の評価専用。実機でのエントロピー保証を得るまでは通常ビルドに接続しない。
 struct Raw {
-	bool start() const{ return (rosc_hw->status & ROSC_STATUS_ENABLED_BITS) && ((clocks_hw->clk[clk_sys].ctrl & CLOCKS_CLK_SYS_CTRL_AUXSRC_BITS) != (CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_ROSC_CLKSRC << CLOCKS_CLK_SYS_CTRL_AUXSRC_LSB)); }
-	bool sample(bool& bit){ if(!start()){ return false; } busy_wait_us_32(1); bit=(rosc_hw->randombit&1u)!=0; return true; }
+	bool start() const{
+		static_assert(CLOCKS_CLK_REF_CTRL_SRC_VALUE_XOSC_CLKSRC==2 && CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLK_REF==0 && CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLKSRC_CLK_SYS_AUX==1,"unexpected clock sources");
+		static_assert(CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS==0 && CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB==1 && CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_XOSC_CLKSRC==3,"unexpected clock auxiliary sources");
+		const auto status=rosc_hw->status,ref=clocks_hw->clk[clk_ref].ctrl,sys=clocks_hw->clk[clk_sys].ctrl;
+		return keycore::roscClockUsable(status&ROSC_STATUS_ENABLED_BITS,status&ROSC_STATUS_STABLE_BITS,status&ROSC_STATUS_BADWRITE_BITS,(ref&CLOCKS_CLK_REF_CTRL_SRC_BITS)>>CLOCKS_CLK_REF_CTRL_SRC_LSB,clocks_hw->clk[clk_ref].selected,(sys&CLOCKS_CLK_SYS_CTRL_SRC_BITS)>>CLOCKS_CLK_SYS_CTRL_SRC_LSB,(sys&CLOCKS_CLK_SYS_CTRL_AUXSRC_BITS)>>CLOCKS_CLK_SYS_CTRL_AUXSRC_LSB,clocks_hw->clk[clk_sys].selected);
+	}
+	bool sample(bool& bit){ bit=false; if(!start()){ return false; } busy_wait_us_32(1); const bool value=(rosc_hw->randombit&1u)!=0; if(!start()){ return false; } bit=value; return true; }
 };
 using Source=keycore::ExperimentalBinarySource<Raw>;
 struct Lock {

@@ -24,4 +24,21 @@ void testSource(){
 	raw.stop=raw.reads+100; out.fill(0xff); CHECK(!source.fill(out.data(),32) && out==zero);
 	raw.stop=0; CHECK(source.start() && source.fill(out.data(),32));
 }
-int main(){ testSource(); std::cout<<"experimental binary source tests PASS\n"; }
+// 起動時と収集時の全サンプル位置の読取り失敗を注入する。
+void testSampleFaults(){
+	Raw raw; ExperimentalBinarySource<Raw> source(raw); std::array<unsigned char,34> out{};
+	for(unsigned cut=0;cut<1024;++cut){
+		raw.failStart=cut==0; raw.stop=cut;
+		CHECK(!source.start()); out.fill(0xff); CHECK(!source.fill(out.data()+1,32));
+		CHECK(out.front()==0xff && out.back()==0xff && std::all_of(out.begin()+1,out.end()-1,[](unsigned char b){return !b;}));
+	}
+	raw.failStart=false;
+	for(unsigned cut=0;cut<4096;++cut){
+		raw.stop=0; CHECK(source.start()); raw.stop=1024+cut; out.fill(0xff);
+		CHECK(!source.fill(out.data()+1,32)); CHECK(raw.reads==raw.stop);
+		CHECK(out.front()==0xff && out.back()==0xff && std::all_of(out.begin()+1,out.end()-1,[](unsigned char b){return !b;}));
+		raw.stop=0; CHECK(!source.fill(out.data()+1,32) && raw.reads==1024+cut);
+	}
+	CHECK(source.start() && source.fill(out.data()+1,32));
+}
+int main(){ testSampleFaults(); testSource(); std::cout<<"experimental binary source tests PASS\n"; }
