@@ -1,6 +1,7 @@
 #include "runtime_memory_metrics.h"
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
+#include "hardware/structs/mpu.h"
 #include "pico/multicore.h"
 
 #if !defined(PICO_RP2040) || !PICO_RP2040
@@ -18,10 +19,10 @@ static void observe_stack(int begin){
 	const uintptr_t top=(uintptr_t)(core?&__StackOneTop:&__StackTop);
 	volatile keycore_stack_metrics_t* m=&keycore_runtime_memory.stack[core];
 	const uint32_t irq=save_and_disable_interrupts();
-	uintptr_t sp;
-	__asm volatile("mov %0, sp":"=r"(sp)::"memory");
-	// 既知の評価リンカー配置以外は操作しない。SPの外れも診断だけに留める。
-	if((core==0 && (bottom!=0x20040000u || top!=0x20042000u)) || (core==1 && (bottom!=0x2003c000u || top!=0x20040000u)) || sp<bottom || sp>top || (sp&3u)){
+	uintptr_t sp; uint32_t exception;
+	__asm volatile("mov %0, sp\n\tmrs %1, ipsr":"=r"(sp),"=r"(exception)::"memory");
+	// 既知の配置とスレッドモードだけを対象とする。MPUが有効なら保護を解除せず計測を拒否する。
+	if(exception || mpu_hw->ctrl || (core==0 && (bottom!=0x20040000u || top!=0x20042000u)) || (core==1 && (bottom!=0x2003c000u || top!=0x20040000u)) || sp<bottom || sp>top || (sp&3u)){
 		m->invalid=1;
 	}else{
 		const uint32_t words=(uint32_t)((top-bottom)/4);

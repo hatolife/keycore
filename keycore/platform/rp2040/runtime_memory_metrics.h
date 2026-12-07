@@ -48,7 +48,10 @@ KEYCORE_MEMORY_INLINE int keycore_stack_sample(volatile keycore_stack_metrics_t*
 KEYCORE_MEMORY_INLINE void keycore_heap_observe(volatile keycore_heap_metrics_t* m,uintptr_t start,uintptr_t end,uintptr_t current,int failed){
 	keycore_memory_increment(&m->requests);
 	if(failed){ keycore_memory_increment(&m->failed); }
-	if(end<start || end-start>UINT32_MAX || current<start || current>end){ m->invalid=1; return; }
+	if(end<start || current<start || current>end){ m->invalid=1; return; }
+#if UINTPTR_MAX > UINT32_MAX
+	if(end-start>UINT32_MAX){ m->invalid=1; return; }
+#endif
 	m->capacity=(uint32_t)(end-start); m->current=(uint32_t)(current-start);
 	if(m->current>m->peak){ m->peak=m->current; }
 }

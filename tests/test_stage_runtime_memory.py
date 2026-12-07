@@ -1,0 +1,54 @@
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+SPEC = importlib.util.spec_from_file_location('runtime', Path(__file__).resolve().parents[1] / 'scripts/stage-runtime-memory.py')
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+SOURCES = {
+	'pico-keys-sdk/src/main.c': 'extern int rescue_migrate_keydev(void);\n    serial_init();\n        button_task();\n',
+	'pico-keys-sdk/src/usb/usb.c': 'void card_init_core1(void) {\n    low_flash_init_core1();\n}\n',
+	'src/fido/cbor.c': 'void *cbor_thread(void *arg);\n        flag = EV_EXEC_FINISHED;\n',
+	'pico-keys-sdk/src/apdu.c': 'void *apdu_thread(void *arg) {\n        finished_data_size = apdu_next();\n',
+	'CMakeLists.txt': 'if(KEYCORE_RUNTIME_LINKER)\nendif()\n',
+}
+
+
+class StageRuntimeMemoryTest(unittest.TestCase):
+	def fixture(self, root, changes=None):
+		files = dict(SOURCES)
+		files.update(changes or {})
+		for name, text in files.items():
+			path = root/name
+			path.parent.mkdir(parents=True,exist_ok=True)
+			path.write_text(text)
+		return files
+
+	def test_hooks(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			self.fixture(root)
+			MODULE.stage(root)
+			self.assertIn('keycore_runtime_memory_begin();\n    serial_init();',(root/'pico-keys-sdk/src/main.c').read_text())
+			self.assertIn('button_task();\n        keycore_runtime_memory_sample();',(root/'pico-keys-sdk/src/main.c').read_text())
+			self.assertIn('keycore_runtime_memory_begin();\n    low_flash_init_core1();',(root/'pico-keys-sdk/src/usb/usb.c').read_text())
+			self.assertIn('keycore_runtime_memory_sample();\n        flag = EV_EXEC_FINISHED;',(root/'src/fido/cbor.c').read_text())
+			self.assertIn('finished_data_size = apdu_next();\n        keycore_runtime_memory_sample();',(root/'pico-keys-sdk/src/apdu.c').read_text())
+			self.assertIn('-Wl,--wrap=_sbrk',(root/'CMakeLists.txt').read_text())
+			with self.assertRaises(ValueError):
+				MODULE.stage(root)
+
+	def test_invalid_no_partial_changes(self):
+		for changes in ({'src/fido/cbor.c':'unexpected'}, {'CMakeLists.txt':'unexpected'}, {'pico-keys-sdk/src/main.c':SOURCES['pico-keys-sdk/src/main.c']+'    serial_init();'}):
+			with tempfile.TemporaryDirectory() as tmp:
+				root = Path(tmp)
+				files = self.fixture(root,changes)
+				with self.assertRaises(ValueError):
+					MODULE.stage(root)
+				for name,text in files.items():
+					self.assertEqual((root/name).read_text(),text)
+
+
+if __name__=='__main__':
+	unittest.main()
