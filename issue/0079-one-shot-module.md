@@ -2,7 +2,7 @@
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
 状態: 作業中
-進捗: SS44評価ARM・KCIX一括RAM反映/読戻し・JS相互運用合格。Manager/KCH v2評価構成・ホスト試験合格。Vial・実機残り。
+進捗: SS44評価ARM・Manager/KCH v2・Vial OSM/OSL限定変換のホスト合格。ロック等の挙動差・実機残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -41,3 +41,9 @@ b54d005: OneShotBindingでレイヤーの一時解決と通常キーへの修飾
 ## 2026-12-07 共通設定接続
 
 cc23388/dacb960/344364d: KCIXの検証・SS44一括RAM適用/読戻し・C++/JS相互運用を追加。既定構成・固定評価割当・物理承認経路は変更しない。試験結果と可変長履歴候補は [0089](0089-expansion.md) を参照。製品のManager・永続化・Vial・実機は未完成。
+
+## 2026-12-07 Vial入力拡張の限定移行
+
+753313b/ef9354a: 全層共通のOSM/OSL、明示タイムアウト1〜60000ms、最大8トリガーを変換。無期限・レイヤー依存トリガー・混合左右修飾等は拒否。QMKのロック挙動は未対応。
+
+GCC/Clang C++14 ASan/UBSanの実Codec相互運用、Python/JSバイト一致、Chromiumオフライン移行試験合格。実USB・実機は未検証。

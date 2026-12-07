@@ -1,7 +1,7 @@
 # 0009 Vial設定移行ツール (D/E)
 
 状態: 作業中
-進捗: 対応キーマップ/Tap DanceのKCHI変換・Manager候補読込み・RAM経路、ホスト/ARM合格。一般設定未対応、実ブラウザHTTP/実機残り。
+進捗: 対応キー/Tap Dance/入力拡張の限定KCHI v2変換CLI・実ブラウザ合格。一般設定・未対応割当・実ブラウザHTTP/実機残り。
 
 - [x] 基本キー、JIS、修飾、MO、Mod-Tap、Layer-TapをKCKM v1に変換。
 - [x] マウス・スクロールおよびQK_BOOTの除外は明示指定。その他の未対応キーは位置を示して変換を中止。
@@ -109,3 +109,9 @@ KCHIファイル取込み追加の生成JS試験シナリオはV8模擬環境で
 固定ソース93de89fのローカル回帰（実C++ Codec、Node.jsのManager候補取込み・予約・承認・全画像読戻し）成功、Vial変換実ブラウザ4/4成功。Managerの実ブラウザHTTP試験は実行環境のURL制限により未実施。一般Tap/Hold・デバウンス設定は未移行レポートへ明示し、現初期版はキー割当と対応Tap Danceの移行に限定した評価構成とする。
 
 初期統合ARM生成成功（0088）。実ブラウザVial変換4/4、Node.js実行とC++統合試験を合格とする。実機の適用、Manager実ブラウザHTTP、一般タイミング設定は未完了。
+
+## 2026-12-07 Vial入力拡張の限定移行
+
+753313b/ef9354a: SS44専用KCHI v2限定変換をCLIとオフラインHTMLに追加。旧CLI・KCHI v1出力は維持。対応範囲は [移行手順](../docs/vial-import.md) を参照。実機への直接送信はしない。
+
+GCC/Clang C++14 ASan/UBSanの実Codec相互運用、Python/JSバイト一致、Chromiumオフライン移行試験合格。実USB・実機は未検証。

@@ -1,7 +1,7 @@
 # 0089 Milestone 4 拡張開発
 
 状態: 作業中
-進捗: KCH v2/KCHI v2のSS44評価構成・Manager編集/移行/容量表示・ホスト試験合格。Vial・バックアップ・機密経路・実機評価は継続。
+進捗: KCH v2/KCHI v2評価構成・Manager編集/移行/容量表示・Vial限定直接変換とホスト試験合格。機密経路・バックアップ・実機評価を継続。
 
 ## 方針
 
@@ -172,3 +172,11 @@ cc23388/dacb960/344364d: KCIX v1（24〜1112B）の共通C++/JS形式、全件�
 - b0ed12a/1793751: 拡張HTMLの全応答ホスト試験容量を16384Bへ更新し、5120B分割配信を検証。実機の応答作業領域は拡張しない。
 
 検証: Clang C++14 ASan/UBSan 共通112/112・SS44 35/35、モジュール選択8/8、生成UI整合性と新旧Node模擬画面試験PASS。最初の統合ARM生成 [47814878543](https://github.com/hatolife/keycore/actions/runs/47814878543) 成功、Flash 724736/999424B、静的RAM 222892/270336B、予約領域境界2831ブロックPASS。画面・移行追加後のARM生成は要求済み（artifact-build c3ca9d2）。実際のUSB通信・Flash電断・実行時RAMピークは未検証。通常版への既定化、Vial拡張直接変換、バックアップ、機密経路は残る。
+
+## 2026-12-07 Vial入力拡張直接変換と評価ARM確定
+
+- 753313b: SS44用KCHI v2のオフラインCLI。通常キー/Tap Dance/Combo/Macro/One Shot/Overrideを一体生成。非対応機能は黙って落とさない。旧インポータを維持。
+- ef9354a: オフラインHTMLのKCHI v2出力を追加。CLIと実Chromiumの画像・レポート一致、原本・順序表保持、挙動差の明示承認を確認。
+- 検証: 新CLI 6/6（GCC・Clang C++14 ASan/UBSanの実Codec）、旧KCKM 8/8、旧KCHI 7/7（Clang実Codec含む）、Chromium 5/5、KCIX/生成Codec同期、Manager新設定/履歴Node試験合格。Vial対応範囲は [移行手順](../docs/vial-import.md) を参照。今回の変更はオフラインツールでありFWを変更しない。
+- 前回の画面統合ARM生成 [47817438054](https://github.com/hatolife/keycore/actions/runs/47817438054) 成功。生成commit c3ca9d27d63ae96ac48b291c19d6efb8fa471719（main 1793751相当）、artifact 16058254444、ZIP SHA256 dd9d6f582a911fddd4fb73e71ebca03815387b662285b04edda208cb7125d474、UF2 SHA256 363e8dd873669158a939ccb8aa3b9d635bbfe5636d1b75eccd7d426746eb4981。予約領域境界2941ブロックPASS。Flash 752896/999424B、静的RAM 222892/270336B（未配置47444B）。
+- 残り: 対応範囲外のVial機能、一般設定、Macro拡張、実ブラウザHTTPとSS44実機、実行時RAMピーク、通常版への既定化。Milestone 4の次の優先対象はSecure通信・所有者認証。
