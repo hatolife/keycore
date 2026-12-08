@@ -19,6 +19,18 @@ inline bool oathOutputAllowed(OathOutput output,const OathOutputPolicy& policy,c
 	}
 	return false;
 }
+// 保存レコードの追加制限。既存の出力方式別最低要件を緩和しない。
+struct OathRecordPolicy {
+	static constexpr std::uint8_t All=0x0f;
+	std::uint8_t enabled=All,fresh=0,physical=0;
+	bool valid() const{ return !(enabled&~All) && !(fresh&~enabled) && !(physical&~enabled); }
+	bool allows(OathOutput output,const OathEvidence& evidence) const{
+		const auto index=static_cast<unsigned>(output);
+		if(!valid() || index>=4){ return false; }
+		const auto bit=std::uint8_t(1u<<index);
+		return (enabled&bit) && oathOutputAllowed(output,{bool(fresh&bit),bool(physical&bit)},evidence);
+	}
+};
 // 全項目共通の保守的な取得間隔で、項目別制限も満たす。接続変更や保存庫のロックでリセットしない。
 class OathRateLimit {
 	bool seen_=false, used_=false, fault_=false;

@@ -1,10 +1,11 @@
 #pragma once
 #include "selection.hpp"
+#include "access.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 namespace keycore {
-// KCOA v1の固定長平文は登録候補または認証済み保存庫の内部だけで扱う。固定ID・世代・暗号化は外側の保存庫が担当する。
+// KCOA v1/v2の固定長平文は登録候補または認証済み保存庫の内部だけで扱う。固定ID・世代・暗号化は外側の保存庫が担当する。
 struct OathRecordView {
 	OathKind kind=OathKind::Totp;
 	std::uint8_t hash=0,digits=0;
@@ -13,6 +14,7 @@ struct OathRecordView {
 	const std::uint8_t* seed=nullptr;
 	const std::uint8_t* issuer=nullptr;
 	const std::uint8_t* account=nullptr;
+	OathRecordPolicy policy{};
 };
 constexpr std::size_t OathRecordBytes=672;
 namespace oath_record_detail {
@@ -38,8 +40,11 @@ inline bool text(const std::uint8_t* p,std::size_t size){
 inline bool viewOathRecord(const std::uint8_t* p,std::size_t size,OathRecordView& out,bool stored=false){
 	using namespace oath_record_detail;
 	out={};
-	if(!p || size!=OathRecordBytes || p[0]!='K' || p[1]!='C' || p[2]!='O' || p[3]!='A' || p[4]!=1 || p[5]>1 || p[6]>2 || (p[7]!=6 && p[7]!=8) || !zero(p+24,8)){ return false; }
+	if(!p || size!=OathRecordBytes || p[0]!='K' || p[1]!='C' || p[2]!='O' || p[3]!='A' || (p[4]!=1 && p[4]!=2) || p[5]>1 || p[6]>2 || (p[7]!=6 && p[7]!=8)){ return false; }
 	OathRecordView v; v.kind=static_cast<OathKind>(p[5]); v.hash=p[6]; v.digits=p[7]; v.period=read16(p+8); v.seedSize=read16(p+10); v.issuerSize=read16(p+12); v.accountSize=read16(p+14);
+	// v1は従来どおり、v2は追加認可制限を明示する。未知の予約領域は拒否する。
+	if(p[4]==1){ if(!zero(p+24,8)){ return false; } }
+	else{ v.policy={p[24],p[25],p[26]}; if(!v.policy.valid() || !zero(p+27,5)){ return false; } }
 	for(unsigned i=0;i<8;++i){ v.counter|=std::uint64_t(p[16+i])<<(8*i); }
 	if(v.kind==OathKind::Totp){ if(v.period<15 || v.period>120 || v.counter){ return false; } }
 	else if(v.period || (!stored && v.counter==UINT64_MAX)){ return false; }
@@ -52,12 +57,13 @@ struct OathMetadata {
 	std::uint8_t hash=0,digits=0;
 	std::uint16_t period=0,issuerSize=0,accountSize=0;
 	bool exhausted=false;
+	OathRecordPolicy policy{};
 	std::array<std::uint8_t,256> issuer{},account{};
 };
 inline bool readOathMetadata(const std::uint8_t* p,std::size_t size,OathMetadata& out){
 	out={}; OathRecordView v;
 	if(!viewOathRecord(p,size,v,true)){ return false; }
-	out.kind=v.kind; out.hash=v.hash; out.digits=v.digits; out.period=v.period; out.issuerSize=v.issuerSize; out.accountSize=v.accountSize; out.exhausted=v.kind==OathKind::Hotp && v.counter==UINT64_MAX;
+	out.kind=v.kind; out.policy=v.policy; out.hash=v.hash; out.digits=v.digits; out.period=v.period; out.issuerSize=v.issuerSize; out.accountSize=v.accountSize; out.exhausted=v.kind==OathKind::Hotp && v.counter==UINT64_MAX;
 	for(std::size_t i=0;i<v.issuerSize;++i){ out.issuer[i]=v.issuer[i]; }
 	for(std::size_t i=0;i<v.accountSize;++i){ out.account[i]=v.account[i]; }
 	return true;
