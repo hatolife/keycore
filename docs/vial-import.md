@@ -63,3 +63,7 @@ python3 tools/import_vial_complete.py layout.vil --output layout.kchi --accept-b
 **KCHI v2、Vial原本、変換レポートはローカルで管理する。** マクロに機密性のあるキー列が含まれる可能性があり、生成画像は暗号化されていない。入力に含まれるMacroの文字列を診断へ転記しない。実機および実ブラウザHTTPでの移行受入は未実施。
 
 参照: Vial GUIの `src/main/python/macro/macro_action.py`、`protocol/key_override.py`、`keycodes/keycodes.py`、`src/main/resources/base/qmk_settings.json`（vial-kb/vial-gui）。変換は保存形式と対応する意味を照合した独立実装。
+
+## 追加の通常キー割当（0099）
+
+テンキー、F13〜F24、Application、Execute等の通常Keyboard Usage、Non-US BSLASH、JISかな、LANG1/2、Vial上流の対応する別名をCLIとオフラインHTMLで共通対応する。Comboは別名を正規化して物理位置の一意性を判定し、同じUsageの別名を用いた重複入力も拒否する。System/Consumer、マウス、Vial固有の動的挙動は通常Keyboard Usageに置換しない。KCHI v2 CLIは未移行設定・レイアウトオプション・明示除外がある場合も `--accept-behavior-differences` を要求する。一般Tap/Hold・デバウンスの実移行は未対応。

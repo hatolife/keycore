@@ -89,6 +89,30 @@ class CompleteImportTest(unittest.TestCase):
 		with self.assertRaisesRegex(ValueError, 'capacity exceeded.*slot 16'):
 			convert_complete(data)
 
+	def test_extra_keyboard_usages_and_aliases(self):
+		data = example()
+		data['layout'][0][0][0] = 'KC_P1'
+		data['combo'][0][0] = 'KC_KP_1'
+		data['layout'][0][0][7:15] = ['KC_F13', 'KC_F24', 'KC_NUBS', 'KC_INT2', 'KC_LANG2', 'KC_LCTRL', 'LT(2, KC_ESC)', 'LSFT(KC_PENT)']
+		data['layout'][1][0][0] = 'KC_TRANSPARENT'
+		keys, _, ext = parts(convert_complete(data)[0])
+		self.assertEqual(keys[12:16], bytes([89, 0, 0, 0]))
+		self.assertEqual(keys[40:72], bytes([104,0,0,0,115,0,0,0,100,0,0,0,136,0,0,0,145,0,0,0,0,1,0,0,41,0,2,1,88,2,0,0]))
+		self.assertEqual(struct.unpack_from('<QIBB', ext, 20), (3, 31, 8, 0))
+		data['layout'][0][0][15] = 'KC_KP_1'
+		with self.assertRaisesRegex(ValueError, 'ambiguous combo'):
+			convert_complete(data)
+
+	def test_unconverted_settings_require_confirmation(self):
+		with tempfile.TemporaryDirectory() as directory:
+			root = Path(directory)
+			src, out = root/'layout.vil', root/'layout.kchi'
+			src.write_text(json.dumps({'version': 1, 'layout': [[['KC_NO']*44] for _ in range(5)], 'settings': {'unconverted': 123}}))
+			cmd = [sys.executable, str(ROOT/'tools/import_vial_complete.py'), str(src), '--output', str(out)]
+			self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 1)
+			self.assertFalse(out.exists())
+			self.assertEqual(subprocess.run(cmd + ['--accept-behavior-differences'], capture_output=True).returncode, 0)
+
 	def test_rejections(self):
 		def reject(edit, message):
 			data = example()

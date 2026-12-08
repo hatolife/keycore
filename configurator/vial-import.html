@@ -29,14 +29,23 @@
 <p>生成されたKCKMを <a href="index.html">オフラインエディター</a> で開けます。KCHIはSS44の対応Manager編集画面で候補として読み込み、物理承認後にRAM適用できます。</p>
 <script>
 'use strict';
+const vialAliases=new Map(Object.entries({"KC_ENT":"KC_ENTER","KC_ESC":"KC_ESCAPE","KC_BSPC":"KC_BSPACE","KC_SPC":"KC_SPACE","KC_MINS":"KC_MINUS","KC_EQL":"KC_EQUAL","KC_LBRC":"KC_LBRACKET","KC_RBRC":"KC_RBRACKET","KC_BSLS":"KC_BSLASH","KC_NUHS":"KC_NONUS_HASH","KC_SCLN":"KC_SCOLON","KC_QUOT":"KC_QUOTE","KC_GRV":"KC_GRAVE","KC_ZKHK":"KC_GRAVE","KC_COMM":"KC_COMMA","KC_SLSH":"KC_SLASH","KC_CLCK":"KC_CAPSLOCK","KC_CAPS":"KC_CAPSLOCK","KC_PSCR":"KC_PSCREEN","KC_SLCK":"KC_SCROLLLOCK","KC_BRMD":"KC_SCROLLLOCK","KC_PAUS":"KC_PAUSE","KC_BRK":"KC_PAUSE","KC_BRMU":"KC_PAUSE","KC_INS":"KC_INSERT","KC_DEL":"KC_DELETE","KC_PGDN":"KC_PGDOWN","KC_RGHT":"KC_RIGHT","KC_NLCK":"KC_NUMLOCK","KC_PSLS":"KC_KP_SLASH","KC_PAST":"KC_KP_ASTERISK","KC_PMNS":"KC_KP_MINUS","KC_PPLS":"KC_KP_PLUS","KC_PENT":"KC_KP_ENTER","KC_PDOT":"KC_KP_DOT","KC_NUBS":"KC_NONUS_BSLASH","KC_APP":"KC_APPLICATION","KC_PEQL":"KC_KP_EQUAL","KC_PCMM":"KC_KP_COMMA","KC_EXECUTE":"KC_EXEC","KC_SELECT":"KC_SLCT","KC_AGAIN":"KC_AGIN","KC_PASTE":"KC_PSTE","KC_INT1":"KC_RO","KC_INT2":"KC_KANA","KC_INT3":"KC_JYEN","KC_INT4":"KC_HENK","KC_INT5":"KC_MHEN","KC_HAEN":"KC_LANG1","KC_HANJ":"KC_LANG2","KC_TRANSPARENT":"KC_TRNS","KC_LCTRL":"KC_LCTL","KC_RCTRL":"KC_RCTL","KC_LSHIFT":"KC_LSFT","KC_RSHIFT":"KC_RSFT","KC_LOPT":"KC_LALT","KC_ROPT":"KC_RALT","KC_ALGR":"KC_RALT","KC_LCMD":"KC_LGUI","KC_LWIN":"KC_LGUI","KC_RCMD":"KC_RGUI","KC_RWIN":"KC_RGUI","KC_P0":"KC_KP_0","KC_P1":"KC_KP_1","KC_P2":"KC_KP_2","KC_P3":"KC_KP_3","KC_P4":"KC_KP_4","KC_P5":"KC_KP_5","KC_P6":"KC_KP_6","KC_P7":"KC_KP_7","KC_P8":"KC_KP_8","KC_P9":"KC_KP_9"}));
+const canonicalVial=value=>vialAliases.get(value)??value;
 function vialActions(layers){
 	const keys=new Map(), add=(start,names)=>names.forEach((name,i)=>keys.set('KC_'+name,start+i));
 	add(4,Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ'));add(30,Array.from('1234567890'));add(58,Array.from({length:12},(_,i)=>'F'+(i+1)));
 	add(40,'ENTER ESCAPE BSPACE TAB SPACE MINUS EQUAL LBRACKET RBRACKET BSLASH NONUS_HASH SCOLON QUOTE GRAVE COMMA DOT SLASH CAPSLOCK'.split(' '));
 	add(70,'PSCREEN SCROLLLOCK PAUSE INSERT HOME PGUP DELETE END PGDOWN RIGHT LEFT DOWN UP'.split(' '));
 	for(const [k,v] of [['KC_RO',0x87],['KC_HENK',0x8a],['KC_MHEN',0x8b],['KC_JYEN',0x89]])keys.set(k,v);
+	add(83,'NUMLOCK KP_SLASH KP_ASTERISK KP_MINUS KP_PLUS KP_ENTER KP_1 KP_2 KP_3 KP_4 KP_5 KP_6 KP_7 KP_8 KP_9 KP_0 KP_DOT NONUS_BSLASH APPLICATION'.split(' '));
+	add(103,'KP_EQUAL F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24 EXEC HELP'.split(' '));
+	add(119,'SLCT STOP AGIN UNDO CUT COPY PSTE FIND'.split(' '));
+	add(133,'KP_COMMA'.split(' '));
+	add(136,'KANA'.split(' '));
+	add(144,'LANG1 LANG2'.split(' '));
 	const mods=new Map([['LCTL',1],['LSFT',2],['LALT',4],['LGUI',8],['RCTL',16],['RSFT',32],['RALT',64],['RGUI',128],['SGUI',10]]);
 	const action=value=>{
+		value=canonicalVial(value);
 		if(value.endsWith('\n')||value.endsWith('\r'))return null;
 		if(value==='KC_NO')return [0,0,0,0];
 		if(value==='KC_TRNS')return [0,0,0,2];
@@ -45,9 +54,9 @@ function vialActions(layers){
 		let m=/^MO\((\d+)\)$/.exec(value);
 		if(m&&+m[1]>0&&+m[1]<layers)return [0,0,+m[1],0];
 		m=/^LT(?:(\d+)\((KC_\w+)\)|\((\d+),\s*(KC_\w+)\))$/.exec(value);
-		if(m){const l=+(m[1]||m[3]),k=m[2]||m[4];if(l>0&&l<layers&&keys.has(k))return [keys.get(k),0,l,1];}
+		if(m){const l=+(m[1]||m[3]),k=canonicalVial(m[2]||m[4]);if(l>0&&l<layers&&keys.has(k))return [keys.get(k),0,l,1];}
 		m=/^(\w+?)(_T)?\((KC_\w+)\)$/.exec(value);
-		if(m&&mods.has(m[1])&&keys.has(m[3]))return [keys.get(m[3]),mods.get(m[1]),0,m[2]?1:0];
+		if(m&&mods.has(m[1])&&keys.has(canonicalVial(m[3])))return [keys.get(canonicalVial(m[3])),mods.get(m[1]),0,m[2]?1:0];
 		return null;
 	};
 	return {keys,mods,action};
@@ -262,7 +271,7 @@ function inspectVialComplete(data,board,order=null,options={}){
 		if(held.size||!steps.length||steps.length>64)fail('macro must balance press/release and fit 64 steps');return steps;
 	};
 	const claim=k=>{const bit=1n<<BigInt(k);if(used&bit)fail('reserved or conflicting physical key: '+k);used|=bit;};
-	const values=k=>layout.map(layer=>layer[cells[k][0]][cells[k][1]]);
+	const values=k=>layout.map(layer=>canonicalVial(layer[cells[k][0]][cells[k][1]]));
 	const exact=(r,value)=>{const m=r.exec(value);return m&&m[0]===value?m:null;};
 	for(const [key,[r,c]] of cells.entries())for(const value of values(key)){
 		if(typeof value!=='string')continue;
@@ -284,8 +293,8 @@ function inspectVialComplete(data,board,order=null,options={}){
 	if(macros.some((m,i)=>m.length&&i!==macroSlot))fail('unconverted nonempty macro slot');
 	for(const [i,row] of combos.entries()){
 		if(!Array.isArray(row)||row.length!==5||row.some(x=>typeof x!=='string'))fail('invalid combo slot');if(row.every(x=>x==='KC_NO'))continue;
-		config.comboTerm=integer(settings['2'],1,100,'combo term (settings 2)');const inputs=row.slice(0,4).filter(x=>x!=='KC_NO');
-		if(inputs.length<2||new Set(inputs).size!==inputs.length||row.slice(0,inputs.length).some((x,j)=>x!==inputs[j]))fail('invalid combo input count or padding');
+		config.comboTerm=integer(settings['2'],1,100,'combo term (settings 2)');const normalized=row.slice(0,4).map(canonicalVial),inputs=normalized.filter(x=>x!=='KC_NO');
+		if(inputs.length<2||new Set(inputs).size!==inputs.length||normalized.slice(0,inputs.length).some((x,j)=>x!==inputs[j]))fail('invalid combo input count or padding');
 		if(inputs.some(x=>!keys.has(x)))fail('unsupported combo input key');const [usage,mods]=logical(row[4]);if(!usage)fail('combo requires a usage');
 		const columns=cells.map((_,k)=>values(k)),masks=new Map();
 		for(let state=1;state<32;state+=2){

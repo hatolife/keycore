@@ -8,7 +8,7 @@ import struct
 import sys
 import zlib
 
-from import_vial import KEYS, MODS, action, coordinates
+from import_vial import KEYS, MODS, action, canonical, coordinates
 from import_vial_history import BOARD, convert_history
 
 RESERVED = (1 << 18) | (1 << 20) | (1 << 21)
@@ -113,7 +113,7 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 		used |= 1 << key
 	def values(key):
 		r, c = cells[key]
-		return [layer[r][c] for layer in layout]
+		return [canonical(layer[r][c]) for layer in layout]
 	def invariant(key, value):
 		v = values(key)
 		return v[0] == value and all(x in (value, 'KC_TRNS') for x in v[1:])
@@ -163,8 +163,9 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 		if all(x == 'KC_NO' for x in row):
 			continue
 		combo_term = integer(settings.get('2'), 1, 100, 'combo term (settings 2)')
-		inputs = [x for x in row[:4] if x != 'KC_NO']
-		if not 2 <= len(inputs) <= 4 or len(set(inputs)) != len(inputs) or row[:4] != inputs + ['KC_NO'] * (4-len(inputs)):
+		normalized = [canonical(x) for x in row[:4]]
+		inputs = [x for x in normalized if x != 'KC_NO']
+		if not 2 <= len(inputs) <= 4 or len(set(inputs)) != len(inputs) or normalized != inputs + ['KC_NO'] * (4-len(inputs)):
 			raise ValueError('invalid combo input count or padding')
 		for value in inputs:
 			if value not in KEYS:
@@ -270,7 +271,7 @@ def main():
 		order = json.loads(a.matrix_order.read_text()) if a.matrix_order else None
 		image, report = convert_complete(json.loads(a.input.read_text()), order, a.drop_mouse, a.drop_boot)
 		if not a.inspect:
-			if (report['extension_behavior_differences'] or report['tap_dance_behavior_differences'] or report['unconverted_tap_dance']) and not a.accept_behavior_differences:
+			if (report['extension_behavior_differences'] or report['tap_dance_behavior_differences'] or report['unconverted_tap_dance'] or report['unconverted_settings'] or report['unconverted_layout_options'] is not None or report['dropped']) and not a.accept_behavior_differences:
 				raise ValueError('review behavior differences; --accept-behavior-differences required')
 			# 既存ファイルは上書きしない。原本と順序表も保護される。
 			with a.output.open('xb') as f:
