@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: Vault試験CA往復9項目・CSR/外部鍵5項目・CTAP40項目・ARM3構成合格。本番Ed448 CA互換・旧形式・製品通信・実機残り。
+進捗: Vault試験CA往復9・CSR/外部鍵5・CTAP40・ARM3構成・収集UI合格。本番CA/旧形式・製品通信・実機残り。
 
 ## 背景
 
@@ -260,3 +260,9 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 - ソースartifact 16141465478の内包SHA256照合済み。stage-entropy.py ccc26dc5eb0fac43e48a3fd4ecebec70768df4de、stage_entropy_credential.py f4609cd5c368104de407d8f766dfa3cd8986ee0d、vault_entropy_roundtrip.py 9d5d2adf181fc552a1209740c1debc0d56d30cff、vendor_entropy_smoke.py 27a52144e9def4681c3e6f7e9822407e69c2d79b。固定上流からクリーン再ステージし実Cファイル照合、ホストエミュレーター再ビルド、CTAP/U2F40・Vault9・外部認証5・上流CTest5合格、TPMフォールバックなし。局所回帰はminimal/integratedのGCC/Clang各CTR_DRBGシンボル、Vault19・MSE17・Reset20・PIN pair16・migration26・reject32ケース各2構成合格。
 - 前回の外部鍵解除修正後の隔離ARM run 47997633903、artifact 16140370201、ZIP SHA256 a4d15059750dfcd3716c326be441fc1eee90aec2950e2ede85d734bc97d60aad は3/3成功・UF2 SHA256一致。今回の隔離ARM [48000631109](https://github.com/hatolife/keycore/actions/runs/48000631109)、artifact 16140814583、artifact-build cddaf4ddd58f39baa5b4485800f9b0f8be4c7e29、ZIP SHA256 914a33b2be1608359268c837eab104470954b3d3ef112397a0406dd247457162。UF2 3/3照合。Pico minimal/integrated/SS44 split v2 のFlashロード466688/475648/499712B、ALLOC RAM106308/108592/110880B、ヒープアドレス範囲155832/153548/151260B、core0/core1予約8192/16384B。容量警告なし。実行時高水位と48KiB履歴保存構成は別途評価。
 - 残り: 本番Ed448 CA互換・旧外部鍵形式の正常経路とFlash確定・残存暗号経路監査、Manager共通UIと0024/0025/0101の製品通信/配線、0071実機評価。隔離評価版を通常製品へ有効化しない。0030は作業中。
+
+## 2026-12-08 Manager物理収集UIの独立実装
+
+- 6ea286c: 所有者ログイン済みSecureページから明示的にマウントする `configurator/manager-entropy-ui.js` を追加。開始・混合終了・取消、同一オリジン空本文POST/CSRF、応答の型・長さ検査、収集開始操作から30秒・通信10秒上限、重複操作拒否、応答消失時の成功表示禁止・自動再送禁止、画面失効/pagehide時の要求中断を実装。生入力の収集/表示やエントロピー量推定を行わない。混合完了応答と通常キー再開は別とし全キー解放を案内する。ブラウザ側の中断だけで本体取消を保証せず、本体の期限・世代/チャネル/所有者失効・安定解放判定に従う。
+- `node tests/manager_entropy_ui.js`、既存 `entropy_supplier.js` / `entropy_supplier_timeout.js` の3試験合格。新規回帰はscripts/test-local.shに登録。ローカル/GitHub blob一致: UI f9860631ba0615f2cf16b72a7f2f817076642742、試験 f0302537de213d4142953dde89fba1575fa5ff3b。HTTPS/CSRF拒否、期限、要求中断、開始/終了応答不明、異常本文、二重操作を模擬検証。実ブラウザ・製品Secureページ・実USB/TLSは未接続。製品側でルートと同時に明示有効化し、他の所有者操作との排他とログアウト/モード遷移時のclearを配線する必要がある。
+- 本番Vault CA互換の候補として固定上流のENABLE_EDDSAが指定するMbed TLS fork `polhenarejos/mbedtls` の v3.6.7-eddsa を GitHub連携で確認（fc39404125e93ee00e6758605e6c6f2c8db440f1）。oid.cのEd448署名OID/曲線対応とx509_crt.cのEdDSA署名検証分岐を確認した。ただし固定標準版とは別依存であり、実証明書解析/検証、乱数消費経路、Flash/RAM、セキュリティ評価は未完。既存の隔離版ENABLE_EDDSA禁止と通常製品の依存を変更しない。
