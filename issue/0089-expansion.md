@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH RAM割当同期・Secure HTTP/API/画面を局所検証。製品鍵/保護Store・周期統合・ARM残り。
+進捗: OATH割当・Secure画面・SS44周期制御・USB接続境界を局所検証。製品鍵/保護Store・実master配線・ARM残り。
 
 ## 方針
 
@@ -347,3 +347,10 @@ M1〜M3の未完了9票を新規0102〜0110へ引き継ぎ、旧票を管理上�
 - 7ecf9d8: Secure専用の割当一覧と変更予約を追加。保存世代照合、所有者認証・新規物理承認を既存の操作確定経路で要求。対象3試験×2で6/6合格（実HTTP Router・模擬Store/USB）。
 - 7d81da4: ブラウザで許可物理位置への割当・解除、登録一覧と割当一覧の世代照合、64bit IDのBigInt保持、結果不明時の再送禁止を実装。Node.js新規試験1/1、対象JS構文検査合格。生成HTMLの対象ソース置換とCSPハッシュ再計算・取得内容照合済み。既存UI全試験と生成Python --checkは未実施。
 - 製品の走査周期からの同期呼出し、個体専用鍵・独立アンカー付きStore、Secure/HID製品配線、固定依存での全回帰・ARM・実機は未完了。模擬Storeは巻戻し耐性の実機証明ではない。通常構成で機密機能を有効化しない。独立アンカーの成立性は0098/0092で追跡する。
+
+### 2026-12-08 SS44周期制御・USB送信境界
+
+- [2baf4b7](https://github.com/hatolife/keycore/commit/2baf4b72cfd94b9def578541a477cca4c63bc927): OathCycleを追加。長寿命のMaster/Service/HidSessionを共有し、走査前に保存済み割当同期、走査後に単回選択、通常送信前に配送/排他検査を行う。生押下から安定押下までにUSB/解除/FIDO/アクセス/割当/レイヤー世代が変わった場合、捕捉を解除し旧選択を破棄する。実Master/Matrix・実OathManagerService/Coordinator/Lifecycle・実OathKeyboardPortを模擬Store/USBへ接続し、6KRO・NKRO+FIDOでGCC/Clang C++14 ASan/UBSan 4/4、既存oath_bound_manager/oath_manager_service 4/4、計8/8 PASS。固定版向け試験スクリプトへ登録した。
+- [fe220ae](https://github.com/hatolife/keycore/commit/fe220aeeea6fb18564188f0e68dccfcd5a4e816d): OathKeyboardPortから期待USB世代・プロトコルをBackendへ渡し、RP2040 TinyUSBアダプタで再照合・転送番号登録・同期送信を同一短時間割込み禁止区間に置く。未処理USBイベントがある場合は新規受付を拒否する。固定TinyUSB 86ad6e56のtud_hid_n_report/usbd_edpt_claim/usbd_edpt_xfer/dcd_edpt_xferの経路を確認。OSなし/core 0前提。模擬IRQ・USBで世代/プロトコル不一致と未処理イベントの拒否、既存配送/失敗/遅延完了を検証。oath_keyboard_port/oath_tinyusb_keyboard各2/2、SS44周期回帰4/4、計8/8 PASS。実IRQの競合タイミングや実転送の保証は未検証。
+- [9f2f746](https://github.com/hatolife/keycore/commit/9f2f746d70673d99936ac147b83c79f91082912c): 隔離ステージの実キーボード記述子と同じ列挙値からINエンドポイントを取得する関数を追加。固定pico-keys-sdk 7c5f4d9bのusb_descriptors.c（blob 42822957）の列挙・記述子アンカーを確認。OATH無効時には関数を生成せず、HIDなしでは0を返す。integrated生成とローカル試験に登録。模擬C記述子の有効/無効・HIDなし/あり/CCID+LWIP組合せをGCC/Clang C11で12/12実行、重複ステージ/不一致/上流checkout拒否のPython試験2/2 PASS。変更ソースのblob照合済み。
+- 実master.cppは現状Secure非対応のManagerAccessを生成しており、真正な製品用鍵提供・独立アンカー付き保護Storeも存在しない。OathCycleの実インスタンス生成とmaster.cppの承認/走査/通常送信への接続は未実施。USB切断/サスペンド復帰時の通常レポート再同期（全解放優先）、GET_REPORTと通常/OTPの整合、実IRQ・実行時RAM/スタック・固定依存全体回帰・ARM生成・実機は未検証。既存のBasic製品版を機密対応に変更せず、通常版のOATH無効を維持した。0098/0092の未成立条件を緩めずに継続する。
