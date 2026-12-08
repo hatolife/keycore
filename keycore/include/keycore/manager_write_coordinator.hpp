@@ -31,6 +31,8 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::SetOtpBinding: op=ManagerOperation::SetOtpBinding; return true;
 		case ManagerWriteKind::UnlockOtpFeature: op=ManagerOperation::UnlockOtpFeature; return true;
 		case ManagerWriteKind::ImportBackup: op=ManagerOperation::ImportBackup; return true;
+		case ManagerWriteKind::RegisterClient: op=ManagerOperation::RegisterClient; return true;
+		case ManagerWriteKind::RevokeClient: op=ManagerOperation::RevokeClient; return true;
 		default: return false;
 		}
 	}
