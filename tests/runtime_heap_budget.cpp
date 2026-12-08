@@ -1,4 +1,5 @@
-#include "../keycore/platform/rp2040/runtime_heap_budget.h"
+#include "../keycore/platform/rp2040/runtime_heap_control.h"
+#include <array>
 #include <climits>
 #include <cstdlib>
 #include <iostream>
@@ -23,4 +24,35 @@ void testBudget(){
 	CHECK(keycore_heap_budget_allows(UINTPTR_MAX-100,UINTPTR_MAX,UINTPTR_MAX-1,100,1));
 	CHECK(!keycore_heap_budget_allows(UINTPTR_MAX-100,UINTPTR_MAX,UINTPTR_MAX-1,100,2));
 }
-int main(){ testBudget(); std::cout<<"runtime heap budget PASS\n"; }
+// 固定SDKのsbrkを模擬し、拒否時に拡張を呼ばないことと失敗時の位置維持を検査する。
+std::array<unsigned char,128> arena{};
+size_t offset=0, changes=0;
+bool fail=false;
+void* mockSbrk(int increment){
+	void* old=arena.data()+offset;
+	if(increment){
+		++changes;
+		if(fail){ return reinterpret_cast<void*>(intptr_t(-1)); }
+		CHECK(keycore_heap_budget_allows(reinterpret_cast<uintptr_t>(arena.data()),reinterpret_cast<uintptr_t>(arena.data()+arena.size()),reinterpret_cast<uintptr_t>(old),arena.size(),increment));
+		offset=static_cast<size_t>(static_cast<int>(offset)+increment);
+	}
+	return old;
+}
+void testExtend(){
+	keycore_heap_metrics_t m{};
+	const auto start=reinterpret_cast<uintptr_t>(arena.data()),end=start+arena.size();
+	const auto rejected=reinterpret_cast<void*>(intptr_t(-1));
+	auto call=[&](int incr){ return keycore_heap_extend(&m,start,end,64,incr,mockSbrk); };
+	CHECK(call(32)==arena.data() && offset==32 && m.current==32 && m.peak==32 && m.budget==64 && m.capacity==128);
+	CHECK(call(33)==rejected && offset==32 && changes==1 && m.failed==1 && m.budget_rejected==1);
+	CHECK(call(INT_MIN)==rejected && changes==1 && m.failed==2);
+	fail=true;
+	CHECK(call(16)==rejected && offset==32 && changes==2 && m.failed==3 && m.budget_rejected==2);
+	fail=false;
+	CHECK(call(32)==arena.data()+32 && offset==64 && m.peak==64);
+	CHECK(call(-64)==arena.data()+64 && !offset && m.current==0 && m.peak==64);
+	CHECK(call(-1)==rejected && !offset && changes==4);
+	CHECK(call(0)==arena.data() && m.requests==8 && m.failed==4 && m.budget_rejected==3);
+	CHECK(keycore_heap_extend(&m,start,end,0,1,mockSbrk)==rejected && !offset && m.budget==0);
+}
+int main(){ testBudget(); testExtend(); std::cout<<"runtime heap budget PASS\n"; }

@@ -1,5 +1,5 @@
 #include "runtime_memory_metrics.h"
-#include "runtime_heap_budget.h"
+#include "runtime_heap_control.h"
 #include <errno.h>
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
@@ -46,23 +46,17 @@ void keycore_runtime_memory_sample(void){
 	}
 	observe_stack(0);
 }
-// 固定SDKのmalloc mutexによる既存の直列化を維持する。直接の並行_sbrkは対象外とする。
+// Newlib内部の直接拡張も直列化する。評価構成専用にSDKのOS1予約ロックを使用する。
 extern void* __real__sbrk(int incr);
 void* __wrap__sbrk(int incr){
-	const uintptr_t start=(uintptr_t)&__end__, end=(uintptr_t)&__HeapLimit;
-	const uint32_t configured=KEYCORE_RUNTIME_HEAP_BUDGET_BYTES;
-	volatile keycore_heap_metrics_t* m=&keycore_runtime_memory.heap;
-	const uintptr_t current=(uintptr_t)__real__sbrk(0);
-	m->budget=configured;
-	if(end>=start && end-start<configured){ m->budget=(uint32_t)(end-start); }
-	if(!keycore_heap_budget_allows(start,end,current,configured,incr)){
-		keycore_memory_increment(&m->budget_rejected);
-		keycore_heap_observe(m,start,end,current,1);
-		errno=ENOMEM;
-		return (void*)-1;
-	}
-	void* result=__real__sbrk(incr);
-	keycore_heap_observe(m,start,end,(uintptr_t)__real__sbrk(0),result==(void*)-1);
+	uint32_t exception;
+	__asm volatile("mrs %0, ipsr":"=r"(exception)::"memory");
+	// IRQ/NMIからはロックを待たず拒否する。malloc全体のIRQ安全性を意味しない。
+	if(exception){ return (void*)-1; }
+	spin_lock_t* lock=spin_lock_instance(PICO_SPINLOCK_ID_OS1);
+	const uint32_t irq=spin_lock_blocking(lock);
+	void* result=keycore_heap_extend(&keycore_runtime_memory.heap,(uintptr_t)&__end__,(uintptr_t)&__HeapLimit,KEYCORE_RUNTIME_HEAP_BUDGET_BYTES,incr,__real__sbrk);
+	spin_unlock(lock,irq);
 	if(result==(void*)-1){ errno=ENOMEM; }
 	return result;
 }
