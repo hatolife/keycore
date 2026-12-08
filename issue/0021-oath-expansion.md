@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: Manager登録・時刻・表示・HTTPS/UIとHID共通処理の局所試験済み。製品HID・保護保存・個別ポリシー・実機残り。
+進捗: Manager/HID共通取得接続候補を専用branchへ保存。配送排他GCC/Clang合格、全体結合・製品HID・保護保存・実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -154,3 +154,10 @@ TOTP/HOTP計算・台帳・Secure API/UI・物理キー割当/HID・共通保存
 ## 2026-12-08 完了範囲・残作業の整理
 
 0014の初期対応範囲の先行管理完了に伴い、本チケットの親を0089へ変更する。既存の未実装・未検証項目と進捗を維持し、初期構成に残る受入条件も引き続き追跡する。
+
+### 2026-12-08 ManagerからHID配送への共通接続候補
+
+- [work/0089-oath-hid](https://github.com/hatolife/keycore/tree/work/0089-oath-hid) の [51ff420](https://github.com/hatolife/keycore/commit/51ff420bdef9e70fe94067da386bc0f113ac9730) まで保存。表示・コピーと同じ取得ゲート、所有者再認証、物理承認、USB接続世代、HOTP保存確定、書込みから読取り排他への引継ぎを結ぶ内部経路の候補。既存HTTPではHID要求を引き続き拒否し、製品機能を有効化しない。
+- 配送セッションと実ManagerWriteCoordinatorを結ぶ追加試験をGCC/Clang C++14、警告エラー化、ASan/UBSan付きで局所実行し両方PASS。再認証・物理承認後の排他引継ぎ、FIDO競合拒否、チャネル切断による配送中止・排他解放を確認。USBは模擬。試験ソースblob 71cb26307bd145fd38e1663bdabb02346d755e7fを照合。
+- 未完了: Managerサービス全体の追加結合試験（共通取得間隔・HOTP保存・USB世代等）、全体CMake/固定依存ホスト回帰、mainへの統合、製品USB・物理キー・保護Store接続、ARM生成、実機受入。候補はmainに未統合のため実装完了扱いにしない。再開点は同branchの tests/oath_manager_service.cpp。
+
