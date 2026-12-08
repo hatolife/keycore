@@ -10,6 +10,7 @@
 #include <manager_history_backup_source.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
+#include <history_compact_import.hpp>
 #include <history_rp2040_layout.hpp>
 #include <cstdlib>
 #include <iostream>
@@ -347,6 +348,39 @@ void testCompactBackup(){
 	auth(); CHECK(!source.withEntry(peer,out,clock,[&](const Approval::CommittedEntry&){owner.lock(); return true;}) && zero());
 	CHECK(p.operations==operations && p.data==before && p.entries==p.leaves);
 }
+// 可変長の復元候補で現用・保護項目・KCIXを維持し、失敗時は候補を変更しない。
+void testCompactImport(){
+	using Import=HistoryCompactImport<Codec>; using I=HistoryImportStatus;
+	Port p; seedLegacy(p); Fixture f(p); auto yes=[](){return true;};
+	CHECK(f.boot(p)==S::LegacyV1); const auto legacy=f.current;
+	CHECK(f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending); f.finish();
+	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2); const auto initial=f.current;
+	f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true)); Runtime::Entry next{}; CHECK(f.runtime.capture(f.saved,Reserved,next));
+	CHECK(f.service.beginActiveSave(f.current,f.candidate,f.scratch,next,2,yes)==R::Pending); f.finish();
+	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2 && f.view.count==2 && f.view.revision==3);
+	const auto base=f.current; Import::Backup::Bytes entry{}; CHECK(Import::Backup::encode(f.codec,BoardId,Geometry,f.view,1,f.scratch,entry));
+	f.candidate.fill(0xa5); const auto sentinel=f.candidate;
+	auto single=[&](std::uint32_t target,std::uint32_t revision){return Import::single(f.codec,base,entry,target,BoardId,revision,Geometry,f.scratch,f.candidate);};
+	CHECK(single(0,2)==I::Conflict && f.candidate==sentinel); CHECK(single(1,3)==I::Protected && f.candidate==sentinel); CHECK(single(2,3)==I::Conflict && f.candidate==sentinel);
+	{ auto bad=entry; bad[4]^=1; CHECK(Import::single(f.codec,base,bad,0,BoardId,3,Geometry,f.scratch,f.candidate)==I::Invalid && f.candidate==sentinel); }
+	{ auto bad=entry; bad[20]|=8; CHECK(Import::single(f.codec,base,bad,0,BoardId,3,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==sentinel); }
+	CHECK(single(0,3)==I::Ready && f.current==base); Codec::View out{}; CHECK(f.codec.decode(BoardId,Geometry,f.candidate,f.scratch,out) && out.revision==4 && out.count==3);
+	CHECK(out.entries[0].info.active && out.entries[0].info.id==1 && out.entries[2].info.id==4 && !out.entries[2].info.active && out.entries[2].extensionsSize==32);
+	const auto added=f.candidate; CHECK(Import::single(f.codec,added,entry,4,BoardId,4,Geometry,f.scratch,f.candidate)==I::Unchanged && f.candidate==added);
+	CHECK(Import::single(f.codec,added,entry,0,BoardId,4,Geometry,f.scratch,f.candidate)==I::Ready); const auto full=f.candidate;
+	CHECK(Import::single(f.codec,full,entry,0,BoardId,5,Geometry,f.scratch,f.candidate)==I::CapacityExceeded && f.candidate==full);
+	CHECK(Import::whole(f.codec,base,base,BoardId,3,Geometry,f.scratch,f.candidate)==I::Unchanged && f.candidate==full);
+	CHECK(Import::whole(f.codec,base,initial,BoardId,3,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==full);
+	CHECK(Import::whole(f.codec,base,added,BoardId,3,Geometry,f.scratch,f.candidate)==I::Ready && f.candidate==added);
+	CHECK(Import::whole(f.codec,initial,legacy,BoardId,2,Geometry,f.scratch,f.candidate)==I::Unchanged && f.candidate==added);
+	CHECK(Import::whole(f.codec,base,added,BoardId,2,Geometry,f.scratch,f.candidate)==I::Conflict && f.candidate==added);
+	// 保護された世代を同じIDの異なる内容で置換できない。
+	Codec::View protectedView{}; CHECK(f.codec.decode(BoardId,Geometry,added,f.scratch,protectedView)); protectedView.entries[2].info.protectedEntry=true;
+	Codec::Payload protectedImage{}; CHECK(f.codec.encode(BoardId,Geometry,protectedView,f.scratch,protectedImage));
+	CHECK(Import::whole(f.codec,protectedImage,base,BoardId,4,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==added);
+	CHECK(Import::single(f.codec,protectedImage,entry,4,BoardId,4,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==added);
+}
 void testManagerFormat(){
 	using H=ManagerHttpStatus; auto yes=[](){return true;}; auto clock=[](){return 5u;};
 	for(bool old:{false,true}){
@@ -384,4 +418,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
