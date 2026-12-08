@@ -12,23 +12,35 @@ function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard
 	const type=select('方式',['totp','hotp']),algorithm=select('ハッシュ',['SHA1','SHA256','SHA512']),digits=select('桁数',['6','8']),period=input('number','TOTP周期（秒）'),counter=input('text','HOTP初期カウンター');
 	const image=input('file','QR画像'),preview=button('登録候補を確認'),candidateInfo=el('p'),confirmRegister=input('checkbox','登録内容を確認'),confirmDelete=input('checkbox','削除対象を確認');
 	const refresh=button('一覧を取得'),register=button('この内容を登録'),discard=button('登録候補を破棄'),remove=button('選択項目を削除'),sync=button('PC時刻を同期'),show=button('コード表示'),getCopy=button('コピー用コード取得'),copy=button('クリップボードにコピー');
+	const bindingRefresh=button('キー割当一覧を取得'),position=select('物理キー割当位置',[]),bindingInfo=el('p'),confirmBinding=input('checkbox','キー割当変更を確認'),bind=button('選択項目を割当'),unbind=button('キー割当を解除');
 	status.setAttribute('role','status');password.maxLength=128;secret.maxLength=4096;issuer.maxLength=account.maxLength=256;period.min='15';period.max='120';period.value='30';counter.maxLength=20;counter.value='0';image.accept='image/png,image/jpeg,image/webp';
-	let active=true,busy=false,epoch=0,catalog=null,candidate=null,previewTimer=null,codeTimer=null,copyBytes=null,previewUntil=0,codeUntil=0;
+	let active=true,busy=false,epoch=0,catalog=null,bindings=null,positions=new Map(),candidate=null,previewTimer=null,codeTimer=null,copyBytes=null,previewUntil=0,codeUntil=0;
 	const selected=()=>catalog?.rows.find(r=>r.id.toString()===rows.value)||null;
 	function clearCode(){if(codeTimer!==null)clearTimeout(codeTimer);codeTimer=null;codeUntil=0;if(copyBytes)copyBytes.fill(0);copyBytes=null;client.wipeCode();code.textContent='';}
 	function clearCandidate(){if(previewTimer!==null)clearTimeout(previewTimer);previewTimer=null;previewUntil=0;if(candidate?.secret)candidate.secret.fill(0);candidate=null;secret.value='';image.value='';candidateInfo.textContent='';confirmRegister.checked=false;}
-	function clearCatalog(){catalog=null;rows.replaceChildren();rows.value='';catalogInfo.textContent=details.textContent='';confirmDelete.checked=false;}
+	function clearBindings(){bindings=null;positions.clear();position.replaceChildren();position.value='';bindingInfo.textContent='';confirmBinding.checked=false;}
+	function clearCatalog(){clearBindings();catalog=null;rows.replaceChildren();rows.value='';catalogInfo.textContent=details.textContent='';confirmDelete.checked=false;}
+	const selectedPosition=()=>positions.get(position.value)||null;
+	function selectBinding(){confirmBinding.checked=false;const p=selectedPosition();bindingInfo.textContent=p?(p.id?'現在の割当: '+(catalog.rows.find(r=>r.id===p.id)?.account||''):'未割当')+' / L'+p.layer+' Key'+p.key:'';controls();}
+	function drawBindings(value){
+		clearBindings();if(!value||!catalog||value.generation!==catalog.generation)return;
+		bindings=value;const existing=new Map(value.entries.map(e=>[e.layer*64+e.key,e.id]));
+		for(let l=0;l<value.layers;++l)for(let k=0;k<value.keys;++k){if(!(value.allowed&(1n<<BigInt(k))))continue;const id=existing.get(l*64+k)||0n,r=catalog.rows.find(row=>row.id===id),v=l+':'+k,o=el('option','L'+l+' Key'+k+(r?' — '+(r.issuer?r.issuer+' / ':'')+r.account:''));o.value=v;positions.set(v,{layer:l,key:k,id});position.append(o);}
+		position.value=positions.keys().next().value||'';selectBinding();
+	}
 	function controls(){
 		const locked=!active||busy,row=selected();
 		for(const e of [refresh,password,secret,issuer,account,type,algorithm,digits,image,preview,sync])e.disabled=locked;
 		period.disabled=locked||type.value!=='totp';counter.disabled=locked||type.value!=='hotp';rows.disabled=locked||!catalog;
 		confirmRegister.disabled=locked||!candidate||!catalog;register.disabled=confirmRegister.disabled||!confirmRegister.checked;discard.disabled=locked||!candidate;
 		confirmDelete.disabled=locked||!row;remove.disabled=confirmDelete.disabled||!confirmDelete.checked;
+		const p=selectedPosition();bindingRefresh.disabled=locked||!catalog||typeof client.refreshBindings!=='function';position.disabled=locked||!bindings||!p;
+		confirmBinding.disabled=position.disabled;bind.disabled=position.disabled||!confirmBinding.checked||!row||p.id===row.id||(!p.id&&bindings.entries.length>=bindings.capacity);unbind.disabled=position.disabled||!confirmBinding.checked||!p.id;
 		show.disabled=locked||!row||row.exhausted;getCopy.disabled=show.disabled||typeof clipboard?.writeText!=='function';copy.disabled=locked||!copyBytes||typeof clipboard?.writeText!=='function';
 	}
 	function reset(){++epoch;client.invalidate();clearCode();clearCandidate();clearCatalog();password.value=issuer.value=account.value='';controls();}
 	function draw(value){clearCatalog();catalog=value;if(!value)return;catalogInfo.textContent='登録済み '+value.rows.length+' 件';for(const r of value.rows){const o=el('option',(r.issuer?r.issuer+' / ':'')+r.account+' ('+r.type.toUpperCase()+')');o.value=r.id.toString();rows.append(o);}rows.value=value.rows.length?value.rows[0].id.toString():'';selectRow();}
-	function selectRow(){clearCode();confirmDelete.checked=false;const r=selected();details.textContent=r?(r.issuer?r.issuer+' / ':'')+r.account+' / '+r.type.toUpperCase()+' / '+r.algorithm+' / '+r.digits+'桁'+(r.exhausted?' / カウンター枯渇':''):'';controls();}
+	function selectRow(){clearCode();confirmDelete.checked=confirmBinding.checked=false;const r=selected();details.textContent=r?(r.issuer?r.issuer+' / ':'')+r.account+' / '+r.type.toUpperCase()+' / '+r.algorithm+' / '+r.digits+'桁'+(r.exhausted?' / カウンター枯渇':''):'';controls();}
 	function keepCandidate(record){
 		let checked;try{checked=importer.encodeRegistration(record);}catch(error){record.secret.fill(0);throw error;}finally{if(checked)checked.fill(0);}
 		candidate=record;candidateInfo.textContent=(record.issuer?record.issuer+' / ':'')+record.account+' / '+record.type.toUpperCase()+' / '+record.algorithm+' / '+record.digits+'桁 / '+(record.type==='totp'?record.period+'秒':'初期カウンター '+record.counter.toString());
@@ -52,6 +64,9 @@ function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard
 	}
 	async function operate(fn){return run(async e=>{clearCode();const result=await fn(pass());if(!valid(e)){if(result.code)result.code.fill(0);return;}clearCatalog();clearCandidate();showResult(result);});}
 	refresh.onclick=()=>run(async e=>{clearCode();clearCandidate();const value=await client.refresh();if(!valid(e))return;draw(value);status.textContent=value?'一覧取得完了。':'取得できません。所有者ログインと保存庫解除を確認してください。';});
+	bindingRefresh.onclick=()=>{if(bindingRefresh.disabled)return;return run(async e=>{clearCode();clearBindings();const value=await client.refreshBindings();if(!valid(e))return;drawBindings(value);status.textContent=bindings?'キー割当一覧取得完了。':'割当一覧を取得できません。登録一覧を再取得してください。';});};
+	bind.onclick=()=>{if(bind.disabled)return;const p=selectedPosition(),r=selected();return operate(pw=>client.setBinding(p.layer,p.key,r,pw,true));};
+	unbind.onclick=()=>{if(unbind.disabled)return;const p=selectedPosition();return operate(pw=>client.setBinding(p.layer,p.key,null,pw,true));};
 	preview.onclick=()=>run(async()=>{const text=secret.value;clearCode();clearCandidate();keepCandidate(manual(text));status.textContent='登録候補を確認してください。シードは表示しません。';});
 	async function readQr(blob){return run(async e=>{clearCode();clearCandidate();const record=await qr.readImage(blob,{alive:()=>valid(e)});if(!valid(e)){record.secret.fill(0);return;}keepCandidate(record);status.textContent='QR登録候補を確認してください。';});}
 	image.onchange=()=>{const blob=image.files?.[0];image.value='';if(blob)return readQr(blob);};
@@ -63,8 +78,8 @@ function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard
 	show.onclick=()=>{if(show.disabled)return;const r=selected();return operate(p=>client.read(r,'display',p,true));};
 	getCopy.onclick=()=>{if(getCopy.disabled)return;const r=selected();return operate(p=>client.read(r,'copy',p,true));};
 	copy.onclick=async()=>{if(copy.disabled)return;if(performance.now()>=codeUntil){clearCode();controls();return;}const e=epoch;let pending;try{pending=clipboard.writeText(new TextDecoder().decode(copyBytes));}catch{clearCode();controls();status.textContent='コピーできませんでした。';return;}clearCode();controls();try{await pending;if(valid(e))status.textContent='コピーしました。クリップボード履歴に残る場合があります。';}catch{if(valid(e))status.textContent='コピーできませんでした。';}};
-	rows.onchange=selectRow;type.onchange=confirmRegister.onchange=confirmDelete.onchange=controls;
-	section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,copy,code,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
+	rows.onchange=selectRow;position.onchange=selectBinding;type.onchange=confirmRegister.onchange=confirmDelete.onchange=confirmBinding.onchange=controls;
+	section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,copy,code,el('h3','物理キー割当'),el('p','L/Keyは機器のレイヤー番号と物理キー番号です。変更には再認証と機器での物理承認が必要です。'),bindingRefresh,label('割当位置',position),bindingInfo,label('キー割当変更を確認しました',confirmBinding),bind,unbind,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
 	root.replaceChildren(section);controls();
 	return {reset,clear(){reset();active=false;controls();root.replaceChildren();}};
 }
