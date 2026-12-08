@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: MSE故障注入・実CTAP/U2F36件・隔離ARM3構成合格。残存暗号経路・Manager製品結合・実機評価残り。
+進捗: 実CTAP/U2F40項目・救済APDU4項目・Managerルート回帰合格。外部鍵/Vault最終結合・製品通信・実機残り。
 
 ## 背景
 
@@ -241,3 +241,13 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 - ローカル検証対象のGitHub blob照合: stage_entropy_credential.py b854ff90a046bf77f38a9dbb0e1ce89e1c9879cf、test-stage-entropy-host.sh 74ebed8615789da27fd9ae2ee57eb6656131d388、test-mse-entropy-host.sh 39430f9c86219122fcf3c1ed82f689840d090bb7、mse_entropy_fault.c de455c497a4fd5c6617a0d2465dbafe731d25e65、ctap_entropy_smoke.py db2217b82e9e06cf1e36adfaa9b63ddc47d45487。KeyCore source artifact 16138520354の内包SHA256照合と主要ステージ/乱数サービスの一致を確認。
 - 隔離評価ARM生成run 47993562873成功、artifact-build 393aa6c8e959981a787266b3c5f065dfed9943fb、artifact 16137203447（ZIP SHA256 8c78dcd6002579464f409cac9e7183345a020381a679184177f122cc43d9c0df）。Pico minimal/integrated・SS44 split v2のUF2 SHA256 3/3一致。Flashロード465664/474368/497920B、ALLOC RAM106308/108588/110688B、リンカーcore0=8192B/core1=16384B、ヒープアドレス範囲155832/153552/151452B。容量警告なし。これらは48KiB履歴保存版や実行時高水位の測定ではない。
 - 残り: 救済/外部鍵/Vault等の未実施の結合障害試験、全経路監査とManager製品結合（0024/0025/0101）、0071の実機評価。評価版を通常製品へ有効化せず、実資格情報で使用しない。0030は作業中。
+
+## 2026-12-08 Vault登録・救済APDU・外部鍵解除・Managerルートの追加回帰
+
+- da2ce05/985e003: Vault鍵保存・エクスポート前の必須再シード、登録応答完成前の有効化禁止、登録開始後の異常時状態消去を実装。実CTAPの登録開始、不正完了拒否・空保存庫保持、主要源障害の拒否・ラッチ、再起動回復を追加。
+- 877545a/a26ed93/06482ff: 救済署名・公開鍵計算前の必須再シード、異常応答消去を実装。隔離乱数ステージ限定のホスト専用CCID構成と実救済APDU試験を追加。ローカルswtpmで公開鍵・署名の独立検証、乱数故障時拒否・ラッチ、再起動後同一鍵による署名の4項目PASS。通常配布版のCCID構成を変更しない。
+- 12daf0f/73ada07: ManagerEntropyCaptureの共通HTTP Router接続を追加。応答を通信番号・管理世代・所有者セッションに拘束し、収集開始応答未配送、ログアウト、モード変更、チャネル切断時の取消を検証。Basicは補助供給のみ。GCC/Clang C++14 ASan/UBSan各PASS。通信・認証状態は模擬、実USB/TLS・製品ページ未接続。
+- 20343ca/22bc5df: 外部鍵解除失敗時のMSE一回限り状態消費・復号データと鍵キャッシュの消去・ChaChaPoly鍵設定失敗伝播を追加。固定上流の隔離版Linuxビルド138ステップ、上流CTest 5/5、実CTAP/U2F回帰40 PASS（Vault登録およびMSEの不正長・不正タグ後の再利用拒否を含む）。TPMフォールバックなし。旧外部鍵形式の新規拡張・本番CAを要するVault登録成功からエクスポート/インポートまでの全体試験は未実施。
+- ローカル試験対象のblob照合: stage-entropy.py bd50c75a3289167ac23ea1e12e80ca17bb795b15、stage_entropy_credential.py 484b0156344c07ccef2cdb6cb2821e36525e75ce、prepare-host-emulator.py ee62104f690dfb3830ab89dcbb34ee59e5782a53、ctap_entropy_smoke.py e0b8500d5644410f9cada3e87e8d8cd99077a294、rescue_entropy_smoke.py c6cdce7c0131ce13961768ed229767983526fa1d、manager_entropy_capture_dispatch.hpp 5d118d64555219efa4e900bd25ae58caf28a9d65、manager_entropy_capture_dispatch.cpp 2289a4927b415cc7e31fda9af76a425b0e042b1c。
+- Vault/救済追加後の隔離ARM [47997054654](https://github.com/hatolife/keycore/actions/runs/47997054654) 成功、artifact 16139317295、ZIP SHA256 47998c6a0c7a16c75482abb5a1c0f3daca98826bac90cc9426f20dccd368c7af、UF2 SHA256 3/3一致。Pico minimal/integrated/SS44 split v2のFlashロード466176/474880/498688B、ALLOC RAM106308/108592/110872B。外部鍵解除の追加修正後はartifact-build d5ca60eに生成要求済み（この時点では結果未確認）。
+- 残る非実機条件: 外部鍵旧形式/Vaultの全結合と残存暗号経路の最終監査、0024/0025/0101での実Manager通信・UI・製品統合。独立アンカー0092未成立および評価専用ROSCとLWIP/製品保護構成の併用禁止を維持する。未評価乱数源を配布用構成で有効化しない。0071は実機評価専用。0030は作業中。
