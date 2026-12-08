@@ -25,7 +25,7 @@ public:
 		else if(pending_.target && !coordinator_.reservationValid(pending_,now)){ cancel(); }
 	}
 	bool usesAccess(const keycore::ManagerAccess& access) const{ return &settings_.access_==&access && coordinator_.usesAccess(access); }
-	bool readRecord(FidoPresenceRecord& out) const{ return encodeFidoPresence(out,settings_.policy(),0); }
+	bool readRecord(FidoPresenceRecord& out) const{ return !settings_.faulted() && encodeFidoPresence(out,settings_.policy(),0); }
 	bool validFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){ poll(now); return same(channel,target,transport); }
 	bool cancelFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){
 		if(!validFor(channel,target,transport,now)){ return false; }
@@ -66,6 +66,29 @@ public:
 		const bool finished=coordinator_.finishWrite(write_); clear();
 		if(applied){ settings_.access_.stop(); }
 		return applied && finished;
+	}
+	// 保護Storeとの評価接続。確定後にRAM適用不能・確定結果不明なら認証入力源を停止し、再起動時の真正な復元を要求する。
+	// clock/idle/settingKeysは信頼済み外側タスクの最新証拠、stopは物理承認の停止を保証する非再入処理とする。
+	template<class Store,class Clock,class Idle,class Keys,class Stop> bool advanceProtectedCommit(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,Store& store,Clock clock,Idle idle,Keys settingKeys,Stop stop){
+		if(!queuedFor(channel,target,transport,clock())){ return false; }
+		const auto before=settings_.policy_,next=candidate_;
+		const auto keys=settingKeys();
+		const auto guard=[&](){ const auto now=clock(); return coordinator_.canContinue(write_,now) && idle(now) && settingKeys()==keys && settings_.accepts(next); };
+		if(!guard()){ cancel(); return false; }
+		const auto result=store.replace(before,next,keys,guard);
+		using W=decltype(store.replace(before,next,keys,guard));
+		bool applied=false,fault=false;
+		if(result==W::Saved){
+			applied=guard() && settings_.apply_(next);
+			if(applied){ settings_.policy_=next; }else{ fault=true; }
+		}else if(result!=W::Denied){
+			FidoPresenceConfig current; FidoPresenceRecord actual{},expected{};
+			fault=result==W::Uncertain || !store.load(current,keys,guard) || !encodeFidoPresence(actual,current,keys) || !encodeFidoPresence(expected,before,keys) || actual!=expected;
+		}
+		const bool finished=coordinator_.finishWrite(write_); clear();
+		if(fault || !finished){ settings_.fault_=true; settings_.access_.stop(); stop(); return false; }
+		if(applied){ settings_.access_.stop(); }
+		return applied;
 	}
 	bool commit(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now,bool confirmed,bool idle){
 		return queueCommit(channel,target,transport,now,confirmed,idle) && advanceCommit(channel,target,transport,now,idle);
