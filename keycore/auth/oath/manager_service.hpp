@@ -70,7 +70,7 @@ public:
 					consumed=true; evidence={true,true,true,true,false}; return true;
 				};
 				queued=queueOathHid(output_,time_,vault,session,scope,{true,true},[&](){ return clock_(); },grant,live,calculate_);
-				return queued && guard() && live(scope);
+				return guard() && live(scope);
 			});
 		});
 		if(!ok || !queued || !hidLive(scope,usbNow()) || !session.seal(now())){
@@ -80,7 +80,7 @@ public:
 	}
 	template<class Port,class UsbNow> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow){
 		if(!session.usesCoordinator(coordinator_)){ return OathHidResult::Aborted; }
-		const auto current=clock_(); time_.observe(current);
+		const auto current=clock_(); if(!time_.observe(current)){ session.cancel(); }
 		return session.tick(current,[&](const OathHidScope& scope){ return hidLive(scope,usbNow()); },[&](std::uint16_t period,std::uint64_t counter){ return codeCurrent({period,counter}); });
 	}
 	// 一覧はSecure・所有者・解除済み鍵・共有読取り排他に拘束する。シードは返さない。

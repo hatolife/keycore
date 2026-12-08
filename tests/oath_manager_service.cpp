@@ -70,7 +70,9 @@ int main(){
 	CHECK(service.tickHid(hid,usbNow)==OathHidResult::Sent && !hid.blocked() && port.count==12);
 	for(unsigned i=0;i<10;i+=2){ CHECK(port.reports[i]==0x27 && !port.reports[i+1]); } CHECK(port.reports[10]==0x1f && !port.reports[11]);
 	CHECK(run({ManagerWriteKind::ReadOtpCodeFresh,0,1})==OwnerLogWrite::Failed && store.generation==6 && !reply.digits);
-	ms+=5000; hidId=prepareHid(2); CHECK(coordinator.physical(3,now())); CHECK(service.commitHid(p,hidId,hid,usbNow) && store.generation==6);
+	hidId=prepareHid(1); CHECK(coordinator.physical(3,now())); CHECK(!service.commitHid(p,hidId,hid,usbNow) && store.generation==6 && !hid.blocked());
+	CHECK(lifecycle.managerLease(p.channel,now()));
+	ms+=5000; hidId=prepareHid(2); CHECK(coordinator.physical(4,now())); CHECK(service.commitHid(p,hidId,hid,usbNow) && store.generation==6);
 	CHECK(service.tickHid(hid,usbNow)==OathHidResult::Pending && port.count==13); ++usb;
 	CHECK(service.tickHid(hid,usbNow)==OathHidResult::Aborted && port.count==13 && !hid.blocked());
 	const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido));
