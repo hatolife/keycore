@@ -40,5 +40,14 @@ int main(){
 	store.fault=false; store.result=OwnerLogWrite::Saved; Vault reboot(store,dek,aead,rng,guard); CHECK(reboot.list(list,gen) && gen==7 && list[0].id==3 && !list[1].id);
 	store.revoke=true; CHECK(reboot.insert(7,b,id)==OwnerLogWrite::Uncertain && id==3 && !permit); CHECK(!reboot.list(list,gen) && !gen); permit=true; store.revoke=false;
 	CHECK(reboot.list(list,gen) && gen==8 && list[1].id==4);
+	// 既存項目の認可変更ではID・シード・カウンターを維持し、旧世代・不正マスク・削除IDは拒否する。
+	const OathRecordPolicy policy{5,1,4};
+	CHECK(reboot.changePolicy(7,3,policy)==OwnerLogWrite::Conflict && reboot.changePolicy(8,1,policy)==OwnerLogWrite::Conflict);
+	CHECK(reboot.changePolicy(8,3,{1,2,0})==OwnerLogWrite::Failed && store.generation==8);
+	store.result=OwnerLogWrite::Failed; CHECK(reboot.changePolicy(8,3,policy)==OwnerLogWrite::Failed && store.generation==8);
+	store.result=OwnerLogWrite::Saved; CHECK(reboot.changePolicy(8,3,policy)==OwnerLogWrite::Saved && store.generation==9);
+	CHECK(reboot.changePolicy(9,3,policy)==OwnerLogWrite::Saved && store.generation==9);
+	CHECK(reboot.withRecord(3,[](const std::uint8_t* p,std::size_t n,std::uint64_t g){ OathRecordView v; return g==9 && viewOathRecord(p,n,v,true) && v.counter==1 && v.seedSize==20 && v.seed[0]==1 && v.account[0]=='c' && v.policy.enabled==5 && v.policy.fresh==1 && v.policy.physical==4; }));
+	store.result=OwnerLogWrite::Uncertain; CHECK(reboot.changePolicy(9,3,{15,0,0})==OwnerLogWrite::Uncertain && store.generation==10 && !reboot.list(list,gen));
 	std::cout<<"OATH registry vault PASS\n";
 }

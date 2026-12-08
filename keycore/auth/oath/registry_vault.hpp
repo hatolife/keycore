@@ -96,6 +96,20 @@ public:
 		if(!guard_()){ std::fill_n(out,written,0); written=0; allowed=0; return false; }
 		generation=s.generation; return true;
 	}
+	// 固定ID・保存世代を照合し、シード・カウンター・割当を維持したまま認可条件だけを変更する。
+	OwnerLogWrite changePolicy(std::uint32_t expected,std::uint64_t id,const OathRecordPolicy& policy){
+		if(busy_ || !guard_()){ return OwnerLogWrite::Denied; }
+		if(!id || !policy.valid()){ return OwnerLogWrite::Failed; }
+		busy_=true; Release release{busy_,active_}; SecretBuffer<N> snapshot; State s;
+		if(!load(snapshot,s)){ return OwnerLogWrite::Failed; }
+		if(s.generation!=expected){ return OwnerLogWrite::Conflict; }
+		const auto slot=s.index.find(id); if(slot==Slots){ return OwnerLogWrite::Conflict; }
+		const auto& record=s.records[slot+1]; if(record.size!=OathRecordBytes){ return OwnerLogWrite::Failed; }
+		SecretBuffer<OathRecordBytes> candidate; std::copy_n(record.data,record.size,candidate.data());
+		if(!changeOathRecordPolicy(candidate.data(),candidate.size(),policy)){ return OwnerLogWrite::Failed; }
+		if(std::equal(candidate.data(),candidate.data()+candidate.size(),record.data)){ return OwnerLogWrite::Saved; }
+		s.records[slot+1].data=candidate.data(); return replace(s);
+	}
 	// 割当変更を他の台帳操作と同じ世代比較交換で保存する。現用RAMはここで変更しない。
 	OwnerLogWrite setBinding(std::uint32_t expected,unsigned layer,unsigned key,std::uint64_t id){
 		if(busy_ || !guard_()){ return OwnerLogWrite::Denied; }

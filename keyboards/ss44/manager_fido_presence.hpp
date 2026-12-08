@@ -25,7 +25,7 @@ public:
 		else if(pending_.target && !coordinator_.reservationValid(pending_,now)){ cancel(); }
 	}
 	bool usesAccess(const keycore::ManagerAccess& access) const{ return &settings_.access_==&access && coordinator_.usesAccess(access); }
-	bool readRecord(FidoPresenceRecord& out) const{ return !settings_.faulted() && encodeFidoPresence(out,settings_.policy(),0); }
+	bool readRecord(FidoPresenceRecord& out) const{ return settings_.ready() && encodeFidoPresence(out,settings_.policy(),0); }
 	bool validFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){ poll(now); return same(channel,target,transport); }
 	bool cancelFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){
 		if(!validFor(channel,target,transport,now)){ return false; }
@@ -60,6 +60,7 @@ public:
 	// RAM適用のみ。通信配送後の外側タスクから呼び、保存成功とはみなさない。
 	bool advanceCommit(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now,bool idle){
 		if(!queuedFor(channel,target,transport,now)){ return false; }
+		if(settings_.protectedStorage()){ cancel(); return false; }
 		const auto next=candidate_;
 		const bool applied=idle && settings_.accepts(next) && coordinator_.canContinue(write_,now) && settings_.apply_(next);
 		if(applied){ settings_.policy_=next; }
@@ -71,6 +72,7 @@ public:
 	// clock/idle/settingKeysは信頼済み外側タスクの最新証拠、stopは物理承認の停止を保証する非再入処理とする。
 	template<class Store,class Clock,class Idle,class Keys,class Stop> bool advanceProtectedCommit(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,Store& store,Clock clock,Idle idle,Keys settingKeys,Stop stop){
 		if(!queuedFor(channel,target,transport,clock())){ return false; }
+		if(!settings_.protectedStorage()){ cancel(); return false; }
 		const auto before=settings_.policy_,next=candidate_;
 		const auto keys=settingKeys();
 		const auto guard=[&](){ const auto now=clock(); return coordinator_.canContinue(write_,now) && idle(now) && settingKeys()==keys && settings_.accepts(next); };

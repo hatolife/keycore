@@ -1,6 +1,8 @@
 #include "runtime_memory_metrics.h"
 #include "runtime_heap_control.h"
 #include <errno.h>
+#include <malloc.h>
+#include "pico/mutex.h"
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
 #include "hardware/structs/mpu.h"
@@ -11,8 +13,43 @@
 #endif
 extern char __StackBottom, __StackTop, __StackOneBottom, __StackOneTop, __end__, __HeapLimit;
 // デバッガーで停止状態の数値だけを取得する。通信APIや秘密のダンプを追加しない。
-volatile keycore_runtime_memory_t keycore_runtime_memory={.version=2};
+volatile keycore_runtime_memory_t keycore_runtime_memory={.version=3};
 static uint32_t last_core0_sample;
+// Newlibの内部割当も保護する。SDKの公開mallocラッパーの既定mutexとpanicは維持する。
+auto_init_recursive_mutex(keycore_newlib_mutex);
+struct _reent;
+void __wrap___malloc_lock(struct _reent* reent){
+	(void)reent;
+	if(__get_current_exception()){ panic("Newlib allocation in exception context"); }
+	recursive_mutex_enter_blocking(&keycore_newlib_mutex);
+}
+void __wrap___malloc_unlock(struct _reent* reent){
+	(void)reent;
+	recursive_mutex_exit(&keycore_newlib_mutex);
+}
+// 回復処理を確認した呼出し元だけが利用できる。その他のcallocはSDKのpanicを維持する。
+extern void* __real_calloc(size_t count,size_t size);
+void* keycore_runtime_try_calloc(size_t count,size_t size){
+	if(__get_current_exception()){ return NULL; }
+	recursive_mutex_enter_blocking(&keycore_newlib_mutex);
+	volatile keycore_heap_metrics_t* m=&keycore_runtime_memory.heap;
+	keycore_memory_increment(&m->try_requests);
+	void* result=NULL;
+	if(!size || count<=SIZE_MAX/size){ result=__real_calloc(count,size); }
+	if(!result){ keycore_memory_increment(&m->try_failed); errno=ENOMEM; }
+	recursive_mutex_exit(&keycore_newlib_mutex);
+	return result;
+}
+// メタデータの走査を同じmutexで保護する。走査時間と実機負荷は評価対象とする。
+static void observe_heap(void){
+	if(__get_current_exception()){ return; }
+	recursive_mutex_enter_blocking(&keycore_newlib_mutex);
+	const struct mallinfo info=mallinfo();
+	const uintptr_t start=(uintptr_t)&__end__, end=(uintptr_t)&__HeapLimit;
+	if(end>=start){ keycore_heap_sample_allocation(&keycore_runtime_memory.heap,(uint32_t)(end-start),info.arena,info.uordblks,info.fordblks,info.ordblks); }
+	else{ keycore_runtime_memory.heap.allocation_invalid=1; }
+	recursive_mutex_exit(&keycore_newlib_mutex);
+}
 // スタックの書込み・走査中は現在コアの割込みを停止する。別コアの領域は操作しない。
 static void observe_stack(int begin){
 	const unsigned core=get_core_num();
@@ -45,6 +82,7 @@ void keycore_runtime_memory_sample(void){
 		last_core0_sample=now;
 	}
 	observe_stack(0);
+	observe_heap();
 }
 // Newlib内部の直接拡張も直列化する。評価構成専用にSDKのOS1予約ロックを使用する。
 extern void* __real__sbrk(int incr);

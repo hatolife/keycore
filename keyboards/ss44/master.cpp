@@ -395,6 +395,9 @@ bool transactionActive(){
 }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 bool acceptsFidoSettings(const FidoPresenceConfig& policy){
+#ifdef SS44_COMPACT_HISTORY_PREVIEW
+	if(!policy.withinReservedKeys(FidoCaptureMask)){ return false; }
+#endif
 	return policy.valid(ConfigExternalApproval?0u:approvalSettings.policy().gesture.keys);
 }
 // 保護設定の変更前に旧捕捉を終了し、承認ブリッジと実Masterの方針を同時に切り替える。
@@ -407,6 +410,10 @@ bool applyFidoSettings(const FidoPresenceConfig& policy){
 #endif
 bool acceptsApprovalSettings(const ConfigApprovalPolicy& policy){
 	if(!policy.valid(ApprovalPolicyAllowed) || (policy.style==ConfigApprovalStyle::Held && ConfigApprovalSource!=1)){ return false; }
+#ifdef SS44_COMPACT_HISTORY_PREVIEW
+	// 外部承認入力のbit0は物理マトリクスの予約キーではない。
+	if(!ConfigExternalApproval && (policy.gesture.keys&~ConfigApprovalKeys)){ return false; }
+#endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 	if(!ConfigExternalApproval && !fidoConfig().valid(policy.gesture.keys)){ return false; }
 #endif
@@ -604,7 +611,7 @@ extern "C" void keycore_keyboard_task(void){
 		gpio.init(); linkOk=port.init(38400); initialized=true;
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 		// 未設定・不正設定ではブリッジが要求を拒否する。BOOTSELへ暗黙に戻さない。
-		configurePresence({fidoConfig().presence,ConfigAllowedKeys,false,false,readFidoPresence});
+		if(!configurePresence({fidoConfig().presence,ConfigAllowedKeys,false,false,readFidoPresence})){ blockPresenceConfiguration(); }
 #endif
 	}
 	const auto now=to_ms_since_boot(get_absolute_time());

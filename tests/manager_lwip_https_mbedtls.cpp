@@ -1,5 +1,6 @@
 #include "manager_lwip_https.hpp"
 #include "manager_tls_mbedtls.hpp"
+#include "manager_lwip_identity_service.hpp"
 #include "manager_http_credential_provider.hpp"
 #include "manager_http_vault_unlock.hpp"
 #include "manager_http_recovery.hpp"
@@ -70,6 +71,7 @@ struct CredentialStore {
 };
 struct Fixture {
 	Random& rng; Identity& identity; netif management{}; ManagerTlsMbedTls tls;
+	ManagerTlsIdentityGate identityGate{1}; ManagerLwipIdentityService identityService{identityGate,mbedtls_ctr_drbg_random,&rng.rng};
 	ManagerAccess access{{false,true,false}}; unsigned retired=0,calls=0,success=0,failure=0; std::uint32_t trust=1,now=1; bool allow=true;
 	std::string token;
 	bool secureRoutes=false; std::uint64_t logical=0;
@@ -85,6 +87,7 @@ struct Fixture {
 	ManagerHttpExchange<> exchange{channel}; ManagerUsbHttp<5120,5120,113> port{access,exchange,&management};
 	ManagerLwipHttps<decltype(port),Fixture,ManagerTlsMbedTls,Bio,73> https{port,*this,tls,management};
 	Fixture(Random& r,Identity& i,bool secure=false):rng(r),identity(i),secureRoutes(secure){
+		ManagerTlsRegistration registration{1,1,{}}; CHECK(managerCertificateFingerprint(identity.cert,registration.fingerprint) && identityGate.activate(registration,true,identity.cert,identity.key,mbedtls_ctr_drbg_random,&rng.rng));
 		management.ip_addr.addr=1; CHECK(https.sync(1,true) && access.select(ManagerMode::Secure,true)); poll();
 		if(secureRoutes){
 			auto& record=store.record; record.binding.generation=1; record.binding.vault.fill(0x35); record.owner.attempts=record.owner.recoveryAttempts={1,1,8};
@@ -100,7 +103,7 @@ struct Fixture {
 	bool authenticationPermitted(const ManagerHttpPeer& p){ return connected(p) && coordinator.activeWritePermitted(now); }
 	std::uint32_t clock() const{ return now; }
 	std::uint32_t trustGeneration() const{ return trust; }
-	bool startTls(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ CHECK(g==trust && g); return t.start(identity.cert,identity.key,mbedtls_ctr_drbg_random,&rng.rng,&b,Bio::send,Bio::recv); }
+	bool startTls(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ CHECK(g==trust && g); return identityService.startTls(t,b,g); }
 	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
 	bool render(const ManagerHttpRequest& req,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){ CHECK(p.transport==ManagerTransport::VerifiedHttps); if(secureRoutes){ if(!router.beginUi(p)){ return false; } logical=p.channel; } token=csrf; if(secureRoutes){ return ManagerHttpOwnerUi::render(req,access,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,n,tail)==ManagerUiResult::Ok; } if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,token.size(),nullptr,out,cap,n) || token.size()>cap-n){ return false; } std::memcpy(out+n,token.data(),token.size()); n+=token.size(); return true; }
 	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); ++calls; if(secureRoutes){ return router.dispatch(r,p,time,out,cap,n); } std::memcpy(out,"abc",3); n=3; return ManagerHttpStatus::Ok; }

@@ -10,6 +10,8 @@ struct FidoPresenceConfig {
 		if(presence.mode==keycore::PresenceMode::Any){ return ConfigAllowedKeys; }
 		return static_cast<std::uint32_t>(presence.keys);
 	}
+	// 履歴の予約集合を越える変更には、保存済み画像を含む明示的な移行が必要となる。
+	bool withinReservedKeys(std::uint32_t reserved) const{ return !(mask()&~reserved); }
 	bool valid(std::uint32_t settingKeys) const{
 		using M=keycore::PresenceMode;
 		if(!keycore::PhysicalPresence::valid(presence,ConfigAllowedKeys) || static_cast<unsigned>(input)>2 || static_cast<unsigned>(notice)>2){ return false; }

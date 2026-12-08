@@ -76,6 +76,8 @@ KCHI v2の入力拡張モードではVial QMK SettingsのID 7（Tapping Term）1
 
 QMK/Vialのシフト付き記号名は左ShiftとKeyboard Usageの組合せに変換する。ホスト配列による実際の文字の違いは補正しない。Combo入力やOverrideトリガーの通常Usage制約、Macroの明示修飾制約は緩和しない。
 
+Vial上流で定義される複合修飾（C_S/LCS、LCA、LCG、LSA、LAG、LSG/SGUI、LCAG、RCG、MEH、HYPR）および対応するMod-Tap（RCAG_T、ALL_Tを含む）を既存の修飾マスクで移行する。定義されない組合せを推定しない。
+
 KCHI v2の未移行設定は `unconverted_settings` に原値、`unconverted_setting_reasons` に設定ID別の理由を記録する。QMKのTap/Holdポリシー、Auto Shift、One Shotロック、Magic、マウス等の異なる処理を近似値で有効化しない。未知IDも推定しない。
 
 テンキー、F13〜F24、Application、Execute等の通常Keyboard Usage、Non-US BSLASH、JISかな、LANG1/2、Vial上流の対応する別名をCLIとオフラインHTMLで共通対応する。Comboは別名を正規化して物理位置の一意性を判定し、同じUsageの別名を用いた重複入力も拒否する。System/Consumer、マウス、Vial固有の動的挙動は通常Keyboard Usageに置換しない。KCHI v2 CLIは未移行設定・レイアウトオプション・明示除外がある場合も `--accept-behavior-differences` を要求する。一般Tap/Hold時間と通常デバウンスは上記の限定範囲で対応する。

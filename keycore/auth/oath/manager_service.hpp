@@ -255,11 +255,14 @@ public:
 				case ManagerWriteKind::RegisterOtp: if(Registry::SupportsBindings){ invalidateBindings(); } result=vault.insert(r.generation,record,candidate.id); break;
 				case ManagerWriteKind::DeleteOtp: if(Registry::SupportsBindings){ invalidateBindings(); } result=vault.erase(r.generation,r.id); break;
 				case ManagerWriteKind::SetOtpBinding: invalidateBindings(); result=vault.setBinding(r.generation,r.layer,r.key,r.id); break;
+				case ManagerWriteKind::ChangeOtpPolicy: if(Registry::SupportsBindings){ invalidateBindings(); } result=vault.changePolicy(r.generation,r.id,r.policy); break;
+				case ManagerWriteKind::ReadOtpCodePhysicalFresh:
 				case ManagerWriteKind::ReadOtpCodeFresh: {
+					const bool approved=r.kind==ManagerWriteKind::ReadOtpCodePhysicalFresh;
 					const auto mode=r.copy?OathOutput::Copy:OathOutput::Display; std::uint32_t code=0; OathCodeCleanup cleanup(code); bool consumed=false;
-					const auto grant=[&](std::uint64_t selected,OathOutput m,OathEvidence& evidence){ if(consumed || selected!=r.id || m!=mode || !guard()){ return false; } consumed=true; evidence={true,true,true,false,false}; return true; };
+					const auto grant=[&](std::uint64_t selected,OathOutput m,OathEvidence& evidence){ if(consumed || selected!=r.id || m!=mode || !guard()){ return false; } consumed=true; evidence={true,true,true,approved,false}; return true; };
 					const auto live=[&](std::uint64_t selected,OathOutput m){ return selected==r.id && m==mode && guard(); };
-					if(!output_.get(vault,time_,r.id,mode,{true,false},clock_(),grant,live,calculate_,code,candidate.digits,&candidate.window) || !codeCurrent(candidate.window) || !formatOathCode(code,candidate.digits,candidate.code.data(),candidate.digits)){ result=W::Failed; return guard(); }
+					if(!output_.get(vault,time_,r.id,mode,{true,approved},clock_(),grant,live,calculate_,code,candidate.digits,&candidate.window) || !codeCurrent(candidate.window) || !formatOathCode(code,candidate.digits,candidate.code.data(),candidate.digits)){ result=W::Failed; return guard(); }
 					candidate.id=r.id; result=W::Saved; break;
 				}
 				default: return false;

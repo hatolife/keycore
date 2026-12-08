@@ -38,6 +38,8 @@ template<class Service,class Clock> class OathManagerHttpRoute {
 		case 4: case 5: if(body.size!=9){ return false; } r.kind=ManagerWriteKind::ReadOtpCodeFresh; r.id=read(p+1,8); r.copy=p[0]==5; return r.id!=0;
 		case 6: if(body.size!=15){ return false; } r.kind=ManagerWriteKind::SetOtpBinding; r.generation=static_cast<std::uint32_t>(read(p+1,4)); r.id=read(p+5,8); r.layer=static_cast<unsigned char>(p[13]); r.key=static_cast<unsigned char>(p[14]); return r.generation && r.layer<32 && r.key<64;
 		case 7: if(body.size!=1){ return false; } r.kind=ManagerWriteKind::UnlockOtpFeature; return true;
+		case 8: case 9: if(body.size!=9){ return false; } r.kind=ManagerWriteKind::ReadOtpCodePhysicalFresh; r.id=read(p+1,8); r.copy=p[0]==9; return r.id!=0;
+		case 10: if(body.size!=17 || p[16]!=1){ return false; } r.kind=ManagerWriteKind::ChangeOtpPolicy; r.generation=static_cast<std::uint32_t>(read(p+1,4)); r.id=read(p+5,8); r.policy={static_cast<std::uint8_t>(p[13]),static_cast<std::uint8_t>(p[14]),static_cast<std::uint8_t>(p[15])}; r.confirmed=true; return r.generation && r.id && r.policy.valid();
 		default: return false;
 		}
 	}

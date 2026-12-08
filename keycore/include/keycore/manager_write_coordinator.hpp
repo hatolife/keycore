@@ -26,7 +26,9 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::RegisterOtp: op=ManagerOperation::RegisterOtp; return true;
 		case ManagerWriteKind::DeleteOtp: op=ManagerOperation::DeleteOtp; return true;
 		case ManagerWriteKind::SynchronizeOtpTime: op=ManagerOperation::SynchronizeOtpTime; return true;
-		case ManagerWriteKind::ReadOtpCodeFresh: op=ManagerOperation::ReadOtpCodeFresh; return true;
+		case ManagerWriteKind::ReadOtpCodeFresh:
+		case ManagerWriteKind::ReadOtpCodePhysicalFresh: op=ManagerOperation::ReadOtpCodeFresh; return true;
+		case ManagerWriteKind::ChangeOtpPolicy: op=ManagerOperation::ChangeOtpPolicy; return true;
 		case ManagerWriteKind::RequestOtpHidFresh: op=ManagerOperation::RequestOtpHidFresh; return true;
 		case ManagerWriteKind::SetOtpBinding: op=ManagerOperation::SetOtpBinding; return true;
 		case ManagerWriteKind::UnlockOtpFeature: op=ManagerOperation::UnlockOtpFeature; return true;
@@ -64,7 +66,7 @@ public:
 		ManagerEvidence evidence{transport,session!=0,true,true,false,t.generation};
 		if(!access_.admit(op,evidence) || !fence_.reserve(t,access_.generation(),now)){ return false; }
 		evidence.physicalApproval=false;
-		physicalRequired_=!access_.admit(op,evidence);
+		physicalRequired_=t.kind==ManagerWriteKind::ReadOtpCodePhysicalFresh || !access_.admit(op,evidence);
 		pending_=t; pendingSession_=session; transport_=transport; requested_=now; serial_=t.target; return true;
 	}
 	// 対象番号は全操作で共有し、ホストから指定された番号を新規予約に使わない。

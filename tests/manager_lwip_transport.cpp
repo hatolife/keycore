@@ -1,4 +1,5 @@
 #include "manager_lwip_transport.hpp"
+#include "manager_lwip_page_service.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -88,4 +89,48 @@ void testRevocation(){
 	f.available=false; f.poll(); CHECK(!listener && f.failure==2 && f.access.mode()==ManagerMode::Restricted); f.available=true; ++f.usb; f.poll(); CHECK(!listener);
 	f.select(ManagerMode::Basic,80); p=f.accept(&f.management); f.get(p); f.drain(p); CHECK(f.success==2);
 }
-int main(){ testSwitch(); testBasicDelivery(); testRevocation(); std::cout<<"manager lwIP transport switch tests PASS\n"; }
+// 実HTTP Routerと共通チャネルを用い、切替時の通知が旧ページだけに届くことを確認する。
+struct PageProbe {
+	ManagerAccess& access; ManagerTransport transport; unsigned rendered=0,called=0,success=0,failure=0,closed=0,randomized=0;
+	std::uint32_t now=1; std::string token;
+	const ManagerHttpRoute routes[1]{}; ManagerHttpRouter<1> router{access,routes};
+	PageProbe(ManagerAccess& a,ManagerTransport t):access(a),transport(t){}
+	std::uint32_t clock(){ return now; }
+	bool random(std::uint8_t* p,std::size_t n){ ++randomized; std::memset(p,transport==ManagerTransport::Http?1:2,n); return true; }
+	bool render(const ManagerHttpRequest&,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView*){ CHECK(p.transport==transport && router.beginUi(p)); ++rendered; token=csrf; return ManagerHttpResponse::header(ManagerHttpStatus::Ok,0,nullptr,out,cap,n); }
+	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(p.transport==transport); ++called; return router.dispatch(r,p,time,out,cap,n); }
+	bool permit(const ManagerHttpPeer& p){ CHECK(p.transport==transport); return router.permit(p,now); }
+	void responseComplete(std::uint64_t id,bool ok){ if(router.responseComplete(id,ok,now)){ ++success; }else{ ++failure; } }
+	void channelClosed(std::uint64_t id){ ++closed; router.channelClosed(id,now); }
+};
+struct TrustProbe {
+	std::uint32_t generation=1; unsigned starts=0;
+	std::uint32_t trustGeneration() const{ return generation; }
+	bool startTls(Tls& t,Bio& bio,std::uint32_t g){ CHECK(g && g==generation); ++starts; t.bio=&bio; return true; }
+};
+void testPageService(){
+	ManagerAccess access({true,true,false}); PageProbe basic{access,ManagerTransport::Http},secure{access,ManagerTransport::VerifiedHttps}; TrustProbe trust;
+	using Service=ManagerLwipPageService<PageProbe,PageProbe,TrustProbe>; Service service(access,basic,secure,trust);
+	netif management{}; management.ip_addr.addr=1; Tls tls;
+	ManagerHttpChannel<> channel{access,"keycore.local","http://keycore.local","https://keycore.local",1024,[](void* ctx,std::uint64_t id){ static_cast<Service*>(ctx)->channelClosed(id); },&service};
+	ManagerHttpExchange<> exchange(channel); ManagerUsbHttp<> port(access,exchange,&management);
+	ManagerLwipTransport<decltype(port),Service,Tls,Bio,32,100> transport(port,service,tls,management);
+	auto poll=[&](){ transport.poll(1,true); }; poll(); CHECK(!listener);
+	auto select=[&](ManagerMode mode,unsigned number){ CHECK(access.select(mode,true)); poll(); CHECK(listener && listener->port==number); };
+	auto receive=[&](tcp_pcb* p,const std::string& s){ pbuf b{nullptr,const_cast<char*>(s.data()),static_cast<u16_t>(s.size()),static_cast<u16_t>(s.size())}; ingress=&management; CHECK(p->recv(p->arg,p,&b,ERR_OK)==ERR_OK); ingress=nullptr; };
+	auto accept=[&](){ auto* p=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,p,ERR_OK)==ERR_OK); ingress=nullptr; return p; };
+	auto drain=[&](tcp_pcb* p,PageProbe& page){ const auto count=page.success; for(unsigned i=0;i<1000 && page.success==count;++i){ const auto n=static_cast<u16_t>(64-p->sndbuf); if(n){ p->sndbuf+=n; CHECK(p->sent(p->arg,p,n)==ERR_OK); } poll(); } CHECK(page.success==count+1); };
+	const std::string get="GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n";
+	select(ManagerMode::Basic,80); auto* p=accept(); receive(p,get); drain(p,basic); CHECK(basic.rendered==1 && basic.randomized==1 && !secure.rendered && !secure.randomized);
+	const auto post="POST /api/v1/test HTTP/1.1\r\nHost: keycore.local\r\nOrigin: http://keycore.local\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+basic.token+"\r\n\r\n";
+	p=accept(); receive(p,post); poll(); CHECK(basic.called==1);
+	select(ManagerMode::Secure,443); CHECK(basic.closed==1 && !secure.closed && !secure.failure);
+	p=accept(); poll(); receive(p,get); drain(p,secure); CHECK(secure.rendered==1 && secure.randomized==1 && trust.starts==1);
+	service.responseComplete(1,true); service.channelClosed(1); CHECK(secure.success==1 && !secure.failure && !secure.closed);
+	// 信頼世代変更直後、同期前でも旧Secure応答を許可しない。
+	p=accept(); poll(); const auto securePost="POST /api/v1/test HTTP/1.1\r\nHost: keycore.local\r\nOrigin: https://keycore.local\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+secure.token+"\r\n\r\n";
+	receive(p,securePost); for(unsigned i=0;i<12;++i){ poll(); } CHECK(secure.called==1);
+	ManagerHttpPeer old{2,access.generation(),ManagerTransport::VerifiedHttps,true,4}; CHECK(service.permit(old)); ++trust.generation; CHECK(!service.permit(old)); poll(); CHECK(!listener && access.mode()==ManagerMode::Restricted && secure.closed==1 && basic.closed==1);
+	select(ManagerMode::Basic,80); p=accept(); receive(p,get); drain(p,basic); CHECK(basic.rendered==2 && secure.rendered==1);
+}
+int main(){ testSwitch(); testBasicDelivery(); testRevocation(); testPageService(); std::cout<<"manager lwIP transport switch tests PASS\n"; }

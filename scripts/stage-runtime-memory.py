@@ -5,6 +5,17 @@ from pathlib import Path
 import sys
 
 
+# 直接の確保失敗を検証済みの呼出しに限定する。SDK全体のpanicを無効にしない。
+RECOVERABLE_CALLOC = {
+	'src/fido/cbor_make_credential.c': ('    aut_data = (uint8_t *) calloc(1, aut_data_size);',),
+	'src/fido/cbor_get_assertion.c': ('                uint8_t *new_datax = (uint8_t *)calloc(1, len);', '    aut_data = (uint8_t *) calloc(1, aut_data_size);'),
+	'src/fido/credential.c': ('    copy_cred_id = (uint8_t *)calloc(1, cred_id_len);', '    cred->id.data = (uint8_t *) calloc(1, cred_id_len);'),
+	'src/fido/cmd_authenticate.c': ('    uint8_t *tmp_kh = (uint8_t *) calloc(1, req->keyHandleLen);',),
+	'src/fido/cbor_config.c': ('    uint8_t *verify_payload = (uint8_t *) calloc(1, 32 + 1 + 1 + raw_subpara_len);', '        uint8_t *dataf = (uint8_t *) calloc(1, 2 + minPinLengthRPIDs_len * RP_ID_HASH_LEN);'),
+	'src/fido/cbor_client_pin.c': ('                minpin_update = (uint8_t *)calloc(1, size);',),
+}
+
+
 def stage(root):
 	# 既存の製品ソースは変更せず、評価用の複製にだけ接続する。
 	changes = {
@@ -36,6 +47,20 @@ def stage(root):
 				raise ValueError('Unexpected runtime memory hook: '+name)
 			text = text.replace(old,new,1)
 		outputs[path] = text
+	for name, allocations in RECOVERABLE_CALLOC.items():
+		path = root / name
+		text = outputs.get(path)
+		if text is None:
+			text = path.read_text(encoding='utf-8')
+		include = '#include "picokeys.h"'
+		if text.count(include) != 1 or 'keycore_runtime_try_calloc' in text:
+			raise ValueError('Unexpected recoverable allocation declaration: '+name)
+		text = text.replace(include, include+'\n#include <stddef.h>\nextern void* keycore_runtime_try_calloc(size_t count,size_t size);', 1)
+		for old in allocations:
+			if text.count(old) != 1:
+				raise ValueError('Unexpected recoverable allocation site: '+name)
+			text = text.replace(old, old.replace('calloc(', 'keycore_runtime_try_calloc('), 1)
+		outputs[path] = text
 	cmake = root / 'CMakeLists.txt'
 	text = cmake.read_text(encoding='utf-8')
 	if 'runtime_memory_evaluation.c' in text or 'if(KEYCORE_RUNTIME_LINKER)' not in text:
@@ -54,7 +79,7 @@ if(_keycore_budget_length GREATER 6 OR NOT KEYCORE_RUNTIME_HEAP_BUDGET_BYTES MAT
 endif()
 target_compile_definitions(pico_fido PRIVATE KEYCORE_RUNTIME_HEAP_BUDGET_BYTES=${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES})
 target_compile_options(pico_fido PRIVATE -g)
-target_link_options(pico_fido PRIVATE -Wl,--wrap=_sbrk)
+target_link_options(pico_fido PRIVATE -Wl,--wrap=_sbrk,--wrap=__malloc_lock,--wrap=__malloc_unlock)
 '''
 	for path, text in outputs.items():
 		path.write_text(text,encoding='utf-8')

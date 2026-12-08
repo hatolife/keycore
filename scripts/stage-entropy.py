@@ -275,6 +275,21 @@ void *cbor_thread(void *arg);''')
     }
     *response_handled = true;
     return CborNoError;''')
+    # 既定の証明書検証を維持し、Vaultで必須のX448曲線だけを追加する。
+    replace(path, '        ret = mbedtls_x509_crt_verify(certificate, &ca, NULL, NULL, &flags, NULL, NULL);', '''        mbedtls_x509_crt_profile profile = mbedtls_x509_crt_profile_default;
+        profile.allowed_curves |= MBEDTLS_X509_ID_FLAG(MBEDTLS_ECP_DP_CURVE448);
+        ret = mbedtls_x509_crt_verify_with_profile(certificate, &ca, NULL, &profile, NULL, &flags, NULL, NULL);''')
+    # Mbed TLSのSANは先頭要素にも値を保持する。
+    replace(path, '    if (!certificate || !certificate->subject_alt_names.next) {', '    if (!certificate || !certificate->subject_alt_names.buf.p) {')
+    replace(path, 'for (mbedtls_x509_sequence *entry = certificate->subject_alt_names.next;', 'for (mbedtls_x509_sequence *entry = &certificate->subject_alt_names;')
+    replace(path, '    size_t encrypted_len = packet_len - 2 - certificate_len - 12;', '''    if (certificate_len > packet_len - 2 - 12) {
+        vault_enrollment_reset();
+        return PICOKEYS_WRONG_LENGTH;
+    }
+    size_t encrypted_len = packet_len - 2 - certificate_len - 12;''')
+    # インポート前に主要源を確認し、復号後の動的確保秘密鍵も消去する。
+    replace(path, '        ret = credential_import(&record);', '        ret = keycore_rng_reseed() == 0 ? credential_import(&record) : PICOKEYS_EXEC_ERROR;')
+    replace(path, '    CBOR_FREE_BYTE_STRING(private_key);', '    if (private_key.data != NULL) mbedtls_platform_zeroize(private_key.data, private_key.len);\n    CBOR_FREE_BYTE_STRING(private_key);')
     stage_pin_pair(fido, replace)
     stage_pin_migration(fido, replace)
     stage_pin_reject(fido, replace)

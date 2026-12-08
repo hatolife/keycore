@@ -28,4 +28,14 @@ void testHeap(){
 	keycore_heap_observe(&m,100,200,201,0); CHECK(m.invalid && m.current==40);
 	m.requests=m.failed=UINT32_MAX; keycore_heap_observe(&m,200,100,150,1); CHECK(m.requests==UINT32_MAX && m.failed==UINT32_MAX);
 }
-int main(){ testStack(); testHeap(); std::cout<<"runtime memory metrics PASS\n"; }
+// mallinfoの観測値、ピーク、容量矛盾とカウンター飽和を検査する。
+void testAllocation(){
+	keycore_heap_metrics_t m{};
+	keycore_heap_sample_allocation(&m,1024,800,500,300,2); CHECK(m.arena==800 && m.allocated==500 && m.allocated_peak==500 && m.free_bytes==300 && m.free_blocks==2 && m.allocation_samples==1);
+	keycore_heap_sample_allocation(&m,1024,800,200,600,4); CHECK(m.allocated==200 && m.allocated_peak==500 && m.free_blocks==4 && m.allocation_samples==2);
+	keycore_heap_sample_allocation(&m,1024,800,700,200,1); CHECK(m.allocation_invalid && m.allocated==200 && m.allocation_samples==2);
+	keycore_heap_sample_allocation(&m,1024,1025,0,0,0); CHECK(m.allocation_samples==2);
+	keycore_heap_sample_allocation(&m,1024,800,-1,0,0); CHECK(m.allocation_samples==2);
+	m.allocation_samples=UINT32_MAX; keycore_heap_sample_allocation(&m,1024,800,600,200,1); CHECK(m.allocation_samples==UINT32_MAX && m.allocated_peak==600);
+}
+int main(){ testStack(); testHeap(); testAllocation(); std::cout<<"runtime memory metrics PASS\n"; }

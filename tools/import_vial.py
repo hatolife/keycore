@@ -24,6 +24,10 @@ ALIASES = {"KC_ENT":"KC_ENTER","KC_ESC":"KC_ESCAPE","KC_BSPC":"KC_BSPACE","KC_SP
 SHIFTED = {"KC_EXLM":30,"KC_AT":31,"KC_HASH":32,"KC_DLR":33,"KC_PERC":34,"KC_CIRC":35,"KC_AMPR":36,"KC_ASTR":37,"KC_LPRN":38,"KC_RPRN":39,"KC_UNDS":45,"KC_PLUS":46,"KC_LCBR":47,"KC_RCBR":48,"KC_PIPE":49,"KC_COLN":51,"KC_DQUO":52,"KC_TILD":53,"KC_LT":54,"KC_GT":55,"KC_QUES":56}
 MODS = {'LCTL':1,'LSFT':2,'LALT':4,'LGUI':8,'RCTL':16,'RSFT':32,'RALT':64,'RGUI':128,'SGUI':10}
 
+# Vialの複合修飾名を通常キーと分離する。
+WRAPPERS = {**MODS, **{"C_S":3,"LCS":3,"LCA":5,"LCG":9,"LSA":6,"LAG":12,"LSG":10,"LCAG":13,"RCG":144,"MEH":7,"HYPR":15}}
+HOLD_WRAPPERS = {k:v for k,v in WRAPPERS.items() if k != 'HYPR'}
+HOLD_WRAPPERS.update({'RCAG':208,'ALL':15})
 
 def canonical(value):
     return ALIASES.get(value, value) if isinstance(value, str) else value
@@ -53,8 +57,11 @@ def action(value, layers):
         if 0 < int(layer) < layers and key in KEYS:
             return (KEYS[key],0,int(layer),1)
     match = re.fullmatch(r'(\w+?)(_T)?\((KC_\w+)\)', value)
-    if match and match[1] in MODS and canonical(match[3]) in KEYS:
-        return (KEYS[canonical(match[3])],MODS[match[1]],0,1 if match[2] else 0)
+    if match:
+        wrappers = HOLD_WRAPPERS if match[2] else WRAPPERS
+        key = canonical(match[3])
+        if match[1] in wrappers and key in KEYS:
+            return (KEYS[key],wrappers[match[1]],0,1 if match[2] else 0)
     raise ValueError(f'unsupported action: {value}')
 
 
