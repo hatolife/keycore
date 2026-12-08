@@ -28,6 +28,8 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClea
 			label.append(check,doc.createTextNode(({keyboard:'キーマップ履歴',revision:'個別世代',inventory:'認証情報台帳'})[kind]));section.append(label);
 			if(kind==='inventory'){
 				const inventory=doc.createElement('div');renderRecoveryInventory(inventory,data);section.append(inventory);
+				const revocation=doc.createElement('details');revocation.append(element('summary','盗難・紛失時の失効支援'));
+				const revocationRoot=doc.createElement('div');renderRecoveryRevocation(revocationRoot,data);revocation.append(revocationRoot);section.append(revocation);
 			}else if(data.version===2){
 				const history=RecoveryBackup.deviceHistory(data,kind==='revision'),list=doc.createElement('ul');
 				if(kind==='keyboard'){

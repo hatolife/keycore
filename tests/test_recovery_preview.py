@@ -11,7 +11,7 @@ def main():
 		browser=playwright.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
 		page=browser.new_page()
 		page.set_content('<main></main>')
-		for name in ('kckm.js','backup_document.js','recovery_inventory.js','recovery_preview.js'):
+		for name in ('kckm.js','backup_document.js','recovery_inventory.js','recovery_revocation.js','recovery_preview.js'):
 			page.add_script_tag(path=str(ROOT/'configurator'/name))
 		page.evaluate('''()=>{
 			const root=document.querySelector('main');
@@ -41,7 +41,7 @@ def main():
 		assert page.get_by_role('cell',name='Example / example.invalid').count()==1
 		assert page.get_by_role('button',name='進捗変更').count()==0
 		assert page.get_by_role('button',name='付加情報を更新').count()==0
-		page.locator('summary').click()
+		page.locator('summary').first.click()
 		assert '台帳メモ' in page.locator('main').inner_text()
 		inventory.check();button.click()
 		assert page.evaluate('calls')==[['inventory']]
