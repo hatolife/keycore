@@ -42,7 +42,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0015](0015-keymap-journal.md) | D/M4 | 設定の二重スロット永続化 (D) | 完了 | 48KiB通常保存・旧形式移行・起動復元・中断試験・ARM/領域検査完了。履歴v2/製品拡張0082、実機0067/0069/0072。 | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | G/M4 | Tap Danceモジュール (G) | 完了 | 初期対応範囲の動的設定・Manager/KCHI・対応Vial変換・ホスト/ARM完了。実機0065、追加仕様0089/0009。 | [0014](0014-prehardware-a-g.md) |
-| [0018](0018-ctap-e2e.md) | A/C/M4 | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小CTAP18/18・単体5/5・物理承認模擬済み、0007/0030統合後回帰残り | [0014](0014-prehardware-a-g.md) |
+| [0018](0018-ctap-e2e.md) | A/C/M4 | 認証通信のローカル検証 (A/C) | 完了 | 固定上流・製品最小/隔離乱数CTAP/U2Fローカル検証完了（33/33、CTest5/5）。後続統合0007/0030/0022、実機0066/0071。 | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | E/M4 | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | 初期統合共通UF2生成・ホスト回帰合格。SS44実機は0068等、Secure/保護設定永続化等は初期実装後。 | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 完了 | 実験CLI/WebHID・安全停止・対象Pico ARM生成確認完了、製品統合/実機は関連チケット | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | G/M4 | TOTP/HOTP拡張 (G) | 作業中 | Manager登録・時刻・表示・HTTPS/UIとHID共通処理の局所試験済み。製品HID・保護保存・個別ポリシー・実機残り。 | [0014](0014-prehardware-a-g.md) |
@@ -58,7 +58,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0031](0031-encrypted-backup.md) | D/G/M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | KCH/KCE v2と入力拡張の暗号化バックアップ往復合格。製品アンカー/入出力・復元GUI残り。 | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | D/G/M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | A/D/G/M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP/TLS鍵失効・乱数失敗時全出力消去・Release消去呼出し検査済み。製品統合・実機残り。 | [0031](0031-encrypted-backup.md) |
-| [0034](0034-keymap-history.md) | D/M4 | キーボード設定の世代管理・試験適用・復元 (D) | 作業中 | 確定履歴の管理・差分表示・RAM試験適用/復帰UIのホスト試験とARM生成合格。実ブラウザ・実機・保存復元検証が残る。 | [0024](0024-local-management.md) |
+| [0034](0034-keymap-history.md) | D/M4 | キーボード設定の世代管理・試験適用・復元 (D) | 完了 | 基本履歴管理・差分表示・RAM試験適用/復帰・ホスト/ARM完了。v2拡張0082、実ブラウザ0022、実機0067/0072/0073。 | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | D/G/M4 | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | KCH/KCE v1/v2の選択・抽出・暗号化往復、Secure単一履歴読取り試験合格。製品復元接続残り。 | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | M4/M5 | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | F | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |

@@ -152,3 +152,14 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 固定ソース93de89f（生成アーカイブSHA-256照合）をローカルに展開し、生成チケット一覧を再同期後 `scripts/test-local.sh host` が終了コード0。共通CTest 108/108、SS44 CTest 30/30、C++実Codec付きVial変換、Node.js Manager設定・KCHI取込み、Python各試験、生成HTML同期検査が成功。Vial実ブラウザ試験も別途4/4成功。Manager実ブラウザHTTP試験はローカル環境の管理者URL制限（ERR_BLOCKED_BY_ADMINISTRATOR）により未実施。固定上流追加試験、OpenPGP.js相互運用は依存不足でスキップ。初回ARM生成はnested extern、2回目はUSBレジスタ別名のコンパイルエラー。c28ee20/f5964deで修正、修正後のステージング試験2/2成功。実機未試験。
 
 初期統合版ARM生成 [run 47640856096](https://github.com/hatolife/KeyCore/actions/runs/47640856096) 成功。生成専用ブランチコミット `996e98e0c8bcecdce3ca49c3a28533dc12ac9f11`（mainの実装コミット `f5964de7137a6aad12a6e007d915af55b536580a`）。[artifact 15984265904](https://github.com/hatolife/KeyCore/actions/runs/47640856096/artifacts/15984265904)。取得ZIP SHA256 `ab5d822ff41cd6f5a5f20dc5d2cd31aee7374b4a672bf4203950accecbcbe734`、UF2 SHA256 `c9a7e3cdc4d86e552256d4ac820b00abe4be63a7201b59a7ccc9ad8629a317a7`。両者照合、48KiB予約領域検査2619ブロックPASS。Flash 670464/999424B、静的RAM 236996/270336B（未配置33340B）。実行時RAM余裕・実機USB検出・入力・認証・管理操作は未測定・未試験。
+
+## 2026-12-08 完了範囲・残作業の整理
+
+完了した共通実装から統合検証を集約する（既存実績の転記のみ、新規試験は未実施）。
+
+- [ ] 0006/0008/0015/0017/0018/0034/0081の後続変更を含む最新mainのローカル全体回帰。依存不足で停止/スキップした固定上流・OpenPGP等も必要構成で実施し、GCC/Clang・Node・Python・生成同期を記録する。
+- [ ] 0007/0030/0026等の製品統合後、CTAP/U2F正常/拒否/故障注入、物理承認分離、全対象構成のARM/UF2/領域検査。既存33/33等と新結果を区別する。
+- [ ] 0008/0034および初期Basic Managerの実ブラウザHTTP通信（ローカルで実行可能な模擬/実HTTP環境を含む）。一覧/差分、編集・RAM適用/復帰、履歴管理、Vial取込み、物理承認・期限/通信失敗/再接続の回帰。実機上の通信は0072。
+- [ ] Tap Dance追加モジュール組合せ、NKRO/6KRO切替・記述子/非搭載構成・Vial/保存互換の回帰と対象ARM生成。
+
+実機検証は0064配下を維持し、未検証を合格扱いしない。
