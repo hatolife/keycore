@@ -1,0 +1,29 @@
+name: Build aggregated KeyCore UF2
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/wsl-build-request.txt]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate all UF2 configurations using the local build script
+        run: sh scripts/build-wsl.sh --install-deps --jobs 2 all
+      - name: Collect the generated firmware archive
+        run: |
+          mkdir -p artifacts
+          cp -L build/uf2/latest/*.uf2 build/uf2/latest/SHA256SUMS build/uf2/latest/source-paths.tsv build/uf2/latest/keycore-commit.txt build/uf2/latest/keycore-worktree-status.txt artifacts/
+          (cd artifacts && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keycore-aggregated-uf2
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7

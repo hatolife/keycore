@@ -75,6 +75,14 @@ target_include_directories(ss44_oath_fido_capture_test PRIVATE "${KEYCORE_ROOT}/
 target_link_libraries(ss44_oath_fido_capture_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid)
 add_test(NAME ss44_oath_fido_capture COMMAND ss44_oath_fido_capture_test)
 
+if(TARGET keycore::nkro)
+	add_executable(ss44_oath_nkro_capture_test test_oath_master.cpp)
+	target_compile_definitions(ss44_oath_nkro_capture_test PRIVATE SS44_LOCAL_CAPTURE_PREVIEW=1 SS44_OATH_HID_PREVIEW=1 SS44_FIDO_LOCAL_PRESENCE=1 SS44_NKRO_PREVIEW=1)
+	target_include_directories(ss44_oath_nkro_capture_test PRIVATE "${KEYCORE_ROOT}/auth/oath")
+	target_link_libraries(ss44_oath_nkro_capture_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::nkro)
+	add_test(NAME ss44_oath_nkro_capture COMMAND ss44_oath_nkro_capture_test)
+endif()
+
 add_executable(ss44_config_approval_flow_test test_config_approval_flow.cpp)
 target_link_libraries(ss44_config_approval_flow_test PRIVATE keycore::storage_journal keycore::matrix)
 add_test(NAME ss44_config_approval_flow COMMAND ss44_config_approval_flow_test)

@@ -27,3 +27,5 @@
 ## 2026-12-08 次回実WSL受入
 
 Pico6構成・SS44初期共通UF2の固定依存ARM生成と照合は0022で完了。これは利用者環境のbuild-wsl.sh basic/all実行とは別の結果である。次は既存のWSL作業ツリーでmainの変更を取得後、docs/build-wsl.mdの手順に従い `sh scripts/build-wsl.sh basic` および `sh scripts/build-wsl.sh all` を実行し、終了コード、生成対象数、SHA256SUMS、latestと実行時commitを記録する。現環境からWSL実行はできないため未確認とする。
+
+Linuxで一括生成を再現する生成専用workflow `.github/workflows/build-wsl-uf2.yml` を追加。通常pushでは起動せず、明示生成要求で `build-wsl.sh all` を実行し、集約UF2・SHA256・revisionを保存する。テストはActionsへ移さない。実WSL環境の確認は別に残す。

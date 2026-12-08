@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH物理/Manager/HID共通接続・TinyUSB転送追跡の局所試験合格。製品走査・鍵提供/保護保存・ARM残り。
+進捗: OATH共通処理・TinyUSB追跡・SS44 Master専用捕捉を局所検証。実周期/左右通信・鍵提供/保護保存・ARM残り。
 
 ## 方針
 
@@ -293,3 +293,10 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_tinyusb_ke
 ## 2026-12-08 初期統合後の作業分離
 
 0007/0019の初期対応範囲は実装・ホスト・固定依存ARM生成を完了。追加物理承認は[0100](0100-presence-expansion.md)、SS44追加製品統合は[0101](0101-ss44-expansion-integration.md)を継続担当とする。0022の最終回帰・0064配下の実機受入は未完了。先行完了を製品全体の合格と扱わない。
+
+## 2026-12-08 SS44の物理キー捕捉・通常入力との競合制御
+
+- [0e5c127](https://github.com/hatolife/keycore/commit/0e5c1274268bf5756a498f1bada7ce5f53cca6a2): OathLocalCapture/OathScanを追加。既存捕捉器を共有し承認を優先、所有権切替時に旧押下・解放を再利用しない。左側の現用レイヤー割当を対象とし、設定開始/承認・呼出し元指定の予約キーと重複した場合はレイヤー全体を拒否する。右側割当も拒否。生入力と安定状態の競合・走査鮮度・割当世代を検査し、全解放後のみ選択を確定。通常HID送信前に配送・排出を処理して排他を維持する内部入口を追加。
+- [95daa62](https://github.com/hatolife/keycore/commit/95daa62ae5cc812ad2f24b128afb3b89bcd74f6b)、[1cf57d0](https://github.com/hatolife/keycore/commit/1cf57d06e7eee0b8ff3de0db2b9565800a6973e4): SS44 Masterの選択式SS44_OATH_HID_PREVIEWで実捕捉器を共有。通常承認とOTPで実走査サンプルを単回かつ別経路消費する。FIDO条件付き承認は入力待ちを含む要求全期間でOTP捕捉を拒否する。未選択のMasterに追加状態を持たせない。評価用コンパイル定義はホスト試験だけに設定し、製品を有効化しない。
+- GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan局所試験: ss44_oath_scan（実デバウンス/捕捉器/物理選択、模擬Master/サービス）2/2、oath_manager_service（実共通サービス、模擬Store/USB/HMAC、既設libmbedcrypto.so.16のzeroize）2/2、ss44_oath_master（実Master/Matrix/TapHold/LayerMap/ReportQueue、模擬サービス・右側解放・USB配送）6/6（6KRO、6KRO+FIDO、NKRO+FIDOを各2）、既存SS44ホスト通常入力6/6（未選択、通常捕捉選択、OTP捕捉選択を各2）。計16/16 PASS。取得依存・変更ソース・試験のblob照合済み。CTestへ新規試験登録済み。全CMake、固定依存、ARM生成、実機は未実施。
+- 製品前提: master.cppの実周期呼出し・通常HID送信経路・実USB記述子接続、OATH専用保護Store/用途別鍵提供、割当認可と永続化、実行時RAM、全体回帰。左右通信では応答待ち中にremoteRawReleasedがfalseになるため、現状の厳密な解放条件では選択・配送が頻繁に中断され得る。応答待ちと明示非解放/通信失効を区別し、未知時は取得・新規OTP転送を行わず待機する設計と検証が必要。物理出力は左側単独押下、論理入力停止を満たすレイヤーに限定（保持中のレイヤーキーとの組合せ等は未対応）。実製品有効化・実機合格とは区別する。
