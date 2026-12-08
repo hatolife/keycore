@@ -1,5 +1,7 @@
 #include "manager_tls_mbedtls.hpp"
 #include "manager_client_gate.hpp"
+#include "manager_client_exchange.hpp"
+#include "manager_client_unlock.hpp"
 #include <string>
 #include "manager_tls_identity.hpp"
 #include "manager_tls_identity_candidate.hpp"
@@ -256,6 +258,37 @@ void testPaired(Random& rng,const std::string& root){
 		if(identity==&registered){
 			CHECK(!gate.admit(1,1,O::ReadPassword,7,1,live,load,lease)); CHECK(gate.admit(1,2,O::ReadOtpCode,7,2,live,load,lease)); CHECK(gate.permit(1,2,2,live,load,lease));
 			auto saved=image; CHECK(Registry::revoke(image,1,next)); image=next; CHECK(!gate.permit(1,2,3,live,load,lease)); image=saved;
+			// 実相互TLSの受信から解除・個別応答の配送までを結合する。取得元の秘密は評価用とする。
+			ManagerClientUnlock<2> unlock(access); ManagerClientExchange<2> exchange(access); std::uint32_t tick=10;
+			auto now=[&](){ return tick; }; auto approve=[](const ManagerClientPeer&,const ManagerClientScope&){ return true; };
+			auto key=[](const ManagerClientScope&,SecretBuffer<32>& out){ std::fill_n(out.data(),out.size(),0xa5); return true; };
+			CHECK(unlock.unlock(p,K::OtpCode,7,{1000,5000},now,live,load,approve,key));
+			auto currentLease=[&](const ManagerClientPeer& candidate,K kind,std::uint64_t record){ return unlock.lease(candidate,kind,record,tick,live,load); };
+			CHECK(exchange.begin(p,tick,{"keycore.test","https://keycore.test","1234567890abcdef1234567890abcdef",16},live,load));
+			std::string request="POST /api/v1/paired-otp HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nX-KeyCore-CSRF: 1234567890abcdef1234567890abcdef\r\nContent-Type: application/octet-stream\r\nContent-Length: 16\r\n\r\n";
+			for(unsigned v:{1u,7u}){ request.push_back(static_cast<char>(v)); request.append(7,'\0'); }
+			using H=ManagerHttpResult; H received=H::Incomplete; int written=0;
+			for(unsigned i=0;i<2000 && received==H::Incomplete;++i){
+				if(written<=0){ written=mbedtls_ssl_write(&client.ssl,reinterpret_cast<const unsigned char*>(request.data()),request.size()); CHECK(written==MBEDTLS_ERR_SSL_WANT_READ || written==MBEDTLS_ERR_SSL_WANT_WRITE || written==static_cast<int>(request.size())); }
+				std::uint8_t chunk[31]; std::size_t n=0; const auto result=server.read(chunk,sizeof(chunk),n); CHECK(result==R::Ready || result==R::Pending);
+				if(n){ received=exchange.append(tick,reinterpret_cast<const char*>(chunk),n,live); CHECK(received==H::Incomplete || received==H::Ok); }
+			}
+			CHECK(received==H::Ok && written==static_cast<int>(request.size()));
+			CHECK(exchange.execute(now,live,load,currentLease,[&](O op,std::uint64_t record,std::uint8_t* out,std::size_t cap,std::size_t& n,auto guard){
+				return op==O::ReadOtpCode && cap>=6 && unlock.use(p,K::OtpCode,record,currentLease(p,K::OtpCode,record),now,live,load,guard,[&](const SecretBuffer<32>& secret,auto permit){ if(!permit() || secret.data()[0]!=0xa5){ return false; } std::memcpy(out,"123456",6); n=6; return true; });
+			}));
+			std::string response; using Send=ManagerClientSend;
+			auto send=[&](const std::uint8_t* data,std::size_t len,std::size_t& n){ const auto result=server.write(data,len,n); if(result==R::Ready){ return Send::Written; } if(result==R::Pending){ return Send::Pending; } return Send::Failed; };
+			wire.server.stall=true; CHECK(exchange.step(now,live,load,currentLease,send)==Send::Pending); wire.server.stall=false;
+			for(unsigned i=0;i<2000;++i){
+				CHECK(exchange.permitDelivery(now,live,load,currentLease));
+				if(!exchange.awaitingDelivery()){ CHECK(exchange.step(now,live,load,currentLease,send)!=Send::Failed); }
+				unsigned char chunk[23]; const int n=mbedtls_ssl_read(&client.ssl,chunk,sizeof(chunk));
+				if(n>0){ response.append(reinterpret_cast<const char*>(chunk),static_cast<std::size_t>(n)); }else{ CHECK(n==MBEDTLS_ERR_SSL_WANT_READ || n==MBEDTLS_ERR_SSL_WANT_WRITE); }
+				if(exchange.awaitingDelivery() && response.size()>=6 && response.substr(response.size()-6)=="123456"){ break; }
+			}
+			CHECK(response.find("HTTP/1.1 200 OK\r\n")==0 && response.find("Content-Length: 6\r\n")!=std::string::npos && response.substr(response.size()-6)=="123456");
+			CHECK(exchange.complete(true,now,live,load,currentLease)); unlock.channelClosed(p.channel); CHECK(!currentLease(p,K::OtpCode,7));
 		}
 		server.close(); CHECK(!server.clientFingerprint(peer));
 	}
