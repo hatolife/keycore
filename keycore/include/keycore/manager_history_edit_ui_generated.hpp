@@ -68,7 +68,7 @@ return {keyMask:(1n<<BigInt(g.keys))-1n,layerMask:(1n<<BigInt(g.layers))-1n};
 function validate(c,g){
 const {keyMask,layerMask}=geometry(g);
 const layer=n=>uint(n,0xffffffff)&&n!==0&&(BigInt(n)&~layerMask)===0n, byte=n=>uint(n,255);
-if(!c||(c.tappingTerm!==undefined&&!uint(c.tappingTerm,10000))||!Array.isArray(c.combos)||c.combos.length>16||!Array.isArray(c.steps)||c.steps.length>64||!Array.isArray(c.triggers)||c.triggers.length>8||!Array.isArray(c.overrides)||c.overrides.length>32||!uint(c.comboTerm,100)||!c.comboTerm){ fail(); }
+if(!c||(c.tappingTerm!==undefined&&!uint(c.tappingTerm,10000))||(c.debounceMs!==undefined&&!uint(c.debounceMs,100))||!Array.isArray(c.combos)||c.combos.length>16||!Array.isArray(c.steps)||c.steps.length>64||!Array.isArray(c.triggers)||c.triggers.length>8||!Array.isArray(c.overrides)||c.overrides.length>32||!uint(c.comboTerm,100)||!c.comboTerm){ fail(); }
 let used=g.reserved;
 for(let i=0;i<c.combos.length;i++){
 const r=c.combos[i]; if(!r||!bits(r.keys,keyMask)||(r.keys&g.reserved)||!layer(r.layers)||!usage(r.usage)||!byte(r.mods)){ fail(); }
@@ -122,7 +122,7 @@ if(offset!==c.steps.length){ fail(); } return {...c,macros,steps};
 function encode(c,g){
 validate(c,g); c=expand(c); validate(c,g); const nc=c.combos.length,ns=c.steps.length,nt=c.triggers.length,nr=c.overrides.length;
 const bytes=new Uint8Array(length(nc,ns,nt,nr)),v=new DataView(bytes.buffer);
-bytes.set([75,67,73,88,c.tappingTerm?3:c.macros?2:1,g.keys,g.layers,0]); v.setUint32(8,g.board,true); bytes.set([nc,ns,nt,nr,c.comboTerm,c.macroKey],12); v.setUint16(18,c.tappingTerm??0,true);
+bytes.set([75,67,73,88,c.debounceMs?4:c.tappingTerm?3:c.macros?2:1,g.keys,g.layers,c.debounceMs??0]); v.setUint32(8,g.board,true); bytes.set([nc,ns,nt,nr,c.comboTerm,c.macroKey],12); v.setUint16(18,c.tappingTerm??0,true);
 let p=20;
 for(const r of c.combos){ v.setBigUint64(p,r.keys,true); v.setUint32(p+8,r.layers,true); bytes.set([r.usage,r.mods],p+12); p+=16; }
 let next=0,slot=0;
@@ -133,14 +133,14 @@ v.setUint32(p,crc32(bytes.subarray(0,p)),true); return bytes;
 }
 function decode(bytes,g){
 geometry(g);
-if(!(bytes instanceof Uint8Array)||bytes.length<24||bytes.length>1112||String.fromCharCode(...bytes.subarray(0,4))!=='KCIX'||(bytes[4]<1||bytes[4]>3)||bytes[5]!==g.keys||bytes[6]!==g.layers||bytes[7]){ fail(); }
+if(!(bytes instanceof Uint8Array)||bytes.length<24||bytes.length>1112||String.fromCharCode(...bytes.subarray(0,4))!=='KCIX'||(bytes[4]<1||bytes[4]>4)||bytes[5]!==g.keys||bytes[6]!==g.layers){ fail(); }
 const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),nc=bytes[12],ns=bytes[13],nt=bytes[14],nr=bytes[15];
-const term=v.getUint16(18,true); if((bytes[4]<3&&term)||(bytes[4]===3&&(!term||term>10000))){ fail(); }
+const term=v.getUint16(18,true),debounce=bytes[7]; if((bytes[4]<3&&term)||(bytes[4]===3&&!term)||term>10000||(bytes[4]<4&&debounce)||(bytes[4]===4&&(!debounce||debounce>100))){ fail(); }
 if(v.getUint32(8,true)!==g.board||nc>16||ns>64||nt>8||nr>32||bytes.length!==length(nc,ns,nt,nr)||v.getUint32(bytes.length-4,true)!==crc32(bytes.subarray(0,-4))){ fail(); }
-const c={combos:[],steps:[],triggers:[],overrides:[],comboTerm:bytes[16],macroKey:bytes[17]}; if(term)c.tappingTerm=term; let p=20;
+const c={combos:[],steps:[],triggers:[],overrides:[],comboTerm:bytes[16],macroKey:bytes[17]}; if(term)c.tappingTerm=term; if(debounce)c.debounceMs=debounce; let p=20;
 for(let i=0;i<nc;i++,p+=16){ if(bytes[p+14]||bytes[p+15]){ fail(); } c.combos.push({keys:v.getBigUint64(p,true),layers:v.getUint32(p+8,true),usage:bytes[p+12],mods:bytes[p+13]}); }
 if(bytes[4]===2){ if(!ns||c.macroKey!==64){ fail(); } c.macros=[]; }
-else if(bytes[4]===3&&ns&&c.macroKey===64){ c.macros=[]; }
+else if(bytes[4]>=3&&ns&&c.macroKey===64){ c.macros=[]; }
 for(let i=0;i<ns;i++,p+=6){
 const marker=bytes[p+3];
 if(c.macros){ if(marker){ if(c.macros.length===8||marker>g.keys){ fail(); } c.macros.push({key:marker-1,count:0}); } if(!c.macros.length){ fail(); } c.macros[c.macros.length-1].count++; }
@@ -181,7 +181,7 @@ function configurationEncodeExtensions(text){
 const c=JSON.parse(text);if(!c||!Array.isArray(c.combos)){throw Error('Invalid KCIX');}
 for(const r of c.combos){if(!r||typeof r.keys!=='string'||!/^(0|[1-9][0-9]{0,19})$/.test(r.keys)){throw Error('Invalid key mask');}r.keys=BigInt(r.keys);}
 const data=KeyCoreInputExtensions.encode(c,extensionGeometry);
-return data.length===24&&c.comboTerm===30&&c.macroKey===64&&!c.tappingTerm?new Uint8Array(0):data;
+return data.length===24&&c.comboTerm===30&&c.macroKey===64&&!c.tappingTerm&&!c.debounceMs?new Uint8Array(0):data;
 }
 async function configurationPrepare(post,base,candidate){
 configurationMap(base);configurationMap(candidate);if(base.length!==candidate.length){throw Error('Image version mismatch');}
@@ -366,5 +366,5 @@ const editor=mountHistoryEditor(document.getElementById('history'),document.quer
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="chE/OjmVKSHUbg0btLQuV1MsuOn23fxwGYFBYI2id7Y=";
+static constexpr char hash[]="cl4sljd/jVl4TaY3ujHh7E12oKstl/EvAxZ1ZlkAZNI=";
 }}

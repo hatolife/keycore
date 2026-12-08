@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const env={Uint8Array,DataView,TextEncoder,TextDecoder,performance,setTimeout,clearTimeout,KeyCoreOathImport:{},KeyCoreOathQr:{}};
-vm.createContext(env);for(const name of ['manager-oath.js','manager-oath-ui.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../configurator',name),'utf8'),env);
+const env={Uint8Array,DataView,TextEncoder,TextDecoder,performance,setTimeout,clearTimeout,KeyCoreOathQr:{}};
+vm.createContext(env);for(const name of ['oath-import.js','manager-oath.js','manager-oath-ui.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../configurator',name),'utf8'),env);
 const api=vm.runInContext('KeyCoreOathManager',env),mount=vm.runInContext('mountOathManager',env),prefix='/api/v1/oath-';
 function node(tag='div'){return {tag,children:[],textContent:'',value:'',checked:false,disabled:false,attrs:{},append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this.attrs[k]=v;}};}
 function find(root,predicate){if(predicate(root))return root;for(const c of root.children||[]){const r=find(c,predicate);if(r)return r;}return null;}

@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 固定依存OATH・暗号化保存庫回帰合格、出力別追加認可を実装。認可UI・製品独立アンカー・Secure/master配線・ARM残り。
+進捗: 固定依存OATH/暗号化保存庫回帰・項目別出力許可UI/API合格。追加承認経路・独立アンカー・Secure/master配線・ARM残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -288,3 +288,9 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 - 新しいソースアーカイブfa21218（.ciを除く各ルートツリー照合済み）+7bfd23cの3変更blobにてtest-local.sh host成功（CTest 137+36+6=179/179。オプション試験は別）。さらに5b1fd78の5変更blobを照合・適用後、固定依存test-oath-host.sh 22/22、oath_vault_record/oath_anchored_registry 4/4 PASS。GCC/Clang C++14 ASan/UBSan。実機電断/独立アンカーの耐性を証明するものではない。
 - 新しいfa21218 + 7bfd23cのManager全回帰はmanager_cm_backend.cpp:63のpasskeys-openで失敗。変更していないfa21218のアーカイブでもGCC・同じ暗号ライブラリで同じ失敗を再現した。先行42/42の結果は最新mainの全合格を意味しない。このパスキー回帰は0024/0026等の関連作業と切り分ける。
 - 未完了: 製品独立アンカー0092（採用判断・実装）、Secure/master配線0101、項目別認可UI/追加承認経路、資源/ARM・実機0070。通常構成のOATH無効および必須保護条件は維持する。
+
+### 2026-12-08 項目別出力許可の登録・一覧接続
+
+- [bf32b75](https://github.com/hatolife/keycore/commit/bf32b750ced60d1f2ef1d25b62d352e33bee8482): KCOA v2登録候補のJS生成とKCOL v2一覧（21B固定部、追加認可マスク3B）を接続。追加制限のない登録・一覧はv1を維持。4方式の出力許可を新規登録時に選び、確認候補に表示する。設定変更で候補を破棄し、一覧では追加制限を表示。表示/コピー/物理キー割当は未対応の追加証拠要求を含め利用不可時にUI/clientで拒否する。本体側認可は独立して維持。追加再認証/物理承認の設定UI・既存レコード編集・新規証拠取得経路は未実装。
+- 固定依存とac6d96daのソースアーカイブ上で変更10blobを試験。Node.js登録/クライアント/UI/QR/割当/解除/生成OATHページ7/7、test-oath-host.sh GCC/Clang C++14 ASan/UBSan 22/22 PASS。旧v1/混在v2一覧、無効マスク、禁止操作の事前拒否・実HTTPルートでのコピー拒否/保存世代不変を検証。正式生成スクリプトと--checkは同ソースで成功。並行追加された台帳付きページについては現行生成物の元JS一致と旧CSP SHA256を確認し、同じ置換規則で3種類のOATH生成物を更新・新CSP SHA256を再計算した。最新統合ページ全体での正式生成--check/実行回帰は未実施。
+- 0092製品独立アンカー、0101実Secure/master配線、0070実機、ARM資源評価は未完了。従来の機密機能有効化条件は緩和しない。

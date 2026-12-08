@@ -33,12 +33,24 @@ public:
 		if(!confirmed || !device_ || registration.device!=device_ || registration.revision<=latest_ || !rng || !managerCertificateFingerprint(cert,actual) || actual!=registration.fingerprint || !mbedtls_pk_can_do(&cert.pk,MBEDTLS_PK_ECDSA) || !mbedtls_pk_can_do(&key,MBEDTLS_PK_ECDSA) || mbedtls_pk_check_pair(&cert.pk,&key,rng,rngCtx)!=0){ return false; }
 		latest_=active_=registration.revision; fingerprint_=actual; cert_=&cert; key_=&key; return true;
 	}
-	// TLS開始時も登録証明書を照合する。旧世代で新接続を開始しない。
-	bool start(ManagerTlsMbedTls& tls,std::uint32_t expected,mbedtls_f_rng_t* rng,void* rngCtx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv){
+private:
+	bool startAllowed(std::uint32_t expected){
 		if(!expected || expected!=active_ || !cert_ || !key_){ return false; }
 		ManagerCertificateFingerprint actual{};
 		if(!managerCertificateFingerprint(*cert_,actual) || actual!=fingerprint_){ revoke(); return false; }
+		return true;
+	}
+public:
+	// TLS開始時も登録証明書を照合する。旧世代で新接続を開始しない。
+	bool start(ManagerTlsMbedTls& tls,std::uint32_t expected,mbedtls_f_rng_t* rng,void* rngCtx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv){
+		if(!startAllowed(expected)){ return false; }
 		if(!tls.start(*cert_,*key_,rng,rngCtx,bio,send,recv)){ revoke(); return false; }
+		return true;
+	}
+	// 相互TLSでも個体信頼世代を照合する。クライアントCA・時刻の真正性は外側で検査する。
+	bool startPaired(ManagerTlsMbedTls& tls,std::uint32_t expected,mbedtls_x509_crt& clientCa,bool trustedTime,mbedtls_f_rng_t* rng,void* rngCtx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv){
+		if(!startAllowed(expected) || !trustedTime){ return false; }
+		if(!tls.startPaired(*cert_,*key_,clientCa,trustedTime,rng,rngCtx,bio,send,recv)){ revoke(); return false; }
 		return true;
 	}
 };

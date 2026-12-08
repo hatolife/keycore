@@ -112,7 +112,7 @@ def macro_steps(rows, tap_delay):
 	return steps
 
 
-def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
+def convert_complete(data, order=None, drop_mouse=False, drop_boot=False, debounce_ms=0):
 	# 旧変換器を変更せず、表現できる拡張だけを取り除いたコピーをKCHI v1へ変換する。
 	if not isinstance(data, dict):
 		raise ValueError('invalid Vial document')
@@ -128,6 +128,8 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 	settings = work.get('settings', {})
 	if not isinstance(settings, dict):
 		raise ValueError('invalid settings')
+	# 標準Vialの設定IDにはデバウンスを推定で割り当てない。
+	debounce_ms = integer(debounce_ms, 0, 100, 'explicit debounce ms')
 	tapping_term = integer(settings['7'], 0, 10000, 'tapping term (settings 7)') if '7' in settings else 0
 	macros, combos, overrides = (table(work, n) for n in ('macro', 'combo', 'key_override'))
 	if any(not isinstance(m, list) for m in macros):
@@ -270,11 +272,11 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 	old, report = convert_history(work, cells, drop_mouse, drop_boot)
 	nk, nd = struct.unpack_from('<II', old, 8)
 	ext = b''
-	if rules or steps or triggers or replacements or tapping_term:
-		version = 3 if tapping_term else (2 if len(bindings) > 1 else 1)
+	if rules or steps or triggers or replacements or tapping_term or debounce_ms:
+		version = 4 if debounce_ms else (3 if tapping_term else (2 if len(bindings) > 1 else 1))
 		if len(bindings) == 1:
 			macro_key = bindings[0][0]
-		ext = struct.pack('<4sBBBBI6BH', b'KCIX', version, 44, 5, 0, BOARD, len(rules), len(steps), len(triggers), len(replacements), combo_term, macro_key, tapping_term)
+		ext = struct.pack('<4sBBBBI6BH', b'KCIX', version, 44, 5, debounce_ms, BOARD, len(rules), len(steps), len(triggers), len(replacements), combo_term, macro_key, tapping_term)
 		ext += b''.join(struct.pack('<QIBB2x', *r) for r in rules)
 		markers = {}
 		if len(bindings) > 1:
@@ -296,6 +298,8 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 			report['unconverted_settings'].pop(name, None)
 	report['converted_timing_settings'] = converted_timing
 	report['extension_behavior_differences'] = bool(ext)
+	if debounce_ms:
+		report['configured_debounce_ms'] = debounce_ms
 	if tapping_term:
 		report['tap_hold_behavior_differences'] = ['Only the general timing is migrated; KeyCore commits Hold on another physical key press. Tap Dance uses its own term.']
 	report['one_shot_behavior_differences'] = [
@@ -316,10 +320,11 @@ def main():
 	p.add_argument('--accept-behavior-differences', action='store_true')
 	p.add_argument('--drop-mouse', action='store_true')
 	p.add_argument('--drop-boot', action='store_true')
+	p.add_argument('--debounce-ms', type=int, default=0, help='explicit KeyCore input debounce 1..100 ms (0: board default, not read from Vial)')
 	a = p.parse_args()
 	try:
 		order = json.loads(a.matrix_order.read_text()) if a.matrix_order else None
-		image, report = convert_complete(json.loads(a.input.read_text()), order, a.drop_mouse, a.drop_boot)
+		image, report = convert_complete(json.loads(a.input.read_text()), order, a.drop_mouse, a.drop_boot, a.debounce_ms)
 		if not a.inspect:
 			if (report['extension_behavior_differences'] or report['tap_dance_behavior_differences'] or report['unconverted_tap_dance'] or report['unconverted_settings'] or report['unconverted_layout_options'] is not None or report['dropped']) and not a.accept_behavior_differences:
 				raise ValueError('review behavior differences; --accept-behavior-differences required')

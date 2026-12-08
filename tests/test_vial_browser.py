@@ -152,6 +152,7 @@ class VialBrowserTest(unittest.TestCase):
 			for mapping, use_text in ((None, False), ([(0,k) for k in reversed(range(44))], False), (None, True)):
 				data=complete_example()
 				data['settings']['7']=240 if mapping or use_text else 0
+				debounce=5 if use_text else 0; page.locator('#debounce').fill(str(debounce))
 				if use_text:
 					data['macro'][0]=[['text','aA1! ?']]
 					data['layout'][0][0][15]='M1'; data['macro'][1]=[['tap','KC_G']]
@@ -166,7 +167,7 @@ class VialBrowserTest(unittest.TestCase):
 					page.locator('#order').set_input_files({'name':'order.json','mimeType':'application/json','buffer':json.dumps(mapping).encode()})
 				page.locator('#inspect').click()
 				expect(page.locator('#status')).to_contain_text('変換可能')
-				expected,report=convert_complete(data,mapping)
+				expected,report=convert_complete(data,mapping,debounce_ms=debounce)
 				self.assertEqual(json.loads(page.locator('#report').input_value()),json.loads(json.dumps(report)))
 				expect(page.locator('#export')).to_be_disabled()
 				page.locator('#confirm').check()

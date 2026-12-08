@@ -98,7 +98,13 @@ const KeyCoreOathImport=(()=>{
 		const secret=decodeBase32(params.get('secret'));
 		return {type,account,issuer,algorithm,digits:Number(digits),period:type==='totp'?Number(period):null,counter,secret};
 	}
-	// KCOA v1の登録候補を生成する。通信・保存・IDの割当は行わない。
+	// v1の既定条件およびv2の追加制限を正規化する。
+	function validatePolicy(policy){
+		if(policy===undefined)return Object.freeze({enabled:15,fresh:0,physical:0});
+		if(!policy||!['enabled','fresh','physical'].every(k=>Number.isInteger(policy[k])&&policy[k]>=0&&policy[k]<=15)||(policy.fresh&~policy.enabled)||(policy.physical&~policy.enabled))fail();
+		return Object.freeze({enabled:policy.enabled,fresh:policy.fresh,physical:policy.physical});
+	}
+	// KCOA v1/v2の登録候補を生成する。通信・保存・IDの割当は行わない。
 	function encodeRegistration(record){
 		if(!record || !['totp','hotp'].includes(record.type) || !['SHA1','SHA256','SHA512'].includes(record.algorithm) || ![6,8].includes(record.digits) || !(record.secret instanceof Uint8Array) || record.secret.length<16 || record.secret.length>128){ fail(); }
 		const totp=record.type==='totp';
@@ -109,12 +115,14 @@ const KeyCoreOathImport=(()=>{
 			const bytes=encoder.encode(value); if(bytes.length>256||decoder.decode(bytes)!==value){ fail(); } return bytes;
 		}
 		const issuer=text(record.issuer,false),account=text(record.account,true),out=new Uint8Array(672),view=new DataView(out.buffer);
-		out.set([75,67,79,65,1,totp?0:1,['SHA1','SHA256','SHA512'].indexOf(record.algorithm),record.digits]);
+		const policy=validatePolicy(record.policy),extended=policy.enabled!==15||policy.fresh!==0||policy.physical!==0;
+		out.set([75,67,79,65,extended?2:1,totp?0:1,['SHA1','SHA256','SHA512'].indexOf(record.algorithm),record.digits]);
 		view.setUint16(8,totp?record.period:0,true);view.setUint16(10,record.secret.length,true);view.setUint16(12,issuer.length,true);view.setUint16(14,account.length,true);view.setBigUint64(16,totp?0n:record.counter,true);
+		if(extended)out.set([policy.enabled,policy.fresh,policy.physical],24);
 		out.set(issuer,32);out.set(account,288);out.set(record.secret,544);return out;
 	}
 	// 呼出し元は登録・取消時に返却バイト列を消去する。JS文字列の物理消去は保証できない。
-	return Object.freeze({decodeBase32,parseUri,encodeRegistration});
+	return Object.freeze({decodeBase32,parseUri,encodeRegistration,validatePolicy});
 })();
 if(typeof module!=='undefined' && module.exports){ module.exports=KeyCoreOathImport; }
 // QR画像を外部通信なしで読み取る。未対応ブラウザではURI・Base32の手動入力を利用する。
@@ -165,23 +173,25 @@ if(typeof module!=='undefined'&&module.exports){ module.exports=KeyCoreOathQr; }
 const KeyCoreOathManager=(()=>{
 	const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
 	const prefix='/api/v1/oath-',paths=new Set(['list','bindings','feature-status','feature-lock','prepare','auth-begin','commit','cancel'].map(x=>prefix+x).concat('/api/v1/owner-authenticate'));
-	const maxId=0xffffffffffffffffn,maxList=12+5*(18+512),maxBindings=4096,decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+	const maxId=0xffffffffffffffffn,maxList=12+5*(21+512),maxBindings=4096,decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 	const fail=()=>{throw Error('OATH操作を確認できませんでした。');};
 	const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 	const validId=id=>typeof id==='bigint'&&id>0n&&id<=maxId;
 	const validGeneration=g=>Number.isInteger(g)&&g>0&&g<=0xffffffff;
+	// 現在のUI経路が供給できる証拠の範囲だけを許可する。本体の判定は別途必須。
+	function canOutput(row,bit){const p=importer.validatePolicy(row?.policy);return !!(p.enabled&bit)&&!(bit===4?p.fresh&bit:p.physical&bit);}
 	function idFrame(id){if(!validId(id))fail();const b=new Uint8Array(8);view(b).setBigUint64(0,id,true);return b;}
 	function decodeList(b){
-		if(!(b instanceof Uint8Array)||b.length<12||b.length>maxList||b[0]!==75||b[1]!==67||b[2]!==79||b[3]!==76||b[4]!==1||b[5]>5||b[6]||b[7])fail();
-		const v=view(b),generation=v.getUint32(8,true),rows=[],ids=new Set();let at=12;
+		if(!(b instanceof Uint8Array)||b.length<12||b.length>maxList||b[0]!==75||b[1]!==67||b[2]!==79||b[3]!==76||![1,2].includes(b[4])||b[5]>5||b[6]||b[7])fail();
+		const v=view(b),generation=v.getUint32(8,true),rows=[],ids=new Set();let at=12;const header=b[4]===2?21:18;
 		if(!generation)fail();
 		for(let i=0;i<b[5];++i){
-			if(at+18>b.length)fail();
-			const id=v.getBigUint64(at,true),kind=b[at+8],hash=b[at+9],digits=b[at+10],flags=b[at+11],period=v.getUint16(at+12,true),issuerSize=v.getUint16(at+14,true),accountSize=v.getUint16(at+16,true);at+=18;
+			if(at+header>b.length)fail();
+			const id=v.getBigUint64(at,true),kind=b[at+8],hash=b[at+9],digits=b[at+10],flags=b[at+11],period=v.getUint16(at+12,true),issuerSize=v.getUint16(at+14,true),accountSize=v.getUint16(at+16,true);const policy=importer.validatePolicy(header===21?{enabled:b[at+18],fresh:b[at+19],physical:b[at+20]}:undefined);at+=header;
 			if(!validId(id)||ids.has(id)||kind>1||hash>2||![6,8].includes(digits)||flags>1||issuerSize>256||!accountSize||accountSize>256||at+issuerSize+accountSize>b.length||(kind===0?(period<15||period>120||flags!==0):period!==0))fail();
 			const issuer=decoder.decode(b.subarray(at,at+issuerSize));at+=issuerSize;const account=decoder.decode(b.subarray(at,at+accountSize));at+=accountSize;
 			if(/[\u0000-\u001f\u007f-\u009f]/u.test(issuer+account))fail();
-			ids.add(id);rows.push(Object.freeze({id,type:kind===0?'totp':'hotp',algorithm:['SHA1','SHA256','SHA512'][hash],digits,exhausted:flags===1,period,issuer,account}));
+			ids.add(id);rows.push(Object.freeze({id,type:kind===0?'totp':'hotp',algorithm:['SHA1','SHA256','SHA512'][hash],digits,exhausted:flags===1,period,issuer,account,policy}));
 		}
 		if(at!==b.length)fail();return Object.freeze({generation,rows:Object.freeze(rows)});
 	}
@@ -265,7 +275,7 @@ const KeyCoreOathManager=(()=>{
 			const b=new Uint8Array(13);b[0]=2;view(b).setUint32(1,catalog.generation,true);view(b).setBigUint64(5,row.id,true);return operate(b,password,{kind:'delete'});
 		}
 		function setBinding(layer,key,row,password,confirmed){
-			if(busy||confirmed!==true||!catalog||!bindings||bindings.generation!==catalog.generation||!Number.isInteger(layer)||layer<0||layer>=bindings.layers||!Number.isInteger(key)||key<0||key>=bindings.keys||!(bindings.allowed&(1n<<BigInt(key)))||(row!==null&&!catalog.rows.includes(row)))return reject(password);
+			if(busy||confirmed!==true||!catalog||!bindings||bindings.generation!==catalog.generation||!Number.isInteger(layer)||layer<0||layer>=bindings.layers||!Number.isInteger(key)||key<0||key>=bindings.keys||!(bindings.allowed&(1n<<BigInt(key)))||(row!==null&&(!catalog.rows.includes(row)||!canOutput(row,4))))return reject(password);
 			const id=row===null?0n:row.id,old=bindings.entries.find(e=>e.layer===layer&&e.key===key);
 			if((old?.id||0n)===id||(!old&&bindings.entries.length>=bindings.capacity))return reject(password);
 			const b=new Uint8Array(15);b[0]=6;view(b).setUint32(1,bindings.generation,true);view(b).setBigUint64(5,id,true);b[13]=layer;b[14]=key;return operate(b,password,{kind:'binding'});
@@ -294,17 +304,18 @@ const KeyCoreOathManager=(()=>{
 			const b=new Uint8Array(13);b[0]=3;view(b).setBigUint64(1,BigInt(utc),true);view(b).setUint32(9,1000,true);return operate(b,password,{kind:'sync'},{maxPrepareMs:1000});
 		}
 		function read(row,mode,password,confirmed){
-			if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!['display','copy'].includes(mode))return reject(password);
+			if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!['display','copy'].includes(mode)||!canOutput(row,mode==='display'?1:2))return reject(password);
 			const b=new Uint8Array(9);b[0]=mode==='display'?4:5;view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'read',id:row.id,digits:row.digits,mode});
 		}
 		return Object.freeze({refresh,refreshBindings,setBinding,register,remove,synchronize,read,invalidate,wipeCode,prepareFeature,finishFeature,cancelFeature,featureState});
 	}
-	return Object.freeze({createHttpRequest,createClient,decodeList,decodeBindings});
+	return Object.freeze({createHttpRequest,createClient,decodeList,decodeBindings,canOutput});
 })();
 if(typeof module!=='undefined'&&module.exports){module.exports=KeyCoreOathManager;}
 // Secure Manager内でのみ使うOATH画面。状態管理は本体の権限判定を代替しない。
 function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard}={}){
 	const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
+	const manager=typeof module!=='undefined'&&module.exports?require('./manager-oath.js'):KeyCoreOathManager;
 	const qr=typeof module!=='undefined'&&module.exports?require('./oath-qr.js'):KeyCoreOathQr;
 	const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
 	const button=text=>{const e=el('button',text);e.type='button';return e;};
@@ -314,6 +325,8 @@ function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard
 	const section=el('section'),status=el('p','未取得'),catalogInfo=el('p'),rows=select('登録済み認証情報',[]),details=el('p'),code=el('pre');
 	const password=input('password','操作別再認証用パスフレーズ'),secret=input('password','Base32またはotpauth URI'),issuer=input('text','サービス名'),account=input('text','アカウント名');
 	const type=select('方式',['totp','hotp']),algorithm=select('ハッシュ',['SHA1','SHA256','SHA512']),digits=select('桁数',['6','8']),period=input('number','TOTP周期（秒）'),counter=input('text','HOTP初期カウンター');
+	const modes=['画面表示','コピー','物理キーHID','Manager HID'],outputChecks=modes.map(name=>input('checkbox','許可: '+name));
+	for(const e of outputChecks)e.checked=true;
 	const image=input('file','QR画像'),preview=button('登録候補を確認'),candidateInfo=el('p'),confirmRegister=input('checkbox','登録内容を確認'),confirmDelete=input('checkbox','削除対象を確認');
 	const refresh=button('一覧を取得'),register=button('この内容を登録'),discard=button('登録候補を破棄'),remove=button('選択項目を削除'),sync=button('PC時刻を同期'),show=button('コード表示'),getCopy=button('コピー用コード取得'),copy=button('クリップボードにコピー');
 	const bindingRefresh=button('キー割当一覧を取得'),position=select('物理キー割当位置',[]),bindingInfo=el('p'),confirmBinding=input('checkbox','キー割当変更を確認'),bind=button('選択項目を割当'),unbind=button('キー割当を解除');
@@ -336,22 +349,24 @@ function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard
 	function drawFeature(value){featureState=value;featureInfo.textContent='解除状態（最終確認）: '+(['無効','ロック中','解除済み（入力条件は別途必要）'][value]||'未確認');}
 	function controls(){
 		const locked=!active||busy||featurePrepared,row=selected();
-		for(const e of [refresh,password,secret,issuer,account,type,algorithm,digits,image,preview,sync])e.disabled=locked;
+		for(const e of [refresh,password,secret,issuer,account,type,algorithm,digits,image,preview,sync,...outputChecks])e.disabled=locked;
 		period.disabled=locked||type.value!=='totp';counter.disabled=locked||type.value!=='hotp';rows.disabled=locked||!catalog;
 		confirmRegister.disabled=locked||!candidate||!catalog;register.disabled=confirmRegister.disabled||!confirmRegister.checked;discard.disabled=locked||!candidate;
 		confirmDelete.disabled=locked||!row;remove.disabled=confirmDelete.disabled||!confirmDelete.checked;
 		const p=selectedPosition();bindingRefresh.disabled=locked||!catalog||typeof client.refreshBindings!=='function';position.disabled=locked||!bindings||!p;
-		confirmBinding.disabled=position.disabled;bind.disabled=position.disabled||!confirmBinding.checked||!row||p.id===row.id||(!p.id&&bindings.entries.length>=bindings.capacity);unbind.disabled=position.disabled||!confirmBinding.checked||!p.id;
+		confirmBinding.disabled=position.disabled;bind.disabled=position.disabled||!confirmBinding.checked||!row||!manager.canOutput(row,4)||p.id===row.id||(!p.id&&bindings.entries.length>=bindings.capacity);unbind.disabled=position.disabled||!confirmBinding.checked||!p.id;
 		const featureLocked=!active||busy||typeof client.featureState!=='function';
 		featureRefresh.disabled=featureLocked||featurePrepared;featurePrepare.disabled=featureLocked||featurePrepared||typeof client.prepareFeature!=='function'||!(featureState===1||featureState===2);featureCommit.disabled=featureLocked||!featurePrepared;featureCancel.disabled=featureCommit.disabled;featureLock.disabled=featureLocked;
-		show.disabled=locked||!row||row.exhausted;getCopy.disabled=show.disabled||typeof clipboard?.writeText!=='function';copy.disabled=locked||!copyBytes||typeof clipboard?.writeText!=='function';
+		show.disabled=locked||!row||row.exhausted||!manager.canOutput(row,1);getCopy.disabled=locked||!row||row.exhausted||!manager.canOutput(row,2)||typeof clipboard?.writeText!=='function';copy.disabled=locked||!copyBytes||typeof clipboard?.writeText!=='function';
 	}
 	function reset(){++epoch;client.invalidate();featurePrepared=false;drawFeature(null);clearCode();clearCandidate();clearCatalog();password.value=issuer.value=account.value='';controls();}
 	function draw(value){clearCatalog();catalog=value;if(!value)return;catalogInfo.textContent='登録済み '+value.rows.length+' 件';for(const r of value.rows){const o=el('option',(r.issuer?r.issuer+' / ':'')+r.account+' ('+r.type.toUpperCase()+')');o.value=r.id.toString();rows.append(o);}rows.value=value.rows.length?value.rows[0].id.toString():'';selectRow();}
-	function selectRow(){clearCode();confirmDelete.checked=confirmBinding.checked=false;const r=selected();details.textContent=r?(r.issuer?r.issuer+' / ':'')+r.account+' / '+r.type.toUpperCase()+' / '+r.algorithm+' / '+r.digits+'桁'+(r.exhausted?' / カウンター枯渇':''):'';controls();}
+	function selectRow(){clearCode();confirmDelete.checked=confirmBinding.checked=false;const r=selected();details.textContent=r?(r.issuer?r.issuer+' / ':'')+r.account+' / '+r.type.toUpperCase()+' / '+r.algorithm+' / '+r.digits+'桁'+(r.exhausted?' / カウンター枯渇':'')+' / '+policyText(importer.validatePolicy(r.policy)):'';controls();}
+	function policyText(p){return '許可: '+(modes.filter((_,i)=>p.enabled&(1<<i)).join('、')||'なし')+' / 追加再認証: '+(modes.filter((_,i)=>p.fresh&(1<<i)).join('、')||'なし')+' / 追加物理承認: '+(modes.filter((_,i)=>p.physical&(1<<i)).join('、')||'なし');}
 	function keepCandidate(record){
+		record.policy=importer.validatePolicy({enabled:outputChecks.reduce((m,e,i)=>m|(e.checked?1<<i:0),0),fresh:0,physical:0});
 		let checked;try{checked=importer.encodeRegistration(record);}catch(error){record.secret.fill(0);throw error;}finally{if(checked)checked.fill(0);}
-		candidate=record;candidateInfo.textContent=(record.issuer?record.issuer+' / ':'')+record.account+' / '+record.type.toUpperCase()+' / '+record.algorithm+' / '+record.digits+'桁 / '+(record.type==='totp'?record.period+'秒':'初期カウンター '+record.counter.toString());
+		candidate=record;candidateInfo.textContent=(record.issuer?record.issuer+' / ':'')+record.account+' / '+record.type.toUpperCase()+' / '+record.algorithm+' / '+record.digits+'桁 / '+(record.type==='totp'?record.period+'秒':'初期カウンター '+record.counter.toString())+' / '+policyText(record.policy);
 		previewUntil=performance.now()+30000;previewTimer=setTimeout(()=>{clearCandidate();controls();},30000);
 	}
 	function manual(text){
@@ -391,8 +406,9 @@ function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard
 	show.onclick=()=>{if(show.disabled)return;const r=selected();return operate(p=>client.read(r,'display',p,true));};
 	getCopy.onclick=()=>{if(getCopy.disabled)return;const r=selected();return operate(p=>client.read(r,'copy',p,true));};
 	copy.onclick=async()=>{if(copy.disabled)return;if(performance.now()>=codeUntil){clearCode();controls();return;}const e=epoch;let pending;try{pending=clipboard.writeText(new TextDecoder().decode(copyBytes));}catch{clearCode();controls();status.textContent='コピーできませんでした。';return;}clearCode();controls();try{await pending;if(valid(e))status.textContent='コピーしました。クリップボード履歴に残る場合があります。';}catch{if(valid(e))status.textContent='コピーできませんでした。';}};
+	for(const e of outputChecks)e.onchange=()=>{clearCandidate();controls();};
 	rows.onchange=selectRow;position.onchange=selectBinding;type.onchange=confirmRegister.onchange=confirmDelete.onchange=confirmBinding.onchange=controls;
-	section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,copy,code,el('h3','物理OTP解除'),featureInfo,featureRefresh,featurePrepare,featureCommit,featureCancel,featureLock,el('p','解除は本体の用途限定設定と新規物理承認が必要です。表示は取得時点の状態です。'),el('h3','物理キー割当'),el('p','L/Keyは機器のレイヤー番号と物理キー番号です。変更には再認証と機器での物理承認が必要です。'),bindingRefresh,label('割当位置',position),bindingInfo,label('キー割当変更を確認しました',confirmBinding),bind,unbind,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
+	section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,copy,code,el('h3','物理OTP解除'),featureInfo,featureRefresh,featurePrepare,featureCommit,featureCancel,featureLock,el('p','解除は本体の用途限定設定と新規物理承認が必要です。表示は取得時点の状態です。'),el('h3','物理キー割当'),el('p','L/Keyは機器のレイヤー番号と物理キー番号です。変更には再認証と機器での物理承認が必要です。'),bindingRefresh,label('割当位置',position),bindingInfo,label('キー割当変更を確認しました',confirmBinding),bind,unbind,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),el('p','出力許可（必須認証は変更できません）'),...outputChecks.map((e,i)=>label(modes[i],e)),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
 	root.replaceChildren(section);controls();
 	return {reset,clear(){reset();active=false;controls();root.replaceChildren();}};
 }
@@ -1041,5 +1057,5 @@ const editor=mountOwner(document.getElementById('editor'),csrf,{openInventory:cl
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="scet9WmmFRDZ5rD3mqw9pL70Pl1ACambGqJjg5aN63Q=";
+static constexpr char hash[]="r7LeosuVd/oBbCnIls7Zd0BzHYeLE+YNqiiIVs4W9uI=";
 }}

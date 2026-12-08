@@ -2,23 +2,25 @@
 const KeyCoreOathManager=(()=>{
 	const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
 	const prefix='/api/v1/oath-',paths=new Set(['list','bindings','feature-status','feature-lock','prepare','auth-begin','commit','cancel'].map(x=>prefix+x).concat('/api/v1/owner-authenticate'));
-	const maxId=0xffffffffffffffffn,maxList=12+5*(18+512),maxBindings=4096,decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+	const maxId=0xffffffffffffffffn,maxList=12+5*(21+512),maxBindings=4096,decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 	const fail=()=>{throw Error('OATH操作を確認できませんでした。');};
 	const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 	const validId=id=>typeof id==='bigint'&&id>0n&&id<=maxId;
 	const validGeneration=g=>Number.isInteger(g)&&g>0&&g<=0xffffffff;
+	// 現在のUI経路が供給できる証拠の範囲だけを許可する。本体の判定は別途必須。
+	function canOutput(row,bit){const p=importer.validatePolicy(row?.policy);return !!(p.enabled&bit)&&!(bit===4?p.fresh&bit:p.physical&bit);}
 	function idFrame(id){if(!validId(id))fail();const b=new Uint8Array(8);view(b).setBigUint64(0,id,true);return b;}
 	function decodeList(b){
-		if(!(b instanceof Uint8Array)||b.length<12||b.length>maxList||b[0]!==75||b[1]!==67||b[2]!==79||b[3]!==76||b[4]!==1||b[5]>5||b[6]||b[7])fail();
-		const v=view(b),generation=v.getUint32(8,true),rows=[],ids=new Set();let at=12;
+		if(!(b instanceof Uint8Array)||b.length<12||b.length>maxList||b[0]!==75||b[1]!==67||b[2]!==79||b[3]!==76||![1,2].includes(b[4])||b[5]>5||b[6]||b[7])fail();
+		const v=view(b),generation=v.getUint32(8,true),rows=[],ids=new Set();let at=12;const header=b[4]===2?21:18;
 		if(!generation)fail();
 		for(let i=0;i<b[5];++i){
-			if(at+18>b.length)fail();
-			const id=v.getBigUint64(at,true),kind=b[at+8],hash=b[at+9],digits=b[at+10],flags=b[at+11],period=v.getUint16(at+12,true),issuerSize=v.getUint16(at+14,true),accountSize=v.getUint16(at+16,true);at+=18;
+			if(at+header>b.length)fail();
+			const id=v.getBigUint64(at,true),kind=b[at+8],hash=b[at+9],digits=b[at+10],flags=b[at+11],period=v.getUint16(at+12,true),issuerSize=v.getUint16(at+14,true),accountSize=v.getUint16(at+16,true);const policy=importer.validatePolicy(header===21?{enabled:b[at+18],fresh:b[at+19],physical:b[at+20]}:undefined);at+=header;
 			if(!validId(id)||ids.has(id)||kind>1||hash>2||![6,8].includes(digits)||flags>1||issuerSize>256||!accountSize||accountSize>256||at+issuerSize+accountSize>b.length||(kind===0?(period<15||period>120||flags!==0):period!==0))fail();
 			const issuer=decoder.decode(b.subarray(at,at+issuerSize));at+=issuerSize;const account=decoder.decode(b.subarray(at,at+accountSize));at+=accountSize;
 			if(/[\u0000-\u001f\u007f-\u009f]/u.test(issuer+account))fail();
-			ids.add(id);rows.push(Object.freeze({id,type:kind===0?'totp':'hotp',algorithm:['SHA1','SHA256','SHA512'][hash],digits,exhausted:flags===1,period,issuer,account}));
+			ids.add(id);rows.push(Object.freeze({id,type:kind===0?'totp':'hotp',algorithm:['SHA1','SHA256','SHA512'][hash],digits,exhausted:flags===1,period,issuer,account,policy}));
 		}
 		if(at!==b.length)fail();return Object.freeze({generation,rows:Object.freeze(rows)});
 	}
@@ -102,7 +104,7 @@ const KeyCoreOathManager=(()=>{
 			const b=new Uint8Array(13);b[0]=2;view(b).setUint32(1,catalog.generation,true);view(b).setBigUint64(5,row.id,true);return operate(b,password,{kind:'delete'});
 		}
 		function setBinding(layer,key,row,password,confirmed){
-			if(busy||confirmed!==true||!catalog||!bindings||bindings.generation!==catalog.generation||!Number.isInteger(layer)||layer<0||layer>=bindings.layers||!Number.isInteger(key)||key<0||key>=bindings.keys||!(bindings.allowed&(1n<<BigInt(key)))||(row!==null&&!catalog.rows.includes(row)))return reject(password);
+			if(busy||confirmed!==true||!catalog||!bindings||bindings.generation!==catalog.generation||!Number.isInteger(layer)||layer<0||layer>=bindings.layers||!Number.isInteger(key)||key<0||key>=bindings.keys||!(bindings.allowed&(1n<<BigInt(key)))||(row!==null&&(!catalog.rows.includes(row)||!canOutput(row,4))))return reject(password);
 			const id=row===null?0n:row.id,old=bindings.entries.find(e=>e.layer===layer&&e.key===key);
 			if((old?.id||0n)===id||(!old&&bindings.entries.length>=bindings.capacity))return reject(password);
 			const b=new Uint8Array(15);b[0]=6;view(b).setUint32(1,bindings.generation,true);view(b).setBigUint64(5,id,true);b[13]=layer;b[14]=key;return operate(b,password,{kind:'binding'});
@@ -131,11 +133,11 @@ const KeyCoreOathManager=(()=>{
 			const b=new Uint8Array(13);b[0]=3;view(b).setBigUint64(1,BigInt(utc),true);view(b).setUint32(9,1000,true);return operate(b,password,{kind:'sync'},{maxPrepareMs:1000});
 		}
 		function read(row,mode,password,confirmed){
-			if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!['display','copy'].includes(mode))return reject(password);
+			if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!['display','copy'].includes(mode)||!canOutput(row,mode==='display'?1:2))return reject(password);
 			const b=new Uint8Array(9);b[0]=mode==='display'?4:5;view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'read',id:row.id,digits:row.digits,mode});
 		}
 		return Object.freeze({refresh,refreshBindings,setBinding,register,remove,synchronize,read,invalidate,wipeCode,prepareFeature,finishFeature,cancelFeature,featureState});
 	}
-	return Object.freeze({createHttpRequest,createClient,decodeList,decodeBindings});
+	return Object.freeze({createHttpRequest,createClient,decodeList,decodeBindings,canOutput});
 })();
 if(typeof module!=='undefined'&&module.exports){module.exports=KeyCoreOathManager;}

@@ -35,6 +35,15 @@ void testTappingTerm(){
 	c.tappingTerm=0; CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes[4]==1 && !read16(bytes.data()+18));
 	CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n,out) && !out.tappingTerm);
 }
+void testDebounce(){
+	auto c=example(); Bytes bytes{},again{}; InputExtensionsConfig out;
+	const auto n=InputExtensionsImage::size(c);
+	for(auto delay:{1u,5u,100u}){ c.debounceMs=delay; c.tappingTerm=240; CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes[4]==4 && bytes[7]==delay); CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n,out) && out.debounceMs==delay && out.tappingTerm==240); CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,out,again.data(),n) && bytes==again); }
+	for(auto delay:{0u,101u}){ auto bad=bytes; bad[7]=delay; imageWrite32(bad.data()+n-4,keymapCrc(bad.data(),n-4)); CHECK(!InputExtensionsImage::decode(Board,44,5,Reserved,bad.data(),n,out) && !out.debounceMs); }
+	c.debounceMs=101; CHECK(!InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n));
+	c.debounceMs=0; CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes[4]==3 && !bytes[7]); CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n,out) && !out.debounceMs);
+	c.debounceMs=5; c.tappingTerm=0; CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes[4]==4 && !read16(bytes.data()+18)); CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n,out) && out.debounceMs==5 && !out.tappingTerm);
+}
 void testPolicy(){
 	auto c=example(); Bytes bytes{}; const auto n=InputExtensionsImage::size(c); bytes.fill(0xaa); const auto before=bytes;
 	c.triggers[0].key=23; CHECK(!InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes==before);
@@ -64,6 +73,9 @@ void testTimingWithMultipleMacros(){
 	const auto n=InputExtensionsImage::size(c); CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes[4]==3);
 	CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n,out) && out.tappingTerm==240 && out.macroCount==2 && out.macros[1].key==23);
 	CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,out,again.data(),n) && bytes==again);
+	c.debounceMs=5; CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes[4]==4);
+	CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n,out) && out.debounceMs==5 && out.tappingTerm==240 && out.macroCount==2);
+	CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,out,again.data(),n) && bytes==again);
 }
 void testCapacity(){
 	InputExtensionsConfig c,out; Bytes bytes{}; CHECK(InputExtensionsImage::size(c)==24); CHECK(InputExtensionsImage::encode(Board,64,32,0,c,bytes.data(),24)); CHECK(InputExtensionsImage::decode(Board,64,32,0,bytes.data(),24,out));
@@ -80,5 +92,5 @@ int main(int argc,char** argv){
 		if(std::string(argv[1])=="--stdin"){ InputExtensionsConfig decoded; std::cin.read(reinterpret_cast<char*>(input.data()),n); CHECK(std::cin.gcount()==static_cast<std::streamsize>(n) && std::cin.peek()==std::char_traits<char>::eof()); CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,input.data(),n,decoded) && input==expected); std::cout<<"JS → C++ KCIX PASS\n"; return 0; }
 		return 2;
 	}
-	testRoundTrip(); testTappingTerm(); testPolicy(); testMultipleMacros(); testTimingWithMultipleMacros(); testCapacity(); std::cout<<"KCIX PASS\n";
+	testRoundTrip(); testTappingTerm(); testDebounce(); testPolicy(); testMultipleMacros(); testTimingWithMultipleMacros(); testCapacity(); std::cout<<"KCIX PASS\n";
 }

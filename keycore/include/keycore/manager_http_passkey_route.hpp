@@ -20,6 +20,13 @@ template<class Backend,class Cm> class ManagerPasskeyHttpRoute {
 	std::uint64_t boundLease_=0;
 	static std::uint64_t number(const std::uint8_t* p,unsigned n){ std::uint64_t v=0; for(unsigned i=0;i<n;++i){ v|=std::uint64_t(p[i])<<(8*i); } return v; }
 	void clearBinding(){ service_.invalidate(); bound_={}; boundSession_=0; boundLease_=0; }
+	// 古い応答が失効しても、新しく取得した独立CM世代まで失効させない。
+	void failResponse(std::uint32_t now){
+		const auto response=response_; const auto session=session_; const auto lease=lease_;
+		clearResponse();
+		if(lease && boundLease_==lease && bound_.channel==response.channel && boundSession_==session){ clearBinding(); }
+		if(lease && cm_.lease(response,session,now)==lease){ cm_.invalidate(); }
+	}
 	bool peer(const ManagerHttpPeer& p) const{ return p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
 	bool same(const ManagerHttpPeer& p) const{ return peer(p) && p.connection && response_.connection==p.connection && response_.channel==p.channel && response_.generation==p.generation && response_.transport==p.transport; }
 public:
@@ -37,8 +44,8 @@ public:
 	}
 	// 成功応答の配送まで同じ所有者ログインと独立CM権限に拘束する。
 	bool permit(const ManagerHttpPeer& p,std::uint32_t now){
-		poll(now);
-		if(!responseFido_ || responseFido_!=service_.currentFidoGeneration() || !same(p) || !session_ || owner_.sessionId(p.channel,now)!=session_ || !lease_ || cm_.lease(p,session_,now)!=lease_ || (responseView_ && !service_.viewResponseValid(p,responseView_,now)) || (responseTarget_ && !service_.deletionResponseValid(p,responseTarget_,responseAttempt_,now))){ invalidate(); return false; }
+		poll(now); if(!response_.connection){ return false; }
+		if(!responseFido_ || responseFido_!=service_.currentFidoGeneration() || !same(p) || !session_ || owner_.sessionId(p.channel,now)!=session_ || !lease_ || cm_.lease(p,session_,now)!=lease_ || (responseView_ && !service_.viewResponseValid(p,responseView_,now)) || (responseTarget_ && !service_.deletionResponseValid(p,responseTarget_,responseAttempt_,now))){ failResponse(now); return false; }
 		return true;
 	}
 	// 台帳の内部取込み・照合専用。HTTPパスとして公開せず、現在のCM世代と選択を確認する。
@@ -78,7 +85,8 @@ public:
 	// 配送に失敗した場合は同じCM権限と削除予約を破棄し、確定を再実行しない。
 	void responseComplete(std::uint64_t connection,bool delivered,std::uint32_t now){
 		if(!connection || connection!=response_.connection){ return; }
-		if(!delivered || !permit(response_,now)){ invalidate(); return; }
+		if(!delivered){ failResponse(now); return; }
+		if(!permit(response_,now)){ return; }
 		clearResponse();
 	}
 	ManagerHttpRoute route(){

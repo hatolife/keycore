@@ -26,7 +26,7 @@ function configurationEncodeExtensions(text){
 	const c=JSON.parse(text);if(!c||!Array.isArray(c.combos)){throw Error('Invalid KCIX');}
 	for(const r of c.combos){if(!r||typeof r.keys!=='string'||!/^(0|[1-9][0-9]{0,19})$/.test(r.keys)){throw Error('Invalid key mask');}r.keys=BigInt(r.keys);}
 	const data=KeyCoreInputExtensions.encode(c,extensionGeometry);
-	return data.length===24&&c.comboTerm===30&&c.macroKey===64&&!c.tappingTerm?new Uint8Array(0):data;
+	return data.length===24&&c.comboTerm===30&&c.macroKey===64&&!c.tappingTerm&&!c.debounceMs?new Uint8Array(0):data;
 }
 async function configurationPrepare(post,base,candidate){
 	configurationMap(base);configurationMap(candidate);if(base.length!==candidate.length){throw Error('Image version mismatch');}
@@ -45,7 +45,7 @@ function mountConfigurationEditor(root,csrf){
 	const layer=el('select'),key=el('select'),changes=el('ul'),fields=[],dance=el('textarea'),danceEdit=el('button','Tap Dance編集を反映');
 	dance.rows=12;dance.cols=60;dance.maxLength=65536;
 	const extPanel=el('section'),extensions=el('textarea'),extensionsEdit=el('button','入力拡張編集を反映');extensions.rows=16;extensions.cols=60;extensions.maxLength=65536;extPanel.hidden=true;
-	extPanel.append(el('h3','入力拡張 (KCIX JSON)'),el('p','Comboのkeysは10進数文字列の物理キービット集合。Macro opは0=Press/1=Release/2=Wait。One ShotとOverrideも同時編集できます。tappingTermは通常Tap/Hold時間（1〜10000ms、0または省略はボード既定値）です。'),extensions,extensionsEdit);
+	extPanel.append(el('h3','入力拡張 (KCIX JSON)'),el('p','Comboのkeysは10進数文字列の物理キービット集合。Macro opは0=Press/1=Release/2=Wait。One ShotとOverrideも同時編集できます。tappingTermは通常Tap/Hold時間（1〜10000ms、0または省略はボード既定値）、debounceMsは通常入力デバウンス時間（1〜100ms、0または省略はボード既定値）です。物理承認時間は変えません。'),extensions,extensionsEdit);
 	let active=true,busy=false,baseline=null,draft=null,reservation=null,controller=null,dirty=false,saving=false,confirmed=false;
 	function labeled(name,input){const label=el('label',name+' ');label.append(input);return label;}
 	function options(select,count){for(let i=0;i<count;i++){const o=el('option',String(i));o.value=String(i);select.append(o);}}

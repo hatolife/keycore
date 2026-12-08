@@ -108,6 +108,17 @@ void testTappingTerm(){
 	f.event(25,true,46); m.tick(145); CHECK(!m.report().mods); m.tick(146); CHECK(m.report().mods==1);
 	f.event(25,false,147); f.drain(); m.captureInputExtensions(readback); CHECK(!readback.tappingTerm);
 }
+void testDebounceConfiguration(){
+	Fixture f; auto& m=f.master; f.map[0]=key(4); InputExtensionsConfig c,out; c.debounceMs=1;
+	CHECK(m.applyInputExtensions(c,0,5,true,true) && m.inputDebounceMs()==1); m.captureInputExtensions(out); CHECK(out.debounceMs==1);
+	bool raw=false; std::size_t row=0;
+	auto scan=[&](std::uint32_t now){ m.scan(now,5,[&](std::size_t r){ row=r; },[&](std::size_t col){ return raw && !row && !col; },[](std::size_t){}); };
+	raw=true; scan(6); scan(7); CHECK(f.has(4)); LocalPhysicalSample sample; CHECK(m.localPresenceSample(7,sample) && sample.raw==1 && !sample.stable);
+	CHECK(!m.applyInputExtensions(InputExtensionsConfig{},0,7,true,true)); raw=false; scan(8); scan(9); CHECK(!f.has(4)); f.drain(); scan(13); CHECK(m.inputsReleased(13,true));
+	c.debounceMs=101; CHECK(!m.applyInputExtensions(c,0,13,true,true) && m.inputDebounceMs()==1);
+	CHECK(m.applyInputExtensions(InputExtensionsConfig{},0,13,true,true) && !m.inputDebounceMs());
+	raw=true; scan(14); scan(15); CHECK(!f.has(4)); scan(19); CHECK(f.has(4));
+}
 void testConfigurationImage(){
 	Fixture f; auto& m=f.master; InputExtensionsConfig c,readback; std::array<std::uint8_t,InputExtensionsImage::MaxBytes> image{},actual{};
 	constexpr std::uint64_t reserved=(1ull<<20)|ConfigEntryKeys|ConfigApprovalKeys;
@@ -211,7 +222,7 @@ void testPreviewDefaults(){
 }
 int main(){ testOneShotAndOverride(); testOneShotConsumption(); testOneShotPhysicalEvidence(); testPreviewDefaults();
 #ifdef SS44_COMBO_MACRO_PREVIEW
-	testCombined(); testTappingTerm(); testConfigurationImage(); testMultipleMacros();
+	testCombined(); testTappingTerm(); testDebounceConfiguration(); testConfigurationImage(); testMultipleMacros();
 #endif
 #ifdef SS44_COMPACT_HISTORY_TEST
 	testCompactRuntime();

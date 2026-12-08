@@ -75,6 +75,7 @@ class Master {
 #endif
 	std::array<keycore::Debounce,KeysPerSide> debounce_{},physicalDebounce_{};
 	std::uint32_t physicalRoutes_=0;
+	std::uint8_t inputDebounceMs_=0;
 	keycore::Matrix matrix_{MatrixMap.data(),debounce_.data(),Rows,Cols,KeysPerSide};
 	std::array<keycore::TapState,KeyCount> states_{};
 	keycore::LayerMap layers_;
@@ -192,7 +193,8 @@ class Master {
 		// 旧割当を先に除去することで、旧Macroと新Comboなどの交換も許容する。
 		interpretation_.configureOneShot(nullptr,0,0); installMacro(KeyCount,nullptr,0); installCombo(nullptr,0,30);
 		// idleと全入力範囲を検証済み。入力処理を挟まなければ下記の設定条件はすべて成立する。
-		return installCombo(c.combos.data(),c.comboCount,c.comboTerm) && (c.macroCount ? installMacros(c.macros.data(),c.macroCount,c.steps.data(),c.stepCount) : installMacro(c.macroKey,c.steps.data(),c.stepCount)) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount) && engine_.configureTerm(c.tappingTerm);
+		if(!(installCombo(c.combos.data(),c.comboCount,c.comboTerm) && (c.macroCount ? installMacros(c.macros.data(),c.macroCount,c.steps.data(),c.stepCount) : installMacro(c.macroKey,c.steps.data(),c.stepCount)) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount) && engine_.configureTerm(c.tappingTerm))){ return false; }
+		inputDebounceMs_=static_cast<std::uint8_t>(c.debounceMs); return true;
 	}
 #endif
 	bool logicalIdle() const{
@@ -310,7 +312,7 @@ public:
 	void captureInputExtensions(keycore::InputExtensionsConfig& c) const{
 		c.comboCount=combo_.ruleCount(); c.comboTerm=combo_.term(); c.stepCount=macroCount_; c.macroKey=64; c.macroCount=0;
 		if(macroCount_ && macroKey_<KeyCount){ c.macroKey=macroKey_; }else if(macroCount_){ c.macroCount=macroBindingCount_; for(std::size_t i=0;i<c.macroCount;++i){ c.macros[i]=macroBindings_[i]; } }
-		c.triggerCount=interpretation_.triggerCount(); c.overrideCount=interpretation_.ruleCount(); c.tappingTerm=engine_.configuredTerm();
+		c.triggerCount=interpretation_.triggerCount(); c.overrideCount=interpretation_.ruleCount(); c.tappingTerm=engine_.configuredTerm(); c.debounceMs=inputDebounceMs_;
 		for(std::size_t i=0;i<c.comboCount;++i){ c.combos[i]=combo_.rules()[i]; }
 		for(std::size_t i=0;i<c.stepCount;++i){ c.steps[i]=macroSteps_[i]; }
 		for(std::size_t i=0;i<c.triggerCount;++i){ c.triggers[i]=interpretation_.triggers()[i]; }
@@ -391,7 +393,7 @@ public:
 		dynamicDance_=true; return true;
 	}
 #endif
-	// 二つの時間は信頼済みボード走査から指定する。利用者設定にはまだ公開しない。
+	// 物理側の時間は信頼済みボード走査から指定する。通常側の設定とは分離する。
 	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,std::uint32_t physicalDelay,Select select,Read read,End end){
 		// 捕捉の開始・終了を挟んでも、一つの物理押下の判定時間を途中で変更しない。
 		bool fixed=false;
@@ -429,7 +431,8 @@ public:
 		entryPhysical_.capture(now,physicalDebounce_);
 #endif
 	}
-	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,Select select,Read read,End end){ scan(now,delay,delay,select,read,end); }
+	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,Select select,Read read,End end){ scan(now,inputDebounceMs_?inputDebounceMs_:delay,delay,select,read,end); }
+	std::uint8_t inputDebounceMs() const{ return inputDebounceMs_; }
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 	// 信頼済みの承認待ち制御からのみ指定する。0は新規捕捉の停止とし、捕捉済みキーの解放は継続して消費する。
 	void requestLocalCapture(std::uint32_t mask){

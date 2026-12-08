@@ -30,6 +30,59 @@ PATCHES = {
 }
 
 
+# 認証結果の失敗伝播と所有権を検査する。
+ERROR_PATCHES = {
+	'src/fido/cbor.c': (
+		('        apdu.sw = (uint16_t)cbor_parse(cmd, data, len);',
+		 '        int status = cbor_parse(cmd, data, len);\n        if (status == CborErrorOutOfMemory || (cmd == CTAPHID_CBOR && (status < 0 || status > UINT8_MAX))) {\n            status = CTAP2_ERR_PROCESSING;\n        }\n        apdu.sw = (uint16_t)status;'),
+	),
+	'src/fido/credential.h': (
+		('extern int credential_load(const uint8_t *cred_id, size_t cred_id_len, const uint8_t *rp_id_hash, Credential *cred);',
+		 'extern int credential_load(const uint8_t *cred_id, size_t cred_id_len, const uint8_t *rp_id_hash, Credential *cred);\nextern bool keycore_credential_memory_error(int error);\nextern int keycore_credential_resident_match_id(const file_t *ef, const uint8_t *resident_id, size_t resident_id_len, bool *matched);'),
+	),
+	'src/fido/credential.c': (
+		('int credential_load(const uint8_t *cred_id, size_t cred_id_len, const uint8_t *rp_id_hash, Credential *cred) {',
+		 'bool keycore_credential_memory_error(int error) {\n    return error == CTAP2_ERR_PROCESSING || error == CborErrorOutOfMemory || error == PICOKEYS_ERR_NO_MEMORY || error == PICOKEYS_ERR_MEMORY_FATAL;\n}\n\nint credential_load(const uint8_t *cred_id, size_t cred_id_len, const uint8_t *rp_id_hash, Credential *cred) {'),
+		('        if (!credential_resident_matches_rp(ef, rp_id_hash)) {\n            continue;\n        }\n        ret = credential_load_resident(ef, rp_id_hash, &rcred);\n        if (ret != 0) {\n            credential_free(&rcred);\n            continue;\n        }',
+		 '        uint8_t stored_hash[RP_ID_HASH_LEN];\n        ret = credential_resident_rp_id_hash(ef, stored_hash);\n        if (ret != PICOKEYS_OK) {\n            credential_free(&cred);\n            return ret;\n        }\n        if (mbedtls_ct_memcmp(stored_hash, rp_id_hash, sizeof(stored_hash)) != 0) {\n            continue;\n        }\n        ret = credential_load_resident(ef, rp_id_hash, &rcred);\n        if (ret != 0) {\n            credential_free(&rcred);\n            if (keycore_credential_memory_error(ret)) {\n                credential_free(&cred);\n                return ret;\n            }\n            continue;\n        }'),
+		('bool credential_resident_matches_id(const file_t *ef, const uint8_t *resident_id, size_t resident_id_len) {\n    if (!file_has_data(ef) || !resident_id || resident_id_len != CRED_RESIDENT_LEN) {\n        return false;\n    }\n    fido_resident_metadata_t imported_metadata;\n    if (resident_container_read_metadata((uint8_t)ef->fid, &imported_metadata) == PICOKEYS_OK && imported_metadata.properties == FIDO_RESIDENT_PROPERTY_IMPORTED) {\n        uint8_t *imported_resident_id = NULL;\n        size_t imported_resident_id_len = 0;\n        if (credential_resident_container_read_alloc(ef, FIDO_RESIDENT_OBJECT_CLIENT_ID, &imported_resident_id, &imported_resident_id_len) != PICOKEYS_OK) {\n            return false;\n        }\n        bool matches = imported_resident_id_len == resident_id_len && mbedtls_ct_memcmp(imported_resident_id, resident_id, resident_id_len) == 0;\n        free(imported_resident_id);\n        return matches;\n    }\n    uint8_t stored_id[CRED_RESIDENT_LEN];\n    if (resident_container_is_marker(ef)) {\n        uint8_t *client_record = NULL;\n        size_t client_record_len = 0;\n        if (credential_resident_container_read_alloc(ef, FIDO_RESIDENT_OBJECT_CLIENT_ID, &client_record, &client_record_len) != PICOKEYS_OK || client_record_len < sizeof(stored_id)) {\n            free(client_record);\n            return false;\n        }\n        memcpy(stored_id, client_record, sizeof(stored_id));\n        free(client_record);\n    }\n    else if (file_get_size(ef) >= RP_ID_HASH_LEN + CRED_RESIDENT_LEN && credential_is_resident(file_get_data(ef) + RP_ID_HASH_LEN, file_get_size(ef) - RP_ID_HASH_LEN)) {\n        memcpy(stored_id, file_get_data(ef) + RP_ID_HASH_LEN, sizeof(stored_id));\n    }\n    else if (file_get_size(ef) > RP_ID_HASH_LEN) {\n        if (credential_derive_resident(file_get_data(ef) + RP_ID_HASH_LEN, file_get_size(ef) - RP_ID_HASH_LEN, stored_id) != 0) {\n            return false;\n        }\n    }\n    else {\n        return false;\n    }\n    return mbedtls_ct_memcmp(stored_id, resident_id, sizeof(stored_id)) == 0;\n}\n',
+		 'int keycore_credential_resident_match_id(const file_t *ef, const uint8_t *resident_id, size_t resident_id_len, bool *matched) {\n    if (!matched) {\n        return PICOKEYS_ERR_NULL_PARAM;\n    }\n    *matched = false;\n    if (!file_has_data(ef) || !resident_id || resident_id_len != CRED_RESIDENT_LEN) {\n        return PICOKEYS_OK;\n    }\n    uint8_t stored_id[CRED_RESIDENT_RECORD_LEN] = {0};\n    if (resident_container_is_marker(ef)) {\n        fido_resident_metadata_t metadata;\n        int ret = resident_container_read_metadata((uint8_t)ef->fid, &metadata);\n        if (ret != PICOKEYS_OK) {\n            return ret;\n        }\n        byte_buffer_t output = BYTE_BUFFER(stored_id, sizeof(stored_id));\n        ret = resident_container_read((uint8_t)ef->fid, FIDO_RESIDENT_OBJECT_CLIENT_ID, &output);\n        if (ret != PICOKEYS_OK) {\n            return ret;\n        }\n        if (output.len < CRED_RESIDENT_LEN || (metadata.properties == FIDO_RESIDENT_PROPERTY_IMPORTED && output.len != CRED_RESIDENT_LEN)) {\n            return PICOKEYS_WRONG_LENGTH;\n        }\n    }\n    else if (file_get_size(ef) >= RP_ID_HASH_LEN + CRED_RESIDENT_LEN && credential_is_resident(file_get_data(ef) + RP_ID_HASH_LEN, file_get_size(ef) - RP_ID_HASH_LEN)) {\n        memcpy(stored_id, file_get_data(ef) + RP_ID_HASH_LEN, CRED_RESIDENT_LEN);\n    }\n    else if (file_get_size(ef) > RP_ID_HASH_LEN) {\n        int ret = credential_derive_resident(file_get_data(ef) + RP_ID_HASH_LEN, file_get_size(ef) - RP_ID_HASH_LEN, stored_id);\n        if (ret != 0) {\n            return ret;\n        }\n    }\n    else {\n        return PICOKEYS_WRONG_LENGTH;\n    }\n    *matched = mbedtls_ct_memcmp(stored_id, resident_id, CRED_RESIDENT_LEN) == 0;\n    return PICOKEYS_OK;\n}\n\nbool credential_resident_matches_id(const file_t *ef, const uint8_t *resident_id, size_t resident_id_len) {\n    bool matched = false;\n    return keycore_credential_resident_match_id(ef, resident_id, resident_id_len, &matched) == PICOKEYS_OK && matched;\n}\n'),
+	),
+	'src/fido/cbor_make_credential.c': (
+		('                if (!file_has_data(ef_cred) || !credential_resident_matches_rp(ef_cred, rp_id_hash)) {\n                    continue;\n                }\n                if (credential_resident_matches_id(ef_cred, excludeList[e].id.data, excludeList[e].id.len)) {\n                    if (credential_load_resident(ef_cred, rp_id_hash, &ecred) == 0 && (ecred.extensions.credProtect != CRED_PROT_UV_REQUIRED || (flags & FIDO2_AUT_FLAG_UV))) {',
+		 '                if (!file_has_data(ef_cred)) {\n                    continue;\n                }\n                uint8_t stored_hash[RP_ID_HASH_LEN];\n                if (credential_resident_rp_id_hash(ef_cred, stored_hash) != PICOKEYS_OK) {\n                    credential_free(&ecred);\n                    CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                }\n                if (memcmp(stored_hash, rp_id_hash, sizeof(stored_hash)) != 0) {\n                    continue;\n                }\n                bool matched = false;\n                if (keycore_credential_resident_match_id(ef_cred, excludeList[e].id.data, excludeList[e].id.len, &matched) != PICOKEYS_OK) {\n                    credential_free(&ecred);\n                    CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                }\n                if (matched) {\n                    int load_ret = credential_load_resident(ef_cred, rp_id_hash, &ecred);\n                    if (load_ret != 0) {\n                        credential_free(&ecred);\n                        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                    }\n                    if (ecred.extensions.credProtect != CRED_PROT_UV_REQUIRED || (flags & FIDO2_AUT_FLAG_UV)) {'),
+		('            if (credential_load(excludeList[e].id.data, excludeList[e].id.len, rp_id_hash, &ecred) == 0 && (ecred.extensions.credProtect != CRED_PROT_UV_REQUIRED || (flags & FIDO2_AUT_FLAG_UV))) {',
+		 '            int load_ret = credential_load(excludeList[e].id.data, excludeList[e].id.len, rp_id_hash, &ecred);\n            if (keycore_credential_memory_error(load_ret)) {\n                credential_free(&ecred);\n                CBOR_ERROR(CTAP2_ERR_PROCESSING);\n            }\n            if (load_ret == 0 && (ecred.extensions.credProtect != CRED_PROT_UV_REQUIRED || (flags & FIDO2_AUT_FLAG_UV))) {'),
+	),
+	'src/fido/cbor_get_assertion.c': (
+		('                            if (credential_load_resident(ef, rp_id_hash, &creds[creds_len]) != 0) {\n                                // Should never happen\n                                credential_free(&creds[creds_len]);\n                                continue;\n                            }',
+		 '                            int load_ret = credential_load_resident(ef, rp_id_hash, &creds[creds_len]);\n                            if (load_ret != 0) {\n                                credential_free(&creds[creds_len]);\n                                if (keycore_credential_memory_error(load_ret)) {\n                                    CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                                }\n                                continue;\n                            }'),
+		('                    if (credential_load(allowList[e].id.data, allowList[e].id.len, rp_id_hash, &creds[creds_len]) != 0) {\n                        credential_free(&creds[creds_len]);\n                    }',
+		 '                    int load_ret = credential_load(allowList[e].id.data, allowList[e].id.len, rp_id_hash, &creds[creds_len]);\n                    if (load_ret != 0) {\n                        credential_free(&creds[creds_len]);\n                        if (keycore_credential_memory_error(load_ret)) {\n                            CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                        }\n                    }'),
+		('                int ret = credential_load_resident(ef, rp_id_hash, &creds[creds_len]);\n                if (ret != 0) {\n                    credential_free(&creds[creds_len]);\n                }',
+		 '                int ret = credential_load_resident(ef, rp_id_hash, &creds[creds_len]);\n                if (ret != 0) {\n                    credential_free(&creds[creds_len]);\n                    if (keycore_credential_memory_error(ret)) {\n                        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                    }\n                }'),
+		('\n                            creds[numberOfCredentials++] = creds[i];\n',
+		 '\n                            creds[numberOfCredentials++] = creds[i];\n                            memset(&creds[i], 0, sizeof(creds[i]));\n'),
+		('\n                        creds[numberOfCredentials++] = creds[i];\n',
+		 '\n                        creds[numberOfCredentials++] = creds[i];\n                        memset(&creds[i], 0, sizeof(creds[i]));\n'),
+	),
+	'src/fido/cmd_authenticate.c': (
+		('    uint8_t *tmp_kh = (uint8_t *) calloc(1, req->keyHandleLen);\n    memcpy(tmp_kh, req->keyHandle, req->keyHandleLen);',
+		 '    uint8_t *tmp_kh = (uint8_t *) calloc(1, req->keyHandleLen);\n    if (!tmp_kh) {\n        mbedtls_ecp_keypair_free(&key);\n        return SW_EXEC_ERROR();\n    }\n    memcpy(tmp_kh, req->keyHandle, req->keyHandleLen);'),
+	),
+	'src/fido/cbor_config.c': (
+		('    uint8_t *verify_payload = (uint8_t *) calloc(1, 32 + 1 + 1 + raw_subpara_len);\n    memset(verify_payload, 0xff, 32);',
+		 '    if (raw_subpara_len > UINT16_MAX - 34u) {\n        CBOR_ERROR(CTAP1_ERR_INVALID_LEN);\n    }\n    uint8_t *verify_payload = (uint8_t *) calloc(1, 32 + 1 + 1 + raw_subpara_len);\n    if (!verify_payload) {\n        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }\n    memset(verify_payload, 0xff, 32);'),
+		('                uint8_t *val = calloc(1, 2 + vendorParamByteString.len);\n                if (val) {',
+		 '                if (vendorParamByteString.len > SIZE_MAX - 2u) {\n                    CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                }\n                uint8_t *val = calloc(1, 2 + vendorParamByteString.len);\n                if (!val) {\n                    CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                }\n                {'),
+		('        if (forceChangePin) {\n            resetPersistentPinUvAuthToken();\n            resetPinUvAuthToken();\n        }\n        uint8_t *dataf = (uint8_t *) calloc(1, 2 + minPinLengthRPIDs_len * RP_ID_HASH_LEN);',
+		 '        uint8_t *dataf = (uint8_t *) calloc(1, 2 + minPinLengthRPIDs_len * RP_ID_HASH_LEN);\n        if (!dataf) {\n            CBOR_ERROR(CTAP2_ERR_PROCESSING);\n        }\n        if (forceChangePin) {\n            resetPersistentPinUvAuthToken();\n            resetPinUvAuthToken();\n        }'),
+	),
+}
+for _name, _replacements in ERROR_PATCHES.items():
+	PATCHES[_name] = PATCHES.get(_name, ()) + _replacements
+
+
 USB = 'pico-keys-sdk/src/usb/usb.c'
 HID = 'pico-keys-sdk/src/usb/hid/hid.c'
 USB_MASKS = {
@@ -88,10 +141,13 @@ def usb_patches(usb):
 	}
 
 
-def stage(root):
+def stage(root, static_usb=True):
 	# 全ての置換条件が成立するまで書き込まない。
 	outputs = {}
-	for name, replacements in {**PATCHES, **usb_patches((root / USB).read_text(encoding='utf-8'))}.items():
+	patches = dict(PATCHES)
+	if static_usb:
+		patches.update(usb_patches((root / USB).read_text(encoding='utf-8')))
+	for name, replacements in patches.items():
 		path = root / name
 		text = path.read_text(encoding='utf-8')
 		for old, new in replacements:
@@ -106,9 +162,10 @@ def stage(root):
 def main():
 	p = argparse.ArgumentParser(description=__doc__)
 	p.add_argument('stage', type=Path)
+	p.add_argument('--host', action='store_true', help='Local emulator only; retain host USB allocation')
 	a = p.parse_args()
 	try:
-		stage(a.stage)
+		stage(a.stage, static_usb=not a.host)
 	except (OSError, ValueError) as e:
 		print(e, file=sys.stderr)
 		return 1

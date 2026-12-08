@@ -62,6 +62,20 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual(reverse[72], 39)
 		self.assertEqual(reverse[80], 40)
 
+	def test_explicit_debounce(self):
+		data = {'version': 1, 'layout': [[['KC_NO']*44] for _ in range(5)], 'settings': {'debounce': 8}}
+		image, report = convert_complete(data, debounce_ms=5)
+		_, _, ext = parts(image)
+		self.assertEqual((len(ext), ext[4], ext[7]), (24, 4, 5))
+		self.assertEqual(report['configured_debounce_ms'], 5)
+		self.assertEqual(report['unconverted_settings'], {'debounce': 8})
+		from history_backup_image import validate_complete_image
+		validate_complete_image(image)
+		for invalid in (-1, 101, True, 1.5):
+			with self.assertRaisesRegex(ValueError, 'explicit debounce'):
+				convert_complete(data, debounce_ms=invalid)
+		self.assertEqual(parts(convert_complete(data)[0])[2], b'')
+
 	def test_tapping_term(self):
 		data = {'version': 1, 'layout': [[['KC_NO']*44] for _ in range(5)], 'settings': {'7': 240, '8': 1}}
 		image, report = convert_complete(data)
@@ -232,6 +246,8 @@ class CompleteImportTest(unittest.TestCase):
 			data['settings']['7'] = 240
 			path.write_bytes(convert_complete(data)[0])
 			subprocess.run([os.environ['KEYCORE_VIAL_COMPLETE_DECODER'], str(path), 'expanded', '240'], check=True)
+			path.write_bytes(convert_complete(data, debounce_ms=5)[0])
+			subprocess.run([os.environ['KEYCORE_VIAL_COMPLETE_DECODER'], str(path), 'expanded', '240', '5'], check=True)
 
 
 if __name__ == '__main__':
