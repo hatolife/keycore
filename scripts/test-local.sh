@@ -44,6 +44,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/oath_manager_client.js
 	node tests/oath_manager_ui.js
 	node tests/oath_binding_ui.js
+	node tests/oath_feature_ui.js
 	node tests/entropy_supplier.js
 	node tests/entropy_supplier_timeout.js
 	node tests/manager_passkeys.js

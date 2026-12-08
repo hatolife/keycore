@@ -141,7 +141,7 @@ return Object.freeze({readImage,clipboardImage});
 if(typeof module!=='undefined'&&module.exports){ module.exports=KeyCoreOathQr; }
 const KeyCoreOathManager=(()=>{
 const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
-const prefix='/api/v1/oath-',paths=new Set(['list','bindings','prepare','auth-begin','commit','cancel'].map(x=>prefix+x).concat('/api/v1/owner-authenticate'));
+const prefix='/api/v1/oath-',paths=new Set(['list','bindings','feature-status','feature-lock','prepare','auth-begin','commit','cancel'].map(x=>prefix+x).concat('/api/v1/owner-authenticate'));
 const maxId=0xffffffffffffffffn,maxList=12+5*(18+512),maxBindings=4096,decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 const fail=()=>{throw Error('OATH操作を確認できませんでした。');};
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
@@ -189,32 +189,32 @@ const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||d
 request.abort=()=>{if(pending)pending.abort();};return request;
 }
 function createClient(request,{wall=()=>Date.now(),monotonic=()=>performance.now()}={}){
-if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null;
+if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null,featureTarget=0n,featureUntil=0;
 function wipeCode(){if(lastCode)lastCode.fill(0);lastCode=null;}
-function invalidate(){++epoch;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
+function invalidate(){++epoch;featureTarget=0n;featureUntil=0;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
 function current(e){if(e!==epoch)fail();}
 async function send(e,path,body,min,max=min){
 let data;try{current(e);data=await request(path,body);current(e);if(!(data instanceof Uint8Array)||data.length<min||data.length>max)fail();return data;}catch(error){if(data instanceof Uint8Array)data.fill(0);throw error;}finally{body.fill(0);}
 }
 async function refresh(){
-if(busy)return null;busy=true;catalog=bindings=null;wipeCode();const e=epoch;
+if(busy||featureTarget)return null;busy=true;catalog=bindings=null;wipeCode();const e=epoch;
 try{const data=await send(e,prefix+'list',new Uint8Array(0),12,maxList);try{catalog=decodeList(data);return catalog;}finally{data.fill(0);}}catch{return null;}finally{busy=false;}
 }
 async function refreshBindings(){
-if(busy||!catalog)return null;busy=true;bindings=null;wipeCode();const e=epoch;
+if(busy||featureTarget||!catalog)return null;busy=true;bindings=null;wipeCode();const e=epoch;
 try{const data=await send(e,prefix+'bindings',new Uint8Array(0),38,maxBindings);try{bindings=decodeBindings(data,catalog);return bindings;}finally{data.fill(0);}}catch{return null;}finally{busy=false;}
 }
 function validPassword(b){return b instanceof Uint8Array&&b.length>=8&&b.length<=128;}
-async function operate(body,password,expected,{maxPrepareMs=null}={}){
+async function operate(body,password,expected,{maxPrepareMs=null,prepareOnly=false}={}){
 let target=0n,dispatched=false;const e=epoch;
-if(busy||!validPassword(password)){body.fill(0);if(password instanceof Uint8Array)password.fill(0);return {status:'denied'};}
+if(busy||featureTarget||!validPassword(password)){body.fill(0);if(password instanceof Uint8Array)password.fill(0);return {status:'denied'};}
 busy=true;wipeCode();catalog=bindings=null;
 try{
 const start=monotonic(),prepared=await send(e,prefix+'prepare',body,8);try{target=view(prepared).getBigUint64(0,true);}finally{prepared.fill(0);}if(!validId(target))fail();
 const elapsed=monotonic()-start;if(maxPrepareMs!==null&&(!Number.isFinite(elapsed)||elapsed<0||elapsed>maxPrepareMs))fail();
 const challenge=await send(e,prefix+'auth-begin',idFrame(target),4);
 try{if(!view(challenge).getUint32(0,true))fail();const auth=new Uint8Array(4+password.length);auth.set(challenge);auth.set(password,4);password.fill(0);await send(e,'/api/v1/owner-authenticate',auth,0);}finally{challenge.fill(0);}
-current(e);dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9,17);
+current(e);if(prepareOnly){const age=monotonic()-start;if(!Number.isFinite(age)||age<0||age>=30000)fail();featureTarget=target;featureUntil=start+30000;return {status:'prepared'};}dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9,17);
 try{
 const id=view(reply).getBigUint64(0,true),digits=reply[8];if(reply.length!==9+digits||![0,6,8].includes(digits))fail();
 if(expected.kind==='register'){if(!validId(id)||digits)fail();return {status:'saved',id};}
@@ -243,6 +243,24 @@ const id=row===null?0n:row.id,old=bindings.entries.find(e=>e.layer===layer&&e.ke
 if((old?.id||0n)===id||(!old&&bindings.entries.length>=bindings.capacity))return reject(password);
 const b=new Uint8Array(15);b[0]=6;view(b).setUint32(1,bindings.generation,true);view(b).setBigUint64(5,id,true);b[13]=layer;b[14]=key;return operate(b,password,{kind:'binding'});
 }
+function prepareFeature(password){return operate(new Uint8Array([7]),password,{kind:'feature'},{prepareOnly:true});}
+async function finishFeature(confirmed){
+if(busy||!featureTarget||confirmed!==true)return {status:'denied'};
+const target=featureTarget,until=featureUntil,e=epoch;featureTarget=0n;featureUntil=0;busy=true;
+let dispatched=false;try{
+const now=monotonic();if(!Number.isFinite(now)||now<until-30000||now>=until){await send(e,prefix+'cancel',idFrame(target),0);return {status:'denied'};}
+dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9);try{if(reply.some(Boolean))fail();return {status:'saved'};}finally{reply.fill(0);}
+}catch{return {status:dispatched?'unknown':'denied'};}finally{busy=false;}
+}
+async function cancelFeature(){
+if(busy||!featureTarget)return false;const target=featureTarget,e=epoch;featureTarget=0n;featureUntil=0;busy=true;
+try{await send(e,prefix+'cancel',idFrame(target),0);return true;}catch{return false;}finally{busy=false;}
+}
+async function featureState(lock=false){
+if(busy||(!lock&&featureTarget))return null;busy=true;wipeCode();const e=epoch;
+if(lock){featureTarget=0n;featureUntil=0;catalog=bindings=null;}
+try{const b=await send(e,prefix+(lock?'feature-lock':'feature-status'),new Uint8Array(0),1);try{if(b[0]>2||(lock&&b[0]===2))fail();return b[0];}finally{b.fill(0);}}catch{return null;}finally{busy=false;}
+}
 function synchronize(password,confirmed){
 if(busy||confirmed!==true)return reject(password);const utc=wall();if(!Number.isSafeInteger(utc)||utc<0)return reject(password);
 const b=new Uint8Array(13);b[0]=3;view(b).setBigUint64(1,BigInt(utc),true);view(b).setUint32(9,1000,true);return operate(b,password,{kind:'sync'},{maxPrepareMs:1000});
@@ -251,7 +269,7 @@ function read(row,mode,password,confirmed){
 if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!['display','copy'].includes(mode))return reject(password);
 const b=new Uint8Array(9);b[0]=mode==='display'?4:5;view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'read',id:row.id,digits:row.digits,mode});
 }
-return Object.freeze({refresh,refreshBindings,setBinding,register,remove,synchronize,read,invalidate,wipeCode});
+return Object.freeze({refresh,refreshBindings,setBinding,register,remove,synchronize,read,invalidate,wipeCode,prepareFeature,finishFeature,cancelFeature,featureState});
 }
 return Object.freeze({createHttpRequest,createClient,decodeList,decodeBindings});
 })();
@@ -270,8 +288,9 @@ const type=select('方式',['totp','hotp']),algorithm=select('ハッシュ',['SH
 const image=input('file','QR画像'),preview=button('登録候補を確認'),candidateInfo=el('p'),confirmRegister=input('checkbox','登録内容を確認'),confirmDelete=input('checkbox','削除対象を確認');
 const refresh=button('一覧を取得'),register=button('この内容を登録'),discard=button('登録候補を破棄'),remove=button('選択項目を削除'),sync=button('PC時刻を同期'),show=button('コード表示'),getCopy=button('コピー用コード取得'),copy=button('クリップボードにコピー');
 const bindingRefresh=button('キー割当一覧を取得'),position=select('物理キー割当位置',[]),bindingInfo=el('p'),confirmBinding=input('checkbox','キー割当変更を確認'),bind=button('選択項目を割当'),unbind=button('キー割当を解除');
+const featureInfo=el('p','解除状態: 未確認'),featureRefresh=button('解除状態を取得'),featurePrepare=button('物理OTP解除を準備'),featureCommit=button('物理承認後に解除'),featureCancel=button('解除準備を取消'),featureLock=button('物理OTPをロック');
 status.setAttribute('role','status');password.maxLength=128;secret.maxLength=4096;issuer.maxLength=account.maxLength=256;period.min='15';period.max='120';period.value='30';counter.maxLength=20;counter.value='0';image.accept='image/png,image/jpeg,image/webp';
-let active=true,busy=false,epoch=0,catalog=null,bindings=null,positions=new Map(),candidate=null,previewTimer=null,codeTimer=null,copyBytes=null,previewUntil=0,codeUntil=0;
+let active=true,busy=false,epoch=0,catalog=null,bindings=null,positions=new Map(),candidate=null,previewTimer=null,codeTimer=null,copyBytes=null,previewUntil=0,codeUntil=0,featureState=null,featurePrepared=false;
 const selected=()=>catalog?.rows.find(r=>r.id.toString()===rows.value)||null;
 function clearCode(){if(codeTimer!==null)clearTimeout(codeTimer);codeTimer=null;codeUntil=0;if(copyBytes)copyBytes.fill(0);copyBytes=null;client.wipeCode();code.textContent='';}
 function clearCandidate(){if(previewTimer!==null)clearTimeout(previewTimer);previewTimer=null;previewUntil=0;if(candidate?.secret)candidate.secret.fill(0);candidate=null;secret.value='';image.value='';candidateInfo.textContent='';confirmRegister.checked=false;}
@@ -285,17 +304,20 @@ bindings=value;const existing=new Map(value.entries.map(e=>[e.layer*64+e.key,e.i
 for(let l=0;l<value.layers;++l)for(let k=0;k<value.keys;++k){if(!(value.allowed&(1n<<BigInt(k))))continue;const id=existing.get(l*64+k)||0n,r=catalog.rows.find(row=>row.id===id),v=l+':'+k,o=el('option','L'+l+' Key'+k+(r?' — '+(r.issuer?r.issuer+' / ':'')+r.account:''));o.value=v;positions.set(v,{layer:l,key:k,id});position.append(o);}
 position.value=positions.keys().next().value||'';selectBinding();
 }
+function drawFeature(value){featureState=value;featureInfo.textContent='解除状態（最終確認）: '+(['無効','ロック中','解除済み（入力条件は別途必要）'][value]||'未確認');}
 function controls(){
-const locked=!active||busy,row=selected();
+const locked=!active||busy||featurePrepared,row=selected();
 for(const e of [refresh,password,secret,issuer,account,type,algorithm,digits,image,preview,sync])e.disabled=locked;
 period.disabled=locked||type.value!=='totp';counter.disabled=locked||type.value!=='hotp';rows.disabled=locked||!catalog;
 confirmRegister.disabled=locked||!candidate||!catalog;register.disabled=confirmRegister.disabled||!confirmRegister.checked;discard.disabled=locked||!candidate;
 confirmDelete.disabled=locked||!row;remove.disabled=confirmDelete.disabled||!confirmDelete.checked;
 const p=selectedPosition();bindingRefresh.disabled=locked||!catalog||typeof client.refreshBindings!=='function';position.disabled=locked||!bindings||!p;
 confirmBinding.disabled=position.disabled;bind.disabled=position.disabled||!confirmBinding.checked||!row||p.id===row.id||(!p.id&&bindings.entries.length>=bindings.capacity);unbind.disabled=position.disabled||!confirmBinding.checked||!p.id;
+const featureLocked=!active||busy||typeof client.featureState!=='function';
+featureRefresh.disabled=featureLocked||featurePrepared;featurePrepare.disabled=featureLocked||featurePrepared||typeof client.prepareFeature!=='function'||!(featureState===1||featureState===2);featureCommit.disabled=featureLocked||!featurePrepared;featureCancel.disabled=featureCommit.disabled;featureLock.disabled=featureLocked;
 show.disabled=locked||!row||row.exhausted;getCopy.disabled=show.disabled||typeof clipboard?.writeText!=='function';copy.disabled=locked||!copyBytes||typeof clipboard?.writeText!=='function';
 }
-function reset(){++epoch;client.invalidate();clearCode();clearCandidate();clearCatalog();password.value=issuer.value=account.value='';controls();}
+function reset(){++epoch;client.invalidate();featurePrepared=false;drawFeature(null);clearCode();clearCandidate();clearCatalog();password.value=issuer.value=account.value='';controls();}
 function draw(value){clearCatalog();catalog=value;if(!value)return;catalogInfo.textContent='登録済み '+value.rows.length+' 件';for(const r of value.rows){const o=el('option',(r.issuer?r.issuer+' / ':'')+r.account+' ('+r.type.toUpperCase()+')');o.value=r.id.toString();rows.append(o);}rows.value=value.rows.length?value.rows[0].id.toString():'';selectRow();}
 function selectRow(){clearCode();confirmDelete.checked=confirmBinding.checked=false;const r=selected();details.textContent=r?(r.issuer?r.issuer+' / ':'')+r.account+' / '+r.type.toUpperCase()+' / '+r.algorithm+' / '+r.digits+'桁'+(r.exhausted?' / カウンター枯渇':''):'';controls();}
 function keepCandidate(record){
@@ -319,7 +341,12 @@ if(result.mode==='display'){code.textContent=new TextDecoder().decode(result.cod
 else{copyBytes=result.code;status.textContent='5秒以内に「クリップボードにコピー」を押してください。';}
 codeUntil=performance.now()+5000;codeTimer=setTimeout(()=>{clearCode();controls();},5000);
 }
-async function operate(fn){return run(async e=>{clearCode();const result=await fn(pass());if(!valid(e)){if(result.code)result.code.fill(0);return;}clearCatalog();clearCandidate();showResult(result);});}
+async function operate(fn){return run(async e=>{clearCode();drawFeature(null);const result=await fn(pass());if(!valid(e)){if(result.code)result.code.fill(0);return;}clearCatalog();clearCandidate();showResult(result);});}
+featureRefresh.onclick=()=>{if(featureRefresh.disabled)return;return run(async e=>{clearCode();drawFeature(null);const value=await client.featureState();if(valid(e))drawFeature(value);});};
+featurePrepare.onclick=()=>{if(featurePrepare.disabled)return;return run(async e=>{clearCode();clearCandidate();clearCatalog();drawFeature(null);const result=await client.prepareFeature(pass());if(!valid(e))return;featurePrepared=result.status==='prepared';status.textContent=featurePrepared?'本体で新規物理承認を行い、30秒の予約期限内に解除を確定してください。':'解除準備は拒否されました。';});};
+featureCommit.onclick=()=>{if(featureCommit.disabled)return;return run(async e=>{featurePrepared=false;const result=await client.finishFeature(true);if(!valid(e))return;status.textContent=result.status==='saved'?'解除応答を確認しました。':'解除結果を確認できません。自動再送しません。';const value=await client.featureState();if(valid(e))drawFeature(value);});};
+featureCancel.onclick=()=>{if(featureCancel.disabled)return;return run(async e=>{featurePrepared=false;const ok=await client.cancelFeature();if(valid(e))status.textContent=ok?'解除準備を取り消しました。':'取消結果不明。必要なら手動ロックしてください。';});};
+featureLock.onclick=()=>{if(featureLock.disabled)return;return run(async e=>{featurePrepared=false;drawFeature(null);clearCode();clearCatalog();clearCandidate();password.value='';const value=await client.featureState(true);if(valid(e)){drawFeature(value);status.textContent=value===null?'ロック結果不明。本体の状態を確認してください。':'物理OTPをロックしました。';}});};
 refresh.onclick=()=>run(async e=>{clearCode();clearCandidate();const value=await client.refresh();if(!valid(e))return;draw(value);status.textContent=value?'一覧取得完了。':'取得できません。所有者ログインと保存庫解除を確認してください。';});
 bindingRefresh.onclick=()=>{if(bindingRefresh.disabled)return;return run(async e=>{clearCode();clearBindings();const value=await client.refreshBindings();if(!valid(e))return;drawBindings(value);status.textContent=bindings?'キー割当一覧取得完了。':'割当一覧を取得できません。登録一覧を再取得してください。';});};
 bind.onclick=()=>{if(bind.disabled)return;const p=selectedPosition(),r=selected();return operate(pw=>client.setBinding(p.layer,p.key,r,pw,true));};
@@ -336,7 +363,7 @@ show.onclick=()=>{if(show.disabled)return;const r=selected();return operate(p=>c
 getCopy.onclick=()=>{if(getCopy.disabled)return;const r=selected();return operate(p=>client.read(r,'copy',p,true));};
 copy.onclick=async()=>{if(copy.disabled)return;if(performance.now()>=codeUntil){clearCode();controls();return;}const e=epoch;let pending;try{pending=clipboard.writeText(new TextDecoder().decode(copyBytes));}catch{clearCode();controls();status.textContent='コピーできませんでした。';return;}clearCode();controls();try{await pending;if(valid(e))status.textContent='コピーしました。クリップボード履歴に残る場合があります。';}catch{if(valid(e))status.textContent='コピーできませんでした。';}};
 rows.onchange=selectRow;position.onchange=selectBinding;type.onchange=confirmRegister.onchange=confirmDelete.onchange=confirmBinding.onchange=controls;
-section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,copy,code,el('h3','物理キー割当'),el('p','L/Keyは機器のレイヤー番号と物理キー番号です。変更には再認証と機器での物理承認が必要です。'),bindingRefresh,label('割当位置',position),bindingInfo,label('キー割当変更を確認しました',confirmBinding),bind,unbind,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
+section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,copy,code,el('h3','物理OTP解除'),featureInfo,featureRefresh,featurePrepare,featureCommit,featureCancel,featureLock,el('p','解除は本体の用途限定設定と新規物理承認が必要です。表示は取得時点の状態です。'),el('h3','物理キー割当'),el('p','L/Keyは機器のレイヤー番号と物理キー番号です。変更には再認証と機器での物理承認が必要です。'),bindingRefresh,label('割当位置',position),bindingInfo,label('キー割当変更を確認しました',confirmBinding),bind,unbind,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
 root.replaceChildren(section);controls();
 return {reset,clear(){reset();active=false;controls();root.replaceChildren();}};
 }
@@ -348,5 +375,5 @@ const editor=mountOwner(document.getElementById('editor'),csrf,{beforeOperation:
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="9ELGDGMRn6K5X7OHOB919qZp7P45idhpWUk6BfvWbic=";
+static constexpr char hash[]="k+WP96N/os/oxClP7O9JO7uhoF1U3F2z7KDw3oLDijU=";
 }}
