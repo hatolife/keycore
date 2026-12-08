@@ -142,3 +142,7 @@ OathHidDeliveryを追加。物理/Manager出力元、論理ID・USB接続・解�
 ## 2026-12-08 OATH共通取得ゲートとHID配送の接続
 
 queueOathHidを追加。既存OathRecordOutputの同じインスタンスを借用し、表示・コピーと共通の取得制限・保存確定・TOTP時刻を維持する。物理証拠を必須、Manager HIDでは再認証も必須とし、保存済みコードのみHID配送へ渡す。数値・数字列の作業バッファを消去。実OathRecordOutput/OathClock/OathHidDeliveryと模擬Store/Port/計算でGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、依存・試験対象blob照合済み。実Manager/物理走査からの共通インスタンス呼出し、実DEK/共有排他/送信中状態照合、TinyUSB接続、全体回帰・ARM・実機は未完了。
+
+## 2026-12-08 OATH HID共有排他の引継ぎ
+
+OathHidSessionを追加。共有書込み排他内で配送を予約し、書込み終了後の同一同期処理で読取り排他を取得するまで数字を送信しない。引継ぎ失敗・認可失効・送信完了・取消で配送と排他を終了する。模擬Coordinator/Portと実配送処理を用いたGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、blob照合済み。実ManagerWriteCoordinatorとの結合、実物理承認・解除鍵・TinyUSB接続、全体回帰・ARM・実機は未完了。
