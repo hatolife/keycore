@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: GCC/Clang ASan/UBSan各共通129・SS44標準33/拡張6、sanitized一括完走。実ブラウザOrigin・追加構成回帰残り。
+進捗: sanitized完走、allのC++各168/168。実ブラウザOriginは環境制限、M4混合バックアップ一過性失敗は0031で追跡。
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -216,3 +216,7 @@ Manager実ブラウザ試験に明示診断用 `--case mock|origin` を追加。
 取得後、13/13 UF2のSHA256、RP2040 family ID、各ブロックのマジック・連続番号・総数、生成元パス13件、コミットと空のworktree-statusを照合した。予約領域検査はreserved 1865、split-v2 1865、history48 2257、initial-unified 2912ブロックPASS。生成専用workflowでホスト試験は実施していない。既存のbasic5/all13模擬試験と利用者のWSL基本4構成の手動生成実績を維持する。
 
 これで一括スクリプトのLinux実ビルド・集約経路は検証済み。Ubuntu 26.04 WSLでの一括実行は未実施であり、環境固有の受入のみ残る。実機試験や評価版の製品有効化を意味しない。
+
+### 2026-12-08 all回帰の混合バックアップ失敗
+
+固定ソース1cf57d0相当にOATH/NKRO追加試験と今回の試験修正を反映（blob照合）。test-local.sh allはGCC/Clang ASan/UBSan共通129・SS44標準33・拡張6が各168/168合格した後、test_backup_mixed.pyのtest_protected_keyで正しい試験用鍵パスフレーズの復号がBackupCryptoErrorとなり終了コード1。GnuPG 2.4.7/libgcrypt 1.11.0。単独4/4および保護鍵試験5回追加実行は成功したが原因は未確定。混合形式から指定方式以外の鍵パケットを除く局所試作は秘密鍵キャッシュで誤パスフレーズ拒否試験が失敗したため不採用。元の製品コードに戻し両blobを照合済み。M4の0031で鍵キャッシュ・対称鍵試行・agent起動の影響を調査する。合否条件は緩和しない。実ユーザーの鍵は使用していない。
