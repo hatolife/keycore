@@ -1,4 +1,5 @@
 import unittest
+import hashlib
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from test_recovery_inventory_ui import record
@@ -75,6 +76,69 @@ class RevocationTest(unittest.TestCase):
 		self.device.select_option('lost')
 		self.assertEqual(self.rows.first.get_by_role('combobox').input_value(),'pending')
 
+	def enable_progress(self):
+		# この環境はfile/HTTPナビゲーションを拒否するため、SHA-256と暗号アダプターのみを模擬する。
+		self.page.expose_function('testDigest',lambda data:list(hashlib.sha256(bytes(data)).digest()))
+		self.page.evaluate('''()=>{
+			Object.defineProperty(crypto,'subtle',{value:{digest:async (name,data)=>Uint8Array.from(await testDigest(Array.from(data))).buffer}});
+			window.saved=null;window.delay=false;window.released=false;
+			window.dispose=renderRecoveryRevocation(document.querySelector('main'),inventory,{
+				MAX_CIPHER:1024,
+				async encryptProgress(plain,password){window.plain=plain;window.saved=plain.slice();if(delay){await new Promise(resolve=>window.release=resolve);}window.released=true;return window.cipher=new Uint8Array([9,8,7]);},
+				async decryptProgress(cipher,password){window.importedCipher=cipher;if(password==='wrong'){throw Error('bad password');}return window.importedPlain=saved.slice();}
+			});
+		}''')
+		self.device.select_option('lost')
+
+	def set_progress(self, value):
+		self.rows.first.get_by_role('combobox').select_option(value)
+		self.rows.first.get_by_role('button').click()
+
+	def test_encrypted_progress_roundtrip(self):
+		self.enable_progress()
+		self.set_progress('checking')
+		password=self.page.get_by_label('進捗ファイルのパスフレーズ')
+		confirm=self.page.get_by_label('保存用パスフレーズの再入力')
+		password.fill('test-long-password');confirm.fill('test-long-password')
+		self.page.get_by_role('button',name='進捗を暗号化して保存').click()
+		link=self.page.get_by_role('link',name='keycore-revocation-progress.pgp');link.wait_for()
+		self.assertTrue(link.get_attribute('href').startswith('blob:'))
+		self.assertTrue(self.page.evaluate('plain.every(x=>x===0)&&cipher.every(x=>x===0)'))
+		self.assertEqual(password.input_value(),'')
+		self.set_progress('deferred')
+		self.assertEqual(link.count(),0)
+		def load(pwd,ack=True):
+			self.page.get_by_label('暗号化進捗ファイル').set_input_files(dict(name='fixture.pgp',mimeType='application/octet-stream',buffer=b'test'))
+			password.fill(pwd)
+			if ack:self.page.get_by_label('現在の台帳への進捗置換を確認した').check()
+			self.page.get_by_role('button',name='進捗を復号して置換').click()
+			self.page.wait_for_function('!Array.from(document.querySelectorAll("fieldset button")).some(b=>b.disabled)')
+		load('test-long-password',False)
+		self.assertEqual(self.rows.first.get_by_role('combobox').input_value(),'deferred')
+		load('wrong')
+		self.assertEqual(self.rows.first.get_by_role('combobox').input_value(),'deferred')
+		self.assertTrue(self.page.evaluate('importedCipher.every(x=>x===0)'))
+		load('test-long-password')
+		self.assertEqual(self.rows.first.get_by_role('combobox').input_value(),'checking')
+		self.assertTrue(self.page.evaluate('importedPlain.every(x=>x===0)&&importedCipher.every(x=>x===0)'))
+		self.set_progress('deferred');self.page.evaluate('saved[8]^=1');load('test-long-password')
+		self.assertEqual(self.rows.first.get_by_role('combobox').input_value(),'deferred')
+
+	def test_stale_encrypted_progress(self):
+		self.enable_progress();self.set_progress('checking')
+		self.page.evaluate('delay=true')
+		def start():
+			self.page.get_by_label('進捗ファイルのパスフレーズ').fill('test-long-password')
+			self.page.get_by_label('保存用パスフレーズの再入力').fill('test-long-password')
+			self.page.get_by_role('button',name='進捗を暗号化して保存').click()
+			self.page.wait_for_function('typeof release==="function"')
+		start();self.set_progress('deferred');self.page.evaluate('release()')
+		self.page.wait_for_function('released&&cipher.every(x=>x===0)')
+		self.assertEqual(self.page.get_by_role('link').count(),0)
+		self.page.evaluate('release=null;released=false');start();self.page.evaluate('dispose();release()')
+		self.page.wait_for_function('released&&cipher.every(x=>x===0)')
+		self.assertEqual(self.page.locator('main').inner_text(),'')
+		self.assertTrue(self.page.evaluate('plain.every(x=>x===0)'))
 
 if __name__ == '__main__':
 	unittest.main()

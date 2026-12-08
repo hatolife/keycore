@@ -50,6 +50,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/manager_entropy_ui.js
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
+	node tests/recovery_revocation_progress.js
 	node tests/history_import_online.js
 	node tests/manager_history.js
 	node tests/manager_history_edit_page.js

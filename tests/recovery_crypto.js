@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),library=fs.readFileSync(process.env.KEYCORE_OPENPGP_JS);
 assert.equal(crypto.createHash('sha256').update(library).digest('hex'),'5c2c44a97f16aee9ff1b7bfdc483b63a3139ad830d81ec5f61c1c0c0e5618ba5');
-const adapter=vm.runInThisContext([library.toString('utf8'),...['kckm.js','backup_document.js','recovery_crypto.js'].map(p=>fs.readFileSync(path.join(root,'configurator',p),'utf8'))].join('\n')+'\n;RecoveryCrypto;');
+const adapter=vm.runInThisContext([library.toString('utf8'),...['kckm.js','backup_document.js','recovery_revocation.js','recovery_crypto.js'].map(p=>fs.readFileSync(path.join(root,'configurator',p),'utf8'))].join('\n')+'\n;RecoveryCrypto;');
 const encoder=new TextEncoder(),password='試験専用の十分に長いパスフレーズ',keyPassword='試験専用の別の長い鍵パスフレーズ';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'keycore-browser-crypto-'));
 const home=name=>{const dir=path.join(temp,name);fs.mkdirSync(dir,{mode:0o700});return dir;};
@@ -45,6 +45,23 @@ async function main(){
 	await assert.rejects(adapter.inspectPublic(privateData));await assert.rejects(adapter.encrypt(plain,[{...recipient,fingerprint:'A'.repeat(40)}],null));await assert.rejects(adapter.encrypt(plain,[recipient,recipient],null));
 	await assert.rejects(adapter.generate('weak','short'));await assert.rejects(adapter.encrypt(plain,[],'short'));await assert.rejects(adapter.encrypt(encoder.encode('{}'),[],password));
 	const malformed=Uint8Array.from(gpg(homes[2],['--passphrase',password,'--rfc4880','--cipher-algo','AES256','--symmetric'],Buffer.from('{}')));await assert.rejects(adapter.decrypt(malformed,'passphrase',password));
+	// 失効進捗は既存バックアップと別形式で、元台帳全体に拘束される。
+	const inventory=RecoveryBackup.decode(plain).sections.inventory, id=inventory.items[0].id;
+	const progress=await RecoveryRevocationProgress.encode(inventory,new Map([[id,'checking']]));
+	try{
+		const cipher=await adapter.encryptProgress(progress,password);
+		assert.deepEqual(adapter.envelope(cipher),{publicKeys:0,passwords:1});
+		const decoded=await adapter.decryptProgress(cipher,password);
+		try{assert.deepEqual(decoded,progress);assert.deepEqual(await RecoveryRevocationProgress.restore(inventory,decoded),new Map([[id,'checking']]));}finally{decoded.fill(0);}
+		assert.deepEqual(Uint8Array.from(gpgDecrypt(homes[2],cipher,password)),progress);
+		const independent=Uint8Array.from(gpg(homes[2],['--rfc4880','--compress-algo','none','--cipher-algo','AES256','--passphrase',password,'--symmetric'],progress));
+		assert.deepEqual(await adapter.decryptProgress(independent,password),progress);
+		const corrupt=cipher.slice();corrupt[corrupt.length-12]^=1;
+		await assert.rejects(adapter.decryptProgress(corrupt,password));await assert.rejects(adapter.decryptProgress(cipher,'wrong'));
+		await assert.rejects(adapter.decrypt(cipher,'passphrase',password));await assert.rejects(adapter.encrypt(progress,[],password));
+		await assert.rejects(adapter.encryptProgress(plain,password));await assert.rejects(adapter.decryptProgress(await adapter.encrypt(plain,[],password),password));
+		await assert.rejects(adapter.encryptProgress(progress.subarray(0,-1),password));
+	}finally{progress.fill(0);}
 	console.log('Recovery OpenPGP.js / GnuPG interoperability PASS');
 }
 main().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(()=>{for(const dir of homes){spawnSync('gpgconf',['--homedir',dir,'--kill','all']);}fs.rmSync(temp,{recursive:true,force:true});});

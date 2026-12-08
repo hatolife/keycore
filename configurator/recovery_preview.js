@@ -1,9 +1,9 @@
 // 完全性検証済みの平文を受け取る復旧画面。暗号処理は信頼済みアダプターに委ねる。
-function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClear=()=>{}, onSelectionChange=()=>{}){
+function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClear=()=>{}, onSelectionChange=()=>{}, progressCrypto=null){
 	const doc=root.ownerDocument, view=doc.defaultView;
-	let current=null, epoch=0, pending=null, disposed=false, refresh=()=>{};
+	let current=null, epoch=0, pending=null, disposed=false, refresh=()=>{}, disposeRevocation=()=>{};
 	const element=(tag,value)=>{const e=doc.createElement(tag);e.textContent=value;return e;};
-	function clear(){++epoch;current=null;refresh=()=>{};if(pending){pending.fill(0);}root.replaceChildren();onClear();}
+	function clear(){++epoch;disposeRevocation();disposeRevocation=()=>{};current=null;refresh=()=>{};if(pending){pending.fill(0);}root.replaceChildren();onClear();}
 	function dispose(){clear();disposed=true;view.removeEventListener('pagehide',clear);}
 	view.addEventListener('pagehide',clear);
 	// 復号済みバッファの所有権を受け取り、成否にかかわらず消去する。
@@ -29,7 +29,7 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClea
 			if(kind==='inventory'){
 				const inventory=doc.createElement('div');renderRecoveryInventory(inventory,data);section.append(inventory);
 				const revocation=doc.createElement('details');revocation.append(element('summary','盗難・紛失時の失効支援'));
-				const revocationRoot=doc.createElement('div');renderRecoveryRevocation(revocationRoot,data);revocation.append(revocationRoot);section.append(revocation);
+				const revocationRoot=doc.createElement('div');disposeRevocation=renderRecoveryRevocation(revocationRoot,data,progressCrypto);revocation.append(revocationRoot);section.append(revocation);
 			}else if(data.version===2){
 				const history=RecoveryBackup.deviceHistory(data,kind==='revision'),list=doc.createElement('ul');
 				if(kind==='keyboard'){

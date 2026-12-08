@@ -1,7 +1,42 @@
+// 失効進捗専用の固定長形式。台帳の厳格検証済み内容全体に拘束する。
+const RecoveryRevocationProgress=(()=>{
+	const codes=['pending','checking','confirmed','deferred','unknown'], header=40, entry=17;
+	const MAX_BYTES=header+1024*entry, fail=()=>{throw Error('失効進捗の形式・対象が不正です。');};
+	const hex=data=>Array.from(data,b=>b.toString(16).padStart(2,'0')).join('');
+	async function fingerprint(inventory){
+		const raw=new TextEncoder().encode(JSON.stringify(inventory));
+		try{return new Uint8Array(await crypto.subtle.digest('SHA-256',raw));}finally{raw.fill(0);}
+	}
+	function decode(data){
+		if(!(data instanceof Uint8Array)||data.length<header||data.length>MAX_BYTES||data[0]!==75||data[1]!==67||data[2]!==82||data[3]!==86||data[4]!==1||data[5]!==0){fail();}
+		const count=data[6]+256*data[7];if(count>1024||data.length!==header+entry*count){fail();}
+		let previous='';const states=new Map();
+		for(let i=0;i<count;++i){const off=header+i*entry,id=hex(data.subarray(off,off+16)),code=data[off+16];if(id<=previous||code<1||code>=codes.length){fail();}previous=id;states.set(id,codes[code]);}
+		return {fingerprint:hex(data.subarray(8,header)),states};
+	}
+	function check(inventory,states){
+		const items=new Map(inventory.items.map(item=>[item.id,item]));
+		if(!(states instanceof Map)||states.size>items.size){fail();}
+		for(const [id,state] of states){const item=items.get(id);if(!item||typeof id!=='string'||!/^[0-9a-f]{32}$/.test(id)||codes.indexOf(state)<=0||(state==='confirmed'&&['fido-pin','manager-pin'].includes(item.kind))){fail();}}
+	}
+	async function encode(inventory,states){
+		check(inventory,states);const entries=[...states].sort(([a],[b])=>a<b?-1:a>b?1:0);
+		const digest=await fingerprint(inventory),out=new Uint8Array(header+entry*entries.length);
+		out.set([75,67,82,86,1,0,entries.length&255,entries.length>>>8]);out.set(digest,8);digest.fill(0);
+		for(let i=0;i<entries.length;++i){const [id,state]=entries[i],off=header+i*entry;for(let j=0;j<16;++j){out[off+j]=parseInt(id.slice(j*2,j*2+2),16);}out[off+16]=codes.indexOf(state);}
+		return out;
+	}
+	async function restore(inventory,data){
+		const decoded=decode(data),digest=await fingerprint(inventory);
+		try{if(decoded.fingerprint!==hex(digest)){fail();}check(inventory,decoded.states);return decoded.states;}finally{digest.fill(0);}
+	}
+	return Object.freeze({MAX_BYTES,decode,encode,restore});
+})();
 // 復号・形式検証済みの台帳から、手動失効の対応一覧を作成する。実サービスへの操作は行わない。
-function renderRecoveryRevocation(root, inventory){
+function renderRecoveryRevocation(root, inventory, adapter=null){
 	root.replaceChildren();
 	const doc=root.ownerDocument, states=new Map();
+	let disposed=false, revision=0, busy=false, url=null, clearInputs=()=>{}, clearOutput=()=>{};
 	const element=(tag,value)=>{const e=doc.createElement(tag);e.textContent=value;return e;};
 	const labels={pending:'未対応',checking:'確認中',confirmed:'サービス側失効確認済み（利用者申告）',deferred:'保留',unknown:'確認不能'};
 	const passkeys=new Set(['fido2-discoverable','fido2-nondiscoverable','u2f']);
@@ -13,7 +48,10 @@ function renderRecoveryRevocation(root, inventory){
 	const none=element('option','機器名を選択');none.value='';select.append(none);
 	for(const device of devices){const option=element('option',device);option.value=device;select.append(option);}
 	const body=doc.createElement('div');
-	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。リンクを台帳から生成せず、既知の公式サイトを別途開いて確認してください。進捗はこの画面内のみで保持し、閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,body);
+	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。リンクを台帳から生成せず、既知の公式サイトを別途開いて確認してください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,body);
+
+	function invalidate(){++revision;if(url!==null){URL.revokeObjectURL(url);url=null;}clearOutput();}
+	function dispose(){disposed=true;invalidate();states.clear();clearInputs();root.replaceChildren();}
 	function show(){
 		body.replaceChildren();
 		if(!select.value){return;}
@@ -37,14 +75,50 @@ function renderRecoveryRevocation(root, inventory){
 			const result=element('div','');result.setAttribute('aria-live','polite');
 			choice.onchange=()=>{ack.checked=false;result.textContent='';};
 			apply.onclick=()=>{
-				if(!root.contains(apply)||select.value!==item.device){return;}
+				if(disposed||!root.contains(apply)||select.value!==item.device){return;}
 				const next=choice.value;
 				if(!Object.hasOwn(labels,next)||(next==='confirmed'&&(pin||!ack.checked))){result.textContent='サービス側の確認が必要です。';return;}
-				states.set(item.id,next);current.textContent=labels[next];ack.checked=false;result.textContent='利用者申告を記録しました。';
+				if(next==='pending'){states.delete(item.id);}else{states.set(item.id,next);}invalidate();current.textContent=labels[next];ack.checked=false;result.textContent='利用者申告を記録しました。';
 			};
 			progress.append(current,choice);if(!pin){progress.append(label);}progress.append(apply,result);
 		}
 		body.append(table);
 	}
-	select.onchange=()=>{if(root.contains(select)){show();}};
+	select.onchange=()=>{if(!disposed&&root.contains(select)){show();}};
+	if(adapter&&typeof adapter.encryptProgress==='function'&&typeof adapter.decryptProgress==='function'){
+		const panel=doc.createElement('fieldset');panel.append(element('legend','失効進捗の暗号化保存・再読込み'));
+		panel.append(element('p','元の台帳と完全に一致する進捗だけを復元します。暗号文の完全性は申告内容や作成者の本人性、最新版であることを保証しません。既存の進捗を置き換える場合は明示確認が必要です。'));
+		const input=(type,label)=>{const e=doc.createElement('input'), l=element('label',label+' ');e.type=type;e.autocomplete='off';e.spellcheck=false;l.append(e);panel.append(l);return e;};
+		const pass=input('password','進捗ファイルのパスフレーズ'), again=input('password','保存用パスフレーズの再入力'), file=input('file','暗号化進捗ファイル'), ack=input('checkbox','現在の台帳への進捗置換を確認した');file.accept='.pgp,.gpg,application/octet-stream';
+		const save=element('button','進捗を暗号化して保存'), load=element('button','進捗を復号して置換');save.type=load.type='button';
+		const status=element('p',''), output=doc.createElement('div');status.setAttribute('aria-live','polite');panel.append(save,load,status,output);root.append(panel);
+		clearInputs=()=>{pass.value=again.value=file.value='';ack.checked=false;};
+		clearOutput=()=>{output.replaceChildren();ack.checked=false;status.textContent='';};
+		function live(){return !disposed&&root.isConnected&&root.contains(panel);}
+		async function run(importing){
+			if(!live()||busy){return;}
+			const password=pass.value, confirmation=again.value, selected=file.files[0], confirmed=ack.checked;
+			invalidate();clearInputs();const expected=revision;
+			const valid=()=>live()&&revision===expected;
+			let plain=null,cipher=null;busy=true;save.disabled=load.disabled=true;status.textContent='処理中';
+			try{
+				if(importing){
+					if(!confirmed||!selected||!selected.size||selected.size>adapter.MAX_CIPHER){throw Error('confirmation required');}
+					cipher=new Uint8Array(await selected.arrayBuffer());if(!valid()||!cipher.length||cipher.length>adapter.MAX_CIPHER){throw Error('invalid input');}
+					plain=await adapter.decryptProgress(cipher,password);if(!valid()){return;}
+					const restored=await RecoveryRevocationProgress.restore(inventory,plain);if(!valid()){return;}
+					states.clear();for(const [id,state] of restored){states.set(id,state);}show();status.textContent='利用者申告の進捗を置き換えました。';
+				}else{
+					if(!password||password!==confirmation){throw Error('password mismatch');}
+					plain=await RecoveryRevocationProgress.encode(inventory,states);if(!valid()){return;}
+					cipher=await adapter.encryptProgress(plain,password);if(!valid()){return;}
+					if(!(cipher instanceof Uint8Array)||!cipher.length||cipher.length>adapter.MAX_CIPHER||cipher.buffer===plain.buffer){throw Error('invalid ciphertext');}
+					url=URL.createObjectURL(new Blob([cipher],{type:'application/octet-stream'}));const a=element('a','keycore-revocation-progress.pgp');a.href=url;a.download=a.textContent;output.append(a);status.textContent='暗号化進捗を作成しました。';
+				}
+			}catch(_){if(valid()){status.textContent='進捗の暗号化または復元に失敗しました。';}}
+			finally{if(plain instanceof Uint8Array){plain.fill(0);}if(cipher instanceof Uint8Array){cipher.fill(0);}busy=false;if(live()){save.disabled=load.disabled=false;}}
+		}
+		save.onclick=()=>run(false);load.onclick=()=>run(true);
+	}else{root.append(element('p','暗号化進捗の保存・読込みは利用できません。'));}
+	return dispose;
 }
