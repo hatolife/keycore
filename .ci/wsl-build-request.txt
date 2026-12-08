@@ -1,2 +1,0 @@
-Generate all aggregated UF2 on Linux
-main f7f68d73ab7d3b7d4339a46d14f993b802bd1570
