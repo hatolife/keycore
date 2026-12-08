@@ -131,3 +131,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0108](0108-split-acceptance.md) | M4 | 左右共通UF2・分割通信実機受入（M1〜M3引継ぎ） | 未着手 | 左右共通UF2生成済み。左右同一UF2・分割通信・波形の実機確認未着手。 | [0104](0104-hardware-acceptance.md) |
 | [0109](0109-configuration-acceptance.md) | M4 | 設定通信・物理設定許可実機受入（M1〜M3引継ぎ） | 作業中 | Pico WebHID読取り成功を継承。SS44 RAM変更・設定許可・対応構成の実機確認残り。 | [0104](0104-hardware-acceptance.md) |
 | [0110](0110-manager-acceptance.md) | M4 | Manager実機連携受入（M1〜M3引継ぎ） | 作業中 | Pico NCM基本動作成功を継承。SS44 Basic RAM編集/Vial・追加Manager実機確認残り。 | [0104](0104-hardware-acceptance.md) |
+| [0111](0111-open-issue-tree.md) | M4 | 未完了チケットの親子ツリー表示 | 作業中 | 一覧生成への未完了ツリー追加・回帰試験を実施する。 | [0089](0089-expansion.md) |
