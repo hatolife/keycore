@@ -95,7 +95,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0021](0021-oath-expansion.md) | M4 | TOTP/HOTP拡張 (G) | 作業中 | 鍵交換時のペア画像複製を削減、局所回帰合格。製品資源/独立アンカー・実master配線・固定依存回帰/ARM残り。 | [0089](0089-expansion.md) |
 | [0022](0022-pre-hardware-validation.md) | M1/M2/M3 | 実機前の回帰・評価 (F) | 完了 | 残作業を0102（M3残作業）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。 | [0089](0089-expansion.md) |
 | [0023](0023-additional-modules.md) | M2 | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
-| [0024](0024-local-management.md) | M4 | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | Secure再認証・通信失効の応答拘束を追加検証。独立アンカー/製品配線・固定依存回帰残り。 | [0089](0089-expansion.md) |
+| [0024](0024-local-management.md) | M4 | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | Secureパスキー選択式UI・再認証・台帳Routerをホスト結合。台帳/バックアップUI・製品配線/独立アンカー・回帰残り。 | [0089](0089-expansion.md) |
 | [0025](0025-manager-access.md) | M4 | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | Basic製品接続済み。Secure個体生成/暗号化保存・独立署名検証のホスト合格。実信頼登録/製品統合残り。 | [0024](0024-local-management.md) |
 | [0026](0026-passkey-management.md) | M4 | パスキー管理 (D/G) | 作業中 | 独立CM世代失効の固定Mbed TLSバックエンド試験もGCC/Clang合格。製品Provider/削除・Secure統合残り。 | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | M4 | パスキーのメモ・付加情報 (D/G) | 作業中 | C++台帳検証・Secure HTTP読取/編集・GUI・CM照合単体試験済み、製品の認証済みCM結合/Flash/TLS残り | [0024](0024-local-management.md) |
