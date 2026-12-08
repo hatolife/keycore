@@ -8,7 +8,7 @@ import struct
 import sys
 import zlib
 
-from import_vial import KEYS, MODS, action, coordinates
+from import_vial import KEYS, MODS, action, canonical, coordinates
 from import_vial_history import BOARD, convert_history
 
 RESERVED = (1 << 18) | (1 << 20) | (1 << 21)
@@ -43,13 +43,17 @@ def logical(value, plain=False):
 
 def macro_steps(rows, tap_delay):
 	steps, held, total = [], set(), 0
+	def append(step):
+		if len(steps) == 64:
+			raise ValueError('macro must balance press/release and fit 64 steps')
+		steps.append(step)
 	def wait(ms):
 		nonlocal total
 		integer(ms, 1, 5000, 'macro delay')
 		total += ms
 		if total > 20000:
 			raise ValueError('macro delay budget exceeded')
-		steps.append((2, 0, 0, ms))
+		append((2, 0, 0, ms))
 	def event(op, key):
 		if op == 0:
 			if key in held or len(held) == 8:
@@ -59,26 +63,50 @@ def macro_steps(rows, tap_delay):
 			if key not in held:
 				raise ValueError('unbalanced macro release')
 			held.remove(key)
-		steps.append((op, *key, 0))
+		append((op, *key, 0))
+	def tap(key):
+		event(0, key)
+		if tap_delay:
+			wait(tap_delay)
+		event(1, key)
+	def text_keys(value):
+		# US配列の印字可能ASCIIのみを変換し、文字列そのものは診断に出さない。
+		if held or not isinstance(value, str):
+			raise ValueError('unsupported macro action (text requires released keys)')
+		for ch in value:
+			if 'a' <= ch <= 'z':
+				key = (4 + ord(ch) - ord('a'), 0)
+			elif 'A' <= ch <= 'Z':
+				key = (4 + ord(ch) - ord('A'), 2)
+			elif ch in '1234567890':
+				key = (30 + '1234567890'.index(ch), 0)
+			elif ch in '!@#$%^&*()':
+				key = (30 + '!@#$%^&*()'.index(ch), 2)
+			elif ch in " -=[]\\;'`,./":
+				key = ((44,45,46,47,48,49,51,52,53,54,55,56)[" -=[]\\;'`,./".index(ch)], 0)
+			elif ch in '_+{}|:"~<>?':
+				key = ((45,46,47,48,49,51,52,53,54,55,56)['_+{}|:"~<>?'.index(ch)], 2)
+			else:
+				raise ValueError('unsupported macro action (non-ASCII text)')
+			tap(key)
 	for row in rows:
 		if not isinstance(row, list) or len(row) < 2:
 			raise ValueError('invalid macro action')
 		if row[0] == 'delay' and len(row) == 2:
 			wait(row[1])
+		elif row[0] == 'text' and len(row) == 2:
+			text_keys(row[1])
 		elif row[0] in ('tap', 'down', 'up'):
 			for value in row[1:]:
 				key = logical(value)
 				if key[0] and key[1]:
 					raise ValueError('modified macro key unsupported; use explicit modifiers')
 				if row[0] == 'tap':
-					event(0, key)
-					if tap_delay:
-						wait(tap_delay)
-					event(1, key)
+					tap(key)
 				else:
 					event(0 if row[0] == 'down' else 1, key)
 		else:
-			raise ValueError('unsupported macro action (including text)')
+			raise ValueError('unsupported macro action')
 	if held or not 1 <= len(steps) <= 64:
 		raise ValueError('macro must balance press/release and fit 64 steps')
 	return steps
@@ -113,7 +141,7 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 		used |= 1 << key
 	def values(key):
 		r, c = cells[key]
-		return [layer[r][c] for layer in layout]
+		return [canonical(layer[r][c]) for layer in layout]
 	def invariant(key, value):
 		v = values(key)
 		return v[0] == value and all(x in (value, 'KC_TRNS') for x in v[1:])
@@ -163,8 +191,9 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 		if all(x == 'KC_NO' for x in row):
 			continue
 		combo_term = integer(settings.get('2'), 1, 100, 'combo term (settings 2)')
-		inputs = [x for x in row[:4] if x != 'KC_NO']
-		if not 2 <= len(inputs) <= 4 or len(set(inputs)) != len(inputs) or row[:4] != inputs + ['KC_NO'] * (4-len(inputs)):
+		normalized = [canonical(x) for x in row[:4]]
+		inputs = [x for x in normalized if x != 'KC_NO']
+		if not 2 <= len(inputs) <= 4 or len(set(inputs)) != len(inputs) or normalized != inputs + ['KC_NO'] * (4-len(inputs)):
 			raise ValueError('invalid combo input count or padding')
 		for value in inputs:
 			if value not in KEYS:
@@ -199,23 +228,35 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 			if any(mask & old_mask and layers & old_layers for old_mask, old_layers, _, _ in rules):
 				raise ValueError('conflicting combo slot ' + str(i))
 			rules.append((mask, layers, u, m))
-	for row in overrides:
+	for index, row in enumerate(overrides):
 		if not isinstance(row, dict):
 			raise ValueError('invalid override slot')
 		if row.get('trigger') == row.get('replacement') == 'KC_NO':
 			continue
 		# 有効・押下時のみ・再登録なし・別キーで解除なしに限定する。
-		if integer(row.get('options'), 0, 255, 'override options') != 0xb1:
-			raise ValueError('unsupported override options (requires 0xb1)')
+		options = integer(row.get('options'), 0, 255, 'override options')
+		if options not in (0xb1, 0xb9):
+			raise ValueError('unsupported override options (slot %d, requires 0xb1 or 0xb9)' % index)
 		u, _ = logical(row.get('trigger'), plain=True)
 		v, mods = logical(row.get('replacement'))
 		req = integer(row.get('trigger_mods'), 1, 255, 'required modifiers')
 		neg = integer(row.get('negative_mod_mask'), 0, 255, 'negative modifiers')
 		sup = integer(row.get('suppressed_mods'), 0, 255, 'suppressed modifiers')
 		layers = integer(row.get('layers'), 1, 65535, 'override layers') & 31
-		if not v or not layers or req & neg or sup & ~req or req & (req >> 4) & 15:
-			raise ValueError('unsupported override modifier or layer mask')
-		replacements.append((u, req, neg, sup, v, mods, layers))
+		if not v or not layers or req & neg or sup & ~req:
+			raise ValueError('unsupported override modifier or layer mask (slot %d)' % index)
+		# OR条件と左右いずれかのAND条件を、既存形式の最小AND条件へ展開する。
+		if options == 0xb9:
+			masks = [1 << bit for bit in range(8) if req & (1 << bit)]
+		else:
+			groups = (req | (req >> 4)) & 15
+			masks = [m for m in range(1, 256) if not (m & ~req) and not (m & (m >> 4) & 15) and ((m | (m >> 4)) & 15) == groups]
+		if any(sup & ~m for m in masks):
+			raise ValueError('unsupported override modifier or layer mask (slot %d: suppression cannot be represented)' % index)
+		if len(replacements) + len(masks) > 32:
+			raise ValueError('input extension capacity exceeded (override slot %d)' % index)
+		for mask in masks:
+			replacements.append((u, mask, neg, sup, v, mods, layers))
 	if len(rules) > 16 or len(triggers) > 8 or len(replacements) > 32:
 		raise ValueError('input extension capacity exceeded')
 	for name in ('macro', 'combo', 'key_override'):
@@ -258,7 +299,7 @@ def main():
 		order = json.loads(a.matrix_order.read_text()) if a.matrix_order else None
 		image, report = convert_complete(json.loads(a.input.read_text()), order, a.drop_mouse, a.drop_boot)
 		if not a.inspect:
-			if (report['extension_behavior_differences'] or report['tap_dance_behavior_differences'] or report['unconverted_tap_dance']) and not a.accept_behavior_differences:
+			if (report['extension_behavior_differences'] or report['tap_dance_behavior_differences'] or report['unconverted_tap_dance'] or report['unconverted_settings'] or report['unconverted_layout_options'] is not None or report['dropped']) and not a.accept_behavior_differences:
 				raise ValueError('review behavior differences; --accept-behavior-differences required')
 			# 既存ファイルは上書きしない。原本と順序表も保護される。
 			with a.output.open('xb') as f:

@@ -14,10 +14,22 @@ KEYS.update({f'KC_F{i}': 57+i for i in range(1, 13)})
 KEYS.update(dict(zip(('KC_ENTER','KC_ESCAPE','KC_BSPACE','KC_TAB','KC_SPACE','KC_MINUS','KC_EQUAL','KC_LBRACKET','KC_RBRACKET','KC_BSLASH','KC_NONUS_HASH','KC_SCOLON','KC_QUOTE','KC_GRAVE','KC_COMMA','KC_DOT','KC_SLASH','KC_CAPSLOCK'), range(40, 58))))
 KEYS.update(dict(zip(('KC_PSCREEN','KC_SCROLLLOCK','KC_PAUSE','KC_INSERT','KC_HOME','KC_PGUP','KC_DELETE','KC_END','KC_PGDOWN','KC_RIGHT','KC_LEFT','KC_DOWN','KC_UP'), range(70, 83))))
 KEYS.update({'KC_RO': 0x87, 'KC_HENK': 0x8a, 'KC_MHEN': 0x8b, 'KC_JYEN': 0x89})
+KEYS.update({f'KC_{name}': 83+i for i, name in enumerate('NUMLOCK KP_SLASH KP_ASTERISK KP_MINUS KP_PLUS KP_ENTER KP_1 KP_2 KP_3 KP_4 KP_5 KP_6 KP_7 KP_8 KP_9 KP_0 KP_DOT NONUS_BSLASH APPLICATION'.split())})
+KEYS.update({f'KC_{name}': 103+i for i, name in enumerate('KP_EQUAL F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24 EXEC HELP'.split())})
+KEYS.update({f'KC_{name}': 119+i for i, name in enumerate('SLCT STOP AGIN UNDO CUT COPY PSTE FIND'.split())})
+KEYS.update({f'KC_{name}': 133+i for i, name in enumerate('KP_COMMA'.split())})
+KEYS.update({f'KC_{name}': 136+i for i, name in enumerate('KANA'.split())})
+KEYS.update({f'KC_{name}': 144+i for i, name in enumerate('LANG1 LANG2'.split())})
+ALIASES = {"KC_ENT":"KC_ENTER","KC_ESC":"KC_ESCAPE","KC_BSPC":"KC_BSPACE","KC_SPC":"KC_SPACE","KC_MINS":"KC_MINUS","KC_EQL":"KC_EQUAL","KC_LBRC":"KC_LBRACKET","KC_RBRC":"KC_RBRACKET","KC_BSLS":"KC_BSLASH","KC_NUHS":"KC_NONUS_HASH","KC_SCLN":"KC_SCOLON","KC_QUOT":"KC_QUOTE","KC_GRV":"KC_GRAVE","KC_ZKHK":"KC_GRAVE","KC_COMM":"KC_COMMA","KC_SLSH":"KC_SLASH","KC_CLCK":"KC_CAPSLOCK","KC_CAPS":"KC_CAPSLOCK","KC_PSCR":"KC_PSCREEN","KC_SLCK":"KC_SCROLLLOCK","KC_BRMD":"KC_SCROLLLOCK","KC_PAUS":"KC_PAUSE","KC_BRK":"KC_PAUSE","KC_BRMU":"KC_PAUSE","KC_INS":"KC_INSERT","KC_DEL":"KC_DELETE","KC_PGDN":"KC_PGDOWN","KC_RGHT":"KC_RIGHT","KC_NLCK":"KC_NUMLOCK","KC_PSLS":"KC_KP_SLASH","KC_PAST":"KC_KP_ASTERISK","KC_PMNS":"KC_KP_MINUS","KC_PPLS":"KC_KP_PLUS","KC_PENT":"KC_KP_ENTER","KC_PDOT":"KC_KP_DOT","KC_NUBS":"KC_NONUS_BSLASH","KC_APP":"KC_APPLICATION","KC_PEQL":"KC_KP_EQUAL","KC_PCMM":"KC_KP_COMMA","KC_EXECUTE":"KC_EXEC","KC_SELECT":"KC_SLCT","KC_AGAIN":"KC_AGIN","KC_PASTE":"KC_PSTE","KC_INT1":"KC_RO","KC_INT2":"KC_KANA","KC_INT3":"KC_JYEN","KC_INT4":"KC_HENK","KC_INT5":"KC_MHEN","KC_HAEN":"KC_LANG1","KC_HANJ":"KC_LANG2","KC_TRANSPARENT":"KC_TRNS","KC_LCTRL":"KC_LCTL","KC_RCTRL":"KC_RCTL","KC_LSHIFT":"KC_LSFT","KC_RSHIFT":"KC_RSFT","KC_LOPT":"KC_LALT","KC_ROPT":"KC_RALT","KC_ALGR":"KC_RALT","KC_LCMD":"KC_LGUI","KC_LWIN":"KC_LGUI","KC_RCMD":"KC_RGUI","KC_RWIN":"KC_RGUI","KC_P0":"KC_KP_0","KC_P1":"KC_KP_1","KC_P2":"KC_KP_2","KC_P3":"KC_KP_3","KC_P4":"KC_KP_4","KC_P5":"KC_KP_5","KC_P6":"KC_KP_6","KC_P7":"KC_KP_7","KC_P8":"KC_KP_8","KC_P9":"KC_KP_9"}
 MODS = {'LCTL':1,'LSFT':2,'LALT':4,'LGUI':8,'RCTL':16,'RSFT':32,'RALT':64,'RGUI':128,'SGUI':10}
 
 
+def canonical(value):
+    return ALIASES.get(value, value) if isinstance(value, str) else value
+
+
 def action(value, layers):
+    value = canonical(value)
     if value == 'KC_NO':
         return (0,0,0,0)
     if value == 'KC_TRNS':
@@ -34,11 +46,12 @@ def action(value, layers):
     match = re.fullmatch(r'LT(?:(\d+)\((KC_\w+)\)|\((\d+),\s*(KC_\w+)\))', value)
     if match:
         layer, key = (match[1],match[2]) if match[1] else (match[3],match[4])
+        key = canonical(key)
         if 0 < int(layer) < layers and key in KEYS:
             return (KEYS[key],0,int(layer),1)
     match = re.fullmatch(r'(\w+?)(_T)?\((KC_\w+)\)', value)
-    if match and match[1] in MODS and match[3] in KEYS:
-        return (KEYS[match[3]],MODS[match[1]],0,1 if match[2] else 0)
+    if match and match[1] in MODS and canonical(match[3]) in KEYS:
+        return (KEYS[canonical(match[3])],MODS[match[1]],0,1 if match[2] else 0)
     raise ValueError(f'unsupported action: {value}')
 
 

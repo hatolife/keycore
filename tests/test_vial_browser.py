@@ -149,8 +149,16 @@ class VialBrowserTest(unittest.TestCase):
 			page.locator('#complete').check()
 			expect(page.locator('#allow_advanced')).not_to_be_checked()
 			expect(page.locator('#allow_advanced')).to_be_disabled()
-			for mapping in (None, [(0,k) for k in reversed(range(44))]):
+			for mapping, use_text in ((None, False), ([(0,k) for k in reversed(range(44))], False), (None, True)):
 				data=complete_example()
+				if use_text:
+					data['macro'][0]=[['text','aA1! ?']]
+					page.locator('#order').set_input_files([])
+				data['layout'][0][0][0]='KC_P1';data['combo'][0][0]='KC_KP_1'
+				data['layout'][0][0][7:15]=['KC_F13','KC_F24','KC_NUBS','KC_INT2','KC_LANG2','KC_LCTRL','LT(2, KC_ESC)','LSFT(KC_PENT)']
+				data['layout'][1][0][0]='KC_TRANSPARENT'
+				if mapping:
+					data['key_override'][0].update(options=0xb9, trigger_mods=0x22, suppressed_mods=0)
 				page.locator('#source').set_input_files({'name':'layout.vil','mimeType':'application/json','buffer':json.dumps(data).encode()})
 				if mapping:
 					page.locator('#order').set_input_files({'name':'order.json','mimeType':'application/json','buffer':json.dumps(mapping).encode()})
@@ -164,12 +172,12 @@ class VialBrowserTest(unittest.TestCase):
 					page.locator('#export').click()
 				self.assertEqual(Path(download.value.path()).read_bytes(),expected)
 			page.locator('#order').set_input_files([])
-			data=complete_example();data['macro'][0].append(['text','secret-test-value'])
+			data=complete_example();data['macro'][0].append(['text','secret-test-value日本語'])
 			page.locator('#source').set_input_files({'name':'layout.vil','mimeType':'application/json','buffer':json.dumps(data).encode()})
 			expect(page.locator('#export')).to_be_disabled()
 			page.locator('#inspect').click()
 			expect(page.locator('#status')).to_contain_text('unsupported macro action')
-			self.assertNotIn('secret-test-value',page.locator('#status').inner_text())
+			self.assertNotIn('secret-test-value日本語',page.locator('#status').inner_text())
 			expect(page.locator('#export')).to_be_disabled()
 			self.assertEqual(errors,[])
 			browser.close()

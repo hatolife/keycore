@@ -18,7 +18,7 @@ async function main(){
 			let crc=0xffffffff;for(const x of b.subarray(offset,offset+size-4)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}v.setUint32(offset+size-4,(~crc)>>>0,true);
 		}return b;
 	}
-	let current=image(),pending=null,approved=false,lose=false,delayed=false,resume,saveState=0,navigated=null;
+	let current=image(),pending=null,approved=false,lose=false,loseStatus=false,loseCancel=false,delayed=false,resume,saveState=0,navigated=null;
 	const id=new Uint8Array([1,0,0,0,0,0,0,0]);
 	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:',assign:path=>navigated=path},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
 		assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.method,'POST');assert.equal(o.referrerPolicy,'same-origin');
@@ -29,8 +29,8 @@ async function main(){
 		else if(op==='configuration-cancel'){assert.deepEqual(o.body,id);pending=null;}
 		else if(op==='history-save-prepare-edit'){assert.equal(o.body.length,1952);if(o.body.some((b,i)=>b!==current[i])){status=403;}else{saveState=1;out=id;}}
 		else if(op==='history-commit'){assert.deepEqual(o.body,id);out=Uint8Array.of(approved?1:4);approved=false;saveState=out[0];if(lose){throw Error('lost save response');}}
-		else if(op==='history-status'){assert.deepEqual(o.body,id);out=Uint8Array.of(saveState);}
-		else if(op==='history-cancel'){assert.deepEqual(o.body,id);saveState=0;}
+		else if(op==='history-status'){assert.deepEqual(o.body,id);out=Uint8Array.of(saveState);if(loseStatus){throw Error('lost status response');}}
+		else if(op==='history-cancel'){assert.deepEqual(o.body,id);saveState=0;if(loseCancel){throw Error('lost cancel response');}}
 		else if(op==='ui-close'){assert.equal(o.body.length,0);}
 		else{assert.fail(path);}
 		return new Response(out,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(out.length)}});
@@ -60,6 +60,11 @@ async function main(){
 	await load();await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/保存処理中/);assert.equal(commit.disabled,true);assert.equal(check.disabled,false);await commit.onclick();
 	await check.onclick();assert.match(status.textContent,/保存処理中/);saveState=2;await check.onclick();assert.match(status.textContent,/Flash保存完了/);
 	await save.onclick();approved=true;lose=true;await commit.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(commit.disabled,true);assert.equal(save.disabled,true);assert.equal(calls.filter(x=>x==='history-commit').length,3);lose=false;
+	assert.equal(cancel.disabled,true);assert.equal(read.disabled,true);assert.equal(check.disabled,false);assert.equal(history.disabled,true);
+	loseStatus=true;await check.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(check.disabled,false);assert.equal(commit.disabled,true);loseStatus=false;
+	saveState=2;await check.onclick();assert.match(status.textContent,/Flash保存完了/);assert.equal(calls.filter(x=>x==='history-commit').length,3);
+	await save.onclick();loseCancel=true;await cancel.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(cancel.disabled,true);assert.equal(commit.disabled,true);assert.equal(check.disabled,false);loseCancel=false;
+	await check.onclick();assert.match(status.textContent,/保存未完了/);assert.equal(save.disabled,true);
 	await load();current=image();await save.onclick();assert.match(status.textContent,/保存予約失敗/);assert.equal(commit.disabled,true);await load();
 	// 変換済みKCHIの読込みは通信を行わず、不正ファイルで既存候補を変更しない。
 	const imported=image(); imported[28]=7; let crc=0xffffffff;for(const x of imported.subarray(16,908)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}new DataView(imported.buffer).setUint32(908,(~crc)>>>0,true);

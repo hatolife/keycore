@@ -22,11 +22,11 @@ private:
 	Anchor& anchor_;
 	bool fault_=false;
 	static unsigned slot(std::uint32_t r){ return static_cast<unsigned>((r-1)&1u); }
-	static void header(Frame& f,std::uint32_t r){ f[0]='K'; f[1]='C'; f[2]='A'; f[3]=1; for(unsigned i=0;i<4;++i){ f[4+i]=static_cast<std::uint8_t>(r>>(8*i)); } }
+	static void header(std::uint8_t* f,std::uint32_t r){ f[0]='K'; f[1]='C'; f[2]='A'; f[3]=1; for(unsigned i=0;i<4;++i){ f[4+i]=static_cast<std::uint8_t>(r>>(8*i)); } }
 	bool read(unsigned s,Frame& f){ for(std::size_t p=0;p<Bytes;p+=Page){ if(!backend_.read(s,p,f.data()+p,Page)){ return false; } } return true; }
 	bool valid(const Frame& f,const OwnerAnchor& a){
-		Frame expected{}; header(expected,a.revision);
-		if(!std::equal(expected.begin(),expected.begin()+8,f.begin()) || !std::all_of(f.begin()+8+N,f.begin()+TagOffset,[](std::uint8_t b){ return b==0; })){ return false; }
+		std::array<std::uint8_t,8> expected{}; header(expected.data(),a.revision);
+		if(!std::equal(expected.begin(),expected.end(),f.begin()) || !std::all_of(f.begin()+8+N,f.begin()+TagOffset,[](std::uint8_t b){ return b==0; })){ return false; }
 		std::array<std::uint8_t,32> tag{};
 		if(!auth_.mac(f.data(),TagOffset,tag.data())){ return false; }
 		std::uint8_t diff=0; for(std::size_t i=0;i<tag.size();++i){ diff|=tag[i]^a.tag[i]; diff|=tag[i]^f[TagOffset+i]; } return diff==0;
@@ -46,12 +46,15 @@ public:
 	OwnerLogState load(Payload& out){ OwnerAnchor a; return scan(out,a); }
 	// 非現用領域だけを消去し、認証済み読み戻し後に最新記録を切り替える。切替前の中断では現用領域を維持する。
 	template<class Guard> OwnerLogWrite append(const Payload* expected,const Payload& next,Guard guard){
-		Payload current{}; OwnerAnchor before; const auto state=scan(current,before);
-		if(state==OwnerLogState::Fault){ return OwnerLogWrite::Failed; }
-		if((expected && (state!=OwnerLogState::Ready || current!=*expected)) || (!expected && state!=OwnerLogState::Empty)){ return OwnerLogWrite::Conflict; }
+		OwnerAnchor before;
+		{
+			Payload current{}; const auto state=scan(current,before);
+			if(state==OwnerLogState::Fault){ return OwnerLogWrite::Failed; }
+			if((expected && (state!=OwnerLogState::Ready || current!=*expected)) || (!expected && state!=OwnerLogState::Empty)){ return OwnerLogWrite::Conflict; }
+		}
 		if(before.revision==0xffffffffu){ return OwnerLogWrite::Full; }
 		OwnerAnchor after; after.revision=before.revision+1;
-		Frame f{}; header(f,after.revision); std::copy(next.begin(),next.end(),f.begin()+8);
+		Frame f{}; header(f.data(),after.revision); std::copy(next.begin(),next.end(),f.begin()+8);
 		if(!auth_.mac(f.data(),TagOffset,after.tag.data())){ return OwnerLogWrite::Failed; }
 		std::copy(after.tag.begin(),after.tag.end(),f.begin()+TagOffset);
 		const auto dest=slot(after.revision);
@@ -61,7 +64,12 @@ public:
 			if(!guard()){ return OwnerLogWrite::Denied; }
 			if(!backend_.program(dest,p,f.data()+p,Page)){ return OwnerLogWrite::Failed; }
 		}
-		Frame verified; if(!read(dest,verified) || verified!=f || !valid(verified,after)){ return OwnerLogWrite::Failed; }
+		// 全ページを元画像と照合し、同一と確認した画像のMACを再検証する。
+		std::array<std::uint8_t,Page> verified;
+		for(std::size_t p=0;p<Bytes;p+=Page){
+			if(!backend_.read(dest,p,verified.data(),Page) || !std::equal(verified.begin(),verified.end(),f.begin()+p)){ return OwnerLogWrite::Failed; }
+		}
+		if(!valid(f,after)){ return OwnerLogWrite::Failed; }
 		if(!guard()){ return OwnerLogWrite::Denied; }
 		// Anchor側でも不可逆な比較交換の直前にguardを検査する。結果不明は同一インスタンスを停止する。
 		switch(anchor_.replace(before,after,guard)){

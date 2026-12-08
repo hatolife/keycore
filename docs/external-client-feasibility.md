@@ -1,0 +1,45 @@
+# 外部認証器と限定クライアントのRP2040成立性評価
+
+関連: 0095、0053、0054、0028、0036、0098、0096、0093。2026-12-08。
+
+## 外部認証器
+
+| 経路 | MCU側の責務 | 評価 |
+|---|---|---|
+| ブラウザ＋外部FIDO2 USB/NFCキー | WebAuthn RPの登録・署名検証・保存 | PC側が認証器を扱う。RP2040のUSBホストは不要。 |
+| ブラウザ＋スマートフォン | 同上 | hybrid transportはOS/ブラウザとスマートフォンの対応次第。MCUにBLE実装を要求しない。 |
+| Windows Hello等、対応パスキープロバイダー | 同上 | 対応ブラウザ・OS・プロバイダーごとに確認。 |
+| 任意PCクライアント | 個体信頼済み暗号化通信、登録鍵の所持証明、対象別認可 | 専用exeを必須とせず、ブラウザ拡張も任意。 |
+
+WebAuthnには安全なコンテキストと有効なRP IDが必要。USBネットワークのIPアドレスに対するHTTPSだけで利用可能とは仮定しない。個体の信頼確立、安定した名前とRP ID、証明書の名前検証を含む実ブラウザ試験が必要。警告無視、HTTP降格、外部CDN依存は禁止。登録・認証時にはchallenge、origin、RP ID hash、type、UP/UV、資格情報ID、許可アルゴリズム、署名を検証し、再利用を拒否する。同期パスキーの署名カウンターだけを再生防止の根拠にしない。既存の専用PIN/パスフレーズと独立復旧を維持し、外部パスキーを解除鍵や所有者認証に自動変換しない。
+
+## Pairedの限定契約
+
+- 登録・失効・権限変更はSecureの所有者認証と対象別再認証を必要とする。鍵を所有者認証とは独立させ、秘密鍵の本体転送を必須としない。クライアント識別子と登録世代は再利用しない。
+- 登録鍵所持証明は個体信頼済み暗号化チャネルと新規challengeに拘束する。再生・切断・モード変更・失効時は要求と応答を無効にする。登録状態は既存保護保存の独立アンカー条件を満たす必要がある。
+- 許可候補は登録クライアントごとの個別OTPコードまたは個別パスワード取得。対象は内部の安定IDと用途に拘束する。未登録、対象違い、旧登録世代、旧接続、旧アクセス世代は拒否する。記録IDを別の秘密に再利用しない。
+- クライアントの登録鍵と保存庫の解除を分離する。許可判定を解除鍵として使わない。HOTPの状態更新は既存の排他・原子確定が必要。応答送信直前にも失効と解除を再検査する。ブラウザ拡張は入力先の明示確認を要求し、自動一括取得を設けない。
+- 一般設定、認証情報の一覧、登録・失効、秘密一括出力、OTPシード、FIDO秘密鍵、汎用CTAP中継は禁止。Basic/Restrictedへ降格しない。
+
+## 現行実装と今回の差分
+
+既存 ManagerAccess はPairedEncryptedとpairedScopeを要求し、ReadOtpCode/ReadPassword以外を拒否する。一方、ManagerHttpChannel/ManagerHttpRouterはHTTP/VerifiedHttpsのみを扱い、OathManagerServiceはSecureの所有者セッション・解除リースを要求する。manager_paired_log等のpairedは所有者画像とデータ画像の一括確定を表し、外部クライアント登録の実装ではない。
+
+今回、内部で検証済みの登録情報と要求のclient、record、registration、用途、channel、access世代を一致させる共通判定を追加した。登録が存在しない場合は空の登録情報を渡し拒否する。これは署名検証、challenge消費、登録保存、セッション確立、解除鍵管理を実装するものではない。現行のPaired経路は有効化しない。
+
+局所ホスト試験: GCC C++14（警告をエラー化、ASan/UBSan）、Clang C++14（警告をエラー化）で対象/用途/世代/接続の不一致、空登録・不明用途、正常OTP/Passwordを検証し合格。追加テストをCTestに登録。全体CTest、ARM生成・実機試験は未実施。
+
+## 資源・採用条件
+
+RP2040のSRAMは264KB。PC/OS側で認証器選択を行えばUSBホストやhybrid通信の資源は不要だが、RP側の署名検証、厳格なCBOR/JSON解析、登録鍵の保存、既存TLSとの共存が必要。対象別認可の固定長構造体だけから製品の成立性を判断しない。
+
+試験構成は単一接続・固定上限・既存TLS/暗号実装再利用を候補とし、製品と同じ固定依存でFlash/静的RAM、両コアのスタック高水位、ヒープピーク、登録/認証/個別取得の最大処理時間、キーボードと標準FIDO応答遅延を測定する。0050/0073の予算管理・実機評価に整合させる。0024/0028/0098のSecure信頼登録・保護Store/乱数条件が未成立のため、現段階では機密機能を製品公開しない。
+
+高容量・複数同時接続・高負荷暗号構成はRP2040の実測で不成立なら0096へ、Secure Boot/TrustZoneによるハードウェア分離は0093へ。外部アンカーの保証は0098/0092で評価する。実測がないためRP2040での不成立を断定しない。
+
+## 参考
+
+- W3C WebAuthn Level 3: https://www.w3.org/TR/webauthn-3/
+- MDN Web Authentication API: https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API
+- MDN PublicKeyCredentialRequestOptions: https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredentialRequestOptions
+- Raspberry Pi MCU: https://www.raspberrypi.com/documentation/microcontrollers/microcontroller-chips.html

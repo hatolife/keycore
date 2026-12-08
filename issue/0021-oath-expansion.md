@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: OATH用途限定解除・状態/ロックAPI・二段階解除UIを局所検証。製品保護Store・実master配線・ARM/実機残り。
+進捗: OATH専用保存庫の一括初回登録・復旧・ルート鍵交換を局所検証。製品資源/保護Store・実master配線・ARM/実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -247,3 +247,17 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 - 7a19164: Secure所有者認証済みの `/api/v1/oath-feature-status` と `/api/v1/oath-feature-lock` を追加。専用鍵/割当対応サービスに限定。状態は1B（0:無効、1:ロック中、2:解除済み）、未確定解除はロック中として返す。Manager鍵解除なしでも所有者が手動停止可能。解除予約/未配送鍵/割当キャッシュを破棄し、機能鍵をロックする。状態確認で鍵の期限を延長しない。状態変更後の旧応答を拒否し、ロック応答消失時にも解除を復活させない。実Secureページ/Router/Service＋模擬StoreでGCC/Clang C++14 ASan/UBSan 2/2 PASS、変更4ファイルのblob照合済み。
 - 23ebb6b: ブラウザの物理OTP解除を再認証準備と新規物理承認後の明示確定に分離。30秒の予約期限、取消、期限切れ・単調時計異常、応答消失時の再送禁止、状態再取得、手動ロック、パスフレーズ/応答バイト消去を接続。状態は最終取得時点と明記。新規oath_feature_ui.jsと既存oath_binding_ui.jsのNode.js試験2/2 PASS、JS構文検査2/2 PASS。組み込みHTMLの対象ソース置換・CSP SHA256再計算・取得内容照合済み。test-local.shに追加。正式生成スクリプト--check・全体回帰・実ブラウザは未実施。
 - 現行SecureページはManager保存庫ロック時にOATHパネルを閉じる。ロック済みManagerから直接停止可能なAPIは完成したが、パネル外の停止ボタンは未接続。解除準備中の画面終了では確定せず、本体の予約期限/チャネル失効に従う。製品用鍵登録・独立アンカー付きStore・実Secure通信/master.cpp配線・実行資源・固定依存回帰/ARM/実機は未完了。通常版のOATH無効と既定機能解除無効を維持する。
+
+### 2026-12-08 所有者画面の機能停止・認証付きOATH保存試験
+
+- 0026f56: OATH選択ページの所有者画面に、Manager保存庫がロック中でも認証済み所有者が利用できる物理OTP状態取得・停止を追加。保存庫解除中は従来のOATHパネルを使用し、未対応サービスや通信失敗でも所有者操作を維持する。状態は取得時点と明記し、結果不明で自動再送しない。OATH非選択ページにはボタンを追加しない。生成ページ/解除UI/割当UI Node.js試験3/3 PASS。元ソース5件・生成スクリプト・旧生成ファイルのblob照合後、正式Python生成スクリプト実行・--check 2ファイル成功。変更5ファイルのテスト済みblob照合後push。
+- f1e5381: tests/oath_anchored_registry.cppで実OathVaultKey/OathRegistryVault/OathBoundRegistryRecords/VaultAnchoredSnapshotStore/ManagerOwnerAnchoredLog/OathRecordOutputを接続。GCC/Clang C++14 ASan/UBSan 2/2 PASS（OpenSSL AES-256-GCM/HMAC-SHA256、既設Mbed TLS 3.6.5 HKDF、固定版宣言に合わせた局所ABIヘッダー）。1,792Bフレームの全書込み中断位置0〜1792を各コンパイラで検査し、確定前のコード非公開と再起動時の旧/新カウンター・割当整合を確認。アンカー確定応答消失の確定あり/なし、誤鍵・無許可初回登録・Flash巻戻し拒否・削除時の割当消去も確認。OTP計算・Flash・アンカー・乱数・許可は試験用実装/模擬であり実機耐性の証明ではない。固定版Mbed TLS用test-manager-credential-host.shに登録したが同構成の実行は未実施。
+- 並行実装のManagerPairedEnrollmentStore/ManagerPairedInitialPolicy/ManagerPairedLog/VaultPairedSnapshotStoreは所有者情報と一般データの一括確定を提供する。OATH専用DEKと領域を含む初回登録・DEK変更/復旧の整合保証は未実装。既存の一括確定処理を重複作成せず、同じ保護条件を維持して接続する。実独立アンカー(0098/0092)・製品鍵/実Secure通信・master.cpp配線・全体回帰・ARM・実機は未成立。通常版は機密機能を無効のまま維持する。
+
+### 2026-12-08 所有者・一般保存庫・OATH保存庫の一括確定
+
+- 7afd0fc: OathPairedData/OathPairedDataView/OathPairedSnapshotStoreを追加。KCOD v1固定長画像に独立暗号化した一般/OATHのKCVD画像を格納し、既存ManagerPairedLogのデータ側CASを共有する。片側更新は他方と所有者画像を保持し、保存庫ID/レコードID/次世代を検査する。初回暗号文生成・ルート鍵交換時の両保存庫再暗号化を追加。自動移行しない。試験2/2 PASS（実AES-GCM/HMAC/HKDF、模擬Flash/アンカー/OTP計算）。初回途中の電断、両方向の独立更新、旧世代、確定応答消失の旧/新復元を確認した。所有者画像はこの段階の試験では固定テスト画像。
+- 76caee3: OathPairedInitialPolicyを実ManagerEnrollment/ManagerPairedEnrollmentStoreへ接続。既存の所有者資格情報・復旧キースロット生成と物理承認・復旧キー確認を再利用する。平文ルート鍵を候補へ保持しない。実ManagerRecoveryによる通常復旧はルート鍵を維持し、一般/OATH暗号文を変更しない。誤復旧キー確認・物理承認拒否・初回一括確定・旧/新復旧キー・新所有者パスフレーズによる解除・OATH割当維持を試験2/2 PASS。
+- b21e58c: OathPairedTransitionImages/prepareOathPairedRekeyImages/OathPairedRekeyStoreを追加。実所有者資格情報と既存ラッピングを使用して新ルート鍵・新復旧キー・両暗号文の候補を生成し、ManagerOwnerStore::commitChangeの資格情報検証と全画像CASを共有する。保存世代不一致・無許可・途中書込み失敗後の旧画像維持・重複確定拒否・旧鍵拒否・新復旧キー・HOTPカウンター1と割当の維持を試験2/2 PASS。ルート鍵交換の候補生成と内部確定までであり、再認証/復旧キー確認/物理承認/排他/全リース失効を担う製品操作状態機械とHTTPは未接続。通常復旧と区別する。
+- 試験は各変更時にGCC/Clang C++14 -O1 ASan/UBSan、OpenSSL AES-256-GCM/HMAC-SHA256、既設Mbed TLS 3.6.5 HKDF/PBKDF2（固定版API宣言に合わせた局所ABIヘッダー）で実施し、変更blobを照合後mainへpush。既存test-manager-credential-host.shのoath_anchored_registry試験を拡張した。固定依存の同スクリプト全実行は未実施。
+- 資源上の注意: 試験構成の一般平文64B/OATH平文1536B、各暗号文61B増・KCODヘッダー8Bで複合データ画像1730B、Logのデータフレーム1792B。ホストGCC -Os -fstack-usage（非sanitizer、実テンプレート展開）でAnchoredStore::replace 16416B、OathPairedRekeyStore::commitChange 15712B、ManagerPairedLog::append 7696Bの個別関数スタックが報告された。コールチェーン合計でもARM測定値でもない。製品の一般保存庫を64Bに制限する意味ではなく、現構成を製品採用可能とは判定しない。大きな画像コピーと再帰しない固定作業領域への移動を検討し、ARMで最大スタック・RAM・Flash/消去寿命・通常入力への影響を評価する。利用可能なローカルARMコンパイラなし。実独立アンカー(0098/0092)、製品Secure通信、鍵/解除リース失効の配線、master.cpp・USB製品統合、固定依存全回帰/ARM/実機は未完了。通常版は機密機能を無効のままとする。

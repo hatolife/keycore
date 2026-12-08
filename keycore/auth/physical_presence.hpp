@@ -45,10 +45,12 @@ public:
 	void cancel(){ if(event_==PresenceEvent::Waiting || (event_==PresenceEvent::Accepted && !consumed_)){ event_=PresenceEvent::Cancelled; } }
 	// 設定操作との競合、接続世代変更、走査途絶は承認を失効させる。
 	void sample(std::uint64_t localPressed,bool bootsel,bool dedicated,std::uint32_t now,std::uint32_t generation,bool trusted,bool settingActive){
-		if(event_!=PresenceEvent::Waiting){ return; }
+		if(event_!=PresenceEvent::Waiting && (event_!=PresenceEvent::Accepted || consumed_)){ return; }
 		if(!trusted || settingActive || generation!=generation_){ cancel(); return; }
 		if(now-start_>=timeout_){ event_=PresenceEvent::TimedOut; return; }
 		if(now-last_>maxGapMs){ event_=PresenceEvent::Failed; return; }
+		// 未消費の承認は失効だけを検査し、走査によって有効期間を延長しない。
+		if(event_==PresenceEvent::Accepted){ return; }
 		last_=now;
 		std::uint64_t value=localPressed & mask_;
 		if(policy_.mode==PresenceMode::Bootsel){ value=bootsel; }

@@ -26,5 +26,20 @@ int main(){
 	assert(!p.begin({static_cast<PresenceMode>(255),0,0},7,true,true,t,1000,1,false));
 	assert(!p.begin({},7,true,true,t,1000,1,true));
 	begin({PresenceMode::Any,0,0}); stable(0); stable(1); stable(0); assert(!p.take(t+101,1,false));
+	// 成立後であっても未消費の承認は信頼境界の失効を無視しない。
+	for(unsigned reason=0;reason<5;++reason){
+		begin({PresenceMode::Any,0,0}); stable(0); stable(1); stable(0); assert(p.event()==PresenceEvent::Accepted);
+		std::uint32_t at=t;
+		if(reason==3){ at+=101; }
+		if(reason==4){ at+=1000; }
+		p.sample(0,false,false,at,reason==2?2u:1u,reason!=0,reason==1);
+		assert(!p.take(at,1,false));
+		if(reason<3){ assert(p.event()==PresenceEvent::Cancelled); }
+		else if(reason==3){ assert(p.event()==PresenceEvent::Failed); }
+		else{ assert(p.event()==PresenceEvent::TimedOut); }
+		t=at+20;
+	}
+	begin({PresenceMode::Any,0,0}); stable(0); stable(1); stable(0); step(0); assert(p.take(t,1,false));
+	p.sample(0,false,false,t,2,false,true); assert(p.event()==PresenceEvent::Accepted && !p.take(t,1,false));
 	t=0xffffffd0u; begin({PresenceMode::Any,0,0}); stable(0); stable(1); stable(0); assert(p.take(t,1,false));
 }

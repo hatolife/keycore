@@ -12,7 +12,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from import_vial_complete import convert_complete
+from import_vial_complete import convert_complete, macro_steps
 
 
 def example():
@@ -75,6 +75,59 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual(struct.unpack_from('<QIBB', ext, 20), (3, 29, 8, 0))
 		self.assertEqual(struct.unpack_from('<QIBB', ext, 36), (130, 2, 8, 0))
 
+	def test_override_expansion(self):
+		for options, required, suppress, masks in ((0xb9, 2, 2, [2]), (0xb9, 0x22, 0, [2, 32]), (0xb1, 0x26, 4, [6, 36])):
+			data = example()
+			data['key_override'][0].update(options=options, trigger_mods=required, suppressed_mods=suppress)
+			image, report = convert_complete(data)
+			_, _, ext = parts(image)
+			self.assertEqual(report['converted_extensions']['overrides'], len(masks))
+			self.assertEqual([struct.unpack_from('<6B2xI', ext, 88 + 12*i) for i in range(len(masks))], [(7, m, 1, suppress, 9, 0, 31) for m in masks])
+		data = example()
+		data['key_override'][0].update(options=0xb9, trigger_mods=0x22, suppressed_mods=0)
+		data['key_override'] *= 17
+		with self.assertRaisesRegex(ValueError, 'capacity exceeded.*slot 16'):
+			convert_complete(data)
+
+	def test_extra_keyboard_usages_and_aliases(self):
+		data = example()
+		data['layout'][0][0][0] = 'KC_P1'
+		data['combo'][0][0] = 'KC_KP_1'
+		data['layout'][0][0][7:15] = ['KC_F13', 'KC_F24', 'KC_NUBS', 'KC_INT2', 'KC_LANG2', 'KC_LCTRL', 'LT(2, KC_ESC)', 'LSFT(KC_PENT)']
+		data['layout'][1][0][0] = 'KC_TRANSPARENT'
+		keys, _, ext = parts(convert_complete(data)[0])
+		self.assertEqual(keys[12:16], bytes([89, 0, 0, 0]))
+		self.assertEqual(keys[40:72], bytes([104,0,0,0,115,0,0,0,100,0,0,0,136,0,0,0,145,0,0,0,0,1,0,0,41,0,2,1,88,2,0,0]))
+		self.assertEqual(struct.unpack_from('<QIBB', ext, 20), (3, 31, 8, 0))
+		data['layout'][0][0][15] = 'KC_KP_1'
+		with self.assertRaisesRegex(ValueError, 'ambiguous combo'):
+			convert_complete(data)
+
+	def test_unconverted_settings_require_confirmation(self):
+		with tempfile.TemporaryDirectory() as directory:
+			root = Path(directory)
+			src, out = root/'layout.vil', root/'layout.kchi'
+			src.write_text(json.dumps({'version': 1, 'layout': [[['KC_NO']*44] for _ in range(5)], 'settings': {'unconverted': 123}}))
+			cmd = [sys.executable, str(ROOT/'tools/import_vial_complete.py'), str(src), '--output', str(out)]
+			self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 1)
+			self.assertFalse(out.exists())
+			self.assertEqual(subprocess.run(cmd + ['--accept-behavior-differences'], capture_output=True).returncode, 0)
+
+	def test_macro_text(self):
+		self.assertEqual(macro_steps([['text', 'aA1! ?']], 0), [
+			(0,4,0,0),(1,4,0,0),(0,4,2,0),(1,4,2,0),(0,30,0,0),(1,30,0,0),
+			(0,30,2,0),(1,30,2,0),(0,44,0,0),(1,44,0,0),(0,56,2,0),(1,56,2,0)])
+		self.assertEqual(len(macro_steps([['text', 'a'*32]], 0)), 64)
+		self.assertEqual(len(macro_steps([['text', 'a'*21]], 10)), 63)
+		for rows, delay in [([['text','a'*33]],0),([['text','a'*22]],10),([['text','日本語']],0),([['text','\n']],0),([['text',123]],0),([['down','KC_LCTRL'],['text','a'],['up','KC_LCTRL']],0)]:
+			with self.assertRaises(ValueError):
+				macro_steps(rows, delay)
+		data = example()
+		data['macro'][0] = [['text', 'aA!']]
+		_, _, ext = parts(convert_complete(data)[0])
+		self.assertEqual(ext[13], 9)
+		self.assertEqual(struct.unpack_from('<BBBxH', ext, 36+3*6), (0,4,2,0))
+
 	def test_rejections(self):
 		def reject(edit, message):
 			data = example()
@@ -84,7 +137,7 @@ class CompleteImportTest(unittest.TestCase):
 		reject(lambda d: d['layout'][1][0].__setitem__(2, 'KC_X'), 'layer-dependent')
 		reject(lambda d: d['layout'][0][0].__setitem__(7, 'KC_A'), 'ambiguous')
 		reject(lambda d: d['layout'][0][0].__setitem__(20, 'OSM(MOD_LCTL)'), 'reserved')
-		reject(lambda d: d['macro'][0].append(['text', 'secret-test-value']), 'unsupported macro action')
+		reject(lambda d: d['macro'][0].append(['text', 'secret-test-value日本語']), 'unsupported macro action')
 		reject(lambda d: d['macro'][0].append(['down', 'KC_C']), 'balance')
 		reject(lambda d: d['macro'][1].append(['tap', 'KC_C']), 'unconverted nonempty')
 		reject(lambda d: d['combo'].append(['KC_A', 'KC_D', 'KC_NO', 'KC_NO', 'KC_G']), 'conflicting')
@@ -109,11 +162,11 @@ class CompleteImportTest(unittest.TestCase):
 			self.assertEqual(out.read_bytes(), convert_complete(example())[0])
 			self.assertEqual(run('--output', str(out), '--accept-behavior-differences').returncode, 1)
 			data = example()
-			data['macro'][0].append(['text','secret-test-value'])
+			data['macro'][0].append(['text','secret-test-value日本語'])
 			src.write_text(json.dumps(data))
 			result = run('--inspect')
 			self.assertEqual(result.returncode, 1)
-			self.assertNotIn('secret-test-value', result.stdout + result.stderr)
+			self.assertNotIn('secret-test-value日本語', result.stdout + result.stderr)
 
 	@unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
 	def test_js_codec(self):

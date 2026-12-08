@@ -46,6 +46,13 @@ if(NOT KEYCORE_RUNTIME_LINKER)
     message(FATAL_ERROR "Runtime memory evaluation requires the extended stack linker")
 endif()
 target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/platform/rp2040/runtime_memory_evaluation.c")
+# 0も有効な故障注入予算とする。既定値は物理境界で制限される。
+set(KEYCORE_RUNTIME_HEAP_BUDGET_BYTES "270336" CACHE STRING "Evaluation heap budget in bytes")
+string(LENGTH "${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES}" _keycore_budget_length)
+if(_keycore_budget_length GREATER 6 OR NOT KEYCORE_RUNTIME_HEAP_BUDGET_BYTES MATCHES "^(0|[1-9][0-9]*)$" OR KEYCORE_RUNTIME_HEAP_BUDGET_BYTES GREATER 270336)
+    message(FATAL_ERROR "Invalid KEYCORE_RUNTIME_HEAP_BUDGET_BYTES")
+endif()
+target_compile_definitions(pico_fido PRIVATE KEYCORE_RUNTIME_HEAP_BUDGET_BYTES=${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES})
 target_compile_options(pico_fido PRIVATE -g)
 target_link_options(pico_fido PRIVATE -Wl,--wrap=_sbrk)
 '''
