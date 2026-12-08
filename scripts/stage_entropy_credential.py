@@ -101,3 +101,50 @@ def stage_credential_entropy(fido, sdk, replace, include_api):
     replace(path, '        if (vendorParam.present == false || vendorParam.len != sizeof(keydev_dec) + 16) {\n            CBOR_ERROR', '        if (vendorParam.present == false || vendorParam.len != sizeof(keydev_dec) + 16) {\n            mse_clear();\n            CBOR_ERROR')
     replace(path, '        mbedtls_chachapoly_setkey(&chatx, vendorParam.data);\n        ret = mbedtls_chachapoly_auth_decrypt', '        ret = mbedtls_chachapoly_setkey(&chatx, vendorParam.data);\n        if (ret == 0) ret = mbedtls_chachapoly_auth_decrypt')
     replace(path, '    CBOR_FREE_BYTE_STRING(vendorParam);\n', '    if (vendorParam.data != NULL) mbedtls_platform_zeroize(vendorParam.data, vendorParam.len);\n    CBOR_FREE_BYTE_STRING(vendorParam);\n')
+    # 外部認証用CSRの署名前に主要源を確認し、確保した暗号コンテキストを必ず解放する。
+    text = path.read_text()
+    start = text.index('            uint8_t buffer[1024];', text.index('else if (cmd == CTAP_VENDOR_EA)'))
+    end = text.index('            CBOR_CHECK(cbor_encoder_create_map(&encoder, &mapEncoder, 1));', start)
+    replace(path, text[start:end], '''            uint8_t buffer[1024];
+            if (keycore_rng_reseed() != 0) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }
+            uint8_t keydev[32] = {0};
+            int ret = load_keydev(keydev);
+            if (ret != 0) {
+                mbedtls_platform_zeroize(keydev, sizeof(keydev));
+                CBOR_ERROR(CTAP1_ERR_OTHER);
+            }
+            mbedtls_pk_context key;
+            mbedtls_pk_init(&key);
+            ret = mbedtls_pk_setup(&key, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY));
+            if (ret == 0) ret = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(key), keydev, sizeof(keydev));
+            mbedtls_platform_zeroize(keydev, sizeof(keydev));
+            if (ret == 0) ret = mbedtls_ecp_keypair_calc_public(mbedtls_pk_ec(key), random_fill_iterator, NULL);
+            mbedtls_x509write_csr ctx;
+            mbedtls_x509write_csr_init(&ctx);
+            if (ret == 0) {
+                int n = snprintf((char *) buffer, sizeof(buffer), "C=ES,O=Pico Keys,OU=Authenticator Attestation,CN=Pico Fido EE Serial %s", pico_serial_str);
+                if (n < 0 || (size_t)n >= sizeof(buffer)) ret = -1;
+            }
+            if (ret == 0) ret = mbedtls_x509write_csr_set_subject_name(&ctx, (char *) buffer);
+            mbedtls_x509write_csr_set_key(&ctx, &key);
+            mbedtls_x509write_csr_set_md_alg(&ctx, MBEDTLS_MD_SHA256);
+            if (ret == 0) ret = mbedtls_x509write_csr_set_extension(&ctx, "\\x2B\\x06\\x01\\x04\\x01\\x82\\xE5\\x1C\\x01\\x01\\x04", 0xB, 0, aaguid, sizeof(aaguid));
+            if (ret == 0) ret = mbedtls_x509write_csr_der(&ctx, buffer, sizeof(buffer), random_fill_iterator, NULL);
+            mbedtls_x509write_csr_free(&ctx);
+            mbedtls_pk_free(&key);
+            if (ret <= 0 || keycore_rng_available() != 0) {
+                mbedtls_platform_zeroize(buffer, sizeof(buffer));
+                CBOR_ERROR(CTAP2_ERR_PROCESSING);
+            }
+''')
+    # 新形式のPIN保護を旧式外部鍵へ降格させず、拒否時もMSE状態を消費する。
+    replace(path, 'int mse_decrypt_ct(uint8_t *data, size_t len) {', 'void mse_cancel(void) { mse_clear(); }\n\nint mse_decrypt_ct(uint8_t *data, size_t len) {')
+    replace(fido / 'ctap.h', 'extern int mse_decrypt_ct(uint8_t *, size_t);', 'extern void mse_cancel(void);\nextern int mse_decrypt_ct(uint8_t *, size_t);')
+    path = fido / 'cbor_config.c'
+    include_api(path)
+    replace(path, '            if (file_get_size(ef_keydev) != 32 || !file_has_data(ef_keydev)) {\n                CBOR_ERROR', '            if (file_get_size(ef_keydev) != 32 || !file_has_data(ef_keydev)) {\n                mse_cancel();\n                CBOR_ERROR')
+    replace(path, '            if (vendorParamByteString.present == false || vendorParamByteString.len != 32 + 16) {\n                CBOR_ERROR', '            if (vendorParamByteString.present == false || vendorParamByteString.len != 32 + 16) {\n                mse_cancel();\n                CBOR_ERROR')
+    replace(path, '            if (random_fill_buffer(BYTE_ARRAY(key_dev_enc, 12)) != 0) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }', '            if (keycore_rng_reseed() != 0 || random_fill_buffer(BYTE_ARRAY(key_dev_enc, 12)) != 0) { mbedtls_platform_zeroize(key_dev_enc, sizeof(key_dev_enc)); CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    replace(path, '            mbedtls_chachapoly_setkey(&chatx, vendorParamByteString.data);\n            ret = mbedtls_chachapoly_encrypt_and_tag', '            ret = mbedtls_chachapoly_setkey(&chatx, vendorParamByteString.data);\n            if (ret == 0) ret = mbedtls_chachapoly_encrypt_and_tag')
+    replace(path, '            mbedtls_chachapoly_free(&chatx);\n            if (ret != 0) {\n                CBOR_ERROR', '            mbedtls_chachapoly_free(&chatx);\n            if (ret != 0) {\n                mbedtls_platform_zeroize(key_dev_enc, sizeof(key_dev_enc));\n                CBOR_ERROR')
+    replace(path, '    CBOR_FREE_BYTE_STRING(vendorParamByteString);', '    if (vendorParamByteString.data != NULL) mbedtls_platform_zeroize(vendorParamByteString.data, vendorParamByteString.len);\n    CBOR_FREE_BYTE_STRING(vendorParamByteString);')
