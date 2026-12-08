@@ -2,6 +2,8 @@
 #include <mbedtls/ssl.h>
 #include <mbedtls/pk.h>
 #include <mbedtls/x509_crt.h>
+#include <mbedtls/sha256.h>
+#include <array>
 #include <cstdint>
 #include <cstddef>
 namespace keycore {
@@ -15,6 +17,7 @@ class ManagerTlsMbedTls {
 	enum class State : std::uint8_t { Idle, Handshake, Open, Closing } state_=State::Idle;
 	const std::uint8_t* pendingWrite_=nullptr;
 	std::size_t pendingSize_=0;
+	bool paired_=false;
 	static bool pending(int result){ return result==MBEDTLS_ERR_SSL_WANT_READ || result==MBEDTLS_ERR_SSL_WANT_WRITE; }
 	ManagerTlsResult fail(){ close(); return ManagerTlsResult::Failed; }
 public:
@@ -22,10 +25,34 @@ public:
 	ManagerTlsMbedTls(const ManagerTlsMbedTls&)=delete;
 	ManagerTlsMbedTls& operator=(const ManagerTlsMbedTls&)=delete;
 	~ManagerTlsMbedTls(){ close(); }
-	void close(){ mbedtls_ssl_free(&ssl_); mbedtls_ssl_config_free(&config_); mbedtls_ssl_init(&ssl_); mbedtls_ssl_config_init(&config_); state_=State::Idle; pendingWrite_=nullptr; pendingSize_=0; }
+	void close(){ mbedtls_ssl_free(&ssl_); mbedtls_ssl_config_free(&config_); mbedtls_ssl_init(&ssl_); mbedtls_ssl_config_init(&config_); state_=State::Idle; pendingWrite_=nullptr; pendingSize_=0; paired_=false; }
 	bool established() const{ return state_==State::Open; }
 	// 共通鍵や匿名暗号への切替を行わず、固定TLS 1.2 ECDHE-ECDSA構成だけを使用する。
 	bool start(mbedtls_x509_crt& cert,mbedtls_pk_context& key,mbedtls_f_rng_t* rng,void* rngCtx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv){
+		return startImpl(cert,key,nullptr,rng,rngCtx,bio,send,recv);
+	}
+	// 信頼済み時刻と専用CAが成立する場合だけ相互TLSを開始する。
+	bool startPaired(mbedtls_x509_crt& cert,mbedtls_pk_context& key,mbedtls_x509_crt& clientCa,bool trustedTime,mbedtls_f_rng_t* rng,void* rngCtx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv){
+#if defined(MBEDTLS_HAVE_TIME_DATE) && defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
+		if(!trustedTime || !clientCa.raw.len || !mbedtls_x509_crt_get_ca_istrue(&clientCa)){ return false; }
+		return startImpl(cert,key,&clientCa,rng,rngCtx,bio,send,recv);
+#else
+		(void)cert; (void)key; (void)clientCa; (void)trustedTime; (void)rng; (void)rngCtx; (void)bio; (void)send; (void)recv; return false;
+#endif
+	}
+	// 検証済み証明書の指紋のみを返す。登録・解除・用途別認可は別の境界で検査する。
+	bool clientFingerprint(std::array<std::uint8_t,32>& out) const{
+		out.fill(0);
+#if defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
+		if(!paired_ || !established() || mbedtls_ssl_get_verify_result(&ssl_)!=0){ return false; }
+		const auto* peer=mbedtls_ssl_get_peer_cert(&ssl_);
+		if(peer && peer->raw.len && mbedtls_sha256(peer->raw.p,peer->raw.len,out.data(),0)==0){ return true; }
+		out.fill(0);
+#endif
+		return false;
+	}
+private:
+	bool startImpl(mbedtls_x509_crt& cert,mbedtls_pk_context& key,mbedtls_x509_crt* clientCa,mbedtls_f_rng_t* rng,void* rngCtx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv){
 		if(state_!=State::Idle){ return false; }
 		if(!cert.raw.len || !rng || !bio || !send || !recv || !mbedtls_pk_can_do(&cert.pk,MBEDTLS_PK_ECDSA) || !mbedtls_pk_can_do(&key,MBEDTLS_PK_ECDSA) || mbedtls_pk_check_pair(&cert.pk,&key,rng,rngCtx)!=0){ return false; }
 		static const int suites[]={MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,0};
@@ -33,13 +60,16 @@ public:
 		if(mbedtls_ssl_config_defaults(&config_,MBEDTLS_SSL_IS_SERVER,MBEDTLS_SSL_TRANSPORT_STREAM,MBEDTLS_SSL_PRESET_DEFAULT)!=0){ close(); return false; }
 		mbedtls_ssl_conf_min_tls_version(&config_,MBEDTLS_SSL_VERSION_TLS1_2); mbedtls_ssl_conf_max_tls_version(&config_,MBEDTLS_SSL_VERSION_TLS1_2);
 		mbedtls_ssl_conf_ciphersuites(&config_,suites); mbedtls_ssl_conf_groups(&config_,groups);
-		mbedtls_ssl_conf_authmode(&config_,MBEDTLS_SSL_VERIFY_NONE); mbedtls_ssl_conf_rng(&config_,rng,rngCtx);
+		mbedtls_ssl_conf_authmode(&config_,clientCa?MBEDTLS_SSL_VERIFY_REQUIRED:MBEDTLS_SSL_VERIFY_NONE);
+		if(clientCa){ mbedtls_ssl_conf_ca_chain(&config_,clientCa,nullptr); }
+		mbedtls_ssl_conf_rng(&config_,rng,rngCtx);
 #if defined(MBEDTLS_SSL_RENEGOTIATION)
 		mbedtls_ssl_conf_renegotiation(&config_,MBEDTLS_SSL_RENEGOTIATION_DISABLED);
 #endif
 		if(mbedtls_ssl_conf_own_cert(&config_,&cert,&key)!=0 || mbedtls_ssl_setup(&ssl_,&config_)!=0){ close(); return false; }
-		mbedtls_ssl_set_bio(&ssl_,bio,send,recv,nullptr); state_=State::Handshake; return true;
+		mbedtls_ssl_set_bio(&ssl_,bio,send,recv,nullptr); paired_=clientCa!=nullptr; state_=State::Handshake; return true;
 	}
+public:
 	// 一度に1ステップだけ進める。期限とUSB世代は外側で検査する。
 	ManagerTlsResult handshake(){
 		using R=ManagerTlsResult;
@@ -49,7 +79,9 @@ public:
 		if(result!=0){ return fail(); }
 		if(!mbedtls_ssl_is_handshake_over(&ssl_)){ return R::Pending; }
 		if(mbedtls_ssl_get_version_number(&ssl_)!=MBEDTLS_SSL_VERSION_TLS1_2 || mbedtls_ssl_get_ciphersuite_id_from_ssl(&ssl_)!=MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256){ return fail(); }
-		state_=State::Open; return R::Ready;
+		state_=State::Open;
+		if(paired_){ std::array<std::uint8_t,32> fingerprint{}; if(!clientFingerprint(fingerprint)){ return fail(); } }
+		return R::Ready;
 	}
 	ManagerTlsResult read(std::uint8_t* data,std::size_t capacity,std::size_t& count){
 		using R=ManagerTlsResult; count=0;
