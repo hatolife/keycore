@@ -114,6 +114,7 @@ python3 tests/test_inventory_vault_roundtrip.py
 python3 tests/test_capture_metadata.py
 python3 tests/test_credential_catalog.py
 python3 tests/test_credential_selection.py
+python3 tests/test_password_generator.py
 python3 tests/test_credential_management_service.py
 python3 tests/test_selective_backup.py
 python3 tests/test_history_backup_document.py
