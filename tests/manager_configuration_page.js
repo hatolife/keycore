@@ -54,7 +54,11 @@ async function main(){
 	const binding={key:1,layer:0,term:180,taps:[[4,0,0,0],[5,0,0,0]],hold:[6,0,0,0],multiHolds:[[7,0,0,0],null]};
 	dance.value=JSON.stringify([binding,binding]);danceEdit.onclick();assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
 	dance.value=JSON.stringify([binding]);danceEdit.onclick();assert.equal(changes.children.length,1);await reserve();assert.equal(new DataView(pending.buffer).getUint32(12,true),48);approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.deepEqual(JSON.parse(dance.value),[binding]);assert.equal(current[28],6);
-	dance.value='[]';danceEdit.onclick();await reserve();approved=true;await commit.onclick();assert.equal(new DataView(current.buffer).getUint32(12,true),16);assert.deepEqual(JSON.parse(dance.value),[]);
+	const [,,bindingLabel,termLabel,termEdit]=root.children[7].children, bindingSelect=bindingLabel.children[0],danceTerm=termLabel.children[0];
+	assert.equal(bindingSelect.value,'0:1');assert.equal(danceTerm.value,'180');
+	const binding2={...binding,key:2,layer:1,term:400};dance.value=JSON.stringify([binding,binding2]);danceEdit.onclick();await reserve();approved=true;await commit.onclick();
+	bindingSelect.value='1:2';bindingSelect.onchange();assert.equal(danceTerm.value,'400');danceTerm.value='600';termEdit.onclick();assert.deepEqual(JSON.parse(dance.value),[binding,{...binding2,term:600}]);await reserve();approved=true;await commit.onclick();assert.equal(bindingSelect.value,'1:2');assert.equal(danceTerm.value,'600');
+	dance.value='[]';danceEdit.onclick();assert.equal(termEdit.disabled,true);assert.equal(danceTerm.value,'');await reserve();approved=true;await commit.onclick();assert.equal(new DataView(current.buffer).getUint32(12,true),16);assert.deepEqual(JSON.parse(dance.value),[]);
 	await save.onclick();assert.match(status.textContent,/保存予約済み/);await cancel.onclick();assert.equal(saveState,0);
 	await save.onclick();await commit.onclick();assert.match(status.textContent,/保存未完了/);assert.equal(save.disabled,true);
 	await load();await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/保存処理中/);assert.equal(commit.disabled,true);assert.equal(check.disabled,false);await commit.onclick();

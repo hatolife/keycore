@@ -45,6 +45,13 @@ async function main(){
 	term.value='450';debounce.value='7';combo.value='55';policy.value='tap';timingEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();
 	const ext=current.slice(24+896+16,24+896+16+32);
 	const binding={key:1,layer:0,term:180,taps:[[4,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]};dance.value=JSON.stringify([binding]);danceEdit.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),48);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);approved=true;await commit.onclick();
+	const [,,bindingSelect,termInput,termEdit]=root.children[7].children;const selected=bindingSelect.children[0].children[0],danceTerm=termInput.children[0];
+	assert.equal(selected.value,'0:1');assert.equal(danceTerm.value,'180');assert.equal(termEdit.disabled,false);
+	const callsBeforeTerm=calls.length;for(const value of ['','-1','1.5','65536']){danceTerm.value=value;termEdit.onclick();assert.match(status.textContent,/判定時間が不正/);assert.equal(prepare.disabled,true);}
+	dance.value+=' ';danceTerm.value='250';termEdit.onclick();assert.match(status.textContent,/未反映/);danceEdit.onclick();assert.equal(danceTerm.value,'180');
+	extensions.value+=' ';danceTerm.value='250';termEdit.onclick();assert.match(status.textContent,/未反映/);extEdit.onclick();assert.equal(danceTerm.value,'180');
+	danceTerm.value='250';termEdit.onclick();assert.equal(calls.length,callsBeforeTerm);assert.deepEqual(JSON.parse(dance.value),[{...binding,term:250}]);await prepare.onclick();assert.equal(termEdit.disabled,true);assert.equal(danceTerm.disabled,true);const termPending=pending.slice();danceTerm.value='100';termEdit.onclick();assert.deepEqual(pending,termPending);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);approved=true;await commit.onclick();assert.equal(danceTerm.value,'250');
+	danceTerm.value='0';termEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();assert.equal(danceTerm.value,'0');assert.deepEqual(JSON.parse(dance.value),[{...binding,term:0}]);
 	const field=values.children[0].children[0];field.value='4';edit.onclick();await prepare.onclick();assert.equal(pending[36],4);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);await cancel.onclick();
 	// 旧Vial画像を読み込んでも現用拡張設定は失わない。
 	importFile.files=[{size:legacy.length,arrayBuffer:async()=>legacy.buffer}];await importButton.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),16);assert.deepEqual(pending.slice(24+896+16,24+896+16+32),ext);approved=true;await commit.onclick();
