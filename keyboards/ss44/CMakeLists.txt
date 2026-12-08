@@ -57,6 +57,11 @@ target_include_directories(ss44_fido_presence_record_test PRIVATE "${KEYCORE_ROO
 target_compile_features(ss44_fido_presence_record_test PRIVATE cxx_std_14)
 add_test(NAME ss44_fido_presence_record COMMAND ss44_fido_presence_record_test)
 
+add_executable(ss44_manager_fido_presence_test test_manager_fido_presence.cpp)
+target_include_directories(ss44_manager_fido_presence_test PRIVATE "${KEYCORE_ROOT}/auth" "${KEYCORE_ROOT}/include")
+target_compile_features(ss44_manager_fido_presence_test PRIVATE cxx_std_14)
+add_test(NAME ss44_manager_fido_presence COMMAND ss44_manager_fido_presence_test)
+
 add_executable(ss44_local_capture_test test_local_capture.cpp)
 target_compile_definitions(ss44_local_capture_test PRIVATE SS44_LOCAL_CAPTURE_PREVIEW=1)
 target_include_directories(ss44_local_capture_test PRIVATE "${KEYCORE_ROOT}/include/keycore")
