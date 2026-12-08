@@ -129,6 +129,19 @@ def check(dev, trigger, p):
 		assert after.min_pin_length == before.min_pin_length and after.force_pin_change == before.force_pin_change
 		assert catalog_count() == 2
 	print('configuration allocation failures preserve PIN policy PASS', flush=True)
+	# 強制PIN変更の確保に失敗しても、元のPINで変更をやり直せることを確認する。
+	token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.AUTHENTICATOR_CFG)
+	Config(ctap, pin.protocol, token).set_min_pin_length(6, [rp], force_change_pin=True)
+	assert ctap.get_info().force_pin_change
+	new_pin = '13572468'
+	fault('1:calloc:cbor_client_pin', lambda: pin.change_pin(pin_value, new_pin))
+	assert ctap.get_info().force_pin_change
+	pin.change_pin(pin_value, new_pin)
+	pin_value = new_pin
+	assert not ctap.get_info().force_pin_change and catalog_count() == 2
+	result = assertion_args(portable)()
+	CoseKey.parse(dict(portable.public_key)).verify(bytes(result.auth_data)+challenge, result.signature)
+	print('forced PIN change allocation failure preserves prior PIN and credentials PASS', flush=True)
 
 
 def main():

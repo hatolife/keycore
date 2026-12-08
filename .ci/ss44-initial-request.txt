@@ -4,5 +4,5 @@ variant=one-shot-override
 variant=compact-history
 variant=runtime-stack
 variant=runtime-memory
-source=940bee12452551218c10f585a450547c2d289c4b
-request=0050-oom-recovery
+source=3c634e159579459e0bbd85459eaecedfe1867233
+request=0050-pin-allocation-recovery

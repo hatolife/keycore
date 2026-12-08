@@ -152,13 +152,15 @@ class VialBrowserTest(unittest.TestCase):
 			for mapping, use_text in ((None, False), ([(0,k) for k in reversed(range(44))], False), (None, True)):
 				data=complete_example()
 				data['settings']['7']=240 if mapping or use_text else 0
+				data['settings']['8']=1
+				data['settings']['unknown']=12
 				debounce=5 if use_text else 0; page.locator('#debounce').fill(str(debounce))
 				if use_text:
 					data['macro'][0]=[['text','aA1! ?']]
 					data['layout'][0][0][15]='M1'; data['macro'][1]=[['tap','KC_G']]
 					page.locator('#order').set_input_files([])
 				data['layout'][0][0][0]='KC_P1';data['combo'][0][0]='KC_KP_1'
-				data['layout'][0][0][7:15]=['KC_F13','KC_F24','KC_NUBS','KC_INT2','KC_LANG2','KC_LCTRL','LT(2, KC_ESC)','LSFT(KC_PENT)']
+				data['layout'][0][0][7:15]=['KC_F13','KC_F24','KC_NUBS','KC_INT2','KC_LANG2','KC_EXLM','LT(2, KC_ESC)','LSFT(KC_PENT)']
 				data['layout'][1][0][0]='KC_TRANSPARENT'
 				if mapping:
 					data['key_override'][0].update(options=0xb9, trigger_mods=0x22, suppressed_mods=0)

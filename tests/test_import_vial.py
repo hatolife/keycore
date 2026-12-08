@@ -22,6 +22,11 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(action('MO(1)',5),(0,0,1,0))
         with self.assertRaises(ValueError): action('LT5(KC_Q)',5)
 
+    def test_shifted_symbols(self):
+        for name, usage in zip('EXLM AT HASH DLR PERC CIRC AMPR ASTR LPRN RPRN UNDS PLUS LCBR RCBR PIPE COLN DQUO TILD LT GT QUES'.split(), [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56]):
+            self.assertEqual(action('KC_'+name,5),(usage,2,0,0))
+        with self.assertRaises(ValueError): action('LT(1, KC_EXLM)',5)
+
     def test_conversion(self):
         data={'version':1,'layout':[[['KC_A','KC_MS_L',-1]],[['KC_TRNS','QK_BOOT',-1]]]}
         with self.assertRaises(ValueError): convert(data,7)

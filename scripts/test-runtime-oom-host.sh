@@ -11,7 +11,7 @@ python3 "$root/scripts/stage-runtime-oom.py" "$work/product" --host
 python3 "$root/scripts/prepare-host-emulator.py" "$work/product" "$work/emulator" --minimal
 cat >> "$work/emulator/CMakeLists.txt" <<'CMAKE'
 target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/../tests/runtime_oom_wrap.c")
-target_link_options(pico_fido PRIVATE -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -Wl,--export-dynamic-symbol=cbor_make_credential,--export-dynamic-symbol=cbor_get_assertion,--export-dynamic-symbol=credential_load,--export-dynamic-symbol=_cbor_value_dup_string,--export-dynamic-symbol=cmd_authenticate,--export-dynamic-symbol=cbor_config)
+target_link_options(pico_fido PRIVATE -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -Wl,--export-dynamic-symbol=cbor_make_credential,--export-dynamic-symbol=cbor_get_assertion,--export-dynamic-symbol=credential_load,--export-dynamic-symbol=_cbor_value_dup_string,--export-dynamic-symbol=cmd_authenticate,--export-dynamic-symbol=cbor_config,--export-dynamic-symbol=cbor_client_pin)
 target_link_libraries(pico_fido PRIVATE dl)
 CMAKE
 # 追加引数でローカルの依存ライブラリの場所を指定できる。

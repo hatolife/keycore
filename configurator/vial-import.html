@@ -44,6 +44,7 @@ function vialActions(layers){
 	add(133,'KP_COMMA'.split(' '));
 	add(136,'KANA'.split(' '));
 	add(144,'LANG1 LANG2'.split(' '));
+	const shifted=new Map(Object.entries({"KC_EXLM":30,"KC_AT":31,"KC_HASH":32,"KC_DLR":33,"KC_PERC":34,"KC_CIRC":35,"KC_AMPR":36,"KC_ASTR":37,"KC_LPRN":38,"KC_RPRN":39,"KC_UNDS":45,"KC_PLUS":46,"KC_LCBR":47,"KC_RCBR":48,"KC_PIPE":49,"KC_COLN":51,"KC_DQUO":52,"KC_TILD":53,"KC_LT":54,"KC_GT":55,"KC_QUES":56}));
 	const mods=new Map([['LCTL',1],['LSFT',2],['LALT',4],['LGUI',8],['RCTL',16],['RSFT',32],['RALT',64],['RGUI',128],['SGUI',10]]);
 	const action=value=>{
 		value=canonicalVial(value);
@@ -51,6 +52,7 @@ function vialActions(layers){
 		if(value==='KC_NO')return [0,0,0,0];
 		if(value==='KC_TRNS')return [0,0,0,2];
 		if(keys.has(value))return [keys.get(value),0,0,0];
+		if(shifted.has(value))return [shifted.get(value),2,0,0];
 		if(value.startsWith('KC_')&&value!=='KC_SGUI'&&mods.has(value.slice(3)))return [0,mods.get(value.slice(3)),0,0];
 		let m=/^MO\((\d+)\)$/.exec(value);
 		if(m&&+m[1]>0&&+m[1]<layers)return [0,0,+m[1],0];
@@ -382,6 +384,8 @@ function inspectVialComplete(data,board,order=null,options={}){
 	const image=new Uint8Array(3072),header=new DataView(image.buffer);image.set([75,67,72,73,2]);header.setUint32(8,nk,true);header.setUint32(12,nd,true);header.setUint32(16,ext.length,true);image.set(old.subarray(16,16+nk+nd),24);image.set(ext,24+nk+nd);
 	report.converted_extensions={combos:config.combos.length,macro_steps:config.steps.length,one_shot:config.triggers.length,overrides:config.overrides.length};
 	report.converted_timing_settings={};for(const [name,count] of [['2',config.combos.length],['6',config.triggers.length],['18',config.steps.length],['7',config.tappingTerm]])if(count&&Object.prototype.hasOwnProperty.call(settings,name)){report.converted_timing_settings[name]=settings[name];delete report.unconverted_settings[name];}
+	const settingReasons={"1":"Grave Escape behavior is not implemented.","2":"Combo timing requires a migrated Combo.","3":"Auto Shift behavior is not implemented.","4":"Auto Shift behavior is not implemented.","5":"One Shot lock is not implemented.","6":"One Shot timeout requires a migrated One Shot trigger.","7":"Zero tapping term is not equivalent to the board default.","8":"QMK Tap/Hold policy bits are not equivalent to KeyCore interruption behavior.","9":"Mouse and scroll functions are intentionally unsupported.","10":"Mouse and scroll functions are intentionally unsupported.","11":"Mouse and scroll functions are intentionally unsupported.","12":"Mouse and scroll functions are intentionally unsupported.","13":"Mouse and scroll functions are intentionally unsupported.","14":"Mouse and scroll functions are intentionally unsupported.","15":"Mouse and scroll functions are intentionally unsupported.","16":"Mouse and scroll functions are intentionally unsupported.","17":"Mouse and scroll functions are intentionally unsupported.","18":"Tap code delay is migrated only for Macro steps.","19":"Tap hold caps delay is not implemented.","20":"Tapping toggle is not implemented.","21":"QMK Magic flags are not mapped to persistent keyboard behavior.","22":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","23":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","24":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","25":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","26":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","27":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior."};
+	report.unconverted_setting_reasons=Object.fromEntries(Object.keys(report.unconverted_settings).map(name=>[name,Object.hasOwn(settingReasons,name)?settingReasons[name]:'Unknown setting; no mapping inferred.']));
 	report.extension_behavior_differences=!!ext.length;
 	if(config.debounceMs)report.configured_debounce_ms=config.debounceMs;
 	if(config.tappingTerm)report.tap_hold_behavior_differences=['Only the general timing is migrated; KeyCore commits Hold on another physical key press. Tap Dance uses its own term.'];

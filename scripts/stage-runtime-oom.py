@@ -32,6 +32,16 @@ PATCHES = {
 
 # 認証結果の失敗伝播と所有権を検査する。
 ERROR_PATCHES = {
+	'src/fido/cbor_client_pin.c': (
+		('int cbor_client_pin(const uint8_t *data, size_t len) {',
+		 'int cbor_client_pin(const uint8_t *data, size_t len) {\n    uint8_t *minpin_update = NULL;\n    size_t minpin_update_len = 0;'),
+		('        // New PIN is valid and verified\n',
+		 '        // New PIN is valid and verified\n        if (file_has_data(ef_minpin)) {\n            size_t size = file_get_size(ef_minpin);\n            if (size < 2 || size > 2 + MAX_RPIDS_MINPIN_LENGTH * RP_ID_HASH_LEN) {\n                CBOR_ERROR(CTAP2_ERR_PROCESSING);\n            }\n            if (file_get_data(ef_minpin)[1] == 1) {\n                minpin_update = (uint8_t *)calloc(1, size);\n                if (!minpin_update) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }\n                minpin_update_len = size;\n                memcpy(minpin_update, file_get_data(ef_minpin), size);\n                minpin_update[1] = 0;\n            }\n        }\n'),
+		('        if (file_has_data(ef_minpin) && file_get_data(ef_minpin)[1] == 1) {\n            uint8_t *tmpf = (uint8_t *) calloc(1, file_get_size(ef_minpin));\n            memcpy(tmpf, file_get_data(ef_minpin), file_get_size(ef_minpin));\n            tmpf[1] = 0;\n            file_put_data(ef_minpin, CONST_BYTE_ARRAY(tmpf, file_get_size(ef_minpin)));\n            free(tmpf);\n        }',
+		 '        if (minpin_update) {\n            file_put_data(ef_minpin, CONST_BYTE_ARRAY(minpin_update, minpin_update_len));\n        }'),
+		('err:\n    CBOR_FREE_BYTE_STRING(pinUvAuthParam);',
+		 'err:\n    free(minpin_update);\n    CBOR_FREE_BYTE_STRING(pinUvAuthParam);'),
+	),
 	'src/fido/cbor.c': (
 		('        apdu.sw = (uint16_t)cbor_parse(cmd, data, len);',
 		 '        int status = cbor_parse(cmd, data, len);\n        if (status == CborErrorOutOfMemory || (cmd == CTAPHID_CBOR && (status < 0 || status > UINT8_MAX))) {\n            status = CTAP2_ERR_PROCESSING;\n        }\n        apdu.sw = (uint16_t)status;'),
