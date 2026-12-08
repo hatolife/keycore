@@ -1,6 +1,9 @@
 import importlib.util
 from pathlib import Path
 import struct
+import subprocess
+import sys
+import tempfile
 import unittest
 
 SPEC = importlib.util.spec_from_file_location('size', Path(__file__).resolve().parents[1] / 'scripts/elf-size.py')
@@ -84,6 +87,36 @@ class ElfSizeTest(unittest.TestCase):
 		self.assertEqual([s['bytes_below_reservation'] for s in r['stacks']],[0,0])
 		struct.pack_into('<I',b,shoff+40*6+20,128)
 		self.assertEqual(MODULE.measure(b)['linker_ram']['status'],'overlapping_layout')
+
+	def test_require_runtime_stacks(self):
+		values = dict(zip(MODULE.LINKER_SYMBOLS,(0x20000040,0x2003c000,0x20040000,0x20042000,0x2003c000,0x20040000)))
+		def extended(symbols):
+			b = image_with_symbols(symbols); shoff, = struct.unpack_from('<I',b,32)
+			struct.pack_into('<I',b,shoff+40*4+12,0x2003c000)
+			struct.pack_into('<I',b,shoff+40*4+20,16384)
+			struct.pack_into('<I',b,shoff+40*6+20,0)
+			return b
+		valid = extended(values)
+		MODULE.require_runtime_stacks(MODULE.measure(valid))
+		missing = dict(values); del missing['__StackBottom']
+		empty = dict(values, __end__=0x2003c000)
+		overlap = valid[:]; shoff, = struct.unpack_from('<I',overlap,32)
+		struct.pack_into('<I',overlap,shoff+40*6+20,128)
+		unknown = valid[:]; struct.pack_into('<I',unknown,shoff+40*3+12,0x21000000)
+		for bad in (image(),image_with_symbols(),extended(missing),extended(empty),overlap,unknown):
+			with self.assertRaises(ValueError):
+				MODULE.require_runtime_stacks(MODULE.measure(bad))
+		# 通常のレポート生成は維持し、評価版の指定時だけ拒否する。
+		with tempfile.TemporaryDirectory() as d:
+			elf, out = Path(d)/'test.elf', Path(d)/'report.json'
+			cmd = [sys.executable, str(SPEC.origin), str(elf), '--output', str(out)]
+			elf.write_bytes(image_with_symbols())
+			result = subprocess.run(cmd+['--require-runtime-stacks'], capture_output=True)
+			self.assertEqual(result.returncode,1)
+			self.assertFalse(out.exists())
+			self.assertEqual(subprocess.run(cmd, capture_output=True).returncode,0)
+			elf.write_bytes(valid)
+			self.assertEqual(subprocess.run(cmd+['--require-runtime-stacks'], capture_output=True).returncode,0)
 
 	def test_linker_bounds_errors(self):
 		values = dict(zip(MODULE.LINKER_SYMBOLS,(0x20000040,0x20040000,0x20042000,0x20042000,0x20040c00,0x20041000)))

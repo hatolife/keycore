@@ -120,7 +120,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0047](0047-save-workflow.md) | M3 | PC側の明示保存操作と結果照会 (D) | 完了 | 一回限りの保存操作層・既存Client統合試験完了 | [0015](0015-keymap-journal.md) |
 | [0048](0048-ss44-configuration-session.md) | M2/M3 | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0019](0019-ss44-consumer.md) |
 | [0049](0049-usb-set-completion.md) | M2/M3 | 設定HID SET_REPORTの実転送完了検査 (D) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0048](0048-ss44-configuration-session.md) |
-| [0050](0050-runtime-memory.md) | M4 | 実行時RAMの予算管理・割当制限（将来拡張） | 作業中 | 内部排他・限定割当回復・mallinfo計測・CTAP/U2F故障注入13回・SS44 ARM合格。残存経路監査・実測予算・0073実機評価残り。 | [0089](0089-expansion.md) |
+| [0050](0050-runtime-memory.md) | M4 | 実行時RAMの予算管理・割当制限（将来拡張） | 作業中 | 内部排他・限定割当回復・mallinfo計測・CTAP/U2F故障注入13回・SS44 ARM合格。拡張スタックELF必須検査追加。経路監査・実測予算残り。 | [0089](0089-expansion.md) |
 | [0051](0051-repository-layout.md) | M2/M3 | リポジトリ構成整理とSS44の移管 | 完了 | 移管・外部CMake・ホスト試験・ARM生成確認完了、旧ブランチ保持 | — |
 | [0052](0052-spec-decisions.md) | M1/M2/M3 | 仕様検討事項（利用者判断） | 完了 | 全12件の利用者判断を記録、実装・検証は関連チケット | — |
 | [0053](0053-manager-platform.md) | M3 | Managerの実装方式 | 完了 | 本体Web UI・複数モード・FIDO独立を決定、実装は0024/0025等 | [0052](0052-spec-decisions.md) |
@@ -172,7 +172,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0099](0099-vial-extended-import.md) | M4 | Vial追加設定・未対応割当の移行 | 完了 | KCIX v3/v4・Split v3・対応可能割当の移行、ホスト回帰・ARM生成合格。未対応の挙動は明示、実機受入は0113へ移管。 | [0089](0089-expansion.md) |
 | [0100](0100-presence-expansion.md) | M4 | 追加物理承認方式と保護設定の製品統合 | 作業中 | 0007の追加物理承認・保護設定・動的方針・追加製品回帰を継承。 | [0089](0089-expansion.md) |
 | [0101](0101-ss44-expansion-integration.md) | M4 | SS44追加機能の製品統合 | 作業中 | SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。共通通信枠/個体信頼接続済み。通常製品配線/資源残り。実保護Storeは0114。 | [0089](0089-expansion.md) |
-| [0102](0102-final-regression.md) | M3 | 最終回帰・実ブラウザHTTP受入（M1〜M3引継ぎ） | 作業中 | C++回帰・Linux ARM生成済み。Origin・全体回帰・0031一過性障害の確認残り。 | [0112](0112-m3-remaining.md) |
+| [0102](0102-final-regression.md) | M3 | 最終回帰・実ブラウザHTTP受入（M1〜M3引継ぎ） | 作業中 | b32fe6bのhost完走・GCC/Clang ASan/UBSan各187件・ブラウザ模擬回帰合格。実Origin・固定上流・実機受入残り。 | [0112](0112-m3-remaining.md) |
 | [0103](0103-wsl-acceptance.md) | M3 | WSL実環境一括ビルド受入（M1〜M3引継ぎ） | 作業中 | Linux all 13 UF2照合済み。実WSL basic/allの実行・結果記録待ち。 | [0112](0112-m3-remaining.md) |
 | [0104](0104-hardware-acceptance.md) | M3 | 初期実機受入の集約（M1〜M3引継ぎ） | 作業中 | 旧0064の初期実機受入を継承。子6件の結果・未採用理由・不具合対応の集約待ち。 | [0112](0112-m3-remaining.md) |
 | [0105](0105-pico-auth-acceptance.md) | M3 | Pico認証実機受入（M1〜M3引継ぎ） | 作業中 | 既存PIN・WebAuthn基本成功を継承。U2F・資格情報保持等の実機確認残り。 | [0104](0104-hardware-acceptance.md) |

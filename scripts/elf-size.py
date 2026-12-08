@@ -127,13 +127,29 @@ def measure(data):
 		'note': 'Section VMA only; includes represented stack/heap reservations, not runtime high-water usage. UF2 measures Flash load image.'}
 
 
+def require_runtime_stacks(report):
+	# 評価構成のリンカー境界をELFから独立に照合する。実行時の安全余裕は判定しない。
+	layout = report['linker_ram']
+	if layout['status'] != 'available' or report['other_allocated_sections']:
+		raise ValueError('Runtime stack evaluation requires a supported RP2040 ELF layout')
+	expected = {'__HeapLimit': '0x2003c000', '__StackOneBottom': '0x2003c000', '__StackOneTop': '0x20040000',
+		'__StackBottom': '0x20040000', '__StackTop': '0x20042000'}
+	if any(layout['symbols'].get(name) != value for name, value in expected.items()):
+		raise ValueError('Runtime stack evaluation requires core0=8KiB and core1=16KiB reservations')
+	if layout['heap_address_span_bytes'] <= 0:
+		raise ValueError('Runtime stack evaluation requires a nonempty heap address span')
+
+
 def main():
 	p = argparse.ArgumentParser(description='Report RP2040 ELF section allocation')
 	p.add_argument('elf', type=Path)
 	p.add_argument('--output', type=Path)
+	p.add_argument('--require-runtime-stacks', action='store_true', help='Reject ELF layouts other than the 8/16KiB stack evaluation layout')
 	a = p.parse_args()
 	try:
 		report = measure(a.elf.read_bytes())
+		if a.require_runtime_stacks:
+			require_runtime_stacks(report)
 		result = json.dumps(report, indent=2) + '\n'
 		if a.output:
 			a.output.write_text(result, encoding='utf-8')

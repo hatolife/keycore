@@ -1,0 +1,7 @@
+variant=nkro
+variant=combo-macro
+variant=one-shot-override
+variant=compact-history
+variant=runtime-stack
+variant=runtime-memory
+source=052b152e5e07c6b4ccb0e4c614c145a6110803f4
