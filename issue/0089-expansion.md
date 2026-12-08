@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH左右通信の保留・キー割当画像を局所検証。製品周期・鍵提供/保護保存・割当認可/保存・ARM残り。
+進捗: OATHキー割当と台帳の一括保存・Secure認可・旧割当拒否を局所検証。製品鍵/保護Store・RAM再読込・周期/HTTP統合・ARM残り。
 
 ## 方針
 
@@ -317,3 +317,10 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_tinyusb_ke
 GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_image各PASS、既存oath_key_binding回帰も各PASS。新規2/2、既存再試験2/2。64bit精度（2^53超とUINT64_MAX）、正規順往復、全ヘッダーバイト改変、全未使用領域、切詰め/過長、予約キー/右側、重複・不正ID、期待世代、許可失効、実OathRegistryIndexの削除/再登録時の旧ID拒否を確認。変更ソースと既存Indexのblob照合済み。CTest登録済み。
 
 保護スナップショットへの収録、登録削除時の割当同時更新、Secure Manager操作予約と設定認可、実Flashコミット確定後のみRAM反映する製品経路は未接続。KCOBのデコード成功だけで永続化・認証・巻戻し耐性を保証しない。製品への有効化はまだ行わない。
+
+## 2026-12-08 OATH登録・割当の保護スナップショット統合
+
+- [5829042](https://github.com/hatolife/keycore/commit/5829042dcdf69722c3aca1fc5374526b0b36d7e1): OathBoundRegistryRecordsを選択式で追加。KCOI、KCOA各スロット、末尾KCOBを同一のVaultSnapshotとして検証・比較交換する。登録削除と関連する全物理割当の解除を一回の保存候補に含める。登録・HOTP更新は割当を維持。削除済み論理IDの復活を拒否。現用RAMは保存候補編集では変更せず、認証済み保存画像の再読込で一括更新する。既存ホスト評価用の割当なし台帳形式も維持し、相互の暗黙変換は行わない。
+- [d07573e](https://github.com/hatolife/keycore/commit/d07573eb842a893fd20952d41287ae003bb4112d): OathManagerServiceを選択式の台帳ポリシーに接続。SetOtpBindingの予約・操作別再認証・新規物理承認・世代比較交換をSecureの共有Coordinatorに接続する。未選択台帳では予約を拒否。永続割当ありの場合は、OTP取得直前の同一認証済みスナップショットで物理位置と論理IDを照合し、古いRAM割当による別登録のHOTP/TOTP取得を防止する。旧評価用台帳は永続照合を持たないため製品に使用しない。HTTPワイヤー/UIへの登録は未実施。
+- GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan局所試験、oath_bound_registry、oath_bound_manager、既存oath_manager_service各2/2、計6/6 PASS（既設libmbedcrypto 3.6.5のzeroizeのみ、暗号・アンカー・Flashは模擬）。未認証/未承認、再利用、旧永続世代、予約・右側キー、削除と再登録、HOTP更新の割当維持、失敗/結果不明、保存後失効、正規外側画像中の不正割当、RAM旧割当の拒否を確認。固定版用scripts/test-oath-host.shへ新規2試験を登録。固定版全体試験・ARM・実機は未実施。
+- 残り: 実保護Store/鍵提供、解除状態に拘束したRAM割当の読み込みと変更/失効時の捕捉禁止、Secure HTTP/UI、製品周期、全体回帰・ARM・実機。結果不明時は出力を停止し、真正な保存状態の復元まで再試行しない。実製品有効化は行っていない。並行更新があったため、変更対象の旧blob一致を確認して最新mainへ積み直した。
