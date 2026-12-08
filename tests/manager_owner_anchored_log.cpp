@@ -1,6 +1,6 @@
 #include "manager_owner_anchored_log.hpp"
 #include "../keyboards/ss44/fido_presence_anchored_store.hpp"
-#include "../keyboards/ss44/manager_fido_presence.hpp"
+#include "../keyboards/ss44/manager_http_fido_presence.hpp"
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <mbedtls/md.h>
 #else
@@ -125,7 +125,8 @@ void testProtectedCommit(){
 		ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
 		const FidoPresenceConfig next{{PresenceMode::Key,1,0}};
 		auto applyOk=[](const FidoPresenceConfig&){ return true; }; auto applyFail=[](const FidoPresenceConfig&){ return false; };
-		FidoPresenceSettings settings(access,reason==3?+applyFail:+applyOk,[](const FidoPresenceConfig& p){ return p.valid(ConfigApprovalKeys); });
+		FidoPresenceSettings settings(access,reason==3?+applyFail:+applyOk,[](const FidoPresenceConfig& p){ return p.valid(ConfigApprovalKeys); },FidoPresenceStorage::Protected);
+		CHECK(settings.restoreAtBoot(store,ConfigApprovalKeys,yes,[](const FidoPresenceConfig&){ return true; },[](){}));
 		ManagerFidoPresence manager(settings,coordinator); std::uint32_t now=10;
 		CHECK(access.select(ManagerMode::Secure,true)); const auto login=owner.beginLogin(1,T::VerifiedHttps,now); CHECK(login && owner.complete(1,login,true,now));
 		const auto id=manager.prepare(1,T::VerifiedHttps,next,now); CHECK(id); const auto reauth=manager.beginReauth(1,id,T::VerifiedHttps,now); CHECK(reauth && owner.complete(1,reauth,true,now));
@@ -144,4 +145,70 @@ void testProtectedCommit(){
 		CHECK(settings.policy().presence.keys==(reason==0?1u:FidoPolicy.keys));
 	}
 }
-int main(){ testLog(); testFidoPolicy(); testProtectedCommit(); std::cout<<"owner anchored log PASS\n"; }
+void testProtectedBoot(){
+	using namespace ss44;
+	using PolicyLog=ManagerOwnerAnchoredLog<16,256,Flash,Auth,Anchor>;
+	for(unsigned reason=0;reason<9;++reason){
+		Auth auth; auth.key.fill(0x73); Flash flash; Anchor anchor;
+		bool virgin=true; auto manufacturing=[&](){ return virgin; }; auto yes=[](){ return true; };
+		using Store=FidoPresenceAnchoredStore<256,Flash,Auth,Anchor,decltype(manufacturing)>;
+		PolicyLog log(flash,auth,anchor); Store store(log,manufacturing);
+		const FidoPresenceConfig next{{PresenceMode::Key,1,0}};
+		if(reason!=1){ CHECK(store.provisionDefault(ConfigApprovalKeys,yes)==W::Saved); CHECK(store.replace({},next,ConfigApprovalKeys,yes)==W::Saved); }
+		virgin=false;
+		if(reason==2){ anchor.readable=false; }
+		if(reason==3){ PolicyLog::Payload a{},b{}; CHECK(log.load(a)==S::Ready && log.append(&a,b,yes)==W::Saved); }
+		ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+		FidoPresenceSettings settings(access,[](const FidoPresenceConfig&){ return true; },[](const FidoPresenceConfig& p){ return p.valid(ConfigApprovalKeys); },FidoPresenceStorage::Protected);
+		ManagerFidoPresence manager(settings,coordinator); FidoPresenceRecord image{};
+		CHECK(!settings.ready() && !settings.accepts(next) && !manager.readRecord(image));
+		bool blocked=false,configured=false; unsigned stopCount=0;
+		auto stop=[&](){ blocked=true; ++stopCount; };
+		auto guard=[&](){ return reason!=5 && !(reason==7 && configured); };
+		auto configure=[&](const FidoPresenceConfig& p){ CHECK(blocked && p.presence.keys==1); configured=true; if(reason==6){ return false; } blocked=false; return true; };
+		if(reason==8){ CHECK(access.select(ManagerMode::Secure,true)); }
+		const bool ok=settings.restoreAtBoot(store,reason==4?1u:ConfigApprovalKeys,guard,configure,stop);
+		CHECK(ok==(reason==0) && settings.ready()==ok && settings.faulted()!=ok && blocked!=ok);
+		CHECK(manager.readRecord(image)==ok && settings.accepts(next)==ok && access.mode()==ManagerMode::Restricted);
+		CHECK(stopCount==(ok?1u:2u));
+		CHECK(!settings.restoreAtBoot(store,ConfigApprovalKeys,yes,configure,stop) && stopCount==(ok?1u:2u));
+		if(ok){ CHECK(settings.policy().presence.keys==1); }
+	}
+}
+void testProtectedHttp(){
+	using namespace ss44;
+	using PolicyLog=ManagerOwnerAnchoredLog<16,256,Flash,Auth,Anchor>;
+	using H=ManagerHttpStatus; using T=ManagerTransport;
+	struct Port { std::uint32_t now=10; bool trusted=true; bool secureReady(){ return trusted; } bool idle(std::uint32_t){ return true; } std::uint32_t clock(){ return now; } };
+	for(unsigned reason=0;reason<5;++reason){
+		Auth auth; auth.key.fill(0x73); Flash flash; Anchor anchor;
+		bool virgin=true; auto manufacturing=[&](){ return virgin; }; auto yes=[](){ return true; };
+		using Store=FidoPresenceAnchoredStore<256,Flash,Auth,Anchor,decltype(manufacturing)>;
+		PolicyLog log(flash,auth,anchor); Store store(log,manufacturing);
+		CHECK(store.provisionDefault(ConfigApprovalKeys,yes)==W::Saved); virgin=false;
+		ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+		FidoPresenceSettings settings(access,[](const FidoPresenceConfig&){ return true; },[](const FidoPresenceConfig& p){ return p.valid(ConfigApprovalKeys); },reason==4?FidoPresenceStorage::RamEvaluation:FidoPresenceStorage::Protected);
+		if(reason!=4){ CHECK(settings.restoreAtBoot(store,ConfigApprovalKeys,yes,[](const FidoPresenceConfig&){ return true; },[](){})); }
+		ManagerFidoPresence manager(settings,coordinator); Port port;
+		ManagerHttpFidoPresence<Port> http(access,owner,manager,port); const ManagerHttpRoute routes[]={http.route()}; ManagerHttpRouter<1> router(access,routes);
+		CHECK(access.select(ManagerMode::Secure,true)); const auto login=owner.beginLogin(1,T::VerifiedHttps,port.now); CHECK(login && owner.complete(1,login,true,port.now));
+		ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,0};
+		FidoPresenceRecord image{},out{}; const FidoPresenceConfig next{{PresenceMode::Key,1,0}}; CHECK(encodeFidoPresence(image,next,ConfigApprovalKeys));
+		std::size_t n=0; auto request=[&](const char* path,const std::uint8_t* body,std::size_t size){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(body),size}},peer,port.now,out.data(),out.size(),n); };
+		auto complete=[&](bool ok){ return router.responseComplete(peer.connection,ok,port.now); };
+		CHECK(request("/api/v1/fido-presence-prepare",image.data(),image.size())==H::Ok && n==8 && complete(true)); std::array<std::uint8_t,8> target{}; std::copy_n(out.data(),8,target.data());
+		CHECK(request("/api/v1/fido-presence-auth-begin",target.data(),8)==H::Ok && n==4 && complete(true));
+		std::uint32_t attempt=0; for(unsigned i=0;i<4;++i){ attempt|=std::uint32_t(out[i])<<(8*i); }
+		const auto ticket=coordinator.beginAuthentication(1,T::VerifiedHttps,attempt,port.now); CHECK(ticket && owner.complete(1,attempt,true,port.now) && coordinator.finishAuthentication(ticket,true));
+		CHECK(request("/api/v1/fido-presence-commit",target.data(),8)==H::Ok && n==1 && out[0]==1);
+		bool stopped=false; auto advance=[&](){ return http.advanceProtected(store,[](){ return ConfigApprovalKeys; },[&](){ stopped=true; }); };
+		CHECK(!advance() && coordinator.writeActive());
+		CHECK(complete(reason!=2)==(reason!=2));
+		if(reason==3){ port.trusted=false; }
+		const bool ok=reason==1?http.advance():advance();
+		CHECK(ok==(reason==0) && !stopped && !coordinator.writeActive());
+		FidoPresenceConfig current; CHECK(store.load(current,ConfigApprovalKeys,yes) && current.presence.keys==(reason==0?1u:FidoPolicy.keys));
+		CHECK(settings.policy().presence.keys==current.presence.keys && !advance());
+	}
+}
+int main(){ testLog(); testFidoPolicy(); testProtectedCommit(); testProtectedBoot(); testProtectedHttp(); std::cout<<"owner anchored log PASS\n"; }
