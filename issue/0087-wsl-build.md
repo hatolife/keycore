@@ -1,7 +1,7 @@
 # 0087 WSLビルド環境構築と一括UF2生成
 
 状態: 作業中
-進捗: Linux実ARM一括all 13 UF2・全SHA256/領域検査合格。基本4構成実WSL手動生成済み、実WSL一括実行のみ残り。
+進捗: Linux一括all 13 UF2照合合格、実WSL basic/all受入スクリプト準備済み。実WSL一括実行待ち。
 
 ## 完了条件
 
@@ -41,3 +41,5 @@ Linuxで一括生成を再現する生成専用workflow `.github/workflows/build
 ### 2026-12-08 環境受入記録の自動化
 
 `scripts/check-initial-environment.sh` によりOriginと実WSL basic/allの終了コード・ログ・commit・worktree状態・UF2全ハッシュを独立記録する。7件の模擬試験に合格（非WSLのBLOCKED、Origin失敗後もWSL継続、Origin成功、basic失敗によるall停止、ハッシュ破損、一覧欠落、旧latest再利用拒否）。`test-local.sh` に登録。実WSLおよび実ブラウザOriginの成功は未確認であり、状態は作業中を維持する。
+
+受入スクリプトの実環境動作確認: 以前取得した固定ソース1cf57d0相当のローカルアーカイブにOrigin個別診断版（blob 6d6c84e7c0dc6cf72e8f44862efe327c9598fd06）と受入スクリプト（blob 519534a02da3163ade6a0f61e87309f040b1498a）を反映し、Git記録は独立したローカル試験用リポジトリとして実行した。mainの完全チェックアウトではない。実CMake構成・Manager試験バイナリ生成成功後、ChromiumのOriginナビゲーションはERR_BLOCKED_BY_ADMINISTRATOR。results.tsvはmanager-origin FAIL 1、wsl-basic BLOCKED 1、wsl-all BLOCKED 1、一括終了コード1を記録。ポリシー変更・実機操作なし。受入の成功は未確認。
