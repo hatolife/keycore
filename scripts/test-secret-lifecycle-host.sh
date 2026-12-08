@@ -14,7 +14,7 @@ for cc in gcc clang; do
 		case "$mode" in sanitized) set -- -O2 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie ;; release) set -- -O2 ;; esac
 		"$cc" -std=c11 -Wall -Wextra -Werror "$@" -I"$root/keycore/auth" -I"$MBEDTLS_DIR/include" "$root/tests/pin_secret_cleanup.c" -Wl,--wrap=mbedtls_platform_zeroize "$MBEDCRYPTO_LIB" -o "$work/pin"
 		"$work/pin"
-		for test in secret_lease manager_secret_lifecycle; do
+		for test in secret_lease manager_secret_lifecycle manager_feature_lease; do
 			"$cxx" -std=c++14 -Wall -Wextra -Werror "$@" -I"$root/keycore/include" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -o "$work/test"
 			"$work/test"
 		done
