@@ -6,7 +6,7 @@ usage(){
 Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all]
   setup          固定依存とホストツールのみ構築する。
   basic          Pico minimal/integrated、SS44共通UF2と比較用master/slaveを生成する（既定）。
-  all            basicにPico分割、SS44予約/v2/48KiB、Manager NCM評価版、SS44初期統合版を追加する。
+  all            basicにPico通常キー承認・分割、SS44予約/v2/48KiB、Manager NCM評価版、SS44初期統合版を追加する。
   --repo DIR     KeyCoreの既存作業ツリーを指定する。
   --install-deps aptでビルド依存を導入する（sudoを使用する）。
   --jobs N       CMake/Ninjaの最大並列数を指定する。
@@ -53,7 +53,7 @@ main(){
 		command -v "$cmd" >/dev/null 2>&1 || fail "Missing tool: $cmd (see --install-deps)"
 	done
 	# 呼び出し元の実験構成を引き継がず、既知のビルド構成を生成する。
-	unset KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW KEYCORE_SS44_COMPACT_HISTORY_PREVIEW KEYCORE_SS44_MANAGER_NCM_PREVIEW KEYCORE_BOARD_DIR KEYCORE_PICO_BOARD KEYCORE_SS44_UNIFIED KEYCORE_SS44_NKRO_PREVIEW KEYCORE_SS44_COMBO_MACRO_PREVIEW KEYCORE_ENTROPY_EXPERIMENTAL_ROSC KEYCORE_SPLIT_RAW_EVIDENCE KEYCORE_EXTERNAL_RAM_CONFIG KEYCORE_EXTERNAL_FLASH_RESTORE KEYCORE_SS44_CONFIG_APPROVAL_STYLE KEYCORE_SS44_CONFIG_APPROVAL_SOURCE KEYCORE_SS44_APPROVAL_SAVE_PREVIEW KEYCORE_SS44_CONFIG_NOTICE KEYCORE_SS44_TAP_DANCE_PREVIEW KEYCORE_SS44_HISTORY48_PREVIEW KEYCORE_SS44_FIDO_LOCAL_PRESENCE KEYCORE_EXPERIMENTAL_RESERVED_PORT KEYCORE_EXPERIMENTAL_USB_COMPLETION KEYCORE_EXPERIMENTAL_SAVE_WRITE KEYCORE_MANAGER_NCM_PREVIEW KEYCORE_MANAGER_NCM_AUTO_START KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC KEYCORE_RESERVE_KEYMAP_FLASH
+	unset KEYCORE_PICO_FIDO_LOCAL_PRESENCE KEYCORE_RUNTIME_STACK_EVALUATION KEYCORE_RUNTIME_MEMORY_EVALUATION KEYCORE_STACK_USAGE_REPORT KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW KEYCORE_SS44_COMPACT_HISTORY_PREVIEW KEYCORE_SS44_MANAGER_NCM_PREVIEW KEYCORE_BOARD_DIR KEYCORE_PICO_BOARD KEYCORE_SS44_UNIFIED KEYCORE_SS44_NKRO_PREVIEW KEYCORE_SS44_COMBO_MACRO_PREVIEW KEYCORE_ENTROPY_EXPERIMENTAL_ROSC KEYCORE_SPLIT_RAW_EVIDENCE KEYCORE_EXTERNAL_RAM_CONFIG KEYCORE_EXTERNAL_FLASH_RESTORE KEYCORE_SS44_CONFIG_APPROVAL_STYLE KEYCORE_SS44_CONFIG_APPROVAL_SOURCE KEYCORE_SS44_APPROVAL_SAVE_PREVIEW KEYCORE_SS44_CONFIG_NOTICE KEYCORE_SS44_TAP_DANCE_PREVIEW KEYCORE_SS44_HISTORY48_PREVIEW KEYCORE_SS44_FIDO_LOCAL_PRESENCE KEYCORE_EXPERIMENTAL_RESERVED_PORT KEYCORE_EXPERIMENTAL_USB_COMPLETION KEYCORE_EXPERIMENTAL_SAVE_WRITE KEYCORE_MANAGER_NCM_PREVIEW KEYCORE_MANAGER_NCM_AUTO_START KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC KEYCORE_RESERVE_KEYMAP_FLASH
 	unset PICOTOOL_FORCE_FETCH_FROM_GIT PICOTOOL_FETCH_FROM_GIT_PATH
 	# CMake 4と旧Mbed TLSの互換性を指定し、固定SDKには変更を加えない。
 	export CMAKE_POLICY_VERSION_MINIMUM=3.5
@@ -93,6 +93,8 @@ main(){
 	cmake --build build/ss44-slave
 	set -- build/pico-minimal/pico_fido.uf2 build/pico-integrated/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-unified/pico_fido.uf2 build/ss44-slave/ss44_slave.uf2
 	if [ "$mode" = all ]; then
+		step 'Pico local presence (evaluation only)'
+		KEYCORE_PICO_FIDO_LOCAL_PRESENCE=1 sh scripts/build-auth.sh integrated
 		step 'Pico split'
 		cmake --fresh -S keycore/examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico -Dpioasm_DIR="$root/build/pioasm-install/lib/cmake/pioasm" -DCMAKE_BUILD_TYPE=Release
 		cmake --build build/pico-split
@@ -107,7 +109,7 @@ main(){
 		initial=build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
 		step 'Manager NCM (evaluation only)'
 		KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 KEYCORE_MANAGER_NCM_PREVIEW=1 sh scripts/build-auth.sh integrated
-		set -- "$@" build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2 "$history/pico_fido.uf2" "$initial/pico_fido.uf2" build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2
+		set -- "$@" build/pico-integrated-local-presence/pico_fido.uf2 build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2 "$history/pico_fido.uf2" "$initial/pico_fido.uf2" build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2
 	fi
 	step 'Verify output files and SHA-256'
 	for uf2 in "$@"; do [ -s "$uf2" ] || fail "Missing or empty UF2: $uf2"; done
@@ -137,6 +139,7 @@ collect_uf2(){ (
 		case "$uf2" in
 			build/pico-minimal/pico_fido.uf2) name=keycore-pico-minimal.uf2 ;;
 			build/pico-integrated/pico_fido.uf2) name=keycore-pico-integrated.uf2 ;;
+			build/pico-integrated-local-presence/pico_fido.uf2) name=keycore-pico-local-presence-evaluation.uf2 ;;
 			build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2) name=keycore-ss44-master-fixed.uf2 ;;
 			build/external-waveshare_rp2040_zero-integrated-unified/pico_fido.uf2) name=keycore-ss44-unified.uf2 ;;
 			build/ss44-slave/ss44_slave.uf2) name=keycore-ss44-slave-fixed.uf2 ;;
