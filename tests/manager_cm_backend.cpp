@@ -87,6 +87,17 @@ void testResponseConnection(){
 	CHECK(f.auth()); f.peer.connection=0; CHECK(f.request("/api/v1/passkeys-open")==S::Denied && !f.written);
 	f.peer.connection=3; f.open(); f.route.clearResponse(); CHECK(!f.route.permit(f.peer,f.clock()));
 }
+// 古いHTTP配送完了や失効検査で新しいCM世代を破棄しない。
+void testSupersededResponse(){
+	for(unsigned mode=0;mode<3;++mode){
+		Fixture f; CHECK(f.auth()); f.open(); const auto before=f.cm.lease(f.peer,f.session(),f.clock()); CHECK(before && f.auth());
+		const auto fresh=f.cm.lease(f.peer,f.session(),f.clock()); CHECK(fresh && fresh!=before);
+		if(mode==0){ CHECK(!f.route.permit(f.peer,f.clock())); }
+		else{ f.route.responseComplete(f.peer.connection,mode==1,f.clock()); }
+		CHECK(f.cm.lease(f.peer,f.session(),f.clock())==fresh && f.provider.grant());
+		f.open(); CHECK(f.route.permit(f.peer,f.clock())); f.route.responseComplete(f.peer.connection,false,f.clock()); CHECK(!f.provider.grant());
+	}
+}
 void testDelete(){
 	for(unsigned mode=0;mode<5;++mode){
 		Fixture f; CHECK(f.auth()); const auto target=f.prepare(); f.approve(target);
@@ -123,4 +134,4 @@ void testIdentity(){
 	--f.provider.users[0]; raw.display.rp.data[0]='c'; CHECK(f.digest(raw,b) && std::memcmp(a,b,32)!=0);
 	raw.userSize=65; CHECK(!f.digest(raw,b)); for(auto v:b){ CHECK(!v); }
 }
-int main(){ testAuthorization(); testResponseConnection(); testDelete(); testInventorySelection(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }
+int main(){ testAuthorization(); testResponseConnection(); testSupersededResponse(); testDelete(); testInventorySelection(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }
