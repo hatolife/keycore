@@ -1,0 +1,1 @@
+0076 offline revocation progress host validation: pinned public OpenPGP.js 6.3.3 distribution
