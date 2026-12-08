@@ -78,7 +78,41 @@ int random_fill_buffer(byte_array_t buffer) {
         a->unload = fido_unload;
         if (force && init_fido() != PICOKEYS_OK) { return PICOKEYS_EXEC_ERROR; }
         if (!keycore_fido_available()) { return PICOKEYS_EXEC_ERROR; }''')
-    replace(path, '    random_fill_buffer(BYTE_ARRAY(serial, sizeof(serial)));', '    if (random_fill_buffer(BYTE_ARRAY(serial, sizeof(serial))) != 0) { mbedtls_x509write_crt_free(&ctx); return PICOKEYS_EXEC_ERROR; }')
+    # 証明書生成の設定失敗も伝播し、PKが所有する鍵コピーを必ず解放する。
+    text = path.read_text()
+    start = text.index('static int x509_create_cert(')
+    end = text.index('\n}\n', start) + 2
+    replace(path, text[start:end], '''static int x509_create_cert(mbedtls_ecdsa_context *ecdsa, uint8_t *buffer, size_t buffer_size) {
+    if (keycore_rng_reseed() != 0) { mbedtls_platform_zeroize(buffer, buffer_size); return PICOKEYS_EXEC_ERROR; }
+    mbedtls_x509write_cert ctx;
+    mbedtls_pk_context key;
+    uint8_t serial[16] = {0};
+    mbedtls_x509write_crt_init(&ctx);
+    mbedtls_pk_init(&key);
+    mbedtls_x509write_crt_set_version(&ctx, MBEDTLS_X509_CRT_VERSION_3);
+    int ret = mbedtls_pk_setup(&key, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY));
+    if (ret == 0) ret = mbedtls_ecdsa_from_keypair(mbedtls_pk_ec(key), ecdsa);
+    if (ret == 0) ret = mbedtls_x509write_crt_set_validity(&ctx, "20220901000000", "20720831235959");
+    if (ret == 0) ret = mbedtls_x509write_crt_set_issuer_name(&ctx, "C=ES,O=Pico HSM,CN=Pico FIDO");
+    if (ret == 0) ret = mbedtls_x509write_crt_set_subject_name(&ctx, "C=ES,O=Pico HSM,CN=Pico FIDO");
+    if (ret == 0) ret = random_fill_buffer(BYTE_ARRAY(serial, sizeof(serial)));
+    if (ret == 0) ret = mbedtls_x509write_crt_set_serial_raw(&ctx, serial, sizeof(serial));
+    mbedtls_platform_zeroize(serial, sizeof(serial));
+    if (ret == 0) {
+        mbedtls_x509write_crt_set_subject_key(&ctx, &key);
+        mbedtls_x509write_crt_set_issuer_key(&ctx, &key);
+        mbedtls_x509write_crt_set_md_alg(&ctx, MBEDTLS_MD_SHA256);
+        ret = mbedtls_x509write_crt_set_basic_constraints(&ctx, 0, 0);
+    }
+    if (ret == 0) ret = mbedtls_x509write_crt_set_subject_key_identifier(&ctx);
+    if (ret == 0) ret = mbedtls_x509write_crt_set_authority_key_identifier(&ctx);
+    if (ret == 0) ret = mbedtls_x509write_crt_set_key_usage(&ctx, MBEDTLS_X509_KU_DIGITAL_SIGNATURE | MBEDTLS_X509_KU_KEY_CERT_SIGN);
+    if (ret == 0) ret = mbedtls_x509write_crt_der(&ctx, buffer, buffer_size, random_fill_iterator, NULL);
+    mbedtls_x509write_crt_free(&ctx);
+    mbedtls_pk_free(&key);
+    if (ret <= 0 || (size_t)ret > buffer_size || keycore_rng_available() != 0) { mbedtls_platform_zeroize(buffer, buffer_size); return PICOKEYS_EXEC_ERROR; }
+    return ret;
+}''')
     # 鍵のスコープ消去属性を付ける0033の製品パッチと両立する。
     outk_decl = next(line for line in path.read_text().splitlines() if line.startswith('    uint8_t outk[67]') and line.endswith('//SECP521R1 key is 66 bytes length'))
     replace(path, outk_decl, '    if (new_key && keycore_rng_reseed() != 0) { return PICOKEYS_EXEC_ERROR; }\n' + outk_decl)
