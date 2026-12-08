@@ -46,6 +46,11 @@ public:
 		if(result==OwnerLogWrite::Saved && !guard_()){ return OwnerLogWrite::Uncertain; }
 		return result;
 	}
+	// 用途限定解除の前に最新の保存庫全体を検証する。平文を返さない。
+	bool verify(){
+		if(busy_ || !guard_()){ return false; }
+		busy_=true; Release release{busy_,active_}; SecretBuffer<N> snapshot; State s; return load(snapshot,s);
+	}
 	// 一覧にはシードと内部カウンターを含めない。失敗時に候補を残さない。
 	bool list(Entries& out,std::uint32_t& generation){
 		out={}; generation=0;

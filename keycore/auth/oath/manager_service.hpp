@@ -11,8 +11,8 @@ namespace keycore {
 // Manager内部サービス。HIDは明示選択の内部経路に限定し、製品のUSB・保護Storeは別途接続する。
 // Clockは信頼済み64bit単調ミリ秒時計、Calculateは既存HMAC実装とする。
 struct OathManagerReply {
-	std::uint64_t id=0; unsigned digits=0; SecretBuffer<8> code; OathCodeWindow window{};
-	void clear(){ id=0; digits=0; code.clear(); window={}; }
+	std::uint64_t id=0,featureLease=0; unsigned digits=0; SecretBuffer<8> code; OathCodeWindow window{};
+	void clear(){ id=featureLease=0; digits=0; code.clear(); window={}; }
 };
 // 旧評価用の直接鍵を明示的に維持する。用途限定解除の製品経路には使用しない。
 struct OathDirectEvaluationKey {
@@ -28,6 +28,16 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 	const void* bindingCache_=nullptr;
 	std::uint64_t bindingLease_=0,bindingGeneration_=0;
 	std::uint32_t bindingAccess_=0;
+	ManagerHttpPeer pendingFeaturePeer_{};
+	std::uint64_t pendingFeature_=0,pendingFeatureManager_=0,pendingFeatureFido_=0;
+	std::uint32_t pendingFeatureOwner_=0,pendingFeatureAt_=0;
+	bool pendingFeatureLive(){
+		const auto current=now(); return pendingFeature_ && current-pendingFeatureAt_<5000u && peer(pendingFeaturePeer_) && owner_.sessionId(pendingFeaturePeer_.channel,current)==pendingFeatureOwner_ && lifecycle_.managerLease(pendingFeaturePeer_.channel,current)==pendingFeatureManager_ && coordinator_.fidoGeneration()==pendingFeatureFido_ && lifecycle_.featureLease(current)==pendingFeature_;
+	}
+	void clearPendingFeature(bool lock){
+		const auto lease=pendingFeature_; pendingFeature_=pendingFeatureManager_=pendingFeatureFido_=0; pendingFeatureOwner_=pendingFeatureAt_=0; pendingFeaturePeer_={};
+		if(lock && lease && lifecycle_.featureLease(now())==lease){ lifecycle_.lockFeature(); invalidateBindings(); }
+	}
 	void invalidateBindings(){ bindingCache_=nullptr; bindingLease_=bindingGeneration_=0; bindingAccess_=0; physical_.cancel(); }
 	bool bindingsLive(std::uint64_t lease) const{ return !Registry::SupportsBindings || (bindingCache_ && lease && bindingLease_==lease && bindingAccess_==access_.generation()); }
 	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && p.usbManagement && p.channel && p.connection && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
@@ -48,20 +58,24 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 public:
 	using Entries=std::array<OathRegistryEntry,Slots>;
 	static constexpr bool SupportsBindings=Registry::SupportsBindings;
+	static constexpr bool SupportsFeatureUnlock=SupportsBindings && KeyPolicy::SupportsFeatureUnlock;
 	OathManagerService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Store& store,Aead& aead,Rng& rng,Clock& clock,Calculate calculate,Registry registry=Registry{},KeyPolicy keyPolicy=KeyPolicy{}):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),store_(store),aead_(aead),rng_(rng),clock_(clock),calculate_(calculate),registry_(registry),keyPolicy_(keyPolicy),reservation_(access,owner,coordinator,lifecycle){}
 	OathManagerService(const OathManagerService&)=delete;
 	OathManagerService& operator=(const OathManagerService&)=delete;
-	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); if(!bindingsLive(lifecycle_.featureLease(static_cast<std::uint32_t>(current)))){ invalidateBindings(); } }
-	void cancel(){ reservation_.cancel(); clearHidReservation(); invalidateBindings(); }
-	void channelClosed(std::uint64_t channel){ reservation_.channelClosed(channel); }
+	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); if(pendingFeature_ && !pendingFeatureLive()){ clearPendingFeature(true); } if(!bindingsLive(lifecycle_.featureLease(static_cast<std::uint32_t>(current)))){ invalidateBindings(); } }
+	void cancel(){ reservation_.cancel(); clearHidReservation(); clearPendingFeature(true); invalidateBindings(); }
+	void channelClosed(std::uint64_t channel){ reservation_.channelClosed(channel); if(channel && pendingFeaturePeer_.channel==channel){ clearPendingFeature(true); } }
+	// 解除応答の配送完了通知は信頼済み内部経路からだけ受け取る。未配送・期限切れでは鍵を破棄する。
+	bool featureUnlockCurrent(std::uint64_t lease){ return lease && lease==pendingFeature_ && pendingFeatureLive(); }
+	bool finishFeatureUnlock(std::uint64_t lease,bool delivered){ if(!lease || lease!=pendingFeature_){ return false; } const bool ok=delivered && pendingFeatureLive(); clearPendingFeature(!ok); return ok; }
 	void cancelPhysicalInput(){ physical_.cancel(); }
-	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n); return coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lease && bindingsLive(lease); }
+	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n); return !pendingFeature_ && coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lease && bindingsLive(lease); }
 	// 永続割当ありの製品周期で走査前に呼ぶ。同じ長寿命のRAM割当を渡し、変更時は全解放確認後だけ再読込する。
 	// eligibleは通常入力・USB・他承認との非競合を表す。確認のみでは鍵の無操作期限を更新しない。
 	template<std::size_t Capacity,class Eligible> bool syncPhysicalBindings(OathKeyBindings<Capacity>& bindings,Eligible eligible){
 		static_assert(Registry::SupportsBindings,"persistent OATH bindings required");
 		const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n);
-		const bool valid=coordinator_.usesAccess(access_) && time_.observe(current) && lease;
+		const bool valid=!pendingFeature_ && coordinator_.usesAccess(access_) && time_.observe(current) && lease;
 		if(valid && bindingsLive(lease) && bindingCache_==&bindings && bindingGeneration_==bindings.generation()){ return true; }
 		invalidateBindings(); bindings.clear();
 		if(!valid || !eligible() || !coordinator_.physicalOtpAvailable(n)){ return false; }
@@ -84,7 +98,7 @@ public:
 	}
 	// 通常のHTTP経路ではHIDを予約しない。明示選択の内部経路はprepareHidを使う。
 	std::uint64_t prepare(const ManagerHttpPeer& p,const OathManagerRequest& request,const std::uint8_t* data=nullptr,std::size_t size=0){
-		const auto current=clock_(); if(request.kind==ManagerWriteKind::RequestOtpHidFresh || (request.kind==ManagerWriteKind::SetOtpBinding && !Registry::SupportsBindings) || !time_.observe(current)){ return 0; }
+		const auto current=clock_(); if(pendingFeature_ || (request.kind==ManagerWriteKind::UnlockOtpFeature && (!SupportsFeatureUnlock || !lifecycle_.featureConfigured())) || request.kind==ManagerWriteKind::RequestOtpHidFresh || (request.kind==ManagerWriteKind::SetOtpBinding && !Registry::SupportsBindings) || !time_.observe(current)){ return 0; }
 		const auto id=reservation_.prepare(p,request,data,size,static_cast<std::uint32_t>(current)); if(id){ preparedAt_=current; clearHidReservation(); } return id;
 	}
 	// usbは信頼済みキーボードPortの現用接続世代。HTTP本文から取得しない。
@@ -203,8 +217,20 @@ public:
 	}
 	// 再認証済み予約を消費し、DEKを操作中だけ借用する。結果不明の変更やコード取得は自動再試行しない。
 	OwnerLogWrite commit(const ManagerHttpPeer& p,std::uint64_t id,OathManagerReply& reply){
-		using W=OwnerLogWrite; reply.clear(); if(id && id==preparedHidId_){ return W::Denied; } OathManagerReply candidate; W result=W::Denied; bool synchronized=false;
+		using W=OwnerLogWrite; reply.clear(); if(id && id==preparedHidId_){ return W::Denied; } OathManagerReply candidate; W result=W::Denied; bool synchronized=false,featureAttempted=false;
 		const bool ok=reservation_.execute(p,id,[&](){ return now(); },[&](const OathManagerRequest& r,const SecretBuffer<OathRecordBytes>& record,auto permit){
+			if(r.kind==ManagerWriteKind::UnlockOtpFeature){
+				if(!SupportsFeatureUnlock || !lifecycle_.featureConfigured()){ return false; }
+				featureAttempted=true; invalidateBindings(); lifecycle_.lockFeature(); SecretBuffer<32> candidateKey;
+				const bool verified=withManagerOathKey(p.channel,permit,[&](const SecretBuffer<32>& dek,auto guard){
+					OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_);
+					if(!vault.verify() || !guard()){ return false; }
+					std::copy_n(dek.data(),dek.size(),candidateKey.data()); return true;
+				});
+				if(!verified || !permit()){ result=W::Failed; return false; }
+				if(!lifecycle_.unlockFeature(p.channel,[&](){ return now(); },permit,[&](SecretBuffer<32>& out){ std::copy_n(candidateKey.data(),candidateKey.size(),out.data()); return permit(); })){ return false; }
+				candidate.featureLease=lifecycle_.featureLease(now()); result=W::Saved; return candidate.featureLease && permit();
+			}
 			if(r.kind==ManagerWriteKind::SynchronizeOtpTime){
 				const auto current=clock_(); if(current<preparedAt_ || current-preparedAt_>=30000 || !permit()){ return false; }
 				const auto elapsed=current-preparedAt_; const auto uncertainty=r.uncertaintyMs+(elapsed*OathClock::DriftPpm+999999)/1000000;
@@ -229,7 +255,12 @@ public:
 				return guard();
 			});
 		});
-		if(!ok){ if(synchronized){ time_.invalidate(); } if(result==W::Saved){ return W::Uncertain; } return result; }
+		if(!ok){ if(featureAttempted){ lifecycle_.lockFeature(); } if(synchronized){ time_.invalidate(); } if(result==W::Saved){ return W::Uncertain; } return result; }
+		if(result==W::Saved && featureAttempted){
+			pendingFeature_=candidate.featureLease; pendingFeaturePeer_=p; pendingFeatureAt_=now(); pendingFeatureOwner_=owner_.sessionId(p.channel,pendingFeatureAt_); pendingFeatureManager_=lifecycle_.managerLease(p.channel,pendingFeatureAt_); pendingFeatureFido_=coordinator_.fidoGeneration();
+			if(!pendingFeatureOwner_ || !pendingFeatureManager_ || !pendingFeatureFido_ || !pendingFeatureLive()){ clearPendingFeature(true); return W::Denied; }
+			reply.featureLease=pendingFeature_;
+		}
 		if(result==W::Saved){ reply.id=candidate.id; reply.digits=candidate.digits; reply.window=candidate.window; std::copy_n(candidate.code.data(),candidate.code.size(),reply.code.data()); } return result;
 	}
 };

@@ -29,6 +29,7 @@ template<class Lifecycle> class OathManagerReservation {
 		if(r.kind==ManagerWriteKind::RegisterOtp){ OathRecordView v; return r.generation && !r.id && !r.utcMs && !r.uncertaintyMs && !r.copy && viewOathRecord(data,n,v) && oathSelected(v.kind); }
 		if(n || data){ return false; }
 		switch(r.kind){
+		case ManagerWriteKind::UnlockOtpFeature: return !r.generation && !r.id && !r.utcMs && !r.uncertaintyMs && !r.copy;
 		case ManagerWriteKind::SetOtpBinding: return r.generation && r.layer<32 && r.key<64 && !r.utcMs && !r.uncertaintyMs && !r.copy;
 		case ManagerWriteKind::DeleteOtp: return r.generation && r.id && !r.utcMs && !r.uncertaintyMs && !r.copy;
 		case ManagerWriteKind::SynchronizeOtpTime: return !r.generation && !r.id && r.uncertaintyMs<=5000 && r.utcMs<=UINT64_MAX-86400000 && !r.copy;

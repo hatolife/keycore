@@ -123,6 +123,7 @@ void testHttp(){
 	CHECK(list()==S::Denied && !written); complete(); CHECK(access.select(ManagerMode::Secure,true)); p.generation=access.generation(); p.transport=ManagerTransport::VerifiedHttps;
 	const auto login=owner.beginLogin(1,p.transport,now()); CHECK(login && owner.complete(1,login,true,now())); CHECK(list()==S::Denied); complete();
 	CHECK(lifecycle.unlockManager(1,now,guard,[](auto&){ return true; }));
+	const std::uint8_t unlockFeature=7; CHECK(dispatch("/api/v1/oath-prepare",&unlockFeature,1)==S::Denied); complete();
 	const auto checkPage=[&](auto& target,const char* path,S expected){ ++p.connection; port.now=now(); CHECK(target.api({true,{path,std::strlen(path)},{}},p,now(),out.data(),out.size(),written)==expected); if(expected==S::Ok){ CHECK(target.permit(p)); }else{ CHECK(!written); } target.responseComplete(p.connection,true); };
 	checkPage(normal,"/api/v1/oath-bindings",S::NotFound); checkPage(legacy,"/api/v1/oath-bindings",S::NotFound); checkPage(legacy,"/api/v1/oath-list",S::Ok); checkPage(missing,"/api/v1/oath-bindings",S::Denied);
 	checkPage(page,"/api/v1/oath-export",S::NotFound); port.trusted=false; CHECK(list()==S::Denied && !written); complete(); port.trusted=true;
@@ -166,14 +167,33 @@ void testDerivedKey(){
 	Service service(access,owner,coordinator,lifecycle,store,aead,rng,clock,calculate,registry,key);
 	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer p{1,access.generation(),ManagerTransport::VerifiedHttps,true,1}; const auto login=owner.beginLogin(1,p.transport,now()); CHECK(login && owner.complete(1,login,true,now()));
 	const auto loadRoot=[&](SecretBuffer<32>& out){ std::copy_n(root.data(),root.size(),out.data()); return true; };
-	CHECK(lifecycle.unlockManager(1,now,guard,loadRoot)); CHECK(lifecycle.configureFeature(true,false,{100000,200000}));
+	CHECK(lifecycle.unlockManager(1,now,guard,loadRoot));
+	using S=ManagerHttpStatus; using Http=OathManagerHttpRoute<Service,decltype(clock)>;
+	Http http(access,owner,lifecycle,coordinator,service,clock); ApiPort api; const auto otherApi=otherRoute(api); ManagerHttpSecureOwnerPage<ApiPort,ApiUi> page(access,api,otherApi,otherApi,otherApi,otherApi,http.route());
+	std::array<std::uint8_t,128> reply{}; std::size_t written=0; std::array<std::uint8_t,8> token{}; const std::uint8_t unlock[]={7};
+	const auto call=[&](const char* path,const std::uint8_t* data,std::size_t size){ ++p.connection; api.now=now(); return page.api({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}},p,now(),reply.data(),reply.size(),written); };
+	const auto complete=[&](bool delivered=true){ api.now=now(); const bool ok=delivered && page.permit(p); page.responseComplete(p.connection,delivered); return ok; };
+	const auto prepare=[&](){ CHECK(call("/api/v1/oath-prepare",unlock,1)==S::Ok && written==8); std::copy_n(reply.data(),8,token.data()); CHECK(complete()); };
+	const auto auth=[&](){ CHECK(call("/api/v1/oath-auth-begin",token.data(),8)==S::Ok && written==4); std::uint32_t attempt=0; for(unsigned i=0;i<4;++i){ attempt|=std::uint32_t(reply[i])<<(8*i); } CHECK(complete()); const auto ticket=coordinator.beginAuthentication(p.channel,p.transport,attempt,now()); CHECK(ticket && owner.complete(p.channel,attempt,true,now()) && coordinator.finishAuthentication(ticket,true)); };
+	const auto commit=[&](){ return call("/api/v1/oath-commit",token.data(),8); };
+	CHECK(call("/api/v1/oath-prepare",unlock,1)==S::Denied && !written); complete(); CHECK(lifecycle.configureFeature(true,false,{100000,200000}));
+	CHECK(call("/api/v1/oath-prepare",unlock,0)==S::Invalid); complete();
+	prepare(); CHECK(coordinator.physical(1,now())); CHECK(commit()==S::Denied && !lifecycle.featureLease(now())); complete();
+	prepare(); auth(); CHECK(commit()==S::Denied && !lifecycle.featureLease(now())); complete();
 	Service::Entries entries{}; std::uint32_t generation=0; CHECK(service.list(p,entries,generation) && generation==3 && entries[0].id==1);
 	CHECK(!lifecycle.featureLease(now())); OathKeyBindings<4> bindings;
 	CHECK(lifecycle.unlockFeature(1,now,guard,loadRoot)); CHECK(!service.syncPhysicalBindings(bindings,guard) && !lifecycle.featureLease(now()));
-	CHECK(lifecycle.unlockFeature(1,now,guard,[&](auto& out){ return key.derive(out,root); })); CHECK(service.syncPhysicalBindings(bindings,guard) && bindings.lookup(0,3)==1);
+	// 未配送の解除は利用できず、失敗通知と期限切れで鍵を消去する。
+	prepare(); auth(); CHECK(coordinator.physical(2,now())); CHECK(commit()==S::Ok && written==9 && lifecycle.featureLease(now())); CHECK(!service.physicalHidAvailable() && !service.syncPhysicalBindings(bindings,guard));
+	CHECK(!complete(false) && !lifecycle.featureLease(now()));
+	prepare(); auth(); CHECK(coordinator.physical(3,now())); CHECK(commit()==S::Ok && lifecycle.featureLease(now())); ms+=5000; service.poll(); CHECK(!complete() && !lifecycle.featureLease(now()));
+	prepare(); auth(); CHECK(coordinator.physical(4,now())); CHECK(commit()==S::Ok && lifecycle.featureLease(now())); const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido)); CHECK(!complete() && !lifecycle.featureLease(now()));
+	prepare(); auth(); CHECK(coordinator.physical(5,now())); CHECK(commit()==S::Ok && lifecycle.featureLease(now())); CHECK(!service.syncPhysicalBindings(bindings,guard)); CHECK(complete() && service.syncPhysicalBindings(bindings,guard) && bindings.lookup(0,3)==1);
 	std::uint64_t usb=1; HidPort port(usb); OathHidSession<HidPort,ManagerWriteCoordinator> hid(port,coordinator);
 	const auto sample=[&](std::uint64_t pressed){ ++ms; return service.samplePhysicalHid(bindings,pressed,hid,[&](){ return usb; },[](){ return 0u; },guard); };
 	CHECK(!sample(0) && !sample(1u<<3) && sample(0) && hid.blocked() && store.generation==4); hid.cancel();
 	CHECK(service.list(p,entries,generation) && generation==4 && entries[0].id==1);
+	// 破損した最新保存庫では解除を成立させない。旧解除も破棄する。
+	store.fault=true; prepare(); auth(); CHECK(coordinator.physical(6,now())); CHECK(commit()==S::Failed && !lifecycle.featureLease(now())); complete();
 }
 int main(){ testBindings(); testHttp(); testDerivedKey(); std::cout<<"OATH bound Manager PASS\n"; }
