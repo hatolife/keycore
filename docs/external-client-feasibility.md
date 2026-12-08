@@ -43,6 +43,16 @@ RP2040のSRAMは264KB。PC/OS側で認証器選択を行えばUSBホストやhyb
 
 `python3 tests/test_manager_paired_tls_candidate.py -v` をローカル実行し合格。Python標準ssl/OpenSSLのループバックで毎回一時CA/証明書を生成し、登録済みクライアントの成功、同一CA発行でも未登録の拒否、登録解除後の拒否、別CA・証明書なし・サーバー名違いの拒否を確認した。試験は証明書のSHA-256 fingerprintを登録対象とし、証明書更新時は再登録が必要となる方式を模擬する。試験で秘密データの出力は行わない。証明書の発行/更新・信頼配布・保護保存、接続中の即時失効と要求ごとの再検査、WebAuthnによる所有者認証、ブラウザ拡張のクライアント証明書選択は未検証。既存固定版Mbed TLSの実装・ARM資源計測ではなく、標準プロトコル候補の成立性評価に限定する。正式採用は未決定。
 
+## 2026-12-08 共通実装と固定版Mbed TLSによる検証
+
+- `ManagerClientRegistry`: 1〜16登録、8+48N byteの固定長画像。1登録は1証明書指紋・1用途・1記録IDに限定し、登録ID/世代を再利用しない。登録変更はCAS、確定結果不明は停止し、空領域を自動初期化しない。
+- `ManagerClientOwnerReservation`: 既存の所有者認証・対象別再認証・解除世代・FIDO世代・書込み排他を登録/失効へ適用する。別の独自認証機構は追加しない。
+- `ManagerClientGate`: 個体信頼済み相互TLS接続、登録世代、対象、操作、要求番号、用途別解除世代を拘束し、実行前/配送前に検査する。無操作5分/最大30分は評価値。実秘密取得・HOTP確定とHTTP/USB接続の統合は未完了。
+- `ManagerTlsMbedTls::startPaired` と `ManagerTlsIdentityGate::startPaired`: TLS 1.2の既存暗号スイートを利用し、専用CAによるクライアント証明書の検証を必須とする。信頼済み時刻、証明書保持・期限検査が成立しない場合は開始を拒否する。通常HTTPSではクライアント指紋を取得できない。CAの真正性・保護保存、時刻源、信頼世代の実接続と失効、接続中の証明書期限条件を製品側で確定する必要がある。
+- 固定版Mbed TLSの実ライブラリと有限BIOで登録証明書、同一CAの未登録証明書、別CA、証明書なし、旧個体信頼世代、未登録個体、接続中の失効、通常HTTPSの分離をGCC/Clang C++14 ASan/UBSanで検証済み。秘密の取得は模擬。ソースsnapshot fa21218a + 本票差分のホストCTestは139/139 PASS。実USB/ARM/実機の合格ではない。
+- RP2040向け固定Mbed TLS設定は `MBEDTLS_HAVE_TIME_DATE` と `MBEDTLS_SSL_KEEP_PEER_CERTIFICATE` が未定義。変更後のヘッダーはこの設定でも構文検査合格、相互TLSは無効のまま。0050のSS44全入力拡張評価ではヒープ範囲約24KBの例があり、相互TLS追加構成のピークをここから推定して採用しない。ARM生成と実時間/RAM計測は未実施。
+- WebAuthn実ブラウザ試験は環境管理ポリシーで独立CA使用のHTTPSページ遷移を拒否され未完了。0098から独立アンカーの実装・採用判断は0092へ引継済み。Secure、時刻、乱数、保護Store、個別解除が成立するまで製品Pairedを有効化しない。
+
 ## 参考
 
 - W3C WebAuthn Level 3: https://www.w3.org/TR/webauthn-3/
