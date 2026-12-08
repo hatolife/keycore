@@ -1,7 +1,7 @@
 # 0007 認証・キーボード統合 (C)
 
 状態: 作業中
-進捗: Pico通常キー承認の隔離構成を追加（未検証）。SS44/Pico製品回帰・入力抑止・追加Manager統合残り。
+進捗: Pico/SS44明示承認ブリッジの局所GCC/Clang試験合格。製品回帰・入力抑止・追加Manager統合残り。
 
 - [x] 固定版 Pico Keys SDK の main.c、usb.c、hid.c、usb_descriptors.c、button.c を確認。
 - [x] FIDO HID と Keyboard HID の別インターフェースを利用。execute_tasks の tud_task 後に処理（物理承認待ち中も呼ばれる）。
@@ -81,3 +81,5 @@ BOOTSEL検出は上流を維持し、通常キーと認証承認を分離。上�
 ## 2026-12-08 Pico通常物理キー承認の隔離構成
 
 `KEYCORE_PICO_FIDO_LOCAL_PRESENCE=1 sh scripts/build-auth.sh integrated` を追加。GPIO4の1秒長押しと解放を共通状態機械で検査する。GPIOの直接読取り、USB接続世代、設定GPIO・トランザクションとの排他、未設定時拒否を使用し、通常BOOTSEL構成を維持する。予約Flash・実験乱数・NCM・外部ボードとの組合せを拒否する。この評価構成は通常HID入力許可方針であり、入力抑止や成立時抑止は未実装。生成パッチの検査項目を追加した。ホスト試験・ARM生成・実機は未実施。状態は作業中を維持する。
+
+局所試験: 08114a9の共通承認ブリッジ・状態機械・ヘッダー・模擬TinyUSBの4ファイルはローカルのGit blob SHAと一致。Pico/SS44明示構成をそれぞれGCC/Clang C++14、NDEBUG、厳格警告、ASan/UBSanで実行し4/4 PASS。設定未初期化・不正設定・先行押下・別キー・BOOTSEL入力・長押し解放・一回消費・設定競合・USB世代変更・サスペンドを検査した。試験をCTestへ登録。実GPIOコールバック・全体CTest・生成パッチ試験・ARM・実機は未実施。
