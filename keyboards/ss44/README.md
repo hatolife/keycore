@@ -87,15 +87,37 @@ Tap Dance RAM併用は `KEYCORE_SS44_TAP_DANCE_PREVIEW=1` の任意構成。Tap 
 
 通知設定はRAM上のConfigNoticePolicyを参照する構成へ変更した。通知方式・輝度・状態別色・周期倍率はManagerConfigNotice経由のSecure再認証付き操作で変更する内部サービスを追加済み。ただし実TLS・GUI・永続化は未接続で、現Basic版からは変更できない。既存WS2812の白色点滅は維持し、物理単色LEDドライバーは [0085](../../issue/0085-mono-led-notification.md) の将来拡張とする。
 
-### FIDOローカルキー承認の明示構成（未検証）
+### FIDOローカルキー承認の明示構成
 
-`KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1` を追加して生成する構成では、`fido_presence_policy.hpp` の左側物理入力をFIDO承認に使用する。既定候補は物理ID20の1秒長押し後の解放。承認対象の通常入力は既定で抑止する。通常版はBOOTSELを維持する。指定/長押し/同時押しと任意キー、通常入力を許可する方式はボード定義で選べる。設定許可操作は独立し、認証待ちでは保留設定を失効させる。承認開始時に通常キーが押されている抑止構成は要求を拒否する。明示版の承認失敗時にBOOTSELへ自動移行しない。GP8実験版とROSC評価版とは併用しない。ビルド・動作未検証のため実アカウントに利用しない。
+`KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1` を指定すると左側の物理入力をFIDO承認に使用する。通常版はBOOTSELを維持する。初期統合生成スクリプトは従来どおり物理ID20の1秒長押し後の解放・通常入力抑止・RGB通知に固定する。追加構成は `scripts/build-auth.sh integrated` で明示選択する。
 
-### 成立時抑止とFIDO物理承認通知（未検証）
+| 環境変数（CMakeキャッシュ変数も同名） | 値 | 既定 |
+|---|---|---|
+| `KEYCORE_SS44_FIDO_PRESENCE_MODE` | `any`, `key`, `hold`, `chord` | `hold` |
+| `KEYCORE_SS44_FIDO_PRESENCE_KEYS` | 左物理IDのビット集合（十進数） | `1048576`（ID20） |
+| `KEYCORE_SS44_FIDO_PRESENCE_HOLD_MS` | 長押し時間ms。長押し以外は0 | `1000` |
+| `KEYCORE_SS44_FIDO_INPUT_POLICY` | `forward`, `suppress`, `conditional` | `suppress` |
+| `KEYCORE_SS44_FIDO_NOTICE_STYLE` | `none`, `rgb`, `mono` | `rgb` |
 
-`fido_presence_policy.hpp` のFidoInputでForward（許可）、Suppress（抑止、既定）、SuppressOnSuccess（成立時のみ抑止）を選択する。最後の方式は長押しまたは2キーまでの同時押しに限定し、他入力のない空き状態で開始する。候補キーの入力が遅延する。成立前の短押しや他入力では承認要求を拒否して通常入力に戻す。切断や走査失効時は保留入力を破棄する。再度認証要求が必要になる場合がある。
+任意キーは集合0、指定キー/長押しは1ビット、同時押しは2ビット以上を指定する。指定キー等は設定承認用の物理ID18/21と重複不可。`conditional` は長押しまたは2キー同時押しに限定する。例（既存の上流取得・ARMビルド環境が必要）:
 
-FidoNoticeはRgb（既定）、Mono（同じWS2812の白色）、None（追加通知なし）から選択する。待機は黄、物理承認成立は緑、取消は青、期限切れ/失敗は赤の異なる周期で通知する。結果は最大1.5秒。緑は物理承認成立だけを示し、FIDO認証全体の成功を保証しない。上流の明示点滅、USB状態、認証処理中表示を優先する。Noneでも上流既存の承認待ち通知は維持する。通常BOOTSEL版には変更を加えない。Managerによる動的変更は未接続。未ビルド・未試験。
+```sh
+KEYCORE_BOARD_DIR="$PWD/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero \
+KEYCORE_SS44_FIDO_LOCAL_PRESENCE=1 \
+KEYCORE_SS44_FIDO_PRESENCE_MODE=chord KEYCORE_SS44_FIDO_PRESENCE_KEYS=3 \
+KEYCORE_SS44_FIDO_PRESENCE_HOLD_MS=0 KEYCORE_SS44_FIDO_INPUT_POLICY=conditional \
+KEYCORE_SS44_FIDO_NOTICE_STYLE=rgb sh scripts/build-auth.sh integrated
+```
+
+上記は左物理ID0/1の同時押し評価構成。出力ディレクトリの `-local-presence-policy-chord-3-0-conditional-rgb` によって既定方針と区別する。未知の方式、範囲外の値、承認キー競合は拒否し、BOOTSELや自動承認に移行しない。GP8実験版とROSC評価版とは併用しない。
+
+### 成立時抑止とFIDO物理承認通知
+
+設定許可操作は独立し、認証待ちでは保留設定を失効させる。抑止構成は承認開始時の事前押下を拒否する。成立時抑止は空き状態で開始し、候補キーだけを保留する。成立前の短押しや他入力では承認要求を拒否して通常入力に戻す。切断や走査失効時は保留入力を破棄する。
+
+通知は待機が黄、物理承認成立が緑、取消が青、期限切れ/失敗が赤。結果は最大1.5秒。緑はFIDO認証全体の成功を保証しない。Monoは同じWS2812の白色であり、単色LEDハードウェアの追加を意味しない。Noneでも上流の既存承認待ち通知は維持する。上流の明示点滅、USB状態、認証処理中表示を優先する。
+
+2026-12-08: 実Masterの模擬GPIO/USB試験で既定、任意キー抑止、指定キー許可、長押し成立時抑止、同時押し成立時抑止の5構成が合格。個々の追加方針のARM生成、実機動作は未検証。保護Storeを用いるManager変更・起動時復元はホスト結合試験済みだが、独立アンカー・実TLS・製品ポートは未接続。履歴予約範囲を越える動的変更には別途履歴移行が必要。通常製品からの自動承認切替は提供しない。
 
 ### 48KiB履歴・Tap Dance一体保存（明示構成、未検証）
 
