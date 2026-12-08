@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: 4c5ac2927427c654f7424bf351f6238105a756cb
       - name: Export tracked source at fixed revision
         run: |
           git archive --format=tar.gz --output=keycore-source.tar.gz 4c5ac2927427c654f7424bf351f6238105a756cb
