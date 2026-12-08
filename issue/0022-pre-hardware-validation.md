@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 12/8固定ソース共通127・SS44標準30/拡張5、Configurator/Vial/WebHID実ブラウザ35件合格。Manager Origin・固定上流・ARM残り。
+進捗: 固定ソース共通129・SS44標準30、CTAP最小22、上流5、Pico/SS44 ARM7合格。Manager Origin・全体最終回帰残り。
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -175,3 +175,14 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 Chromium/Playwright: オフライン3/3、Vial5/5、汎用配置4/4、オンラインWebHID模擬23/23 PASS。Manager実ブラウザ試験は模擬fetchの7ケースを通過した後、ブラウザ生成Originの検査でERR_BLOCKED_BY_ADMINISTRATORにより停止。管理者制限は回避せず、当該試験全体は未完了。Node.js Manager設定等の局所試験は合格。固定上流・OpenPGP.jsは依存不足、未完のPython試験・全体sanitized・新ARM生成・実機は別途追跡する。
 
 並行main更新に伴い、Pico実ボード結合試験対象4ファイルのblob一致を確認し試験を追加した。全体試験は上記固定ソースの結果であり並行更新後のmain全体を保証しない。
+
+## 2026-12-08 初期構成の最終生成・回帰
+
+生成専用コミット `453072e32e17d68882485b2a3be4c65deec5c547`（main `6a173bc7f103386b4103c9eca19d2c7a146ee1b8`）の固定ソースartifact 16124170422をSHA256照合して展開した。共通GCC C++14厳格警告CTest 129/129、SS44標準30/30、実C++ Codec付きVial履歴移行7/7、KCH/KCE相互運用、Node.js KCHI v2設定ページ、HTML生成同期・一覧同期検査PASS。
+
+固定上流artifact 16041711075とホスト依存16040972458を照合。実上流パッチbutton_waitの最小5・複合8シナリオをGCC/Clang各合格（計26）、製品最小CTAP TCPエミュレーター22/22と上流CTest 5/5、予約ポート接続6/6 PASS。複合実USBのCTAP試験や認定試験の代用ではない。
+
+- [Pico生成run 47960861059](https://github.com/hatolife/keycore/actions/runs/47960861059)、artifact 16124255861。ZIP SHA256 `236e202408636a11030cd9a717e9ac7297db7901cf0120287a0bc980d658aeb2`。baseline/minimal/integrated/local-presence/split-master/split-slaveの6 UF2を照合。local-presence UF2 SHA256 `9227eb5264cdb6b9f4ec3ad99b7fab281b09b308a2f3092ffb78623a599a4a10`、Flash 454656/1048576B、静的RAM 90940/270336B。
+- [SS44生成run 47960861047](https://github.com/hatolife/keycore/actions/runs/47960861047)、artifact 16123388817。ZIP SHA256 `393a13cdcf726e9d823d849d7541220e027d7064eb21178e648695a98081edae`、共通UF2 SHA256 `9a6c063a46a523c375b12c6b0955bbc6eb3a334e99fd570c6badc7df1fcc1e98`。48KiB予約領域検査2912ブロックPASS、Flash 745472/999424B、静的RAM 225324/270336B。
+
+実行時RAMピーク・実USB・実機は未確認。ブラウザ管理者URL制限によるOrigin試験停止は未解消。上記は固定ソース結果であり並行main変更や全構成sanitized/allの合格ではない。追加機能の回帰も本チケットに残す。

@@ -1,7 +1,7 @@
 # 0007 認証・キーボード統合 (C)
 
-状態: 作業中
-進捗: Pico実ボードコードの模擬GPIO/HID結合・GCC/Clang合格。ARM・製品CTAP・追加Manager統合残り。
+状態: 完了
+進捗: 初期複合構成・物理承認の実装/ホスト/ARM完了。追加承認統合0100、実USB/実機0066、最終回帰0022。
 
 - [x] 固定版 Pico Keys SDK の main.c、usb.c、hid.c、usb_descriptors.c、button.c を確認。
 - [x] FIDO HID と Keyboard HID の別インターフェースを利用。execute_tasks の tud_task 後に処理（物理承認待ち中も呼ばれる）。
@@ -87,3 +87,9 @@ BOOTSEL検出は上流を維持し、通常キーと認証承認を分離。上�
 Pico明示構成の既定方針を通常入力抑止へ変更。認証待機中に新規押下されたGPIO4だけを解放まで捕捉し、承認前から通常出力されていた押下の解放は維持する。待機終了・取消後に捕捉済み押下を通常HIDへ戻さない。他のキーとBOOTSEL既定構成は変更しない。捕捉状態の局所試験をGCC/Clang C++14、NDEBUG、厳格警告、ASan/UBSanで2/2 PASSしCTestに登録した。実GPIO・ARM・実機・製品全体回帰は未実施。成立時のみ抑止・Manager動的変更等は追加範囲。
 
 Picoの実keyboard.cpp・usb_generation.cpp・共通承認ブリッジを模擬GPIO/TinyUSBに結合する試験を追加。通常出力済み押下の解放、認証待機中の別キー入力、GPIO4長押しの捕捉と単回承認、設定GPIO競合、USB世代失効、捕捉後の復帰を検証。通常GCCおよびRelease GCC/Clang C++14・ASan/UBSanで各1/1 PASS。固定ソースの実機依存部分のみ模擬。ARM・実USB・上流CTAPは未実施。
+
+## 2026-12-08 初期対応範囲完了・後続分離
+
+Picoの明示GPIO4長押し承認・通常HID捕捉を実装し、GCC/Clang ASan/UBSanの局所・実ボードコード模擬結合試験を完了した。SS44標準構成を含む最終固定ソースの共通129/129、SS44 30/30、実上流button_wait最小/複合計26シナリオ、製品最小CTAP 22/22、上流5/5、Pico/SS44 ARM生成と成果物照合が合格（詳細0022）。通常BOOTSEL既定と要求単位の承認、PIN/UV、排他を維持する。
+
+12/6確定の初期複合機能の実装・ホスト・生成を完了とする。実複合USB/物理操作の受入は0066に残す。以前の未完了チェックは履歴として保持し、保護された動的変更、追加承認方式、非準拠実験構成の独立化、追加製品構成の回帰を[0100](0100-presence-expansion.md)（M4）へ移管する。追加項目・実機を合格と扱わない。
