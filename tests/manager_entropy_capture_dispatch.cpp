@@ -1,6 +1,7 @@
 #include "manager_entropy_capture_dispatch.hpp"
 #include <keycore/manager_http_exchange.hpp>
 #include <keycore/manager_http_ui.hpp>
+#include <array>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -49,4 +50,25 @@ void testExchange(){
 	run(post("capture-begin"),"HTTP/1.1 200"); CHECK(starts==previousStarts+1 && blocked);
 	exchange.close(); CHECK(cancels==previousCancels+1); blocked=false;
 }
-int main(){ testCapture(); testExchange(); std::cout<<"Manager entropy capture authorization PASS\n"; }
+void testRouter(){
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerEntropyCapture capture(access,owner);
+	const ManagerHttpRoute routes[]={capture.route()}; ManagerHttpRouter<1> router(access,routes); using S=ManagerHttpStatus;
+	std::uint32_t now=1; std::uint64_t connection=0; ManagerHttpPeer peer{7,0,T::Http,true,0}; std::array<std::uint8_t,64> bytes{}; std::size_t written=99;
+	auto request=[&](const char* path,unsigned size=0){ peer.generation=access.generation(); peer.connection=++connection; const ManagerHttpRequest req{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(bytes.data()),size}}; const auto result=router.dispatch(req,peer,++now,nullptr,0,written); CHECK(!written); return result; };
+	auto complete=[&](bool ok){ return router.responseComplete(peer.connection,ok,++now); };
+	auto login=[&](){ const auto id=owner.beginLogin(peer.channel,T::VerifiedHttps,++now); CHECK(id && owner.complete(peer.channel,id,true,++now)); };
+	const char* begin="/api/v1/entropy-capture-begin"; const char* finish="/api/v1/entropy-capture-finish"; const char* abort="/api/v1/entropy-capture-cancel"; const char* supplement="/api/v1/entropy-supplement";
+	const auto beforeStarts=starts,beforeMixes=mixes,beforeCancels=cancels,beforeFinishes=finishes;
+	CHECK(request(supplement,64)==S::Denied && !complete(false)); CHECK(access.select(ManagerMode::Basic,true));
+	CHECK(request(supplement,64)==S::Ok && router.permit(peer,++now) && complete(true) && mixes==beforeMixes+1);
+	CHECK(request(begin)==S::Denied); complete(true); CHECK(starts==beforeStarts);
+	CHECK(access.select(ManagerMode::Secure,true)); peer.transport=T::VerifiedHttps; CHECK(request(begin)==S::Denied); complete(true); login();
+	CHECK(request(begin)==S::Ok && router.permit(peer,++now)); CHECK(!complete(false) && cancels==beforeCancels+1); blocked=false;
+	CHECK(request(begin)==S::Ok && complete(true)); CHECK(request(finish)==S::Ok && complete(true) && finishes==beforeFinishes+1); blocked=false;
+	CHECK(request(begin)==S::Ok && complete(true)); CHECK(request(abort)==S::Ok && complete(true) && cancels==beforeCancels+2); blocked=false;
+	CHECK(request(begin)==S::Ok); owner.lock(); CHECK(!router.permit(peer,++now)); CHECK(!complete(true) && cancels==beforeCancels+3); blocked=false;
+	login(); CHECK(request(begin)==S::Ok && complete(true)); router.channelClosed(8,++now); CHECK(cancels==beforeCancels+3); router.channelClosed(7,++now); CHECK(cancels==beforeCancels+4); blocked=false;
+	CHECK(request(begin)==S::Ok); CHECK(access.select(ManagerMode::Basic,true)); CHECK(!router.permit(peer,++now)); CHECK(!complete(true) && cancels==beforeCancels+5); blocked=false;
+	CHECK(starts==beforeStarts+6);
+}
+int main(){ testCapture(); testExchange(); testRouter(); std::cout<<"Manager entropy capture authorization PASS\n"; }
