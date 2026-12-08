@@ -186,3 +186,7 @@ Chromium/Playwright: オフライン3/3、Vial5/5、汎用配置4/4、オンラ�
 - [SS44生成run 47960861047](https://github.com/hatolife/keycore/actions/runs/47960861047)、artifact 16123388817。ZIP SHA256 `393a13cdcf726e9d823d849d7541220e027d7064eb21178e648695a98081edae`、共通UF2 SHA256 `9a6c063a46a523c375b12c6b0955bbc6eb3a334e99fd570c6badc7df1fcc1e98`。48KiB予約領域検査2912ブロックPASS、Flash 745472/999424B、静的RAM 225324/270336B。
 
 実行時RAMピーク・実USB・実機は未確認。ブラウザ管理者URL制限によるOrigin試験停止は未解消。上記は固定ソース結果であり並行main変更や全構成sanitized/allの合格ではない。追加機能の回帰も本チケットに残す。
+
+### 追加のローカル回帰
+
+同じ固定ソースに対し、test-local.shに列挙された独立Python試験56本を個別実行して終了コード0。並列実行で時間制限に達したモジュール選択とVial変換は個別再実行で各8/8 PASS。Node.js 16本、OpenPGP.js/GnuPG相互運用（固定artifact 16042115559）、上流チェックアウト検査もPASS。固定上流・OpenPGP.jsの従来の依存不足はこれらの範囲で解消した。一括スクリプトの全モード完走、全構成sanitized、実ブラウザOrigin、並行main変更後の全体回帰は未完了であり作業中を維持する。
