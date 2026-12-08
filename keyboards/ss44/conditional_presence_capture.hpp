@@ -14,6 +14,7 @@ public:
 	void begin(std::uint32_t mask){ mask_=mask; held_=seen_=0; count_=0; active_=mask!=0; armed_=complete_=failed_=false; }
 	void phase(bool armed,bool complete){ armed_=armed; complete_=complete; }
 	bool failed() const{ return failed_; }
+	bool active() const{ return active_; }
 	bool pending() const{ return count_!=0; }
 	std::uint32_t seen() const{ return seen_; }
 	template<class Emit> bool forward(keycore::Event e,bool local,bool idle,Emit emit){

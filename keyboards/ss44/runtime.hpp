@@ -26,6 +26,12 @@
 #endif
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 #include "local_capture.hpp"
+#ifdef SS44_OATH_HID_PREVIEW
+#include "oath_local_capture.hpp"
+#endif
+#endif
+#if defined(SS44_OATH_HID_PREVIEW) && !defined(SS44_LOCAL_CAPTURE_PREVIEW)
+#error OATH HID preview requires local capture
 #endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 #include "conditional_presence_capture.hpp"
@@ -255,7 +261,11 @@ class Master {
 		logicalEvent(e);
 	}
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
+#ifdef SS44_OATH_HID_PREVIEW
+	OathLocalCapture<KeysPerSide> capture_;
+#else
 	LocalCapture<KeysPerSide> capture_;
+#endif
 	LocalPhysicalInput<KeysPerSide> physical_;
 #endif
 public:
@@ -396,12 +406,36 @@ public:
 	// 左側の実走査が完了した直後にだけ取得し、承認処理へ渡す。
 	bool takeLocalPhysical(std::uint32_t now,LocalPhysicalSample& out){
 		out={}; LocalPhysicalSample candidate;
+#ifdef SS44_OATH_HID_PREVIEW
+		if(capture_.oathMask()){ return false; }
+#endif
 		if(!physical_.take(candidate) || now-candidate.now>5u){ return false; }
 		out=candidate; return true;
 	}
+#ifdef SS44_OATH_HID_PREVIEW
+	// OTP捕捉は通常承認のサンプルと分離し、同じ走査を両方に渡さない。
+	bool requestOathCapture(std::uint32_t mask){
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		if(conditionalPresence_.active()){ mask=0; }
+#endif
+		physical_.reset();
+		return capture_.requestOath(mask);
+	}
+	bool oathCaptureActive(std::uint32_t mask) const{ return mask && capture_.oathMask()==mask; }
+	bool takeOathPhysical(std::uint32_t now,LocalPhysicalSample& out){
+		out={}; LocalPhysicalSample sample;
+		if(!capture_.oathMask() || !physical_.take(sample) || now-sample.now>5u){ return false; }
+		out=sample; return true;
+	}
+	unsigned oathLayer() const{ return layers_.activeLayer(); }
+	bool oathLogicalIdle() const{ return logicalIdle() && !reports_.front() && report()==keycore::Report{}; }
+#endif
 #endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 	void beginConditionalPresence(std::uint32_t mask){
+#ifdef SS44_OATH_HID_PREVIEW
+		requestOathCapture(0);
+#endif
 #ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
 		if(mask){ cancelOneShot(); }
 #endif

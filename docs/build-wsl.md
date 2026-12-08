@@ -44,7 +44,7 @@ sh scripts/build-wsl.sh --jobs 8 basic
 | --- | --- |
 | `setup` | 固定上流取得・検証、picotool、pioasmの構築のみ |
 | `basic`（既定） | setupに加え、Pico minimal/integrated、SS44共通UF2と比較用master/slaveの計5 UF2生成 |
-| `all` | basicに加え、Pico左右分割、SS44予約領域/v2/48KiB履歴、Manager NCM評価版、SS44初期統合版の計12 UF2生成 |
+| `all` | basicに加え、Pico左右分割、SS44予約領域/v2/48KiB履歴、Manager NCM評価版、SS44初期統合版、Pico通常キー承認評価版の計13 UF2生成 |
 
 リポジトリ外に保存した場合は `sh /path/to/build-wsl.sh --repo ~/work/keycore basic` でも実行できる。`--install-deps` 指定時だけsudo/aptを実行する。途中の失敗で停止し、上流ソースの改変、Gitの自動更新、実機書込みは行わない。`all` は比較専用baselineとホスト試験を含まない。生成されたUF2のSHA-256とKeyCoreコミットは `build/wsl-SHA256SUMS` と `build/wsl-keycore-commit.txt` に保存する（最後の成功時の記録）。実験版は評価専用であり、通常の認証器への書込みには使用しない。
 
@@ -65,6 +65,7 @@ explorer.exe "$(wslpath -w "$(readlink -f build/uf2/latest)")"
 | basic | `keycore-ss44-master-fixed.uf2` |
 | basic | `keycore-ss44-unified.uf2` |
 | basic | `keycore-ss44-slave-fixed.uf2` |
+| all追加 | `keycore-pico-local-presence-evaluation.uf2` |
 | all追加 | `keycore-pico-split-master.uf2` |
 | all追加 | `keycore-pico-split-slave.uf2` |
 | all追加 | `keycore-ss44-master-reserved-experimental.uf2` |

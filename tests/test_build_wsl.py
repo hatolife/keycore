@@ -1,0 +1,107 @@
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class BuildWslTest(unittest.TestCase):
+	def setUp(self):
+		self.temp = tempfile.TemporaryDirectory()
+		self.addCleanup(self.temp.cleanup)
+		self.root = Path(self.temp.name)
+		(self.root/'scripts').mkdir()
+		(self.root/'fake-bin').mkdir()
+		shutil.copy(ROOT/'scripts/build-wsl.sh', self.root/'scripts/build-wsl.sh')
+		self.write('scripts/upstream-lock.sh', '')
+		self.write('scripts/fetch-upstream.sh', '#!/bin/sh\nexit 0\n')
+		self.write('scripts/reserve-keymap-flash.py', 'import sys\nassert len(sys.argv) == 4\n')
+		self.write('fake-bin/cmake', '''#!/bin/sh
+set -eu
+case "$1" in
+--version) echo mock-cmake ;;
+--install)
+	case "$2" in
+	build/picotool) mkdir -p build/picotool-install/bin; printf '#!/bin/sh\\nexit 0\\n' > build/picotool-install/bin/picotool; chmod +x build/picotool-install/bin/picotool ;;
+	build/pioasm) mkdir -p build/pioasm-install/bin build/pioasm-install/lib/cmake/pioasm; touch build/pioasm-install/bin/pioasm build/pioasm-install/lib/cmake/pioasm/pioasmConfig.cmake; chmod +x build/pioasm-install/bin/pioasm ;;
+	esac ;;
+--build)
+	case "$2" in
+	build/ss44-slave) mkdir -p "$2"; printf slave > "$2/ss44_slave.uf2" ;;
+	build/pico-split) mkdir -p "$2"; printf master > "$2/pico_split_master.uf2"; printf slave > "$2/pico_split_slave.uf2" ;;
+	esac ;;
+esac
+''', executable=True)
+		for tool in ('arm-none-eabi-gcc','arm-none-eabi-g++'):
+			self.write('fake-bin/'+tool, '#!/bin/sh\necho mock-arm\n', executable=True)
+		self.write('scripts/build-auth.sh', '''#!/bin/sh
+set -eu
+[ "${KEYCORE_RUNTIME_STACK_EVALUATION:-0}" = 0 ]
+[ "${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}" = 0 ]
+[ "${KEYCORE_STACK_USAGE_REPORT:-0}" = 0 ]
+if [ "${MOCK_FAIL:-0}" = 1 ]; then exit 7; fi
+name=pico-$1
+if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then name=external-waveshare_rp2040_zero-integrated; fi
+if [ "${KEYCORE_SS44_UNIFIED:-0}" = 1 ]; then name=$name-unified; fi
+if [ "${KEYCORE_PICO_FIDO_LOCAL_PRESENCE:-0}" = 1 ]; then [ "$name" = pico-integrated ]; name=$name-local-presence; fi
+if [ "${KEYCORE_MANAGER_NCM_PREVIEW:-0}" = 1 ]; then name=$name-entropy-evaluation-manager-ncm-preview; fi
+if [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 1 ]; then name=$name-reserved; fi
+if [ "${KEYCORE_SPLIT_RAW_EVIDENCE:-0}" = 1 ]; then name=$name-split-v2; fi
+if [ "${KEYCORE_SS44_HISTORY48_PREVIEW:-0}" = 1 ]; then name=$name-ram-restore-approval-save-tap-dance-history48; fi
+mkdir -p "build/$name"
+printf '%s' "$name" > "build/$name/pico_fido.uf2"
+''')
+		self.write('scripts/build-ss44-initial.sh', '''#!/bin/sh
+set -eu
+[ "${KEYCORE_PICO_FIDO_LOCAL_PRESENCE:-0}" = 0 ]
+name=external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
+mkdir -p "build/$name"
+printf initial > "build/$name/pico_fido.uf2"
+''')
+		subprocess.run(['git','init','-q',str(self.root)], check=True)
+		subprocess.run(['git','-C',str(self.root),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','fixture'], check=True)
+		self.env = dict(os.environ, PATH=str(self.root/'fake-bin')+os.pathsep+os.environ['PATH'], KEYCORE_PICO_FIDO_LOCAL_PRESENCE='1', KEYCORE_RUNTIME_STACK_EVALUATION='1', KEYCORE_RUNTIME_MEMORY_EVALUATION='1', KEYCORE_STACK_USAGE_REPORT='1')
+
+	def write(self, path, content, executable=False):
+		p = self.root/path
+		p.write_text(content, encoding='utf-8')
+		if executable: p.chmod(0o755)
+
+	def run_build(self, *args, **kwargs):
+		return subprocess.run(['sh',str(self.root/'scripts/build-wsl.sh'),'--repo',str(self.root),*args], cwd=self.root, env=self.env, text=True, capture_output=True, **kwargs)
+
+	def verify(self, count):
+		latest = self.root/'build/uf2/latest'
+		self.assertTrue(latest.is_symlink())
+		files = sorted(latest.glob('*.uf2'))
+		self.assertEqual(len(files), count)
+		sums = dict(line.split('  ')[::-1] for line in (latest/'SHA256SUMS').read_text().splitlines())
+		for f in files: self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(), sums['./'+f.name])
+		return latest
+
+	def test_basic_and_failure(self):
+		result = self.run_build('basic')
+		self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+		latest = self.verify(5)
+		self.assertFalse((latest/'keycore-pico-local-presence-evaluation.uf2').exists())
+		before = latest.resolve()
+		self.env['MOCK_FAIL']='1'
+		self.assertNotEqual(self.run_build('basic').returncode,0)
+		self.assertEqual(latest.resolve(),before)
+		self.assertEqual(self.run_build('setup').returncode,0)
+		self.assertEqual(latest.resolve(),before)
+
+	def test_all(self):
+		result = self.run_build('all')
+		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+		latest = self.verify(13)
+		self.assertEqual((latest/'keycore-pico-local-presence-evaluation.uf2').read_text(),'pico-integrated-local-presence')
+		self.assertTrue((latest/'keycore-ss44-initial-unified-evaluation.uf2').is_file())
+
+
+if __name__ == '__main__':
+	unittest.main()

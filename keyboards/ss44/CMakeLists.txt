@@ -58,6 +58,23 @@ target_include_directories(ss44_local_capture_test PRIVATE "${KEYCORE_ROOT}/incl
 target_link_libraries(ss44_local_capture_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid)
 add_test(NAME ss44_local_capture COMMAND ss44_local_capture_test)
 
+add_executable(ss44_oath_scan_test test_oath_scan.cpp)
+target_include_directories(ss44_oath_scan_test PRIVATE "${KEYCORE_ROOT}/auth/oath")
+target_link_libraries(ss44_oath_scan_test PRIVATE keycore::matrix)
+add_test(NAME ss44_oath_scan COMMAND ss44_oath_scan_test)
+
+add_executable(ss44_oath_master_test test_oath_master.cpp)
+target_compile_definitions(ss44_oath_master_test PRIVATE SS44_LOCAL_CAPTURE_PREVIEW=1 SS44_OATH_HID_PREVIEW=1)
+target_include_directories(ss44_oath_master_test PRIVATE "${KEYCORE_ROOT}/auth/oath")
+target_link_libraries(ss44_oath_master_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid)
+add_test(NAME ss44_oath_master COMMAND ss44_oath_master_test)
+
+add_executable(ss44_oath_fido_capture_test test_oath_master.cpp)
+target_compile_definitions(ss44_oath_fido_capture_test PRIVATE SS44_LOCAL_CAPTURE_PREVIEW=1 SS44_OATH_HID_PREVIEW=1 SS44_FIDO_LOCAL_PRESENCE=1)
+target_include_directories(ss44_oath_fido_capture_test PRIVATE "${KEYCORE_ROOT}/auth/oath")
+target_link_libraries(ss44_oath_fido_capture_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid)
+add_test(NAME ss44_oath_fido_capture COMMAND ss44_oath_fido_capture_test)
+
 add_executable(ss44_config_approval_flow_test test_config_approval_flow.cpp)
 target_link_libraries(ss44_config_approval_flow_test PRIVATE keycore::storage_journal keycore::matrix)
 add_test(NAME ss44_config_approval_flow COMMAND ss44_config_approval_flow_test)
