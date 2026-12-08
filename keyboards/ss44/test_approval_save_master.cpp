@@ -6,6 +6,10 @@
 #endif
 #include <algorithm>
 #include <usb_save_hooks.h>
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+#include "fido_presence_policy.hpp"
+extern "C" bool keycore_ss44_presence_notice(std::uint32_t,std::uint8_t*,std::uint8_t*);
+#endif
 #include <hardware/gpio.h>
 #include <hardware/structs/io_bank0.h>
 #include <hardware/structs/pads_bank0.h>
@@ -267,4 +271,45 @@ void testApprovalSave(){
 	++generation; keycore_usb_save_invalidate(); advance(150); CHECK(exchange(request(10,3))[3]==8); step(); CHECK(writes==6);
 #endif
 }
-int main(){ testBoot(); testApprovalSave(); std::cout<<"SS44 Master approved save integration PASS\n"; }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+void testFidoPresence(){
+	using namespace ss44;
+	static_assert(FidoPolicy.mode==PresenceMode::Hold && FidoInput==FidoInputPolicy::Suppress,"test requires default policy");
+	const auto target=static_cast<std::uint32_t>(FidoPolicy.keys);
+	auto scan=[&](unsigned n){ while(n--){ ++now; keycore_keyboard_task(); CHECK(!irq && !leased); } };
+	auto wait=[&](unsigned n){ while(n--){ scan(1); CHECK(keycore_presence_poll(false,now)==0); } };
+	auto begin=[&](){ approval=true; CHECK(keycore_presence_begin(now,5000)); wait(30); };
+	auto end=[&](){ keycore_presence_end(); approval=false; scan(120); };
+	scan(150); CHECK(!presenceActive());
+	// 承認前の押下中は捕捉を開始しない。
+	localRaw=target; scan(100); CHECK(!keycore_presence_begin(now,5000)); localRaw=0; scan(150);
+	begin(); const auto before=nonemptyReports;
+	std::uint8_t color=0,brightness=0; CHECK(keycore_ss44_presence_notice(now,&color,&brightness));
+	localRaw=target; wait(FidoPolicy.holdMs+100); CHECK(nonemptyReports==before);
+	localRaw=0;
+	int result=0; for(unsigned i=0;i<150 && !result;++i){ scan(1); result=keycore_presence_poll(false,now); }
+	CHECK(result==1 && keycore_presence_poll(false,now)==2 && nonemptyReports==before);
+	keycore_presence_end_at(0,now); approval=false; scan(120);
+	CHECK(keycore_ss44_presence_notice(now,&color,&brightness) && color==6 && brightness==4);
+	scan(1500); CHECK(!keycore_ss44_presence_notice(now,&color,&brightness));
+	// 別のローカルキーは通常HIDに送信し、FIDO承認を成立させない。
+	begin(); localRaw=1; wait(100); localRaw=0; wait(100); CHECK(nonemptyReports>before); end();
+	// USB世代失効と走査途絶では捕捉済みの押下を承認・通常出力に戻さない。
+	for(unsigned reason=0;reason<2;++reason){
+		begin(); const auto n=nonemptyReports; localRaw=target; wait(100);
+		if(reason==0){ ++generation; keycore_usb_save_invalidate(); }else{ now+=10; }
+		scan(1); CHECK(keycore_presence_poll(false,now)==2); end(); localRaw=0; scan(150); CHECK(nonemptyReports==n);
+	}
+	CHECK(!presenceActive() && !writes);
+}
+#endif
+int main(){
+	testBoot();
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	testFidoPresence();
+	std::cout<<"SS44 Master local presence integration PASS\n";
+#else
+	testApprovalSave();
+	std::cout<<"SS44 Master approved save integration PASS\n";
+#endif
+}
