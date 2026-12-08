@@ -506,3 +506,13 @@ RAMはELFセクション割当量であり実行時の最大消費量ではな�
 ## Pico通常物理キー承認評価版
 
 `sh scripts/build-wsl.sh all` はGPIO4の長押し・解放で承認する独立評価構成も生成し、`build/uf2/latest/keycore-pico-local-presence-evaluation.uf2` に集約する。`basic` の既定BOOTSEL構成は変えない。呼び出し元の承認評価・スタック/RAM計測用環境変数をリセットする。実際のARM生成・実機試験は未実施。
+
+## Manager実ブラウザHTTP試験の個別再実行
+
+`test-local.sh all` は従来どおり模擬fetchと実ブラウザOriginの両方を要求する。Originだけを再検証する場合は、ホスト試験のビルド済み実行ファイルを使用し、次のように実行する。
+
+```sh
+python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests --case origin
+```
+
+`--case mock` は模擬fetchの7件だけを診断する。全体合格の代用ではない。HTTPが管理者ポリシーで拒否される環境では、ポリシーを変更せず、Origin試験を実行できる開発環境で確認する。`KEYCORE_OPENPGP_JS` は固定配布物の `package/dist/openpgp.min.js` を指定し、Node向けCJSは指定しない。

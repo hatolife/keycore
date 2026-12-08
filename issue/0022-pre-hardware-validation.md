@@ -194,3 +194,5 @@ Chromium/Playwright: オフライン3/3、Vial5/5、汎用配置4/4、オンラ�
 ### 2026-12-08 追加回帰で発見した復旧HTML試験の不整合
 
 KCIX追加後のHTMLはスクリプト8本を含むが、旧テストが7本を期待して失敗していた。生成物を変えず、期待値とKCIX埋込みの内容照合を修正。固定OpenPGP.js 6.3.3（artifact 16042115559）を使用した実Chromium/Playwrightの復旧HTML/UI/CSP試験がPASS。全スクリプトとスタイルのCSPハッシュ照合も維持する。暗号UIは模擬アダプター、暗号処理自体は別の相互運用試験で検証する。対象ソースはmain 1cf57d0相当の固定アーカイブ。
+
+Manager実ブラウザ試験に明示診断用 `--case mock|origin` を追加。既定allは両試験必須、個別成功を全体成功と扱わない。固定ソース1cf57d0相当のClang ASan/UBSan生成バイナリでmock 7/7 PASS。originは実ブラウザのHTTPナビゲーションがERR_BLOCKED_BY_ADMINISTRATORとなり終了コード1（ループバックHTTPでも同制限を確認）。ポリシーの変更なし。test-local.sh allでは他ブラウザ試験を先に実行し、Originが失敗しても他の結果を取りこぼさない。

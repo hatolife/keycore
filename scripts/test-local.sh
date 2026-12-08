@@ -150,9 +150,9 @@ if [ "$mode" = all ]; then
 	else
 		printf 'SKIP: standalone recovery HTML test (set KEYCORE_OPENPGP_PACKAGE)\n'
 	fi
-	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 	python3 tests/test_manager_passkey_ui.py
 	python3 tests/test_manager_history_ui.py
+	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 else
 	printf 'SKIP: browser UI test (use all)\n'
 fi
