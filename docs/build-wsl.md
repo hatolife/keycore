@@ -524,3 +524,9 @@ python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http
 取得後、13/13 UF2のSHA256、RP2040 family ID、各ブロックのマジック・連続番号・総数、生成元パス13件、コミットと空のworktree-statusを照合した。予約領域検査はreserved 1865、split-v2 1865、history48 2257、initial-unified 2912ブロックPASS。生成専用workflowでホスト試験は実施していない。既存のbasic5/all13模擬試験と利用者のWSL基本4構成の手動生成実績を維持する。
 
 これで一括スクリプトのLinux実ビルド・集約経路は検証済み。Ubuntu 26.04 WSLでの一括実行は未実施であり、環境固有の受入のみ残る。実機試験や評価版の製品有効化を意味しない。
+
+## 初期実装の残る環境受入を一括記録する
+
+依存を準備したWSLの作業ツリーで `sh scripts/check-initial-environment.sh all` を実行する。Managerのブラウザ生成Origin試験だけなら `origin`、WSLのbasic/all実ビルドだけなら `wsl` を指定する。既存の依存導入手順に従うこと。自動で依存導入・git pull・実機書込みは行わない。
+
+結果は `build/initial-acceptance.XXXXXX/results.tsv` と同じディレクトリのログ・revision・worktree状態・UF2照合結果に保存する。PASSは選択した環境試験のみの合格。FAIL/BLOCKEDを一件でも含む場合は終了コード1。WSL以外ではWSL項目をBLOCKEDとする。Origin失敗時もWSL試験を継続するが、basic失敗時はallをBLOCKEDにする。既存のlatestを使い回さず、5/13件と全UF2のSHA256を確認する。実機の合否は0064で別管理する。ログを共有する際は作業ツリー状態等を確認する。

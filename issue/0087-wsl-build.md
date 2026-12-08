@@ -37,3 +37,7 @@ Linuxで一括生成を再現する生成専用workflow `.github/workflows/build
 取得後、13/13 UF2のSHA256、RP2040 family ID、各ブロックのマジック・連続番号・総数、生成元パス13件、コミットと空のworktree-statusを照合した。予約領域検査はreserved 1865、split-v2 1865、history48 2257、initial-unified 2912ブロックPASS。生成専用workflowでホスト試験は実施していない。既存のbasic5/all13模擬試験と利用者のWSL基本4構成の手動生成実績を維持する。
 
 これで一括スクリプトのLinux実ビルド・集約経路は検証済み。Ubuntu 26.04 WSLでの一括実行は未実施であり、環境固有の受入のみ残る。実機試験や評価版の製品有効化を意味しない。
+
+### 2026-12-08 環境受入記録の自動化
+
+`scripts/check-initial-environment.sh` によりOriginと実WSL basic/allの終了コード・ログ・commit・worktree状態・UF2全ハッシュを独立記録する。7件の模擬試験に合格（非WSLのBLOCKED、Origin失敗後もWSL継続、Origin成功、basic失敗によるall停止、ハッシュ破損、一覧欠落、旧latest再利用拒否）。`test-local.sh` に登録。実WSLおよび実ブラウザOriginの成功は未確認であり、状態は作業中を維持する。
