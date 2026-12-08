@@ -29,6 +29,12 @@ if sys.argv[2] == '--compact-history':
 else:
     assert len(sys.argv) == 4
 ''')
+		self.write('scripts/elf-size.py', '''import sys
+from pathlib import Path
+assert len(sys.argv) == 5 and sys.argv[2:4] == ['--require-runtime-stacks', '--output']
+assert Path(sys.argv[1]).read_text() == 'mock elf'
+Path(sys.argv[4]).write_text('mock elf report')
+''')
 		self.write('fake-bin/cmake', '''#!/bin/sh
 set -eu
 case "$1" in
@@ -81,6 +87,16 @@ if [ "${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}" = 1 ]; then
 	else
 		printf '{}' > "build/$name/history48-manifest.json"
 	fi
+	printf 'mock size' > "build/$name/size.json"
+	printf 'mock elf report' > "build/$name/elf-size.json"
+	printf 'mock stack usage' > "build/$name/stack-usage.json"
+	printf 'mock revisions' > "build/$name/source-revisions.txt"
+	if [ "$payload" = m4-memory ]; then
+		printf 'mock elf' > "build/$name/runtime-memory.elf"
+		printf 'mock link hooks' > "build/$name/runtime-memory-sbrk.txt"
+		if [ "${MOCK_BAD_REPORT:-0}" = 1 ]; then printf bad > "build/$name/elf-size.json"; fi
+		if [ "${MOCK_MISSING_ELF:-0}" = 1 ]; then rm "build/$name/runtime-memory.elf"; fi
+	fi
 else
 	[ "${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}" = 0 ]
 	name=external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
@@ -128,11 +144,24 @@ fi
 		self.assertEqual((latest/'keycore-pico-local-presence-evaluation.uf2').read_text(),'pico-integrated-local-presence')
 		self.assertTrue((latest/'keycore-ss44-initial-unified-evaluation.uf2').is_file())
 
+	def verify_m4_reports(self, latest, memory=False):
+		expected = {'history48-manifest.json', 'size.json', 'elf-size.json', 'stack-usage.json', 'source-revisions.txt'}
+		if memory: expected |= {'runtime-memory.elf', 'runtime-memory-sbrk.txt'}
+		files = {p.name for p in latest.iterdir() if p.is_file() and p.suffix != '.uf2'}
+		self.assertEqual(files, expected | {'SHA256SUMS', 'keycore-commit.txt', 'keycore-worktree-status.txt', 'source-paths.tsv'})
+		entries = dict(line.split('  ')[::-1] for line in (latest/'SHA256SUMS').read_text().splitlines())
+		self.assertEqual(set(entries), {'./'+name for name in expected} | {'./'+p.name for p in latest.glob('*.uf2')})
+		paths = dict(line.split('\t') for line in (latest/'source-paths.tsv').read_text().splitlines())
+		for name in expected:
+			self.assertEqual((latest/name).read_bytes(), (self.root/paths[name]).read_bytes())
+		subprocess.run(['sha256sum','-c','SHA256SUMS'],cwd=latest,check=True,capture_output=True)
+
 	def test_m4(self):
 		result = self.run_build('m4')
 		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 		latest = self.verify(1)
 		self.assertEqual((latest/'keycore-ss44-m4-unified-evaluation.uf2').read_text(),'m4')
+		self.verify_m4_reports(latest)
 		self.assertEqual((latest/'history48-manifest.json').read_text(),'{}')
 		subprocess.run(['sha256sum','-c','SHA256SUMS'],cwd=latest,check=True,capture_output=True)
 		self.assertFalse((self.root/'build/pico-minimal').exists())
@@ -146,6 +175,7 @@ fi
 		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 		latest = self.verify(1)
 		self.assertEqual((latest/'keycore-ss44-m4-unified-memory-evaluation.uf2').read_text(),'m4-memory')
+		self.verify_m4_reports(latest, memory=True)
 		self.assertEqual((latest/'history48-manifest.json').read_text(),'{}')
 		subprocess.run(['sha256sum','-c','SHA256SUMS'],cwd=latest,check=True,capture_output=True)
 		before = latest.resolve()
@@ -157,6 +187,23 @@ fi
 		self.assertIn('AssertionError',result.stderr)
 		self.assertEqual(latest.resolve(),before)
 		self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
+
+	def test_m4_memory_missing_or_inconsistent_report(self):
+		result = self.run_build('m4-memory')
+		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+		latest = self.verify(1)
+		before = latest.resolve()
+		self.write('fake-bin/date', '#!/bin/sh\necho 20990101-000000\n', executable=True)
+		for option, message in [('MOCK_MISSING_ELF','Missing or empty M4 report'),('MOCK_BAD_REPORT','M4 ELF report mismatch')]:
+			with self.subTest(option=option):
+				self.env[option]='1'
+				result = self.run_build('m4-memory')
+				del self.env[option]
+				self.assertNotEqual(result.returncode,0)
+				self.assertIn(message,result.stderr)
+				self.assertEqual(latest.resolve(),before)
+				self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
+
 
 
 if __name__ == '__main__':

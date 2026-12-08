@@ -180,3 +180,86 @@ F-RAM / LED / RTC / Entropy / OATH / SecretLifecycle:
 ```
 
 バッチA〜Cの結果を0104配下、D〜Fを0113配下へ振り分ける。複数チケットに該当するケースは同一の証拠を参照する。PASSは対象条件を実際に確認した場合のみ。スモーク合格や既存ホスト試験の合格だけでチケットを閉じない。
+
+## 6. 2026-12-08 実機検証結果
+
+利用者によるWindows上の実機操作と報告を集約する。当日の実機検証は終了。以下は試験対象構成ごとの観測結果であり、全受入の完了を意味しない。実際に書き込んだ各UF2のSHA256・生成コミット・基板リビジョンは未採取のため、別生成物への合格の継承は不可。PowerShell 5.1、Python fido2 2.3.0、Yubico WebAuthn試験、WebHID、USB NCM/HTTPを使用。秘密・PIN・セッショントークン・個体識別子は記録しない。
+
+### Pico 1
+
+| ケース | 構成・観測 | 判定 |
+| --- | --- | --- |
+| P01/P02-D2 | ROSC乱数・拡張スタック・RAM計測評価版として試験。USB列挙OK、Windowsセキュリティキー管理とWebAuthn登録失敗。CTAP2 GetInfoは0x21 PROCESSING、電源再投入後も再現 | FAIL |
+| P02-D3〜D5 | ROSC無効、スタック拡張・RAM計測有効のminimalへ変更。GetInfo正常、既存試験PINを使用したWebAuthn登録・認証成功 | PASS（比較構成） |
+| P03 | 電源再投入後、同じ資格情報で認証成功 | PASS |
+| P04 | U2F_V2取得、BOOTSEL承認による登録・認証、公開鍵による署名検証成功、counter=10 | PASS |
+| P05/P06 | 同じ評価条件のintegrated。複合USB、GP2/3/4、修飾・レイヤー・復帰、通常キー誤承認なし、BOOTSEL認証成功 | PASS |
+| P07 | WebHID読取り、Board ID 0x5049434f、GP4のLayer 0/1 Usage 6/7と実入力一致 | PASS |
+| P08 | 明示local-presence版。GP4長押し・解放による認証、通常キー誤承認なし、承認キー抑止・他キー入力・復帰 | PASS |
+
+新規PIN設定、追加負試験、RAM高水位・乱数の統計/健全性評価、書込みとFlash保存は未完了。ROSC無効版の成功は乱数評価版の安全性や原因確定を意味しない。比較構成の生成コミット一致も未確認。
+
+### SS44
+
+| ケース | 構成・観測 | 判定 |
+| --- | --- | --- |
+| S01-D1〜D3 | 初期統合・拡張スタック・RAM計測版。左右接続時も左単独でもVID 2E8Aの列挙なし。BOOTSELのRPI-RP2認識成功 | FAIL（計測版） |
+| S01-D4〜D6 | RAM計測のみ無効にした拡張スタック版でUSB認識、左単独入力、両側同一UF2で左右入力・同時押し・解放成功 | PASS（比較構成） |
+| S02 | 全44キーの割当・位置・入力正常（利用者報告） | PASS |
+| S03 | 基本Mod Tap/Layer Tap・6KRO・全解放正常。後にA/Alt等の意図しないHoldが頻発との報告 | 基本PASS、操作感FAIL |
+| S04 | 電源再投入、左単独起動、左右再接続、残留なし | PASS |
+| S05 | ID20の物理承認、FIDO2登録・認証、キー抑止・復帰正常 | PASS |
+| S06 | NCM認識、PC IPv4 192.168.7.2、IPv4/IPv6既定GWなし、ping 1〜2ms・損失0%、入場前HTTP接続不可。プレフィックスとDHCP DNSオプションは未確認 | 部分PASS |
+| S07 | 入場後HTTP 200・HTML 28429B、現用RAM設定取得成功。途中の接続拒否/resetは原因未確定。同時押しが難しい | 機能PASS、操作感改善 |
+| S08 | L0 Key0 Usage43→4の候補編集・差分・予約成功。確定で結果未確認、再読取りは43。30秒以内の再試験でも失敗 | FAIL |
+| S09/S10/S11 | RAM適用に依存するTap Dance・Vial・復元は未実施 | BLOCKED |
+| S12 | Manager中の左右入力・FIDO認証・再読取り、停止・再入場正常。保留予約の失効そのものは未確認 | 部分PASS |
+
+M4全入力拡張版は書込み完了報告がなく、追加機能・可変長履歴・Flash保存はNOT_RUN。RAM計測版の起動不良は計測無効版との比較で絞り込んだが、直接原因や生成コミット一致は未確定。波形・長時間・電断・追加負試験は別途必要。
+
+### 開発への引継ぎ（実機再開前）
+
+| 優先 | 担当候補（既存票） | 作業・受入条件 |
+| --- | --- | --- |
+| P0 | [0109](../issue/0109-configuration-acceptance.md) / [0110](../issue/0110-manager-acceptance.md) / [0024](../issue/0024-local-management.md) / [0025](../issue/0025-manager-access.md) | S08をホストで再現。予約配送、物理操作、全解放、期限、確定、読戻しを追跡し失敗段階を区別する。修正後に43→4→43のRAM適用・実入力・読戻しを再確認。既存認可を緩和しない |
+| P0 | [0106](../issue/0106-keyboard-acceptance.md) / [0101](../issue/0101-ss44-expansion-integration.md) | Tap/Holdの判定時間・他キー重複時の挙動を再現し、Tap優先等の選択肢を検討。単独・連続・左右重複・意図したHold・解放の回帰 |
+| P1 | [0100](../issue/0100-presence-expansion.md) / 0025 | 同時押し許容窓拡大、長押し短縮、物理操作状態の通知。安全な上下限と誤承認の負試験を先行し、保護設定経路を分離 |
+| P1 | 0024 / 0101 | [設定仕様](configuration.md#managerの時間閾値設定と操作性要求仕様)に沿って入力時間の専用UI、物理配置・キー名選択、差分/予約/承認/保存状態、エラー理由、画面デザインを改善。通常設定と保護設定を区別 |
+| P2 | [0030](../issue/0030-entropy.md) / [0071](../issue/0071-entropy-hardware.md) | ROSC版GetInfoの異常を調査。同一コミット/条件の比較、健全性・初期化・失敗経路の診断。異常時の拒否を維持 |
+| P2 | [0050](../issue/0050-runtime-memory.md) / [0073](../issue/0073-runtime-memory-hardware.md) | SS44計測版起動不良を調査。同一コミットのELF/UF2、リンク配置・初期化・両コアスタックと計測処理の確認。計測無効版をRAM評価合格としない |
+
+優先度は開発順序の案であり、セキュリティ関連の不合格は製品受入の阻害条件として残す。次回は修正後の操作感・物理承認・RAM変更から再開し、Tap Dance/Vial/復元、対応版のFlash保存、M4追加、独立計測・負試験へ進む。チケットを閉じず、各票への記録・索引更新は別作業で行う。
+
+## 7. 2026-12-08 実機終了後の局所ホスト検証
+
+対象は実機で観測したS03/S07/S08の切り分け、通常入力時間の設定、S09および保存画面の独立検証。実機は再開していない。以下は局所試験であり、全体回帰・実USB/NCM・実機受入を代用しない。
+
+### Manager HTML / JavaScript
+
+- 利用者が採取したHTTP応答のHTMLは28429B、scriptは28099B。本文長とCSP script SHA-256（Base64: `Z8fN4bZp6GON3SEleQC7SVRWzf7e2e7D2Z5X6R6tZOg=`）の一致、Node.js構文検査に合格。CSRF値は試験用の固定値に置換し、実機の値を保存しない。
+- 現行生成ヘッダー `keycore/include/keycore/manager_configuration_ui_generated.hpp` blob `b223c8bd29375a105c492d928d73e7f0da34a3bb` からscriptの差分を復元し、29912Bのscript SHA-256（Base64: `oymWzexshr3O0US7LRUYj48aZb7a7DDRLtIv/9C+f6I=`）が生成済みの指定値と一致。現行 `configurator/manager-configuration.js` blob `af003814d67778693a23dbb61ff14490dd6aaa54` に入力時間専用欄を確認。
+- Chromium 144.0.7559.96 / Playwrightの実DOMに、両scriptをそれぞれ内容を変えずに実行。HTTP contextとFetchを試験用に模擬し、固定合成KCHIと応答を使用した。実HTTP遷移は実行環境の管理制限（ERR_BLOCKED_BY_ADMINISTRATOR）で不能。CSPハッシュ一致は確認したが、ブラウザー実通信やCSPの実施強制の試験は未実施。
+
+| 局所試験 | 結果 |
+| --- | --- |
+| KCHI v1/v2の読取り、43→4の候補バイト全体一致、予約、RAM適用、読戻し | 旧・現行各2ケースPASS |
+| HTTP403/409、応答消失、読戻し不一致（再送禁止・再読取り）、予約取消、CRC不一致、画面非表示 | 旧・現行各7ケースPASS |
+| 狭幅375pxで横方向のはみ出し | 旧・現行とも511pxまで広がることを再現。レイアウト要件FAIL |
+| 現行v2通常時間専用欄 | 5ケースPASS（v1非表示、Tap/Hold250ms・デバウンス5ms・Combo40ms設定および既存Combo保持、0/0/30への復帰、範囲外・非整数拒否、未反映JSONの上書き拒否）。KCHI全バイトを独立生成した期待値と比較 |
+| 現行Flash保存UI | 5ケースPASS（保留→保存結果、応答消失→照会、結果不明、変更なし、予約取消）。確定の二重送信なし |
+| 現行Tap Dance UI | 2ケースPASS（2タップ・Hold・200msの候補生成/模擬適用/読戻し、範囲外65536msの拒否）。実キーのタイミング試験ではない |
+
+計32シナリオが検査時の期待結果と一致（旧10、現行22）。この数にはレイアウト不良の再現2件が含まれ、製品の全件合格とはしない。
+
+S08の表示「適用結果未確認。再送せず再読込み。」は、403・409・通信異常・読戻し不一致のいずれでも出る。成功応答を返す模擬APIでは正常にRAM適用できるため、現行画面だけから実機の失敗箇所を確定できない。応答の分類、承認状態と期限の見える化、既存認可を維持した実Router/Coordinator/Boardとの再現を次の課題とする。現行の時間専用欄は通常入力3項目に限り、Tap/Hold方式や保護設定の変更を実装したことにはならない。
+
+### C++通常入力および物理操作の境界
+
+対象ヘッダーをローカルに再構成しGit blob SHAを取得元と一致させた。`keycore/modules/tap_hold/tap_hold.hpp` 4943fe6841f115a7ce475113bc0ff8ae670d8291、`keycore/include/keycore/event.hpp` 1b486ed2fc21f42cd3f9c8e3a3b12f9535604690、`keycore/include/keycore/config_gesture.hpp` 86ee8625d1b3c21273a931cef7812128cbc6bfa5。GCC14.2/Clang各C++14、-Wall -Wextra -Werror、ASan/UBSanで局所実行成功。
+
+- A/Altの押下から30msでB押下、A解放60ms、B解放80msの入力を、通常Tap/Hold閾値300/500/1000msでそれぞれ実行。全条件で別キー押下によるinterrupt()がHoldを即時確定、Altが出力されAのUsageが欠落することを再現。単独短押し、意図したHold、押下中の時間変更拒否、取消時のTap生成なしは期待結果と一致。通常タイピング不良は閾値調整だけでは解消しない。
+- 現行SS44のConfigEntryGesture / ConfigApprovalGestureの150ms/3000ms仕様（`keyboards/ss44/config_approval_policy.hpp` f6e7e835a7a6b3b0e917af2b61d1744d357225f4）を用いて、安定化50msを模擬した連続1msサンプルをConfigGestureへ与えた。先後の押下差100msで成立し、101msでは未成立。押下差0msでも保持途中に6回のサンプル欠落（走査間隔7ms）を挿入すると未成立。ConfigGestureは安定状態の全キー成立までを150msに含め、既定の最大走査間隔5msを超えると状態をリセットする。
+- これは合成時刻・合成入力の境界再現であり、実機で観測したS08失敗が走査途絶によることは未確定。ManagerPhysicalApprovalにも走査間隔5ms超で予約取消する条件がある。走査時間・サンプル時刻・取消理由を実Router/Boardとの結合で確認し、理由なく閾値や失効条件を緩和しない。
+
+今回の優先作業は、S08の診断とTap/Hold方式の改善、Managerのレスポンシブ表示。製品コードの修正・全体回帰・固定依存ARM・実機再試験・各票の索引再生成は未実施。未合格・保留は維持する。
+

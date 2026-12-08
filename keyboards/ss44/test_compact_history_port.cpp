@@ -198,20 +198,20 @@ void testApprovalStore(){
 		CHECK(f.map.set(0,22,key(5))); CHECK(f.finish()==R::Aborted && p.operations==0 && !f.store.revision());
 		CHECK(f.map.set(0,22,key(4))); CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==1);
 		CHECK(f.store.beginSave(1,true,yes)==R::Unchanged);
-		f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000}; c.tappingTerm=240; c.debounceMs=5;
+		f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000}; c.tappingTerm=240; c.debounceMs=5; c.tapOnPress=true;
 		CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.map.set(0,22,key(9)));
 		CHECK(f.store.beginSave(1,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==2);
 		HistoryEditRequest restore{}; restore.kind=HistoryEditKind::RestoreHistory; restore.id=2;
 		CHECK(f.map.set(0,22,key(10))); CHECK(f.store.beginEdit(2,restore,true,yes)==R::Conflict); CHECK(f.map.set(0,22,key(9)));
 		CHECK(f.store.beginEdit(2,restore,true,no)==R::Denied);
 		CHECK(f.store.beginEdit(2,restore,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==3 && f.actions[22].usage==4);
-		f.master.captureInputExtensions(c); CHECK(!c.triggerCount && !c.tappingTerm && !c.debounceMs);
+		f.master.captureInputExtensions(c); CHECK(!c.triggerCount && !c.tappingTerm && !c.debounceMs && !c.tapOnPress);
 		// 確定後にRAM適用条件が失効した場合、古いRAMからの追加保存を拒否する。
 		restore.id=3; CHECK(f.store.beginEdit(3,restore,true,yes)==R::Pending && f.finish(false)==R::CommitUncertain && !f.store.ready() && f.actions[22].usage==4);
 		CHECK(f.store.beginSave(3,true,yes)==R::CommitUncertain);
 	}
 	ApprovalFixture reboot(p); CHECK(reboot.boot(p) && reboot.store.revision()==4 && reboot.actions[22].usage==9);
-	InputExtensionsConfig c; reboot.master.captureInputExtensions(c); CHECK(c.triggerCount==1 && c.tappingTerm==240 && c.debounceMs==5);
+	InputExtensionsConfig c; reboot.master.captureInputExtensions(c); CHECK(c.triggerCount==1 && c.tappingTerm==240 && c.debounceMs==5 && c.tapOnPress);
 	CHECK(reboot.store.beginDowngrade(4,true,yes)==R::Conflict);
 	for(bool old:{false,true}){
 		Port legacy; if(old){ seedOld8(legacy); }else{ seedLegacy(legacy); }

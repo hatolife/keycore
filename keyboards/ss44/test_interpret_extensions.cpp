@@ -108,6 +108,15 @@ void testTappingTerm(){
 	f.event(25,true,46); m.tick(145); CHECK(!m.report().mods); m.tick(146); CHECK(m.report().mods==1);
 	f.event(25,false,147); f.drain(); m.captureInputExtensions(readback); CHECK(!readback.tappingTerm);
 }
+void testTapOnPressConfiguration(){
+	Fixture f; auto& m=f.master; InputExtensionsConfig c,out; c.tapOnPress=true; c.tappingTerm=30;
+	CHECK(m.applyInputExtensions(c,0,5,true,true)); m.captureInputExtensions(out); CHECK(out.tapOnPress && out.tappingTerm==30);
+	f.event(25,true,6); f.event(26,true,7); CHECK(f.has(6) && !m.report().mods); m.tick(36); CHECK(!m.report().mods);
+	CHECK(!m.applyInputExtensions(InputExtensionsConfig{},0,36,true,true)); f.event(25,false,37); f.event(26,false,38); f.drain(); f.scan(40); f.scan(45);
+	f.event(25,true,46); m.tick(76); f.event(26,true,77); CHECK(f.has(6) && m.report().mods==1); f.event(25,false,78); f.event(26,false,79); f.drain(); f.scan(80); f.scan(85);
+	CHECK(m.applyInputExtensions(InputExtensionsConfig{},0,85,true,true)); m.captureInputExtensions(out); CHECK(!out.tapOnPress);
+	f.event(25,true,86); f.event(26,true,87); CHECK(f.has(6) && m.report().mods==1); f.event(25,false,88); f.event(26,false,89);
+}
 void testDebounceConfiguration(){
 	Fixture f; auto& m=f.master; f.map[0]=key(4); InputExtensionsConfig c,out; c.debounceMs=1;
 	CHECK(m.applyInputExtensions(c,0,5,true,true) && m.inputDebounceMs()==1); m.captureInputExtensions(out); CHECK(out.debounceMs==1);
@@ -222,7 +231,7 @@ void testPreviewDefaults(){
 }
 int main(){ testOneShotAndOverride(); testOneShotConsumption(); testOneShotPhysicalEvidence(); testPreviewDefaults();
 #ifdef SS44_COMBO_MACRO_PREVIEW
-	testCombined(); testTappingTerm(); testDebounceConfiguration(); testConfigurationImage(); testMultipleMacros();
+	testCombined(); testTappingTerm(); testTapOnPressConfiguration(); testDebounceConfiguration(); testConfigurationImage(); testMultipleMacros();
 #endif
 #ifdef SS44_COMPACT_HISTORY_TEST
 	testCompactRuntime();

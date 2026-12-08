@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。共通通信枠/個体信頼接続済み。通常製品配線/資源残り。実保護Storeは0114。
+進捗: SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。Tap優先KCIX/Manager/履歴ホスト合格。通常製品配線/資源・最新ARM残り。実保護Storeは0114。
 
 目的: 0019の初期共通UF2完了後に残るボード側の製品配線を担当する。既存初期構成の回帰を維持する。
 
@@ -92,3 +92,15 @@
 ## 2026-12-08 M4/M6の完了境界
 
 [0089の担当区分](0089-expansion.md)に従い、0092に直接依存する製品有効化・実保護Store接続・当該製品実機受入のみ[0114](0114-anchored-product-activation.md)へ移管する。本票の非依存実装・評価・必要ARM/実機試験は継続する。既存保護条件を緩和せず、評価構成を製品合格と扱わない。移管は本票の完了を意味しない。
+
+## 2026-12-08 Tap Holdの選択式割込み方針
+
+実機の高速入力で意図しないHoldが生じる指摘に対し、通常Dualキー用のTapOnPressを共通TapHold/DancePipelineに追加。既定HoldOnPressは変更しない。判定時間未満の別キー押下でTapを先に一度だけ配送し、先行キー解放まで新たなHold/Tapを確定させない。判定時間以上の長押し、既存取消、レイヤー解決、Tap Dance独自の判定を維持する。設定変更はidle時だけ。素早い修飾/レイヤーの組合せでもTapになるトレードオフがあるため任意選択の候補とする。QMK同等のバッファ付き判定は未実装。
+
+共通keyboard/tap_dance CTest各GCC/Clang C++14 ASan/UBSan 2/2 PASS。閾値境界、文字順序、Layer Tap、時間周回、重複割込み、取消、idle時の設定変更、Tap Dance独立判定を確認。まだSS44/KCIX/Managerの設定・永続化は未接続であり、実際のキーボードで選択できる機能の完成ではない。既定のSS44製品挙動・物理承認・保護条件は変更しない。ARM・実機は未実施。状態は作業中。
+
+## 2026-12-08 Tap優先のSS44設定・履歴統合
+
+TapOnPressをKCIX v5として選択式に接続。offset7の上位bit=1でTap優先、下位7bitは従来の通常デバウンス0〜100ms。旧版1〜4はHoldOnPress、Tap優先無効時は従来の正規形を維持する。最大1112B、KCHI v2/KCH v2の容量は不変。C++/JS/Python検証を同じ条件に更新し、Masterの適用・読戻し・履歴候補・再起動復元に接続。KCIXなしの旧履歴では既定方針に戻る。Vial変換は推定で有効化しない。ManagerにHold優先/Tap優先の選択を追加し、既存の物理承認付きRAM適用と明示Flash保存を共用する。旧FWはv5拒否のため、復帰時はv5を含まない対応バックアップが必要。物理承認・Tap Danceの判定は変更しない。
+
+GCC/Clang C++14 ASan/UBSanでSS44複合入力・可変長履歴各2/2、KCIXの単体/JS相互運用各合格。KCH/KCEのPython/C++相互運用は旧形式と新Tap優先形式を各合格。Node画面4/4・Codec合格、Python履歴文書6/6、Vial移行12/13合格（native decoder未指定で1 skip）。GCCの設定/履歴HTTPページ2/2合格。KCIX試験はSS44全拡張CMake/test-local.shにも登録。生成同期・issue一覧再生成/--check合格。ARM再生成、実WSL、実ブラウザ、実機入力感は未確認。高速修飾のトレードオフを明記し、通常版の既定は変更せず状態は作業中。

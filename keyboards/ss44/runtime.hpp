@@ -193,7 +193,7 @@ class Master {
 		// 旧割当を先に除去することで、旧Macroと新Comboなどの交換も許容する。
 		interpretation_.configureOneShot(nullptr,0,0); installMacro(KeyCount,nullptr,0); installCombo(nullptr,0,30);
 		// idleと全入力範囲を検証済み。入力処理を挟まなければ下記の設定条件はすべて成立する。
-		if(!(installCombo(c.combos.data(),c.comboCount,c.comboTerm) && (c.macroCount ? installMacros(c.macros.data(),c.macroCount,c.steps.data(),c.stepCount) : installMacro(c.macroKey,c.steps.data(),c.stepCount)) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount) && engine_.configureTerm(c.tappingTerm))){ return false; }
+		if(!(installCombo(c.combos.data(),c.comboCount,c.comboTerm) && (c.macroCount ? installMacros(c.macros.data(),c.macroCount,c.steps.data(),c.stepCount) : installMacro(c.macroKey,c.steps.data(),c.stepCount)) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount) && engine_.configureTerm(c.tappingTerm) && engine_.configureInterruptPolicy(c.tapOnPress?keycore::TapHoldInterruptPolicy::TapOnPress:keycore::TapHoldInterruptPolicy::HoldOnPress))){ return false; }
 		inputDebounceMs_=static_cast<std::uint8_t>(c.debounceMs); return true;
 	}
 #endif
@@ -312,7 +312,7 @@ public:
 	void captureInputExtensions(keycore::InputExtensionsConfig& c) const{
 		c.comboCount=combo_.ruleCount(); c.comboTerm=combo_.term(); c.stepCount=macroCount_; c.macroKey=64; c.macroCount=0;
 		if(macroCount_ && macroKey_<KeyCount){ c.macroKey=macroKey_; }else if(macroCount_){ c.macroCount=macroBindingCount_; for(std::size_t i=0;i<c.macroCount;++i){ c.macros[i]=macroBindings_[i]; } }
-		c.triggerCount=interpretation_.triggerCount(); c.overrideCount=interpretation_.ruleCount(); c.tappingTerm=engine_.configuredTerm(); c.debounceMs=inputDebounceMs_;
+		c.triggerCount=interpretation_.triggerCount(); c.overrideCount=interpretation_.ruleCount(); c.tappingTerm=engine_.configuredTerm(); c.debounceMs=inputDebounceMs_; c.tapOnPress=engine_.interruptPolicy()==keycore::TapHoldInterruptPolicy::TapOnPress;
 		for(std::size_t i=0;i<c.comboCount;++i){ c.combos[i]=combo_.rules()[i]; }
 		for(std::size_t i=0;i<c.stepCount;++i){ c.steps[i]=macroSteps_[i]; }
 		for(std::size_t i=0;i<c.triggerCount;++i){ c.triggers[i]=interpretation_.triggers()[i]; }
