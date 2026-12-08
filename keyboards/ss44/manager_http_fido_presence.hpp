@@ -2,7 +2,7 @@
 #include "manager_fido_presence.hpp"
 #include <keycore/manager_http_router.hpp>
 namespace ss44 {
-// RAM評価専用。製品では信頼済み保護保存・起動復元を接続するまで登録しない。
+// 評価用ルート。製品では信頼済み保護保存・起動復元を接続するまで登録しない。
 // PortはSecure信頼条件、外側タスクの時刻・入力停止証拠を供給する。
 template<class Port> class ManagerHttpFidoPresence {
 	using S=keycore::ManagerHttpStatus;
@@ -25,6 +25,13 @@ template<class Port> class ManagerHttpFidoPresence {
 	bool same(const Peer& p) const{ return p.connection && p.connection==response_.connection && p.channel==response_.channel && p.generation==response_.generation && p.transport==response_.transport && p.usbManagement==response_.usbManagement; }
 	void clear(){ response_={}; session_=started_=attempt_=0; target_=0; reply_=0; denied_=false; }
 	void clearQueue(){ queued_={}; queuedTarget_=0; queuedSession_=0; }
+	template<class Apply> bool advanceWith(Apply apply){
+		const auto now=port_.clock(); service_.poll(now);
+		if(!queuedTarget_){ return false; }
+		const auto p=queued_; const auto id=queuedTarget_; const auto session=queuedSession_; clearQueue();
+		if(!allowed(p) || owner_.sessionId(p.channel,now)!=session){ service_.cancelFor(p.channel,id,p.transport,now); return false; }
+		return apply(p,id,now);
+	}
 public:
 	ManagerHttpFidoPresence(keycore::ManagerAccess& access,keycore::ManagerOwnerSession& owner,ManagerFidoPresence& service,Port& port):access_(access),owner_(owner),service_(service),port_(port){}
 	ManagerHttpFidoPresence(const ManagerHttpFidoPresence&)=delete;
@@ -74,12 +81,12 @@ public:
 		clear();
 	}
 	// TCP配送完了後の外側タスクでのみ適用する。再入場してreadで結果を照合する。
-	bool advance(){
-		const auto now=port_.clock(); service_.poll(now);
-		if(!queuedTarget_){ return false; }
-		const auto p=queued_; const auto id=queuedTarget_; const auto session=queuedSession_; clearQueue();
-		if(!allowed(p) || owner_.sessionId(p.channel,now)!=session){ service_.cancelFor(p.channel,id,p.transport,now); return false; }
-		return service_.advanceCommit(p.channel,id,p.transport,now,port_.idle(now));
+	bool advance(){ return advanceWith([&](const Peer& p,std::uint64_t id,std::uint32_t now){ return service_.advanceCommit(p.channel,id,p.transport,now,port_.idle(now)); }); }
+	// 保存中もSecureの信頼条件と入力停止を再検査する。RAM評価の代用は行わない。
+	template<class Store,class Keys,class Stop> bool advanceProtected(Store& store,Keys keys,Stop stop){
+		return advanceWith([&](const Peer& p,std::uint64_t id,std::uint32_t){
+			return service_.advanceProtectedCommit(p.channel,id,p.transport,store,[&](){ return port_.clock(); },[&](std::uint32_t now){ return allowed(p) && port_.idle(now); },keys,stop);
+		});
 	}
 	void channelClosed(std::uint64_t channel){
 		if(!channel){ return; }
