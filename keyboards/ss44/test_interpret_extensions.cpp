@@ -57,6 +57,45 @@ void testOneShotAndOverride(){
 	f.event(22,true,301); CHECK(f.has(4) && !f.has(8)); f.event(22,false,302); f.drain();
 	f.tap(30,303); f.event(22,true,305); CHECK(f.has(8)); f.event(22,false,306); f.drain();
 }
+void testOneShotConsumption(){
+	Fixture f; auto& m=f.master;
+	const OneShotTrigger triggers[]={{30,2,0,100},{31,4,0,100},{32,0,1,100}};
+	CHECK(m.configureOneShot(triggers,3,5,true,true));
+	// 修飾のみ・Mod Tap短押しは予約を消費せず、通常キーの解放まで修飾を保持する。
+	f.tap(30,6); f.tap(31,8); f.tap(24,10); f.tap(25,12); f.drain();
+	f.event(22,true,14); CHECK(f.has(4) && m.report().mods==6);
+	f.event(23,true,15); f.event(22,false,16); CHECK(f.has(4) && !m.report().mods);
+	f.event(23,false,17); CHECK(m.report()==Report{}); f.drain();
+	// Mod Tap長押しの修飾と合成し、一方の解放で他方の修飾を消さない。
+	f.tap(30,18); f.event(25,true,20); f.event(22,true,21);
+	CHECK(f.has(4) && m.report().mods==3); f.event(22,false,22); CHECK(m.report().mods==1);
+	f.event(25,false,23); CHECK(m.report()==Report{}); f.drain();
+	// 一時レイヤーで通常キーを解決し、次のキーは基底レイヤーへ戻る。
+	f.tap(32,24); f.event(22,true,26); f.event(23,true,27); CHECK(f.has(7) && f.has(4));
+	f.event(22,false,28); CHECK(!f.has(7) && f.has(4)); f.event(23,false,29); f.drain();
+	// 再押下はロックせず期限を更新する。期限到達後は予約を消費しない。
+	f.tap(30,30); f.tap(30,90); f.event(22,true,189); CHECK(m.report().mods==2);
+	f.event(22,false,190); f.drain(); f.event(22,true,191); CHECK(!m.report().mods); f.event(22,false,192); f.drain();
+	f.tap(30,193); f.event(22,true,293); CHECK(!m.report().mods); f.event(22,false,294); f.drain();
+	// 予約中は設定変更を拒否し、期限切れ後は設定変更が可能になる。
+	f.tap(30,295); f.scan(300); f.scan(305); CHECK(!m.configureOneShot(nullptr,0,305,true,true));
+	m.tick(395); f.scan(395); f.scan(400); CHECK(m.configureOneShot(nullptr,0,400,true,true));
+	f.tap(30,401); f.event(22,true,403); CHECK(f.has(4) && !m.report().mods); f.event(22,false,404);
+}
+void testOneShotPhysicalEvidence(){
+	Fixture f; auto& m=f.master;
+	const OneShotTrigger trigger{30,2,0,1000};
+	CHECK(m.configureOneShot(&trigger,1,5,true,true));
+	// 右側の予約・論理HID出力は左側の承認サンプルに混入しない。
+	m.requestLocalCapture(3); m.beginConditionalPresence(3); m.phaseConditionalPresence(true,false);
+	f.tap(30,6); f.event(22,true,8); CHECK(f.has(4) && m.report().mods==2);
+	f.scan(10); LocalPhysicalSample sample;
+	CHECK(m.localPresenceSample(10,sample) && !sample.raw && !sample.stable);
+	CHECK(m.takeLocalPhysical(10,sample) && !sample.raw && !sample.stable);
+	CHECK(!m.conditionalPresenceSeen());
+	f.event(22,false,11); m.endConditionalPresence(false,false); m.requestLocalCapture(0);
+	CHECK(m.report()==Report{});
+}
 #ifdef SS44_COMBO_MACRO_PREVIEW
 void testConfigurationImage(){
 	Fixture f; auto& m=f.master; InputExtensionsConfig c,readback; std::array<std::uint8_t,InputExtensionsImage::MaxBytes> image{},actual{};
@@ -152,7 +191,7 @@ void testPreviewDefaults(){
 	m.remote({29,true,10,false}); CHECK(m.report().keys[0]==11 && !m.report().mods);
 	m.remote({29,false,11,false}); CHECK(m.report()==Report{});
 }
-int main(){ testOneShotAndOverride(); testPreviewDefaults();
+int main(){ testOneShotAndOverride(); testOneShotConsumption(); testOneShotPhysicalEvidence(); testPreviewDefaults();
 #ifdef SS44_COMBO_MACRO_PREVIEW
 	testCombined(); testConfigurationImage();
 #endif
