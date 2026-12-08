@@ -54,3 +54,9 @@
 - OathPairedDataの構造検査を暗号化画像の書込み前に行い、複合画像の一時配列を除去。OathPairedRekeyStoreの世代・個体・レコード検査を直接参照に変更し、4配列の復号前コピーを除去。形式不正時の出力維持、次世代、個体、レコード、巻戻し・世代上限の拒否を維持。暗号形式・CAS・認可・真正性検証は変更しない。
 - 新規oath_paired_data_codec.cppをtest-oath-host.shへ登録。変更した実Codec（依存先の型と非ゼロ検査のみ再現した局所ヘッダー）をGCC/Clang C++14 ASan/UBSanで2/2 PASS。一般64B/OATH1536BのGCC -Os -fstack-usage局所計測では旧encode関数1776B、新encode呼出し側64B、旧4配列を使う世代検査関数3520B、新呼出し側32B。インライン化や別関数のスタックは含まれず、総スタック・ARM・製品の実測値ではない。実RekeyStore全体の回帰、前回の実OathCycle回帰、固定依存スクリプト、ARMは未実施。
 - チケット一覧は対象行を最新mainに合わせて更新し、局所メタデータで生成検査を実施。全件の正式--checkは未実施。製品用保護Store、Secure通信、master.cpp配線、その他の大容量一時領域、全体回帰・ARM・実機は未完了。
+
+### 2026-12-08 平文スナップショットの生成スタック削減
+
+- VaultSnapshot::encodeDisjointを追加。全レコードの許可リスト・長さ・非重複を検査してから出力を消去・直接構築する。失敗時は既存出力を維持する。出力内参照を利用する既存encodeは従来どおり別候補を使用する。AnchoredStoreの初回・更新およびOATH複合保存庫の初回暗号文生成で独立した出力へ直接構築する。暗号形式、許可、アンカーCASは変更しない。
+- 実VaultSnapshot/SecretBufferヘッダー（元blob一致、既設Mbed TLS 3.6.5共有ライブラリのzeroizeを使用、宣言ヘッダーのみ補完）でGCC/Clang C++14 ASan/UBSan 2/2 PASS。形式一致、出力内参照、重複拒否、異常ID/長さ/NULL、空レコード、未使用領域消去、失敗時出力維持を検証。vault_snapshot_disjoint.cppをtest-manager-credential-host.shに登録。GCC -Os -fstack-usageで1536B構成のencode 1616B、encodeDisjoint 48B（関数単体、呼出し先を除く）。実保存庫統合試験、固定依存回帰、ARMは未実施。
+- 状態・進捗・親・所属のメタデータ変更なし。局所2チケットの一覧生成/--checkと0101行照合を実施。全件の正式--checkは未実施。Secure通信・実保護Store・master.cpp配線・全体資源評価・ARM・実機は未完了。

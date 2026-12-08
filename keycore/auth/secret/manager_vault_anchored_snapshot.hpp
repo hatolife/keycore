@@ -41,7 +41,7 @@ public:
 		if(fault_){ return OwnerLogWrite::Uncertain; }
 		if(!guard() || !virgin_()){ return OwnerLogWrite::Denied; }
 		SecretBuffer<N> candidate; Image image;
-		if(!format_.encode(candidate,records) || !sealVaultData(image,binding(1),dek,candidate,aead,rng)){ return OwnerLogWrite::Failed; }
+		if(!format_.encodeDisjoint(candidate,records) || !sealVaultData(image,binding(1),dek,candidate,aead,rng)){ return OwnerLogWrite::Failed; }
 		candidate.clear();
 		return write(nullptr,image.bytes,[&](){ return virgin_() && guard(); });
 	}
@@ -55,7 +55,7 @@ public:
 		if(current!=expected){ return OwnerLogWrite::Conflict; }
 		candidate.clear();
 		if(!guard()){ return OwnerLogWrite::Denied; }
-		if(!format_.encode(candidate,records) || !sealVaultData(image,binding(expected+1),dek,candidate,aead,rng)){ return OwnerLogWrite::Failed; }
+		if(!format_.encodeDisjoint(candidate,records) || !sealVaultData(image,binding(expected+1),dek,candidate,aead,rng)){ return OwnerLogWrite::Failed; }
 		candidate.clear();
 		return write(&before,image.bytes,[&](){ return guard(); });
 	}

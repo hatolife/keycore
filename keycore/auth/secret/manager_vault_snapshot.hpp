@@ -2,6 +2,7 @@
 #include "secret_buffer.hpp"
 #include <algorithm>
 #include <array>
+#include <functional>
 namespace keycore {
 struct VaultSnapshotSpec { std::uint32_t id; std::size_t capacity; };
 struct VaultSnapshotRecord { std::uint32_t id=0; const std::uint8_t* data=nullptr; std::size_t size=0; };
@@ -20,19 +21,31 @@ public:
 		for(const auto& s:specs_){ if(s.id<=previous || !s.capacity || s.capacity>remaining){ return false; } previous=s.id; remaining-=s.capacity; }
 		return true;
 	}
-	// 候補全体を構築してから出力を更新する。失敗時は既存の出力を維持する。
-	bool encode(SecretBuffer<N>& out,const Records& records) const{
+	// 出力と重ならない入力専用。全検査後に直接構築し、失敗時は出力を維持する。
+	bool encodeDisjoint(SecretBuffer<N>& out,const Records& records) const{
 		if(!valid()){ return false; }
-		SecretBuffer<N> candidate; auto* p=candidate.data();
-		p[0]='K'; p[1]='C'; p[2]='V'; p[3]='S'; p[4]=1; put(p+5,Count); std::size_t offset=9;
+		const std::less<const std::uint8_t*> less{};
+		const auto* begin=out.data(); const auto* end=begin+N;
 		for(std::size_t i=0;i<Count;++i){
 			const auto& s=specs_[i]; const auto& r=records[i];
 			if(r.id!=s.id || r.size>s.capacity || (r.size && !r.data)){ return false; }
+			if(r.size && less(r.data,end) && less(begin,r.data+r.size)){ return false; }
+		}
+		out.clear(); auto* p=out.data();
+		p[0]='K'; p[1]='C'; p[2]='V'; p[3]='S'; p[4]=1; put(p+5,Count); std::size_t offset=9;
+		for(std::size_t i=0;i<Count;++i){
+			const auto& s=specs_[i]; const auto& r=records[i];
 			put(p+offset,r.id); put(p+offset+4,static_cast<std::uint32_t>(r.size));
 			if(r.size){ std::copy_n(r.data,r.size,p+offset+8); }
 			offset+=8+s.capacity;
 		}
-		std::copy_n(p,N,out.data()); return true;
+		return true;
+	}
+	// 入力が出力内の参照でも使用できる従来経路。候補を完成させてから出力を更新する。
+	bool encode(SecretBuffer<N>& out,const Records& records) const{
+		SecretBuffer<N> candidate;
+		if(!encodeDisjoint(candidate,records)){ return false; }
+		std::copy_n(candidate.data(),N,out.data()); return true;
 	}
 	// 全レコードと未使用領域を検証した後だけ参照を返す。参照は入力バッファの寿命内でのみ使用する。
 	bool decode(Records& out,const SecretBuffer<N>& image) const{
