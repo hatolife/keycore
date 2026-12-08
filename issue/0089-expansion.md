@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH割当・Secure画面・SS44周期制御・USB接続境界を局所検証。製品鍵/保護Store・実master配線・ARM残り。
+進捗: OATH共通処理・SS44周期・USB復帰/GET_REPORT/世代を局所検証。製品鍵/保護Store・実master配線・ARM残り。
 
 ## 方針
 
@@ -354,3 +354,10 @@ M1〜M3の未完了9票を新規0102〜0110へ引き継ぎ、旧票を管理上�
 - [fe220ae](https://github.com/hatolife/keycore/commit/fe220aeeea6fb18564188f0e68dccfcd5a4e816d): OathKeyboardPortから期待USB世代・プロトコルをBackendへ渡し、RP2040 TinyUSBアダプタで再照合・転送番号登録・同期送信を同一短時間割込み禁止区間に置く。未処理USBイベントがある場合は新規受付を拒否する。固定TinyUSB 86ad6e56のtud_hid_n_report/usbd_edpt_claim/usbd_edpt_xfer/dcd_edpt_xferの経路を確認。OSなし/core 0前提。模擬IRQ・USBで世代/プロトコル不一致と未処理イベントの拒否、既存配送/失敗/遅延完了を検証。oath_keyboard_port/oath_tinyusb_keyboard各2/2、SS44周期回帰4/4、計8/8 PASS。実IRQの競合タイミングや実転送の保証は未検証。
 - [9f2f746](https://github.com/hatolife/keycore/commit/9f2f746d70673d99936ac147b83c79f91082912c): 隔離ステージの実キーボード記述子と同じ列挙値からINエンドポイントを取得する関数を追加。固定pico-keys-sdk 7c5f4d9bのusb_descriptors.c（blob 42822957）の列挙・記述子アンカーを確認。OATH無効時には関数を生成せず、HIDなしでは0を返す。integrated生成とローカル試験に登録。模擬C記述子の有効/無効・HIDなし/あり/CCID+LWIP組合せをGCC/Clang C11で12/12実行、重複ステージ/不一致/上流checkout拒否のPython試験2/2 PASS。変更ソースのblob照合済み。
 - 実master.cppは現状Secure非対応のManagerAccessを生成しており、真正な製品用鍵提供・独立アンカー付き保護Storeも存在しない。OathCycleの実インスタンス生成とmaster.cppの承認/走査/通常送信への接続は未実施。USB切断/サスペンド復帰時の通常レポート再同期（全解放優先）、GET_REPORTと通常/OTPの整合、実IRQ・実行時RAM/スタック・固定依存全体回帰・ARM生成・実機は未検証。既存のBasic製品版を機密対応に変更せず、通常版のOATH無効を維持した。0098/0092の未成立条件を緩めずに継続する。
+
+### 2026-12-08 USB復帰と接続世代の失効処理
+
+- [9b49bd5](https://github.com/hatolife/keycore/commit/9b49bd57ac5ab8f380ed51ba9407de3e5062c820): OTP送信中にUSB世代が変化した場合は残りの数字を破棄する。未確定の押下が残り得る場合は接続不能中も排他を維持し、利用可能な次の世代・現用プロトコルで全解放レポートだけを送り、その転送完了後に通常送信を再開する。復帰処理中の再切断・旧ticket・新規OTP開始を検査。OathCycleのGET_REPORT入口は排他中の要求を拒否し、解放後のみ通常画像取得を呼ぶ。GET_REPORTはIN転送の完了通知を代替しない。GCC/Clang C++14 ASan/UBSanでkeyboard port、TinyUSB模擬、SS44 6KRO/NKRO+FIDO結合を各2回、8/8 PASS。
+- [fd89bb3](https://github.com/hatolife/keycore/commit/fd89bb36c22ff61833c8c94ab3d2b3636a52cd34): OATH専用の64bit USB世代と転送追跡を同じ短時間割込み排他で失効させる。DCDイベント、mount/unmount/suspend/resume通知、設定側明示失効を接続し、上限では0に固定して再利用を禁止する。旧32bit設定用世代のABIは変更しない。TinyUSB模擬/既存save hooks GCC/Clang 4/4 PASS、無効構成のコンパイルとOATH参照シンボルなしを2/2確認。CMake試験対象を更新した。
+- 局所追加回帰はManager service、bound Manager、bound registry、HID session、key binding、binding image、split raw state、split busをGCC/Clang C++14 ASan/UBSanで16/16 PASS。GCC -O2、Clang -O2または-O1（実行枠上限のため分割再実行）。変更ソースのblob照合済み。暗号・Flash/USB物理層は模擬または既設ライブラリ。固定依存全体試験・ARM/実機は未実施。
+- 残りはOATH専用世代取得・OathCycle/GET_REPORT入口を実master.cppへ接続する製品構成、Secure Managerと製品鍵・独立アンカー付き保護Store、実USB復帰・IRQ競合・実行時資源検証。通常版はOATH無効のまま。製品保護条件は0098/0092で追跡し、未成立のまま有効化しない。
