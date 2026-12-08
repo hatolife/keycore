@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH解除UI/停止・暗号化保存/HOTP電断を局所検証。製品初回登録/保護Store・実master配線・ARM残り。
+進捗: OATH/一般保存庫/所有者の一括初回登録・復旧・鍵交換を局所検証。製品資源/保護Store・実master配線・ARM残り。
 
 ## 方針
 
@@ -390,3 +390,11 @@ M1〜M3の未完了9票を新規0102〜0110へ引き継ぎ、旧票を管理上�
 - 0026f56: OATH選択ページの所有者画面に、Manager保存庫がロック中でも認証済み所有者が利用できる物理OTP状態取得・停止を追加。保存庫解除中は従来のOATHパネルを使用し、未対応サービスや通信失敗でも所有者操作を維持する。状態は取得時点と明記し、結果不明で自動再送しない。OATH非選択ページにはボタンを追加しない。生成ページ/解除UI/割当UI Node.js試験3/3 PASS。元ソース5件・生成スクリプト・旧生成ファイルのblob照合後、正式Python生成スクリプト実行・--check 2ファイル成功。変更5ファイルのテスト済みblob照合後push。
 - f1e5381: tests/oath_anchored_registry.cppで実OathVaultKey/OathRegistryVault/OathBoundRegistryRecords/VaultAnchoredSnapshotStore/ManagerOwnerAnchoredLog/OathRecordOutputを接続。GCC/Clang C++14 ASan/UBSan 2/2 PASS（OpenSSL AES-256-GCM/HMAC-SHA256、既設Mbed TLS 3.6.5 HKDF、固定版宣言に合わせた局所ABIヘッダー）。1,792Bフレームの全書込み中断位置0〜1792を各コンパイラで検査し、確定前のコード非公開と再起動時の旧/新カウンター・割当整合を確認。アンカー確定応答消失の確定あり/なし、誤鍵・無許可初回登録・Flash巻戻し拒否・削除時の割当消去も確認。OTP計算・Flash・アンカー・乱数・許可は試験用実装/模擬であり実機耐性の証明ではない。固定版Mbed TLS用test-manager-credential-host.shに登録したが同構成の実行は未実施。
 - 並行実装のManagerPairedEnrollmentStore/ManagerPairedInitialPolicy/ManagerPairedLog/VaultPairedSnapshotStoreは所有者情報と一般データの一括確定を提供する。OATH専用DEKと領域を含む初回登録・DEK変更/復旧の整合保証は未実装。既存の一括確定処理を重複作成せず、同じ保護条件を維持して接続する。実独立アンカー(0098/0092)・製品鍵/実Secure通信・master.cpp配線・全体回帰・ARM・実機は未成立。通常版は機密機能を無効のまま維持する。
+
+### 2026-12-08 所有者・一般保存庫・OATH保存庫の一括確定
+
+- 7afd0fc: OathPairedData/OathPairedDataView/OathPairedSnapshotStoreを追加。KCOD v1固定長画像に独立暗号化した一般/OATHのKCVD画像を格納し、既存ManagerPairedLogのデータ側CASを共有する。片側更新は他方と所有者画像を保持し、保存庫ID/レコードID/次世代を検査する。初回暗号文生成・ルート鍵交換時の両保存庫再暗号化を追加。自動移行しない。試験2/2 PASS（実AES-GCM/HMAC/HKDF、模擬Flash/アンカー/OTP計算）。初回途中の電断、両方向の独立更新、旧世代、確定応答消失の旧/新復元を確認した。所有者画像はこの段階の試験では固定テスト画像。
+- 76caee3: OathPairedInitialPolicyを実ManagerEnrollment/ManagerPairedEnrollmentStoreへ接続。既存の所有者資格情報・復旧キースロット生成と物理承認・復旧キー確認を再利用する。平文ルート鍵を候補へ保持しない。実ManagerRecoveryによる通常復旧はルート鍵を維持し、一般/OATH暗号文を変更しない。誤復旧キー確認・物理承認拒否・初回一括確定・旧/新復旧キー・新所有者パスフレーズによる解除・OATH割当維持を試験2/2 PASS。
+- b21e58c: OathPairedTransitionImages/prepareOathPairedRekeyImages/OathPairedRekeyStoreを追加。実所有者資格情報と既存ラッピングを使用して新ルート鍵・新復旧キー・両暗号文の候補を生成し、ManagerOwnerStore::commitChangeの資格情報検証と全画像CASを共有する。保存世代不一致・無許可・途中書込み失敗後の旧画像維持・重複確定拒否・旧鍵拒否・新復旧キー・HOTPカウンター1と割当の維持を試験2/2 PASS。ルート鍵交換の候補生成と内部確定までであり、再認証/復旧キー確認/物理承認/排他/全リース失効を担う製品操作状態機械とHTTPは未接続。通常復旧と区別する。
+- 試験は各変更時にGCC/Clang C++14 -O1 ASan/UBSan、OpenSSL AES-256-GCM/HMAC-SHA256、既設Mbed TLS 3.6.5 HKDF/PBKDF2（固定版API宣言に合わせた局所ABIヘッダー）で実施し、変更blobを照合後mainへpush。既存test-manager-credential-host.shのoath_anchored_registry試験を拡張した。固定依存の同スクリプト全実行は未実施。
+- 資源上の注意: 試験構成の一般平文64B/OATH平文1536B、各暗号文61B増・KCODヘッダー8Bで複合データ画像1730B、Logのデータフレーム1792B。ホストGCC -Os -fstack-usage（非sanitizer、実テンプレート展開）でAnchoredStore::replace 16416B、OathPairedRekeyStore::commitChange 15712B、ManagerPairedLog::append 7696Bの個別関数スタックが報告された。コールチェーン合計でもARM測定値でもない。製品の一般保存庫を64Bに制限する意味ではなく、現構成を製品採用可能とは判定しない。大きな画像コピーと再帰しない固定作業領域への移動を検討し、ARMで最大スタック・RAM・Flash/消去寿命・通常入力への影響を評価する。利用可能なローカルARMコンパイラなし。実独立アンカー(0098/0092)、製品Secure通信、鍵/解除リース失効の配線、master.cpp・USB製品統合、固定依存全回帰/ARM/実機は未完了。通常版は機密機能を無効のままとする。
