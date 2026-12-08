@@ -1,0 +1,29 @@
+name: Export KeyCore source for local 0094 regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-source-0094]
+    paths: [.ci/peripheral-source-request.txt]
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export tracked source at fixed revision
+        run: |
+          git archive --format=tar.gz --output=keycore-source.tar.gz 4c5ac2927427c654f7424bf351f6238105a756cb
+          sha256sum keycore-source.tar.gz > SHA256SUMS
+          printf '%s\n' '4c5ac2927427c654f7424bf351f6238105a756cb' > keycore-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keycore-source-0094
+          path: |
+            keycore-source.tar.gz
+            SHA256SUMS
+            keycore-commit.txt
+          if-no-files-found: error
+          retention-days: 1
