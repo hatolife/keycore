@@ -2,7 +2,7 @@
 
 親: [0112](0112-m3-remaining.md)
 状態: 作業中
-進捗: b32fe6bのhost完走・C++187件・ブラウザ模擬回帰合格。実Origin環境制約、固定上流/最新sanitized・実機受入残り。
+進捗: b32fe6bのhost完走・GCC/Clang ASan/UBSan各187件・ブラウザ模擬回帰合格。実Origin・固定上流・実機受入残り。
 
 目的: 利用者の2026-12-08の指示により旧[0022](0022-pre-hardware-validation.md)の残作業をM3で継続する。旧票の完了は担当移管による管理上の完了であり、未実施試験や受入の合格ではない。
 
@@ -45,3 +45,16 @@ sanitized完走、allのC++各168/168。Origin環境受入スクリプト準備�
 - 上記SS44初期版artifact 16167873552のZIP SHA256 `38df408d2e5a64d154bc7eafe6fd84908a6595e29f8389b972ae7fb6c3a0c760`、UF2 SHA256 `a3fa9dbfcaf1b4e9356749b71f27d3d0307672778d9f90392f0c6695f76b8269`、コミット、従来history48境界2949ブロックの照合に合格。Flash 754944/999424B、静的RAM 225552/270336B。両コア各2048Bスタックに対し最大個別フレーム6792Bであり、既知のスタック不足リスクを再確認した。M4計測版・製品安全性の合格とはせず、実資格情報や通常利用に用いない。0050/0073の8/16KiB評価版を別途検証する。
 
 本票の完了条件を変更せず、状態は作業中。M4の回帰証拠としても参照可能。
+
+## 2026-12-08 GCC/Clangサニタイザ付き現行C++回帰
+
+直前の固定ソースartifact 16169245187（main b32fe6b、内部SHA256再照合合格）を使用。現在のmain 28562a7との差分は試験記録・一覧・AGENTSのみ。GCC 14.2.0 / Clang 17.0.0、C++14・-Wall -Wextra -Werror・ASan/UBSan・-fno-omit-frame-pointer（GCCは非PIE）で、test-local.sh sanitizedのC++構成を分割実行した。
+
+| 構成 | GCC | Clang |
+|---|---:|---:|
+| 共通 | 139/139 | 139/139 |
+| SS44通常 | 42/42 | 42/42 |
+| SS44追加入力拡張 | 6/6 | 6/6 |
+| 計 | 187/187 | 187/187 |
+
+Vial履歴Codec、KCH/KCEの通常/compact実Codec相互運用、生成Manager履歴画面とOATHレコードのパイプ試験も両コンパイラ合格。コマンド時間上限のためビルドを分割したが、各構成のビルド完了・CTest終了0を確認した。今回のsanitized一括スクリプト全体を完走したとは扱わない。共通Python/Node/OpenPGPは直前のhost完走結果を参照。固定Pico Fido等の上流staging/エミュレーション、実Origin、最新ARM全構成、実WSL・実機は未実施。状態は作業中を維持する。
