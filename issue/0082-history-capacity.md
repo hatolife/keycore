@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: KCH/KCE復元・電断/寿命評価・M4計測ARM合格。WSLの通常/計測M4生成と集約manifest再検証を追加。製品既定化・復元連携・実機残り。
+進捗: KCH/KCE復元・通常保存/形式移行の電断424地点・M4計測ARM合格。WSL通常/計測M4入口あり。製品既定化・復元連携・実機残り。
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -258,3 +258,9 @@ POSIX sh構文検査、模擬WSL入口のbasic/all/m4 3/3 PASS（M4選択フラ�
 `sh scripts/build-wsl.sh m4-memory` を追加。既存の計測用フラグを明示的に設定し、通常M4評価版と出力名を分離する。両M4モードでは集約先のUF2とmanifestを正式なKCH v2更新境界検査に再度通し、成功時だけ集約を確定する。通常版・basic/all・保護条件は変更しない。
 
 POSIX sh構文検査、模擬WSL入口4/4 PASS（basic/all/m4/m4-memory、誤manifest拒否、失敗時latest維持・一時集約先消去）、Flash予約/manifest試験8/8 PASS。実ARM/WSL・実機の再試験は未実施。0050/0073の計測に利用する。状態は作業中を維持する。
+
+## 2026-12-08 初回保存・形式変換の電断回帰
+
+初回保存（空Flash）、旧8KiBからの初回移行、KCH v1→v2、KCH v2→v1の4経路に対して、開始前を含む各106地点、計424地点で模擬電源断・新規インスタンスの起動を追加検証した。確定前は旧状態のみ、確定後は新状態のみを読み、全画像・改訂・現用キーを照合する。再起動によるFlash書込みなし、認証領域・旧8KiBを含む予約外の不変、各確定85書込み操作、排他解放も確認した。製品コードは変更しない。
+
+ソースartifact 16140705996（e60cd9e）を基準とし、現在のtest_compact_history_port.cppから後続HTTP復元試験の追加分のみ除いたblobが一致すること、対象のHistoryCompactStore/ReservedService/ApprovalStore/Runtimeのblob一致を確認した。Clang Release ASan/UBSan CTest 1/1、GCC C++14厳格警告・ASan/UBSan 1/1 PASS。別のClang明示C++14再コンパイルは時間上限で未完了。最新mainの追加HTTP復元試験・全体回帰・ARM・実機は今回未実施。製品既定化・復元連携・実機受入は継続する。

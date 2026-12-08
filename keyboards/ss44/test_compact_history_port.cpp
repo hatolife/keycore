@@ -433,6 +433,45 @@ void testImportPowerLoss(){
 	CHECK(p.operations-startOps==6*85); for(std::size_t i=0;i<p.erases.size();++i){ CHECK(p.erases[i]-start[i]==3); }
 	CHECK(p.entries==p.leaves && !p.active);
 }
+// 初回保存・旧8KiB移行・KCH v1/v2変換の全段階で再起動を検証する。
+void testFormatPowerLoss(){
+	auto yes=[](){return true;};
+	for(unsigned mode=0;mode<4;++mode){
+		Port p;
+		if(mode==1){ seedOld8(p); }
+		if(mode>=2){ seedLegacy(p); }
+		Fixture f(p);
+		if(mode==3){ CHECK(f.boot(p)==S::LegacyV1 && f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending); f.finish(); }
+		const S before=mode==0?S::Empty:mode==1?S::Legacy8KiB:mode==2?S::LegacyV1:S::CompactV2;
+		const S after=mode==3?S::LegacyV1:S::CompactV2;
+		const std::uint32_t beforeRevision=mode==0?0:mode==3?2:1;
+		const std::uint32_t afterRevision=mode<=1?1:beforeRevision+1;
+		const auto probe=[&](Port& port,Fixture& fixture){ port.boot=true; const auto source=fixture.service.bootProbe(fixture.current,fixture.scratch,fixture.view,{3,3}); port.boot=false; return source; };
+		CHECK(probe(p,f)==before && f.view.revision==beforeRevision);
+		const auto base=f.current;
+		const auto original=p.data;
+		const auto ops=p.operations;
+		Runtime::Entry initial{};
+		if(mode==0){ CHECK(f.map.set(0,22,key(9)) && f.runtime.capture(f.saved,Reserved,initial)); }
+		if(mode<=1){ CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},before,mode==0?&initial:nullptr,true,yes)==R::Pending); }
+		else if(mode==2){ CHECK(f.service.beginMigration(f.current,f.scratch,beforeRevision,true,yes)==R::Pending); }
+		else{ CHECK(f.service.beginDowngrade(f.current,f.scratch,beforeRevision,true,yes)==R::Pending); }
+		CHECK(p.operations==ops && p.data==original);
+		const auto next=f.current;
+		for(unsigned i=0;i<=105;++i){
+			if(i){ CHECK(f.service.advance(yes)==(i==105?R::Saved:R::Pending)); }
+			Port cut=p; Fixture reboot(cut);
+			const auto source=probe(cut,reboot);
+			CHECK(source==(i==105?after:before));
+			CHECK(reboot.view.revision==(i==105?afterRevision:beforeRevision));
+			CHECK(reboot.current==(i==105?next:base));
+			if(source!=S::Empty){ CHECK(reboot.runtime.restoreAtBoot(reboot.active(),Reserved,reboot.scratch) && reboot.actions[22].usage==(mode<=1?9:4)); }
+			CHECK(cut.operations==p.operations && cut.data==p.data && !cut.active);
+			CHECK(std::equal(original.begin(),original.begin()+0xf4000,cut.data.begin()) && std::equal(original.begin()+0xfe000,original.end(),cut.data.begin()+0xfe000));
+		}
+		CHECK(p.operations-ops==85 && p.entries==p.leaves && !p.active);
+	}
+}
 // 復元専用再認証と物理承認を同じ共有Coordinatorで消費する。実認証器・復号は上位層の担当。
 void testManagerRestore(){
 	using I=HistoryImportStatus; using W=StagedStoreResult;
@@ -570,4 +609,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testImportPowerLoss(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
