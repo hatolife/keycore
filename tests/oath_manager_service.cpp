@@ -49,7 +49,8 @@ void testPhysical(){
 	OathKeyBindings<2> bindings; CHECK(bindings.set(0,3,1) && bindings.set(1,3,2)); const std::uint64_t key=1u<<3;
 	HidPort port(usb); OathHidSession<HidPort,ManagerWriteCoordinator> hid(port,coordinator);
 	const auto sample=[&](std::uint64_t pressed){ ++ms; return service.samplePhysicalHid(bindings,pressed,hid,usbNow,layerNow,allowed); };
-	const auto tick=[&](){ return service.tickHid(hid,usbNow,bindings,layerNow,allowed); };
+	bool canPress=false;
+	const auto tick=[&](){ return service.tickHid(hid,usbNow,bindings,layerNow,allowed,[&](){ return canPress; }); };
 	const auto login=[&](){ const auto n=owner.beginLogin(1,ManagerTransport::VerifiedHttps,now()); CHECK(n && owner.complete(1,n,true,now())); };
 	const auto unlock=[&](){ CHECK(lifecycle.unlockFeature(1,now,guard,[](auto&){ return true; })); };
 	CHECK(access.select(ManagerMode::Secure,true)); login(); CHECK(lifecycle.configureFeature(true,false,{100000,200000}));
@@ -60,7 +61,11 @@ void testPhysical(){
 	CHECK(!sample(key)); layer=1; CHECK(!sample(0) && store.generation==3); layer=0; CHECK(!sample(0));
 	CHECK(!sample(key)); eligible=false; CHECK(!sample(0)); eligible=true; CHECK(!sample(0));
 	CHECK(!sample(key)); CHECK(sample(0) && store.generation==4 && port.count==0 && hid.blocked()); CHECK(!coordinator.beginFido());
-	for(unsigned i=0;i<12;++i){ CHECK(tick()==OathHidResult::Pending); } CHECK(tick()==OathHidResult::Sent && port.count==12 && !hid.blocked());
+	CHECK(tick()==OathHidResult::Pending && port.count==0 && hid.blocked() && !coordinator.beginFido());
+	canPress=true; CHECK(tick()==OathHidResult::Pending && port.count==1);
+	canPress=false; CHECK(tick()==OathHidResult::Pending && port.count==2 && !port.reports[1]);
+	CHECK(tick()==OathHidResult::Pending && port.count==2 && hid.blocked() && store.generation==4);
+	canPress=true; for(unsigned i=0;i<10;++i){ CHECK(tick()==OathHidResult::Pending); } CHECK(tick()==OathHidResult::Sent && port.count==12 && !hid.blocked());
 	for(unsigned i=0;i<12;i+=2){ CHECK(port.reports[i]==0x27 && !port.reports[i+1]); }
 	CHECK(!sample(0) && !sample(key) && !sample(0) && store.generation==4);
 	// Manager表示も同じ取得間隔で拒否される。

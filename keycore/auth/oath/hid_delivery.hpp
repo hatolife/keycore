@@ -37,11 +37,12 @@ public:
 		if(!sender_.start(scope.usb,now,digits,count,guard)){ return false; }
 		scope_=scope; period_=period; counter_=counter; return true;
 	}
-	template<class Live,class Current> OathHidResult tick(std::uint64_t now,Live live,Current current){
+	template<class Live,class Current,class CanPress> OathHidResult tick(std::uint64_t now,Live live,Current current,CanPress canPress){
 		const auto guard=[&](){ return scope_.valid() && live(scope_) && (!period_ || current(period_,counter_)); };
-		const auto result=sender_.tick(now,guard);
+		const auto result=sender_.tick(now,guard,canPress);
 		if(result!=OathHidResult::Pending){ clear(); }
 		port_.pollDrain(); return result;
 	}
+	template<class Live,class Current> OathHidResult tick(std::uint64_t now,Live live,Current current){ return tick(now,live,current,[](){ return true; }); }
 };
 }

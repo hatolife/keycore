@@ -40,7 +40,7 @@ public:
 	}
 	// submitは一つの無修飾レポートを送信予約し、0なら送信不明または拒否として扱う。
 	// completionは該当ticketの実転送結果を返す。数字の押下と全解放を交互に完了させる。
-	template<class Guard> OathHidResult tick(std::uint64_t now,Guard guard){
+	template<class Guard,class CanPress> OathHidResult tick(std::uint64_t now,Guard guard,CanPress canPress){
 		if(result_!=OathHidResult::Pending){ return result_; }
 		if(now<last_ || now-started_>=TimeoutMs || !guard() || !port_.live(session_)){ return finish(false); } last_=now;
 		if(ticket_){
@@ -51,8 +51,12 @@ public:
 			if(release_){ release_=false; ++index_; if(index_==count_){ return finish(true); } }else{ release_=true; }
 		}
 		if(!guard() || !port_.live(session_)){ return finish(false); }
+		// 一時的な入力証拠待ちでは新しい数字だけを保留し、押下済みのキーは解放する。
+		if(!release_ && !canPress()){ return result_; }
+		if(!guard() || !port_.live(session_)){ return finish(false); }
 		ticket_=port_.submit(session_,release_?0:usages_[index_]);
 		if(!ticket_){ return finish(false); } return result_;
 	}
+	template<class Guard> OathHidResult tick(std::uint64_t now,Guard guard){ return tick(now,guard,[](){ return true; }); }
 };
 }

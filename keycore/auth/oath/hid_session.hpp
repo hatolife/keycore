@@ -31,10 +31,11 @@ public:
 		if(lock_ || fault_ || delivery_.result()!=OathHidResult::Pending){ return false; }
 		lock_=coordinator_.beginRead(now); if(!lock_){ cancel(); return false; } return true;
 	}
-	template<class Live,class Current> OathHidResult tick(std::uint64_t now,Live live,Current current){
+	template<class Live,class Current,class CanPress> OathHidResult tick(std::uint64_t now,Live live,Current current,CanPress canPress){
 		if(!lock_ && delivery_.result()==OathHidResult::Pending){ delivery_.cancel(); }
-		const auto result=delivery_.tick(now,live,current);
+		const auto result=delivery_.tick(now,live,current,canPress);
 		if(result!=OathHidResult::Pending && !release()){ return OathHidResult::Aborted; } return result;
 	}
+	template<class Live,class Current> OathHidResult tick(std::uint64_t now,Live live,Current current){ return tick(now,live,current,[](){ return true; }); }
 };
 }

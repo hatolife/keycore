@@ -113,13 +113,17 @@ public:
 		if(!permit()){ session.cancel(); return false; } return true;
 	}
 	// 同じ周期処理で両出力元を配送し、物理キー割当・レイヤー・入力排他・解除世代も毎回確認する。
-	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,const OathKeyBindings<Capacity>& bindings,LayerNow layerNow,Eligible eligible){
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible,class CanPress> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,const OathKeyBindings<Capacity>& bindings,LayerNow layerNow,Eligible eligible,CanPress canPress){
 		if(!session.usesCoordinator(coordinator_)){ return OathHidResult::Aborted; }
 		const auto current=clock_(); if(!time_.observe(current)){ session.cancel(); }
 		return session.tick(current,[&](const OathHidScope& scope){
-			if(scope.origin==OathHidOrigin::Physical){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible()); }
+			if(!eligible()){ return false; }
+			if(scope.origin==OathHidOrigin::Physical){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),true); }
 			return hidLive(scope,usbNow());
-		},[&](std::uint16_t period,std::uint64_t counter){ return codeCurrent({period,counter}); });
+		},[&](std::uint16_t period,std::uint64_t counter){ return codeCurrent({period,counter}); },canPress);
+	}
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,const OathKeyBindings<Capacity>& bindings,LayerNow layerNow,Eligible eligible){
+		return tickHid(session,usbNow,bindings,layerNow,eligible,[](){ return true; });
 	}
 	template<class Port,class UsbNow> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow){
 		if(!session.usesCoordinator(coordinator_)){ return OathHidResult::Aborted; }
