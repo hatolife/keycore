@@ -69,6 +69,7 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual((len(ext), ext[4], ext[7]), (24, 4, 5))
 		self.assertEqual(report['configured_debounce_ms'], 5)
 		self.assertEqual(report['unconverted_settings'], {'debounce': 8})
+		self.assertIn('Unknown setting', report['unconverted_setting_reasons']['debounce'])
 		from history_backup_image import validate_complete_image
 		validate_complete_image(image)
 		for invalid in (-1, 101, True, 1.5):
@@ -85,6 +86,8 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual(struct.unpack_from('<H', ext, 18)[0], 240)
 		self.assertEqual(report['converted_timing_settings'], {'7': 240})
 		self.assertEqual(report['unconverted_settings'], {'8': 1})
+		self.assertIn('policy bits', report['unconverted_setting_reasons']['8'])
+		self.assertNotIn('7', report['unconverted_setting_reasons'])
 		from history_backup_image import validate_complete_image
 		validate_complete_image(image)
 		for invalid in (-1, 10001, True, 1.5):

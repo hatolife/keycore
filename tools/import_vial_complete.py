@@ -12,6 +12,7 @@ from import_vial import KEYS, MODS, action, canonical, coordinates
 from import_vial_history import BOARD, convert_history
 
 RESERVED = (1 << 18) | (1 << 20) | (1 << 21)
+UNCONVERTED_SETTING_REASONS = {"1":"Grave Escape behavior is not implemented.","2":"Combo timing requires a migrated Combo.","3":"Auto Shift behavior is not implemented.","4":"Auto Shift behavior is not implemented.","5":"One Shot lock is not implemented.","6":"One Shot timeout requires a migrated One Shot trigger.","7":"Zero tapping term is not equivalent to the board default.","8":"QMK Tap/Hold policy bits are not equivalent to KeyCore interruption behavior.","9":"Mouse and scroll functions are intentionally unsupported.","10":"Mouse and scroll functions are intentionally unsupported.","11":"Mouse and scroll functions are intentionally unsupported.","12":"Mouse and scroll functions are intentionally unsupported.","13":"Mouse and scroll functions are intentionally unsupported.","14":"Mouse and scroll functions are intentionally unsupported.","15":"Mouse and scroll functions are intentionally unsupported.","16":"Mouse and scroll functions are intentionally unsupported.","17":"Mouse and scroll functions are intentionally unsupported.","18":"Tap code delay is migrated only for Macro steps.","19":"Tap hold caps delay is not implemented.","20":"Tapping toggle is not implemented.","21":"QMK Magic flags are not mapped to persistent keyboard behavior.","22":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","23":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","24":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","25":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","26":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior.","27":"QMK Tap/Hold policy is not equivalent to KeyCore interruption behavior."}
 
 
 def integer(value, minimum, maximum, label):
@@ -297,6 +298,7 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False, deboun
 			converted_timing[name] = settings[name]
 			report['unconverted_settings'].pop(name, None)
 	report['converted_timing_settings'] = converted_timing
+	report['unconverted_setting_reasons'] = {name: UNCONVERTED_SETTING_REASONS.get(name, 'Unknown setting; no mapping inferred.') for name in report['unconverted_settings']}
 	report['extension_behavior_differences'] = bool(ext)
 	if debounce_ms:
 		report['configured_debounce_ms'] = debounce_ms
