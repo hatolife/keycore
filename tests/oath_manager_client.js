@@ -7,10 +7,10 @@ function listV2(enabled=5,fresh=1,physical=0){const old=list(),b=new Uint8Array(
 function frame(n,id){const b=new Uint8Array(n);if(n===4)view(b).setUint32(0,Number(id),true);else view(b).setBigUint64(0,id,true);return b;}
 function code(){const b=frame(15,9007199254740993n);b[8]=6;b.set([48,48,48,49,50,51],9);return b;}
 async function main(){
-	let calls=[],bodies=[],replies=[],failure='',mode='read',restricted=false,elapsed=0,aborted=0;
+	let calls=[],bodies=[],replies=[],failure='',mode='read',restricted=false,physical=false,elapsed=0,aborted=0;
 	const request=async(path,body)=>{
 		calls.push(path);bodies.push(body);if(path===failure)throw Error('test');let response;
-		if(path===prefix+'list')response=restricted?listV2():list();else if(path===prefix+'prepare'){assert([1,2,3,4,5].includes(body[0]));if(body[0]===1)assert(body.length===677&&view(body).getUint32(1,true)===7&&body[5]===75);if(body[0]===4||body[0]===5)assert(view(body).getBigUint64(1,true)===9007199254740993n);response=frame(8,9n);}
+		if(path===prefix+'list')response=physical?listV2(3,0,3):restricted?listV2():list();else if(path===prefix+'prepare'){assert([1,2,3,4,5,8,9,10].includes(body[0]));if(body[0]===1)assert(body.length===677&&view(body).getUint32(1,true)===7&&body[5]===75);if([4,5,8,9].includes(body[0]))assert(view(body).getBigUint64(1,true)===9007199254740993n);if(body[0]===10){assert.equal(body.length,17);assert.equal(view(body).getUint32(1,true),7);assert.equal(view(body).getBigUint64(5,true),9007199254740993n);assert.deepEqual(Array.from(body.slice(13)),[3,1,2,1]);}response=frame(8,9n);}
 		else if(path===prefix+'auth-begin')response=frame(4,2n);else if(path==='/api/v1/owner-authenticate'){assert.equal(view(body).getUint32(0,true),2);assert.equal(body.length,12);response=new Uint8Array(0);}
 		else if(path===prefix+'commit')response=mode==='read'?code():frame(9,mode==='register'?10n:0n);else if(path===prefix+'cancel')response=new Uint8Array(0);else throw Error('unexpected');replies.push(response);return response;
 	};request.abort=()=>++aborted;
@@ -25,6 +25,15 @@ async function main(){
 	failure=prefix+'auth-begin';catalog=await client.refresh();calls=[];result=await client.remove(catalog.rows[0],password(),true);assert.equal(result.status,'denied');assert(calls.includes(prefix+'cancel')&&!calls.includes(prefix+'commit'));
 	failure='';mode='sync';result=await client.synchronize(password(),true);assert.equal(result.status,'saved');
 	catalog=await client.refresh();mode='read';result=await client.read(catalog.rows[0],'copy',password(),true);assert.equal(result.mode,'copy');client.invalidate();assert(result.code.every(x=>!x));assert.equal(aborted,1);
+	// 物理承認を要求する取得は準備と確定を分離し、別種類の確定・期限超過・再送を拒否する。
+	physical=true;catalog=await client.refresh();calls=[];pw=password();result=await client.read(catalog.rows[0],'display',pw,true);assert.equal(result.status,'prepared');assert(pw.every(x=>!x)&&!calls.includes(prefix+'commit'));assert.equal(await client.refresh(),null);assert.equal((await client.finishFeature(true)).status,'denied');assert.equal(await client.cancelFeature(),false);assert.equal((await client.finishRead(false)).status,'denied');
+	result=await client.finishRead(true);assert.equal(result.status,'code');assert.equal(result.mode,'display');assert.equal(new TextDecoder().decode(result.code),'000123');assert.equal((await client.finishRead(true)).status,'denied');client.wipeCode();assert(result.code.every(x=>!x));
+	catalog=await client.refresh();assert.equal((await client.read(catalog.rows[0],'copy',password(),true)).status,'prepared');elapsed+=30000;calls=[];assert.equal((await client.finishRead(true)).status,'denied');assert.deepEqual(calls,[prefix+'cancel']);
+	catalog=await client.refresh();assert.equal((await client.read(catalog.rows[0],'copy',password(),true)).status,'prepared');assert(await client.cancelRead());assert.equal((await client.finishRead(true)).status,'denied');
+	catalog=await client.refresh();assert.equal((await client.read(catalog.rows[0],'copy',password(),true)).status,'prepared');failure=prefix+'commit';calls=[];assert.equal((await client.finishRead(true)).status,'unknown');assert.deepEqual(calls,[prefix+'commit']);failure='';
+	catalog=await client.refresh();mode='policy';calls=[];pw=password();assert.equal((await client.changePolicy(catalog.rows[0],{enabled:3,fresh:1,physical:2},pw,false)).status,'denied');assert(pw.every(x=>!x)&&calls.length===0);
+	pw=password();assert.equal((await client.changePolicy(catalog.rows[0],{enabled:1,fresh:2,physical:0},pw,true)).status,'denied');assert(pw.every(x=>!x)&&calls.length===0);
+	assert.equal((await client.changePolicy(catalog.rows[0],{enabled:3,fresh:1,physical:2},password(),true)).status,'saved');assert(calls.includes(prefix+'commit'));
 	const slow=clientModule.createClient(request,{wall:()=>1,monotonic:(()=>{let n=0;return()=>{n+=2000;return n;};})()});calls=[];result=await slow.synchronize(password(),true);assert.equal(result.status,'denied');assert(calls.includes(prefix+'cancel')&&!calls.includes(prefix+'auth-begin'));
 	console.log('OATH manager client PASS');
 }

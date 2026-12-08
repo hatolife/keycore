@@ -8,7 +8,7 @@ const KeyCoreOathManager=(()=>{
 	const validId=id=>typeof id==='bigint'&&id>0n&&id<=maxId;
 	const validGeneration=g=>Number.isInteger(g)&&g>0&&g<=0xffffffff;
 	// 現在のUI経路が供給できる証拠の範囲だけを許可する。本体の判定は別途必須。
-	function canOutput(row,bit){const p=importer.validatePolicy(row?.policy);return !!(p.enabled&bit)&&!(bit===4?p.fresh&bit:p.physical&bit);}
+	function canOutput(row,bit){const p=importer.validatePolicy(row?.policy);return !!(p.enabled&bit)&&!(bit===4&&p.fresh&bit);}
 	function idFrame(id){if(!validId(id))fail();const b=new Uint8Array(8);view(b).setBigUint64(0,id,true);return b;}
 	function decodeList(b){
 		if(!(b instanceof Uint8Array)||b.length<12||b.length>maxList||b[0]!==75||b[1]!==67||b[2]!==79||b[3]!==76||![1,2].includes(b[4])||b[5]>5||b[6]||b[7])fail();
@@ -54,9 +54,9 @@ const KeyCoreOathManager=(()=>{
 	}
 	// clientは一度に1操作だけを許可する。登録・削除・同期・コード取得は同じ予約手順を使用する。
 	function createClient(request,{wall=()=>Date.now(),monotonic=()=>performance.now()}={}){
-		if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null,featureTarget=0n,featureUntil=0;
+		if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null,featureTarget=0n,featureUntil=0,preparedExpected=null;
 		function wipeCode(){if(lastCode)lastCode.fill(0);lastCode=null;}
-		function invalidate(){++epoch;featureTarget=0n;featureUntil=0;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
+		function invalidate(){++epoch;featureTarget=0n;featureUntil=0;preparedExpected=null;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
 		function current(e){if(e!==epoch)fail();}
 		async function send(e,path,body,min,max=min){
 			let data;try{current(e);data=await request(path,body);current(e);if(!(data instanceof Uint8Array)||data.length<min||data.length>max)fail();return data;}catch(error){if(data instanceof Uint8Array)data.fill(0);throw error;}finally{body.fill(0);}
@@ -70,6 +70,15 @@ const KeyCoreOathManager=(()=>{
 			try{const data=await send(e,prefix+'bindings',new Uint8Array(0),38,maxBindings);try{bindings=decodeBindings(data,catalog);return bindings;}finally{data.fill(0);}}catch{return null;}finally{busy=false;}
 		}
 		function validPassword(b){return b instanceof Uint8Array&&b.length>=8&&b.length<=128;}
+		// 応答を準備時に固定したID・方式・桁数に照合する。機密バイト列は呼出し側で消去する。
+		function decodeReply(reply,expected){
+			const id=view(reply).getBigUint64(0,true),digits=reply[8];if(reply.length!==9+digits||![0,6,8].includes(digits))fail();
+			if(expected.kind==='register'){if(!validId(id)||digits)fail();return {status:'saved',id};}
+			if(expected.kind==='read'){
+				if(id!==expected.id||digits!==expected.digits||!reply.subarray(9).every(x=>x>=48&&x<=57))fail();lastCode=reply.slice(9);return {status:'code',code:lastCode,mode:expected.mode};
+			}
+			if(id||digits)fail();return {status:'saved'};
+		}
 		// 成功応答が不明ならcommitを再送しない。事前失敗時だけ既知の予約を取消する。
 		async function operate(body,password,expected,{maxPrepareMs=null,prepareOnly=false}={}){
 			let target=0n,dispatched=false;const e=epoch;
@@ -80,15 +89,8 @@ const KeyCoreOathManager=(()=>{
 				const elapsed=monotonic()-start;if(maxPrepareMs!==null&&(!Number.isFinite(elapsed)||elapsed<0||elapsed>maxPrepareMs))fail();
 				const challenge=await send(e,prefix+'auth-begin',idFrame(target),4);
 				try{if(!view(challenge).getUint32(0,true))fail();const auth=new Uint8Array(4+password.length);auth.set(challenge);auth.set(password,4);password.fill(0);await send(e,'/api/v1/owner-authenticate',auth,0);}finally{challenge.fill(0);}
-				current(e);if(prepareOnly){const age=monotonic()-start;if(!Number.isFinite(age)||age<0||age>=30000)fail();featureTarget=target;featureUntil=start+30000;return {status:'prepared'};}dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9,17);
-				try{
-					const id=view(reply).getBigUint64(0,true),digits=reply[8];if(reply.length!==9+digits||![0,6,8].includes(digits))fail();
-					if(expected.kind==='register'){if(!validId(id)||digits)fail();return {status:'saved',id};}
-					if(expected.kind==='read'){
-						if(id!==expected.id||digits!==expected.digits||!reply.subarray(9).every(x=>x>=48&&x<=57))fail();lastCode=reply.slice(9);return {status:'code',code:lastCode,mode:expected.mode};
-					}
-					if(id||digits)fail();return {status:'saved'};
-				}finally{reply.fill(0);}
+				current(e);if(prepareOnly){const age=monotonic()-start;if(!Number.isFinite(age)||age<0||age>=30000)fail();featureTarget=target;featureUntil=start+30000;preparedExpected=expected;return {status:'prepared'};}dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9,17);
+				try{return decodeReply(reply,expected);}finally{reply.fill(0);}
 			}catch{
 				if(!dispatched&&target&&e===epoch){try{await send(e,prefix+'cancel',idFrame(target),0);}catch{}}
 				return {status:dispatched?'unknown':'denied'};
@@ -103,6 +105,12 @@ const KeyCoreOathManager=(()=>{
 			if(busy||confirmed!==true||!catalog?.rows.includes(row))return reject(password);
 			const b=new Uint8Array(13);b[0]=2;view(b).setUint32(1,catalog.generation,true);view(b).setBigUint64(5,row.id,true);return operate(b,password,{kind:'delete'});
 		}
+		// 対象世代と固定IDを変更内容・明示確認に拘束する。シードは受け取らない。
+		function changePolicy(row,policy,password,confirmed){
+			if(busy||confirmed!==true||!catalog?.rows.includes(row))return reject(password);
+			let p;try{p=importer.validatePolicy(policy);}catch{return reject(password);}
+			const b=new Uint8Array(17);b[0]=10;view(b).setUint32(1,catalog.generation,true);view(b).setBigUint64(5,row.id,true);b.set([p.enabled,p.fresh,p.physical,1],13);return operate(b,password,{kind:'policy'});
+		}
 		function setBinding(layer,key,row,password,confirmed){
 			if(busy||confirmed!==true||!catalog||!bindings||bindings.generation!==catalog.generation||!Number.isInteger(layer)||layer<0||layer>=bindings.layers||!Number.isInteger(key)||key<0||key>=bindings.keys||!(bindings.allowed&(1n<<BigInt(key)))||(row!==null&&(!catalog.rows.includes(row)||!canOutput(row,4))))return reject(password);
 			const id=row===null?0n:row.id,old=bindings.entries.find(e=>e.layer===layer&&e.key===key);
@@ -111,21 +119,25 @@ const KeyCoreOathManager=(()=>{
 		}
 		// 解除の確定は本体での新規物理承認後に明示的に行う。
 		function prepareFeature(password){return operate(new Uint8Array([7]),password,{kind:'feature'},{prepareOnly:true});}
-		async function finishFeature(confirmed){
-			if(busy||!featureTarget||confirmed!==true)return {status:'denied'};
-			const target=featureTarget,until=featureUntil,e=epoch;featureTarget=0n;featureUntil=0;busy=true;
+		async function finishPrepared(kind,confirmed){
+			if(busy||!featureTarget||preparedExpected?.kind!==kind||confirmed!==true)return {status:'denied'};
+			const target=featureTarget,until=featureUntil,e=epoch,expected=preparedExpected;featureTarget=0n;featureUntil=0;preparedExpected=null;busy=true;
 			let dispatched=false;try{
 				const now=monotonic();if(!Number.isFinite(now)||now<until-30000||now>=until){await send(e,prefix+'cancel',idFrame(target),0);return {status:'denied'};}
-				dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9);try{if(reply.some(Boolean))fail();return {status:'saved'};}finally{reply.fill(0);}
+				dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9,kind==='read'?17:9);try{return decodeReply(reply,expected);}finally{reply.fill(0);}
 			}catch{return {status:dispatched?'unknown':'denied'};}finally{busy=false;}
 		}
-		async function cancelFeature(){
-			if(busy||!featureTarget)return false;const target=featureTarget,e=epoch;featureTarget=0n;featureUntil=0;busy=true;
+		function finishFeature(confirmed){return finishPrepared('feature',confirmed);}
+		function finishRead(confirmed){return finishPrepared('read',confirmed);}
+		async function cancelPrepared(kind){
+			if(busy||!featureTarget||preparedExpected?.kind!==kind)return false;const target=featureTarget,e=epoch;featureTarget=0n;featureUntil=0;preparedExpected=null;busy=true;
 			try{await send(e,prefix+'cancel',idFrame(target),0);return true;}catch{return false;}finally{busy=false;}
 		}
+		function cancelFeature(){return cancelPrepared('feature');}
+		function cancelRead(){return cancelPrepared('read');}
 		async function featureState(lock=false){
 			if(busy||(!lock&&featureTarget))return null;busy=true;wipeCode();const e=epoch;
-			if(lock){featureTarget=0n;featureUntil=0;catalog=bindings=null;}
+			if(lock){featureTarget=0n;featureUntil=0;preparedExpected=null;catalog=bindings=null;}
 			try{const b=await send(e,prefix+(lock?'feature-lock':'feature-status'),new Uint8Array(0),1);try{if(b[0]>2||(lock&&b[0]===2))fail();return b[0];}finally{b.fill(0);}}catch{return null;}finally{busy=false;}
 		}
 		function synchronize(password,confirmed){
@@ -134,9 +146,10 @@ const KeyCoreOathManager=(()=>{
 		}
 		function read(row,mode,password,confirmed){
 			if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!['display','copy'].includes(mode)||!canOutput(row,mode==='display'?1:2))return reject(password);
-			const b=new Uint8Array(9);b[0]=mode==='display'?4:5;view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'read',id:row.id,digits:row.digits,mode});
+			const physical=!!(importer.validatePolicy(row.policy).physical&(mode==='display'?1:2));
+			const b=new Uint8Array(9);b[0]=(mode==='display'?4:5)+(physical?4:0);view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'read',id:row.id,digits:row.digits,mode},{prepareOnly:physical});
 		}
-		return Object.freeze({refresh,refreshBindings,setBinding,register,remove,synchronize,read,invalidate,wipeCode,prepareFeature,finishFeature,cancelFeature,featureState});
+		return Object.freeze({refresh,refreshBindings,setBinding,register,remove,changePolicy,synchronize,read,finishRead,cancelRead,invalidate,wipeCode,prepareFeature,finishFeature,cancelFeature,featureState});
 	}
 	return Object.freeze({createHttpRequest,createClient,decodeList,decodeBindings,canOutput});
 })();
