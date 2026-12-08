@@ -68,6 +68,16 @@ public:
 	// 解除応答の配送完了通知は信頼済み内部経路からだけ受け取る。未配送・期限切れでは鍵を破棄する。
 	bool featureUnlockCurrent(std::uint64_t lease){ return lease && lease==pendingFeature_ && pendingFeatureLive(); }
 	bool finishFeatureUnlock(std::uint64_t lease,bool delivered){ if(!lease || lease!=pendingFeature_){ return false; } const bool ok=delivered && pendingFeatureLive(); clearPendingFeature(!ok); return ok; }
+	// 状態取得と手動ロックは認証済み所有者だけに許可する。Manager鍵の解除は不要とする。
+	bool featureStatus(const ManagerHttpPeer& p,std::uint8_t& state){
+		state=0; if(!SupportsFeatureUnlock || !peer(p) || !owner_.sessionId(p.channel,now())){ return false; }
+		poll(); if(!lifecycle_.featureConfigured()){ return true; }
+		state=1; if(!pendingFeature_ && lifecycle_.featureLease(now())){ state=2; } return true;
+	}
+	bool lockFeatureFor(const ManagerHttpPeer& p){
+		if(!SupportsFeatureUnlock || !peer(p) || !owner_.sessionId(p.channel,now())){ return false; }
+		cancel(); lifecycle_.lockFeature(); return true;
+	}
 	void cancelPhysicalInput(){ physical_.cancel(); }
 	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n); return !pendingFeature_ && coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lease && bindingsLive(lease); }
 	// 永続割当ありの製品周期で走査前に呼ぶ。同じ長寿命のRAM割当を渡し、変更時は全解放確認後だけ再読込する。

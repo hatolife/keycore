@@ -176,7 +176,8 @@ void testDerivedKey(){
 	const auto prepare=[&](){ CHECK(call("/api/v1/oath-prepare",unlock,1)==S::Ok && written==8); std::copy_n(reply.data(),8,token.data()); CHECK(complete()); };
 	const auto auth=[&](){ CHECK(call("/api/v1/oath-auth-begin",token.data(),8)==S::Ok && written==4); std::uint32_t attempt=0; for(unsigned i=0;i<4;++i){ attempt|=std::uint32_t(reply[i])<<(8*i); } CHECK(complete()); const auto ticket=coordinator.beginAuthentication(p.channel,p.transport,attempt,now()); CHECK(ticket && owner.complete(p.channel,attempt,true,now()) && coordinator.finishAuthentication(ticket,true)); };
 	const auto commit=[&](){ return call("/api/v1/oath-commit",token.data(),8); };
-	CHECK(call("/api/v1/oath-prepare",unlock,1)==S::Denied && !written); complete(); CHECK(lifecycle.configureFeature(true,false,{100000,200000}));
+	const auto state=[&](unsigned expected){ CHECK(call("/api/v1/oath-feature-status",nullptr,0)==S::Ok && written==1 && reply[0]==expected && complete()); };
+	state(0); CHECK(call("/api/v1/oath-prepare",unlock,1)==S::Denied && !written); complete(); CHECK(lifecycle.configureFeature(true,false,{100000,200000})); state(1);
 	CHECK(call("/api/v1/oath-prepare",unlock,0)==S::Invalid); complete();
 	prepare(); CHECK(coordinator.physical(1,now())); CHECK(commit()==S::Denied && !lifecycle.featureLease(now())); complete();
 	prepare(); auth(); CHECK(commit()==S::Denied && !lifecycle.featureLease(now())); complete();
@@ -193,7 +194,17 @@ void testDerivedKey(){
 	const auto sample=[&](std::uint64_t pressed){ ++ms; return service.samplePhysicalHid(bindings,pressed,hid,[&](){ return usb; },[](){ return 0u; },guard); };
 	CHECK(!sample(0) && !sample(1u<<3) && sample(0) && hid.blocked() && store.generation==4); hid.cancel();
 	CHECK(service.list(p,entries,generation) && generation==4 && entries[0].id==1);
+	state(2); lifecycle.lockManager(); state(2);
+	CHECK(call("/api/v1/oath-feature-lock",unlock,1)==S::Invalid && lifecycle.featureLease(now())); complete();
+	CHECK(call("/api/v1/oath-feature-lock",nullptr,0)==S::Ok && written==1 && reply[0]==1 && !lifecycle.featureLease(now())); CHECK(!complete(false)); state(1);
+	CHECK(!service.syncPhysicalBindings(bindings,guard) && !bindings.lookup(0,3));
+	CHECK(lifecycle.unlockManager(1,now,guard,loadRoot));
+	prepare(); auth(); CHECK(coordinator.physical(6,now())); CHECK(commit()==S::Ok && complete());
+	CHECK(call("/api/v1/oath-feature-status",nullptr,0)==S::Ok && reply[0]==2); lifecycle.lockFeature(); CHECK(!complete()); state(1);
+	prepare(); auth(); CHECK(coordinator.physical(7,now())); CHECK(commit()==S::Ok && complete());
+	CHECK(call("/api/v1/oath-feature-lock",nullptr,0)==S::Ok && reply[0]==1 && complete());
+	prepare(); auth(); CHECK(coordinator.physical(8,now())); CHECK(call("/api/v1/oath-feature-lock",nullptr,0)==S::Ok && complete()); CHECK(commit()==S::Denied); complete();
 	// 破損した最新保存庫では解除を成立させない。旧解除も破棄する。
-	store.fault=true; prepare(); auth(); CHECK(coordinator.physical(6,now())); CHECK(commit()==S::Failed && !lifecycle.featureLease(now())); complete();
+	store.fault=true; prepare(); auth(); CHECK(coordinator.physical(9,now())); CHECK(commit()==S::Failed && !lifecycle.featureLease(now())); complete();
 }
 int main(){ testBindings(); testHttp(); testDerivedKey(); std::cout<<"OATH bound Manager PASS\n"; }
