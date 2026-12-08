@@ -3,9 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 namespace keycore {
+template<std::size_t Capacity> class OathBindingImage;
 // 通常キーマップの4Bアクションとは分離した個体専用割当。共有用キーマップには含めない。
 template<std::size_t Capacity> class OathKeyBindings {
 	static_assert(Capacity>0,"empty OATH binding table");
+	friend class OathBindingImage<Capacity>;
 	struct Entry { std::uint8_t layer=0,key=0; std::uint64_t id=0; };
 	std::array<Entry,Capacity> entries_{};
 	std::uint64_t generation_=1;
