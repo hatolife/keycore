@@ -4,6 +4,7 @@
 #include <vault_key.hpp>
 #include <record_output.hpp>
 #include <paired_data_transition.hpp>
+#include <paired_enrollment.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/md.h>
@@ -24,6 +25,8 @@ using Aead=VaultMbedTlsAead;
 class Aead {
 	struct Context { EVP_CIPHER_CTX* ctx=EVP_CIPHER_CTX_new(); ~Context(){ EVP_CIPHER_CTX_free(ctx); } };
 public:
+	bool seal(const std::uint8_t* key,const std::uint8_t* nonce,const std::uint8_t* aad,std::size_t size,const std::uint8_t* in,std::uint8_t* out,std::uint8_t* tag){ return seal(key,nonce,aad,size,in,32,out,tag); }
+	bool open(const std::uint8_t* key,const std::uint8_t* nonce,const std::uint8_t* aad,std::size_t size,const std::uint8_t* in,const std::uint8_t* tag,std::uint8_t* out){ return open(key,nonce,aad,size,in,32,tag,out); }
 	bool seal(const std::uint8_t* key,const std::uint8_t* nonce,const std::uint8_t* aad,std::size_t size,const std::uint8_t* in,std::size_t length,std::uint8_t* out,std::uint8_t* tag){
 		Context c; int n=0,m=0; std::uint8_t tail[16]{};
 		return c.ctx && EVP_EncryptInit_ex(c.ctx,EVP_aes_256_gcm(),nullptr,key,nonce)==1 && EVP_EncryptUpdate(c.ctx,nullptr,&n,aad,static_cast<int>(size))==1 && EVP_EncryptUpdate(c.ctx,out,&n,in,static_cast<int>(length))==1 && n==static_cast<int>(length) && EVP_EncryptFinal_ex(c.ctx,tail,&m)==1 && m==0 && EVP_CIPHER_CTX_ctrl(c.ctx,EVP_CTRL_GCM_GET_TAG,16,tag)==1;
@@ -67,7 +70,7 @@ struct Anchor {
 	}
 };
 // 再試行でもテスト用nonceを使い回さない。製品乱数源ではない。
-struct Rng { std::uint64_t next=1; bool operator()(std::uint8_t* p,std::size_t n){ if(n!=12){ return false; } std::fill_n(p,n,0); for(unsigned i=0;i<8;++i){ p[i]=static_cast<std::uint8_t>(next>>(8*i)); } ++next; return true; } };
+struct Rng { std::uint64_t next=1; bool operator()(std::uint8_t* p,std::size_t n){ if(n!=12 && n!=16 && n!=32){ return false; } std::fill_n(p,n,0); for(unsigned i=0;i<8;++i){ p[i]=static_cast<std::uint8_t>(next>>(8*i)); } ++next; return true; } };
 struct Virgin { bool& value; bool operator()(){ return value; } };
 using Log=ManagerOwnerAnchoredLog<N+61,Page,Flash,Auth,Anchor>;
 using Store=VaultAnchoredSnapshotStore<N,4,Page,Flash,Auth,Anchor,Virgin>;
@@ -170,4 +173,43 @@ void testPair(){
 	CHECK(!vault.verify()); Vault changed(oath,newDek,aead,rng,guard,registry); OathKeyBindings<4> map; CHECK(changed.readBindings(map,gen) && gen==4 && map.lookup(0,3)==id);
 	CHECK(!general.load(plain,gen,root,aead,guard) && general.load(plain,gen,newRoot,aead,guard) && gen==3);
 }
-int main(){ testRegistry(); testPair(); std::cout<<"OATH anchored registry PASS\n"; }
+void testEnrollment(){
+	using Codec=OathPairedData<64,N>; using Pair=ManagerPairedLog<252,Codec::Image{}.size(),Page,Flash,Auth,Flash,Auth,PairAnchor>;
+	Flash ownerFlash,dataFlash; Auth ownerAuth,dataAuth; ownerAuth.key.fill(0x42); dataAuth.key.fill(0x43); PairAnchor anchor; Rng rng; Aead aead; bool virgin=true,permit=true;
+	Pair pair(ownerFlash,ownerAuth,dataFlash,dataAuth,anchor); const auto factory=[&](){ return virgin; }; const auto allowed=[&](){ return permit; };
+	using Initial=ManagerPairedEnrollmentStore<Pair,decltype(allowed),decltype(factory)>; Initial initial(pair,allowed,factory,8);
+	const std::array<VaultSnapshotSpec,1> gs{{{1,8}}}; const std::array<VaultSnapshotSpec,4> os{{{1,32},{2,OathRecordBytes},{3,OathRecordBytes},{4,OathBindingImage<4>::Bytes}}};
+	const std::uint8_t value[]={1,2,3}; const VaultSnapshot<64,1>::Records gr{{{1,value,3}}}; const Registry registry({0x53533434u,5,44,0x3fffffu&~((1u<<18)|(1u<<20)|(1u<<21))});
+	using Policy=OathPairedInitialPolicy<64,N,1,2,4>; ManagerAccess access({true,true,false}); CHECK(access.select(ManagerMode::Secure,true));
+	ManagerEnrollment<Initial,Aead,Policy> enrollment(access,initial,aead,8,Policy(gs,gr,10,os,{{1,2,3,4}},20,registry));
+	const auto* password=reinterpret_cast<const std::uint8_t*>("test passphrase"); const auto* changedPassword=reinterpret_cast<const std::uint8_t*>("new passphrase!");
+	const auto clock=[](){ return 100u; }; const auto live=[](std::uint64_t channel){ return channel==1; }; const auto begin=[&](){ return enrollment.begin(1,ManagerTransport::VerifiedHttps,true,clock,live,password,15,ManagerKdfMin,rng); };
+	using C=EnrollmentCommit; using S=EnrollmentStoreState; SecretBuffer<32> token,wrong,wrap,root,recovered,dek;
+	CHECK(begin() && enrollment.takeRecovery(1,clock,live,token) && !enrollment.confirmRecovery(1,clock,live,wrong.data(),wrong.size()) && initial.initialState()==S::Virgin);
+	CHECK(begin() && enrollment.takeRecovery(1,clock,live,token) && enrollment.confirmRecovery(1,clock,live,token.data(),token.size()));
+	permit=false; CHECK(enrollment.commit(1,clock,live,allowed)==C::Denied && initial.initialState()==S::Virgin && !anchor.current.owner.revision && !anchor.current.data.revision); permit=true;
+	CHECK(begin() && enrollment.takeRecovery(1,clock,live,token) && enrollment.confirmRecovery(1,clock,live,token.data(),token.size()) && enrollment.commit(1,clock,live,allowed)==C::Saved);
+	virgin=false; CHECK(initial.initialState()==S::Occupied && anchor.current.owner.revision==1 && anchor.current.data.revision==1);
+	ManagerPairedOwnerView<Pair> ownerView(pair); using Owner=ManagerOwnerStore<decltype(ownerView),decltype(allowed),decltype(factory)>; Owner owner(ownerView,allowed,factory,8); RecoverySnapshot saved; CHECK(owner.loadRecovery(saved));
+	VaultKeySlots slots; CHECK(decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()));
+	CHECK(verifyManagerCredential(saved.owner.credential,1,password,15,&wrap)==ManagerVerifyResult::Match && unwrapVaultKey(root,slots.owner,saved.binding,wrap,aead));
+	CHECK(deriveRecoveryWrappingKey(token,wrap) && unwrapVaultKey(recovered,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrap,aead) && mbedtls_ct_memcmp(root.data(),recovered.data(),32)==0);
+	const auto vaultId=saved.binding.vault; const OathVaultKey key(vaultId,20); CHECK(key.derive(dek,root));
+	OathPairedDataView<Pair,64,N,false> gv(pair); OathPairedDataView<Pair,64,N,true> ov(pair);
+	OathPairedSnapshotStore<64,N,1,Pair,decltype(factory),false> general(gv,factory,gs,vaultId,10);
+	using OS=OathPairedSnapshotStore<64,N,4,Pair,decltype(factory),true>; OS oath(ov,factory,os,vaultId,20); using Vault=OathRegistryVault<N,2,OS,Aead,Rng,decltype(allowed),Registry>; Vault vault(oath,dek,aead,rng,allowed,registry);
+	SecretBuffer<64> plain; std::uint32_t generation=0; CHECK(general.load(plain,generation,root,aead,allowed) && generation==1 && vault.verify());
+	OathKeyBindings<4> map; CHECK(vault.readBindings(map,generation) && generation==1 && !map.lookup(0,3));
+	SecretBuffer<OathRecordBytes> record; auto* p=record.data(); p[0]='K'; p[1]='C'; p[2]='O'; p[3]='A'; p[4]=1; p[5]=static_cast<std::uint8_t>(OathKind::Hotp); p[7]=6; p[10]=20; p[14]=1; p[288]='a'; std::memcpy(p+544,"12345678901234567890",20);
+	std::uint64_t id=0; dataFlash.budget=Frame; CHECK(vault.insert(1,record,id)==W::Saved); dataFlash.budget=Frame; CHECK(vault.setBinding(2,0,3,id)==W::Saved);
+	// 既存の復旧状態機械はルート鍵を維持し、資格情報だけを更新する。
+	const auto before=dataFlash.slots; const auto dataAnchor=anchor.current.data; ownerFlash.budget=Frame; ManagerOwnerSession session(access); ManagerRecovery<Owner,Aead> recovery(access,owner,aead,8,session); SecretBuffer<32> nextToken;
+	CHECK(recovery.begin(1,ManagerTransport::VerifiedHttps,true,clock,live,token,changedPassword,15,ManagerKdfMin,rng));
+	CHECK(recovery.takeRecovery(1,clock,live,nextToken) && recovery.confirmRecovery(1,clock,live,nextToken.data(),nextToken.size()) && recovery.commit(1,clock,live,allowed)==C::Saved);
+	CHECK(dataFlash.slots==before && anchor.current.data==dataAnchor && owner.loadRecovery(saved) && saved.binding.generation==2);
+	CHECK(decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()) && verifyManagerCredential(saved.owner.credential,2,changedPassword,15,&wrap)==ManagerVerifyResult::Match && unwrapVaultKey(recovered,slots.owner,saved.binding,wrap,aead) && mbedtls_ct_memcmp(root.data(),recovered.data(),32)==0);
+	CHECK(deriveRecoveryWrappingKey(token,wrap) && !unwrapVaultKey(recovered,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrap,aead));
+	CHECK(deriveRecoveryWrappingKey(nextToken,wrap) && unwrapVaultKey(recovered,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrap,aead) && mbedtls_ct_memcmp(root.data(),recovered.data(),32)==0);
+	CHECK(key.derive(dek,recovered) && vault.readBindings(map,generation) && generation==3 && map.lookup(0,3)==id);
+}
+int main(){ testRegistry(); testPair(); testEnrollment(); std::cout<<"OATH anchored registry PASS\n"; }
