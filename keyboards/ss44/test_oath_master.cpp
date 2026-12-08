@@ -100,6 +100,17 @@ void testSplitCycle(){
 	CHECK(f.service.draining && !f.service.pressReady && queued==1 && f.session.held);
 }
 #ifdef SS44_FIDO_LOCAL_PRESENCE
+void testConditionalFixedTiming(){
+	Fixture f; auto& m=f.master; const auto bit=1u<<3; bool raw=false;
+	auto scan=[&](std::uint32_t now){ m.scan(now,1,10,[&](std::size_t r){ f.row=r; },[&](std::size_t c){ return raw && !f.row && c==3; },[](std::size_t){}); };
+	scan(0); scan(5); scan(10); m.beginConditionalPresence(bit); m.phaseConditionalPresence(true,false);
+	raw=true; scan(11); scan(12); CHECK(!m.conditionalPresenceSeen() && !m.conditionalPresenceFailed());
+	scan(17); scan(21); CHECK(m.conditionalPresenceSeen()==bit && !m.conditionalPresenceFailed());
+	m.phaseConditionalPresence(true,true); m.endConditionalPresence(true,false);
+	raw=false; scan(22); scan(23); CHECK(!m.inputsReleased(23,true) && !m.reports().front());
+	scan(28); scan(32); scan(37); scan(42); CHECK(m.inputsReleased(42,true) && !m.reports().front());
+	raw=true; scan(43); scan(44); CHECK(m.report().keys[0]==4);
+}
 void testFidoPriority(){
 	Fixture f; const auto bit=1u<<3;
 	f.steps(0,3); CHECK(f.master.oathCaptureActive(bit));
@@ -112,7 +123,7 @@ void testFidoPriority(){
 int main(){
 	testMaster(); testSplitCycle();
 #ifdef SS44_FIDO_LOCAL_PRESENCE
-	testFidoPriority();
+	testFidoPriority(); testConditionalFixedTiming();
 #endif
 	std::cout<<"SS44 OATH Master PASS\n";
 }

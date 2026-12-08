@@ -8,6 +8,7 @@ template<std::size_t N> class OathLocalCapture {
 	LocalCapture<N> capture_;
 	std::uint32_t approval_=0,otp_=0;
 public:
+	bool requested() const{ return capture_.requested(); }
 	void request(std::uint32_t mask){
 		if(mask==approval_ && !mask){ return; }
 		if(mask && otp_){ otp_=0; capture_.request(0); }

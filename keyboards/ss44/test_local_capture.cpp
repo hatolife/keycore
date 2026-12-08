@@ -94,8 +94,14 @@ void testIndependentPhysicalSample(){
 	scan(5); scan(10); raw=true; scan(11); scan(12);
 	CHECK(master.takeLocalPhysical(12,sample) && sample.raw==1 && !sample.stable && master.report()==Report{});
 	scan(17); scan(21); CHECK(master.takeLocalPhysical(21,sample) && sample.raw==1 && sample.stable==1);
-	raw=false; scan(22); scan(23); CHECK(!master.takeLocalPhysical(23,sample));
+	raw=false; scan(22); scan(23); CHECK(master.takeLocalPhysical(23,sample) && !sample.raw && sample.stable==1);
 	CHECK(!master.inputsReleased(23,true)); scan(28); scan(32); scan(37); scan(42); CHECK(master.inputsReleased(42,true));
+	master.requestLocalCapture(0); raw=true; scan(43); scan(44); CHECK(master.report().keys[0]==4);
+	// 捕捉開始前に通常出力へ渡した押下は、変更後も通常の解放を維持する。
+	master.requestLocalCapture(1); raw=false; scan(45); scan(46); CHECK(master.report()==Report{});
+	for(unsigned t=50;t<=65;t+=5){ scan(t); }
+	// 捕捉中の短い生入力を通常の短い時間で確定しない。
+	raw=true; scan(66); scan(67); raw=false; scan(68); scan(69); CHECK(master.takeLocalPhysical(69,sample) && !sample.raw && !sample.stable);
 }
 int main(){
 	testIndependentPhysicalSample(); testCapture(); testGap(); testLogicalOutput(); testFreshness();

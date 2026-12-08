@@ -74,6 +74,7 @@ class Master {
 	struct MacroEmit { Master* self; void operator()(std::size_t slot,keycore::Action a,bool down) const{ self->emitFromSlot(KeyCount+1+slot,a,down); } };
 #endif
 	std::array<keycore::Debounce,KeysPerSide> debounce_{},physicalDebounce_{};
+	std::uint32_t physicalRoutes_=0;
 	keycore::Matrix matrix_{MatrixMap.data(),debounce_.data(),Rows,Cols,KeysPerSide};
 	std::array<keycore::TapState,KeyCount> states_{};
 	keycore::LayerMap layers_;
@@ -392,14 +393,27 @@ public:
 #endif
 	// 二つの時間は信頼済みボード走査から指定する。利用者設定にはまだ公開しない。
 	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,std::uint32_t physicalDelay,Select select,Read read,End end){
-		auto observe=[&](std::size_t key,bool raw,std::uint32_t t){ physicalDebounce_[key].update(raw,t,physicalDelay); };
+		// 捕捉の開始・終了を挟んでも、一つの物理押下の判定時間を途中で変更しない。
+		bool fixed=false;
+#ifdef SS44_LOCAL_CAPTURE_PREVIEW
+		fixed=capture_.requested();
+#endif
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+		fixed=fixed || conditionalPresence_.active();
+#endif
+		auto policy=[&](std::size_t key,bool raw,std::uint32_t t){
+			physicalDebounce_[key].update(raw,t,physicalDelay);
+			const auto bit=std::uint32_t{1}<<key; const auto& normal=debounce_[key];
+			if(raw && !normal.candidate && !normal.stable){ if(fixed){ physicalRoutes_|=bit; }else{ physicalRoutes_&=~bit; } }
+			if(physicalRoutes_&bit){ return physicalDelay; } return delay;
+		};
 #ifdef SS44_TAP_DANCE_PREVIEW
 		bootRestoreOpen_=false;
 		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
 #endif
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 		capture_.begin(now);
-		matrix_.scanObserved(now,delay,select,read,end,observe,[&](keycore::Event e){ if(capture_.forward(e)){ inputEvent(e,true); } });
+		matrix_.scanWithPolicy(now,select,read,end,policy,[&](keycore::Event e){ if(capture_.forward(e)){ inputEvent(e,true); } });
 		physical_.capture(now,physicalDebounce_);
 		LocalPhysicalSample sample;
 		if(!physical_.take(sample)){ physical_.reset(); }else{
@@ -408,7 +422,7 @@ public:
 			if(!capture_.finish(sample)){ physical_.reset(); }else{ physical_.capture(now,physicalDebounce_); }
 		}
 #else
-		matrix_.scanObserved(now,delay,select,read,end,observe,[&](keycore::Event e){ inputEvent(e,true); });
+		matrix_.scanWithPolicy(now,select,read,end,policy,[&](keycore::Event e){ inputEvent(e,true); });
 #endif
 		quiet_.sample(now,physicalDelay,physicalDebounce_);
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
