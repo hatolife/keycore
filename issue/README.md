@@ -104,7 +104,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0027](0027-passkey-metadata.md) | M4 | パスキーのメモ・付加情報 (D/G) | 作業中 | C++台帳検証・Secure HTTP読取/編集・GUI・CM照合単体試験済み、製品の認証済みCM結合/Flash/TLS残り | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | M4 | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録/復旧HTTP/UI・予約付き再認証のホスト合格。個体鍵保存参照実装を追加。製品アンカー/操作発行残り。 | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | M1/M2/M3 | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
-| [0030](0030-entropy.md) | M4 | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | ROSCクロック/収集故障注入・実CTR_DRBG負試験合格、拡張スタックARM3構成生成済み。実機評価残り。 | [0089](0089-expansion.md) |
+| [0030](0030-entropy.md) | M4 | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | Vault X448必須再シード・出力消去の故障注入合格。残存暗号経路・Manager製品結合・最新CTAP/ARM・実機評価残り。 | [0089](0089-expansion.md) |
 | [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | KCH/KCE v2と入力拡張の暗号化バックアップ往復合格。製品アンカー/入出力・復元GUI残り。 | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP/TLS鍵失効・乱数失敗時消去・用途限定解除世代を局所検証。製品統合・実機残り。 | [0031](0031-encrypted-backup.md) |
