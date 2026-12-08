@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: SS44 MasterのOTP専用走査・承認競合・HID待機を局所結合検証。実周期/左右通信・保護Store/鍵提供・ARM/実機残り。
+進捗: SS44左右通信とOTP取得/配送保留の周期結合試験合格。製品周期・鍵提供/保護保存・割当永続化・ARM/実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -189,3 +189,12 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_tinyusb_ke
 - [95daa62](https://github.com/hatolife/keycore/commit/95daa62ae5cc812ad2f24b128afb3b89bcd74f6b)、[1cf57d0](https://github.com/hatolife/keycore/commit/1cf57d06e7eee0b8ff3de0db2b9565800a6973e4): SS44 Masterの選択式SS44_OATH_HID_PREVIEWで実捕捉器を共有。通常承認とOTPで実走査サンプルを単回かつ別経路消費する。FIDO条件付き承認は入力待ちを含む要求全期間でOTP捕捉を拒否する。未選択のMasterに追加状態を持たせない。評価用コンパイル定義はホスト試験だけに設定し、製品を有効化しない。
 - GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan局所試験: ss44_oath_scan（実デバウンス/捕捉器/物理選択、模擬Master/サービス）2/2、oath_manager_service（実共通サービス、模擬Store/USB/HMAC、既設libmbedcrypto.so.16のzeroize）2/2、ss44_oath_master（実Master/Matrix/TapHold/LayerMap/ReportQueue、模擬サービス・右側解放・USB配送）6/6（6KRO、6KRO+FIDO、NKRO+FIDOを各2）、既存SS44ホスト通常入力6/6（未選択、通常捕捉選択、OTP捕捉選択を各2）。計16/16 PASS。取得依存・変更ソース・試験のblob照合済み。CTestへ新規試験登録済み。全CMake、固定依存、ARM生成、実機は未実施。
 - 製品前提: master.cppの実周期呼出し・通常HID送信経路・実USB記述子接続、OATH専用保護Store/用途別鍵提供、割当認可と永続化、実行時RAM、全体回帰。左右通信では応答待ち中にremoteRawReleasedがfalseになるため、現状の厳密な解放条件では選択・配送が頻繁に中断され得る。応答待ちと明示非解放/通信失効を区別し、未知時は取得・新規OTP転送を行わず待機する設計と検証が必要。物理出力は左側単独押下、論理入力停止を満たすレイヤーに限定（保持中のレイヤーキーとの組合せ等は未対応）。実製品有効化・実機合格とは区別する。
+
+## 2026-12-08 左右通信の応答待ちとOTP取得・配送の保留
+
+- [9087852](https://github.com/hatolife/keycore/commit/9087852025ea683e7bcb3781511262c87bb2d99c): 共通HID配送に新規数字押下の一時保留を追加。待機中も認可・接続・TOTP時刻窓・5秒期限を検査し、保留中の押下済みキーは解放する。取得やHOTP保存を再実行せず、共有読取り排他を維持。物理/Manager両出力元に共通入力生存条件を適用する。
+- [e903ff4](https://github.com/hatolife/keycore/commit/e903ff4ecdbab853c962691b88ef55d853e64714): SplitReleaseStateにUnavailable/Waiting/Releasedを追加。従来の厳密なremoteRawReleased/remoteRawActive判定と通信形式は維持する。正常な直前の全解放証拠と送受信期限内の未完了要求が揃う場合だけWaitingとし、新規数字の許可には使わない。破損/異常バイト、期限切れ、別応答、非解放、初回未確認ではUnavailable。異常を観測した要求は後から正常応答を受けても新APIでは復活させず、次の正常な要求から復帰する。
+- [6451403](https://github.com/hatolife/keycore/commit/6451403dc610a32eaf0504069c199f75ac02847c): SS44のOathScanとOathPhysicalTrigger/Serviceで物理押下・全解放後の確定を保留。待機中の再押下、別キー、解除/割当等の世代変更や通信失効で破棄。最新全解放確認と生存検査を揃えた場合だけ取得/保存へ進む。
+- [1559e5e](https://github.com/hatolife/keycore/commit/1559e5e5f7479aa6bd5c9e0057931fd262dc187d): 送信期限切れをtick前にも拒否。実SS44 Master/Matrix/キー処理・SplitBusMaster/Slave・OathScan/Triggerを模擬半二重ポートで周期接続し、連続ポーリングでの取得成立、待機時の新規数字停止、通信断時の中止を確認。USBとサービスはこの周期試験では模擬。実共通OathManagerService/Coordinator/Lifecycleの別結合試験では待機中のHOTP世代不変・配送排他・再開を確認。
+- GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan: oath_manager_service 2/2、oath_hid_session 2/2、split_raw_state 2/2、ss44_oath_scan 2/2、ss44_oath_master 6/6（6KRO、6KRO+FIDO、NKRO+FIDO）、既存split_protocol/transport/bus/remote_release/raw_release/oath_key_binding 12/12、計26/26 PASS。取得元・変更ソースのGit blob照合済み。サービス試験は既設Mbed TLS 3.6.5のzeroizeのみ。固定版全体試験・ARM・実機は未実施。
+- 残り: master.cpp実周期と通常HIDの配線、OATH専用の鍵提供/保護Store、Manager Secure入口、割当認可・永続化、全体回帰・ARM・実機。右側の証拠は入力競合防止に限定し物理承認として使用しない。分割通信自体を暗号認証された経路とはみなさない。追加状態の実ARM RAM費用は未測定。製品有効化は行わない。
