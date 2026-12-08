@@ -1,6 +1,7 @@
 #pragma once
 #include <history_compact_snapshot.hpp>
 #include <history_compact_edit.hpp>
+#include <history_compact_import.hpp>
 #include <history_store.hpp>
 namespace keycore {
 enum class CompactHistorySource { Invalid, LegacyV1, CompactV2, Empty, Legacy8KiB };
@@ -159,6 +160,14 @@ public:
 		if(result==HistorySnapshotResizeStatus::Unchanged){ return finish(R::Unchanged); }
 		if(result==HistorySnapshotResizeStatus::Invalid){ return finish(R::Invalid); }
 		if(result!=HistorySnapshotResizeStatus::Ready){ return finish(R::Conflict); }
+		return reserve(candidate,guard);
+	}
+	// 信頼済み復元処理が固定した候補だけを受理する。予約時の全画像を内部ジャーナル領域で照合する。
+	template<class Guard> R beginPreparedImport(const Payload& expected,const Payload& candidate,InputExtensionsConfig& scratch,bool confirmed,Guard guard){
+		if(blocked()){ return R::Conflict; }
+		if(!confirmed || !guard()){ return finish(R::Denied); }
+		if(!geometryMatches() || !HistoryCompactImport<Codec>::prepared(codec_,expected,candidate,board_,geometry_,scratch)){ return finish(R::Invalid); }
+		if(!journal_.matchesCommitted(backend_,expected)){ return finish(R::Conflict); }
 		return reserve(candidate,guard);
 	}
 	void abort(){ if(pending()){ journal_.abortSave(); finish(R::Aborted); } }

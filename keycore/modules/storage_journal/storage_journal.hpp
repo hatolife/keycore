@@ -108,8 +108,9 @@ public:
 		static_assert(Sector>=Page && Sector%Page==0 && VerifyBytes>=Page && VerifyBytes%Page==0,"invalid prepared save geometry");
 		return advanceSaveImpl(b,guard,Sector,[&](unsigned slot,std::size_t offset){ return b.eraseSector(slot,offset); },VerifyBytes);
 	}
-	// 読取り失敗・曖昧な世代・破損マーカーを未確定状態から区別する。
-	template<class Backend> JournalLoadStatus loadStatus(Backend& b,Payload& out){
+private:
+	// 確定画像を内部の既存作業領域へ読み込む。外部Payloadを追加確保しない。
+	template<class Backend> JournalLoadStatus loadSelected(Backend& b){
 		using S=JournalLoadStatus;
 		if(pending()){ return S::Invalid; }
 		Record a,brec; if(!read(b,0,a) || !read(b,1,brec)){ return S::Invalid; }
@@ -117,9 +118,18 @@ public:
 		if(slot==-1 && a.blank && brec.blank){ return S::Uncommitted; }
 		if(slot<0){ return S::Invalid; }
 		if(slot==0){ Record selected; if(!read(b,0,selected) || !selected.valid || selected.generation!=a.generation){ return S::Invalid; } }
-		std::copy_n(body_.begin()+8,N,out.begin()); return S::Valid;
+		return S::Valid;
+	}
+public:
+	// 読取り失敗・曖昧な世代・破損マーカーを未確定状態から区別する。
+	template<class Backend> JournalLoadStatus loadStatus(Backend& b,Payload& out){
+		const auto result=loadSelected(b);
+		if(result==JournalLoadStatus::Valid){ std::copy_n(body_.begin()+8,N,out.begin()); }
+		return result;
 	}
 	template<class Backend> bool load(Backend& b,Payload& out){ return loadStatus(b,out)==JournalLoadStatus::Valid; }
+	// 予約時に保持した画像と最新確定画像の全バイトを照合する。呼出し側が共有排他を保証する。
+	template<class Backend> bool matchesCommitted(Backend& b,const Payload& expected){ return loadSelected(b)==JournalLoadStatus::Valid && std::equal(expected.begin(),expected.end(),body_.begin()+8); }
 	// 古い有効スロットは消さず、書き込みと読み戻しが成功した後だけコミットマーカーを書く。
 	template<class Backend> bool save(Backend& b,const Payload& data){
 		if(!beginSave(b,data)){ return false; }

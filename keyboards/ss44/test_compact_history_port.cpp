@@ -375,6 +375,19 @@ void testCompactImport(){
 	CHECK(Import::whole(f.codec,base,added,BoardId,3,Geometry,f.scratch,f.candidate)==I::Ready && f.candidate==added);
 	CHECK(Import::whole(f.codec,initial,legacy,BoardId,2,Geometry,f.scratch,f.candidate)==I::Unchanged && f.candidate==added);
 	CHECK(Import::whole(f.codec,base,added,BoardId,2,Geometry,f.scratch,f.candidate)==I::Conflict && f.candidate==added);
+	// 復元候補を既存の二重バンクへ段階確定し、競合・中断時に旧画像を維持する。
+	const auto ops=p.operations; auto no=[](){return false;};
+	CHECK(f.service.beginPreparedImport(base,added,f.scratch,false,yes)==R::Denied && p.operations==ops);
+	CHECK(f.service.beginPreparedImport(base,added,f.scratch,true,no)==R::Denied && p.operations==ops);
+	CHECK(f.service.beginPreparedImport(initial,base,f.scratch,true,yes)==R::Invalid && p.operations==ops);
+	CHECK(f.service.beginPreparedImport(added,full,f.scratch,true,yes)==R::Conflict && p.operations==ops);
+	CHECK(f.service.beginPreparedImport(base,added,f.scratch,true,yes)==R::Pending && p.operations==ops);
+	CHECK(f.service.advance(yes)==R::Pending && p.operations==ops+1);
+	CHECK(f.service.advance(no)==R::Aborted);
+	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2 && f.current==base);
+	CHECK(f.service.beginPreparedImport(base,added,f.scratch,true,yes)==R::Pending); f.finish();
+	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2 && f.current==added);
+	Fixture reboot(p); CHECK(reboot.boot(p)==S::CompactV2 && reboot.current==added && reboot.runtime.matches(reboot.active(),reboot.compare,Reserved));
 	// 保護された世代を同じIDの異なる内容で置換できない。
 	Codec::View protectedView{}; CHECK(f.codec.decode(BoardId,Geometry,added,f.scratch,protectedView)); protectedView.entries[2].info.protectedEntry=true;
 	Codec::Payload protectedImage{}; CHECK(f.codec.encode(BoardId,Geometry,protectedView,f.scratch,protectedImage));
