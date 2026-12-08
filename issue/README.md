@@ -45,7 +45,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0018](0018-ctap-e2e.md) | A/C/M4 | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小CTAP18/18・単体5/5・物理承認模擬済み、0007/0030統合後回帰残り | [0014](0014-prehardware-a-g.md) |
 | [0019](0019-ss44-consumer.md) | E/M4 | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | 初期統合共通UF2生成・ホスト回帰合格。SS44実機は0068等、Secure/保護設定永続化等は初期実装後。 | [0014](0014-prehardware-a-g.md) |
 | [0020](0020-online-configurator.md) | D | オンライン設定ツール (D) | 完了 | 実験CLI/WebHID・安全停止・対象Pico ARM生成確認完了、製品統合/実機は関連チケット | [0014](0014-prehardware-a-g.md) |
-| [0021](0021-oath-expansion.md) | G/M4 | TOTP/HOTP拡張 (G) | 作業中 | 実HMAC・AES-GCM保存庫と取得処理を結合しホスト合格。製品アンカー・保存寿命/登録管理・Secure/HID残り。 | [0014](0014-prehardware-a-g.md) |
+| [0021](0021-oath-expansion.md) | G/M4 | TOTP/HOTP拡張 (G) | 作業中 | Manager登録・時刻・表示・HTTPS/UIとHID共通処理の局所試験済み。製品HID・保護保存・個別ポリシー・実機残り。 | [0014](0014-prehardware-a-g.md) |
 | [0022](0022-pre-hardware-validation.md) | F/M4 | 実機前の回帰・評価 (F) | 作業中 | 初期統合ホスト108+30件、修正後SS44 Clang ASan/UBSan 30件、Vial実ブラウザ4件、共通UF2生成・照合成功。未実施試験は継続追跡。 | [0014](0014-prehardware-a-g.md) |
 | [0023](0023-additional-modules.md) | G | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | D/G/M4 | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | Secure登録/復旧UI・実TLS・個体鍵暗号化保存/登録局署名のホスト合格。独立アンカー/製品配線残り。 | [0020](0020-online-configurator.md) |

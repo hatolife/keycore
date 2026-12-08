@@ -2,7 +2,7 @@
 
 親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
 状態: 作業中
-進捗: 実HMAC・AES-GCM保存庫と取得処理を結合しホスト合格。製品アンカー・保存寿命/登録管理・Secure/HID残り。
+進捗: Manager登録・時刻・表示・HTTPS/UIとHID共通処理の局所試験済み。製品HID・保護保存・個別ポリシー・実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -146,3 +146,7 @@ queueOathHidを追加。既存OathRecordOutputの同じインスタンスを借�
 ## 2026-12-08 OATH HID共有排他の引継ぎ
 
 OathHidSessionを追加。共有書込み排他内で配送を予約し、書込み終了後の同一同期処理で読取り排他を取得するまで数字を送信しない。引継ぎ失敗・認可失効・送信完了・取消で配送と排他を終了する。模擬Coordinator/Portと実配送処理を用いたGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、blob照合済み。実ManagerWriteCoordinatorとの結合、実物理承認・解除鍵・TinyUSB接続、全体回帰・ARM・実機は未完了。
+
+## 2026-12-08 M4〜M6の能力別再編
+
+TOTP/HOTP計算・台帳・Secure API/UI・物理キー割当/HID・共通保存更新・原子的HOTPカウンター更新はM4に残す。PC時刻同期を維持し外部RTCは0094。独立した高頻度巻戻し防止は0092 (M6)、RP2040外部アンカー候補は0098 (M4)、RP2350固有保護は0093 (M5)。実独立アンカー等の既存製品前提が未成立の場合は機密機能を無効のまま保持する。M4分類は製品HOTPの有効化承認ではない。実機は0070。
