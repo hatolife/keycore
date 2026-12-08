@@ -122,3 +122,12 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0099](0099-vial-extended-import.md) | M4 | Vial追加設定・未対応割当の移行 | 作業中 | 0009の未対応範囲を継承。一般タイミング/割当・製品形式・左右同期/保存残り。 | [0089](0089-expansion.md) |
 | [0100](0100-presence-expansion.md) | M4 | 追加物理承認方式と保護設定の製品統合 | 作業中 | 0007の追加物理承認・保護設定・動的方針・追加製品回帰を継承。 | [0089](0089-expansion.md) |
 | [0101](0101-ss44-expansion-integration.md) | M4 | SS44追加機能の製品統合 | 作業中 | 0019のSecure/保護設定・追加保存/履歴・追加入力の製品統合を継承。 | [0089](0089-expansion.md) |
+| [0102](0102-final-regression.md) | M4 | 最終回帰・実ブラウザHTTP受入（M1〜M3引継ぎ） | 作業中 | C++回帰・Linux ARM生成済み。Origin・全体回帰・0031一過性障害の確認残り。 | [0089](0089-expansion.md) |
+| [0103](0103-wsl-acceptance.md) | M4 | WSL実環境一括ビルド受入（M1〜M3引継ぎ） | 作業中 | Linux all 13 UF2照合済み。実WSL basic/allの実行・結果記録待ち。 | [0089](0089-expansion.md) |
+| [0104](0104-hardware-acceptance.md) | M4 | 実機受入・追加実機検証の集約（M1〜M3引継ぎ） | 作業中 | 旧0064の実機受入を継承。子11件の結果・未採用理由・不具合対応の集約待ち。 | [0089](0089-expansion.md) |
+| [0105](0105-pico-auth-acceptance.md) | M4 | Pico認証実機受入（M1〜M3引継ぎ） | 作業中 | 既存PIN・WebAuthn基本成功を継承。U2F・資格情報保持等の実機確認残り。 | [0104](0104-hardware-acceptance.md) |
+| [0106](0106-keyboard-acceptance.md) | M4 | キーボード入力実機受入（M1〜M3引継ぎ） | 作業中 | Pico基本入力7項目成功を継承。SS44全キー・Tap Dance・切断復帰・追加KRO等残り。 | [0104](0104-hardware-acceptance.md) |
+| [0107](0107-composite-acceptance.md) | M4 | 複合USB・物理承認実機受入（M1〜M3引継ぎ） | 作業中 | 既存複合USB/基本認証成功を継承。待機中入力・ローカル承認・追加構成の実機確認残り。 | [0104](0104-hardware-acceptance.md) |
+| [0108](0108-split-acceptance.md) | M4 | 左右共通UF2・分割通信実機受入（M1〜M3引継ぎ） | 未着手 | 左右共通UF2生成済み。左右同一UF2・分割通信・波形の実機確認未着手。 | [0104](0104-hardware-acceptance.md) |
+| [0109](0109-configuration-acceptance.md) | M4 | 設定通信・物理設定許可実機受入（M1〜M3引継ぎ） | 作業中 | Pico WebHID読取り成功を継承。SS44 RAM変更・設定許可・対応構成の実機確認残り。 | [0104](0104-hardware-acceptance.md) |
+| [0110](0110-manager-acceptance.md) | M4 | Manager実機連携受入（M1〜M3引継ぎ） | 作業中 | Pico NCM基本動作成功を継承。SS44 Basic RAM編集/Vial・追加Manager実機確認残り。 | [0104](0104-hardware-acceptance.md) |
