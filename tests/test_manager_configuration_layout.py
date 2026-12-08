@@ -65,7 +65,21 @@ def main():
 		page.get_by_label('Key ID',exact=True).select_option('27')
 		assert key5.get_attribute('aria-pressed') == 'false'
 		assert page.locator('[data-key-id="27"]').get_attribute('aria-pressed') == 'true'
+		nav = page.get_by_role('navigation',name='設定区分')
+		assert nav.get_by_role('button',name='キーマップ').get_attribute('aria-pressed') == 'true'
+		assert not page.get_by_label('判定時間 (ms)',exact=True).is_visible()
+		nav.get_by_role('button',name='入力時間・拡張').click()
+		assert not key5.is_visible()
 		page.get_by_text('詳細設定 (KCIX JSON)',exact=True).click()
+		page.get_by_label('Tap Hold判定時間 (ms)',exact=True).fill('440')
+		nav.get_by_role('button',name='Tap Dance',exact=True).click()
+		assert page.get_by_label('判定時間 (ms)',exact=True).is_visible()
+		nav.get_by_role('button',name='入力時間・拡張').click()
+		assert page.get_by_label('Tap Hold判定時間 (ms)',exact=True).input_value() == '440'
+		nav.get_by_role('button',name='Tap Dance',exact=True).click()
+		assert page.get_by_role('button',name='変更を予約').is_visible()
+		assert page.get_by_role('button',name='Flash保存を予約').is_visible()
+		assert '未適用' in page.locator('.manager-state').inner_text()
 		page.get_by_label('判定時間 (ms)',exact=True).fill('350')
 		page.get_by_role('button',name='Tap Dance時間を編集候補に反映').click()
 		assert 'Tap Dance時間を編集済み' in page.get_by_role('status').inner_text()
@@ -88,8 +102,10 @@ def main():
 			page.emulate_media(color_scheme=scheme)
 			for width in (320,375,768,1200):
 				page.set_viewport_size({'width':width,'height':800})
-				assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (scheme,width,page.evaluate('document.documentElement.scrollWidth'))
-				assert page.evaluate('''()=>Array.from(document.querySelectorAll('#editor button,#editor input,#editor textarea,#editor select')).filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})'''), (scheme,width)
+				for section in ('キーマップ','入力時間・拡張','Tap Dance','インポート'):
+					nav.get_by_role('button',name=section,exact=True).click()
+					assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (scheme,width,section,page.evaluate('document.documentElement.scrollWidth'))
+					assert page.evaluate('''()=>Array.from(document.querySelectorAll('#editor button,#editor input,#editor textarea,#editor select')).filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})'''), (scheme,width,section)
 		page.keyboard.press('Tab')
 		assert page.evaluate('document.activeElement.matches(":focus-visible")')
 		browser.close()

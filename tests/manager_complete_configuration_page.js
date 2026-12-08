@@ -25,11 +25,14 @@ async function main(){
 	const legacy=vm.runInContext('configurationPack(1,{board:0x53533434,keys:44,layers:5,actions:Array.from({length:220},()=>[0,0,0,0])},encodeDance([],{board:0x53533434,keys:44,layers:5}),new Uint8Array(0))',ctx);
 	ctx.legacy=legacy;current=vm.runInContext('configurationPack(2,configurationMap(legacy),configurationDance(legacy),new Uint8Array(0))',ctx);
 	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,,,,importFile,importButton]=root.children;
-	const extPanel=row.children[3],timing=extPanel.children[0],advanced=extPanel.children[1],extensions=advanced.children[2],extEdit=advanced.children[3];
+	const extPanel=row.children[3].children[1],timing=extPanel.children[0],advanced=extPanel.children[1],extensions=advanced.children[2],extEdit=advanced.children[3];
 	const [term,debounce,combo]=timing.children.slice(3,6).map(r=>r.children[0].children[0]),policy=timing.children[6].children[0],timingEdit=timing.children[7];
 	const keyLayout=row.children[2],keyButtons=keyLayout.children[2].children.flatMap(half=>half.children.slice(1).flatMap(line=>line.children));
 	assert.equal(keyButtons.length,44);assert.ok(keyButtons.every(b=>b.disabled));
 	await read.onclick();assert.ok(keyButtons.every(b=>!b.disabled));keyButtons[0].onclick();assert.equal(row.children[1].children[0].value,'5');row.children[1].children[0].value='0';row.children[1].children[0].onchange();assert.equal(extPanel.hidden,false);assert.match(status.textContent,/現用RAM設定を取得/);
+	const [navigation,summary]=root.children[1].children.slice(1),nav=navigation.children;
+	assert.equal(row.children[3].hidden,true);assert.equal(dance.hidden,true);assert.equal(importFile.hidden,true);const navCalls=calls.length;
+	nav[1].onclick();assert.equal(row.children[3].hidden,false);assert.equal(keyLayout.hidden,true);assert.equal(values.hidden,true);term.value='444';nav[2].onclick();assert.equal(dance.hidden,false);assert.equal(row.hidden,true);nav[1].onclick();assert.equal(term.value,'444');term.value='0';nav[0].onclick();assert.equal(keyLayout.hidden,false);assert.equal(values.hidden,false);assert.equal(calls.length,navCalls);
 	const named=values.children[0],kind=named.children[2].children[0],usage=named.children[3].children[0],target=named.children[4].children[0],mods=named.children[5].children.map(l=>l.children[0]),namedEdit=named.children[6],raw=values.children.slice(2).map(l=>l.children[0]);
 	const setNamed=(type,u,l,mask)=>{kind.value=type;usage.value=String(u);target.value=String(l);mods.forEach((m,i)=>m.checked=!!(mask&(1<<i)));kind.onchange();};
 	const namedCalls=calls.length;
@@ -38,7 +41,7 @@ async function main(){
 	}
 	setNamed('modtap',0,1,0);namedEdit.onclick();assert.match(status.textContent,/不正/);assert.deepEqual(raw.map(f=>Number(f.value)),[0,0,0,2]);
 	setNamed('normal',4,1,0);raw[0].value='5';namedEdit.onclick();assert.match(status.textContent,/詳細数値に未反映/);raw[0].value='0';edit.onclick();assert.match(status.textContent,/キー割当欄に未反映/);
-	setNamed('modtap',4,1,4);namedEdit.onclick();await prepare.onclick();assert.equal(namedEdit.disabled,true);assert.equal(kind.disabled,true);assert.deepEqual(Array.from(pending.slice(36,40)),[4,4,0,1]);const namedPending=pending.slice();setNamed('normal',5,1,0);namedEdit.onclick();assert.deepEqual(pending,namedPending);approved=true;await commit.onclick();assert.equal(kind.value,'modtap');assert.equal(usage.value,'4');assert.equal(mods[2].checked,true);
+	setNamed('modtap',4,1,4);namedEdit.onclick();await prepare.onclick();assert.equal(namedEdit.disabled,true);assert.equal(kind.disabled,true);assert.deepEqual(Array.from(pending.slice(36,40)),[4,4,0,1]);const namedPending=pending.slice();nav[3].onclick();assert.equal(importFile.hidden,false);assert.equal(commit.disabled,false);assert.match(summary.textContent,/RAM適用予約中/);nav[0].onclick();assert.deepEqual(pending,namedPending);setNamed('normal',5,1,0);namedEdit.onclick();assert.deepEqual(pending,namedPending);approved=true;await commit.onclick();assert.equal(kind.value,'modtap');assert.equal(usage.value,'4');assert.equal(mods[2].checked,true);
 	setNamed('normal',0,1,0);namedEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();assert.equal(prepare.disabled,true);assert.equal(kind.value,'normal');assert.equal(usage.value,'0');
 	assert.deepEqual([term.value,debounce.value,combo.value],['0','0','30']);assert.equal(timingEdit.disabled,false);assert.equal(policy.value,'hold');
 	const beforeCalls=calls.length;
@@ -82,7 +85,7 @@ async function main(){
 	importFile.files=[{size:legacy.length,arrayBuffer:async()=>legacy.buffer}];await importButton.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),16);assert.deepEqual(pending.slice(24+896+16,24+896+16+32),ext);approved=true;await commit.onclick();
 	await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/Flash保存完了/);
 	field.value='5';edit.onclick();await prepare.onclick();approved=true;lost=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(commit.disabled,true);await read.onclick();assert.equal(field.value,'5');
-	current=legacy;await read.onclick();assert.equal(extPanel.hidden,true);assert.equal(timingEdit.disabled,true);assert.equal(term.disabled,true);assert.equal(term.value,'');const legacyCalls=calls.length;term.value='500';timingEdit.onclick();assert.equal(calls.length,legacyCalls);assert.equal(prepare.disabled,true);
+	current=legacy;await read.onclick();nav[1].onclick();assert.equal(row.children[3].hidden,false);assert.match(row.children[3].children[0].textContent,/対応していません/);assert.equal(extPanel.hidden,true);assert.equal(timingEdit.disabled,true);assert.equal(term.disabled,true);assert.equal(term.value,'');const legacyCalls=calls.length;term.value='500';timingEdit.onclick();assert.equal(calls.length,legacyCalls);assert.equal(prepare.disabled,true);
 	console.log('Manager KCHI v2 configuration page PASS');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
