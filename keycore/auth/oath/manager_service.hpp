@@ -4,6 +4,7 @@
 #include "record_output.hpp"
 #include "format.hpp"
 #include "hid_session.hpp"
+#include "key_binding.hpp"
 #include "record_hid_output.hpp"
 #include "../secret/manager_secret_lifecycle.hpp"
 namespace keycore {
@@ -17,7 +18,7 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 	ManagerAccess& access_; ManagerOwnerSession& owner_; ManagerWriteCoordinator& coordinator_; ManagerSecretLifecycle& lifecycle_;
 	Store& store_; Aead& aead_; Rng& rng_; Clock& clock_; Calculate calculate_;
 	OathManagerReservation<ManagerSecretLifecycle> reservation_;
-	OathClock time_; OathRecordOutput output_;
+	OathClock time_; OathRecordOutput output_; OathPhysicalTrigger physical_;
 	std::uint64_t preparedAt_=0,preparedHidId_=0,preparedHidUsb_=0;
 	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && p.usbManagement && p.channel && p.connection && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
 	std::uint32_t now(){ return static_cast<std::uint32_t>(clock_()); }
@@ -25,13 +26,16 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 	bool hidLive(const OathHidScope& scope,std::uint64_t usb){
 		return scope.valid() && scope.origin==OathHidOrigin::Manager && usb==scope.usb && access_.mode()==ManagerMode::Secure && access_.generation()==scope.generation && owner_.sessionId(scope.channel,now())==scope.owner && lifecycle_.managerLease(scope.channel,now())==scope.lease && coordinator_.fidoGeneration()==scope.fido;
 	}
+	bool physicalLive(const OathHidScope& scope,std::uint64_t usb,std::uint64_t binding,unsigned layer,bool eligible){
+		return eligible && scope.valid() && scope.origin==OathHidOrigin::Physical && usb==scope.usb && binding==scope.binding && layer==scope.layer && access_.mode()==ManagerMode::Secure && access_.generation()==scope.generation && coordinator_.fidoGeneration()==scope.fido && lifecycle_.featureLease(now())==scope.lease;
+	}
 public:
 	using Entries=std::array<OathRegistryEntry,Slots>;
 	OathManagerService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Store& store,Aead& aead,Rng& rng,Clock& clock,Calculate calculate):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),store_(store),aead_(aead),rng_(rng),clock_(clock),calculate_(calculate),reservation_(access,owner,coordinator,lifecycle){}
 	OathManagerService(const OathManagerService&)=delete;
 	OathManagerService& operator=(const OathManagerService&)=delete;
 	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); }
-	void cancel(){ reservation_.cancel(); clearHidReservation(); }
+	void cancel(){ reservation_.cancel(); clearHidReservation(); physical_.cancel(); }
 	void channelClosed(std::uint64_t channel){ reservation_.channelClosed(channel); }
 	// 通常のHTTP経路ではHIDを予約しない。明示選択の内部経路はprepareHidを使う。
 	std::uint64_t prepare(const ManagerHttpPeer& p,const OathManagerRequest& request,const std::uint8_t* data=nullptr,std::size_t size=0){
@@ -77,6 +81,43 @@ public:
 			if(queued){ session.cancel(); } return false;
 		}
 		if(!hidLive(scope,usbNow())){ session.cancel(); return false; } return true;
+	}
+	// デバウンス済みの専用ローカル走査だけを渡す。通常アクションと他の物理承認を抑止した状態をeligibleで確認する。
+	// このStoreはOATH専用台帳とし、用途限定鍵は同じ台帳のDEKを解除する。一般Manager保存庫の鍵を流用しない。
+	// 選択証拠は内部で一度だけ生成・消費し、外部から選択IDや解除世代を注入する入口を設けない。
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible){
+		const auto current=clock_();
+		if(!coordinator_.usesAccess(access_) || !session.usesCoordinator(coordinator_) || session.blocked() || !time_.observe(current) || !eligible() || !coordinator_.physicalOtpAvailable(static_cast<std::uint32_t>(current))){ physical_.cancel(); return false; }
+		const OathPhysicalContext context{usbNow(),lifecycle_.featureLease(now()),bindings.generation(),layerNow(),coordinator_.fidoGeneration(),access_.generation()};
+		if(!context.fido || !context.generation){ physical_.cancel(); return false; }
+		const auto selected=physical_.sample(bindings,context,localPressed,current,true); if(!selected.id){ return false; }
+		const OathHidScope scope{OathHidOrigin::Physical,selected.id,context.connection,context.lease,context.fido,context.binding,0,context.generation,0,context.layer};
+		const auto permit=[&](){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible()); };
+		bool queued=false;
+		const bool ok=coordinator_.withPhysicalOtp([&](){ return now(); },permit,[&](auto guard){
+			return lifecycle_.withFeatureKeyGuarded(scope.lease,[&](){ return now(); },guard,[&](const SecretBuffer<32>& dek,auto keyGuard){
+				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(keyGuard)> vault(store_,dek,aead_,rng_,keyGuard);
+				bool consumed=false;
+				const auto grant=[&](std::uint64_t id,OathOutput mode,OathEvidence& evidence){
+					if(consumed || id!=scope.id || mode!=OathOutput::PhysicalHid || !keyGuard()){ return false; }
+					consumed=true; evidence={true,false,false,true,false}; return true;
+				};
+				const auto live=[&](const OathHidScope&){ return keyGuard(); };
+				queued=queueOathHid(output_,time_,vault,session,scope,{false,true},[&](){ return clock_(); },grant,live,calculate_);
+				return keyGuard();
+			});
+		});
+		if(!ok || !queued || !permit() || !session.seal(now())){ if(queued){ session.cancel(); } return false; }
+		if(!permit()){ session.cancel(); return false; } return true;
+	}
+	// 同じ周期処理で両出力元を配送し、物理キー割当・レイヤー・入力排他・解除世代も毎回確認する。
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,const OathKeyBindings<Capacity>& bindings,LayerNow layerNow,Eligible eligible){
+		if(!session.usesCoordinator(coordinator_)){ return OathHidResult::Aborted; }
+		const auto current=clock_(); if(!time_.observe(current)){ session.cancel(); }
+		return session.tick(current,[&](const OathHidScope& scope){
+			if(scope.origin==OathHidOrigin::Physical){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible()); }
+			return hidLive(scope,usbNow());
+		},[&](std::uint16_t period,std::uint64_t counter){ return codeCurrent({period,counter}); });
 	}
 	template<class Port,class UsbNow> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow){
 		if(!session.usesCoordinator(coordinator_)){ return OathHidResult::Aborted; }

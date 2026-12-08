@@ -37,7 +37,8 @@ public:
 struct OathPhysicalContext {
 	std::uint64_t connection=0,lease=0,binding=0;
 	unsigned layer=0;
-	bool operator==(const OathPhysicalContext& b) const{ return connection==b.connection && lease==b.lease && binding==b.binding && layer==b.layer; }
+	std::uint64_t fido=0; std::uint32_t generation=0;
+	bool operator==(const OathPhysicalContext& b) const{ return connection==b.connection && lease==b.lease && binding==b.binding && layer==b.layer && fido==b.fido && generation==b.generation; }
 };
 struct OathPhysicalSelection { std::uint64_t id=0; unsigned key=0; OathPhysicalContext context{}; };
 // デバウンス済みローカル走査専用。論理Action・マクロ・リモート入力を渡さない。

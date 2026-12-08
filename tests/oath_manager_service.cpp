@@ -35,6 +35,45 @@ struct HidPort {
 	void pollDrain(){}
 };
 void make(SecretBuffer<OathRecordBytes>& b,char name,OathKind kind){ auto* p=b.data(); p[0]='K'; p[1]='C'; p[2]='O'; p[3]='A'; p[4]=1; p[5]=static_cast<std::uint8_t>(kind); p[7]=6; if(kind==OathKind::Totp){ p[8]=30; } p[10]=20; p[14]=1; p[288]=name; p[544]=1; }
+void testPhysical(){
+	bool permit=true; Store store(permit); Dummy aead,rng; SecretBuffer<32> dek; const auto guard=[&](){ return permit; };
+	OathRegistryVault<N,2,Store,Dummy,Dummy,decltype(guard)> vault(store,dek,aead,rng,guard); CHECK(vault.provisionEmpty({{1,2,3}})==OwnerLogWrite::Saved);
+	SecretBuffer<OathRecordBytes> hot,tot; make(hot,'a',OathKind::Hotp); make(tot,'b',OathKind::Totp); std::uint64_t id=0;
+	CHECK(vault.insert(1,hot,id)==OwnerLogWrite::Saved && id==1); CHECK(vault.insert(2,tot,id)==OwnerLogWrite::Saved && id==2);
+	ManagerAccess access({true,true,true}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner);
+	std::uint64_t ms=100,usb=1; unsigned layer=0; bool eligible=true;
+	const auto clock=[&](){ return ms; }; const auto now=[&](){ return static_cast<std::uint32_t>(ms); };
+	const auto usbNow=[&](){ return usb; }; const auto layerNow=[&](){ return layer; }; const auto allowed=[&](){ return eligible; };
+	const auto calculate=[](std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t counter,unsigned,std::uint32_t& code){ code=static_cast<std::uint32_t>(counter%1000000); return true; };
+	OathManagerService<N,2,Store,Dummy,Dummy,decltype(clock),decltype(calculate)> service(access,owner,coordinator,lifecycle,store,aead,rng,clock,calculate);
+	OathKeyBindings<2> bindings; CHECK(bindings.set(0,3,1) && bindings.set(1,3,2)); const std::uint64_t key=1u<<3;
+	HidPort port(usb); OathHidSession<HidPort,ManagerWriteCoordinator> hid(port,coordinator);
+	const auto sample=[&](std::uint64_t pressed){ ++ms; return service.samplePhysicalHid(bindings,pressed,hid,usbNow,layerNow,allowed); };
+	const auto tick=[&](){ return service.tickHid(hid,usbNow,bindings,layerNow,allowed); };
+	const auto login=[&](){ const auto n=owner.beginLogin(1,ManagerTransport::VerifiedHttps,now()); CHECK(n && owner.complete(1,n,true,now())); };
+	const auto unlock=[&](){ CHECK(lifecycle.unlockFeature(1,now,guard,[](auto&){ return true; })); };
+	CHECK(access.select(ManagerMode::Secure,true)); login(); CHECK(lifecycle.configureFeature(true,false,{100000,200000}));
+	CHECK(!sample(0) && !sample(key) && !sample(0)); unlock(); CHECK(!sample(key) && !sample(0));
+	CHECK(!sample(key)); lifecycle.lockFeature(); unlock(); CHECK(!sample(0) && store.generation==3);
+	CHECK(!sample(key)); const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido)); CHECK(!sample(0) && store.generation==3);
+	CHECK(!sample(key)); ++usb; CHECK(!sample(0) && store.generation==3);
+	CHECK(!sample(key)); layer=1; CHECK(!sample(0) && store.generation==3); layer=0; CHECK(!sample(0));
+	CHECK(!sample(key)); eligible=false; CHECK(!sample(0)); eligible=true; CHECK(!sample(0));
+	CHECK(!sample(key)); CHECK(sample(0) && store.generation==4 && port.count==0 && hid.blocked()); CHECK(!coordinator.beginFido());
+	for(unsigned i=0;i<12;++i){ CHECK(tick()==OathHidResult::Pending); } CHECK(tick()==OathHidResult::Sent && port.count==12 && !hid.blocked());
+	for(unsigned i=0;i<12;i+=2){ CHECK(port.reports[i]==0x27 && !port.reports[i+1]); }
+	CHECK(!sample(0) && !sample(key) && !sample(0) && store.generation==4);
+	// Manager表示も同じ取得間隔で拒否される。
+	CHECK(lifecycle.unlockManager(1,now,guard,[](auto&){ return true; })); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,1};
+	const auto request=service.prepare(peer,{ManagerWriteKind::ReadOtpCodeFresh,0,1}); CHECK(request); const auto attempt=service.beginReauth(peer,request); CHECK(attempt);
+	const auto auth=coordinator.beginAuthentication(1,peer.transport,attempt,now()); CHECK(auth && owner.complete(1,attempt,true,now()) && coordinator.finishAuthentication(auth,true)); OathManagerReply reply;
+	CHECK(service.commit(peer,request,reply)==OwnerLogWrite::Failed && store.generation==4);
+	ms+=5000; lifecycle.logout(); CHECK(!owner.authenticated(1,now()) && lifecycle.featureLease(now()));
+	CHECK(!sample(0) && !sample(key) && sample(0) && store.generation==5); CHECK(tick()==OathHidResult::Pending && port.count==13);
+	lifecycle.lockFeature(); CHECK(tick()==OathHidResult::Aborted && port.count==13 && !hid.blocked());
+	login(); unlock(); ms+=5000; CHECK(!sample(0) && !sample(key) && sample(0) && store.generation==6); CHECK(bindings.set(0,3,0)); CHECK(tick()==OathHidResult::Aborted && port.count==13);
+	CHECK(bindings.set(0,3,1)); ms+=5000; store.result=OwnerLogWrite::Uncertain; CHECK(!sample(0) && !sample(key) && !sample(0) && store.generation==7 && store.fault && !hid.blocked() && port.count==13);
+}
 int main(){
 	bool permit=true; Store store(permit); Dummy aead,rng; SecretBuffer<32> dek; const auto guard=[&](){ return permit; };
 	OathRegistryVault<N,2,Store,Dummy,Dummy,decltype(guard)> vault(store,dek,aead,rng,guard); CHECK(vault.provisionEmpty({{1,2,3}})==OwnerLogWrite::Saved);
@@ -82,5 +121,6 @@ int main(){
 	ms+=5000; CHECK(run({ManagerWriteKind::ReadOtpCodeFresh,0,1})==OwnerLogWrite::Failed && !reply.digits && !reply.id);
 	const auto pending=service.prepare(p,{ManagerWriteKind::DeleteOtp,7,2}); CHECK(pending); auth(pending); lifecycle.lockManager(); CHECK(service.commit(p,pending,reply)==OwnerLogWrite::Denied && store.generation==7);
 	CHECK(!service.list(p,list,gen) && !gen && !list[1].id);
+	testPhysical();
 	std::cout<<"OATH manager service PASS\n";
 }
