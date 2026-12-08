@@ -30,16 +30,16 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0003](0003-uf2-build.md) | A | 認証単体 UF2 の生成 | 完了 | 生成確認完了 | — |
 | [0004](0004-auth-host-test.md) | A | 上流認証エミュレーション試験 | 完了 | 製品最小パッチCTAP・実button_wait模擬試験完了、実機0066 | — |
 | [0005](0005-pico-hardware-test.md) | A | Pico 1 実機認証試験 | 作業中 | USB修正後minimalのFIDO HID列挙、PIN追加・変更・再接続後PIN保持、Yubico WebAuthn登録・認証成功。認証資格情報の再接続後保持・負試験・更新保持等は未確認。 | [0064](0064-hardware-validation.md) |
-| [0006](0006-keyboard-core.md) | B/M4 | モジュール基盤・キーボードエンジン (B) | 作業中 | 基礎実装済み、動的設定・永続化の統合残り | — |
+| [0006](0006-keyboard-core.md) | B/M4 | モジュール基盤・キーボードエンジン (B) | 完了 | 共通エンジン・モジュール選択・左右通信・動的RAM設定の実装/ホスト/ARM完了。製品拡張0019/0082、実機0065/0068。 | — |
 | [0007](0007-composite.md) | C/M4 | 認証・キーボード統合 (C) | 作業中 | SS44明示ローカル入力3方式・通知接続（未検証）、Pico・Manager・非準拠実験分離・回帰残り | — |
-| [0008](0008-configuration.md) | D/M4 | 設定通信・設定永続化の基礎 (D) | 作業中 | ホスト基礎実装済み、製品Flash・GUI/CLI統合残り | — |
+| [0008](0008-configuration.md) | D/M4 | 設定通信・設定永続化の基礎 (D) | 完了 | 設定プロトコル・HID・保存形式・初期GUI/CLI・通常保存基盤の実装/ホスト/ARM完了。拡張0019/0082、実機0067/0069/0072。 | — |
 | [0009](0009-vial-import.md) | D/E/M4 | Vial設定移行ツール (D/E) | 作業中 | 対応キー/Tap Dance/入力拡張の限定KCHI v2変換CLI・実ブラウザ合格。一般設定・未対応割当・実ブラウザHTTP/実機残り。 | — |
 | [0010](0010-configuration-hid.md) | D | 設定専用HIDと物理設定許可 | 完了 | Pico実験版SET完了証拠・ホスト試験・ARM生成、基本GUI試験完了、実機は0069 | — |
 | [0011](0011-configurator.md) | D/M4 | Configurator のオフライン編集 | 作業中 | 汎用配置・実験保存GUI試験済み、製品Manager統合残り | — |
 | [0012](0012-host-source-bundle.md) | A | ローカル認証試験用の公開上流ソースアーカイブ | 完了 | 公開ソース取得と上流単体試験完了 | — |
 | [0013](0013-local-regression.md) | F | ローカル回帰試験の一括実行 | 完了 | ローカル回帰試験の一括実行を実装・検証済み | — |
 | [0014](0014-prehardware-a-g.md) | A–G | A〜G の実機不要作業を先行完了する | 作業中 | 初期5項目の対応範囲を統合・ホスト回帰・SS44共通UF2生成済み。Vial一般設定未対応、Manager実ブラウザHTTP/SS44実機基本確認は未実施。 | — |
-| [0015](0015-keymap-journal.md) | D/M4 | 設定の二重スロット永続化 (D) | 作業中 | 48KiB通常保存・移行/中断・ARM生成・更新前検査済み、0082製品管理操作と最終回帰残り | [0014](0014-prehardware-a-g.md) |
+| [0015](0015-keymap-journal.md) | D/M4 | 設定の二重スロット永続化 (D) | 完了 | 48KiB通常保存・旧形式移行・起動復元・中断試験・ARM/領域検査完了。履歴v2/製品拡張0082、実機0067/0069/0072。 | [0014](0014-prehardware-a-g.md) |
 | [0016](0016-split-protocol.md) | E | 左右分割通信 (E) | 完了 | 実装・ホスト試験・左右ARM生成完了、実機は0068 | [0014](0014-prehardware-a-g.md) |
 | [0017](0017-tap-dance.md) | G/M4 | Tap Danceモジュール (G) | 完了 | 初期対応範囲の動的設定・Manager/KCHI・対応Vial変換・ホスト/ARM完了。実機0065、追加仕様0089/0009。 | [0014](0014-prehardware-a-g.md) |
 | [0018](0018-ctap-e2e.md) | A/C/M4 | 認証通信のローカル検証 (A/C) | 作業中 | 製品最小CTAP18/18・単体5/5・物理承認模擬済み、0007/0030統合後回帰残り | [0014](0014-prehardware-a-g.md) |
@@ -106,7 +106,7 @@ M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべ
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 作業中 | SS44評価ARM・Manager/KCH v2・Vial OSM/OSL限定変換のホスト合格。ロック等の挙動差・実機残り。 | [0023](0023-additional-modules.md) |
 | [0080](0080-key-override-module.md) | M4 | Key Overrideモジュール（初期実装後） | 作業中 | SS44評価ARM・Manager/KCH v2・Vial Key Override限定変換のホスト合格。未対応オプション・実機残り。 | [0023](0023-additional-modules.md) |
 | [0081](0081-nkro-module.md) | M4 | NKROモジュール（初期実装後） | 完了 | 選択式NKRO/Boot実装・ホスト試験・固定依存ARM/UF2照合完了。実機0065/0066/0073、最終回帰0022。 | [0023](0023-additional-modules.md) |
-| [0082](0082-history-capacity.md) | D/M4 | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 48KiB KCH v2のSS44明示評価構成・Manager移行/容量表示・模擬Flash試験合格。実機評価残り。 | [0015](0015-keymap-journal.md) |
+| [0082](0082-history-capacity.md) | D/M4 | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 48KiB KCH v2評価構成・移行/容量表示・模擬Flash合格。製品標準化・最終ARM/回帰・Vial/バックアップ・実機残り。 | [0089](0089-expansion.md) |
 | [0083](0083-rp2350-board.md) | M5 | RP2350移行・新規基板（M5） | 未着手 | M5の移植・基板・TRNG担当。既存方針を継承し未着手。 | [0090](0090-rp2350-expansion.md) |
 | [0084](0084-history-flash-budget-choice.md) | D | 初期設定履歴のFlash予約容量 (D) | 完了 | B案48KiB採用決定、実装・検証は0082/0015等 | [0052](0052-spec-decisions.md) |
 | [0085](0085-mono-led-notification.md) | M4 | 単色LEDの汎用設定通知ドライバー（将来拡張） | 未着手 | 初期SS44には不要、汎用通知バックエンドとして分離 | — |
