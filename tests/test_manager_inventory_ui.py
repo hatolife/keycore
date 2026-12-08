@@ -78,6 +78,47 @@ class InventoryManagerUiTest(unittest.TestCase):
 		}''')
 		self.assertEqual(result,['denied','denied',None,None,2])
 
+	def test_generated_secure_pages(self):
+		import hashlib
+		import base64
+		for name in ('inventory', 'full'):
+			with self.subTest(name=name):
+				h=(ROOT/f'keycore/include/keycore/manager_{name}_ui_generated.hpp').read_text(encoding='utf-8')
+				script=re.search(r'<script>(.*?)</script>',h,re.DOTALL).group(1)
+				self.assertIn('hash[]="'+base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()+'"',h)
+				self.page.set_content('<meta name="keycore-csrf" content="0123456789abcdef0123456789abcdef"><main id="editor"></main><div id="inventory"></div><div id="oath"></div><div id="passkeys"></div>')
+				self.page.evaluate("""([script,before,after])=>{
+					window.calls=[];window.buffers=[];window.failEdit=false;window.saved=false;
+					const request=async(path,o)=>{
+						if(o.referrerPolicy!=='same-origin'||o.mode!=='same-origin'||o.headers['X-KeyCore-CSRF']!=='0123456789abcdef0123456789abcdef')throw Error('boundary');
+						calls.push(path);buffers.push(o.body);let b=new Uint8Array(0);
+						if(path.endsWith('owner-login-begin'))b=Uint8Array.of(1,0,0,0);
+						else if(path.endsWith('owner-authenticate')||path.endsWith('vault-unlock')||path.endsWith('owner-logout')){}
+						else if(path.endsWith('inventory-read')){const raw=new TextEncoder().encode(JSON.stringify(saved?after:before));b=new Uint8Array(raw.length+4);new DataView(b.buffer).setUint32(0,saved?2:1,true);b.set(raw,4);}
+						else if(path.endsWith('inventory-metadata-edit')){saved=true;if(failEdit)throw Error('lost');}
+						else throw Error(path);
+						return new Response(b,{status:200,headers:{'Content-Type':'application/octet-stream','Content-Length':String(b.length)}});
+					};
+					const context={location:{protocol:'https:'},isSecureContext:true};
+					new Function('globalThis','location','window','fetch',script)(context,context.location,{isSecureContext:true,addEventListener:(...a)=>window.addEventListener(...a)},request);
+				}""",[script,self.before,self.after])
+				button=lambda name: self.page.get_by_role('button',name=name,exact=True)
+				password=self.page.locator('#editor input').first
+				self.assertTrue(button('認証情報台帳へ').is_disabled())
+				password.fill('testpass');button('ログイン').click();button('保存庫解除').wait_for()
+				self.assertTrue(button('認証情報台帳へ').is_disabled())
+				password.fill('testpass');button('保存庫解除').click();button('認証情報台帳へ').click()
+				self.assertTrue(button('ログアウト').is_disabled());self.assertEqual(self.page.locator('#oath').inner_text(),'')
+				button('認証情報台帳を取得').click();self.page.locator('#inventory summary').first.wait_for()
+				self.page.locator('#inventory summary').first.click();self.page.get_by_label('メモ',exact=True).fill('note <tag>');self.page.get_by_label('表示ラベル',exact=True).fill('work')
+				self.page.evaluate('failEdit=true');button('付加情報を更新').click()
+				self.page.get_by_text('更新結果を確認できません。再送せず台帳を手動で再取得してください。',exact=True).wait_for()
+				self.assertEqual(self.page.evaluate("calls.filter(x=>x.endsWith('metadata-edit')).length"),1)
+				self.assertEqual(self.page.locator('#inventory summary').count(),0)
+				button('認証情報台帳を取得').click();self.page.locator('#inventory summary').first.wait_for();self.assertEqual(self.page.locator('#inventory summary').first.inner_text(),'work')
+				button('所有者画面に戻る').click();self.assertEqual(self.page.locator('#inventory').inner_text(),'');self.assertTrue(button('認証情報台帳へ').is_disabled())
+				button('ログアウト').click();self.assertTrue(button('保存庫解除').is_disabled());self.assertTrue(self.page.evaluate('buffers.every(b=>b.every(x=>x===0))'))
+
 
 if __name__ == '__main__':
 	unittest.main()

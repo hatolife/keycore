@@ -35,12 +35,17 @@ template<class Port,class Ui=ManagerHttpOwnerUi> class ManagerHttpSecureOwnerPag
 	template<class U> static constexpr auto passkeysEnabled(int)->decltype(U::PasskeysEnabled){ return U::PasskeysEnabled; }
 	template<class U> static constexpr bool passkeysEnabled(long){ return false; }
 	static constexpr bool PasskeysEnabled=passkeysEnabled<Ui>(0);
-	const ManagerHttpRoute routes_[6];
-	ManagerHttpRouter<6> router_;
-	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
+	static bool inventory(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/inventory-read") || r.path.equals("/api/v1/inventory-metadata-edit")); }
+	static ManagerHttpRoute inventoryRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/inventory-read","/api/v1/inventory-metadata-edit"}; return restrictRoute(r,inventory,paths,2); }
+	template<class U> static constexpr auto inventoryEnabled(int)->decltype(U::InventoryEnabled){ return U::InventoryEnabled; }
+	template<class U> static constexpr bool inventoryEnabled(long){ return false; }
+	static constexpr bool InventoryEnabled=inventoryEnabled<Ui>(0);
+	const ManagerHttpRoute routes_[7];
+	ManagerHttpRouter<7> router_;
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
 	bool allowed(const ManagerHttpPeer& p){ return ready() && p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}); }
 public:
-	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{}},router_(access,routes_){}
+	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={},ManagerHttpRoute records={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{},InventoryEnabled?inventoryRoute(records):ManagerHttpRoute{}},router_(access,routes_){}
 	ManagerHttpSecureOwnerPage(const ManagerHttpSecureOwnerPage&)=delete;
 	ManagerHttpSecureOwnerPage& operator=(const ManagerHttpSecureOwnerPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }

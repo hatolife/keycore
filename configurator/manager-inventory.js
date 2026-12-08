@@ -19,7 +19,7 @@ function createInventoryManager(request,decodeInventory){
 		if(busy){return null;}busy=true;snapshot=null;const e=epoch;
 		try{return await load(e);}catch(_){return null;}finally{busy=false;}
 	}
-	function invalidate(){++epoch;snapshot=null;}
+	function invalidate(){++epoch;snapshot=null;if(typeof request.abort==='function')request.abort();}
 	async function edit(view,expected,comment,label){
 		if(busy||!snapshot||view!==snapshot||!expected||typeof expected.id!=='string'||!/^[0-9a-f]{32}$/.test(expected.id)||expected.id.length!==32||!valid(comment,512)||!valid(label,128)){return {status:'denied',view:null};}
 		const item=snapshot.inventory.items.find(i=>i.id===expected.id);
@@ -36,7 +36,7 @@ function createInventoryManager(request,decodeInventory){
 	return {refresh,edit,invalidate};
 }
 // 画面終了・切断・ログアウト時はclearを呼ぶ。編集後は本体から取得した記録だけを表示する。
-function mountInventoryManager(root,client,render=renderRecoveryInventory){
+function mountInventoryManager(root,client,render=renderRecoveryInventory,onBusy=()=>{}){
 	const doc=root.ownerDocument,section=doc.createElement('section'),button=doc.createElement('button'),status=doc.createElement('p'),table=doc.createElement('div');
 	button.type='button';button.textContent='認証情報台帳を取得';status.setAttribute('role','status');status.textContent='未取得';section.append(button,status,table);root.replaceChildren(section);
 	let active=true,busy=false,view=null;
@@ -46,21 +46,46 @@ function mountInventoryManager(root,client,render=renderRecoveryInventory){
 	}
 	async function update(selected,expected,comment,label){
 		if(!active||busy||selected!==view){return;}
-		busy=true;button.disabled=true;reset();status.textContent='保存中';
+		busy=true;button.disabled=true;onBusy(true);reset();status.textContent='保存中';
 		try{
 			const result=await client.edit(selected,expected,comment,label);if(!active){return;}
 			show(result.view);
 			status.textContent=result.status==='saved'?(result.view?'保存しました。':'保存しました。台帳を手動で再取得してください。'):'更新結果を確認できません。再送せず台帳を手動で再取得してください。';
 		}catch(_){if(active){status.textContent='更新結果不明。再送せず台帳を手動で再取得してください。';}}
-		finally{busy=false;if(active){button.disabled=false;}}
+		finally{busy=false;if(active){button.disabled=false;onBusy(false);}}
 	}
 	button.onclick=async()=>{
-		if(!active||busy){return;}busy=true;button.disabled=true;reset();status.textContent='取得中';
+		if(!active||busy){return;}busy=true;button.disabled=true;onBusy(true);reset();status.textContent='取得中';
 		try{const next=await client.refresh();if(active){show(next);status.textContent=next?'取得しました。':'取得できませんでした。再接続または再取得してください。';}}
-		catch(_){if(active){status.textContent='取得できませんでした。';}}finally{busy=false;if(active){button.disabled=false;}}
+		catch(_){if(active){status.textContent='取得できませんでした。';}}finally{busy=false;if(active){button.disabled=false;onBusy(false);}}
 	};
 	function clear(){if(!active){return;}active=false;client.invalidate();reset();root.replaceChildren();doc.defaultView?.removeEventListener('pagehide',clear);}
 	doc.defaultView?.addEventListener('pagehide',clear);
 	return {clear};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={createInventoryManager,mountInventoryManager};}
+// 本体の限定台帳経路へ接続する。再送せず、終了時に通信を中止する。
+function createInventoryHttpRequest(csrf){
+	if(globalThis.location?.protocol!=='https:'||!globalThis.isSecureContext||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)){throw Error('Secure Manager required');}
+	let pending=null;
+	async function request(path,body){
+		const read=path==='/api/v1/inventory-read',edit=path==='/api/v1/inventory-metadata-edit';
+		if(pending||!(body instanceof Uint8Array)||!(read&&body.length===0||edit&&body.length>=40&&body.length<=2600)){throw Error('Invalid request');}
+		const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),120000);
+		try{
+			const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+			const length=r.headers.get('Content-Length'),size=Number(length);
+			if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||!(read&&size>=5&&size<=4100||edit&&size===0)){throw Error('Invalid response');}
+			const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||data.length!==size){data.fill(0);throw Error('Invalid response');}return data;
+		}finally{clearTimeout(timer);pending=null;body.fill(0);}
+	}
+	request.abort=()=>{if(pending)pending.abort();};return request;
+}
+// 台帳を閉じるまで所有者操作と他の機能画面を停止する。
+function mountInventoryPanel(root,csrf,onClose){
+	const doc=root.ownerDocument,close=doc.createElement('button'),content=doc.createElement('div');close.type='button';close.textContent='所有者画面に戻る';let active=true;
+	const client=createInventoryManager(createInventoryHttpRequest(csrf),RecoveryBackup.decodeInventory);
+	const manager=mountInventoryManager(content,client,renderRecoveryInventory,busy=>{close.disabled=busy;});
+	root.replaceChildren(close,content);close.onclick=()=>{if(active&&!close.disabled)onClose();};
+	return {clear(){active=false;manager.clear();root.replaceChildren();}};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={createInventoryManager,mountInventoryManager,createInventoryHttpRequest,mountInventoryPanel};}

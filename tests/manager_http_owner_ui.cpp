@@ -1,5 +1,6 @@
 #include <keycore/manager_http_secure_owner_page.hpp>
 #include <keycore/manager_http_passkey_ui.hpp>
+#include <keycore/manager_http_inventory_ui.hpp>
 #include <array>
 #include <cstdlib>
 #include <iostream>
@@ -59,4 +60,27 @@ template<bool Oath> void testPasskeyPage(){
 	CHECK(call(path)==H::Ok); port.trusted=false; CHECK(!page.permit(peer)); port.trusted=true; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true); CHECK(passkeys.failed==1);
 	page.channelClosed(1); CHECK(passkeys.closed==1); CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call(path)==H::Denied);
 }
-int main(int argc,char** argv){ const bool emit=argc==2 && std::string(argv[1])=="--response"; testPage(emit); if(!emit){ testPasskeyPage<false>(); testPasskeyPage<true>(); std::cout<<"secure owner page PASS\n"; } }
+// 台帳の選択構成でも未選択経路と不完全な登録を拒否する。
+template<bool Full> void testInventoryPage(){
+	ManagerAccess access({true,true,false}); Port port; Route enroll,auth,vault,recover,oath,passkeys,inventory;
+	using Page=ManagerHttpSecureOwnerPage<Port,ManagerHttpInventoryUi<Full>>;
+	CHECK(access.select(M::Secure,true)); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,1};
+	const char csrf[]="0123456789abcdef0123456789abcdef"; std::array<char,5120> prefix{}; ManagerHttpView tail{}; std::size_t n=0;
+	ManagerHttpRequest get{false,{"/",1},{}};
+	auto render=[&](auto& p){ return p.render(get,peer,csrf,prefix.data(),prefix.size(),n,&tail); };
+	Page missing(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route()); CHECK(!render(missing) && !n);
+	auto partial=inventory.route(); partial.matches=[](const ManagerHttpRequest& r){ return !r.path.equals("/api/v1/inventory-metadata-edit"); };
+	Page incomplete(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),partial); CHECK(!render(incomplete) && !n);
+	ManagerHttpSecureOwnerPage<Port> normal(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),inventory.route());
+	const char* read="/api/v1/inventory-read"; CHECK(normal.api({true,{read,std::strlen(read)},{}},peer,5,nullptr,0,n)==H::NotFound && !inventory.calls); normal.responseComplete(peer.connection,true); ++peer.connection;
+	Page page(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),inventory.route());
+	CHECK(render(page) && n<5120 && tail.size && page.permit(peer)); CHECK(std::string(tail.data,tail.size).find("mountInventoryPanel")!=std::string::npos); page.responseComplete(peer.connection,true);
+	auto call=[&](const char* path){ ++peer.connection; return page.api({true,{path,std::strlen(path)},{}},peer,5,nullptr,0,n); };
+	CHECK(call(read)==H::Ok && page.permit(peer)); page.responseComplete(peer.connection,true);
+	CHECK(call("/api/v1/inventory-metadata-edit")==H::Ok && inventory.calls==2); page.responseComplete(peer.connection,false); CHECK(inventory.failed==1);
+	CHECK(call("/api/v1/inventory-export")==H::NotFound); page.responseComplete(peer.connection,true);
+	CHECK(call("/api/v1/passkeys-open")== (Full?H::Ok:H::NotFound)); page.responseComplete(peer.connection,true);
+	CHECK(call("/api/v1/oath-list")== (Full?H::Ok:H::NotFound)); page.responseComplete(peer.connection,true);
+	page.channelClosed(1); CHECK(inventory.closed==1); CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call(read)==H::Denied);
+}
+int main(int argc,char** argv){ const bool emit=argc==2 && std::string(argv[1])=="--response"; testPage(emit); if(!emit){ testPasskeyPage<false>(); testPasskeyPage<true>(); testInventoryPage<false>(); testInventoryPage<true>(); std::cout<<"secure owner page PASS\n"; } }
