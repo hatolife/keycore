@@ -17,6 +17,16 @@ void keycore_usb_save_invalidate(void);
 void keycore_usb_save_traffic(bool control);
 bool keycore_usb_save_permitted(uint32_t board,uint32_t token);
 void keycore_usb_save_revoke(void);
+#if defined(KEYCORE_OATH_HID) && KEYCORE_OATH_HID
+// 物理OTP用キーボードIN転送だけを追跡する。レポート内容は保持しない。
+typedef enum { KEYCORE_USB_OATH_PENDING, KEYCORE_USB_OATH_DELIVERED, KEYCORE_USB_OATH_FAILED } keycore_usb_oath_status;
+bool keycore_usb_oath_idle(void);
+uint64_t keycore_usb_oath_arm(uint8_t endpoint,size_t size);
+bool keycore_usb_oath_reject(uint64_t ticket);
+uint64_t keycore_usb_oath_stamp(uint8_t endpoint);
+void keycore_usb_oath_transfer(uint64_t ticket,uint8_t endpoint,bool success,uint32_t bytes);
+keycore_usb_oath_status keycore_usb_oath_completion(uint64_t ticket);
+#endif
 #ifdef __cplusplus
 }
 #endif
