@@ -69,6 +69,19 @@ def main():
 		page.get_by_label('判定時間 (ms)',exact=True).fill('350')
 		page.get_by_role('button',name='Tap Dance時間を編集候補に反映').click()
 		assert 'Tap Dance時間を編集済み' in page.get_by_role('status').inner_text()
+		page.get_by_text('Tap Dance割当の新規登録・編集・削除',exact=True).click()
+		page.get_by_label('Dance対象キー',exact=True).select_option('2')
+		page.get_by_label('Dance対象レイヤー',exact=True).select_option('1')
+		page.get_by_label('Tap回数',exact=True).select_option('2')
+		page.get_by_label('Tap 1 キー名',exact=True).select_option('4')
+		page.get_by_label('Tap 2 キー名',exact=True).select_option('5')
+		page.get_by_label('Hold 2を指定',exact=True).check()
+		page.get_by_label('Hold 2 Alt',exact=True).check()
+		page.get_by_role('button',name='Tap Dance割当を編集候補に反映').click()
+		assert 'Tap Dance割当を編集済み' in page.get_by_role('status').inner_text()
+		assert page.get_by_label('対象割当',exact=True).locator('option[value="1:2"]').count() == 1
+		page.get_by_role('button',name='選択したTap Dance割当を削除').click()
+		assert page.get_by_label('対象割当',exact=True).locator('option[value="1:2"]').count() == 0
 		# 長い設定差分や折り畳みを開いた状態でも画面外にはみ出さない。
 		page.evaluate("document.querySelector('#editor ul').append(Object.assign(document.createElement('li'),{textContent:'A'.repeat(1024)}))")
 		for scheme in ('light','dark'):
