@@ -11,7 +11,7 @@ struct Backend {
 	std::uint8_t protocol() const{ return mode; }
 	bool normalIdle() const{ return idle; }
 	bool ready() const{ return !pending; }
-	std::uint64_t submit(const std::uint8_t* bytes,std::size_t size){ CHECK(ready()); if(!accept){ return 0; } reports.emplace_back(bytes,bytes+size); state=OathHidCompletion::Pending; pending=++serial; return pending; }
+	std::uint64_t submit(std::uint64_t expected,std::uint8_t protocol,const std::uint8_t* bytes,std::size_t size){ CHECK(ready() && expected==generation && protocol==mode); if(!accept){ return 0; } reports.emplace_back(bytes,bytes+size); state=OathHidCompletion::Pending; pending=++serial; return pending; }
 	OathHidCompletion completion(std::uint64_t ticket){ CHECK(ticket==pending); if(state!=OathHidCompletion::Pending){ pending=0; } return state; }
 	void reset(){ ++generation; pending=0; }
 };

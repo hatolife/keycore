@@ -9,13 +9,14 @@ namespace {
 std::uint8_t instance=2,mode=0;
 constexpr std::uint8_t Endpoint=0x82;
 std::uint64_t generation=1;
-bool mounted=true,suspended=false,endpointReady=true,accepted=true,stampOnReject=false;
+bool mounted=true,suspended=false,endpointReady=true,accepted=true,stampOnReject=false,queuedEvent=false;
 std::uint64_t rejectedStamp=0;
 std::vector<std::vector<std::uint8_t>> reports;
 void reset(){ std::uint32_t g=0,s=0; keycore_usb_stamp_event(false,true,&g,&s); ++generation; endpointReady=true; }
 bool zero(const std::vector<std::uint8_t>& r){ for(auto b:r){ if(b){ return false; } } return true; }
 void transfer(bool success,std::uint32_t size){ const auto stamp=keycore_usb_oath_stamp(Endpoint); CHECK(stamp && !keycore_usb_oath_stamp(Endpoint)); keycore_usb_oath_transfer(stamp,Endpoint,success,size); endpointReady=true; }
 }
+bool tud_task_event_ready(){ return queuedEvent; }
 bool tud_mounted(){ return mounted; }
 bool tud_suspended(){ return suspended; }
 bool tud_hid_n_ready(std::uint8_t i){ CHECK(i==instance); return endpointReady; }
@@ -30,6 +31,9 @@ void testBackend(){
 	OathTinyUsbKeyboard<decltype(session),decltype(idle)> backend(instance,Endpoint,session,idle);
 	OathKeyboardPort<true,decltype(backend)> port(backend); OathHidSender<decltype(port)> sender(port);
 	bool allowed=true; const auto permit=[&](){ return allowed; }; const std::uint8_t digits[]={'0','1','2','3','4','5'};
+	// 転送開始直前のUSB世代・プロトコル変化および未処理イベントを拒否する。
+	std::uint8_t bytes[8]{}; CHECK(!backend.submit(generation+1,mode,bytes,sizeof(bytes)) && !backend.submit(generation,1,bytes,sizeof(bytes)));
+	queuedEvent=true; CHECK(!backend.ready() && !backend.submit(generation,mode,bytes,sizeof(bytes)) && reports.empty() && keycore_usb_oath_idle()); queuedEvent=false;
 	CHECK(!keycore_usb_oath_arm(0x80,8) && !keycore_usb_oath_arm(0x02,8) && !keycore_usb_oath_arm(Endpoint,7));
 	mounted=false; CHECK(!backend.ready() && !sender.start(generation,0,digits,6,permit)); mounted=true;
 	CHECK(sender.start(generation,0,digits,6,permit) && sender.tick(1,permit)==OathHidResult::Pending && reports.size()==1 && reports.back()[2]==0x27);

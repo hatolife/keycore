@@ -31,7 +31,7 @@ struct Backend {
 	std::uint8_t protocol() const{ return 1; }
 	bool normalIdle() const{ return master.oathLogicalIdle(); }
 	bool ready() const{ return usb && !pending; }
-	std::uint64_t submit(const std::uint8_t* bytes,std::size_t size){ CHECK(ready()); pending=true; sent.emplace_back(bytes,bytes+size); return ++ticket; }
+	std::uint64_t submit(std::uint64_t expected,std::uint8_t mode,const std::uint8_t* bytes,std::size_t size){ CHECK(ready() && expected==usb && mode==protocol()); pending=true; sent.emplace_back(bytes,bytes+size); return ++ticket; }
 	OathHidCompletion completion(std::uint64_t t){ CHECK(t==ticket && pending); if(!complete){ return OathHidCompletion::Pending; } pending=false; return OathHidCompletion::Delivered; }
 };
 void testCycle(){

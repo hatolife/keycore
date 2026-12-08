@@ -2,7 +2,7 @@
 #include "hid_output.hpp"
 namespace keycore {
 // BackendはUSB接続世代、プロトコル、通常キューの空き、実転送ticketを提供する。
-// submitはバイト列を同期コピーし、0は未受付を表す。completionは同じticketの転送完了を返す。
+// submitは期待USB世代・プロトコルの下でバイト列を同期コピーし、0は未受付を表す。completionは同じticketの転送完了を返す。
 // 通常レポートの送信側はblocked()を確認し、trueの間は送信しない。pollDrainは周期的に呼ぶ。
 template<bool Nkro,class Backend> class OathKeyboardPort {
 	Backend& backend_;
@@ -18,7 +18,7 @@ template<bool Nkro,class Backend> class OathKeyboardPort {
 		std::array<std::uint8_t,29> report{}; std::size_t size=8;
 		if(Nkro && protocol==1){ size=report.size(); if(usage){ report[1+usage/8]=static_cast<std::uint8_t>(1u<<(usage%8)); } }
 		else{ report[2]=usage; }
-		const auto ticket=backend_.submit(report.data(),size);
+		const auto ticket=backend_.submit(session_,protocol,report.data(),size);
 		volatile std::uint8_t* bytes=report.data(); for(std::size_t i=0;i<report.size();++i){ bytes[i]=0; }
 		if(ticket){ ticket_=ticket; sentProtocol_=protocol; sentNeutral_=usage==0; neutral_=false; } return ticket;
 	}
