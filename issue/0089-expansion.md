@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH共通処理・SS44周期・USB復帰/GET_REPORT/世代を局所検証。製品鍵/保護Store・実master配線・ARM残り。
+進捗: OATH Secureページ・専用鍵導出・用途限定解除APIを局所検証。解除UI・製品保護Store・実master配線・ARM残り。
 
 ## 方針
 
@@ -361,3 +361,10 @@ M1〜M3の未完了9票を新規0102〜0110へ引き継ぎ、旧票を管理上�
 - [fd89bb3](https://github.com/hatolife/keycore/commit/fd89bb36c22ff61833c8c94ab3d2b3636a52cd34): OATH専用の64bit USB世代と転送追跡を同じ短時間割込み排他で失効させる。DCDイベント、mount/unmount/suspend/resume通知、設定側明示失効を接続し、上限では0に固定して再利用を禁止する。旧32bit設定用世代のABIは変更しない。TinyUSB模擬/既存save hooks GCC/Clang 4/4 PASS、無効構成のコンパイルとOATH参照シンボルなしを2/2確認。CMake試験対象を更新した。
 - 局所追加回帰はManager service、bound Manager、bound registry、HID session、key binding、binding image、split raw state、split busをGCC/Clang C++14 ASan/UBSanで16/16 PASS。GCC -O2、Clang -O2または-O1（実行枠上限のため分割再実行）。変更ソースのblob照合済み。暗号・Flash/USB物理層は模擬または既設ライブラリ。固定依存全体試験・ARM/実機は未実施。
 - 残りはOATH専用世代取得・OathCycle/GET_REPORT入口を実master.cppへ接続する製品構成、Secure Managerと製品鍵・独立アンカー付き保護Store、実USB復帰・IRQ競合・実行時資源検証。通常版はOATH無効のまま。製品保護条件は0098/0092で追跡し、未成立のまま有効化しない。
+
+### 2026-12-08 Secureページ・OATH専用鍵・明示解除の統合
+
+- 9c5b580: Secure所有者ページのOATHルート許可リストが新しい割当一覧を拒否していた不具合を修正。必須5経路を維持し、実ルートが割当一覧を提供する場合だけ第6経路を登録。通常所有者ページ・旧評価構成・未知のOATH API・未信頼接続は拒否。実Secureページ/Router/OathManagerHttpRoute/Service（保存庫・その他所有者ルートは模擬、UI描画は別試験）でGCC/Clang C++14 ASan/UBSan 2/2 PASS。
+- e15f733: OathVaultKeyを追加。暗号乱数由来の32B所有者ルート鍵をHKDF-SHA256のPRKとして、固定ラベルKeyCore/OATH/v1/vault-key（NULなし）・保存庫ID16B・物理レコードID LE32をinfoに使用し32BのOATH用鍵を導出。ルート鍵の露出・同一用途での直接流用を避ける。ルート鍵侵害に対する独立性を保証するものではない。既存評価用の直接鍵モードは自動移行しない。実Mbed TLS 3.6.5既設共有ライブラリ（固定版宣言に合わせた局所ABIヘッダー）でPython独立HMAC期待値照合・個体/レコード変更・誤鍵・Managerと物理キーの同一保存庫利用、既存サービス回帰を各GCC/Clangで4/4 PASS。固定版スクリプトへHKDFを追加したが全実行は未実施。
+- ca48f29: oath-prepare op7（1Bのみ）による用途限定解除を追加。明示構成済み・専用鍵ポリシー・永続割当Registry・Secure所有者ログイン・Manager解除・操作別再認証・新規物理承認が必須。最新の認証済み保存庫全体を検証し、OATH鍵だけを機能リースに保持。解除応答未配送中の物理取得を禁止し、配送失敗・5秒期限・ログイン/解除/FIDO/アクセス世代失効・チャネル終了時は未確定鍵を破棄する。鍵/解除世代はHTTP本文へ出さない。破損時は旧解除も破棄。GCC/Clang C++14 ASan/UBSanで実Secureページと模擬Storeを用いた試験2/2、manager service/bound registry/feature lease/physical OTP fence回帰8/8、計10/10 PASS。全変更ソースのblob照合済み。
+- 未完了: ブラウザの明示解除・手動機能ロック・状態表示、実所有者認証/鍵ラップと専用保存庫の初回登録・再暗号化/復旧設計、個体信頼済みTLS・実保護Store・master.cpp/USB配線・実行資源・固定依存全体回帰/ARM/実機。暗号計算と局所認可合格を製品の独立アンカー成立とはみなさない。0056の機能解除既定無効を維持。0098/0092の採用・保証は未決定。通常版でOATHを有効化しない。
