@@ -30,6 +30,16 @@ async function main(){
 	const keyLayout=row.children[2],keyButtons=keyLayout.children[2].children.flatMap(half=>half.children.slice(1).flatMap(line=>line.children));
 	assert.equal(keyButtons.length,44);assert.ok(keyButtons.every(b=>b.disabled));
 	await read.onclick();assert.ok(keyButtons.every(b=>!b.disabled));keyButtons[0].onclick();assert.equal(row.children[1].children[0].value,'5');row.children[1].children[0].value='0';row.children[1].children[0].onchange();assert.equal(extPanel.hidden,false);assert.match(status.textContent,/現用RAM設定を取得/);
+	const named=values.children[0],kind=named.children[2].children[0],usage=named.children[3].children[0],target=named.children[4].children[0],mods=named.children[5].children.map(l=>l.children[0]),namedEdit=named.children[6],raw=values.children.slice(2).map(l=>l.children[0]);
+	const setNamed=(type,u,l,mask)=>{kind.value=type;usage.value=String(u);target.value=String(l);mods.forEach((m,i)=>m.checked=!!(mask&(1<<i)));kind.onchange();};
+	const namedCalls=calls.length;
+	for(const [type,u,l,mask,expected] of [['normal',223,1,129,[223,129,0,0]],['normal',0,1,2,[0,2,0,0]],['modtap',4,1,4,[4,4,0,1]],['layertap',5,3,255,[5,0,3,1]],['layer',5,4,255,[0,0,4,0]],['transparent',5,4,255,[0,0,0,2]]]){
+		setNamed(type,u,l,mask);namedEdit.onclick();assert.deepEqual(raw.map(f=>Number(f.value)),expected);assert.equal(calls.length,namedCalls);assert.equal(prepare.disabled,false);
+	}
+	setNamed('modtap',0,1,0);namedEdit.onclick();assert.match(status.textContent,/不正/);assert.deepEqual(raw.map(f=>Number(f.value)),[0,0,0,2]);
+	setNamed('normal',4,1,0);raw[0].value='5';namedEdit.onclick();assert.match(status.textContent,/詳細数値に未反映/);raw[0].value='0';edit.onclick();assert.match(status.textContent,/キー割当欄に未反映/);
+	setNamed('modtap',4,1,4);namedEdit.onclick();await prepare.onclick();assert.equal(namedEdit.disabled,true);assert.equal(kind.disabled,true);assert.deepEqual(Array.from(pending.slice(36,40)),[4,4,0,1]);const namedPending=pending.slice();setNamed('normal',5,1,0);namedEdit.onclick();assert.deepEqual(pending,namedPending);approved=true;await commit.onclick();assert.equal(kind.value,'modtap');assert.equal(usage.value,'4');assert.equal(mods[2].checked,true);
+	setNamed('normal',0,1,0);namedEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();assert.equal(prepare.disabled,true);assert.equal(kind.value,'normal');assert.equal(usage.value,'0');
 	assert.deepEqual([term.value,debounce.value,combo.value],['0','0','30']);assert.equal(timingEdit.disabled,false);assert.equal(policy.value,'hold');
 	const beforeCalls=calls.length;
 	for(const [f,invalid] of [[term,''],[term,'-1'],[term,'1.5'],[term,'10001'],[debounce,'101'],[combo,'0'],[combo,'101']]){const old=f.value;f.value=invalid;timingEdit.onclick();assert.match(status.textContent,/入力時間が不正/);assert.equal(prepare.disabled,true);f.value=old;}
@@ -54,7 +64,7 @@ async function main(){
 	extensions.value+=' ';danceTerm.value='250';termEdit.onclick();assert.match(status.textContent,/未反映/);extEdit.onclick();assert.equal(danceTerm.value,'180');
 	danceTerm.value='250';termEdit.onclick();assert.equal(calls.length,callsBeforeTerm);assert.deepEqual(JSON.parse(dance.value),[{...binding,term:250}]);await prepare.onclick();assert.equal(termEdit.disabled,true);assert.equal(danceTerm.disabled,true);const termPending=pending.slice();danceTerm.value='100';termEdit.onclick();assert.deepEqual(pending,termPending);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);approved=true;await commit.onclick();assert.equal(danceTerm.value,'250');
 	danceTerm.value='0';termEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();assert.equal(danceTerm.value,'0');assert.deepEqual(JSON.parse(dance.value),[{...binding,term:0}]);
-	const field=values.children[0].children[0];field.value='4';edit.onclick();await prepare.onclick();assert.equal(pending[36],4);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);await cancel.onclick();
+	const field=values.children[2].children[0];field.value='4';edit.onclick();await prepare.onclick();assert.equal(pending[36],4);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);await cancel.onclick();
 	// 旧Vial画像を読み込んでも現用拡張設定は失わない。
 	importFile.files=[{size:legacy.length,arrayBuffer:async()=>legacy.buffer}];await importButton.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),16);assert.deepEqual(pending.slice(24+896+16,24+896+16+32),ext);approved=true;await commit.onclick();
 	await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/Flash保存完了/);

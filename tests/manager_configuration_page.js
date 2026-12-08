@@ -37,7 +37,7 @@ async function main(){
 	}});
 	vm.runInContext(script,context);
 	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,check,,,importFile,importButton,history]=root.children;
-	const field=values.children[0].children[0];
+	const field=values.children[2].children[0];
 	assert.equal(prepare.disabled,true);assert.equal(commit.disabled,true);assert.equal(calls.length,0);
 	async function load(){await read.onclick();assert.match(status.textContent,/現用RAM設定を取得/);}
 	function change(v){field.value=String(v);edit.onclick();}

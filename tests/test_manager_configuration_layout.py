@@ -48,6 +48,16 @@ def main():
 		assert page.get_by_label('HID Usage',exact=True).input_value() == '4'
 		page.get_by_label('Layer ID',exact=True).select_option('1')
 		assert 'B' in key5.inner_text() and key5.get_attribute('aria-pressed') == 'true'
+		page.get_by_label('割当の種類',exact=True).select_option('modtap')
+		page.get_by_label('キー名',exact=True).select_option('6')
+		page.get_by_label('Alt',exact=True).check()
+		page.get_by_role('button',name='キー割当を編集候補に反映').click()
+		assert 'C / Alt' in key5.inner_text()
+		assert page.get_by_label('Modifier mask',exact=True).input_value() == '4'
+		page.get_by_label('割当の種類',exact=True).select_option('normal')
+		page.get_by_label('Alt',exact=True).uncheck()
+		page.get_by_role('button',name='キー割当を編集候補に反映').click()
+		assert 'C' in key5.inner_text() and 'Alt' not in key5.inner_text()
 		page.get_by_label('HID Usage',exact=True).fill('6')
 		page.get_by_role('button',name='編集を反映',exact=True).click()
 		assert 'C' in key5.inner_text()
