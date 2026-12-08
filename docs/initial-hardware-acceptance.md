@@ -230,3 +230,36 @@ M4全入力拡張版は書込み完了報告がなく、追加機能・可変長
 
 優先度は開発順序の案であり、セキュリティ関連の不合格は製品受入の阻害条件として残す。次回は修正後の操作感・物理承認・RAM変更から再開し、Tap Dance/Vial/復元、対応版のFlash保存、M4追加、独立計測・負試験へ進む。チケットを閉じず、各票への記録・索引更新は別作業で行う。
 
+## 7. 2026-12-08 実機終了後の局所ホスト検証
+
+対象は実機で観測したS03/S07/S08の切り分け、通常入力時間の設定、S09および保存画面の独立検証。実機は再開していない。以下は局所試験であり、全体回帰・実USB/NCM・実機受入を代用しない。
+
+### Manager HTML / JavaScript
+
+- 利用者が採取したHTTP応答のHTMLは28429B、scriptは28099B。本文長とCSP script SHA-256（Base64: `Z8fN4bZp6GON3SEleQC7SVRWzf7e2e7D2Z5X6R6tZOg=`）の一致、Node.js構文検査に合格。CSRF値は試験用の固定値に置換し、実機の値を保存しない。
+- 現行生成ヘッダー `keycore/include/keycore/manager_configuration_ui_generated.hpp` blob `b223c8bd29375a105c492d928d73e7f0da34a3bb` からscriptの差分を復元し、29912Bのscript SHA-256（Base64: `oymWzexshr3O0US7LRUYj48aZb7a7DDRLtIv/9C+f6I=`）が生成済みの指定値と一致。現行 `configurator/manager-configuration.js` blob `af003814d67778693a23dbb61ff14490dd6aaa54` に入力時間専用欄を確認。
+- Chromium 144.0.7559.96 / Playwrightの実DOMに、両scriptをそれぞれ内容を変えずに実行。HTTP contextとFetchを試験用に模擬し、固定合成KCHIと応答を使用した。実HTTP遷移は実行環境の管理制限（ERR_BLOCKED_BY_ADMINISTRATOR）で不能。CSPハッシュ一致は確認したが、ブラウザー実通信やCSPの実施強制の試験は未実施。
+
+| 局所試験 | 結果 |
+| --- | --- |
+| KCHI v1/v2の読取り、43→4の候補バイト全体一致、予約、RAM適用、読戻し | 旧・現行各2ケースPASS |
+| HTTP403/409、応答消失、読戻し不一致（再送禁止・再読取り）、予約取消、CRC不一致、画面非表示 | 旧・現行各7ケースPASS |
+| 狭幅375pxで横方向のはみ出し | 旧・現行とも511pxまで広がることを再現。レイアウト要件FAIL |
+| 現行v2通常時間専用欄 | 5ケースPASS（v1非表示、Tap/Hold250ms・デバウンス5ms・Combo40ms設定および既存Combo保持、0/0/30への復帰、範囲外・非整数拒否、未反映JSONの上書き拒否）。KCHI全バイトを独立生成した期待値と比較 |
+| 現行Flash保存UI | 5ケースPASS（保留→保存結果、応答消失→照会、結果不明、変更なし、予約取消）。確定の二重送信なし |
+| 現行Tap Dance UI | 2ケースPASS（2タップ・Hold・200msの候補生成/模擬適用/読戻し、範囲外65536msの拒否）。実キーのタイミング試験ではない |
+
+計32シナリオが検査時の期待結果と一致（旧10、現行22）。この数にはレイアウト不良の再現2件が含まれ、製品の全件合格とはしない。
+
+S08の表示「適用結果未確認。再送せず再読込み。」は、403・409・通信異常・読戻し不一致のいずれでも出る。成功応答を返す模擬APIでは正常にRAM適用できるため、現行画面だけから実機の失敗箇所を確定できない。応答の分類、承認状態と期限の見える化、既存認可を維持した実Router/Coordinator/Boardとの再現を次の課題とする。現行の時間専用欄は通常入力3項目に限り、Tap/Hold方式や保護設定の変更を実装したことにはならない。
+
+### C++通常入力および物理操作の境界
+
+対象ヘッダーをローカルに再構成しGit blob SHAを取得元と一致させた。`keycore/modules/tap_hold/tap_hold.hpp` 4943fe6841f115a7ce475113bc0ff8ae670d8291、`keycore/include/keycore/event.hpp` 1b486ed2fc21f42cd3f9c8e3a3b12f9535604690、`keycore/include/keycore/config_gesture.hpp` 86ee8625d1b3c21273a931cef7812128cbc6bfa5。GCC14.2/Clang各C++14、-Wall -Wextra -Werror、ASan/UBSanで局所実行成功。
+
+- A/Altの押下から30msでB押下、A解放60ms、B解放80msの入力を、通常Tap/Hold閾値300/500/1000msでそれぞれ実行。全条件で別キー押下によるinterrupt()がHoldを即時確定、Altが出力されAのUsageが欠落することを再現。単独短押し、意図したHold、押下中の時間変更拒否、取消時のTap生成なしは期待結果と一致。通常タイピング不良は閾値調整だけでは解消しない。
+- 現行SS44のConfigEntryGesture / ConfigApprovalGestureの150ms/3000ms仕様（`keyboards/ss44/config_approval_policy.hpp` f6e7e835a7a6b3b0e917af2b61d1744d357225f4）を用いて、安定化50msを模擬した連続1msサンプルをConfigGestureへ与えた。先後の押下差100msで成立し、101msでは未成立。押下差0msでも保持途中に6回のサンプル欠落（走査間隔7ms）を挿入すると未成立。ConfigGestureは安定状態の全キー成立までを150msに含め、既定の最大走査間隔5msを超えると状態をリセットする。
+- これは合成時刻・合成入力の境界再現であり、実機で観測したS08失敗が走査途絶によることは未確定。ManagerPhysicalApprovalにも走査間隔5ms超で予約取消する条件がある。走査時間・サンプル時刻・取消理由を実Router/Boardとの結合で確認し、理由なく閾値や失効条件を緩和しない。
+
+今回の優先作業は、S08の診断とTap/Hold方式の改善、Managerのレスポンシブ表示。製品コードの修正・全体回帰・固定依存ARM・実機再試験・各票の索引再生成は未実施。未合格・保留は維持する。
+
