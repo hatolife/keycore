@@ -68,6 +68,12 @@ inline bool readOathMetadata(const std::uint8_t* p,std::size_t size,OathMetadata
 	for(std::size_t i=0;i<v.accountSize;++i){ out.account[i]=v.account[i]; }
 	return true;
 }
+// 認証済みレコードの一時バッファ内の認可マスクだけを変更する。
+inline bool changeOathRecordPolicy(std::uint8_t* p,std::size_t size,const OathRecordPolicy& policy){
+	OathRecordView v;
+	if(!policy.valid() || !viewOathRecord(p,size,v,true)){ return false; }
+	p[4]=2; p[24]=policy.enabled; p[25]=policy.fresh; p[26]=policy.physical; return true;
+}
 // 認証済みレコードの一時バッファだけを更新する。原子的な暗号化保存と結果の確定は呼出し側の責務とする。
 inline bool advanceOathRecordCounter(std::uint8_t* p,std::size_t size,std::uint64_t expected){
 	OathRecordView v;

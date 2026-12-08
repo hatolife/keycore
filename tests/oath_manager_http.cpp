@@ -63,7 +63,23 @@ int main(){
 	ms+=5000; read[0]=5; prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Failed && store.generation==5); complete(); read[0]=4;
 	// 未配送の予約は再認証できない。
 	CHECK(dispatch("/api/v1/oath-prepare",read.data(),read.size())==S::Ok); put(id.data(),get(8),8); CHECK(!complete(false)); CHECK(dispatch("/api/v1/oath-auth-begin",id.data(),8)==S::Denied); complete();
-	ms+=5000; put(read.data()+1,1,8); prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Ok && store.generation==6); lifecycle.lockManager(); CHECK(!router.permit(p,now()) && !complete());
+	// 認可条件変更は明示確認・対象世代・個別再認証を必要とする。
+	std::array<std::uint8_t,17> policy{}; policy[0]=10; put(policy.data()+1,5,4); put(policy.data()+5,1,8); policy[13]=15; policy[14]=1; policy[15]=1;
+	CHECK(dispatch("/api/v1/oath-prepare",policy.data(),policy.size())==S::Invalid); complete(); policy[16]=1;
+	policy[14]=16; CHECK(dispatch("/api/v1/oath-prepare",policy.data(),policy.size())==S::Invalid); complete(); policy[14]=1;
+	prepare(policy.data(),policy.size()); CHECK(commit()==S::Denied && store.generation==5); complete();
+	put(policy.data()+1,4,4); prepare(policy.data(),policy.size()); auth(); CHECK(commit()==S::Conflict && store.generation==5); complete(); put(policy.data()+1,5,4);
+	prepare(policy.data(),policy.size()); auth(); CHECK(commit()==S::Ok && store.generation==6 && written==9 && get(8)==0 && complete());
+	CHECK(dispatch("/api/v1/oath-list")==S::Ok && out[30]==15 && out[31]==1 && out[32]==1 && complete());
+	// 物理承認なしの旧APIと未承認の新APIではHOTPを消費しない。
+	ms+=5000; put(read.data()+1,1,8); read[0]=4; prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Failed && store.generation==6 && !written); complete();
+	ms+=5000; read[0]=8; prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Denied && store.generation==6 && !written); complete();
+	// 対象予約に新規承認を拘束し、別対象と古い承認を拒否する。
+	prepare(read.data(),read.size()); auth(); auto target=coordinator.physicalTarget(now()); CHECK(target.target); auto wrong=target; ++wrong.target;
+	CHECK(!coordinator.physicalFor(wrong,1,now()) && coordinator.physicalFor(target,1,now()));
+	CHECK(commit()==S::Ok && store.generation==7 && written==15 && std::equal(out.begin()+9,out.begin()+15,"000002") && complete());
+	ms+=5000; read[0]=8; prepare(read.data(),read.size()); auth(); target=coordinator.physicalTarget(now()); CHECK(!coordinator.physicalFor(target,1,now()) && coordinator.physicalFor(target,2,now()));
+	CHECK(commit()==S::Ok && store.generation==8 && std::equal(out.begin()+9,out.begin()+15,"000003")); lifecycle.lockManager(); CHECK(!router.permit(p,now()) && !complete());
 	CHECK(dispatch("/api/v1/oath-list")==S::Denied && !written); complete();
 	std::cout<<"OATH manager HTTP PASS\n";
 }

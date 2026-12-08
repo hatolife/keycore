@@ -14,6 +14,7 @@ struct OathManagerRequest {
 	std::uint32_t uncertaintyMs=0;
 	bool copy=false;
 	unsigned layer=0,key=0;
+	OathRecordPolicy policy{}; bool confirmed=false;
 };
 template<class Lifecycle> class OathManagerReservation {
 	ManagerAccess& access_; ManagerOwnerSession& owner_; ManagerWriteCoordinator& coordinator_; Lifecycle& lifecycle_;
@@ -26,6 +27,7 @@ template<class Lifecycle> class OathManagerReservation {
 	void clear(){ record_.clear(); peer_={}; target_={}; request_={}; session_=0; lease_=fido_=0; revoked_=false; }
 	static bool valid(const OathManagerRequest& r,const std::uint8_t* data,std::size_t n){
 		if(r.kind!=ManagerWriteKind::SetOtpBinding && (r.layer || r.key)){ return false; }
+		if(r.kind!=ManagerWriteKind::ChangeOtpPolicy && (r.confirmed || r.policy.enabled!=OathRecordPolicy::All || r.policy.fresh || r.policy.physical)){ return false; }
 		if(r.kind==ManagerWriteKind::RegisterOtp){ OathRecordView v; return r.generation && !r.id && !r.utcMs && !r.uncertaintyMs && !r.copy && viewOathRecord(data,n,v) && oathSelected(v.kind); }
 		if(n || data){ return false; }
 		switch(r.kind){
@@ -33,6 +35,8 @@ template<class Lifecycle> class OathManagerReservation {
 		case ManagerWriteKind::SetOtpBinding: return r.generation && r.layer<32 && r.key<64 && !r.utcMs && !r.uncertaintyMs && !r.copy;
 		case ManagerWriteKind::DeleteOtp: return r.generation && r.id && !r.utcMs && !r.uncertaintyMs && !r.copy;
 		case ManagerWriteKind::SynchronizeOtpTime: return !r.generation && !r.id && r.uncertaintyMs<=5000 && r.utcMs<=UINT64_MAX-86400000 && !r.copy;
+		case ManagerWriteKind::ChangeOtpPolicy: return r.generation && r.id && !r.utcMs && !r.uncertaintyMs && !r.copy && r.confirmed && r.policy.valid();
+		case ManagerWriteKind::ReadOtpCodePhysicalFresh:
 		case ManagerWriteKind::ReadOtpCodeFresh: return !r.generation && r.id && !r.utcMs && !r.uncertaintyMs;
 		case ManagerWriteKind::RequestOtpHidFresh: return !r.generation && r.id && !r.utcMs && !r.uncertaintyMs && !r.copy;
 		default: return false;
