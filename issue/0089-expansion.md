@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH Manager/HID共通接続・用途限定解除世代の局所試験合格。物理キー・製品USB・保護保存接続残り。
+進捗: OATH Manager/物理キー/HID共通接続・共有排他の局所結合試験合格。製品走査・USB・保護保存接続残り。
 
 ## 方針
 
@@ -270,3 +270,10 @@ cc23388/dacb960/344364d: KCIX v1（24〜1112B）の共通C++/JS形式、全件�
 [b341a4f](https://github.com/hatolife/keycore/commit/b341a4f045f423d92dd0074a251c1981f9d66c89) でManagerSecretLifecycleに用途限定解除ごとの64bit識別番号を追加。ロック・期限切れ・設定変更・接続失効では解除番号を無効化し、再解除で旧番号を復活させない。旧番号指定での鍵借用は現在の解除を破棄せず拒否。番号の確認だけでは無操作期限を延長しない。既存の別用途鍵分離・切断時ロック設定を維持する。新規manager_feature_lease試験を固定依存用スクリプトに登録。
 
 GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic のASan/UBSanおよびRelease各PASS、既存OATH Managerサービス結合試験も両コンパイラASan/UBSan PASS。ホスト既設libmbedcrypto.so.16の消去関数と宣言用ヘッダーを使用。変更ヘッダーと新規試験のblobをローカル試験対象と照合済み。固定依存スクリプト全体・ARM・実機は未実施。物理選択から共有Flash排他・同一解除世代・HID配送への製品接続は残る。製品Secure/OATHは有効化しない。
+
+## 2026-12-08 物理キーから共通OTP取得・HID配送への接続
+
+- [0a78dd3](https://github.com/hatolife/keycore/commit/0a78dd3e4feed123425d75606de6fdefad326912): 共有Coordinatorに信頼済みローカルOTP専用の同期排他を追加。Secure限定、一般Manager予約を消費せず、FIDO・読取り・書込みと排他。実行中の最終Flash許可にも同じ内部ガードを使用し、失効後の再許可を拒否。CTestにphysical_otp_fenceを登録。
+- [cd0e822](https://github.com/hatolife/keycore/commit/cd0e822acaa3d39f2bb0b5c5a103eb78960baab8): OathManagerServiceの同じOathRecordOutput/OathClockから物理HIDを取得。単独押下・全解放の内部証拠、USB/用途限定解除/FIDO/割当/アクセス世代とレイヤーに拘束。用途限定鍵借用・HOTP保存確定・読取り排他引継ぎ後に配送。Managerと物理キーは同じ5秒取得制限を維持。旧Manager専用tickは物理配送を許可せず、物理対応構成は両出力元の共通tickを使用する。
+- 実ManagerAccess/Owner/Coordinator/Lifecycle/KCVS Codec、模擬Store/HMAC/USBの局所試験。GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanでoath_manager_service（物理追加と既存Manager）、oath_hid_session、manager_feature_lease、physical_otp_fence 各PASS（8/8）。既設Mbed TLS 3.6.5共有ライブラリのzeroizeと宣言ヘッダー使用。変更した共通ヘッダー・試験ソースのGit blob照合済み。固定依存全体・ARM・実機は未実施。
+- 製品側はOATH専用台帳の同じDEKを用途別の許可済み鍵提供経路から借用できることが必要。一般Manager保存庫の鍵流用・別台帳のHOTPカウンター分岐は不可。実暗号化Store/鍵提供、デバウンス済みローカル走査の専用捕捉・通常アクション抑止、割当認可と永続化、TinyUSB転送通知、全体回帰・ARMが残る。製品でSecure/OATHを有効化しない。
