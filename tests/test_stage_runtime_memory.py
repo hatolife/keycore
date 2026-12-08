@@ -36,6 +36,7 @@ class StageRuntimeMemoryTest(unittest.TestCase):
 			self.assertIn('keycore_runtime_memory_sample();\n        flag = EV_EXEC_FINISHED;',(root/'src/fido/cbor.c').read_text())
 			self.assertIn('finished_data_size = apdu_next();\n        keycore_runtime_memory_sample();',(root/'pico-keys-sdk/src/apdu.c').read_text())
 			self.assertIn('-Wl,--wrap=_sbrk',(root/'CMakeLists.txt').read_text())
+			self.assertIn('KEYCORE_RUNTIME_HEAP_BUDGET_BYTES=${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES}',(root/'CMakeLists.txt').read_text())
 			with self.assertRaises(ValueError):
 				MODULE.stage(root)
 
