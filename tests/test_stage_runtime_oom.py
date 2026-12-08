@@ -9,8 +9,15 @@ SPEC.loader.exec_module(MODULE)
 
 
 class StageRuntimeOomTest(unittest.TestCase):
-	def fixture(self, root):
-		files = {name: '\n\n'.join(old for old, _ in replacements) for name, replacements in MODULE.PATCHES.items()}
+	def fixture(self, root, mask=None, config=False):
+		if mask is None:
+			mask = next(iter(MODULE.USB_MASKS))
+		usb = mask + '\n'
+		if config:
+			usb += '    ITF_HID_CONFIG = ITF_HID_TOTAL++;\n    ITF_CONFIG = ITF_TOTAL++;\n'
+		patches = {**MODULE.PATCHES, **MODULE.usb_patches(usb)}
+		files = {name: '\n\n'.join(old for old, _ in replacements) for name, replacements in patches.items()}
+		files[MODULE.USB] += '\n' + usb
 		for name, text in files.items():
 			path = root / name
 			path.parent.mkdir(parents=True, exist_ok=True)
@@ -28,6 +35,29 @@ class StageRuntimeOomTest(unittest.TestCase):
 					self.assertEqual(text.count(new), 1)
 			with self.assertRaises(ValueError):
 				MODULE.stage(root)
+
+	def test_static_usb_counts(self):
+		for mask, hid, total, config in ((list(MODULE.USB_MASKS)[0], 1, 1, False), (list(MODULE.USB_MASKS)[1], 3, 3, True), (list(MODULE.USB_MASKS)[2], 2, 3, False)):
+			with self.subTest(mask=mask), tempfile.TemporaryDirectory() as tmp:
+				root = Path(tmp)
+				self.fixture(root, mask, config)
+				MODULE.stage(root)
+				usb = (root / MODULE.USB).read_text(encoding='utf-8')
+				hid_text = (root / MODULE.HID).read_text(encoding='utf-8')
+				self.assertIn(f'timeout_counter[{total}]', usb)
+				self.assertIn(f'hid_rx[{hid}], hid_tx[{hid}]', hid_text)
+				self.assertNotIn('calloc(', usb + hid_text)
+
+	def test_usb_configuration_mismatch(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			files = self.fixture(root)
+			files[MODULE.USB] += list(MODULE.USB_MASKS)[2] + '\n'
+			(root / MODULE.USB).write_text(files[MODULE.USB], encoding='utf-8')
+			with self.assertRaises(ValueError):
+				MODULE.stage(root)
+			for path, text in files.items():
+				self.assertEqual((root / path).read_text(encoding='utf-8'), text)
 
 	def test_mismatch_no_partial_changes(self):
 		for name, replacements in MODULE.PATCHES.items():
