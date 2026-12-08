@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 namespace keycore {
-enum class ManagerWriteKind : std::uint8_t { Apply, Save, ProtectedSetting, Reset, DeletePasskey, EditPasskeyMetadata, EnrollOwner, AuthenticateOwner, RecoverOwner, RegisterOtp, DeleteOtp, SynchronizeOtpTime, ReadOtpCodeFresh, RequestOtpHidFresh, SetOtpBinding, UnlockOtpFeature, ImportBackup };
+enum class ManagerWriteKind : std::uint8_t { Apply, Save, ProtectedSetting, Reset, DeletePasskey, EditPasskeyMetadata, EnrollOwner, AuthenticateOwner, RecoverOwner, RegisterOtp, DeleteOtp, SynchronizeOtpTime, ReadOtpCodeFresh, RequestOtpHidFresh, SetOtpBinding, UnlockOtpFeature, ImportBackup, RegisterClient, RevokeClient };
 struct ManagerWriteTarget {
 	std::uint32_t generation=0;
 	std::uint64_t channel=0,target=0;
@@ -15,7 +15,7 @@ class ManagerWriteFence {
 	ManagerWriteTarget pending_{},active_{};
 	bool clockSeen_=false,approved_=false,invalidated_=false;
 	void clear(){ pending_={}; approved_=false; }
-	bool valid(const ManagerWriteTarget& t) const{ return t.generation && t.generation==generation_ && t.channel && t.target && static_cast<unsigned>(t.kind)<=static_cast<unsigned>(ManagerWriteKind::ImportBackup); }
+	bool valid(const ManagerWriteTarget& t) const{ return t.generation && t.generation==generation_ && t.channel && t.target && static_cast<unsigned>(t.kind)<=static_cast<unsigned>(ManagerWriteKind::RevokeClient); }
 	std::uint64_t next(){ if(serial_==UINT64_MAX){ return 0; } return ++serial_; }
 public:
 	ManagerWriteFence()=default;
