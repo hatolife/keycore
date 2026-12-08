@@ -4,5 +4,5 @@ variant=one-shot-override
 variant=compact-history
 variant=runtime-stack
 variant=runtime-memory
-source=9d424663a9daba4fd104e764adb7938efdd07fb7
-request=0082-capacity-regression
+source=2cfbe722dce85f8f37aaa843986f0a80306e3524
+request=0050-oom-guard-runtime-memory
