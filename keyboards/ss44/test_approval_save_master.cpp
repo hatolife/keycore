@@ -274,31 +274,47 @@ void testApprovalSave(){
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 void testFidoPresence(){
 	using namespace ss44;
-	static_assert(FidoPolicy.mode==PresenceMode::Hold && FidoInput==FidoInputPolicy::Suppress,"test requires default policy");
-	const auto target=static_cast<std::uint32_t>(FidoPolicy.keys);
+	const auto target=FidoPolicy.mode==PresenceMode::Any?1u:static_cast<std::uint32_t>(FidoPolicy.keys);
+	const bool forward=FidoInput==FidoInputPolicy::Forward,conditional=FidoInput==FidoInputPolicy::SuppressOnSuccess;
 	auto scan=[&](unsigned n){ while(n--){ ++now; keycore_keyboard_task(); CHECK(!irq && !leased); } };
 	auto wait=[&](unsigned n){ while(n--){ scan(1); CHECK(keycore_presence_poll(false,now)==0); } };
 	auto begin=[&](){ approval=true; CHECK(keycore_presence_begin(now,5000)); wait(30); };
 	auto end=[&](){ keycore_presence_end(); approval=false; scan(120); };
+	auto result=[&](){ int r=0; for(unsigned i=0;i<150 && !r;++i){ scan(1); r=keycore_presence_poll(false,now); } return r; };
 	scan(150); CHECK(!presenceActive());
-	// 承認前の押下中は捕捉を開始しない。
-	localRaw=target; scan(100); CHECK(!keycore_presence_begin(now,5000)); localRaw=0; scan(150);
+	// 要求前から押されているキーは新規承認にならない。
+	localRaw=target; scan(100);
+	if(forward){ approval=true; CHECK(keycore_presence_begin(now,5000)); wait(100); localRaw=0; wait(100); end(); }
+	else{ CHECK(!keycore_presence_begin(now,5000)); localRaw=0; scan(150); }
 	begin(); const auto before=nonemptyReports;
-	std::uint8_t color=0,brightness=0; CHECK(keycore_ss44_presence_notice(now,&color,&brightness));
-	localRaw=target; wait(FidoPolicy.holdMs+100); CHECK(nonemptyReports==before);
-	localRaw=0;
-	int result=0; for(unsigned i=0;i<150 && !result;++i){ scan(1); result=keycore_presence_poll(false,now); }
-	CHECK(result==1 && keycore_presence_poll(false,now)==2 && nonemptyReports==before);
+	std::uint8_t color=0,brightness=0; CHECK(keycore_ss44_presence_notice(now,&color,&brightness)==(FidoNotice!=FidoNoticeStyle::None));
+	localRaw=target; wait(FidoPolicy.holdMs+100);
+	if(!forward){ CHECK(nonemptyReports==before); }
+	localRaw=0; CHECK(result()==1 && keycore_presence_poll(false,now)==2);
 	keycore_presence_end_at(0,now); approval=false; scan(120);
-	CHECK(keycore_ss44_presence_notice(now,&color,&brightness) && color==6 && brightness==4);
+	if(forward){ CHECK(nonemptyReports>before); }else{ CHECK(nonemptyReports==before); }
+	if(FidoNotice==FidoNoticeStyle::None){ CHECK(!keycore_ss44_presence_notice(now,&color,&brightness)); }
+	else{ CHECK(keycore_ss44_presence_notice(now,&color,&brightness) && color==(FidoNotice==FidoNoticeStyle::Mono?4:6) && brightness==4); }
 	scan(1500); CHECK(!keycore_ss44_presence_notice(now,&color,&brightness));
-	// 別のローカルキーは通常HIDに送信し、FIDO承認を成立させない。
-	begin(); localRaw=1; wait(100); localRaw=0; wait(100); CHECK(nonemptyReports>before); end();
-	// USB世代失効と走査途絶では捕捉済みの押下を承認・通常出力に戻さない。
+	// 成立時抑止の未成立入力は通常HIDへ戻し、同じ要求で再承認しない。
+	if(conditional){
+		begin(); const auto n=nonemptyReports; localRaw=target&-target; wait(100); localRaw=0;
+		CHECK(result()==2); end(); CHECK(nonemptyReports>n);
+	}
+	// 任意キー以外では別キーの通常入力を維持する。条件付き保留は別入力で失効する。
+	if(FidoPolicy.mode!=PresenceMode::Any){
+		const auto other=ConfigAllowedKeys&~(target|ConfigEntryKeys|ConfigApprovalKeys);
+		if(other){ begin(); const auto n=nonemptyReports; localRaw=other&-other;
+			if(conditional){ CHECK(result()==2); }else{ wait(100); }
+			localRaw=0; scan(100); end(); CHECK(nonemptyReports>n);
+		}
+	}
+	// USB世代失効と走査途絶で要求を失効させる。抑止した入力は再生しない。
 	for(unsigned reason=0;reason<2;++reason){
 		begin(); const auto n=nonemptyReports; localRaw=target; wait(100);
 		if(reason==0){ ++generation; keycore_usb_save_invalidate(); }else{ now+=10; }
-		scan(1); CHECK(keycore_presence_poll(false,now)==2); end(); localRaw=0; scan(150); CHECK(nonemptyReports==n);
+		scan(1); CHECK(keycore_presence_poll(false,now)==2); end(); localRaw=0; scan(150);
+		if(!forward){ CHECK(nonemptyReports==n); }
 	}
 	CHECK(!presenceActive() && !writes);
 }
