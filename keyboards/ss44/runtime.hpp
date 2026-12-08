@@ -416,7 +416,7 @@ public:
 	// OTP捕捉は通常承認のサンプルと分離し、同じ走査を両方に渡さない。
 	bool requestOathCapture(std::uint32_t mask){
 #ifdef SS44_FIDO_LOCAL_PRESENCE
-		if(conditionalPresence_.pending()){ mask=0; }
+		if(conditionalPresence_.active()){ mask=0; }
 #endif
 		physical_.reset();
 		return capture_.requestOath(mask);

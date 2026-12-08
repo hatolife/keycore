@@ -60,4 +60,20 @@ void testMaster(){
 	f.steps(0,3); CHECK(f.master.report()==Report{} && !f.service.selected); f.drain();
 	f.steps(0,3); f.steps(bit); f.steps(0); CHECK(f.step(0) && f.service.selected==11);
 }
-int main(){ testMaster(); std::cout<<"SS44 OATH Master PASS\n"; }
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+void testFidoPriority(){
+	Fixture f; const auto bit=1u<<3;
+	f.steps(0,3); CHECK(f.master.oathCaptureActive(bit));
+	f.master.beginConditionalPresence(bit); CHECK(!f.master.oathCaptureActive(bit) && !f.master.requestOathCapture(bit));
+	f.master.phaseConditionalPresence(true,false); f.steps(bit); CHECK(f.master.conditionalPresenceSeen()==bit && !f.service.selected && !f.master.reports().front());
+	f.master.phaseConditionalPresence(true,true); f.steps(0,3); CHECK(!f.master.requestOathCapture(bit) && !f.service.selected);
+	f.master.endConditionalPresence(true,false); f.steps(0,3); f.steps(bit); f.steps(0); CHECK(f.step(0) && f.service.selected==11);
+}
+#endif
+int main(){
+	testMaster();
+#ifdef SS44_FIDO_LOCAL_PRESENCE
+	testFidoPriority();
+#endif
+	std::cout<<"SS44 OATH Master PASS\n";
+}
