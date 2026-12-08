@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH Manager/物理キー/HID共通接続・共有排他の局所結合試験合格。製品走査・USB・保護保存接続残り。
+進捗: OATH物理/Manager/HID共通接続・TinyUSB転送追跡の局所試験合格。製品走査・鍵提供/保護保存・ARM残り。
 
 ## 方針
 
@@ -277,3 +277,11 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic のASan/UBSanおよびReleas
 - [cd0e822](https://github.com/hatolife/keycore/commit/cd0e822acaa3d39f2bb0b5c5a103eb78960baab8): OathManagerServiceの同じOathRecordOutput/OathClockから物理HIDを取得。単独押下・全解放の内部証拠、USB/用途限定解除/FIDO/割当/アクセス世代とレイヤーに拘束。用途限定鍵借用・HOTP保存確定・読取り排他引継ぎ後に配送。Managerと物理キーは同じ5秒取得制限を維持。旧Manager専用tickは物理配送を許可せず、物理対応構成は両出力元の共通tickを使用する。
 - 実ManagerAccess/Owner/Coordinator/Lifecycle/KCVS Codec、模擬Store/HMAC/USBの局所試験。GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanでoath_manager_service（物理追加と既存Manager）、oath_hid_session、manager_feature_lease、physical_otp_fence 各PASS（8/8）。既設Mbed TLS 3.6.5共有ライブラリのzeroizeと宣言ヘッダー使用。変更した共通ヘッダー・試験ソースのGit blob照合済み。固定依存全体・ARM・実機は未実施。
 - 製品側はOATH専用台帳の同じDEKを用途別の許可済み鍵提供経路から借用できることが必要。一般Manager保存庫の鍵流用・別台帳のHOTPカウンター分岐は不可。実暗号化Store/鍵提供、デバウンス済みローカル走査の専用捕捉・通常アクション抑止、割当認可と永続化、TinyUSB転送通知、全体回帰・ARMが残る。製品でSecure/OATHを有効化しない。
+
+## 2026-12-08 TinyUSBキーボード転送番号の照合
+
+[11cd2c8](https://github.com/hatolife/keycore/commit/11cd2c8ac231a074e81fd65023dbbb6fcf016022) でOathTinyUsbKeyboardとOathUsbTransferを追加し、固定版TinyUSBの隔離ステージへ選択式転送番号を接続。送信受付・IRQ/イベントキュー投入時の番号・タスク側の同一番号/endpoint/成功/転送長を照合。別endpoint、重複、失効前にキュー投入された旧番号を拒否。短い転送、失敗、受付結果不明では配送を完了扱いせず、既存OathKeyboardPortの全解放処理を維持する。IRQ側ではレポート内容を保持しない。KEYCORE_OATH_HIDを全関連翻訳単位で明示選択したときだけ追跡状態・キューの追加フィールドを持つ。現行製品構成には同定義を追加しない。
+
+GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_tinyusb_keyboard（実Port/Backend/フックと模擬TinyUSB）各PASS、既存usb_save_hooksをKEYCORE_OATH_HID=0/1で両コンパイラ各PASS、stage-tinyusb-saveの模擬上流5/5 PASS、C11ヘッダー構文検査PASS。変更8ファイルのGit blobを照合済み。固定版86ad6e5のdcd.h/usbd.cのblobと全置換アンカーの一意性も照合。実固定依存を用いたARMコンパイル、IRQ/DCDと実ホスト間の配送、TinyUSB内部/HWバッファの秘密残留は未検証。
+
+残り: SS44/Picoの実記述子からinterface/endpointを供給し、通常レポート・物理キー走査を排他、USBタスクから周期配送/排出を接続。用途別鍵提供とOATH専用の共通暗号化台帳・独立アンカー成立条件、割当認可/保存、製品HTTP入口、全体ホスト回帰・ARM生成・実機を追跡する。実機での合格や製品有効化を宣言しない。
