@@ -32,11 +32,11 @@ def fixture():
 	return image, whole, single
 
 
-def compact_fixture():
+def compact_fixture(tap_on_press=False):
 	_, whole, _ = fixture()
 	image = whole[96:96+IMAGE_BYTES]; n = struct.unpack_from('<I',image,12)[0]
 	# 予約されていない物理キー30のOne Shotを含むKCIXを生成する。
-	ext = struct.pack('<4sBBBBI8B',b'KCIX',1,44,5,0,BOARD,0,0,1,0,30,64,0,0)+struct.pack('<BBBBI',30,2,0,0,1000)
+	ext = struct.pack('<4sBBBBI8B',b'KCIX',5 if tap_on_press else 1,44,5,128 if tap_on_press else 0,BOARD,0,0,1,0,30,64,0,0)+struct.pack('<BBBBI',30,2,0,0,1000)
 	ext += struct.pack('<I',zlib.crc32(ext))
 	entries = []
 	for i in range(2):
@@ -106,6 +106,16 @@ class DeviceHistoryBackupTest(unittest.TestCase):
 		for bad in malformed_compact(whole):
 			with self.assertRaises(ValueError): inspect_image(bad)
 			with self.assertRaises(ValueError): extract_entry(bad,20)
+
+	def test_compact_tap_on_press(self):
+		whole,single = compact_fixture(True)
+		self.assertEqual(extract_entry(whole,20),single)
+		self.assertEqual(inspect_image(whole)['items'][1:],inspect_image(single,True)['items'])
+		n,x=struct.unpack_from('<II',whole,72); at=32+960+n
+		for offset,value in ((4,4),(4,6),(7,0),(7,127),(7,229),(7,255)):
+			bad=bytearray(whole);bad[at+offset]=value
+			struct.pack_into('<I',bad,at+x-4,zlib.crc32(bad[at:at+x-4]))
+			with self.assertRaises(ValueError): inspect_image(bad)
 
 	def test_document_selection(self):
 		image, whole, single = fixture()

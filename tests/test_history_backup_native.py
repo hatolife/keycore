@@ -25,6 +25,10 @@ def main():
 		bad = bytearray(single)
 		bad[offset] = value
 		verify('single', bytes(bad), None)
+	if compact:
+		whole,single = compact_fixture(True)
+		verify('whole', whole, single)
+		verify('single', single, single)
 	print('Native KCH/KCE interoperability PASS')
 
 

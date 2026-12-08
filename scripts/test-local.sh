@@ -26,9 +26,12 @@ run_cpp(){
 	ctest --test-dir "build/test-ss44-$name" --output-on-failure --no-tests=error
 	# 既定構成とは別に追加入力モジュールのボード結合を検査する。
 	cmake -S keyboards/ss44 -B "build/test-ss44-extensions-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -DKEYCORE_ROOT="$root/keycore" '-DKEYCORE_MODULES=debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal;tap_dance;nkro;combo;macro;one_shot;key_override' "$@"
-	cmake --build "build/test-ss44-extensions-$name" --target ss44_combo_macro_test ss44_nkro_test ss44_interpret_extensions_test ss44_interpret_extensions_combined_test ss44_compact_history_port_test ss44_oath_nkro_capture_test
-	ctest --test-dir "build/test-ss44-extensions-$name" --output-on-failure --no-tests=error -R '^ss44_(combo_macro|nkro|interpret_extensions|interpret_extensions_combined|compact_history_port|oath_nkro_capture)$'
+	cmake --build "build/test-ss44-extensions-$name" --target ss44_combo_macro_test ss44_nkro_test ss44_interpret_extensions_test ss44_interpret_extensions_combined_test ss44_compact_history_port_test ss44_oath_nkro_capture_test ss44_input_extensions_image_test
+	ctest --test-dir "build/test-ss44-extensions-$name" --output-on-failure --no-tests=error -R '^ss44_(combo_macro|nkro|interpret_extensions|interpret_extensions_combined|compact_history_port|oath_nkro_capture|input_extensions_image)$'
 	python3 tests/test_history_backup_native.py "$root/build/test-ss44-extensions-$name/ss44_compact_history_port_test" --compact
+	if command -v node >/dev/null 2>&1; then
+		node tests/input_extensions_image.js --native "$root/build/test-ss44-extensions-$name/ss44_input_extensions_image_test"
+	fi
 }
 if [ "$mode" = host ]; then
 	run_cpp "${CXX:-c++}" host '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror' '-DCMAKE_EXE_LINKER_FLAGS='

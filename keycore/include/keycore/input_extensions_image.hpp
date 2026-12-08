@@ -15,6 +15,7 @@ struct InputExtensionsConfig {
 	std::size_t comboCount=0,stepCount=0,triggerCount=0,overrideCount=0;
 	std::uint32_t comboTerm=30;
 	std::uint32_t tappingTerm=0,debounceMs=0;
+	bool tapOnPress=false;
 	std::size_t macroKey=64,macroCount=0;
 };
 // ボードの物理承認用キーを占有する設定と、入力前段の割当競合を拒否する。
@@ -34,7 +35,7 @@ inline bool validateInputExtensions(const InputExtensionsConfig& c,std::size_t k
 	for(std::size_t i=0;i<c.overrideCount;++i){ const auto& r=c.overrides[i]; if(!validKeyOverride(r) || (r.layers&~layerMask)){ return false; } }
 	return true;
 }
-// KCIX v1〜v4は明示的なLE形式とCRCを使用する。v3以降は通常Tap/Hold時間、v4は通常デバウンス時間を持つ。
+// KCIX v1〜v5は明示的なLE形式とCRCを使用する。v5は通常Tap/HoldのTap優先方針を持つ。
 class InputExtensionsImage {
 	static constexpr std::size_t Header=20;
 	static std::size_t length(std::size_t combos,std::size_t steps,std::size_t triggers,std::size_t rules){ return Header+16*combos+6*steps+8*triggers+12*rules+4; }
@@ -45,7 +46,7 @@ public:
 	// 失敗時は出力画像を変更しない。CRCは破損検出用であり認証ではない。
 	static bool encode(std::uint32_t board,std::size_t keys,unsigned layers,std::uint64_t reserved,const InputExtensionsConfig& c,std::uint8_t* out,std::size_t bytes){
 		if(!board || !out || bytes!=size(c) || !validateInputExtensions(c,keys,layers,reserved)){ return false; }
-		out[0]='K'; out[1]='C'; out[2]='I'; out[3]='X'; out[4]=1; if(c.macroCount){ out[4]=2; } if(c.tappingTerm){ out[4]=3; } if(c.debounceMs){ out[4]=4; } out[5]=static_cast<std::uint8_t>(keys); out[6]=static_cast<std::uint8_t>(layers); out[7]=static_cast<std::uint8_t>(c.debounceMs);
+		out[0]='K'; out[1]='C'; out[2]='I'; out[3]='X'; out[4]=1; if(c.macroCount){ out[4]=2; } if(c.tappingTerm){ out[4]=3; } if(c.debounceMs){ out[4]=4; } if(c.tapOnPress){ out[4]=5; } out[5]=static_cast<std::uint8_t>(keys); out[6]=static_cast<std::uint8_t>(layers); out[7]=static_cast<std::uint8_t>(c.debounceMs|(c.tapOnPress?128u:0u));
 		imageWrite32(out+8,board); out[12]=static_cast<std::uint8_t>(c.comboCount); out[13]=static_cast<std::uint8_t>(c.stepCount); out[14]=static_cast<std::uint8_t>(c.triggerCount); out[15]=static_cast<std::uint8_t>(c.overrideCount);
 		out[16]=static_cast<std::uint8_t>(c.comboTerm); out[17]=static_cast<std::uint8_t>(c.macroKey); write16(out+18,static_cast<std::uint16_t>(c.tappingTerm));
 		auto* p=out+Header;
@@ -58,10 +59,10 @@ public:
 	}
 	// 呼出し側の候補作業領域へ復号する。失敗時は件数を無効化し、実行中の設定には触れない。
 	static bool decode(std::uint32_t board,std::size_t keys,unsigned layers,std::uint64_t reserved,const std::uint8_t* in,std::size_t bytes,InputExtensionsConfig& c){
-		c.comboCount=c.stepCount=c.triggerCount=c.overrideCount=c.macroCount=0; c.comboTerm=30; c.macroKey=64; c.tappingTerm=c.debounceMs=0;
-		if(!board || !in || bytes<Header+4 || bytes>MaxBytes || !keys || keys>64 || !layers || layers>32 || in[0]!='K' || in[1]!='C' || in[2]!='I' || in[3]!='X' || (in[4]<1 || in[4]>4) || in[5]!=keys || in[6]!=layers || imageRead32(in+8)!=board){ return false; }
-		const auto term=read16(in+18); const auto debounce=in[7];
-		if((in[4]<3 && term) || (in[4]==3 && !term) || term>10000 || (in[4]<4 && debounce) || (in[4]==4 && (!debounce || debounce>100))){ return false; }
+		c.comboCount=c.stepCount=c.triggerCount=c.overrideCount=c.macroCount=0; c.comboTerm=30; c.macroKey=64; c.tappingTerm=c.debounceMs=0; c.tapOnPress=false;
+		if(!board || !in || bytes<Header+4 || bytes>MaxBytes || !keys || keys>64 || !layers || layers>32 || in[0]!='K' || in[1]!='C' || in[2]!='I' || in[3]!='X' || (in[4]<1 || in[4]>5) || in[5]!=keys || in[6]!=layers || imageRead32(in+8)!=board){ return false; }
+		const auto term=read16(in+18); const auto debounce=static_cast<std::uint8_t>(in[7]&127u); const bool tap=(in[7]&128u)!=0;
+		if((in[4]<3 && term) || (in[4]==3 && !term) || term>10000 || (in[4]<4 && debounce) || (in[4]==4 && !debounce) || debounce>100 || tap!=(in[4]==5)){ return false; }
 		const std::size_t nc=in[12],ns=in[13],nt=in[14],nr=in[15];
 		if(nc>16 || ns>64 || nt>8 || nr>32 || bytes!=length(nc,ns,nt,nr) || imageRead32(in+bytes-4)!=keymapCrc(in,bytes-4)){ return false; }
 		const auto* p=in+Header;
@@ -78,9 +79,9 @@ public:
 		}
 		for(std::size_t i=0;i<nt;++i,p+=8){ if(p[3]){ return false; } c.triggers[i]={p[0],p[1],p[2],imageRead32(p+4)}; }
 		for(std::size_t i=0;i<nr;++i,p+=12){ if(!zero(p+6,2)){ return false; } c.overrides[i]={p[0],p[1],p[2],p[3],p[4],p[5],imageRead32(p+8)}; }
-		c.macroCount=slots; c.comboCount=nc; c.stepCount=ns; c.triggerCount=nt; c.overrideCount=nr; c.comboTerm=in[16]; c.macroKey=in[17]; c.tappingTerm=term; c.debounceMs=debounce;
+		c.macroCount=slots; c.comboCount=nc; c.stepCount=ns; c.triggerCount=nt; c.overrideCount=nr; c.comboTerm=in[16]; c.macroKey=in[17]; c.tappingTerm=term; c.debounceMs=debounce; c.tapOnPress=tap;
 		if(validateInputExtensions(c,keys,layers,reserved)){ return true; }
-		c.comboCount=c.stepCount=c.triggerCount=c.overrideCount=c.macroCount=0; c.comboTerm=30; c.macroKey=64; c.tappingTerm=c.debounceMs=0; return false;
+		c.comboCount=c.stepCount=c.triggerCount=c.overrideCount=c.macroCount=0; c.comboTerm=30; c.macroKey=64; c.tappingTerm=c.debounceMs=0; c.tapOnPress=false; return false;
 	}
 };
 }

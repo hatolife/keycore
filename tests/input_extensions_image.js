@@ -13,6 +13,13 @@ assert.deepEqual(encode({...c,tappingTerm:0},g),bytes);
 for(const delay of [1,5,100]){ const config={...c,debounceMs:delay},image=encode(config,g); assert.equal(image[4],4); assert.equal(image[7],delay); assert.deepEqual(decode(image,g),config); }
 for(const delay of [-1,101,1.5,null])assert.throws(()=>encode({...c,debounceMs:delay},g));
 assert.deepEqual(encode({...c,debounceMs:0},g),bytes);
+for(const delay of [0,1,100]){ const config={...c,tapOnPress:true,...(delay?{debounceMs:delay}:{})},image=encode(config,g); assert.equal(image[4],5); assert.equal(image[7],128|delay); assert.deepEqual(decode(image,g),config); }
+for(const policy of [0,1,null,'tap'])assert.throws(()=>encode({...c,tapOnPress:policy},g));
+assert.deepEqual(encode({...c,tapOnPress:false},g),bytes);
+const tapImage=encode({...c,tapOnPress:true,tappingTerm:240,debounceMs:5},g);
+function changedImage(offset,value){const image=tapImage.slice();image[offset]=value;let crc=0xffffffff;for(const b of image.subarray(0,-4)){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}new DataView(image.buffer).setUint32(image.length-4,(~crc)>>>0,true);return image;}
+for(const value of [0,100,127,229,255])assert.throws(()=>decode(changedImage(7,value),g));
+for(const version of [1,2,3,4,6])assert.throws(()=>decode(changedImage(4,version),g));
 const wide={board:1,keys:64,layers:32,reserved:0n},full={combos:Array.from({length:16},(_,i)=>({keys:3n<<BigInt(2*i),layers:1,usage:4,mods:0})),steps:Array.from({length:64},(_,i)=>({op:i%2,usage:4,mods:0,ms:0})),triggers:Array.from({length:8},(_,i)=>({key:32+i,mods:1,layer:31,timeout:60000})),overrides:Array.from({length:32},(_,i)=>({trigger:4,required:1,forbidden:0,suppress:1,replacement:5,replacementMods:0,layers:2**i})),comboTerm:100,macroKey:63};
 assert.equal(encode(full,wide).length,1112); assert.deepEqual(decode(encode(full,wide),wide),full);
 const multi={...c,macroKey:64,macros:[{key:23,count:3},{key:24,count:2}],steps:[...c.steps,{op:0,usage:6,mods:0,ms:0},{op:1,usage:6,mods:0,ms:0}]};
@@ -28,6 +35,8 @@ else if(process.argv[2]==='--native'){
 	const {execFileSync}=require('node:child_process'),native=process.argv[3];
 	assert.deepEqual(decode(new Uint8Array(execFileSync(native,['--record'])),g),c);
 	assert.match(execFileSync(native,['--stdin'],{input:bytes,encoding:'utf8'}),/KCIX PASS/);
+	assert.deepEqual(new Uint8Array(execFileSync(native,['--record-tap'])),tapImage);
+	assert.match(execFileSync(native,['--stdin-tap'],{input:tapImage,encoding:'utf8'}),/KCIX PASS/);
 	console.log('KCIX JS/C++ PASS');
 }
 else{ console.log('KCIX JS PASS'); }
