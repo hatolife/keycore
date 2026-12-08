@@ -93,3 +93,11 @@ def stage_credential_entropy(fido, sdk, replace, include_api):
     replace(path, text[start:end], """            CBOR_CHECK(mse_agree(&kax, &kay, &encoder, &mapEncoder, &mapEncoder2));
             resp_size = cbor_encoder_get_buffer_size(&encoder, ctap_resp->init.data + 1);
             vault_response_handled = true;""")
+    # 外部鍵の一回限りのセッションを異常時にも消費し、復号失敗時の出力を消す。
+    replace(path, '    if (data == NULL || len < 16) {\n        mse_clear();', '    if (!mse.init || data == NULL || len < 16 || keycore_rng_available() != 0) {\n        if (data != NULL) mbedtls_platform_zeroize(data, len);\n        mse_clear();')
+    replace(path, '    mbedtls_chachapoly_setkey(&chatx, mse.key_enc + 12);\n    int ret = mbedtls_chachapoly_auth_decrypt', '    int ret = mbedtls_chachapoly_setkey(&chatx, mse.key_enc + 12);\n    if (ret == 0) ret = mbedtls_chachapoly_auth_decrypt')
+    replace(path, '    mbedtls_chachapoly_free(&chatx);\n    mse_clear();\n    return ret;', '    mbedtls_chachapoly_free(&chatx);\n    mse_clear();\n    if (ret != 0) mbedtls_platform_zeroize(data, len);\n    return ret;')
+    replace(path, '    else if (cmd == CTAP_VENDOR_UNLOCK) {\n        if (mse.init == false)', '    else if (cmd == CTAP_VENDOR_UNLOCK) {\n        has_keydev_dec = false;\n        mbedtls_platform_zeroize(keydev_dec, sizeof(keydev_dec));\n        if (mse.init == false)')
+    replace(path, '        if (vendorParam.present == false || vendorParam.len != sizeof(keydev_dec) + 16) {\n            CBOR_ERROR', '        if (vendorParam.present == false || vendorParam.len != sizeof(keydev_dec) + 16) {\n            mse_clear();\n            CBOR_ERROR')
+    replace(path, '        mbedtls_chachapoly_setkey(&chatx, vendorParam.data);\n        ret = mbedtls_chachapoly_auth_decrypt', '        ret = mbedtls_chachapoly_setkey(&chatx, vendorParam.data);\n        if (ret == 0) ret = mbedtls_chachapoly_auth_decrypt')
+    replace(path, '    CBOR_FREE_BYTE_STRING(vendorParam);\n', '    if (vendorParam.data != NULL) mbedtls_platform_zeroize(vendorParam.data, vendorParam.len);\n    CBOR_FREE_BYTE_STRING(vendorParam);\n')

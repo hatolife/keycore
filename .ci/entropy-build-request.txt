@@ -1,2 +1,2 @@
-0030 final Vault and rescue reseed regression, isolated evaluation only
+0030 external key UNLOCK cleanup, isolated evaluation only
 variant=runtime-stack
