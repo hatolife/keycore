@@ -69,7 +69,7 @@ if [ -n "${LWIP_DIR:-}" ]; then
 			"$cc" -std=c11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -I"$root/tests/lwip_host" -I"$LWIP_DIR/src/include" -c "$source" -o "$objects/$(basename "$source" .c).o"
 		done
 		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/auth/secret" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/lwip_host" -I"$LWIP_DIR/src/include" -I"$MBEDTLS_DIR/include" "$root/tests/manager_lwip_real.cpp" "$objects"/*.o "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
-		"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
+		"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key" "$work"
 	done
 else
 	printf 'SKIP: real lwIP loopback (set LWIP_DIR)\n'
