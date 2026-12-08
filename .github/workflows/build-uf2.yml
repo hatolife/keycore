@@ -33,8 +33,9 @@ jobs:
           sh scripts/build-auth.sh baseline
           sh scripts/build-auth.sh minimal
           sh scripts/build-auth.sh integrated
+          KEYCORE_PICO_FIDO_LOCAL_PRESENCE=1 sh scripts/build-auth.sh integrated
           mkdir -p artifacts
-          for mode in baseline minimal integrated; do
+          for mode in baseline minimal integrated integrated-local-presence; do
             cp "build/pico-$mode/pico_fido.uf2" "artifacts/keycore-pico-$mode.uf2"
             cp "build/pico-$mode/elf-size.json" "artifacts/elf-size-pico-$mode.json"
             cp "build/pico-$mode/size.json" "artifacts/size-pico-$mode.json"
@@ -51,7 +52,6 @@ jobs:
           git rev-parse HEAD > artifacts/keycore-commit.txt
           (cd artifacts && sha256sum ./*.uf2 > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
         with:
           name: keycore-pico-${{ github.sha }}
           path: artifacts/
