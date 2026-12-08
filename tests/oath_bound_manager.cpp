@@ -12,9 +12,9 @@ struct Store {
 	using Format=VaultSnapshot<N,4>; using Records=Format::Records;
 	Format format{{{{1,32},{2,OathRecordBytes},{3,OathRecordBytes},{4,OathBindingImage<4>::Bytes}}}};
 	SecretBuffer<N> image;
-	std::uint32_t generation=0; OwnerLogWrite result=OwnerLogWrite::Saved; bool fault=false, revoke=false; bool& permit;
+	std::uint32_t generation=0; OwnerLogWrite result=OwnerLogWrite::Saved; bool fault=false, revoke=false; unsigned loads=0; bool& permit;
 	explicit Store(bool& p):permit(p){}
-	template<class A,class G> bool load(SecretBuffer<N>& out,std::uint32_t& gen,const SecretBuffer<32>&,A&,G guard){ if(fault || !generation || !guard()){ return false; } std::copy_n(image.data(),N,out.data()); gen=generation; return true; }
+	template<class A,class G> bool load(SecretBuffer<N>& out,std::uint32_t& gen,const SecretBuffer<32>&,A&,G guard){ ++loads; if(fault || !generation || !guard()){ return false; } std::copy_n(image.data(),N,out.data()); gen=generation; return true; }
 	bool decode(Records& records,const SecretBuffer<N>& snapshot){ return format.decode(records,snapshot); }
 	template<class A,class R,class G> OwnerLogWrite provision(const SecretBuffer<32>&,const Records& records,A&,R&,G guard){ if(generation){ return OwnerLogWrite::Conflict; } if(!guard() || !format.encode(image,records)){ return OwnerLogWrite::Failed; } generation=1; return OwnerLogWrite::Saved; }
 	template<class A,class R,class G> OwnerLogWrite replace(std::uint32_t expected,const SecretBuffer<32>&,const Records& records,A&,R&,G guard){
@@ -57,15 +57,30 @@ int main(){
 	reserved=service.prepare(p,request); CHECK(reserved && coordinator.physical(1,now())); CHECK(service.commit(p,reserved,reply)==OwnerLogWrite::Denied && store.generation==3);
 	reserved=service.prepare(p,request); CHECK(reserved); auth(reserved); CHECK(coordinator.physical(2,now())); CHECK(service.commit(p,reserved,reply)==OwnerLogWrite::Saved && store.generation==4);
 	CHECK(service.commit(p,reserved,reply)==OwnerLogWrite::Denied);
-	OathKeyBindings<4> map; std::uint32_t gen=0; CHECK(vault.readBindings(map,gen) && gen==4 && map.lookup(0,3)==1);
+	OathKeyBindings<4> map; bool eligible=true; const auto sync=[&](){ return service.syncPhysicalBindings(map,[&](){ return eligible; }); };
+	CHECK(!service.physicalHidAvailable()); CHECK(sync() && map.lookup(0,3)==1 && service.physicalHidAvailable());
+	const auto loads=store.loads; for(unsigned i=0;i<100;++i){ ++ms; CHECK(sync()); } CHECK(store.loads==loads);
 	// 永続割当の変更後に旧RAM割当からOTPを生成できない。
 	request.generation=4; request.id=2; reserved=service.prepare(p,request); CHECK(reserved); auth(reserved); CHECK(coordinator.physical(3,now())); CHECK(service.commit(p,reserved,reply)==OwnerLogWrite::Saved && store.generation==5);
 	HidPort port(usb); OathHidSession<HidPort,ManagerWriteCoordinator> hid(port,coordinator);
 	const auto sample=[&](std::uint64_t keys){ ++ms; return service.samplePhysicalHid(map,keys,hid,[&](){ return usb; },[](){ return 0u; },[](){ return true; }); };
 	CHECK(!sample(0) && !sample(1u<<3) && !sample(0) && !hid.blocked() && store.generation==5 && !port.count);
-	CHECK(vault.readBindings(map,gen) && gen==5 && map.lookup(0,3)==2);
+	CHECK(!service.physicalHidAvailable()); eligible=false; CHECK(!sync() && !map.lookup(0,3)); eligible=true; CHECK(sync() && map.lookup(0,3)==2 && service.physicalHidAvailable());
 	ms+=5000; CHECK(!sample(0) && !sample(1u<<3) && sample(0) && hid.blocked() && store.generation==6); hid.cancel();
 	// 同じ登録IDが他位置にあっても割当のない物理位置からは取得しない。
 	CHECK(map.set(0,4,2)); ms+=5000; CHECK(!sample(0) && !sample(1u<<4) && !sample(0) && !hid.blocked() && store.generation==6);
+	CHECK(sync() && !map.lookup(0,4));
+	// 配送中の失効は中止し、同じキーを再解除後に自動出力しない。
+	CHECK(!sample(0) && !sample(1u<<3) && sample(0) && hid.blocked() && store.generation==7);
+	lifecycle.lockFeature(); CHECK(!sync() && !map.lookup(0,3) && !service.physicalHidAvailable());
+	CHECK(service.tickHid(hid,[&](){ return usb; },map,[](){ return 0u; },[](){ return true; })==OathHidResult::Aborted && !hid.blocked());
+	CHECK(lifecycle.unlockFeature(1,now,guard,[](auto&){ return true; })); CHECK(sync() && map.lookup(0,3)==2);
+	CHECK(!sample(1u<<3) && !sample(0) && store.generation==7);
+	// 結果不明では再読込を拒否し、解除済み鍵を破棄する。
+	request.generation=7; request.id=1; reserved=service.prepare(p,request); CHECK(reserved); auth(reserved); CHECK(coordinator.physical(4,now()));
+	store.result=OwnerLogWrite::Uncertain; CHECK(service.commit(p,reserved,reply)==OwnerLogWrite::Uncertain && store.generation==8);
+	CHECK(!sync() && !map.lookup(0,3) && !lifecycle.featureLease(now()));
+	store.fault=false; store.result=OwnerLogWrite::Saved; CHECK(!sync()); CHECK(lifecycle.unlockFeature(1,now,guard,[](auto&){ return true; })); CHECK(sync() && map.lookup(0,3)==1);
+	const auto lastLoads=store.loads; ms+=99999; CHECK(sync() && store.loads==lastLoads); ++ms; CHECK(!sync() && !map.lookup(0,3) && !service.physicalHidAvailable());
 	std::cout<<"OATH bound Manager PASS\n";
 }

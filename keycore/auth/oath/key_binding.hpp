@@ -20,6 +20,11 @@ public:
 		if(layer>=32 || key>=64){ return 0; }
 		for(const auto& e:entries_){ if(e.id && e.layer==layer && e.key==key){ return e.id; } } return 0;
 	}
+	// 解除失効時に全割当を消去する。世代上限では再登録も拒否する。
+	void clear(){
+		bool changed=false; for(const auto& e:entries_){ if(e.id){ changed=true; break; } }
+		entries_={}; if(changed && generation_!=UINT64_MAX){ ++generation_; }
+	}
 	// id=0は割当解除。対象IDの存在確認・認可・保存は呼出し元が担当する。
 	bool set(unsigned layer,unsigned key,std::uint64_t id){
 		if(layer>=32 || key>=64){ return false; }
