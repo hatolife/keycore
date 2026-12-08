@@ -1,4 +1,5 @@
 #include "hid_session.hpp"
+#include <keycore/manager_write_coordinator.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -19,7 +20,26 @@ struct Port {
 	void finish(std::uint64_t,bool){ held=false; }
 	void pollDrain(){}
 };
+void realCoordinator(){
+	ManagerAccess access({true,true,true}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner),other(access,owner); Port port; OathHidSession<Port,ManagerWriteCoordinator> session(port,coordinator);
+	const auto transport=ManagerTransport::VerifiedHttps; std::uint32_t now=100; const std::uint64_t channel=1;
+	CHECK(session.usesCoordinator(coordinator) && !session.usesCoordinator(other)); CHECK(access.select(ManagerMode::Secure,true));
+	const auto login=owner.beginLogin(channel,transport,now); CHECK(login && owner.complete(channel,login,true,now));
+	ManagerWriteTarget target; CHECK(coordinator.reserveNew(ManagerWriteKind::RequestOtpHidFresh,channel,transport,now,target));
+	const auto reauth=coordinator.beginReauth(target,now); CHECK(reauth && owner.complete(channel,reauth,true,now)); CHECK(coordinator.physicalFor(target,1,now));
+	const auto write=coordinator.beginWrite(target,transport,now); CHECK(write && coordinator.canContinue(write,now));
+	const OathHidScope scope{OathHidOrigin::Manager,7,1,2,coordinator.fidoGeneration(),0,channel,access.generation(),owner.sessionId(channel,now)};
+	const std::uint8_t digits[]={'0','1','2','3','4','5'};
+	const auto live=[&](const OathHidScope& s){ return access.generation()==s.generation && owner.sessionId(s.channel,now)==s.owner && coordinator.fidoGeneration()==s.fido; };
+	const auto current=[](std::uint16_t,std::uint64_t){ return true; };
+	CHECK(session.start(scope,now,digits,6,0,0,live,current)); CHECK(!port.sends && !coordinator.beginFido());
+	CHECK(coordinator.finishWrite(write)); CHECK(session.seal(now)); CHECK(!coordinator.beginFido() && !coordinator.beginRead(now));
+	CHECK(session.tick(++now,live,current)==OathHidResult::Pending && port.sends==1);
+	coordinator.channelClosed(channel); CHECK(session.tick(++now,live,current)==OathHidResult::Aborted && !session.blocked() && port.sends==1);
+	const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido));
+}
 int main(){
+	realCoordinator();
 	Coordinator coordinator; Port port; OathHidSession<Port,Coordinator> session(port,coordinator); OathHidScope scope{OathHidOrigin::Manager,7,1,2,3,0,4,5,6};
 	const std::uint8_t digits[]={'0','1','2','3','4','5'}; bool permitted=true; std::uint64_t now=0;
 	const auto live=[&](const OathHidScope&){ return permitted; }; const auto current=[](std::uint16_t,std::uint64_t){ return true; };
