@@ -4,7 +4,7 @@
 #include <vault_key.hpp>
 #include <record_output.hpp>
 #include <paired_data_transition.hpp>
-#include <paired_enrollment.hpp>
+#include <paired_rekey.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/md.h>
@@ -211,5 +211,29 @@ void testEnrollment(){
 	CHECK(deriveRecoveryWrappingKey(token,wrap) && !unwrapVaultKey(recovered,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrap,aead));
 	CHECK(deriveRecoveryWrappingKey(nextToken,wrap) && unwrapVaultKey(recovered,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrap,aead) && mbedtls_ct_memcmp(root.data(),recovered.data(),32)==0);
 	CHECK(key.derive(dek,recovered) && vault.readBindings(map,generation) && generation==3 && map.lookup(0,3)==id);
+	// 実資格情報画像と最新の両保存庫からルート鍵交換候補を作る。
+	OathRecordOutput output; OathClock time; std::uint32_t code=0; unsigned digits=0; dataFlash.budget=Frame;
+	CHECK(output.get(vault,time,id,OathOutput::Display,{true,true},100,[](std::uint64_t,OathOutput,OathEvidence& e){ e={true,true,true,true,false}; return true; },[&](std::uint64_t,OathOutput){ return permit; },[](std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t,unsigned,std::uint32_t& out){ out=123456; return true; },code,digits) && code==123456 && digits==6);
+	Pair::Payload current; CHECK(pair.load(current)==OwnerLogState::Ready); OathPairedTransitionImages<64,N> images{saved.owner.keys,current.data},nextImages{};
+	RecoverySnapshot next=saved; ++next.binding.generation; SecretBuffer<32> oldKey,newKey,newToken,newRoot,newDek;
+	CHECK(verifyManagerCredential(saved.owner.credential,2,changedPassword,15,&oldKey)==ManagerVerifyResult::Match);
+	CHECK(createManagerCredential(next.owner.credential,3,ManagerKdfMin,password,15,[&](auto* out,std::size_t size){ return rng(out,size); },&newKey));
+	const VaultDataBinding gb{vaultId,10,1},ob{vaultId,20,4}; VaultSnapshot<64,1> gf(gs); VaultSnapshot<N,4> of(os); const auto transform=[](auto&,const auto&,const auto&){ return true; };
+	CHECK((prepareOathPairedRekeyImages(nextImages,newToken,images,saved.binding,gb,ob,oldKey,newKey,gf,of,registry,aead,rng,transform,allowed)));
+	next.owner.keys=nextImages.slots; next.owner.attempts=next.owner.recoveryAttempts={3,1,8};
+	OathPairedRekeyStore<64,N,Pair,decltype(allowed),decltype(factory)> rekey(pair,allowed,factory,8);
+	CHECK(rekey.commitChange(saved,next,images.data,images.data,allowed)==C::Failed);
+	CHECK(rekey.commitChange(saved,next,images.data,nextImages.data,[](){ return false; })==C::Denied);
+	ownerFlash.budget=Frame; dataFlash.budget=Frame-1; CHECK(rekey.commitChange(saved,next,images.data,nextImages.data,allowed)==C::Failed);
+	Pair::Payload afterFailure; CHECK(pair.load(afterFailure)==OwnerLogState::Ready && afterFailure.owner==current.owner && afterFailure.data==current.data);
+	ownerFlash.budget=dataFlash.budget=Frame; CHECK(rekey.commitChange(saved,next,images.data,nextImages.data,allowed)==C::Saved);
+	CHECK(rekey.commitChange(saved,next,images.data,nextImages.data,allowed)==C::Conflict);
+	CHECK(owner.loadRecovery(saved) && saved.binding.generation==3 && decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()));
+	CHECK(!unwrapVaultKey(recovered,slots.owner,saved.binding,oldKey,aead) && unwrapVaultKey(newRoot,slots.owner,saved.binding,newKey,aead) && mbedtls_ct_memcmp(root.data(),newRoot.data(),32)!=0);
+	CHECK(deriveRecoveryWrappingKey(newToken,wrap) && unwrapVaultKey(recovered,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrap,aead) && mbedtls_ct_memcmp(newRoot.data(),recovered.data(),32)==0);
+	CHECK(!vault.verify() && key.derive(newDek,newRoot)); Vault rotated(oath,newDek,aead,rng,allowed,registry);
+	CHECK(rotated.readBindings(map,generation) && generation==5 && map.lookup(0,3)==id);
+	CHECK(rotated.withRecord(id,[](const std::uint8_t* data,std::size_t size,std::uint64_t g){ OathRecordView r; return g==5 && viewOathRecord(data,size,r,true) && r.counter==1; }));
+	CHECK(!general.load(plain,generation,root,aead,allowed) && general.load(plain,generation,newRoot,aead,allowed) && generation==2);
 }
 int main(){ testRegistry(); testPair(); testEnrollment(); std::cout<<"OATH anchored registry PASS\n"; }
