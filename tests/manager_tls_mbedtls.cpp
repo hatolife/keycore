@@ -238,7 +238,10 @@ void testPaired(Random& rng,const std::string& root){
 	auto image=Registry::initial(); Registry::Image next{}; CHECK(Registry::add(image,fingerprint,K::OtpCode,7,next)); image=next;
 	for(auto* identity:{&registered,&unknown,&foreign,static_cast<Identity*>(nullptr)}){
 		Wire wire; ManagerTlsMbedTls server; Client client(rng,wire.client,ca,"keycore.test",identity);
-		auto begin=[&](bool trustedTime){ return server.startPaired(serverId.cert,serverId.key,ca,trustedTime,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv); };
+		ManagerTlsRegistration registration{42,1,{}}; CHECK(managerCertificateFingerprint(serverId.cert,registration.fingerprint)); ManagerTlsIdentityGate identityGate(42);
+		auto begin=[&](bool trustedTime){ return identityGate.startPaired(server,1,ca,trustedTime,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv); };
+		CHECK(!begin(true)); CHECK(identityGate.activate(registration,true,serverId.cert,serverId.key,mbedtls_ctr_drbg_random,&rng.rng));
+		CHECK(!identityGate.startPaired(server,2,ca,true,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv));
 		ManagerClientFingerprint peer{}; CHECK(!begin(false)); CHECK(!server.clientFingerprint(peer)); CHECK(begin(true)); CHECK(!server.clientFingerprint(peer));
 		bool failed=false;
 		for(unsigned i=0;i<20000 && !failed && (!server.established() || !mbedtls_ssl_is_handshake_over(&client.ssl));++i){ if(!server.established()){ failed=server.handshake()==R::Failed; } if(!failed){ failed=!client.step(); } }
@@ -246,7 +249,7 @@ void testPaired(Random& rng,const std::string& root){
 		CHECK(!failed && server.established() && mbedtls_ssl_is_handshake_over(&client.ssl) && server.clientFingerprint(peer));
 		ManagerAccess access({true,true,true}); CHECK(access.select(ManagerMode::Paired,true)); ManagerClientGate<2> gate(access);
 		ManagerClientPeer p{peer,1,access.generation(),ManagerTransport::PairedEncrypted};
-		auto live=[&](const ManagerClientPeer& candidate){ ManagerClientFingerprint actual{}; return server.clientFingerprint(actual) && actual==candidate.fingerprint; };
+		auto live=[&](const ManagerClientPeer& candidate){ ManagerClientFingerprint actual{}; return identityGate.trustGeneration()==1 && server.clientFingerprint(actual) && actual==candidate.fingerprint; };
 		auto load=[&](Registry::Image& out){ out=image; return true; };
 		auto lease=[](const ManagerClientPeer&,K kind,std::uint64_t id){ return kind==K::OtpCode && id==7?std::uint64_t(1):std::uint64_t(0); };
 		CHECK(gate.begin(p,0,live,load)==(identity==&registered));
