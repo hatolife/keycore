@@ -39,3 +39,53 @@ def stage_credential_entropy(fido, sdk, replace, include_api):
     replace(path, '        // Generate new key\n', '        // Generate new key\n        if (keycore_rng_reseed() != 0) return SW_EXEC_ERROR();\n')
     replace(path, '    uint8_t p1 = P1(apdu);\n    if (p1 == 0x01)', '    uint8_t p1 = P1(apdu);\n    if ((p1 == 0x01 || p1 == 0x02) && keycore_rng_available() != 0) { res_APDU_size = 0; return SW_EXEC_ERROR(); }\n    if (p1 == 0x01)')
     replace(path, '    return SW_OK();\n}\n\nstatic void led_3_blinks', '    if ((p1 == 0x01 || p1 == 0x02) && keycore_rng_available() != 0) { res_APDU_size = 0; return SW_EXEC_ERROR(); }\n    return SW_OK();\n}\n\nstatic void led_3_blinks')
+    # 救済署名の一部だけが書き出された場合も成功応答にしない。
+    replace(path, "        mbedtls_mpi_write_binary(&r, res_APDU, key_size / 2); res_APDU_size = key_size / 2;\n        mbedtls_mpi_write_binary(&s, res_APDU + res_APDU_size, key_size / 2); res_APDU_size += key_size / 2;", """        ret = mbedtls_mpi_write_binary(&r, res_APDU, key_size / 2);
+        if (ret == 0) ret = mbedtls_mpi_write_binary(&s, res_APDU + key_size / 2, key_size / 2);
+        if (ret != 0) {
+            mbedtls_platform_zeroize(res_APDU, key_size);
+            res_APDU_size = 0;
+        }
+        else { res_APDU_size = key_size; }""")
+    replace(path, "        mbedtls_mpi_free(&s);\n    }\n    else if (p1 == 0x02)", "        mbedtls_mpi_free(&s);\n        if (ret != 0) return SW_EXEC_ERROR();\n    }\n    else if (p1 == 0x02)")
+    # 外部鍵の鍵交換では必須再シードを行い、応答完成までセッションを有効化しない。
+    path = fido / 'cbor_vendor.c'
+    include_api(path)
+    signature = 'static int cbor_vendor_generic(uint8_t cmd, const uint8_t *data, size_t len) {'
+    replace(path, signature, """static CborError mse_agree(const CborByteString *kax, const CborByteString *kay, CborEncoder *encoder, CborEncoder *mapEncoder, CborEncoder *mapEncoder2) {
+    mse_clear();
+    if (keycore_rng_reseed() != 0) return CTAP2_ERR_PROCESSING;
+    mbedtls_ecdh_context hkey;
+    mbedtls_ecdh_init(&hkey);
+    uint8_t buf[MBEDTLS_ECP_MAX_BYTES] = {0};
+    size_t olen = 0;
+    int ret = mbedtls_ecdh_setup(&hkey, MBEDTLS_ECP_DP_SECP256R1);
+    if (ret == 0) ret = mbedtls_ecdh_gen_public(&hkey.ctx.mbed_ecdh.grp, &hkey.ctx.mbed_ecdh.d, &hkey.ctx.mbed_ecdh.Q, random_fill_iterator, NULL);
+    if (ret == 0) ret = mbedtls_mpi_lset(&hkey.ctx.mbed_ecdh.Qp.Z, 1);
+    if (ret == 0) ret = mbedtls_mpi_read_binary(&hkey.ctx.mbed_ecdh.Qp.X, kax->data, kax->len);
+    if (ret == 0) ret = mbedtls_mpi_read_binary(&hkey.ctx.mbed_ecdh.Qp.Y, kay->data, kay->len);
+    if (ret == 0) ret = mbedtls_ecp_point_write_binary(&hkey.ctx.mbed_ecdh.grp, &hkey.ctx.mbed_ecdh.Qp, MBEDTLS_ECP_PF_UNCOMPRESSED, &olen, mse.Qpt, sizeof(mse.Qpt));
+    if (ret == 0 && olen != sizeof(mse.Qpt)) ret = -1;
+    if (ret == 0) ret = mbedtls_ecdh_calc_secret(&hkey, &olen, buf, sizeof(buf), random_fill_iterator, NULL);
+    if (ret == 0 && olen != 32) ret = -1;
+    if (ret == 0) ret = mbedtls_hkdf(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), NULL, 0, buf, olen, mse.Qpt, sizeof(mse.Qpt), mse.key_enc, sizeof(mse.key_enc));
+    mbedtls_platform_zeroize(buf, sizeof(buf));
+    CborError error = ret == 0 ? CborNoError : CTAP1_ERR_INVALID_PARAMETER;
+    if (error == CborNoError) error = cbor_encoder_create_map(encoder, mapEncoder, 1);
+    if (error == CborNoError) error = cbor_encode_uint(mapEncoder, 0x01);
+    if (error == CborNoError) error = COSE_key_shared(&hkey, mapEncoder, mapEncoder2);
+    if (error == CborNoError) error = cbor_encoder_close_container(encoder, mapEncoder);
+    mbedtls_ecdh_free(&hkey);
+    if (keycore_rng_available() != 0) error = CTAP2_ERR_PROCESSING;
+    if (error != CborNoError) mse_clear();
+    else mse.init = true;
+    return error;
+}
+
+""" + signature)
+    text = path.read_text()
+    start = text.index('            mbedtls_ecdh_context hkey;', text.index('else if (cmd == CTAP_VENDOR_MSE)'))
+    end = text.index('            mbedtls_ecdh_free(&hkey);\n        }\n    }\n    else if (cmd == CTAP_VENDOR_UNLOCK)', start) + len('            mbedtls_ecdh_free(&hkey);')
+    replace(path, text[start:end], """            CBOR_CHECK(mse_agree(&kax, &kay, &encoder, &mapEncoder, &mapEncoder2));
+            resp_size = cbor_encoder_get_buffer_size(&encoder, ctap_resp->init.data + 1);
+            vault_response_handled = true;""")
