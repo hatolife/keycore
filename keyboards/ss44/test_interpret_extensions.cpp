@@ -121,6 +121,13 @@ void testConfigurationImage(){
 	InputExtensionsConfig empty; f.scan(20); f.scan(25); CHECK(m.applyInputExtensions(empty,reserved,25,true,true));
 	m.captureInputExtensions(readback); CHECK(InputExtensionsImage::size(readback)==24 && readback.macroKey==64);
 }
+void testMultipleMacros(){
+	Fixture f; auto& m=f.master; InputExtensionsConfig c,out; c.macroCount=2; c.macros[0]={27,2}; c.macros[1]={30,2}; c.stepCount=4;
+	c.steps[0]={MacroOp::Press,5}; c.steps[1]={MacroOp::Release,5}; c.steps[2]={MacroOp::Press,6}; c.steps[3]={MacroOp::Release,6};
+	CHECK(m.applyInputExtensions(c,0,5,true,true)); m.captureInputExtensions(out); CHECK(out.macroCount==2 && out.macros[1].key==30 && out.macroKey==64);
+	m.macroConnection(true); f.tap(27,6); m.tickMacro(8,true); CHECK(f.has(5)); f.drain(); f.tap(30,9); m.tickMacro(11,true); CHECK(m.report()==Report{}); f.drain();
+	f.tap(30,12); m.tickMacro(14,true); CHECK(f.has(6)); f.drain(); m.macroConnection(false); CHECK(m.report()==Report{}); f.drain();
+}
 void testCombined(){
 	Fixture f; auto& m=f.master;
 	const OneShotTrigger t{30,2,0,1000}; const KeyOverrideRule rules[]={{4,2,0,2,8,0,1}};
@@ -193,7 +200,7 @@ void testPreviewDefaults(){
 }
 int main(){ testOneShotAndOverride(); testOneShotConsumption(); testOneShotPhysicalEvidence(); testPreviewDefaults();
 #ifdef SS44_COMBO_MACRO_PREVIEW
-	testCombined(); testConfigurationImage();
+	testCombined(); testConfigurationImage(); testMultipleMacros();
 #endif
 #ifdef SS44_COMPACT_HISTORY_TEST
 	testCompactRuntime();

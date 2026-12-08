@@ -65,4 +65,12 @@ public:
 		if(index_==count_){ count_=index_=0; }
 	}
 };
+struct MacroBinding { std::uint8_t key=0,count=0; };
+// 物理トリガーごとに独立した命令列を検証する。合計64命令、最大8スロットとする。
+inline bool validateMacroBindings(const MacroBinding* bindings,std::size_t count,const MacroStep* steps,std::size_t stepCount,std::size_t keys,std::uint64_t& used){
+	if(!keys || keys>64 || count>8 || stepCount>64 || (count && (!bindings || !steps))){ return false; }
+	std::size_t offset=0; auto mask=used;
+	for(std::size_t i=0;i<count;++i){ const auto& b=bindings[i]; if(b.key>=keys || (mask&(std::uint64_t{1}<<b.key)) || b.count>stepCount-offset || !MacroPlayer::validate(steps+offset,b.count)){ return false; } mask|=std::uint64_t{1}<<b.key; offset+=b.count; }
+	if(offset!=stepCount){ return false; } used=mask; return true;
+}
 }

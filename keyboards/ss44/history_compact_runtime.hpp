@@ -19,7 +19,7 @@ public:
 private:
 	MasterType& master_;
 	keycore::DynamicKeymap& map_;
-	static bool empty(const keycore::InputExtensionsConfig& c){ return !c.comboCount && !c.stepCount && !c.triggerCount && !c.overrideCount && c.comboTerm==30 && c.macroKey==64; }
+	static bool empty(const keycore::InputExtensionsConfig& c){ return !c.comboCount && !c.stepCount && !c.macroCount && !c.triggerCount && !c.overrideCount && c.comboTerm==30 && c.macroKey==64; }
 	static bool overlaps(const Workspace& w,const std::uint8_t* data,std::size_t size){
 		if(!data || !size){ return false; }
 		const auto a=reinterpret_cast<std::uintptr_t>(&w),b=reinterpret_cast<std::uintptr_t>(data);
@@ -27,7 +27,7 @@ private:
 	}
 	static std::uint64_t reservedKeys(std::uint64_t reserved){ return reserved|ConfigEntryKeys|ConfigApprovalKeys; }
 	bool readExtensions(const Entry& e,std::uint64_t reserved,keycore::InputExtensionsConfig& c) const{
-		if(!e.extensionsSize){ c.comboCount=c.stepCount=c.triggerCount=c.overrideCount=0; c.comboTerm=30; c.macroKey=64; return !e.extensions; }
+		if(!e.extensionsSize){ c.comboCount=c.stepCount=c.triggerCount=c.overrideCount=c.macroCount=0; c.comboTerm=30; c.macroKey=64; return !e.extensions; }
 		return keycore::InputExtensionsImage::decode(BoardId,KeyCount,Layers,reservedKeys(reserved),e.extensions,e.extensionsSize,c);
 	}
 public:

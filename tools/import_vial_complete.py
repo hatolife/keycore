@@ -133,7 +133,8 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 		raise ValueError('invalid macro slot')
 	used = RESERVED
 	steps, triggers, rules, replacements = [], [], [], []
-	macro_key, macro_slot, combo_term = 64, None, 30
+	macro_key, combo_term = 64, 30
+	macro_slots, bindings = set(), []
 	def claim(key):
 		nonlocal used
 		if used & (1 << key):
@@ -158,13 +159,17 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 				raise ValueError('layer-dependent extension trigger at key ' + str(key))
 			claim(key)
 			if m:
-				if macro_slot is not None:
-					raise ValueError('only one physical macro trigger is supported')
 				macro_slot = int(m[1])
 				if macro_slot >= len(macros):
 					raise ValueError('undefined macro slot')
-				macro_key = key
-				steps = macro_steps(macros[macro_slot], integer(settings.get('18', 0), 0, 1000, 'tap code delay'))
+				if macro_slot in macro_slots:
+					raise ValueError('duplicate physical macro trigger')
+				part = macro_steps(macros[macro_slot], integer(settings.get('18', 0), 0, 1000, 'tap code delay'))
+				if len(bindings) == 8 or len(steps) + len(part) > 64:
+					raise ValueError('macro slot or instruction capacity exceeded')
+				macro_slots.add(macro_slot)
+				bindings.append((key, len(part)))
+				steps.extend(part)
 			else:
 				mods, layer = 0, 0
 				if osm:
@@ -183,7 +188,7 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 			for row in layout:
 				row[r][c] = 'KC_NO'
 			break
-	if any(m and i != macro_slot for i, m in enumerate(macros)):
+	if any(m and i not in macro_slots for i, m in enumerate(macros)):
 		raise ValueError('unconverted nonempty macro slot')
 	for i, row in enumerate(combos):
 		if not isinstance(row, list) or len(row) != 5 or any(not isinstance(x, str) for x in row):
@@ -265,9 +270,18 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 	nk, nd = struct.unpack_from('<II', old, 8)
 	ext = b''
 	if rules or steps or triggers or replacements:
-		ext = struct.pack('<4sBBBBI6B2x', b'KCIX', 1, 44, 5, 0, BOARD, len(rules), len(steps), len(triggers), len(replacements), combo_term, macro_key)
+		version = 2 if len(bindings) > 1 else 1
+		if len(bindings) == 1:
+			macro_key = bindings[0][0]
+		ext = struct.pack('<4sBBBBI6B2x', b'KCIX', version, 44, 5, 0, BOARD, len(rules), len(steps), len(triggers), len(replacements), combo_term, macro_key)
 		ext += b''.join(struct.pack('<QIBB2x', *r) for r in rules)
-		ext += b''.join(struct.pack('<BBBxH', *s) for s in steps)
+		markers = {}
+		if version == 2:
+			offset = 0
+			for key, count in bindings:
+				markers[offset] = key + 1
+				offset += count
+		ext += b''.join(struct.pack('<BBBBH', s[0], s[1], s[2], markers.get(i, 0), s[3]) for i, s in enumerate(steps))
 		ext += b''.join(struct.pack('<BBBxI', *t) for t in triggers)
 		ext += b''.join(struct.pack('<6B2xI', *r) for r in replacements)
 		ext += struct.pack('<I', zlib.crc32(ext))
