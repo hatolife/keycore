@@ -1,8 +1,8 @@
 # 0066 複合USB・認証物理承認の実機検証
 
 親: [0064 実機検証](0064-hardware-validation.md)
-状態: 作業中
-進捗: Pico 1 integratedの複合USB・FIDO/Keyboard/設定HID列挙、WebAuthn、基本入力7項目、WebHID読取りに成功。NCM非診断版でManager有効中と停止後のKeyboard/FIDO2動作も成功。認証待ち中の入力・厳密な並行動作と負試験は未確認。
+状態: 完了
+進捗: 残作業を0107（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。
 
 関連: [0004](0004-auth-host-test.md)、[0007](0007-composite.md)、[0018](0018-ctap-e2e.md)、[0063](0063-presence-choice.md)
 
@@ -54,3 +54,7 @@ Windowsで integrated を書込み、VID 2E8A/PID 10FE のUSB Composite Device�
 0081の実装完了に伴い、以下を実機検証として追跡する（未実施）。
 
 - [ ] NKRO評価版のFIDO2/U2F・設定HID/NCMとの複合USB列挙と同時操作、認証待ち中の入力、Boot/Report切替と再接続、既定6KRO版との差。
+
+## 2026-12-08 残作業の移管による完了（利用者指示）
+
+本チケットの残作業・全未達条件・未実施試験の担当を[0107](0107-composite-acceptance.md)（M4）へ移管した。これにより旧票は管理上完了とする。上記の未完了チェック・状態記録は移管時点の履歴として保持し、合格に変更しない。新規試験・製品有効化を行ったものではない。以後の実績・不具合・受入結果は移管先へ記録する。

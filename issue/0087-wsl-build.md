@@ -1,7 +1,7 @@
 # 0087 WSLビルド環境構築と一括UF2生成
 
-状態: 作業中
-進捗: Linux一括all 13 UF2照合合格、実WSL basic/all受入スクリプト準備済み。実WSL一括実行待ち。
+状態: 完了
+進捗: 残作業を0103（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。
 
 ## 完了条件
 
@@ -43,3 +43,7 @@ Linuxで一括生成を再現する生成専用workflow `.github/workflows/build
 `scripts/check-initial-environment.sh` によりOriginと実WSL basic/allの終了コード・ログ・commit・worktree状態・UF2全ハッシュを独立記録する。7件の模擬試験に合格（非WSLのBLOCKED、Origin失敗後もWSL継続、Origin成功、basic失敗によるall停止、ハッシュ破損、一覧欠落、旧latest再利用拒否）。`test-local.sh` に登録。実WSLおよび実ブラウザOriginの成功は未確認であり、状態は作業中を維持する。
 
 受入スクリプトの実環境動作確認: 以前取得した固定ソース1cf57d0相当のローカルアーカイブにOrigin個別診断版（blob 6d6c84e7c0dc6cf72e8f44862efe327c9598fd06）と受入スクリプト（blob 519534a02da3163ade6a0f61e87309f040b1498a）を反映し、Git記録は独立したローカル試験用リポジトリとして実行した。mainの完全チェックアウトではない。実CMake構成・Manager試験バイナリ生成成功後、ChromiumのOriginナビゲーションはERR_BLOCKED_BY_ADMINISTRATOR。results.tsvはmanager-origin FAIL 1、wsl-basic BLOCKED 1、wsl-all BLOCKED 1、一括終了コード1を記録。ポリシー変更・実機操作なし。受入の成功は未確認。
+
+## 2026-12-08 残作業の移管による完了（利用者指示）
+
+本チケットの残作業・全未達条件・未実施試験の担当を[0103](0103-wsl-acceptance.md)（M4）へ移管した。これにより旧票は管理上完了とする。上記の未完了チェック・状態記録は移管時点の履歴として保持し、合格に変更しない。新規試験・製品有効化を行ったものではない。以後の実績・不具合・受入結果は移管先へ記録する。
