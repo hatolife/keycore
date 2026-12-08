@@ -23,6 +23,12 @@ public:
 		if(!coordinator_.reserveNew(keycore::ManagerWriteKind::ProtectedSetting,channel,transport,now,pending_)){ return 0; }
 		candidate_=policy; return pending_.target;
 	}
+	// 通信・保護保存形式の候補を予約時に検証する。現在の設定承認キーとの競合もprepareで再検査する。
+	std::uint64_t prepareRecord(std::uint64_t channel,keycore::ManagerTransport transport,const std::uint8_t* data,std::size_t size,std::uint32_t now){
+		FidoPresenceConfig next;
+		if(!decodeFidoPresence(next,data,size,0)){ return 0; }
+		return prepare(channel,transport,next,now);
+	}
 	std::uint32_t beginReauth(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){
 		poll(now); if(!same(channel,target,transport)){ return 0; }
 		return coordinator_.beginReauth(pending_,now);
@@ -32,8 +38,9 @@ public:
 		poll(now); if(!same(channel,target,transport)){ return false; }
 		if(!confirmed || !idle){ cancel(); return false; }
 		const auto next=candidate_;
-		const auto id=coordinator_.beginWrite(pending_,transport,now); clear();
-		if(!id){ return false; }
+		const auto id=coordinator_.beginWrite(pending_,transport,now);
+		if(!id){ cancel(); return false; }
+		clear();
 		const bool applied=coordinator_.canContinue(id,now) && settings_.accepts(next) && settings_.apply_(next);
 		if(applied){ settings_.policy_=next; }
 		const bool finished=coordinator_.finishWrite(id);

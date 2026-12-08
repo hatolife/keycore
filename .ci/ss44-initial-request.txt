@@ -3,5 +3,5 @@ variant=combo-macro
 variant=one-shot-override
 variant=compact-history
 variant=runtime-stack
-source=fa358a52da9b8c3ab975d10a0496e4076b486dfd
-request=0082-m4-acceptance
+source=8a287d32e5767921eb512363ebb3d8b4076200df
+request=0078-macro-v2

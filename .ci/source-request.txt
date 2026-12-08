@@ -1,1 +1,0 @@
-0030: pinned public upstream source for Vault entropy failure regression
