@@ -60,16 +60,16 @@ def verify_uf2(data, history=False, history48=False):
 
 
 # 信頼済みの48KiBビルド出力をファイル内容と対応付ける。署名・実機の更新許可ではない。
-def history48_manifest(data):
+def history48_manifest(data, compact=False):
 	verify_uf2(data, history48=True)
 	return {'version': 1, 'board': 'ss44-rp2040-zero', 'layout': 'history48',
-		'format': 'KCH1/KCHI1', 'reserved_start': HISTORY_48_LIMIT,
+		'format': 'KCH2/KCHI2' if compact else 'KCH1/KCHI1', 'reserved_start': HISTORY_48_LIMIT,
 		'sha256': hashlib.sha256(data).hexdigest()}
 
 
-def verify_history48_update(data, manifest):
+def verify_history48_update(data, manifest, compact=False):
 	# 旧版は実サイズが収まっていても互換性が確認できないため拒否する。
-	expected = history48_manifest(data)
+	expected = history48_manifest(data, compact)
 	if type(manifest) is not dict or type(manifest.get('version')) is not int or type(manifest.get('reserved_start')) is not int or manifest != expected:
 		raise ValueError('History48 update requires matching trusted build manifest')
 	return len(data) // 512
@@ -92,9 +92,11 @@ def main():
 	m = sub.add_parser('history48-manifest', help='For trusted history48 build output only')
 	m.add_argument('uf2', type=Path)
 	m.add_argument('manifest', type=Path)
+	m.add_argument('--compact-history', action='store_true', help='KCH v2/KCHI v2 firmware')
 	u = sub.add_parser('verify-history48-update', help='Read-only preflight, not a firmware authenticity check')
 	u.add_argument('uf2', type=Path)
 	u.add_argument('manifest', type=Path)
+	u.add_argument('--compact-history', action='store_true', help='Require KCH v2/KCHI v2 firmware')
 	a = p.parse_args()
 	try:
 		if a.mode == 'reserve':
@@ -102,9 +104,9 @@ def main():
 		elif a.mode == 'verify':
 			print(f'UF2 firmware region verified: {verify_uf2(a.uf2.read_bytes(), a.history, a.history_48)} blocks')
 		elif a.mode == 'history48-manifest':
-			a.manifest.write_text(json.dumps(history48_manifest(a.uf2.read_bytes()), indent=2) + '\n', encoding='utf-8')
+			a.manifest.write_text(json.dumps(history48_manifest(a.uf2.read_bytes(), a.compact_history), indent=2) + '\n', encoding='utf-8')
 		else:
-			print(f'History48 update preflight verified: {verify_history48_update(a.uf2.read_bytes(), json.loads(a.manifest.read_text(encoding="utf-8")))} blocks')
+			print(f'History48 update preflight verified: {verify_history48_update(a.uf2.read_bytes(), json.loads(a.manifest.read_text(encoding="utf-8")), a.compact_history)} blocks')
 	except (OSError, ValueError) as e:
 		print(e, file=sys.stderr)
 		return 1

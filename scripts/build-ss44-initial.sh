@@ -24,6 +24,10 @@ env KEYCORE_BOARD_DIR="$root/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040
 	KEYCORE_EXPERIMENTAL_RESERVED_PORT=0 KEYCORE_EXPERIMENTAL_USB_COMPLETION=0 KEYCORE_EXPERIMENTAL_SAVE_WRITE=0 \
 	sh "$root/scripts/build-auth.sh" integrated
 out="$root/build/external-waveshare_rp2040_zero-integrated-unified$suffix-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
-python3 "$root/scripts/reserve-keymap-flash.py" verify-history48-update "$out/pico_fido.uf2" "$out/history48-manifest.json"
+if [ "$compact" = 1 ]; then
+	python3 "$root/scripts/reserve-keymap-flash.py" verify-history48-update --compact-history "$out/pico_fido.uf2" "$out/history48-manifest.json"
+else
+	python3 "$root/scripts/reserve-keymap-flash.py" verify-history48-update "$out/pico_fido.uf2" "$out/history48-manifest.json"
+fi
 git -C "$root" rev-parse HEAD > "$out/keycore-commit.txt"
 (cd "$out" && sha256sum pico_fido.uf2 > SHA256SUMS && cat SHA256SUMS)

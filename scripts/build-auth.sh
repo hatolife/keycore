@@ -401,6 +401,10 @@ fi
 cp "$build/pico_fido.uf2" "$out/pico_fido.uf2"
 # 48KiBへの移行後は対応ビルドのUF2とmanifestを組み合わせて事前検査する。
 if [ "$ss44_history" = 1 ]; then
-	python3 "$root/scripts/reserve-keymap-flash.py" history48-manifest "$out/pico_fido.uf2" "$out/history48-manifest.json"
+	if [ "$ss44_compact" = 1 ]; then
+		python3 "$root/scripts/reserve-keymap-flash.py" history48-manifest --compact-history "$out/pico_fido.uf2" "$out/history48-manifest.json"
+	else
+		python3 "$root/scripts/reserve-keymap-flash.py" history48-manifest "$out/pico_fido.uf2" "$out/history48-manifest.json"
+	fi
 fi
 printf 'UF2: %s/pico_fido.uf2\n' "$out"
