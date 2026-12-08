@@ -36,6 +36,7 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 	}
 public:
 	using Entries=std::array<OathRegistryEntry,Slots>;
+	static constexpr bool SupportsBindings=Registry::SupportsBindings;
 	OathManagerService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Store& store,Aead& aead,Rng& rng,Clock& clock,Calculate calculate,Registry registry=Registry{}):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),store_(store),aead_(aead),rng_(rng),clock_(clock),calculate_(calculate),registry_(registry),reservation_(access,owner,coordinator,lifecycle){}
 	OathManagerService(const OathManagerService&)=delete;
 	OathManagerService& operator=(const OathManagerService&)=delete;
@@ -172,6 +173,18 @@ public:
 		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){ OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_); return vault.list(out,generation); });
 		const bool finished=coordinator_.finishRead(lock);
 		if(!ok || !finished || !permit()){ out={}; generation=0; return false; } return true;
+	}
+	// 割当一覧は登録一覧と同じSecure・所有者・鍵・共有読取り排他で保護する。
+	bool listBindingImage(const ManagerHttpPeer& p,std::uint8_t* out,std::size_t cap,std::size_t& written,std::uint32_t& generation,std::uint64_t& allowed){
+		written=0; generation=0; allowed=0;
+		if(!SupportsBindings || !peer(p) || !owner_.admit(p.channel,ManagerOperation::ReadOtpMetadata,0,false,now())){ return false; }
+		const auto session=owner_.sessionId(p.channel,now()); const auto lease=lifecycle_.managerLease(p.channel,now()); const auto fido=coordinator_.fidoGeneration();
+		if(!session || !lease || !fido){ return false; }
+		const auto lock=coordinator_.beginRead(now()); if(!lock){ return false; }
+		const auto permit=[&](){ return peer(p) && owner_.sessionId(p.channel,now())==session && lifecycle_.managerLease(p.channel,now())==lease && coordinator_.fidoGeneration()==fido; };
+		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){ OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_); return vault.listBindingImage(out,cap,written,generation,allowed); });
+		const bool finished=coordinator_.finishRead(lock);
+		if(!ok || !finished || !permit()){ if(out){ std::fill_n(out,written,0); } written=0; generation=0; allowed=0; return false; } return true;
 	}
 	// 再認証済み予約を消費し、DEKを操作中だけ借用する。結果不明の変更やコード取得は自動再試行しない。
 	OwnerLogWrite commit(const ManagerHttpPeer& p,std::uint64_t id,OathManagerReply& reply){

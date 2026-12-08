@@ -13,6 +13,7 @@ template<std::size_t Slots> class OathRegistryRecords {
 public:
 	using Image=typename Index::Image;
 	static constexpr bool SupportsBindings=false;
+	template<class Records> static bool exportBindings(const Records&,std::uint8_t*,std::size_t,std::size_t&,std::uint64_t&){ return false; }
 	// 従来のホスト評価用台帳は永続割当を持たない。
 	template<class Records> static bool matchesBinding(const Records&,const Index&,unsigned,unsigned,std::uint64_t){ return true; }
 	template<class Records> static bool setBinding(Records&,Image&,unsigned,unsigned,std::uint64_t){ return false; }

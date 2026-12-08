@@ -1,4 +1,4 @@
-#include <manager_service.hpp>
+#include <manager_http_route.hpp>
 #include <bound_registry_records.hpp>
 #include <manager_vault_snapshot.hpp>
 #include <cstdlib>
@@ -36,7 +36,7 @@ struct HidPort {
 	void pollDrain(){}
 };
 void make(SecretBuffer<OathRecordBytes>& b,char name,OathKind kind){ auto* p=b.data(); p[0]='K'; p[1]='C'; p[2]='O'; p[3]='A'; p[4]=1; p[5]=static_cast<std::uint8_t>(kind); p[7]=6; if(kind==OathKind::Totp){ p[8]=30; } p[10]=20; p[14]=1; p[288]=name; p[544]=1; }
-int main(){
+void testBindings(){
 	bool permit=true; Store store(permit); Dummy aead,rng; SecretBuffer<32> dek; const auto guard=[&](){ return permit; };
 	using Registry=OathBoundRegistryRecords<2,4>; using Vault=OathRegistryVault<N,2,Store,Dummy,Dummy,decltype(guard),Registry>;
 	const Registry registry({0x53533434u,5,44,0x3fffffu&~((1u<<18)|(1u<<20)|(1u<<21))});
@@ -82,5 +82,43 @@ int main(){
 	CHECK(!sync() && !map.lookup(0,3) && !lifecycle.featureLease(now()));
 	store.fault=false; store.result=OwnerLogWrite::Saved; CHECK(!sync()); CHECK(lifecycle.unlockFeature(1,now,guard,[](auto&){ return true; })); CHECK(sync() && map.lookup(0,3)==1);
 	const auto lastLoads=store.loads; ms+=99999; CHECK(sync() && store.loads==lastLoads); ++ms; CHECK(!sync() && !map.lookup(0,3) && !service.physicalHidAvailable());
-	std::cout<<"OATH bound Manager PASS\n";
+	
 }
+
+void testHttp(){
+	using S=ManagerHttpStatus; bool permit=true; Store store(permit); Dummy aead,rng; SecretBuffer<32> dek; const auto guard=[&](){ return permit; };
+	using Registry=OathBoundRegistryRecords<2,4>; using Vault=OathRegistryVault<N,2,Store,Dummy,Dummy,decltype(guard),Registry>;
+	const Registry registry({0x53533434u,5,44,0x3fffffu&~((1u<<18)|(1u<<20)|(1u<<21))});
+	Vault vault(store,dek,aead,rng,guard,registry); CHECK(vault.provisionEmpty({{1,2,3,4}})==OwnerLogWrite::Saved);
+	SecretBuffer<OathRecordBytes> a; make(a,'a',OathKind::Hotp); std::uint64_t id=0; CHECK(vault.insert(1,a,id)==OwnerLogWrite::Saved && id==1);
+	ManagerAccess access({true,true,true}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner);
+	std::uint64_t ms=100; const auto clock=[&](){ return ms; }; const auto now=[&](){ return static_cast<std::uint32_t>(ms); };
+	const auto calculate=[](std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t counter,unsigned,std::uint32_t& code){ code=static_cast<std::uint32_t>(counter); return true; };
+	using Service=OathManagerService<N,2,Store,Dummy,Dummy,decltype(clock),decltype(calculate),Registry>;
+	Service service(access,owner,coordinator,lifecycle,store,aead,rng,clock,calculate,registry);
+	OathManagerHttpRoute<Service,decltype(clock)> http(access,owner,lifecycle,coordinator,service,clock); const ManagerHttpRoute routes[]={http.route()}; ManagerHttpRouter<1> router(access,routes);
+	CHECK(access.select(ManagerMode::Basic,true)); ManagerHttpPeer p{1,access.generation(),ManagerTransport::Http,true,1}; std::array<std::uint8_t,128> out{}; std::size_t written=0;
+	const auto dispatch=[&](const char* path,const std::uint8_t* data=nullptr,std::size_t size=0,std::size_t cap=128){ ++p.connection; ManagerHttpRequest r{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}}; return router.dispatch(r,p,now(),out.data(),cap,written); };
+	const auto complete=[&](bool delivered=true){ return router.responseComplete(p.connection,delivered,now()); };
+	const auto get=[&](unsigned at,unsigned n){ std::uint64_t v=0; for(unsigned i=0;i<n;++i){ v|=std::uint64_t(out[at+i])<<(8*i); } return v; };
+	const auto put=[](std::uint8_t* data,std::uint64_t v,unsigned n){ for(unsigned i=0;i<n;++i){ data[i]=static_cast<std::uint8_t>(v>>(8*i)); } };
+	const auto list=[&](){ return dispatch("/api/v1/oath-bindings"); };
+	CHECK(list()==S::Denied && !written); complete(); CHECK(access.select(ManagerMode::Secure,true)); p.generation=access.generation(); p.transport=ManagerTransport::VerifiedHttps;
+	const auto login=owner.beginLogin(1,p.transport,now()); CHECK(login && owner.complete(1,login,true,now())); CHECK(list()==S::Denied); complete();
+	CHECK(lifecycle.unlockManager(1,now,guard,[](auto&){ return true; }));
+	CHECK(list()==S::Ok && written==12+OathBindingImage<4>::Bytes && get(0,4)==2 && get(4,8)==(0x3fffffu&~((1u<<18)|(1u<<20)|(1u<<21))) && out[12]=='K' && out[15]=='B' && !out[24] && complete());
+	std::array<std::uint8_t,15> body{}; body[0]=6; put(body.data()+1,2,4); put(body.data()+5,1,8); body[14]=3;
+	CHECK(dispatch("/api/v1/oath-prepare",body.data(),14)==S::Invalid); complete();
+	body[13]=32; CHECK(dispatch("/api/v1/oath-prepare",body.data(),15)==S::Invalid); complete(); body[13]=0;
+	std::array<std::uint8_t,8> token{};
+	const auto prepare=[&](){ CHECK(dispatch("/api/v1/oath-prepare",body.data(),body.size())==S::Ok && written==8); put(token.data(),get(0,8),8); CHECK(complete()); };
+	const auto auth=[&](){ CHECK(dispatch("/api/v1/oath-auth-begin",token.data(),8)==S::Ok && written==4); const auto attempt=static_cast<std::uint32_t>(get(0,4)); CHECK(complete()); const auto lock=coordinator.beginAuthentication(p.channel,p.transport,attempt,now()); CHECK(lock && owner.complete(p.channel,attempt,true,now()) && coordinator.finishAuthentication(lock,true)); };
+	const auto commit=[&](){ return dispatch("/api/v1/oath-commit",token.data(),8); };
+	prepare(); auth(); CHECK(commit()==S::Denied && !written && store.generation==2); complete();
+	prepare(); auth(); CHECK(coordinator.physical(1,now())); CHECK(commit()==S::Ok && written==9 && complete() && store.generation==3);
+	CHECK(list()==S::Ok && get(0,4)==3 && out[24]==1 && out[29]==3 && get(30,8)==1 && complete());
+	prepare(); auth(); CHECK(coordinator.physical(2,now())); CHECK(commit()==S::Conflict && !written); complete();
+	put(body.data()+1,3,4); put(body.data()+5,0,8); prepare(); auth(); CHECK(coordinator.physical(3,now())); CHECK(commit()==S::Ok && complete() && store.generation==4);
+	CHECK(list()==S::Ok && get(0,4)==4 && !out[24]); lifecycle.lockManager(); CHECK(!router.permit(p,now()) && !complete()); CHECK(list()==S::Denied && !written); complete();
+}
+int main(){ testBindings(); testHttp(); std::cout<<"OATH bound Manager PASS\n"; }

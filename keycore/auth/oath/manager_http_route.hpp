@@ -34,6 +34,7 @@ template<class Service,class Clock> class OathManagerHttpRoute {
 		case 2: if(body.size!=13){ return false; } r.kind=ManagerWriteKind::DeleteOtp; r.generation=static_cast<std::uint32_t>(read(p+1,4)); r.id=read(p+5,8); return r.generation && r.id;
 		case 3: if(body.size!=13){ return false; } r.kind=ManagerWriteKind::SynchronizeOtpTime; r.utcMs=read(p+1,8); r.uncertaintyMs=static_cast<std::uint32_t>(read(p+9,4)); return r.uncertaintyMs<=OathClock::MaxUncertaintyMs && r.utcMs<=UINT64_MAX-OathClock::MaxAgeMs;
 		case 4: case 5: if(body.size!=9){ return false; } r.kind=ManagerWriteKind::ReadOtpCodeFresh; r.id=read(p+1,8); r.copy=p[0]==5; return r.id!=0;
+		case 6: if(body.size!=15){ return false; } r.kind=ManagerWriteKind::SetOtpBinding; r.generation=static_cast<std::uint32_t>(read(p+1,4)); r.id=read(p+5,8); r.layer=static_cast<unsigned char>(p[13]); r.key=static_cast<unsigned char>(p[14]); return r.generation && r.layer<32 && r.key<64;
 		default: return false;
 		}
 	}
@@ -41,7 +42,7 @@ public:
 	OathManagerHttpRoute(ManagerAccess& access,ManagerOwnerSession& owner,ManagerSecretLifecycle& lifecycle,ManagerWriteCoordinator& coordinator,Service& service,Clock& clock):access_(access),owner_(owner),lifecycle_(lifecycle),coordinator_(coordinator),service_(service),clock_(clock){}
 	OathManagerHttpRoute(const OathManagerHttpRoute&)=delete;
 	OathManagerHttpRoute& operator=(const OathManagerHttpRoute&)=delete;
-	static bool matches(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/oath-list") || r.path.equals("/api/v1/oath-prepare") || r.path.equals("/api/v1/oath-auth-begin") || r.path.equals("/api/v1/oath-commit") || r.path.equals("/api/v1/oath-cancel")); }
+	static bool matches(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/oath-list") || (Service::SupportsBindings && r.path.equals("/api/v1/oath-bindings")) || r.path.equals("/api/v1/oath-prepare") || r.path.equals("/api/v1/oath-auth-begin") || r.path.equals("/api/v1/oath-commit") || r.path.equals("/api/v1/oath-cancel")); }
 	// 応答を生成した同じ接続・ログイン・解除・FIDO世代のみ許可し、一度失効した応答を復活させない。
 	bool permit(const ManagerHttpPeer& p,std::uint32_t){
 		if(!response_.connection || denied_ || !same(p)){ return false; }
@@ -56,6 +57,12 @@ public:
 			if(r.body.size || !out || cap<12){ return S::Invalid; }
 			typename Service::Entries entries{}; std::uint32_t generation=0;
 			if(!service_.list(p,entries,generation) || !encodeList(entries,generation,out,cap,written)){ return S::Failed; }
+		}else if(r.path.equals("/api/v1/oath-bindings")){
+			// 保存世代4B、許可物理位置マスク8B、KCOB画像。シードやコードは含めない。
+			if(r.body.size || !out || cap<28){ return S::Invalid; }
+			std::uint32_t generation=0; std::uint64_t allowed=0; std::size_t size=0;
+			if(!service_.listBindingImage(p,out+12,cap-12,size,generation,allowed)){ return S::Failed; }
+			put(out,generation,4); put(out+4,allowed,8); written=12+size;
 		}else if(r.path.equals("/api/v1/oath-prepare")){
 			OathManagerRequest request{}; const std::uint8_t* data=nullptr; std::size_t size=0;
 			if(!out || cap<8 || !decodePrepare(r.body,request,data,size)){ return S::Invalid; }
