@@ -42,9 +42,6 @@ def load_milestones(directory, rows):
 
 
 def milestone_label(values):
-	# A〜Gにまたがる親チケットは短い表記にする。
-	if values == list('ABCDEFG'):
-		return 'A–G'
 	return '/'.join(values)
 
 
@@ -86,12 +83,12 @@ def render(directory):
 			parent = rows[pid][4]
 	definitions, assignments = load_milestones(directory, rows)
 	# Markdownの表を毎回同じ順序・書式で出力する。
-	output = ['# 作業チケット一覧', '', '状態は未着手・作業中・完了の3種類。進捗・残作業は別列に記載する。ホスト試験完了と実機試験完了は区別する。詳細は各チケットを参照。', '', '## マイルストーン', '', 'A〜Gは初期開発の従来分類。M4はRP2040、M5はRP2350の追加能力、M6は両MCU単体で実現困難な範囲。所属は複数指定可能であり、完了状態とは別。実機試験は0064に集約する。詳細は[ロードマップ](../docs/roadmap.md)。', '', '| ID | マイルストーン | 目標 |', '|---|---|---|']
+	output = ['# 作業チケット一覧', '', '状態は未着手・作業中・完了の3種類。進捗・残作業は別列に記載する。ホスト試験完了と実機試験完了は区別する。詳細は各チケットを参照。', '', '## マイルストーン', '', 'M1〜M3は初期実装、M4はRP2040、M5はRP2350の追加能力、M6は両MCU単体で実現困難な範囲。旧A〜Gは各チケットの履歴に保持する。所属は複数指定可能であり、完了状態とは別。実機試験は0064に集約する。詳細は[ロードマップ](../docs/roadmap.md)。', '', '| ID | マイルストーン | 目標 |', '|---|---|---|']
 	for item in definitions:
 		title = item['title'].replace('|', r'\|')
 		description = item['description'].replace('|', r'\|')
 		output.append(f"| {item['id']} | {title} | {description} |")
-	output.extend(['', '## チケット一覧', '', 'M = マイルストーン。複数所属は / で区切る。A–GはA〜Gすべて。定義と所属は milestones.json で管理する。', '', '| ID | M | タイトル | 状態 | 進捗・残作業 | 親 |', '|---|:---:|---|---|---|---|'])
+	output.extend(['', '## チケット一覧', '', 'M = マイルストーン。複数所属は / で区切る。定義と所属は milestones.json で管理する。', '', '| ID | M | タイトル | 状態 | 進捗・残作業 | 親 |', '|---|:---:|---|---|---|---|'])
 	for issue_id, (filename, title, state, progress, parent) in sorted(rows.items()):
 		title = title.replace('|', r'\|')
 		progress = progress.replace('|', r'\|')
