@@ -285,3 +285,7 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic のASan/UBSanおよびReleas
 GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_tinyusb_keyboard（実Port/Backend/フックと模擬TinyUSB）各PASS、既存usb_save_hooksをKEYCORE_OATH_HID=0/1で両コンパイラ各PASS、stage-tinyusb-saveの模擬上流5/5 PASS、C11ヘッダー構文検査PASS。変更8ファイルのGit blobを照合済み。固定版86ad6e5のdcd.h/usbd.cのblobと全置換アンカーの一意性も照合。実固定依存を用いたARMコンパイル、IRQ/DCDと実ホスト間の配送、TinyUSB内部/HWバッファの秘密残留は未検証。
 
 残り: SS44/Picoの実記述子からinterface/endpointを供給し、通常レポート・物理キー走査を排他、USBタスクから周期配送/排出を接続。用途別鍵提供とOATH専用の共通暗号化台帳・独立アンカー成立条件、割当認可/保存、製品HTTP入口、全体ホスト回帰・ARM生成・実機を追跡する。実機での合格や製品有効化を宣言しない。
+
+## 2026-12-08 初期範囲の分離
+
+0009の対応範囲の移行完了後に残る一般タイミング設定・未対応割当は[0099 Vial追加設定移行](0099-vial-extended-import.md)へ分離する。0011の追加製品Manager GUIは0024で継続する。実機・未実施の回帰は0022/0064の担当を維持する。
