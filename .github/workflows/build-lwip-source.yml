@@ -1,0 +1,36 @@
+name: Package pinned lwIP checkout
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/lwip-source-request.txt]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package public upstream checkout with Git revision metadata
+        run: |
+          set -eu
+          . scripts/upstream-lock.sh
+          git init lwip
+          git -C lwip remote add origin https://github.com/lwip-tcpip/lwip.git
+          git -C lwip fetch --depth=1 origin "$LWIP_REV"
+          git -C lwip checkout --detach FETCH_HEAD
+          . scripts/verify-upstream.sh
+          verify_upstream_checkout lwip "$LWIP_REV"
+          mkdir -p lwip-source
+          tar -czf lwip-source/lwip.tar.gz lwip
+          printf '%s\n' "$LWIP_REV" > lwip-source/source-revision.txt
+          (cd lwip-source && sha256sum lwip.tar.gz source-revision.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-pinned-lwip-checkout
+          path: lwip-source/
+          if-no-files-found: error
+          retention-days: 1
