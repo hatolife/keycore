@@ -12,7 +12,7 @@ namespace ss44 {
 	keycore::SplitBusSlave<KeysPerSide,keycore::PioHalfDuplex> bus(port,2,12);
 	while(true){
 		const auto now=to_ms_since_boot(get_absolute_time());
-		gpio.scan(slave,now,50); bus.step(now,slave.keys(),slave.rawReleased(to_ms_since_boot(get_absolute_time()))); sleep_us(50);
+		gpio.scan(slave,now,50); bus.step(now,slave.keys(),slave.rawReleased(to_ms_since_boot(get_absolute_time())),[&](std::uint8_t ms,std::uint32_t){ return slave.configureInputDebounce(ms,to_ms_since_boot(get_absolute_time())); }); sleep_us(50);
 	}
 }
 }

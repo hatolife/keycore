@@ -31,4 +31,23 @@ void testBus(){
 	// フレーミング異常後に保留中の返信を送信しない。
 	SplitFrame<22> req; const auto w=req.encode(); for(auto v:w){ b.rx.push_back(v); } slave.step(121,keys); const auto starts=b.starts; b.fault=true; slave.step(123,keys); CHECK(b.starts==starts && b.aborts>0);
 }
-int main(){ testBus(); std::cout<<"split bus tests PASS\n"; }
+void testDebounceNegotiation(){
+	Port a,b; a.peer=&b; b.peer=&a;
+	SplitBusMaster<22,Port> master(a,22,12,1,8,22,45,7,true,true); SplitBusSlave<22,Port> slave(b,2,10);
+	SplitFrame<22>::Keys keys{}; std::vector<Event> events; std::uint8_t desired=0,configured=0; bool allow=true;
+	auto emit=[&](Event e){ events.push_back(e); };
+	auto configure=[&](std::uint8_t ms,std::uint32_t){ if(ms!=configured && !allow){ return false; } configured=ms; return true; };
+	unsigned t=0;
+	auto cycle=[&](){ master.step(t,emit,desired); slave.step(t,keys,!keys[21],configure); ++t; };
+	auto ready=[&](){ for(unsigned i=0;i<100;++i){ cycle(); if(master.remoteRawReleased(t,desired)){ return true; } } return false; };
+	CHECK(ready() && configured==0); desired=5; allow=false; CHECK(!master.remoteRawReleased(t,desired));
+	for(unsigned i=0;i<60;++i){ cycle(); CHECK(!master.remoteRawReleased(t,desired)); } CHECK(!configured);
+	allow=true; CHECK(ready() && configured==5);
+	keys[21]=true; for(unsigned i=0;i<30;++i){ cycle(); } CHECK(!events.empty() && events.back().down && !master.remoteRawReleased(t,desired));
+	keys[21]=false; CHECK(ready()); desired=0; CHECK(!master.remoteRawReleased(t,desired)); CHECK(ready() && configured==0);
+	// 通信断とSlave再起動を挟んでも、次の有効な要求で希望値を再設定する。
+	desired=7; CHECK(ready() && configured==7); a.disconnected=b.disconnected=true;
+	for(unsigned i=0;i<100;++i){ cycle(); } CHECK(!master.remoteRawReleased(t,desired));
+	configured=0; a.disconnected=b.disconnected=false; CHECK(ready() && configured==7);
+}
+int main(){ testBus(); testDebounceNegotiation(); std::cout<<"split bus tests PASS\n"; }

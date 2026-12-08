@@ -28,13 +28,15 @@ template<std::size_t N> class SplitSlavePort {
 public:
 	explicit SplitSlavePort(std::uint32_t txTimeout):txTimeout_(txTimeout){}
 	bool transmitting() const{ return tx_.active(); }
-	bool receive(std::uint8_t byte,const typename Frame::Keys& keys,std::uint32_t now,bool rawReleased=false){
+	// v3の要求は設定を受理した走査側だけが応答できる。旧版は既定値を要求する。
+	template<class Configure> bool receive(std::uint8_t byte,const typename Frame::Keys& keys,std::uint32_t now,bool rawReleased,Configure configure){
 		if(tx_.active()){ return false; }
-		Frame req; if(!reader_.push(byte,req) || req.kind!=SplitKind::Poll){ return false; }
-		Frame reply; reply.kind=SplitKind::State; reply.sequence=req.sequence; reply.keys=keys; reply.version=req.version; reply.rawReleased=req.version==2 && rawReleased;
+		Frame req; if(!reader_.push(byte,req) || req.kind!=SplitKind::Poll || !configure(req.debounceMs,now)){ return false; }
+		Frame reply; reply.kind=SplitKind::State; reply.sequence=req.sequence; reply.keys=keys; reply.version=req.version; reply.rawReleased=req.version>=2 && rawReleased;
 		for(bool down:keys){ if(down){ reply.rawReleased=false; break; } }
 		since_=now; return tx_.start(reply);
 	}
+	bool receive(std::uint8_t byte,const typename Frame::Keys& keys,std::uint32_t now,bool rawReleased=false){ return receive(byte,keys,now,rawReleased,[](std::uint8_t ms,std::uint32_t){ return !ms; }); }
 	template<class Write,class Drained> bool transmit(Write write,Drained drained,std::size_t budget){ return tx_.step(write,drained,budget); }
 	bool tick(std::uint32_t now){ if(!tx_.active() || now-since_<txTimeout_){ return false; } reset(); return true; }
 	void reset(){ reader_.reset(); tx_.abort(); }
@@ -54,9 +56,9 @@ public:
 	bool remoteRawActive(std::uint32_t now) const{ return master_.remoteRawActive(now); }
 	SplitReleaseState remoteRawState(std::uint32_t now) const{ if(tx_.active() && now-since_>=txTimeout_){ return SplitReleaseState::Unavailable; } return master_.remoteRawState(now); }
 	void reset(){ tx_.abort(); reader_.reset(); master_.cancelPoll(); }
-	bool poll(std::uint32_t now){
+	bool poll(std::uint32_t now,std::uint8_t debounceMs=0){
 		if(tx_.active()){ return false; }
-		Frame req; if(!master_.poll(now,req)){ return false; }
+		Frame req; if(!master_.poll(now,req,debounceMs)){ return false; }
 		reader_.reset(); since_=now; return tx_.start(req);
 	}
 	template<class Write,class Drained> bool transmit(Write write,Drained drained,std::size_t budget){ return tx_.step(write,drained,budget); }

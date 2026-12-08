@@ -4,6 +4,7 @@
 #include <array>
 namespace keycore {
 enum class SplitKind:std::uint8_t { Poll=1, State=2 };
+constexpr std::uint8_t SplitMaxDebounceMs=100;
 inline std::uint16_t splitCrc(const std::uint8_t* bytes,std::size_t size){
 	std::uint16_t crc=0xffff;
 	for(std::size_t i=0;i<size;++i){ crc^=static_cast<std::uint16_t>(bytes[i])<<8; for(unsigned n=0;n<8;++n){ if(crc&0x8000){ crc=static_cast<std::uint16_t>((crc<<1)^0x1021); }else{ crc=static_cast<std::uint16_t>(crc<<1); } } }
@@ -20,23 +21,30 @@ template<std::size_t N> struct SplitFrame {
 	Keys keys{};
 	std::uint8_t version=1;
 	bool rawReleased=false;
+	std::uint8_t debounceMs=0;
 	Wire encode() const{
 		Wire w{}; w[0]='K'; w[1]='S'; w[2]=version; w[3]=static_cast<std::uint8_t>(kind);
-		if(version==2 && kind==SplitKind::State && rawReleased){ w[3]|=0x80u; }
+		if((version==2 || version==3) && kind==SplitKind::State && rawReleased){ w[3]|=0x80u; }
 		for(unsigned i=0;i<4;++i){ w[4+i]=static_cast<std::uint8_t>(sequence>>(8*i)); }
 		w[8]=static_cast<std::uint8_t>(N); w[9]=static_cast<std::uint8_t>(N>>8);
 		if(kind==SplitKind::State){ for(std::size_t i=0;i<N;++i){ if(keys[i]){ w[10+i/8]|=static_cast<std::uint8_t>(1u<<(i%8)); } } }
+		else if(version==3){ w[10]=debounceMs; }
 		const auto crc=splitCrc(w.data(),Size-2); w[Size-2]=static_cast<std::uint8_t>(crc); w[Size-1]=static_cast<std::uint8_t>(crc>>8); return w;
 	}
 	static bool decode(const Wire& w,SplitFrame& out){
 		const auto kind=static_cast<std::uint8_t>(w[3]&0x7fu);
 		const bool raw=(w[3]&0x80u)!=0;
-		if(w[0]!='K' || w[1]!='S' || (w[2]!=1 && w[2]!=2) || (kind!=1 && kind!=2) || (raw && (w[2]!=2 || kind!=2)) || (static_cast<unsigned>(w[8])|(static_cast<unsigned>(w[9])<<8))!=N){ return false; }
+		if(w[0]!='K' || w[1]!='S' || (w[2]<1 || w[2]>3 || (w[2]==3 && N<8)) || (kind!=1 && kind!=2) || (raw && (w[2]<2 || kind!=2)) || (static_cast<unsigned>(w[8])|(static_cast<unsigned>(w[9])<<8))!=N){ return false; }
 		const auto crc=splitCrc(w.data(),Size-2); if(w[Size-2]!=(crc&0xffu) || w[Size-1]!=(crc>>8)){ return false; }
-		for(std::size_t i=N;i<((N+7)/8)*8;++i){ if(w[10+i/8]&(1u<<(i%8))){ return false; } }
+		const bool config=w[2]==3 && kind==1;
+		if(config){
+			if(!w[10] || w[10]>SplitMaxDebounceMs){ return false; }
+			for(std::size_t i=11;i<Size-2;++i){ if(w[i]){ return false; } }
+		}else{ for(std::size_t i=N;i<((N+7)/8)*8;++i){ if(w[10+i/8]&(1u<<(i%8))){ return false; } } }
 		SplitFrame candidate; candidate.kind=static_cast<SplitKind>(kind); candidate.version=w[2]; candidate.rawReleased=raw;
 		for(unsigned i=0;i<4;++i){ candidate.sequence|=static_cast<std::uint32_t>(w[4+i])<<(8*i); }
-		for(std::size_t i=0;i<N;++i){ candidate.keys[i]=(w[10+i/8]&(1u<<(i%8)))!=0; if((candidate.kind==SplitKind::Poll || raw) && candidate.keys[i]){ return false; } }
+		if(config){ candidate.debounceMs=w[10]; }
+		else{ for(std::size_t i=0;i<N;++i){ candidate.keys[i]=(w[10+i/8]&(1u<<(i%8)))!=0; if((candidate.kind==SplitKind::Poll || raw) && candidate.keys[i]){ return false; } } }
 		out=candidate; return true;
 	}
 };
@@ -68,16 +76,20 @@ template<std::size_t N> class SplitMaster {
 	const bool requestRawRelease_;
 	std::uint32_t lastSnapshot_=0,previousSince_=0;
 	bool pendingRelease_=false,faulted_=false;
+	std::uint8_t requestedDebounce_=0,requestVersion_=1;
 	void clearSnapshot(){ snapshotValid_=false; rawReleased_=false; }
 public:
 	SplitMaster(std::size_t offset,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0,bool requestRawRelease=false,bool cancelReleased=false):remote_(state_.data(),N,offset,cancelReleased),sequence_(initialSequence),replyTimeout_(replyTimeout),linkTimeout_(linkTimeout),requestRawRelease_(requestRawRelease){}
 	SplitMaster(const SplitMaster&)=delete;
 	SplitMaster& operator=(const SplitMaster&)=delete;
-	bool poll(std::uint32_t now,Frame& out){
+	bool poll(std::uint32_t now,Frame& out,std::uint8_t debounceMs=0){
+		if(debounceMs>SplitMaxDebounceMs || (debounceMs && (!requestRawRelease_ || N<8))){ return false; }
 		if(pending_ && now-since_<replyTimeout_){ return false; }
-		if(pending_){ invalidateSnapshot(); }
+		if(pending_ || requestedDebounce_!=debounceMs){ invalidateSnapshot(); }
+		requestedDebounce_=debounceMs;
 		pendingRelease_=remoteRawState(now)==SplitReleaseState::Released; previousSince_=since_; faulted_=false;
-		pending_=true; since_=now; out=Frame{}; out.sequence=++sequence_; if(requestRawRelease_){ out.version=2; } return true;
+		pending_=true; since_=now; out=Frame{}; out.sequence=++sequence_; if(requestRawRelease_){ out.version=2; }
+		if(debounceMs){ out.version=3; out.debounceMs=debounceMs; } requestVersion_=out.version; return true;
 	}
 	// 右側の全キー解放は有効な最新応答でのみ判断する。通信断による解放とは区別する。
 	bool remoteReleased(std::uint32_t now) const{
@@ -101,8 +113,8 @@ public:
 	void cancelPoll(){ pending_=false; invalidateSnapshot(); }
 	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ cancelPoll(); } if(now-lastSnapshot_>=linkTimeout_){ clearSnapshot(); pendingRelease_=false; } remote_.tick(now,linkTimeout_,emit); }
 	template<class Emit> bool receive(const Frame& f,std::uint32_t now,Emit emit){
-		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_ || (requestRawRelease_ && f.version!=2) || (!requestRawRelease_ && f.version!=1)){ invalidateSnapshot(); return false; }
-		pending_=false; pendingRelease_=false; snapshotValid_=remote_.snapshot(f.keys.data(),N,now,emit); lastSnapshot_=now; rawReleased_=snapshotValid_ && f.version==2 && f.rawReleased; return snapshotValid_;
+		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_ || f.version!=requestVersion_ || f.debounceMs){ invalidateSnapshot(); return false; }
+		pending_=false; pendingRelease_=false; snapshotValid_=remote_.snapshot(f.keys.data(),N,now,emit); lastSnapshot_=now; rawReleased_=snapshotValid_ && f.version>=2 && f.rawReleased; return snapshotValid_;
 	}
 };
 }
