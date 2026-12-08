@@ -42,7 +42,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0019](0019-ss44-consumer.md) | M2/M3 | SS44サンプルキーボードへの製品機能統合 (E) | 完了 | SS44初期統合・共通UF2・ホスト/ARM/領域検査完了。追加製品統合0101、実機0065/0066/0068/0069/0072。 | [0089](0089-expansion.md) |
 | [0020](0020-online-configurator.md) | M3 | オンライン設定ツール (D) | 完了 | 実験CLI/WebHID・安全停止・対象Pico ARM生成確認完了、製品統合/実機は関連チケット | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | M4 | TOTP/HOTP拡張 (G) | 作業中 | SS44 MasterのOTP専用走査・承認競合・HID待機を局所結合検証。実周期/左右通信・保護Store/鍵提供・ARM/実機残り。 | [0089](0089-expansion.md) |
-| [0022](0022-pre-hardware-validation.md) | M1/M2/M3/M4 | 実機前の回帰・評価 (F) | 作業中 | 固定ソース共通129・SS44標準30、CTAP最小22、上流5、Pico/SS44 ARM7合格。Manager Origin・全体最終回帰残り。 | [0089](0089-expansion.md) |
+| [0022](0022-pre-hardware-validation.md) | M1/M2/M3/M4 | 実機前の回帰・評価 (F) | 作業中 | GCC/Clang ASan/UBSan各共通129・SS44標準33/拡張6、sanitized一括完走。実ブラウザOrigin・追加構成回帰残り。 | [0089](0089-expansion.md) |
 | [0023](0023-additional-modules.md) | M2 | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | M4 | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | Secure登録/復旧UI・実TLS・個体鍵暗号化保存/登録局署名のホスト合格。独立アンカー/製品配線残り。 | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | M4 | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | Basic製品接続済み。Secure個体生成/暗号化保存・独立署名検証のホスト合格。実信頼登録/製品統合残り。 | [0024](0024-local-management.md) |

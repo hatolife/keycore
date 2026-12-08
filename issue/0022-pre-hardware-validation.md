@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 固定ソース共通129・SS44標準30、CTAP最小22、上流5、Pico/SS44 ARM7合格。Manager Origin・全体最終回帰残り。
+進捗: GCC/Clang ASan/UBSan各共通129・SS44標準33/拡張6、sanitized一括完走。実ブラウザOrigin・追加構成回帰残り。
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -196,3 +196,15 @@ Chromium/Playwright: オフライン3/3、Vial5/5、汎用配置4/4、オンラ�
 KCIX追加後のHTMLはスクリプト8本を含むが、旧テストが7本を期待して失敗していた。生成物を変えず、期待値とKCIX埋込みの内容照合を修正。固定OpenPGP.js 6.3.3（artifact 16042115559）を使用した実Chromium/Playwrightの復旧HTML/UI/CSP試験がPASS。全スクリプトとスタイルのCSPハッシュ照合も維持する。暗号UIは模擬アダプター、暗号処理自体は別の相互運用試験で検証する。対象ソースはmain 1cf57d0相当の固定アーカイブ。
 
 Manager実ブラウザ試験に明示診断用 `--case mock|origin` を追加。既定allは両試験必須、個別成功を全体成功と扱わない。固定ソース1cf57d0相当のClang ASan/UBSan生成バイナリでmock 7/7 PASS。originは実ブラウザのHTTPナビゲーションがERR_BLOCKED_BY_ADMINISTRATORとなり終了コード1（ループバックHTTPでも同制限を確認）。ポリシーの変更なし。test-local.sh allでは他ブラウザ試験を先に実行し、Originが失敗しても他の結果を取りこぼさない。
+
+## 2026-12-08 全体サニタイザー回帰・環境制限の分離
+
+固定ソースrun [47962944497](https://github.com/hatolife/keycore/actions/runs/47962944497)、artifact 16124591241、生成commit edf2dc3972a74d962ea9b978cc0cd4dd8b43df34（main 1cf57d06e7eee0b8ff3de0db2b9565800a6973e4）。ZIP SHA256 `bcf2ad57261cf313dedb546923529704e6efefa2b2574d008f2363d5e9d48b40`、内側tar SHA256 `d443decb7a45a859c8dbb9680b46e34bff4b36515223365abdc396eed88d4227`を照合。実行環境Debian、GCC 14.2/Clang 17。
+
+- `test-local.sh sanitized` を固定Pico Fido上流とOpenPGP.jsブラウザ向け固定配布JSを指定して実行し終了コード0。GCC/Clang各共通129/129、SS44標準33/33、選択拡張5/5（計334）、Python・Node.js・固定上流ステージ/物理承認・PIN障害試験・OpenPGP.js/GnuPG相互運用・生成同期検査を通過。初回は環境変数でNode向けCJSを指定しハッシュ検査で拒否されたため、固定の `package/dist/openpgp.min.js` を指定して全体再実行した。
+- `test-auth-host.sh sanitized` 固定上流単体5/5、終了コード0。CTAPエミュレーター全経路・実USB・ARMはこの試験の対象外。
+- 並行追加のSS44 OATH/NKRO結合試験はCMakeLists.txtのblob `2db5bb68ba9e7da3a46f9b82fbb28791175581bd` を照合して反映し、GCC/Clang ASan/UBSan各1/1 PASS。一括拡張回帰の対象にも追加。
+- Chromium/Playwright: 台帳・Manager一覧・復旧プレビュー・履歴バックアップ・パスキー・履歴画面の6本、修正済み復旧HTML、Manager模擬fetch7/7成功。管理者によるOriginナビゲーション禁止は継続。模擬試験の成功をOrigin合格としない。
+- ARM一括生成要求は0087のLinux生成専用run 47963316869で追跡。実WSLは未確認。新しいM4製品構成や実機受入は別途未完了。
+
+本チケットはOriginの実ブラウザ検証と追加構成の最終回帰が残るため作業中を維持する。
