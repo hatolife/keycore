@@ -194,6 +194,26 @@ void testDerivedKey(){
 	const auto sample=[&](std::uint64_t pressed){ ++ms; return service.samplePhysicalHid(bindings,pressed,hid,[&](){ return usb; },[](){ return 0u; },guard); };
 	CHECK(!sample(0) && !sample(1u<<3) && sample(0) && hid.blocked() && store.generation==4); hid.cancel();
 	CHECK(service.list(p,entries,generation) && generation==4 && entries[0].id==1);
+	// 物理出力の追加再認証は固定ID・同じ解除世代・配送確認に拘束する。
+	std::array<std::uint8_t,17> policy{}; policy[0]=10; policy[1]=4; policy[5]=1; policy[13]=15; policy[14]=4; policy[16]=1;
+	const auto reserve=[&](const std::uint8_t* data,std::size_t size){ CHECK(call("/api/v1/oath-prepare",data,size)==S::Ok && written==8); std::copy_n(reply.data(),8,token.data()); CHECK(complete()); };
+	reserve(policy.data(),policy.size()); auth(); CHECK(commit()==S::Ok && complete() && store.generation==5); CHECK(service.syncPhysicalBindings(bindings,guard));
+	const std::uint8_t fresh[]={11,1,0,0,0,0,0,0,0},wrongId[]={11,2,0,0,0,0,0,0,0};
+	const auto press=[&](){ if(!service.syncPhysicalBindings(bindings,guard)){ return false; } return sample(0) || sample(1u<<3) || sample(0); };
+	ms+=5000; CHECK(!press() && store.generation==5);
+	reserve(wrongId,sizeof(wrongId)); auth(); CHECK(commit()==S::Denied && !written); complete();
+	reserve(fresh,sizeof(fresh)); CHECK(commit()==S::Denied && !written); complete();
+	reserve(fresh,sizeof(fresh)); auth(); CHECK(commit()==S::Ok && written==9 && !service.physicalHidAvailable() && !press()); CHECK(!complete(false));
+	ms+=5000; CHECK(!press() && store.generation==5);
+	reserve(fresh,sizeof(fresh)); auth(); CHECK(commit()==S::Ok && complete()); ms+=30000; service.poll(); CHECK(!press() && store.generation==5); ms+=5000;
+	reserve(fresh,sizeof(fresh)); auth(); CHECK(commit()==S::Ok && complete());
+	CHECK(!sample(1u<<3) && !sample(0)); // 承認前から押下済みのキーは選択として扱わない。
+	CHECK(press() && hid.blocked() && store.generation==6); hid.cancel();
+	ms+=5000; CHECK(!press() && store.generation==6); // 一度消費した証拠は使わない。
+	reserve(fresh,sizeof(fresh)); auth(); CHECK(commit()==S::Ok && complete()); lifecycle.lockManager(); CHECK(!press() && store.generation==6);
+	CHECK(lifecycle.unlockManager(1,now,guard,loadRoot)); ms+=5000;
+	reserve(fresh,sizeof(fresh)); auth(); CHECK(commit()==S::Ok && complete()); CHECK(press() && store.generation==7);
+	lifecycle.lockManager(); CHECK(service.tickHid(hid,[&](){ return usb; },bindings,[](){ return 0u; },guard)==OathHidResult::Aborted && !hid.blocked());
 	state(2); lifecycle.lockManager(); state(2);
 	CHECK(call("/api/v1/oath-feature-lock",unlock,1)==S::Invalid && lifecycle.featureLease(now())); complete();
 	CHECK(call("/api/v1/oath-feature-lock",nullptr,0)==S::Ok && written==1 && reply[0]==1 && !lifecycle.featureLease(now())); CHECK(!complete(false)); state(1);

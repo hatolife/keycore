@@ -149,10 +149,28 @@ case "$ss44_history" in
 esac
 # 左側物理キーによるFIDO承認は明示したSS44版だけで生成する。
 ss44_presence=${KEYCORE_SS44_FIDO_LOCAL_PRESENCE:-0}
+ss44_fido_mode=${KEYCORE_SS44_FIDO_PRESENCE_MODE:-hold}
+ss44_fido_keys=${KEYCORE_SS44_FIDO_PRESENCE_KEYS:-1048576}
+ss44_fido_hold=${KEYCORE_SS44_FIDO_PRESENCE_HOLD_MS:-1000}
+ss44_fido_input=${KEYCORE_SS44_FIDO_INPUT_POLICY:-suppress}
+ss44_fido_notice=${KEYCORE_SS44_FIDO_NOTICE_STYLE:-rgb}
+ss44_fido_suffix=
+if [ "$ss44_fido_mode:$ss44_fido_keys:$ss44_fido_hold:$ss44_fido_input:$ss44_fido_notice" != hold:1048576:1000:suppress:rgb ]; then
+	[ "$ss44_presence" = 1 ] || { printf 'SS44 FIDO policy requires explicit local presence\n' >&2; exit 2; }
+	case "$ss44_fido_mode" in any|key|hold|chord) ;; *) printf 'Invalid SS44 FIDO presence mode\n' >&2; exit 2 ;; esac
+	case "$ss44_fido_input" in forward|suppress|conditional) ;; *) printf 'Invalid SS44 FIDO input policy\n' >&2; exit 2 ;; esac
+	case "$ss44_fido_notice" in none|rgb|mono) ;; *) printf 'Invalid SS44 FIDO notice style\n' >&2; exit 2 ;; esac
+	for value in "$ss44_fido_keys" "$ss44_fido_hold"; do
+		case "$value" in ''|*[!0-9]*|0[0-9]*) printf 'Invalid SS44 FIDO numeric policy\n' >&2; exit 2 ;; esac
+		[ "${#value}" -le 7 ] || { printf 'SS44 FIDO numeric policy out of range\n' >&2; exit 2; }
+	done
+	[ "$ss44_fido_keys" -le 4194303 ] && [ "$ss44_fido_hold" -le 10000 ] || { printf 'SS44 FIDO numeric policy out of range\n' >&2; exit 2; }
+	ss44_fido_suffix="-policy-$ss44_fido_mode-$ss44_fido_keys-$ss44_fido_hold-$ss44_fido_input-$ss44_fido_notice"
+fi
 case "$ss44_presence" in
 	0) ;;
 	1) [ "$board" = waveshare_rp2040_zero ] && [ "${KEYCORE_BOARD_DIR:-}" = "$root/keyboards/ss44" ] && [ "$entropy_eval" = 0 ] && { [ "$ram_config" = 0 ] || [ "$ss44_save" = 1 ]; } || { printf 'SS44 local FIDO presence requires isolated or local-approval board\n' >&2; exit 2; }
-		set -- "$@" -DKEYCORE_SS44_FIDO_LOCAL_PRESENCE=ON ;;
+		set -- "$@" -DKEYCORE_SS44_FIDO_LOCAL_PRESENCE=ON "-DKEYCORE_SS44_FIDO_PRESENCE_MODE=$ss44_fido_mode" "-DKEYCORE_SS44_FIDO_PRESENCE_KEYS=$ss44_fido_keys" "-DKEYCORE_SS44_FIDO_PRESENCE_HOLD_MS=$ss44_fido_hold" "-DKEYCORE_SS44_FIDO_INPUT_POLICY=$ss44_fido_input" "-DKEYCORE_SS44_FIDO_NOTICE_STYLE=$ss44_fido_notice" ;;
 	*) printf 'Invalid KEYCORE_SS44_FIDO_LOCAL_PRESENCE\n' >&2; exit 2 ;;
 esac
 [ "$ss44_source" != bootsel ] || [ "$ss44_presence" = 1 ] || { printf 'BOOTSEL approval requires independent local FIDO presence\n' >&2; exit 2; }
@@ -346,7 +364,7 @@ if [ "$ss44_source" != matrix ]; then name="$name-approval-$ss44_source"; fi
 if [ "$ss44_style" != timed ]; then name="$name-$ss44_style"; fi
 if [ "$ss44_dance" = 1 ]; then name="$name-tap-dance"; fi
 if [ "$ss44_history" = 1 ]; then name="$name-history48"; fi
-if [ "$ss44_presence" = 1 ]; then name="$name-local-presence"; fi
+if [ "$ss44_presence" = 1 ]; then name="$name-local-presence$ss44_fido_suffix"; fi
 if [ "$ss44_manager_ncm" = 1 ]; then name="$name-manager-ncm"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi

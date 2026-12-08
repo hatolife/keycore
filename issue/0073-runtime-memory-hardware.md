@@ -2,7 +2,7 @@
 
 親: [0113](0113-m4-hardware-acceptance.md)
 状態: 作業中
-進捗: 16/8KiB実行時計測SS44 UF2/ELF生成済み。実機の両コア・ヒープ高水位、長時間負荷残り。
+進捗: version 3 SS44評価UF2/ELF・測定手順あり。実機高水位・割当故障/並行負荷・長時間試験未実施。
 
 関連: [0029](0029-firmware-size.md)、[0022](0022-pre-hardware-validation.md)、[0050](0050-runtime-memory.md)
 
@@ -38,3 +38,16 @@
 2026-12-08: 旧0064の管理上の完了に伴い、実機検証の親を[0104](0104-hardware-acceptance.md)へ移管した。既存の状態・完了条件・試験結果は変更しない。
 
 2026-12-08: M3初期実機受入とM4追加評価の管理を分離し、親を[0113](0113-m4-hardware-acceptance.md)へ移管する。試験条件・状態・既存結果は維持する。実機作業日程は0104と調整する。
+
+
+## 2026-12-08 version 3 計測評価の受入手順
+
+0050の[SS44評価生成48000045577](https://github.com/hatolife/keycore/actions/runs/48000045577)（artifact 16139724237）を候補とする。対象UF2のSHA256は403d6319b0d5e7b27dc3f1d9c6122cf55f8a74f5da0eaf44f7c719b00f35098d。対応ELF・コミット・基板版を記録し、実資格情報を持たない隔離評価機だけで使う。書込み・実機試験は未実施。
+
+- 初回起動・アイドル・USB再接続・認証登録/署名/PIN/複数資格情報・入力連打/左右通信・Manager設定/保存・これらの並行動作・長時間反復後を測定点とする。負荷の内容、継続時間、反復数、異常時の直前操作を記録する。実秘密や入力文字列は記録しない。
+- SWDデバッガーで両コアを停止し、ELFシンボル`keycore_runtime_memory`の数値フィールドのみを取得する。version=3を確認。stack[0/1]のcapacity/painted_words/peak/samples/launches/invalid/bottom_touched、heapのcapacity/current/peak/requests/failed/invalid/budget/budget_rejected/arena/allocated/allocated_peak/free_bytes/free_blocks/allocation_samples/allocation_invalid/try_requests/try_failedを記録する。生RAM・秘密・ポインタの取得や公開を行わない。MPUで計測拒否された場合は保護を解除せず測定不能と記録する。
+- 通常負荷で境界違反・invalid・bottom_touched・意図しない割当失敗がないこと、入力固着・応答停止・意図しない再起動がないことを確認する。サンプルが取得できない場合やピークが予約に接近した場合は合格にしない。スタックマーカーは過小計測の可能性があり安全の証明ではない。計測追加による応答時間への影響も記録する。
+- 実効予算を絞った別の評価版では、限定callocの失敗回数の増加、エラー応答、既存PIN/設定/資格情報維持、予算内での再試行と通常入力維持を確認する。未監査の経路にはSDKのpanicが残るため全割当失敗からの回復を保証しない。リセットを伴う失敗・ロック残留も記録する。通常版・実アカウントには適用しない。
+- ヒープの現在/ピーク・mallinfoのarena/allocated/free_bytes/free_blocksを繰返し比較し、累積増加や断片化の兆候を記録する。最大連続空きはこの計測だけでは特定できない。lwIP等の独立プールは別途評価する。物理上限の17700Bを安全予算とはみなさず、観測値・最悪経路・未計測領域を踏まえて0050で構成別予算を決定する。
+
+実機結果は未取得。上記の評価版生成とホスト故障注入合格を実機合格に読み替えない。

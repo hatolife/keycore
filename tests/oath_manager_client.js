@@ -7,10 +7,10 @@ function listV2(enabled=5,fresh=1,physical=0){const old=list(),b=new Uint8Array(
 function frame(n,id){const b=new Uint8Array(n);if(n===4)view(b).setUint32(0,Number(id),true);else view(b).setBigUint64(0,id,true);return b;}
 function code(){const b=frame(15,9007199254740993n);b[8]=6;b.set([48,48,48,49,50,51],9);return b;}
 async function main(){
-	let calls=[],bodies=[],replies=[],failure='',mode='read',restricted=false,physical=false,elapsed=0,aborted=0;
+	let calls=[],bodies=[],replies=[],failure='',mode='read',restricted=false,physical=false,physicalFresh=false,elapsed=0,aborted=0;
 	const request=async(path,body)=>{
 		calls.push(path);bodies.push(body);if(path===failure)throw Error('test');let response;
-		if(path===prefix+'list')response=physical?listV2(3,0,3):restricted?listV2():list();else if(path===prefix+'prepare'){assert([1,2,3,4,5,8,9,10].includes(body[0]));if(body[0]===1)assert(body.length===677&&view(body).getUint32(1,true)===7&&body[5]===75);if([4,5,8,9].includes(body[0]))assert(view(body).getBigUint64(1,true)===9007199254740993n);if(body[0]===10){assert.equal(body.length,17);assert.equal(view(body).getUint32(1,true),7);assert.equal(view(body).getBigUint64(5,true),9007199254740993n);assert.deepEqual(Array.from(body.slice(13)),[3,1,2,1]);}response=frame(8,9n);}
+		if(path===prefix+'list')response=physicalFresh?listV2(4,4,4):physical?listV2(3,0,3):restricted?listV2():list();else if(path===prefix+'prepare'){assert([1,2,3,4,5,8,9,10,11].includes(body[0]));if(body[0]===1)assert(body.length===677&&view(body).getUint32(1,true)===7&&body[5]===75);if([4,5,8,9,11].includes(body[0]))assert(view(body).getBigUint64(1,true)===9007199254740993n);if(body[0]===10){assert.equal(body.length,17);assert.equal(view(body).getUint32(1,true),7);assert.equal(view(body).getBigUint64(5,true),9007199254740993n);assert.deepEqual(Array.from(body.slice(13)),[3,1,2,1]);}response=frame(8,9n);}
 		else if(path===prefix+'auth-begin')response=frame(4,2n);else if(path==='/api/v1/owner-authenticate'){assert.equal(view(body).getUint32(0,true),2);assert.equal(body.length,12);response=new Uint8Array(0);}
 		else if(path===prefix+'commit')response=mode==='read'?code():frame(9,mode==='register'?10n:0n);else if(path===prefix+'cancel')response=new Uint8Array(0);else throw Error('unexpected');replies.push(response);return response;
 	};request.abort=()=>++aborted;
@@ -34,6 +34,9 @@ async function main(){
 	catalog=await client.refresh();mode='policy';calls=[];pw=password();assert.equal((await client.changePolicy(catalog.rows[0],{enabled:3,fresh:1,physical:2},pw,false)).status,'denied');assert(pw.every(x=>!x)&&calls.length===0);
 	pw=password();assert.equal((await client.changePolicy(catalog.rows[0],{enabled:1,fresh:2,physical:0},pw,true)).status,'denied');assert(pw.every(x=>!x)&&calls.length===0);
 	assert.equal((await client.changePolicy(catalog.rows[0],{enabled:3,fresh:1,physical:2},password(),true)).status,'saved');assert(calls.includes(prefix+'commit'));
+	// 固定IDの再認証だけを行い、コードを受け取らない。
+	physicalFresh=true;catalog=await client.refresh();mode='physical';calls=[];pw=password();assert.equal((await client.authorizePhysical(catalog.rows[0],pw,false)).status,'denied');assert(pw.every(x=>!x)&&calls.length===0);
+	const row=catalog.rows[0];assert.equal((await client.authorizePhysical(row,password(),true)).status,'physical-ready');assert.equal((await client.authorizePhysical(row,password(),true)).status,'denied');assert.equal(calls.filter(x=>x===prefix+'commit').length,1);
 	const slow=clientModule.createClient(request,{wall:()=>1,monotonic:(()=>{let n=0;return()=>{n+=2000;return n;};})()});calls=[];result=await slow.synchronize(password(),true);assert.equal(result.status,'denied');assert(calls.includes(prefix+'cancel')&&!calls.includes(prefix+'auth-begin'));
 	console.log('OATH manager client PASS');
 }

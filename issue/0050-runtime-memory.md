@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: ヒープ予算制限・割当失敗対策・USB静的化ARM生成と境界照合合格。全割当失敗回復・負荷/実機評価残り。
+進捗: 内部排他・限定割当回復・mallinfo計測・CTAP/U2F故障注入13回・SS44 ARM合格。残存経路監査・実測予算・0073実機評価残り。
 
 目的: RP2040/RP2350の限られたRAM内で認証・入力・設定処理を共存させ、実行時のメモリ不足・断片化・スタック破壊を予防する。0029の静的サイズ監視を補完する。初期実装および0014の完了条件には追加しない。現在必要な安全性確認や既存の容量監視は維持する。
 
@@ -67,3 +67,39 @@ SS44 artifact 16082179481、ZIP SHA256 aecc2cc795c2272639de97b2e54944e4445b98fb5
 [ARM生成47994841696](https://github.com/hatolife/keycore/actions/runs/47994841696) 成功。artifact-build 568b0518055d8177d3998c8df0611025d525875a（main 537063c22e9e360c0450ebbad29bf033122cf53b相当）、artifact 16138866438。ZIP SHA256 f40fdf7da717d72211ed916446607ca409be15f37f3ea0a69ee86f1b2ef833b6、UF2 SHA256 49925a61f177cd872f0df1ee9ebcb4533c265076e90221bdaac199d5a5fe022eをローカル照合。Flash735488/999424B、ALLOC RAM244000/270336B、ヒープ範囲18140B、core0/core1=8192/16384B、48KiB境界2873ブロックPASS。ELFシンボルでhid_rx/hid_tx各4104B、timeout_counter 12B、send_buffer_size 4B、last_write_result 2Bを静的領域として確認。_sbrk_r→__wrap__sbrk実リンク維持。並行開発による他変更を含むため前回とのFlash/RAM差をUSB変更だけの効果とみなさない。ソースartifact 16138603053のSHA256照合・展開、ステージング4/4および一覧検査PASS。
 
 LLVM objdumpの逆アセンブルから直呼出し・直接分岐を局所集計（動的間接呼出し・別名・最適化の全経路は保証しない）。__wrap_calloc 129箇所/82呼出し元、__wrap_malloc 3箇所/3元、__wrap_free 172箇所/68元、_malloc_r 14箇所/12元、_realloc_r 1箇所、_sbrk_r 6箇所/2元、__wrap__sbrk 1箇所。mbedtlsのMPI/MD/ASN.1等とTinyCBORの文字列複製、C++例外ランタイム、Newlib内部のstdio等が残る。lwIPのmem_malloc 1箇所、memp_malloc 14箇所/8元、pbuf_alloc 13箇所/9元は独立メモリプール等も関係し、_sbrkだけでは全使用量・断片化・失敗を計測できない。Newlibの内部割当はSDK外側のmalloc mutexだけで全て直列化できるとは未確認。IRQ呼出し・間接経路も未確定。PICO_MALLOC_PANICを解除していない。割当失敗時に通常入力を維持できることや実機安全余裕は未検証であり、0050を完了扱いにしない。
+
+
+## 2026-12-08 割当失敗の回復・内部排他・計測の追加
+
+- 088cd8b: Newlibの_sbrk境界判定と拡張をRP2040 OS1スピンロックで直列化し、例外コンテキストからの拡張を拒否。下位拡張の失敗と予算超過を区別するホスト試験を追加。1237895: 2スレッドの排他モデルで128要求中64成功・64拒否、範囲重複なし。GCC/Clang C++14 ASan/UBSan合格。実機IRQ/両コア試験とは区別する。
+- 78225fe/940bee1/3c634e1: 固定上流ホストエミュレーターでの故障注入を再現可能にした（`scripts/test-runtime-oom-host.sh`）。TinyCBORエラーの成功値への切詰め、資格情報ロード失敗の除外/許可リスト判定、所有権移動、設定更新、強制PIN変更での確保順序等を修正。CTAP/U2F計13回の割当故障注入と既存資格情報の署名・PIN・設定の維持を確認。通常CTAP/U2F回帰22項目合格。ASan/UBSan有効、エミュレーターの強制終了に伴いLeakSanitizerは無効。製品RP2040での故障回復の証明ではない。
+- 464f333: Newlib内部の空実装だったmalloc lock/unlockを再帰mutexに置換。故障回復を検査した9箇所の直接callocだけが失敗時NULLを返す評価構成とし、その他のSDK既定panicは維持。積のオーバーフローを検査。計測構造体version 3にmallinfoのarena・allocated・free_bytes・free_blocks等と限定割当の要求/失敗回数を追加。GCC/Clang計測試験とステージング合格。19bc1c6: 隔離ROSCのトークン再設定エラー処理を維持してRAM対策と合成、エラー時のdataf解放を追加。ステージ試験6/6合格。da0de3e: 隔離ROSC3構成の生成手順にruntime-memory指定を追加、YAML/shell構文検査合格。
+
+### 最新SS44 ARM生成
+
+[48000045577](https://github.com/hatolife/keycore/actions/runs/48000045577) 成功。artifact-build d87aa3c110c933ce97793818cc0cd22f46bc10de、main b0808cf919ba279e20c9a6c64fc15abcc9946448相当（19bc1c6以前）。artifact 16139724237、ZIP SHA256 068f074e21452d3ef25d141aae8b2661c90108e06cad40cc617b61678f560163、UF2 SHA256 403d6319b0d5e7b27dc3f1d9c6122cf55f8a74f5da0eaf44f7c719b00f35098d。ローカルで照合・48KiB境界2921ブロック合格。ELFの計測構造体128B、_sbrk_rからのラッパー、_malloc_rのロック/アンロック、限定callocの機械語呼出しを確認。
+
+| Flash payload | Flash予算 | ALLOC RAM | core0予約 | core1予約 | ヒープ範囲 |
+|---:|---:|---:|---:|---:|---:|
+| 747776B | 999424B | 244440B | 8192B | 16384B | 17700B |
+
+__end__=0x20037adc、__HeapLimit=0x2003c000。ALLOCにcore1予約は含まれcore0予約は含まれない。物理ヒープ範囲は実行時空き容量ではない。既定の実効予算は物理上限であり安全余裕ではない。ソースartifact 16140902730の一覧検査合格。
+
+### 監査境界・残作業
+
+- mallinfoは観測時点のアロケータ集計であり、割当ごとの最大使用量・最大連続空き・全割当失敗を捕捉しない。lwIPの独立プール等は別計測が必要。TinyCBOR・Mbed TLS・Newlib・SDKの全経路の失敗復帰は未確認。IRQ内mallocは外側SDK mutex到達前の制約も残る。実機での故障時入力維持、コア再起動とロック所有権、断片化・長時間負荷・割込み最悪ネストは未検証。
+- 未監査経路のPICO_MALLOC_PANICを解除しない。通常版の既定値・Secure有効化条件を変更しない。新たな割当回復を有効にする際は呼出し元と下流のエラー処理・0033の消去を検査する。
+- 実機計測手順と記録項目を[0073](0073-runtime-memory-hardware.md)に追加。実機でしか判定できない予算・余裕・動作時間は同票で評価する。結果を0050の予算決定に戻す。実機試験のみ残ったとはみなさず、非実機の監査・不足実装も0050で継続する。
+
+
+### 隔離ROSC 3構成の実行時RAM評価版
+
+[48001532664](https://github.com/hatolife/keycore/actions/runs/48001532664) 成功。artifact-build 2db0fc24f0ac4099df77ba55e19d8b31b53d6090（main b5362129737c778f9beaf9843c07f7c22293ba06相当）、artifact 16141447252、ZIP SHA256 98754c576c2650c6c576a26043dfbf886ce2e6f9e731d4ea08f1627d6145007f。各構成UF2/ELF/逆アセンブル9ファイルのSHA256照合合格。全3構成でcore0=8192B、core1=16384B、_sbrk/内部malloc排他/限定callocの実リンク確認。通常版・製品Secure有効化条件は変更しない。
+
+| 構成 | Flash payload B | ALLOC RAM B | ヒープ範囲B |
+|---|---:|---:|---:|
+| Pico minimal ROSC | 475136 | 110688 | 151452 |
+| Pico integrated ROSC | 483840 | 121192 | 140948 |
+| SS44 split-v2 ROSC | 507904 | 123480 | 138660 |
+
+3UF2 SHA256は順に410dc587f5f4af99a63859e10bd3295483188d40cfd6ef6399bf4202e0d910ea、30f5c72ea44d54b936799a46bb47f7661a23889b56b7a71e718facf1ea14263d、6c0fdc295ab8a85555d17ae58dbd7f3530373de53eb28080f7c10aa9d3848394。SS44全入力拡張と合わせ4構成の静的基準値が揃った。実行時安全予算・独立プール・IRQ/入力継続は未確定。これらは実アカウントに使用しない評価専用生成物。

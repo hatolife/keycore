@@ -57,6 +57,20 @@ RP2040のSRAMは264KB。PC/OS側で認証器選択を行えばUSBホストやhyb
 
 `ManagerHttpChannel::allowed` と `ManagerHttpRouter::allowed` はHttp/VerifiedHttpsとPublicInfo権限を要求するためPairedを拒否する。また `ManagerSecretLifecycle` のfeature鍵利用はSecureモードとaccess世代に拘束され、Paired移行時に失効する。Pairedの成立にこれらの拒否条件を緩和しない。専用の限定要求経路、接続/要求に拘束したCSRF・Origin検査、個別の用途別解除リースと保護鍵取得、応答消去・配送失効、HOTPの原子的確定を製品側で結合する必要がある。登録クライアントの証明書だけで秘密の解除や所有者権限を発行しない。現在のゲートはこれらを要求する内部契約まで実装した段階であり、ブラウザ拡張またはPCクライアントの製品APIを公開したわけではない。
 
+## 2026-12-08 Paired専用HTTP・解除・実TCPとPC参照実装
+
+通常HTTP/HTTPS経路を変更せず、`ManagerClientExchange`、`ManagerClientUnlock`、`ManagerLwipPaired` を追加した。既存のTLS、lwIP、秘密バッファ、保護ログを再利用する。製品のPaired capabilityは未有効化。
+
+- 評価プロトコルは1 TLS接続につき1個別要求。POST /api/v1/paired-otp または /api/v1/paired-password のみ、本文はlittle-endian u64の要求番号と記録ID（16 byte）、応答上限256 byte。厳格なHTTP構文、Host、HTTPS Origin、非ゼロの32桁小文字16進CSRFを検査する。登録済み証明書でも用途違い・対象違い・失効・期限切れを拒否する。
+- CSRFの生成・承認済み接続への受渡しは製品Serviceの責務。ホスト試験の固定トークンは製品へ使用しない。応答はno-store、配送前と配送中に再認可し、秘密バッファを消去する。WANT時は同一ポインタと長さを維持する。失効時に未配送バッファを破棄するが、既に送信済みのデータを取り消せるわけではない。
+- 独立解除リースは明示承認と登録・接続・用途・対象・世代に拘束する。評価上限は5分。Secureの秘密鍵リースをPairedへ移さない。物理操作のみを所有者認証や実鍵解除の根拠としない。実データ鍵の取得・HOTP確定は別途製品接続が必要。
+- lwIP専用アダプターは管理netifと単一接続に限定し、通常ManagerLwipTransportと同時駆動しない。信頼・USB・アドレス変更時に停止し、受信待機中にも登録失効を検査する。固定lwIP/Mbed TLSを用いたGCC/Clang ASan/UBSan試験で正常個別取得、未登録・証明書なし、期限切れ、即時登録失効、信頼世代変更、既存Basic/Secure回帰に合格した。
+- 実HMAC・既存アンカー付きログと模擬Flash/アンカーで失効時の電断257位置、巻戻し拒否、再登録、確定結果不明からの再起動を検証した。実独立アンカーの保証ではない。
+- `tools/paired_client.py` はPython標準ライブラリによる任意PC参照実装。専用CA、個体証明書指紋、サーバー名、クライアント証明書を検証する。単一取得、応答長制限、no-store、リダイレクト拒否、再試行なし、応答bytearrayの消去を実装した。Python/OpenSSL内部の全メモリ消去までは保証しない。製品からのCSRF発行・受渡し、実秘密取得、ブラウザ拡張は未実装。
+- d87aa3cのソースartifact 16140902730と本票関連差分のローカルCTest 139/139 PASS。固定lwIPはartifact 16140877884をupstream-lockと照合した。固定依存の追加試験はホストで実施した。ARM製品生成、RAM/Flash/処理時間、実USB・実機は未検証。
+
+次の製品判断は0024/0028/0030/0092/0101の保護条件成立後に行う。個別解除方式・CSRF発行の重要な選択を既成事実化せず、必要な仕様判断は0052の個別票へ分離する。ブラウザ拡張は対象サイトとユーザー承認を拘束し、任意Originへの許可やCORSの全面緩和を行わない。WebAuthnは独立CAを利用する実ブラウザ試験が環境管理ポリシーで未成立のまま。評価プロトコルのホスト成功を製品での有効化とみなさない。
+
 ## 参考
 
 - W3C WebAuthn Level 3: https://www.w3.org/TR/webauthn-3/

@@ -8,7 +8,7 @@ const KeyCoreOathManager=(()=>{
 	const validId=id=>typeof id==='bigint'&&id>0n&&id<=maxId;
 	const validGeneration=g=>Number.isInteger(g)&&g>0&&g<=0xffffffff;
 	// 現在のUI経路が供給できる証拠の範囲だけを許可する。本体の判定は別途必須。
-	function canOutput(row,bit){const p=importer.validatePolicy(row?.policy);return !!(p.enabled&bit)&&!(bit===4&&p.fresh&bit);}
+	function canOutput(row,bit){const p=importer.validatePolicy(row?.policy);return !!(p.enabled&bit);}
 	function idFrame(id){if(!validId(id))fail();const b=new Uint8Array(8);view(b).setBigUint64(0,id,true);return b;}
 	function decodeList(b){
 		if(!(b instanceof Uint8Array)||b.length<12||b.length>maxList||b[0]!==75||b[1]!==67||b[2]!==79||b[3]!==76||![1,2].includes(b[4])||b[5]>5||b[6]||b[7])fail();
@@ -77,7 +77,7 @@ const KeyCoreOathManager=(()=>{
 			if(expected.kind==='read'){
 				if(id!==expected.id||digits!==expected.digits||!reply.subarray(9).every(x=>x>=48&&x<=57))fail();lastCode=reply.slice(9);return {status:'code',code:lastCode,mode:expected.mode};
 			}
-			if(id||digits)fail();return {status:'saved'};
+			if(id||digits)fail();return {status:expected.kind==='physical'?'physical-ready':'saved'};
 		}
 		// 成功応答が不明ならcommitを再送しない。事前失敗時だけ既知の予約を取消する。
 		async function operate(body,password,expected,{maxPrepareMs=null,prepareOnly=false}={}){
@@ -110,6 +110,11 @@ const KeyCoreOathManager=(()=>{
 			if(busy||confirmed!==true||!catalog?.rows.includes(row))return reject(password);
 			let p;try{p=importer.validatePolicy(policy);}catch{return reject(password);}
 			const b=new Uint8Array(17);b[0]=10;view(b).setUint32(1,catalog.generation,true);view(b).setBigUint64(5,row.id,true);b.set([p.enabled,p.fresh,p.physical,1],13);return operate(b,password,{kind:'policy'});
+		}
+		// 追加再認証は選択項目だけに許可し、コードを返さない。
+		function authorizePhysical(row,password,confirmed){
+			if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!canOutput(row,4)||!(importer.validatePolicy(row.policy).fresh&4))return reject(password);
+			const b=new Uint8Array(9);b[0]=11;view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'physical'});
 		}
 		function setBinding(layer,key,row,password,confirmed){
 			if(busy||confirmed!==true||!catalog||!bindings||bindings.generation!==catalog.generation||!Number.isInteger(layer)||layer<0||layer>=bindings.layers||!Number.isInteger(key)||key<0||key>=bindings.keys||!(bindings.allowed&(1n<<BigInt(key)))||(row!==null&&(!catalog.rows.includes(row)||!canOutput(row,4))))return reject(password);
@@ -149,7 +154,7 @@ const KeyCoreOathManager=(()=>{
 			const physical=!!(importer.validatePolicy(row.policy).physical&(mode==='display'?1:2));
 			const b=new Uint8Array(9);b[0]=(mode==='display'?4:5)+(physical?4:0);view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'read',id:row.id,digits:row.digits,mode},{prepareOnly:physical});
 		}
-		return Object.freeze({refresh,refreshBindings,setBinding,register,remove,changePolicy,synchronize,read,finishRead,cancelRead,invalidate,wipeCode,prepareFeature,finishFeature,cancelFeature,featureState});
+		return Object.freeze({refresh,refreshBindings,setBinding,register,remove,changePolicy,authorizePhysical,synchronize,read,finishRead,cancelRead,invalidate,wipeCode,prepareFeature,finishFeature,cancelFeature,featureState});
 	}
 	return Object.freeze({createHttpRequest,createClient,decodeList,decodeBindings,canOutput});
 })();

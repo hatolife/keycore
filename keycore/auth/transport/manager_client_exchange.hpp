@@ -39,6 +39,8 @@ public:
 		if(!slot_.begin(peer.channel,peer.generation,now,policy)){ close(); return false; }
 		peer_=peer; state_=State::Receiving; return true;
 	}
+	// 入力が途切れている間も受信期限を検査する。
+	template<class Live,class Load> bool receivingValid(std::uint32_t now,Live live,Load load){ if(state_!=State::Receiving || !connection(now,live) || !gate_.poll(now,live,load)){ close(); return false; } return true; }
 	template<class Live> ManagerHttpResult append(std::uint32_t now,const char* data,std::size_t size,Live live){
 		using R=ManagerHttpResult;
 		if(state_!=State::Receiving || !connection(now,live)){ close(); return R::Forbidden; }
