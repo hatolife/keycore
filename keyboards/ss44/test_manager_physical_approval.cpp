@@ -8,13 +8,13 @@ using namespace keycore;
 struct Fixture {
 	std::array<Action,KeyCount*Layers> map{};
 	Master master{map,100,10,30};
-	ManagerAccess access{{true,false,false}};
+	ManagerAccess access;
 	ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner};
-	ManagerPhysicalApproval gate{coordinator,{ConfigGestureKind::ChordHold,3,100,150},0x3fffffu};
+	ManagerPhysicalApproval gate;
 	ManagerWriteTarget target{};
 	std::uint32_t now=0,raw=0;
 	bool online=true,remoteActive=false,remoteReleased=true;
-	Fixture(){ map[0]=key(4); map[1]=key(5); CHECK(access.select(ManagerMode::Basic,true)); }
+	Fixture(bool secure=false,ManagerPhysicalScope scope=ManagerPhysicalScope::SettingsOnly):access({true,secure,false}),gate(coordinator,{ConfigGestureKind::ChordHold,3,100,150},0x3fffffu,scope){ map[0]=key(4); map[1]=key(5); if(secure){ CHECK(access.select(ManagerMode::Secure,true)); }else{ CHECK(access.select(ManagerMode::Basic,true)); } }
 	void reserve(ManagerWriteKind kind=ManagerWriteKind::Apply){ CHECK(coordinator.reserveNew(kind,1,ManagerTransport::Http,now,target)); }
 	bool step(){
 		master.requestLocalCapture(gate.beforeScan(now,online));
@@ -50,4 +50,44 @@ void testInvalidation(){
 	Fixture f; f.reserve(); f.hold(); f.release(); f.raw=1; f.run(1); CHECK(!f.commit());
 	Fixture g; g.reserve(); g.hold(); g.remoteReleased=false; g.raw=0; g.run(8); CHECK(!g.commit());
 }
-int main(){ testFresh(); testInvalidation(); std::cout<<"SS44 Manager physical approval PASS\n"; }
+// 所有者未登録・復旧を含む物理承認は明示したSecure評価構成だけで捕捉する。
+void testSecureScope(){
+	using Kind=ManagerWriteKind; constexpr auto tls=ManagerTransport::VerifiedHttps;
+	{
+		Fixture f(true); CHECK(f.coordinator.reserveEnrollment(1,tls,f.now,true,f.target)); f.run(1);
+		CHECK(!f.coordinator.reservationValid(f.target,f.now) && !f.coordinator.beginEnrollment(f.target,tls,f.now,true));
+	}
+	{
+		Fixture f(false,ManagerPhysicalScope::Coordinator); CHECK(!f.coordinator.reserveEnrollment(1,tls,f.now,true,f.target));
+	}
+	for(bool recover:{false,true}){
+		Fixture f(true,ManagerPhysicalScope::Coordinator);
+		if(recover){ CHECK(f.coordinator.reserveRecovery(1,tls,f.now,true,f.target)); }
+		else{ CHECK(f.coordinator.reserveEnrollment(1,tls,f.now,true,f.target)); }
+		f.hold(); f.release(); CHECK(f.master.report()==Report{});
+		std::uint64_t id=0; if(recover){ id=f.coordinator.beginRecovery(f.target,tls,f.now,true); }else{ id=f.coordinator.beginEnrollment(f.target,tls,f.now,true); }
+		CHECK(id && f.coordinator.activeWritePermitted(f.now) && f.coordinator.finishWrite(id));
+		CHECK(!f.coordinator.beginEnrollment(f.target,tls,f.now,true) && !f.coordinator.beginRecovery(f.target,tls,f.now,true));
+	}
+	for(const auto kind:{Kind::Reset,Kind::DeletePasskey,Kind::RequestOtpHidFresh,Kind::SetOtpBinding,Kind::UnlockOtpFeature,Kind::ImportBackup}){
+		for(unsigned scenario=0;scenario<4;++scenario){
+			Fixture f(true,ManagerPhysicalScope::Coordinator);
+			const auto login=f.owner.beginLogin(1,tls,f.now); CHECK(login && f.owner.complete(1,login,true,f.now));
+			CHECK(f.coordinator.reserveNew(kind,1,tls,f.now,f.target));
+			if(scenario!=1){
+				const auto attempt=f.coordinator.beginReauth(f.target,f.now); CHECK(attempt);
+				const auto auth=f.coordinator.beginAuthentication(1,tls,attempt,f.now); CHECK(auth && f.owner.complete(1,attempt,true,f.now) && f.coordinator.finishAuthentication(auth,true));
+			}
+			if(scenario!=2){
+				f.hold();
+				if(scenario==3){ const auto ticket=f.coordinator.beginFido(); CHECK(ticket && f.coordinator.finishFido(ticket)); f.raw=0; f.run(8); }
+				else{ f.release(); }
+			}
+			const auto id=f.coordinator.beginWrite(f.target,tls,f.now);
+			if(scenario==0){ CHECK(id && f.coordinator.finishWrite(id)); }
+			else{ CHECK(!id); }
+			CHECK(!f.coordinator.beginWrite(f.target,tls,f.now));
+		}
+	}
+}
+int main(){ testFresh(); testInvalidation(); testSecureScope(); std::cout<<"SS44 Manager physical approval PASS\n"; }

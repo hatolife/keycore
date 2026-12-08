@@ -11,7 +11,7 @@ void testWire(){
 	f.version=2; auto w=f.encode(); CHECK(w[2]==2 && w[3]==0x82 && Frame::decode(w,out) && out.rawReleased);
 	f.keys[0]=true; CHECK(!Frame::decode(f.encode(),out)); f.keys[0]=false;
 	auto fix=[](Frame::Wire& x){ const auto crc=splitCrc(x.data(),x.size()-2); x[x.size()-2]=crc&255; x.back()=crc>>8; };
-	w[2]=1; fix(w); CHECK(!Frame::decode(w,out)); w[2]=2; w[3]=0x81; fix(w); CHECK(!Frame::decode(w,out)); w[3]=0x42; fix(w); CHECK(!Frame::decode(w,out)); w[2]=3; w[3]=2; fix(w); CHECK(!Frame::decode(w,out));
+	w[2]=1; fix(w); CHECK(!Frame::decode(w,out)); w[2]=2; w[3]=0x81; fix(w); CHECK(!Frame::decode(w,out)); w[3]=0x42; fix(w); CHECK(!Frame::decode(w,out)); w[2]=4; w[3]=2; fix(w); CHECK(!Frame::decode(w,out));
 }
 void testPort(){
 	SplitMasterPort<22> master(22,5,10,30,0xfffffffeu,true); SplitSlavePort<22> slave(5); Frame::Keys keys{};

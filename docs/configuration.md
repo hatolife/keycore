@@ -55,6 +55,8 @@ op17は承認状態照会。要求byte3–15は0。応答byte4はBasic適格性�
 python3 scripts/reserve-keymap-flash.py verify-history48-update pico_fido.uf2 history48-manifest.json
 ```
 
+KCH v2対応ファームウェアを更新する場合は `verify-history48-update --compact-history` を指定し、同時生成された `format: KCH2/KCHI2` のmanifestを使用する。通常の検査と相互に誤受理しない。既にKCH v2が確定している場合は、拡張なしの明示的な旧形式復帰を完了せずにKCH v1専用ファームウェアを選ばない。旧manifestに対して利用者が形式を書き換えることも禁止する。この検査は現在の実機保存形式を自動検出しない。
+
 検査はUF2の実書込み範囲・RP2040形式・ボード/保存形式/予約境界のmanifest値とSHA256を照合する。manifest欠落、旧版用の別ファイル、境界超過、画像差替えは拒否する。成功しても実機へ書き込まない。manifestは署名ではなく信頼済み生成過程による互換性の申告であり、任意のUF2からmanifestを作り直して検査を通してはならない。
 
 RP2040のBOOTSEL/外部書込みによる任意ファームウェアの書込みを防ぐ強制的なアンチロールバック機構は本構成にない。旧版の直接書込み、全Flash消去、任意改変されたmanifestは保護対象外。旧形式に戻す必要がある場合は認証情報と設定のバックアップ/復旧方針を先に確認し、別の明示的なデータ移行手順を用いる（現時点では未提供）。通常更新で認証領域・旧設定・新履歴を消去しない。

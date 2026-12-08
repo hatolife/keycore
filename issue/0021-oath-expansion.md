@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 鍵交換時のペア画像複製を削減、局所回帰合格。製品資源/独立アンカー・実master配線・固定依存回帰/ARM残り。
+進捗: 固定依存OATH・暗号化保存庫回帰合格、出力別追加認可を実装。認可UI・製品独立アンカー・Secure/master配線・ARM残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -279,3 +279,12 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 - [131d282](https://github.com/hatolife/keycore/commit/131d28285504bae0a930374e25e77bfa35b031aa): ManagerPairedLogにloadOwner/appendPartsを追加。所有者だけを取り出す場合にも両領域の真正性を検査し、初回の片側だけの期待値指定を拒否する。OathPairedRekeyStoreは旧/新ペア画像を複製せず、借用した所有者/データ画像を従来のペアCASへ接続する。形式・保護条件・非再入契約は変更しない。
 - GCC/Clang C++14 -O1 ASan/UBSanでmanager_paired_log 2/2、manager_owner_anchored_log 2/2 PASS（実HMAC、既設libmbedcrypto.so.16の局所ABI宣言/OpenSSL、模擬Flash/アンカー）。片側初回指定、未登録時出力維持、データ認証失敗時の所有者非公開、初回/更新全書込み境界、確定不明を検証。変更したログ・試験のblob一致を確認。RekeyStoreのクラス定義を抽出して実ペアLog＋模擬OwnerStore/Codecで局所試験2/2 PASS（不正期待値、権限失効、途中書込み、正常更新・再確定拒否）。実資格情報・暗号Codecを含むoath_anchored_registry全体と固定依存の回帰は未実施。
 - 製品用独立アンカー0092、Secure通信/master配線、資源/ARM・実機0070は未完了。通常構成のOATH無効は維持する。
+
+### 2026-12-08 固定依存回帰・画像借用・項目別追加認可
+
+- 131d282の後、固定版Mbed TLSを公開ソースアーカイブから実ビルド。アーカイブのSHA256SUMS・固定ソースツリーを照合。KeyCore 4c5ac292 + 131d282の3変更blobにてOATH専用22/22、Manager資格情報/保存庫42/42 PASS（GCC/Clang C++14 ASan/UBSan）。アーカイブに.gitがないためManager試験の版検査だけを局所コピーで同一固定ツリー検査に置換した。
+- [7bfd23c](https://github.com/hatolife/keycore/commit/7bfd23c832b989355faeace5e98f386e16503025): 初回登録・OATHペア保存更新の画像複製を削減。正しい構造だが異なる旧暗号文による鍵交換を拒否し、アンカー・Flash不変を確認。固定版Mbed TLS実暗号・模擬Flash/アンカーでoath_anchored_registryとmanager_paired_enrollmentを各GCC/Clang 4/4 PASS。
+- [5b1fd78](https://github.com/hatolife/keycore/commit/5b1fd78a0826f33e7d4407ef6ef34bf523d5412b): KCOA v2に画面表示・コピー・物理HID・Manager HID別の出力許可/追加再認証/追加物理承認マスクを追加。v1互換、未知ビット・予約領域・許可外の追加条件を拒否。従来の最低認可条件を緩和せず、認証済みレコード借用内で単一の消費済み証拠を再検査してからHMAC/HOTP更新を実行する。外部アプリ連携は拒否を維持。640組合せ/コンパイラの1,280組合せ・レコード形式をGCC/Clang ASan/UBSan 4/4 PASS。登録/一覧UI、追加証拠の各操作経路、既存項目の条件変更は未接続。
+- 新しいソースアーカイブfa21218（.ciを除く各ルートツリー照合済み）+7bfd23cの3変更blobにてtest-local.sh host成功（CTest 137+36+6=179/179。オプション試験は別）。さらに5b1fd78の5変更blobを照合・適用後、固定依存test-oath-host.sh 22/22、oath_vault_record/oath_anchored_registry 4/4 PASS。GCC/Clang C++14 ASan/UBSan。実機電断/独立アンカーの耐性を証明するものではない。
+- 新しいfa21218 + 7bfd23cのManager全回帰はmanager_cm_backend.cpp:63のpasskeys-openで失敗。変更していないfa21218のアーカイブでもGCC・同じ暗号ライブラリで同じ失敗を再現した。先行42/42の結果は最新mainの全合格を意味しない。このパスキー回帰は0024/0026等の関連作業と切り分ける。
+- 未完了: 製品独立アンカー0092（採用判断・実装）、Secure/master配線0101、項目別認可UI/追加承認経路、資源/ARM・実機0070。通常構成のOATH無効および必須保護条件は維持する。

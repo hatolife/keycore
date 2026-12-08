@@ -26,13 +26,14 @@ struct Port {
 	bool active=false,boot=false,busy=false,failLeave=false,core0=true;
 	std::size_t failRead=0;
 	unsigned entries=0,leaves=0,operations=0,leaseOps=0;
+	std::array<unsigned,10> erases{};
 	bool onCore0() const{ return core0; }
 	FlashEnter enter(){ CHECK(!active && !boot); if(busy){ return FlashEnter::Busy; } active=true; leaseOps=0; ++entries; return FlashEnter::Acquired; }
 	bool leave(){ CHECK(active && leaseOps<=1); active=false; ++leaves; return !failLeave; }
 	std::size_t capacity(){ return e.capacity; }
 	bool layouts(FlashLayout& old,FlashLayout& next){ return (active || boot) && rp2040History48Layout(e,old,next); }
 	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); if(failRead && off<=failRead && failRead-off<n){ return false; } std::copy_n(data.begin()+off,n,out); return true; }
-	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; std::fill_n(data.begin()+off,n,0xff); return true; }
+	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; ++erases[(off-0xf4000)/4096]; std::fill_n(data.begin()+off,n,0xff); return true; }
 	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(active && ++leaseOps==1 && n==256 && off>=0xf4000 && off+n<=0xfe000); ++operations; for(std::size_t i=0;i<n;++i){ CHECK((data[off+i]&in[i])==in[i]); data[off+i]&=in[i]; } return true; }
 };
 using Runtime=HistoryCompactRuntime;
@@ -404,6 +405,33 @@ void testCompactImport(){
 	CHECK(Import::whole(f.codec,protectedImage,base,BoardId,4,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==added);
 	CHECK(Import::single(f.codec,protectedImage,entry,4,BoardId,4,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==added);
 }
+// 復元の全段階で電源断相当の再起動を検証し、消去回数を集計する。
+void testImportPowerLoss(){
+	using Import=HistoryCompactImport<Codec>; using I=HistoryImportStatus;
+	Port p; seedLegacy(p); Fixture f(p); auto yes=[](){return true;};
+	CHECK(f.boot(p)==S::LegacyV1 && f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending); f.finish();
+	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2);
+	Import::Backup::Bytes entry{}; CHECK(Import::Backup::encode(f.codec,BoardId,Geometry,f.view,1,f.scratch,entry));
+	const auto base=f.current; CHECK(Import::single(f.codec,base,entry,0,BoardId,2,Geometry,f.scratch,f.candidate)==I::Ready); const auto next=f.candidate;
+	const auto ops=p.operations; const auto erases=p.erases; const auto original=p.data;
+	CHECK(f.service.beginPreparedImport(base,next,f.scratch,true,yes)==R::Pending && p.operations==ops);
+	for(unsigned i=0;i<=105;++i){
+		if(i){ CHECK(f.service.advance(yes)==(i==105?R::Saved:R::Pending)); }
+		Port cut=p; Fixture reboot(cut); CHECK(reboot.boot(cut)==S::CompactV2 && reboot.current==(i==105?next:base));
+		CHECK(reboot.actions[22].usage==4 && cut.operations==p.operations);
+	}
+	CHECK(p.operations-ops==85 && std::equal(original.begin(),original.begin()+0xf4000,p.data.begin()) && std::equal(original.begin()+0xfe000,original.end(),p.data.begin()+0xfe000));
+	unsigned sectors=0; for(std::size_t i=0;i<p.erases.size();++i){ CHECK(p.erases[i]-erases[i]<=1); sectors+=p.erases[i]-erases[i]; } CHECK(sectors==5);
+	// 6回の確定書込みを交互のバンクへ行い、各物理セクターの消去が3回であることを確認する。
+	const auto start=p.erases; const auto startOps=p.operations;
+	for(unsigned i=0;i<6;++i){
+		CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2);
+		HistoryEditRequest edit{}; edit.id=f.view.entries[1].info.id; edit.nameLength=1; edit.name[0]='A'+i;
+		CHECK(f.service.beginEdit(f.current,f.candidate,f.scratch,edit,f.view.revision,true,yes)==R::Pending); f.finish();
+	}
+	CHECK(p.operations-startOps==6*85); for(std::size_t i=0;i<p.erases.size();++i){ CHECK(p.erases[i]-start[i]==3); }
+	CHECK(p.entries==p.leaves && !p.active);
+}
 // 復元専用再認証と物理承認を同じ共有Coordinatorで消費する。実認証器・復号は上位層の担当。
 void testManagerRestore(){
 	using I=HistoryImportStatus; using W=StagedStoreResult;
@@ -494,4 +522,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testManagerRestore(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testImportPowerLoss(); testManagerRestore(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }

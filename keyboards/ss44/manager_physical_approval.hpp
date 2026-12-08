@@ -3,11 +3,14 @@
 #include <keycore/config_gesture.hpp>
 #include <keycore/manager_write_coordinator.hpp>
 namespace ss44 {
+// Basicは通常設定のみ。Secure評価ではCoordinatorが物理承認を要求した対象を扱う。
+enum class ManagerPhysicalScope : std::uint8_t { SettingsOnly, Coordinator };
 // 管理モードへの入場とは別に、現在の書込み予約だけを新規ローカル物理操作に拘束する。
 class ManagerPhysicalApproval {
 	keycore::ManagerWriteCoordinator& coordinator_;
 	keycore::ConfigGesture gesture_;
 	const std::uint32_t keys_;
+	const ManagerPhysicalScope scope_;
 	keycore::ManagerWriteTarget target_{};
 	std::uint64_t serial_=0;
 	std::uint32_t scan_=0,last_=0,releaseMask_=0;
@@ -15,7 +18,7 @@ class ManagerPhysicalApproval {
 	void clear(){ target_={}; gesture_.reset(); armed_=sampled_=releasing_=approved_=false; releaseMask_=0; }
 	void cancel(){ if(target_.target){ coordinator_.cancelReservation(target_); } clear(); }
 public:
-	ManagerPhysicalApproval(keycore::ManagerWriteCoordinator& coordinator,keycore::ConfigGestureSpec spec,std::uint32_t allowed):coordinator_(coordinator),gesture_(spec,allowed),keys_(spec.keys){}
+	ManagerPhysicalApproval(keycore::ManagerWriteCoordinator& coordinator,keycore::ConfigGestureSpec spec,std::uint32_t allowed,ManagerPhysicalScope scope=ManagerPhysicalScope::SettingsOnly):coordinator_(coordinator),gesture_(spec,allowed),keys_(spec.keys),scope_(scope){}
 	ManagerPhysicalApproval(const ManagerPhysicalApproval&)=delete;
 	ManagerPhysicalApproval& operator=(const ManagerPhysicalApproval&)=delete;
 	void reset(){ cancel(); }
@@ -26,7 +29,7 @@ public:
 		const auto target=coordinator_.physicalTarget(now);
 		if(!(target_==target)){ clear(); target_=target; }
 		if(!target_.target){ return 0; }
-		if(!eligible || !gesture_.valid() || (target_.kind!=keycore::ManagerWriteKind::Apply && target_.kind!=keycore::ManagerWriteKind::Save) || (sampled_ && now-last_>5u)){ cancel(); return 0; }
+		if(!eligible || !gesture_.valid() || (scope_!=ManagerPhysicalScope::Coordinator && target_.kind!=keycore::ManagerWriteKind::Apply && target_.kind!=keycore::ManagerWriteKind::Save) || (sampled_ && now-last_>5u)){ cancel(); return 0; }
 		scan_=now; armed_=true; return keys_;
 	}
 	// LocalCaptureが採取した単回の実走査を渡す。承認後も次の押下を検出すれば予約を取り消す。

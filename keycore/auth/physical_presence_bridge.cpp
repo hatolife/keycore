@@ -7,7 +7,7 @@ extern "C" std::uint32_t keycore_usb_generation(void);
 namespace {
 keycore::PhysicalPresence presence;
 keycore::PresenceBoard board;
-bool active=false;
+bool active=false,blocked=false;
 keycore::PresenceEvent notice=keycore::PresenceEvent::Idle;
 std::uint32_t noticeGeneration=0,noticeAt=0;
 #if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
@@ -25,25 +25,26 @@ bool configurePresence(const PresenceBoard& next){
 	if(next.policy.mode==PresenceMode::Bootsel && !next.bootselAvailable){ return false; }
 	if(next.policy.mode==PresenceMode::Dedicated && !next.dedicatedAvailable){ return false; }
 	if(next.policy.mode!=PresenceMode::Bootsel && !next.read){ return false; }
-	board=next;
+	board=next; blocked=false;
 #if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
 	boardConfigured=true;
 #endif
 	return true;
 }
+void blockPresenceConfiguration(){ blocked=true; presence.cancel(); notice=PresenceEvent::Idle; }
 bool presenceActive(){ return active; }
 PresenceEvent presenceStatus(){ return presence.event(); }
 bool presenceGestureArmed(){ return active && presence.gestureArmed(); }
 bool presenceGestureComplete(){ return active && presence.gestureComplete(); }
 PresenceEvent presenceNotice(std::uint32_t now){
-	if(!online() || !noticeGeneration || noticeGeneration!=keycore_usb_generation()){ return PresenceEvent::Idle; }
+	if(blocked || !online() || !noticeGeneration || noticeGeneration!=keycore_usb_generation()){ return PresenceEvent::Idle; }
 	if(active){ return PresenceEvent::Waiting; }
 	if(now-noticeAt>=1500u){ return PresenceEvent::Idle; }
 	return notice;
 }
 }
 extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
-	if(active){ return false; }
+	if(active || blocked){ return false; }
 	notice=keycore::PresenceEvent::Idle; noticeGeneration=keycore_usb_generation(); noticeAt=now;
 	if(!online()){ return false; }
 #if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
@@ -59,7 +60,7 @@ extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
 	return active;
 }
 extern "C" int keycore_presence_poll(bool bootsel,std::uint32_t now){
-	if(!active){ return 2; }
+	if(!active || blocked){ return 2; }
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	// 競合で拒否した要求は収集終了後にも再開させない。
 	if(keycore_entropy_capture_blocked()){ presence.cancel(); return 2; }

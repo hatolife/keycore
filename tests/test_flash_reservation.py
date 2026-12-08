@@ -143,6 +143,18 @@ class ReservationTest(unittest.TestCase):
 			subprocess.run(cli+['history48-manifest',str(uf2),str(meta)],check=True)
 			self.assertEqual(json.loads(meta.read_text()),manifest)
 			subprocess.run(cli+['verify-history48-update',str(uf2),str(meta)],check=True)
+			compact = MODULE.history48_manifest(data, compact=True)
+			self.assertEqual(compact['format'], 'KCH2/KCHI2')
+			self.assertEqual(MODULE.verify_history48_update(data, compact, compact=True), 1)
+			with self.assertRaises(ValueError):
+				MODULE.verify_history48_update(data, compact)
+			with self.assertRaises(ValueError):
+				MODULE.verify_history48_update(data, manifest, compact=True)
+			self.assertNotEqual(subprocess.run(cli+['verify-history48-update','--compact-history',str(uf2),str(meta)],capture_output=True).returncode,0)
+			subprocess.run(cli+['history48-manifest','--compact-history',str(uf2),str(meta)],check=True)
+			self.assertEqual(json.loads(meta.read_text()),compact)
+			subprocess.run(cli+['verify-history48-update','--compact-history',str(uf2),str(meta)],check=True)
+			self.assertNotEqual(subprocess.run(cli+['verify-history48-update',str(uf2),str(meta)],capture_output=True).returncode,0)
 
 
 if __name__ == '__main__':

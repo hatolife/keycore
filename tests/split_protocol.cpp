@@ -16,6 +16,19 @@ void testWire(){
 	for(auto v:bad){ CHECK(!reader.push(v,out)); }
 	for(auto v:wire){ if(reader.push(v,out)){ ++found; } } CHECK(found==1 && out.keys==f.keys);
 }
+void testConfigWire(){
+	Frame req,out; req.version=3; req.debounceMs=5; req.sequence=42; CHECK(Frame::decode(req.encode(),out) && out.debounceMs==5 && out.version==3 && out.keys==Frame::Keys{});
+	for(unsigned term:{0u,101u}){ req.debounceMs=term; CHECK(!Frame::decode(req.encode(),out)); }
+	req.debounceMs=100; auto bad=req.encode(); bad[11]=1; auto crc=splitCrc(bad.data(),bad.size()-2); bad[13]=crc&255; bad[14]=crc>>8; CHECK(!Frame::decode(bad,out));
+	SplitMaster<22> master(22,10,30,0,true); auto emit=[](Event){};
+	CHECK(master.poll(10,req,5) && req.version==3 && req.debounceMs==5);
+	Frame reply; reply.kind=SplitKind::State; reply.sequence=req.sequence; reply.version=2; reply.rawReleased=true;
+	CHECK(!master.receive(reply,11,emit) && !master.remoteRawReleased(11));
+	reply.version=3; CHECK(master.receive(reply,12,emit) && master.remoteRawReleased(12));
+	CHECK(master.poll(13,req,0) && req.version==2 && !master.remoteRawReleased(13));
+	reply.sequence=req.sequence; CHECK(!master.receive(reply,14,emit)); reply.version=2; CHECK(master.receive(reply,15,emit) && master.remoteRawReleased(15));
+	SplitMaster<22> legacy(22,10,30); CHECK(!legacy.poll(0,req,5)); SplitMaster<4> small(0,10,30,0,true); SplitFrame<4> smallReq; CHECK(!small.poll(0,smallReq,5));
+}
 void testMaster(){
 	SplitMaster<22> master(22,10,30,0xfffffffeu); Frame req,res; std::vector<Event> events; auto emit=[&](Event e){ events.push_back(e); };
 	CHECK(master.poll(0xfffffff0u,req) && req.sequence==0xffffffffu); CHECK(!master.poll(0xfffffff1u,req));
@@ -25,4 +38,4 @@ void testMaster(){
 	CHECK(!master.receive(res,1,emit)); master.tick(0x10u,emit); CHECK(events.size()==1); master.tick(0x11u,emit); CHECK(events.size()==2 && events[1].cancel && !events[1].down);
 	CHECK(master.poll(18,req)); res.sequence=req.sequence; CHECK(master.receive(res,19,emit)); CHECK(events.size()==3 && events[2].down);
 }
-int main(){ testWire(); testMaster(); std::cout<<"split protocol tests PASS\n"; }
+int main(){ testWire(); testConfigWire(); testMaster(); std::cout<<"split protocol tests PASS\n"; }

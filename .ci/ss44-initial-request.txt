@@ -4,5 +4,5 @@ variant=one-shot-override
 variant=compact-history
 variant=runtime-stack
 variant=runtime-memory
-source=f1596dfb60a04f2c961ec6b987dc2fc0af29a39e
-request=0082-restore-m4-memory
+source=925c40959fd96d4029dc3c7050dc353cb7619f13
+request=0082-compact-manifest

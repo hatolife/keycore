@@ -65,4 +65,13 @@ int main(){
 	assert(keycore_presence_poll(false,200)==2); keycore_presence_end();
 	assert(!keycore_presence_begin(220,1000));
 	testBoard();
+	// 保護設定の故障後は標準BOOTSELも再設定まで暗黙利用しない。
+	keycore::blockPresenceConfiguration();
+	assert(!keycore_presence_begin(680,1000) && keycore::presenceNotice(680)==keycore::PresenceEvent::Idle);
+	assert(!keycore::configurePresence({{keycore::PresenceMode::Key,8,0},7,false,false,read}));
+	assert(!keycore_presence_begin(680,1000));
+	assert(keycore::configurePresence({}) && keycore_presence_begin(680,1000));
+	keycore::blockPresenceConfiguration(); assert(keycore_presence_poll(true,700)==2);
+	keycore_presence_end(); assert(!keycore_presence_begin(720,1000));
+	assert(keycore::configurePresence({}) && keycore_presence_begin(720,1000)); keycore_presence_end();
 }

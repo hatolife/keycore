@@ -26,6 +26,8 @@ struct PresenceBoard {
 };
 // 信頼済みボードコードからのみ、認証要求の外で設定する。
 bool configurePresence(const PresenceBoard& board);
+// 保護方針の復元・確定結果が不明なら、信頼済みボード処理から物理承認を停止する。
+void blockPresenceConfiguration();
 bool presenceActive();
 PresenceEvent presenceStatus();
 bool presenceGestureArmed();
