@@ -370,7 +370,12 @@ profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 if [ "$ss44_history" = 1 ]; then profile=history48; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
-python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json"
+# 拡張スタック評価版は実ELFの予約境界も一致した場合だけ集約する。
+if [ "$stack_eval" = 1 ]; then
+	python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json" --require-runtime-stacks
+else
+	python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json"
+fi
 out="$root/build/$name"
 mkdir -p "$out"
 cp "$run/elf-size.json" "$out/elf-size.json"
