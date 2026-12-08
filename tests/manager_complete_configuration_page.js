@@ -25,12 +25,24 @@ async function main(){
 	const legacy=vm.runInContext('configurationPack(1,{board:0x53533434,keys:44,layers:5,actions:Array.from({length:220},()=>[0,0,0,0])},encodeDance([],{board:0x53533434,keys:44,layers:5}),new Uint8Array(0))',ctx);
 	ctx.legacy=legacy;current=vm.runInContext('configurationPack(2,configurationMap(legacy),configurationDance(legacy),new Uint8Array(0))',ctx);
 	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,,,,importFile,importButton]=root.children;
-	const extPanel=row.children[2],extensions=extPanel.children[2],extEdit=extPanel.children[3];
+	const extPanel=row.children[2],timing=extPanel.children[0],advanced=extPanel.children[1],extensions=advanced.children[2],extEdit=advanced.children[3];
+	const [term,debounce,combo]=timing.children.slice(3,6).map(r=>r.children[0].children[0]),timingEdit=timing.children[6];
 	await read.onclick();assert.equal(extPanel.hidden,false);assert.match(status.textContent,/現用RAM設定を取得/);
+	assert.deepEqual([term.value,debounce.value,combo.value],['0','0','30']);assert.equal(timingEdit.disabled,false);
+	const beforeCalls=calls.length;
+	for(const [f,invalid] of [[term,''],[term,'-1'],[term,'1.5'],[term,'10001'],[debounce,'101'],[combo,'0'],[combo,'101']]){const old=f.value;f.value=invalid;timingEdit.onclick();assert.match(status.textContent,/入力時間が不正/);assert.equal(prepare.disabled,true);f.value=old;}
+	timingEdit.onclick();assert.equal(prepare.disabled,true);assert.equal(calls.length,beforeCalls);
+	extensions.value+=' ';term.value='450';timingEdit.onclick();assert.match(status.textContent,/未反映/);assert.equal(prepare.disabled,true);extEdit.onclick();assert.equal(term.value,'0');
 	const c=JSON.parse(extensions.value);c.triggers=[{key:20,mods:2,layer:0,timeout:1000}];extensions.value=JSON.stringify(c);extEdit.onclick();assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
 	c.triggers[0].key=30;c.tappingTerm=240;c.debounceMs=5;extensions.value=JSON.stringify(c);extEdit.onclick();assert.equal(changes.children.length,1);
 	await prepare.onclick();assert.deepEqual(calls.slice(-2),['configuration-prepare-base','configuration-prepare-candidate']);assert.equal(new DataView(pending.buffer).getUint32(16,true),32);
 	approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(JSON.parse(extensions.value).triggers[0].key,30);assert.equal(JSON.parse(extensions.value).tappingTerm,240);assert.equal(JSON.parse(extensions.value).debounceMs,5);
+	assert.deepEqual([term.value,debounce.value,combo.value],['240','5','30']);
+	const oldConfig=JSON.parse(extensions.value),oldCalls=calls.length;
+	term.value='450';debounce.value='7';combo.value='55';timingEdit.onclick();assert.match(status.textContent,/入力時間を編集済み/);assert.equal(calls.length,oldCalls);assert.deepEqual(JSON.parse(extensions.value),{...oldConfig,tappingTerm:450,debounceMs:7,comboTerm:55});
+	await prepare.onclick();assert.equal(timingEdit.disabled,true);assert.equal(term.disabled,true);const reserved=pending.slice();term.value='1000';timingEdit.onclick();assert.deepEqual(pending,reserved);approved=true;await commit.onclick();assert.deepEqual([term.value,debounce.value,combo.value],['450','7','55']);
+	term.value='0';debounce.value='0';combo.value='30';timingEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();assert.deepEqual([term.value,debounce.value,combo.value],['0','0','30']);assert.equal(JSON.parse(extensions.value).triggers[0].key,30);
+	term.value='450';debounce.value='7';combo.value='55';timingEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();
 	const ext=current.slice(24+896+16,24+896+16+32);
 	const binding={key:1,layer:0,term:180,taps:[[4,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]};dance.value=JSON.stringify([binding]);danceEdit.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),48);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);approved=true;await commit.onclick();
 	const field=values.children[0].children[0];field.value='4';edit.onclick();await prepare.onclick();assert.equal(pending[36],4);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);await cancel.onclick();
@@ -38,6 +50,7 @@ async function main(){
 	importFile.files=[{size:legacy.length,arrayBuffer:async()=>legacy.buffer}];await importButton.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),16);assert.deepEqual(pending.slice(24+896+16,24+896+16+32),ext);approved=true;await commit.onclick();
 	await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/Flash保存完了/);
 	field.value='5';edit.onclick();await prepare.onclick();approved=true;lost=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(commit.disabled,true);await read.onclick();assert.equal(field.value,'5');
+	current=legacy;await read.onclick();assert.equal(extPanel.hidden,true);assert.equal(timingEdit.disabled,true);assert.equal(term.disabled,true);assert.equal(term.value,'');const legacyCalls=calls.length;term.value='500';timingEdit.onclick();assert.equal(calls.length,legacyCalls);assert.equal(prepare.disabled,true);
 	console.log('Manager KCHI v2 configuration page PASS');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
