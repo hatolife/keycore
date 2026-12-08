@@ -46,7 +46,7 @@ public:
 		router_.responseComplete(p.connection,false,clock()); return false;
 	}
 	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ n=0; if(!allowed(p)){ return ManagerHttpStatus::Denied; } return router_.dispatch(r,p,now,out,cap,n); }
-	bool permit(const ManagerHttpPeer& p){ return allowed(p) && router_.permit(p,clock()); }
+	bool permit(const ManagerHttpPeer& p){ if(!allowed(p)){ router_.revokeResponse(p); return false; } return router_.permit(p,clock()); }
 	void responseComplete(std::uint64_t id,bool ok){ router_.responseComplete(id,ok && ready(),clock()); }
 	void channelClosed(std::uint64_t id){ router_.channelClosed(id,clock()); }
 };
