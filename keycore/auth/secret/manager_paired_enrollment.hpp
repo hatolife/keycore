@@ -9,11 +9,10 @@ template<class Pair,class Permit,class Virgin> class ManagerPairedEnrollmentStor
 	using DataImage=decltype(PairImage::data);
 	struct InitialLog {
 		Pair& pair; const DataImage& data;
-		OwnerLogState load(ManagerOwnerImage& out){ PairImage current; const auto s=pair.load(current); if(s==OwnerLogState::Ready){ out=current.owner; } return s; }
+		OwnerLogState load(ManagerOwnerImage& out){ return pair.loadOwner(out); }
 		template<class Guard> OwnerLogWrite append(const ManagerOwnerImage* expected,const ManagerOwnerImage& next,Guard guard){
 			if(expected){ return OwnerLogWrite::Denied; }
-			PairImage candidate; candidate.owner=next; candidate.data=data;
-			return pair.append(nullptr,candidate,guard);
+			return pair.appendParts(nullptr,nullptr,next,data,guard);
 		}
 	};
 	Pair& pair_; Permit permit_; Virgin virgin_; const std::uint8_t limit_;

@@ -223,6 +223,11 @@ void testEnrollment(){
 	next.owner.keys=nextImages.slots; next.owner.attempts=next.owner.recoveryAttempts={3,1,8};
 	OathPairedRekeyStore<64,N,Pair,decltype(allowed),decltype(factory)> rekey(pair,allowed,factory,8);
 	CHECK(rekey.commitChange(saved,next,images.data,images.data,allowed)==C::Failed);
+	// 構造と世代が正しくても、期待暗号文が異なる場合は両領域の確定を拒否する。
+	{ auto stale=images.data; stale.back()^=1; CHECK(Codec::advancesBoth(stale,nextImages.data,vaultId));
+		const auto oldAnchor=anchor.current; const auto oldOwner=ownerFlash.slots,oldData=dataFlash.slots;
+		CHECK(rekey.commitChange(saved,next,stale,nextImages.data,allowed)==C::Conflict && anchor.current==oldAnchor && ownerFlash.slots==oldOwner && dataFlash.slots==oldData);
+	}
 	CHECK(rekey.commitChange(saved,next,images.data,nextImages.data,[](){ return false; })==C::Denied);
 	ownerFlash.budget=Frame; dataFlash.budget=Frame-1; CHECK(rekey.commitChange(saved,next,images.data,nextImages.data,allowed)==C::Failed);
 	Pair::Payload afterFailure; CHECK(pair.load(afterFailure)==OwnerLogState::Ready && afterFailure.owner==current.owner && afterFailure.data==current.data);

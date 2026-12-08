@@ -69,9 +69,9 @@ public:
 		if(!std::equal(expected->begin(),expected->begin()+25,next.begin())){ return OwnerLogWrite::Failed; }
 		const auto generation=[](const Payload& p){ std::uint32_t v=0; for(unsigned i=0;i<4;++i){ v|=std::uint32_t(p[25+i])<<(8*i); } return v; };
 		const auto before=generation(*expected); if(before==0xffffffffu || generation(next)!=before+1){ return OwnerLogWrite::Failed; }
-		auto candidate=current; std::copy(next.begin(),next.end(),candidate.data.begin()+Offset);
-		if(!Codec::valid(candidate.data)){ return OwnerLogWrite::Failed; }
-		return pair_.append(&current,candidate,guard);
+		auto candidate=current.data; std::copy(next.begin(),next.end(),candidate.begin()+Offset);
+		if(!Codec::valid(candidate)){ return OwnerLogWrite::Failed; }
+		return pair_.appendParts(&current.owner,&current.data,current.owner,candidate,guard);
 	}
 };
 template<std::size_t GeneralN,std::size_t OathN,std::size_t Count,class Pair,class Virgin,bool IsOath> using OathPairedSnapshotStore=vault_snapshot_detail::AnchoredStore<IsOath?OathN:GeneralN,Count,OathPairedDataView<Pair,GeneralN,OathN,IsOath>,Virgin>;
