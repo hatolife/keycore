@@ -2,7 +2,7 @@
 
 親: [0113](0113-m4-hardware-acceptance.md)
 状態: 作業中
-進捗: version 3 SS44評価UF2/ELF照合・数値JSON取得/検査ツール追加。実機高水位・割当故障/並行負荷・長時間試験未実施。
+進捗: version 3評価UF2/ELF・数値JSON取得/検査・WSL診断資料集約あり。実機高水位・割当故障/並行負荷・長時間試験未実施。
 
 関連: [0029](0029-firmware-size.md)、[0022](0022-pre-hardware-validation.md)、[0050](0050-runtime-memory.md)
 
@@ -73,3 +73,9 @@ python3 scripts/runtime-memory-report.py snapshot.json elf-size.json
 終了コード0は観測した数値に異常なし（実機受入合格ではない）、1は計測異常・割当失敗・境界不整合等あり、2はサンプル不足、3は入力不正。意図的な割当失敗試験の1は観測した事象として扱い、復帰・維持の合否は別途判断する。対象UF2/ELFの一致、負荷内容、未観測期間、独立プール、MPUによる測定拒否は従来通り記録する。実秘密・生RAM・ポインタは採取しない。
 
 ホストの合成スナップショットによる6試験PASS（構造体全数値フィールドとGDB固定書式の一致、境界/失敗/未観測、JSON型/重複、CLI終了コード）。実ARMのelf-size.jsonと合成数値でCLIも確認。test-local.sh登録・sh構文・issue一覧生成/--check合格。GDB本体・実機接続での実行は未実施。実機高水位、並行負荷、長時間評価は引き続き未実施。
+
+## 2026-12-08 WSL計測版の診断資料集約
+
+`sh scripts/build-wsl.sh m4-memory` ではUF2・履歴manifestだけでなくsize/elf-size/stack-usage JSON、固定上流版記録、runtime-memory.elf、runtime-memory-sbrk.txtを同じ生成元から集約する。通常M4版は計測ELFとリンク確認テキストを除いた5資料を集約する。コピー後の計測ELFを予約境界検査付きで再解析し、添付elf-size.jsonとの完全一致を検査する。全資料とUF2のSHA256・元パスを保存する。欠落/空ファイル/不一致時は一時集約先だけを削除し、既存latestを維持する。basic/allのUF2構成を変更しない。
+
+WSL模擬試験5/5（両M4モードの資料とSHA256/元パス、欠落ELF、不一致レポート、不正manifest、失敗時latest維持）とPOSIX sh構文・issue一覧再生成/--check合格。実ARM/WSLの新規集約・実機接続は未実施。計測の実施は従来通り、隔離評価機と両コア停止・対応ELF確認を前提とする。実行時の安全余裕・実機合格は証明しない。

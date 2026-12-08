@@ -170,18 +170,34 @@ collect_uf2(){ (
 		cp "$uf2" "$stage/$name"
 		cmp -s "$uf2" "$stage/$name" || fail "UF2 copy verification failed: $name"
 		if [ "$name" = keycore-ss44-m4-unified-evaluation.uf2 ] || [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
-			manifest="${uf2%/*}/history48-manifest.json"
-			[ -s "$manifest" ] || fail 'Missing M4 history manifest'
-			cp "$manifest" "$stage/history48-manifest.json"
-			cmp -s "$manifest" "$stage/history48-manifest.json" || fail 'M4 manifest copy verification failed'
+			# 実機検証に必要な診断資料も同じ生成元から集約する。
+			reports='history48-manifest.json size.json elf-size.json stack-usage.json source-revisions.txt'
+			if [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
+				reports="$reports runtime-memory.elf runtime-memory-sbrk.txt"
+			fi
+			for report in $reports; do
+				source="${uf2%/*}/$report"
+				[ -s "$source" ] || fail "Missing or empty M4 report: $source"
+				[ ! -e "$stage/$report" ] || fail "Duplicate M4 report: $report"
+				cp "$source" "$stage/$report"
+				cmp -s "$source" "$stage/$report" || fail "M4 report copy verification failed: $report"
+				printf '%s\t%s\n' "$report" "$source" >> "$stage/source-paths.tsv"
+			done
 			python3 scripts/reserve-keymap-flash.py verify-history48-update --compact-history "$stage/$name" "$stage/history48-manifest.json"
+			if [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
+				python3 scripts/elf-size.py "$stage/runtime-memory.elf" --require-runtime-stacks --output "$stage/.elf-size-check.json" > /dev/null
+				cmp -s "$stage/.elf-size-check.json" "$stage/elf-size.json" || fail 'M4 ELF report mismatch'
+				rm "$stage/.elf-size-check.json"
+			fi
 		fi
 		printf '%s\t%s\n' "$name" "$uf2" >> "$stage/source-paths.tsv"
 	done
 	(
 		cd "$stage"
 		if [ -f history48-manifest.json ]; then
-			sha256sum ./*.uf2 ./history48-manifest.json > SHA256SUMS
+			set -- ./*.uf2 ./history48-manifest.json ./size.json ./elf-size.json ./stack-usage.json ./source-revisions.txt
+			if [ -f runtime-memory.elf ]; then set -- "$@" ./runtime-memory.elf ./runtime-memory-sbrk.txt; fi
+			sha256sum "$@" > SHA256SUMS
 		else
 			sha256sum ./*.uf2 > SHA256SUMS
 		fi

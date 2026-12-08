@@ -80,7 +80,7 @@ explorer.exe "$(wslpath -w "$(readlink -f build/uf2/latest)")"
 | m4 | `keycore-ss44-m4-unified-evaluation.uf2` |
 | m4-memory | `keycore-ss44-m4-unified-memory-evaluation.uf2` |
 
-`m4` と `m4-memory` は既存の `all` の13構成とは別の明示評価モード。`m4-memory` は0050/0073の実行時RAM計測用で、通常M4版とは別名で出力する。両モードでリンク済みELFの8/16KiBスタック予約・非重複・非空ヒープ範囲を必須検査する（実行時の安全余裕は保証しない）。`history48-manifest.json` も集約し、コピー後にKCH v2更新境界とSHA256の対応を検査してからlatestを更新する。通常版の既定や認証・保護条件は変更しない。M4の実機書込み前には対象構成・保存形式の互換性を確認する。
+`m4` と `m4-memory` は既存の `all` の13構成とは別の明示評価モード。`m4-memory` は0050/0073の実行時RAM計測用で、通常M4版とは別名で出力する。両モードでリンク済みELFの8/16KiBスタック予約・非重複・非空ヒープ範囲を必須検査する（実行時の安全余裕は保証しない）。`history48-manifest.json`・`size.json`・`elf-size.json`・`stack-usage.json`・`source-revisions.txt` も集約し、コピー後にKCH v2更新境界を検査する。`m4-memory` では `runtime-memory.elf` と `runtime-memory-sbrk.txt` も集約し、コピーしたELFの再解析と添付レポートの一致を必須とする。すべての集約資料とUF2をSHA256SUMSに記録し、欠落・不一致時はlatestを更新しない。通常版の既定や認証・保護条件は変更しない。M4の実機書込み前には対象構成・保存形式の互換性を確認する。
 
 集約先には `SHA256SUMS`、`keycore-commit.txt`、`keycore-worktree-status.txt`、`source-paths.tsv`（集約名と元のパス）も保存する。集約処理は実機への書込みや外部配布を行わない。実験版・評価版の利用制限は従来どおり。
 
