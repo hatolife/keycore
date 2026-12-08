@@ -36,6 +36,8 @@ public:
 		if(peer_.channel || !peerAllowed(p) || !live(p) || !session_.begin(p.fingerprint,p.channel,p.generation,load)){ return false; }
 		peer_=p; started_=activity_=last_=now; return true;
 	}
+	// 受信待機中にも登録世代・接続・期限を検査する。
+	template<class Live,class Load> bool poll(std::uint32_t now,Live live,Load load){ return current(now,live,load); }
 	// Leaseは同じ接続・用途・対象の現在の解除世代を返す。登録認可を鍵解除の代替にしない。
 	template<class Live,class Load,class Lease> bool admit(std::uint64_t channel,std::uint64_t sequence,ManagerOperation op,std::uint64_t record,std::uint32_t now,Live live,Load load,Lease lease){
 		ManagerClientResource kind{};
