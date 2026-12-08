@@ -29,13 +29,13 @@ bool rekeyOathPairedData(typename OathPairedData<G,O>::Image& out,const typename
 	if(!OathPairedData<G,O>::decode(current,g.bytes,o.bytes)){ return false; }
 	{
 		SecretBuffer<G> plain; typename VaultSnapshot<G,GC>::Records records{};
-		if(!openVaultData(plain,general,oldRoot,g.bytes.data(),g.bytes.size(),aead) || !generalFormat.decode(records,plain) || !guard() || !generalTransform(plain,oldRoot,newRoot) || !generalFormat.decode(records,plain) || !guard()){ return false; }
+		if(!vault_data_detail::openScratch(plain,general,oldRoot,g.bytes.data(),g.bytes.size(),aead) || !generalFormat.decode(records,plain) || !guard() || !generalTransform(plain,oldRoot,newRoot) || !generalFormat.decode(records,plain) || !guard()){ return false; }
 		++general.generation; if(!sealVaultData(g,general,newRoot,plain,aead,rng)){ return false; }
 	}
 	{
 		SecretBuffer<32> oldDek,newDek; SecretBuffer<O> plain; typename VaultSnapshot<O,Slots+2>::Records records{}; OathRegistryIndex<Slots> index;
 		const OathVaultKey key(oath.vault,oath.record);
-		if(!key.derive(oldDek,oldRoot) || !key.derive(newDek,newRoot) || std::equal(oldDek.data(),oldDek.data()+oldDek.size(),newDek.data()) || !openVaultData(plain,oath,oldDek,o.bytes.data(),o.bytes.size(),aead) || !oathFormat.decode(records,plain) || !registry.decode(records,index) || !guard()){ return false; }
+		if(!key.derive(oldDek,oldRoot) || !key.derive(newDek,newRoot) || std::equal(oldDek.data(),oldDek.data()+oldDek.size(),newDek.data()) || !vault_data_detail::openScratch(plain,oath,oldDek,o.bytes.data(),o.bytes.size(),aead) || !oathFormat.decode(records,plain) || !registry.decode(records,index) || !guard()){ return false; }
 		++oath.generation; if(!sealVaultData(o,oath,newDek,plain,aead,rng)){ return false; }
 	}
 	return guard() && OathPairedData<G,O>::encode(out,g.bytes,o.bytes);

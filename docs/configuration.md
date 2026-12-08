@@ -75,23 +75,29 @@ op9/10の受付番号・追加物理承認・USB応答完了証拠を通常保�
 
 POST `/api/v1/history-diagnostic` の本文は上記op20/21/22の16バイト要求と同じ。成功時は16バイト応答を返す。不正形式、改訂不一致、権限不足、排他競合はHTTPエラーとして扱う。Basicでは管理用USB上のHTTP、Secureでは検証済みHTTPSと所有者セッションを要求する。共有Coordinatorの読取り排他を使用し、応答配送時にも要求番号・チャネル・接続世代・所有者セッション・確定診断状態を再確認する。画像や秘密情報を返さず、Flash書込みを行わない。製品のHTTPルート登録・GUI・実通信は未接続。
 
-## 入力拡張設定画像 KCIX v1/v2（内部候補）
+## 入力拡張設定画像 KCIX v1/v2/v3（内部候補）
 
 C++ `keycore/include/keycore/input_extensions_image.hpp` とJS `configurator/kcix.js`。現行の4モジュール（Combo/Macro/One Shot/Key Override）を一体で検査する。NKROはUSB記述子を伴うため当面ビルド時選択。予約・実行中の入力・認証情報を保存しない。整数はLE、CRC32は破損検出であり認証ではない。
 
 | 位置 | 内容 |
 |---|---|
 | 0–3 | KCIX |
-| 4–7 | version=1または2、物理キー数1〜64、層数1〜32、予約0 |
+| 4–7 | version=1〜3、物理キー数1〜64、層数1〜32、予約0 |
 | 8–11 | Board ID |
 | 12–15 | Combo件数0〜16、Macro命令0〜64、One Shot件数0〜8、Override件数0〜32 |
-| 16–19 | Combo期限1〜100ms、Macro物理ID（未割当64）、予約2B=0 |
+| 16–19 | Combo期限1〜100ms、Macro物理ID（未割当64）、版1/2は予約2B=0、版3は通常Tap/Hold時間u16 |
 | 20以降 | Combo→Macro→One Shot→Overrideの順に可変長レコード |
 | 最終4B | 先行全バイトのCRC32 |
 
 Combo 16B: 64bit物理キー集合、32bit層集合、Usage、修飾、予約2B。Macro 6B: 命令（0=Press/1=Release/2=Wait）、Usage、修飾、予約1B、待機ms u16。One Shot 8B: 物理ID、修飾、層、予約1B、期限ms u32。Override 12B: trigger/required/forbidden/suppress/replacement/replacementMods各u8、予約2B、層集合u32。予約値は0。サイズ=24+16×Combo+6×Macro+8×One Shot+12×Override（最大1112B）。Macroのv1は単一トリガー。v2ではヘッダーの物理IDを64とし、各Macro命令の予約1Bをスロット先頭のみ物理ID+1（その他は0）とする。最大8スロット、全スロット合計64命令。各スロットを独立に検証し、予約・Combo・One Shotとの競合を拒否する。旧v1画像はバイト単位で互換、新v2画像は旧FWで拒否する。実行中の別スロット起動は無視し、キューに積まない。One Shotは通常非Dualキーのみ消費する現行暫定仕様。
 
 ボード寸法・ID、実効物理承認キー集合、重複/競合、Usage、押下解放、待機、期限、予約値、全長を検査する。SS44全拡張版の内部RAM反映は全入力停止と許可を要求し、信頼済み呼出し側が現行の承認キー・世代・排他を保証する。HTTP/USB入口は未公開。
+
+### KCIX v3: 通常Tap/Hold判定時間
+
+版3はoffset18〜19に通常Tap/Hold判定時間u16 LE（1〜10000ms）を持つ。版1/2では同じ位置は引き続き予約値0であり、意味を変更しない。版3はMacro物理IDが64かつ命令数が非ゼロの場合だけ版2のスロットマーカーを使用し、単一Macroは版1のレコードを使う。版3の時間0や範囲外を拒否する。時間未設定は旧版を出力し、ボード既定値に戻す。全レコード長・最大1112B・KCHI v2の3072B・KCH v2のFlash配置は維持する。
+
+通常Tap/HoldはMasterで両側キーを処理するため、Slaveへの時間同期は不要。入力停止・物理承認・共有排他・全画像比較と別の明示Flash保存を共用する。Tap Dance個別時間、物理承認、走査デバウンス、左右通信の時間設定は変更しない。旧ファームウェアはKCIX v3を受理しない。復帰時は版3を含まないバックアップへ戻す必要がある。
 
 ## 可変長履歴KCH v2候補（製品未接続）
 

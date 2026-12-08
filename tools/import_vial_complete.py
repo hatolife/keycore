@@ -128,6 +128,7 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 	settings = work.get('settings', {})
 	if not isinstance(settings, dict):
 		raise ValueError('invalid settings')
+	tapping_term = integer(settings['7'], 0, 10000, 'tapping term (settings 7)') if '7' in settings else 0
 	macros, combos, overrides = (table(work, n) for n in ('macro', 'combo', 'key_override'))
 	if any(not isinstance(m, list) for m in macros):
 		raise ValueError('invalid macro slot')
@@ -269,14 +270,14 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 	old, report = convert_history(work, cells, drop_mouse, drop_boot)
 	nk, nd = struct.unpack_from('<II', old, 8)
 	ext = b''
-	if rules or steps or triggers or replacements:
-		version = 2 if len(bindings) > 1 else 1
+	if rules or steps or triggers or replacements or tapping_term:
+		version = 3 if tapping_term else (2 if len(bindings) > 1 else 1)
 		if len(bindings) == 1:
 			macro_key = bindings[0][0]
-		ext = struct.pack('<4sBBBBI6B2x', b'KCIX', version, 44, 5, 0, BOARD, len(rules), len(steps), len(triggers), len(replacements), combo_term, macro_key)
+		ext = struct.pack('<4sBBBBI6BH', b'KCIX', version, 44, 5, 0, BOARD, len(rules), len(steps), len(triggers), len(replacements), combo_term, macro_key, tapping_term)
 		ext += b''.join(struct.pack('<QIBB2x', *r) for r in rules)
 		markers = {}
-		if version == 2:
+		if len(bindings) > 1:
 			offset = 0
 			for key, count in bindings:
 				markers[offset] = key + 1
@@ -289,12 +290,14 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 	image += bytes(3072-len(image))
 	report['converted_extensions'] = {'combos': len(rules), 'macro_steps': len(steps), 'one_shot': len(triggers), 'overrides': len(replacements)}
 	converted_timing = {}
-	for name, active in (('2', rules), ('6', triggers), ('18', steps)):
+	for name, active in (('2', rules), ('6', triggers), ('18', steps), ('7', tapping_term)):
 		if active and name in settings:
 			converted_timing[name] = settings[name]
 			report['unconverted_settings'].pop(name, None)
 	report['converted_timing_settings'] = converted_timing
 	report['extension_behavior_differences'] = bool(ext)
+	if tapping_term:
+		report['tap_hold_behavior_differences'] = ['Only the general timing is migrated; KeyCore commits Hold on another physical key press. Tap Dance uses its own term.']
 	report['one_shot_behavior_differences'] = [
 		'KeyCore does not support One Shot locks; repeated presses refresh the timeout.',
 		'Only a resolved ordinary non-dual key consumes the reservation; Tap/Hold, Tap Dance, Combo and Macro outputs do not.',

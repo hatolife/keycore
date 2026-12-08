@@ -8,14 +8,29 @@ class ManagerFidoPresence {
 	keycore::ManagerWriteCoordinator& coordinator_;
 	keycore::ManagerWriteTarget pending_{};
 	FidoPresenceConfig candidate_{};
+	std::uint64_t write_=0;
 	bool same(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport) const{ return channel && target && pending_.channel==channel && pending_.target==target && transport==keycore::ManagerTransport::VerifiedHttps; }
-	void clear(){ pending_={}; candidate_={}; }
+	void clear(){ pending_={}; candidate_={}; write_=0; }
 public:
 	ManagerFidoPresence(FidoPresenceSettings& settings,keycore::ManagerWriteCoordinator& coordinator):settings_(settings),coordinator_(coordinator){}
 	ManagerFidoPresence(const ManagerFidoPresence&)=delete;
 	ManagerFidoPresence& operator=(const ManagerFidoPresence&)=delete;
-	void cancel(){ if(pending_.target){ coordinator_.cancelReservation(pending_); } clear(); }
-	void poll(std::uint32_t now){ if(pending_.target && !coordinator_.reservationValid(pending_,now)){ cancel(); } }
+	void cancel(){
+		if(write_){ coordinator_.finishWrite(write_); }
+		else if(pending_.target){ coordinator_.cancelReservation(pending_); }
+		clear();
+	}
+	void poll(std::uint32_t now){
+		if(write_){ if(!coordinator_.canContinue(write_,now)){ cancel(); } }
+		else if(pending_.target && !coordinator_.reservationValid(pending_,now)){ cancel(); }
+	}
+	bool usesAccess(const keycore::ManagerAccess& access) const{ return &settings_.access_==&access && coordinator_.usesAccess(access); }
+	bool readRecord(FidoPresenceRecord& out) const{ return encodeFidoPresence(out,settings_.policy(),0); }
+	bool validFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){ poll(now); return same(channel,target,transport); }
+	bool cancelFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){
+		if(!validFor(channel,target,transport,now)){ return false; }
+		cancel(); return true;
+	}
 	void channelClosed(std::uint64_t channel){ if(channel && pending_.channel==channel){ cancel(); } coordinator_.channelClosed(channel); }
 	std::uint64_t prepare(std::uint64_t channel,keycore::ManagerTransport transport,const FidoPresenceConfig& policy,std::uint32_t now){
 		poll(now);
@@ -30,22 +45,30 @@ public:
 		return prepare(channel,transport,next,now);
 	}
 	std::uint32_t beginReauth(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){
-		poll(now); if(!same(channel,target,transport)){ return 0; }
+		poll(now); if(write_ || !same(channel,target,transport)){ return 0; }
 		return coordinator_.beginReauth(pending_,now);
 	}
-	// RAM適用のみ。永続化は信頼済み保護設定ストアの接続後に行う。
-	bool commit(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now,bool confirmed,bool idle){
-		poll(now); if(!same(channel,target,transport)){ return false; }
-		if(!confirmed || !idle){ cancel(); return false; }
+	// 再認証を消費し、確定受付の配送中もFIDO・他の書込みとの排他を維持する。
+	bool queueCommit(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now,bool confirmed,bool idle){
+		poll(now); if(write_ || !same(channel,target,transport)){ return false; }
+		if(!confirmed || !idle || !settings_.accepts(candidate_)){ cancel(); return false; }
+		write_=coordinator_.beginWrite(pending_,transport,now);
+		if(!write_){ cancel(); return false; }
+		return true;
+	}
+	bool queuedFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){ return validFor(channel,target,transport,now) && write_; }
+	// RAM適用のみ。通信配送後の外側タスクから呼び、保存成功とはみなさない。
+	bool advanceCommit(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now,bool idle){
+		if(!queuedFor(channel,target,transport,now)){ return false; }
 		const auto next=candidate_;
-		const auto id=coordinator_.beginWrite(pending_,transport,now);
-		if(!id){ cancel(); return false; }
-		clear();
-		const bool applied=coordinator_.canContinue(id,now) && settings_.accepts(next) && settings_.apply_(next);
+		const bool applied=idle && settings_.accepts(next) && coordinator_.canContinue(write_,now) && settings_.apply_(next);
 		if(applied){ settings_.policy_=next; }
-		const bool finished=coordinator_.finishWrite(id);
+		const bool finished=coordinator_.finishWrite(write_); clear();
 		if(applied){ settings_.access_.stop(); }
 		return applied && finished;
+	}
+	bool commit(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now,bool confirmed,bool idle){
+		return queueCommit(channel,target,transport,now,confirmed,idle) && advanceCommit(channel,target,transport,now,idle);
 	}
 };
 }

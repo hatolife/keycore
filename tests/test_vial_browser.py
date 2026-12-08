@@ -151,6 +151,7 @@ class VialBrowserTest(unittest.TestCase):
 			expect(page.locator('#allow_advanced')).to_be_disabled()
 			for mapping, use_text in ((None, False), ([(0,k) for k in reversed(range(44))], False), (None, True)):
 				data=complete_example()
+				data['settings']['7']=240 if mapping or use_text else 0
 				if use_text:
 					data['macro'][0]=[['text','aA1! ?']]
 					data['layout'][0][0][15]='M1'; data['macro'][1]=[['tap','KC_G']]

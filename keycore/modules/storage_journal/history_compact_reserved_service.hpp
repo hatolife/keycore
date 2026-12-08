@@ -102,6 +102,10 @@ public:
 		if(pending()){ return R::Conflict; }
 		return write([&](){ return store_.beginResize(current,candidate,scratch,requested,selected,count,revision,confirmed,guard); });
 	}
+	template<class Guard> R beginPreparedImport(const Payload& expected,const Payload& candidate,InputExtensionsConfig& scratch,bool confirmed,Guard guard){
+		if(pending()){ return R::Conflict; }
+		return write([&](){ return store_.beginPreparedImport(expected,candidate,scratch,confirmed,guard); });
+	}
 	void abort(){ if(pending()){ store_.abort(); finish(R::Aborted); } }
 	// 一回の排他取得につき最大一回の物理操作を許し、結果不明時は再起動まで書込みを停止する。
 	template<class Guard> R advance(Guard guard){ if(!pending()){ return state_; } return write([&](){ return store_.advance(guard); }); }

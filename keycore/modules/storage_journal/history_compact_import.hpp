@@ -22,6 +22,22 @@ template<class Codec> class HistoryCompactImport {
 	}
 public:
 	using Backup=HistoryCompactBackupEntry<Codec>;
+	// 内部で生成した候補を再検証する。現用・保護・復帰必須を同じIDと全設定で保持する。
+	static bool prepared(const Codec& codec,const Payload& current,const Payload& candidate,std::uint32_t board,const HistoryCapacityGeometry& geometry,InputExtensionsConfig& scratch){
+		View base{},next{};
+		if(!codec.decode(board,geometry,current,scratch,base) || !codec.decode(board,geometry,candidate,scratch,next) || base.revision==UINT32_MAX || next.revision!=base.revision+1){ return false; }
+		for(std::size_t i=0;i<base.count;++i){
+			const auto& e=base.entries[i]; if(!required(e)){ continue; }
+			bool found=false; for(std::size_t j=0;j<next.count;++j){ const auto& n=next.entries[j]; if(e.info.id==n.info.id && same(e,n)){ found=true; break; } }
+			if(!found){ return false; }
+		}
+		for(std::size_t i=0;i<next.count;++i){
+			const auto& e=next.entries[i]; if(!e.info.active && !e.info.recoveryRequired){ continue; }
+			bool found=false; for(std::size_t j=0;j<base.count;++j){ const auto& b=base.entries[j]; if(e.info.id==b.info.id && same(e,b)){ found=true; break; } }
+			if(!found){ return false; }
+		}
+		return true;
+	}
 	// KCE v2は同種の未保護項目へ上書きするか、空き枠へ新IDで追加する。現用化しない。
 	static S single(const Codec& codec,const Payload& current,const typename Backup::Bytes& incoming,std::uint32_t target,std::uint32_t board,std::uint32_t revision,const HistoryCapacityGeometry& geometry,InputExtensionsConfig& scratch,Payload& candidate){
 		View v{}; Entry e{};

@@ -1,1 +1,2 @@
-0030 MSE and rescue regression source
+source=ecb54c897dc66fb5395b68d6a685c9c16f325b44
+request=0082-restore-regression

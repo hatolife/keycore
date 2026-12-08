@@ -7,12 +7,17 @@ template<class Resolve,class Emit> class TapHold {
 	TapState* states_;
 	std::size_t count_;
 	std::uint32_t term_;
+	std::uint32_t configuredTerm_=0;
 	Resolve resolve_;
 	Emit emit_;
 	void hold(std::size_t i){ auto& s=states_[i]; s.held=true; auto a=s.action; if(a.dual){ a.usage=0; } emitLogicalSlot(emit_,i,a,true); }
 public:
 	TapHold(TapState* states,std::size_t count,std::uint32_t term,Resolve resolve,Emit emit):states_(states),count_(count),term_(term),resolve_(resolve),emit_(emit){}
-	void tick(std::uint32_t now){ for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(s.down && !s.held && now-s.since>=term_){ hold(i); } } }
+	void tick(std::uint32_t now){ for(std::size_t i=0;i<count_;++i){ auto& s=states_[i]; if(s.down && !s.held && now-s.since>=effectiveTerm()){ hold(i); } } }
+	// 0はボード既定値を使用し、保留入力がない時だけ設定を変更する。
+	bool configureTerm(std::uint32_t term){ if(term>10000 || !idle()){ return false; } configuredTerm_=term; return true; }
+	std::uint32_t configuredTerm() const{ return configuredTerm_; }
+	std::uint32_t effectiveTerm() const{ if(configuredTerm_){ return configuredTerm_; } return term_; }
 	// 新規の物理押下によって保留中のHoldを確定する。
 	void interrupt(){ for(std::size_t i=0;i<count_;++i){ auto& p=states_[i]; if(p.down && !p.held){ hold(i); } } }
 	bool idle() const{ for(std::size_t i=0;i<count_;++i){ if(states_[i].down || states_[i].held){ return false; } } return true; }

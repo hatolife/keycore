@@ -49,6 +49,21 @@ void testRecord(){
 	CHECK(!sealVaultData(image,binding,dek,dek,aead,rng)); CHECK(!openVaultData(dek,binding,dek,image.bytes.data(),image.bytes.size(),aead));
 	CHECK(sealVaultData(image,binding,dek,plain,aead,rng) && image.bytes!=old.bytes); CHECK(open(image,binding,dek));
 }
+// AEADが認証前の途中平文を出力する場合でも、失敗後の一時領域を消去する。
+void testScratch(){
+	Aead aead; Rng rng; VaultDataBinding binding; binding.vault.fill(7); binding.record=1; binding.generation=1;
+	SecretBuffer<32> dek; SecretBuffer<1536> plain,out; fill(dek,0x11); fill(plain,0x22);
+	VaultDataImage<1536> image; CHECK(sealVaultData(image,binding,dek,plain,aead,rng));
+	CHECK(vault_data_detail::openScratch(out,binding,dek,image.bytes.data(),image.bytes.size(),aead) && std::memcmp(out.data(),plain.data(),plain.size())==0);
+	struct Reject {
+		bool open(const std::uint8_t*,const std::uint8_t*,const std::uint8_t*,std::size_t,const std::uint8_t*,std::size_t length,const std::uint8_t*,std::uint8_t* result){ std::fill_n(result,length,0x55); return false; }
+	} reject;
+	CHECK(!vault_data_detail::openScratch(out,binding,dek,image.bytes.data(),image.bytes.size(),reject) && zero(out));
+	CHECK(!openVaultData(out,binding,dek,image.bytes.data(),image.bytes.size(),reject) && zero(out));
+	image.bytes.back()^=1; CHECK(!vault_data_detail::openScratch(out,binding,dek,image.bytes.data(),image.bytes.size(),aead) && zero(out));
+	// 鍵と出力の同一指定は鍵を破壊せず拒否する。
+	CHECK(!vault_data_detail::openScratch(dek,binding,dek,image.bytes.data(),image.bytes.size(),aead) && dek.data()[0]==0x11);
+}
 template<std::size_t N> void testSize(){
 	Aead aead; Rng rng; VaultDataBinding binding; binding.vault.fill(7); binding.record=1; binding.generation=1;
 	SecretBuffer<32> dek; SecretBuffer<N> plain,out; fill(dek,0x11); fill(plain,0x22); VaultDataImage<N> image;
@@ -202,4 +217,4 @@ void testUncertain(){
 		CHECK(restartedGroup.restore(out,first,dek,aead,allowed)!=restartedGroup.restore(out,second,dek,aead,allowed));
 	}
 }
-int main(){ testRecord(); testSize<1>(); testSize<4096>(); testJournal(); testSnapshot(); testUncertain(); }
+int main(){ testRecord(); testScratch(); testSize<1>(); testSize<4096>(); testJournal(); testSnapshot(); testUncertain(); }
