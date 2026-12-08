@@ -64,6 +64,8 @@ public:
 	OathManagerService& operator=(const OathManagerService&)=delete;
 	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); if(pendingFeature_ && !pendingFeatureLive()){ clearPendingFeature(true); } if(!bindingsLive(lifecycle_.featureLease(static_cast<std::uint32_t>(current)))){ invalidateBindings(); } }
 	void cancel(){ reservation_.cancel(); clearHidReservation(); clearPendingFeature(true); invalidateBindings(); }
+	// 本体USB世代の失効を共有認証・排他・用途別解除に伝える。HTTPチャネル終了とは区別する。
+	void connectionChanged(){ cancel(); coordinator_.invalidate(); lifecycle_.connectionChanged(); }
 	void channelClosed(std::uint64_t channel){ reservation_.channelClosed(channel); if(channel && pendingFeaturePeer_.channel==channel){ clearPendingFeature(true); } }
 	// 解除応答の配送完了通知は信頼済み内部経路からだけ受け取る。未配送・期限切れでは鍵を破棄する。
 	bool featureUnlockCurrent(std::uint64_t lease){ return lease && lease==pendingFeature_ && pendingFeatureLive(); }

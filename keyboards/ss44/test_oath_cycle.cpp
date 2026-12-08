@@ -71,14 +71,14 @@ void testCycle(){
 	steps(0,8); CHECK(service.physicalHidAvailable()); const auto loads=store.loads; steps(0,10); CHECK(store.loads==loads);
 	std::uint8_t report[29]{}; unsigned reads=0;
 	const auto readNormal=[&](std::uint8_t* out,std::uint16_t cap)->std::uint16_t{ CHECK(cap>=8); ++reads; out[2]=5; return 8; };
-	CHECK(cycle.getReport(report,sizeof(report),readNormal)==8 && reads==1 && report[2]==5);
+	CHECK(cycle.getReport(backend.usb,report,sizeof(report),readNormal)==8 && reads==1 && report[2]==5);
 	const auto bit=1u<<3;
 	// 生押下から安定押下に至る前の解除世代変更は、新規選択にならない。
 	step(bit,true); steps(bit,4); steps(0,8); CHECK(!queued && store.generation==3 && backend.sent.empty());
 	// 正常な押下・全解放と左右応答待ちから取得・配送へ進む。
 	steps(bit,4); remote=SplitReleaseState::Waiting; steps(0,6); CHECK(!queued && store.generation==3);
 	remote=SplitReleaseState::Released; steps(0,2); CHECK(queued==1 && store.generation==4 && cycle.blocked() && !backend.sent.empty());
-	CHECK(!cycle.getReport(report,sizeof(report),readNormal) && reads==1);
+	CHECK(!cycle.getReport(backend.usb,report,sizeof(report),readNormal) && reads==1);
 	const auto sent=backend.sent.size(); remote=SplitReleaseState::Waiting; steps(0,8); CHECK(cycle.blocked() && backend.sent.size()<=sent+1);
 	remote=SplitReleaseState::Released; steps(0,30); CHECK(!cycle.blocked() && backend.sent.size()==12 && queued==1 && store.generation==4);
 	// 出力中に通常入力があれば新規数字を中止し、全解放後に通常キューを配送する。
@@ -86,11 +86,22 @@ void testCycle(){
 	backend.complete=false; const auto normalBefore=normal; steps(1u<<4,4); CHECK(cycle.blocked() && normal==normalBefore);
 	backend.complete=true; steps(1u<<4,6); CHECK(!cycle.blocked() && normal>normalBefore); steps(0,6);
 	// 解除失効時とUSB切断時は通常キーへ戻る。旧選択を再使用しない。
-	lifecycle.lockFeature(); cycle.reset(); steps(0,4); const auto old=normal; steps(bit,4); steps(0,4); CHECK(normal>=old+2 && queued==2);
+	lifecycle.lockFeature(); steps(0,4); const auto old=normal; steps(bit,4); steps(0,4); CHECK(normal>=old+2 && queued==2);
 	// 再接続後もOTPの押下が残り得る場合は、全解放の完了まで通常送信とGET_REPORTを拒否する。
 	ms+=5000; unlock(); steps(0,8); steps(bit,4); steps(0,4); CHECK(queued==3 && cycle.blocked());
-	const auto before=backend.sent.size(); backend.usb=0; backend.pending=false; cycle.reset(); steps(0,4); CHECK(cycle.blocked() && backend.sent.size()==before && !cycle.getReport(report,sizeof(report),readNormal));
+	CHECK(lifecycle.unlockManager(1,now,guard,[](auto&){ return true; }));
+	const auto oldAccess=access.generation(); const auto before=backend.sent.size(); backend.usb=0; backend.pending=false;
+	// GET_REPORTが周期処理より先に切断を観測しても、共有認証と両解除を失効させる。
+	CHECK(!cycle.getReport(backend.usb,report,sizeof(report),readNormal) && access.mode()==ManagerMode::Restricted && access.generation()!=oldAccess);
+	CHECK(!owner.sessionId(1,now()) && !lifecycle.managerLease(1,now()) && !lifecycle.featureLease(now()));
+	steps(0,4); CHECK(cycle.blocked() && backend.sent.size()==before && !cycle.getReport(backend.usb,report,sizeof(report),readNormal));
 	backend.usb=2; backend.complete=false; steps(1u<<4,4); CHECK(cycle.blocked() && backend.sent.size()==before+1); for(auto v:backend.sent.back()){ CHECK(!v); }
-	backend.complete=true; steps(1u<<4,4); CHECK(!cycle.blocked() && cycle.getReport(report,sizeof(report),readNormal)==8 && reads==2 && queued==3);
+	backend.complete=true; steps(1u<<4,4); CHECK(!cycle.blocked() && cycle.getReport(backend.usb,report,sizeof(report),readNormal)==8 && reads==2 && queued==3);
+	steps(0,8); steps(bit,4); steps(0,8); CHECK(queued==3 && !lifecycle.featureLease(now()));
+	CHECK(access.select(ManagerMode::Secure,true)); const auto newLogin=owner.beginLogin(2,ManagerTransport::VerifiedHttps,now()); CHECK(newLogin && owner.complete(2,newLogin,true,now()));
+	CHECK(lifecycle.unlockManager(2,now,guard,[](auto&){ return true; }) && lifecycle.unlockFeature(2,now,guard,[](auto&){ return true; }));
+	steps(0,8); cycle.beforeScan(now(),1u<<20,now,usb,eligible,remoteNow); backend.usb=3;
+	CHECK(!cycle.afterScan(now,usb,eligible,remoteNow) && access.mode()==ManagerMode::Restricted && !owner.sessionId(2,now()) && !lifecycle.managerLease(2,now()) && !lifecycle.featureLease(now()));
+	steps(bit,4); steps(0,8); CHECK(queued==3 && store.generation==6);
 }
 int main(){ testCycle(); std::cout<<"SS44 OATH cycle PASS\n"; }

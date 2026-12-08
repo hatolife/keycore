@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: OATH初回登録/復旧/鍵交換の共通保存統合を局所検証。実Secure通信/解除失効/保護Store/資源/ボード配線残り。
+進捗: USB世代監視・両解除鍵失効を周期層へ追加（模擬試験合格）。実Secure通信/保護Store/資源/ボード配線残り。
 
 目的: 0019の初期共通UF2完了後に残るボード側の製品配線を担当する。既存初期構成の回帰を維持する。
 
@@ -41,3 +41,10 @@
 - b21e58c: OathPairedTransitionImages/prepareOathPairedRekeyImages/OathPairedRekeyStoreを追加。実所有者資格情報と既存ラッピングを使用して新ルート鍵・新復旧キー・両暗号文の候補を生成し、ManagerOwnerStore::commitChangeの資格情報検証と全画像CASを共有する。保存世代不一致・無許可・途中書込み失敗後の旧画像維持・重複確定拒否・旧鍵拒否・新復旧キー・HOTPカウンター1と割当の維持を試験2/2 PASS。ルート鍵交換の候補生成と内部確定までであり、再認証/復旧キー確認/物理承認/排他/全リース失効を担う製品操作状態機械とHTTPは未接続。通常復旧と区別する。
 - 試験は各変更時にGCC/Clang C++14 -O1 ASan/UBSan、OpenSSL AES-256-GCM/HMAC-SHA256、既設Mbed TLS 3.6.5 HKDF/PBKDF2（固定版API宣言に合わせた局所ABIヘッダー）で実施し、変更blobを照合後mainへpush。既存test-manager-credential-host.shのoath_anchored_registry試験を拡張した。固定依存の同スクリプト全実行は未実施。
 - 資源上の注意: 試験構成の一般平文64B/OATH平文1536B、各暗号文61B増・KCODヘッダー8Bで複合データ画像1730B、Logのデータフレーム1792B。ホストGCC -Os -fstack-usage（非sanitizer、実テンプレート展開）でAnchoredStore::replace 16416B、OathPairedRekeyStore::commitChange 15712B、ManagerPairedLog::append 7696Bの個別関数スタックが報告された。コールチェーン合計でもARM測定値でもない。製品の一般保存庫を64Bに制限する意味ではなく、現構成を製品採用可能とは判定しない。大きな画像コピーと再帰しない固定作業領域への移動を検討し、ARMで最大スタック・RAM・Flash/消去寿命・通常入力への影響を評価する。利用可能なローカルARMコンパイラなし。実独立アンカー(0098/0092)、製品Secure通信、鍵/解除リース失効の配線、master.cpp・USB製品統合、固定依存全回帰/ARM/実機は未完了。通常版は機密機能を無効のままとする。
+
+### 2026-12-08 USB世代と解除失効の周期接続
+
+- OathCycleの走査前・走査後・通常送信直前・GET_REPORTで信頼済みUSB接続世代を検査し、切断と直接の世代変更で捕捉・配送予約・割当・共有認証・両解除鍵を失効させる。GET_REPORTは接続世代を明示的に受け取る。再接続時はSecure再開前に周期側で世代を観測する。残存押下は既存の全解放配送で処理し、通常送信を先行させない。
+- OathCycleの変更本体を模擬Scan/Service/SessionでGCC/Clang C++14 ASan/UBSanの2構成で局所検証（切断、直接世代変更、走査途中、GET_REPORT先行、排他中、初回オフライン）。既存test_oath_cycle.cppの実Service/Lifecycle回帰に両解除失効・再接続・直接世代変更を追加したが、依存ソースを揃えた実試験は未実施。
+- 0101の状態・親・所属は維持。0101/0089のメタデータを使った局所一覧生成/--checkと対象行の照合を実施。全チケットを含む正式なローカル--checkは未実施。
+- 実独立アンカー、Secure通信・保護Store、master.cpp/USB実配線、資源調整、固定依存回帰・ARM・実機は未完了。機密機能の製品有効化条件を変更しない。
