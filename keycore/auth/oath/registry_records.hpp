@@ -28,6 +28,11 @@ public:
 	}
 	// 真正な初回登録にのみ用いる空のインデックスを生成する。
 	static Image empty(){ return Index{}.encode(); }
+	// 初回登録用の画像を借用させる。
+	template<class Records> static bool initialize(Records& records,Image& image){
+		if(records.size()!=Slots+1){ return false; }
+		image=empty(); records[0].data=image.data(); records[0].size=image.size(); return true;
+	}
 	// 登録候補は元の秘密バッファから借用する。既存項目の上書きや未選択方式の登録は許可しない。
 	template<class Records> static bool insert(Records& records,Image& image,const std::uint8_t* data,std::size_t size,std::uint64_t& id){
 		Index index; OathRecordView candidate;
