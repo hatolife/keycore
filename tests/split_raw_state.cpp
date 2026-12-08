@@ -35,7 +35,7 @@ void testBus(){
 	CHECK(step(196)==State::Waiting); CHECK(bus.remoteRawState(220)==State::Unavailable); CHECK(step(220)==State::Unavailable); p.push(p.reply(true)); CHECK(step(224)==State::Released);
 	CHECK(step(232)==State::Waiting); p.fault=true; CHECK(step(233)==State::Unavailable);
 	CHECK(step(244)==State::Unavailable); p.push(p.reply(true)); CHECK(step(248)==State::Released); p.done=false;
-	CHECK(step(256)==State::Waiting); CHECK(step(264)==State::Unavailable);
+	CHECK(step(256)==State::Waiting); CHECK(bus.remoteRawState(264)==State::Unavailable); CHECK(step(264)==State::Unavailable);
 }
 void testWrap(){
 	SplitMaster<22> master(22,24,60,0,true); Frame frame; const auto emit=[](Event){};
