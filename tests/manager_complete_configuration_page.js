@@ -28,9 +28,9 @@ async function main(){
 	const extPanel=row.children[2],extensions=extPanel.children[2],extEdit=extPanel.children[3];
 	await read.onclick();assert.equal(extPanel.hidden,false);assert.match(status.textContent,/現用RAM設定を取得/);
 	const c=JSON.parse(extensions.value);c.triggers=[{key:20,mods:2,layer:0,timeout:1000}];extensions.value=JSON.stringify(c);extEdit.onclick();assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
-	c.triggers[0].key=30;extensions.value=JSON.stringify(c);extEdit.onclick();assert.equal(changes.children.length,1);
+	c.triggers[0].key=30;c.tappingTerm=240;extensions.value=JSON.stringify(c);extEdit.onclick();assert.equal(changes.children.length,1);
 	await prepare.onclick();assert.deepEqual(calls.slice(-2),['configuration-prepare-base','configuration-prepare-candidate']);assert.equal(new DataView(pending.buffer).getUint32(16,true),32);
-	approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(JSON.parse(extensions.value).triggers[0].key,30);
+	approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(JSON.parse(extensions.value).triggers[0].key,30);assert.equal(JSON.parse(extensions.value).tappingTerm,240);
 	const ext=current.slice(24+896+16,24+896+16+32);
 	const binding={key:1,layer:0,term:180,taps:[[4,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]};dance.value=JSON.stringify([binding]);danceEdit.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),48);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);approved=true;await commit.onclick();
 	const field=values.children[0].children[0];field.value='4';edit.onclick();await prepare.onclick();assert.equal(pending[36],4);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);await cancel.onclick();

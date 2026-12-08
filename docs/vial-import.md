@@ -51,7 +51,7 @@ python3 tools/import_vial_complete.py layout.vil --output layout.kchi --accept-b
 | 機能 | 対応範囲 |
 |---|---|
 | Combo | 2〜4通常キー、単一出力、物理位置が一意な組合せ。5層の全16有効集合を照合し、最高層ごとの物理集合が定まらない場合は拒否。最大16規則。settings 2の1〜100msが必要。 |
-| Macro | 全層で同じ物理トリガーを最大8スロットに割当（各Vialスロットに1個、全スロット合計64命令）。tap/down/up/delay、US配列の印字可能ASCII text、平衡したキー操作（8同時保持、待機1〜5000ms・スロット合計20000ms）。settings 18は指定時に反映。Unicode、未割当の非空スロット、容量超過は拒否。単一スロットはKCIX v1、複数はKCIX v2。 |
+| Macro | 全層で同じ物理トリガーを最大8スロットに割当（各Vialスロットに1個、全スロット合計64命令）。tap/down/up/delay、US配列の印字可能ASCII text、平衡したキー操作（8同時保持、待機1〜5000ms・スロット合計20000ms）。settings 18は指定時に反映。Unicode、未割当の非空スロット、容量超過は拒否。通常Tap/Hold時間が未指定の場合は単一スロットKCIX v1、複数KCIX v2。時間指定時はKCIX v3。 |
 | One Shot | 全層で同じOSM/OSLトリガー最大8個。settings 6の明示タイムアウト1〜60000msが必要。無期限・混合左右修飾・レイヤー依存割当は拒否。連続押下によるロックは移行せず、レポートの `one_shot_behavior_differences` に明示する。 |
 | Key Override | 有効・押下時のみ・再登録なし・別キーで解除なしのoptions=0xb1/0xb9に限定。OR条件と左右いずれかのAND条件は既存のAND規則へ展開する。抑制マスクを全展開規則で表現できない場合は拒否。通常usage・修飾付き置換、展開後最大32規則。 |
 | Tap Dance | 既存の限定変換を維持。 |
@@ -64,6 +64,10 @@ python3 tools/import_vial_complete.py layout.vil --output layout.kchi --accept-b
 
 参照: Vial GUIの `src/main/python/macro/macro_action.py`、`protocol/key_override.py`、`keycodes/keycodes.py`、`src/main/resources/base/qmk_settings.json`（vial-kb/vial-gui）。変換は保存形式と対応する意味を照合した独立実装。
 
+## 一般Tap/Hold時間の移行（0099）
+
+KCHI v2の入力拡張モードではVial QMK SettingsのID 7（Tapping Term）1〜10000msをKCIX v3に変換する。0はKeyCoreで同じ挙動を保証できないため未移行設定に残す。ID 8、22〜27等の割込み・Quick Tap等の挙動やデバウンスは移行しない。KeyCoreは他の物理キー押下でHoldを確定するため時間の一致だけでVialと同じ操作感になるとは限らない。Tap Dance個別時間は変更しない。Managerの入力拡張JSONのtappingTermで編集でき、0または省略はボード既定値。KCIX v3対応ファームウェアが必要であり、旧版向けには時間未設定の画像を使用する。
+
 ## 追加の通常キー割当（0099）
 
-テンキー、F13〜F24、Application、Execute等の通常Keyboard Usage、Non-US BSLASH、JISかな、LANG1/2、Vial上流の対応する別名をCLIとオフラインHTMLで共通対応する。Comboは別名を正規化して物理位置の一意性を判定し、同じUsageの別名を用いた重複入力も拒否する。System/Consumer、マウス、Vial固有の動的挙動は通常Keyboard Usageに置換しない。KCHI v2 CLIは未移行設定・レイアウトオプション・明示除外がある場合も `--accept-behavior-differences` を要求する。一般Tap/Hold・デバウンスの実移行は未対応。
+テンキー、F13〜F24、Application、Execute等の通常Keyboard Usage、Non-US BSLASH、JISかな、LANG1/2、Vial上流の対応する別名をCLIとオフラインHTMLで共通対応する。Comboは別名を正規化して物理位置の一意性を判定し、同じUsageの別名を用いた重複入力も拒否する。System/Consumer、マウス、Vial固有の動的挙動は通常Keyboard Usageに置換しない。KCHI v2 CLIは未移行設定・レイアウトオプション・明示除外がある場合も `--accept-behavior-differences` を要求する。デバウンスの実移行は未対応。一般Tap/Hold時間は上記の限定範囲で対応する。

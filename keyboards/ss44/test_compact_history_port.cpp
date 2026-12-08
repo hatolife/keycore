@@ -194,20 +194,20 @@ void testApprovalStore(){
 		CHECK(f.map.set(0,22,key(5))); CHECK(f.finish()==R::Aborted && p.operations==0 && !f.store.revision());
 		CHECK(f.map.set(0,22,key(4))); CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==1);
 		CHECK(f.store.beginSave(1,true,yes)==R::Unchanged);
-		f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
+		f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000}; c.tappingTerm=240;
 		CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.map.set(0,22,key(9)));
 		CHECK(f.store.beginSave(1,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==2);
 		HistoryEditRequest restore{}; restore.kind=HistoryEditKind::RestoreHistory; restore.id=2;
 		CHECK(f.map.set(0,22,key(10))); CHECK(f.store.beginEdit(2,restore,true,yes)==R::Conflict); CHECK(f.map.set(0,22,key(9)));
 		CHECK(f.store.beginEdit(2,restore,true,no)==R::Denied);
 		CHECK(f.store.beginEdit(2,restore,true,yes)==R::Pending && f.finish()==R::Saved && f.store.revision()==3 && f.actions[22].usage==4);
-		f.master.captureInputExtensions(c); CHECK(!c.triggerCount);
+		f.master.captureInputExtensions(c); CHECK(!c.triggerCount && !c.tappingTerm);
 		// 確定後にRAM適用条件が失効した場合、古いRAMからの追加保存を拒否する。
 		restore.id=3; CHECK(f.store.beginEdit(3,restore,true,yes)==R::Pending && f.finish(false)==R::CommitUncertain && !f.store.ready() && f.actions[22].usage==4);
 		CHECK(f.store.beginSave(3,true,yes)==R::CommitUncertain);
 	}
 	ApprovalFixture reboot(p); CHECK(reboot.boot(p) && reboot.store.revision()==4 && reboot.actions[22].usage==9);
-	InputExtensionsConfig c; reboot.master.captureInputExtensions(c); CHECK(c.triggerCount==1);
+	InputExtensionsConfig c; reboot.master.captureInputExtensions(c); CHECK(c.triggerCount==1 && c.tappingTerm==240);
 	CHECK(reboot.store.beginDowngrade(4,true,yes)==R::Conflict);
 	for(bool old:{false,true}){
 		Port legacy; if(old){ seedOld8(legacy); }else{ seedLegacy(legacy); }
@@ -246,8 +246,8 @@ void testCompleteTransaction(){
 	CHECK(tx.begin(BoardId,candidate.size(),1,5,true,true,scratch)==T::Ok && tx.matchesBaseline(baseline.data(),baseline.size()));
 	CHECK(tx.append(0,candidate.data(),1024,1,5,true,true)==T::Ok);
 	CHECK(tx.append(1024,candidate.data()+1024,candidate.size()-1024,1,5,true,true)==T::Ok && tx.readyToCommit());
-	// KCIXだけの基準変更でも、承認済み候補の適用を拒否する。
-	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true)); CHECK(tx.commit(1,5,true,true)==T::Conflict && !tx.active());
+	// 通常Tap/Hold時間だけの基準変更でも、承認済み候補の適用を拒否する。
+	InputExtensionsConfig timingOnly; timingOnly.tappingTerm=240; CHECK(f.master.applyInputExtensions(timingOnly,Reserved,5,true,true)); CHECK(tx.commit(1,5,true,true)==T::Conflict && !tx.active());
 	CHECK(runtime.apply(baseline,5,true,true));
 	CHECK(tx.begin(BoardId,candidate.size(),2,5,true,true,scratch)==T::Ok && tx.append(0,candidate.data(),candidate.size(),2,5,true,true)==T::Ok);
 	CHECK(tx.commit(3,5,true,true)==T::Denied && !tx.active() && runtime.matchesCaptured(baseline));

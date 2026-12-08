@@ -62,6 +62,26 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual(reverse[72], 39)
 		self.assertEqual(reverse[80], 40)
 
+	def test_tapping_term(self):
+		data = {'version': 1, 'layout': [[['KC_NO']*44] for _ in range(5)], 'settings': {'7': 240, '8': 1}}
+		image, report = convert_complete(data)
+		_, _, ext = parts(image)
+		self.assertEqual(len(ext), 24)
+		self.assertEqual(ext[4], 3)
+		self.assertEqual(struct.unpack_from('<H', ext, 18)[0], 240)
+		self.assertEqual(report['converted_timing_settings'], {'7': 240})
+		self.assertEqual(report['unconverted_settings'], {'8': 1})
+		from history_backup_image import validate_complete_image
+		validate_complete_image(image)
+		for invalid in (-1, 10001, True, 1.5):
+			data['settings']['7'] = invalid
+			with self.assertRaisesRegex(ValueError, 'tapping term'):
+				convert_complete(data)
+		data['settings']['7'] = 0
+		image, report = convert_complete(data)
+		self.assertEqual(parts(image)[2], b'')
+		self.assertEqual(report['unconverted_settings']['7'], 0)
+
 	def test_combo_layers(self):
 		data = example()
 		# 最高層から透過する際に下位層の状態で位置が変わると、正しい物理マスクを選べない。
@@ -141,6 +161,11 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual(ext[39+6*6], 8)
 		from history_backup_image import validate_kcix
 		validate_kcix(ext)
+		data['settings']['7'] = 240
+		_, _, timed = parts(convert_complete(data)[0])
+		self.assertEqual(timed[4], 3)
+		self.assertEqual(timed[20:-4], ext[20:-4])
+		validate_kcix(timed)
 		bad = bytearray(ext); bad[39+6*6] = 3
 		struct.pack_into('<I', bad, len(bad)-4, zlib.crc32(bad[:-4]))
 		with self.assertRaises(ValueError):
@@ -204,8 +229,9 @@ class CompleteImportTest(unittest.TestCase):
 			subprocess.run([os.environ['KEYCORE_VIAL_COMPLETE_DECODER'], str(path)], check=True)
 			data = example()
 			data['key_override'][0].update(options=0xb9, trigger_mods=0x22, suppressed_mods=0)
+			data['settings']['7'] = 240
 			path.write_bytes(convert_complete(data)[0])
-			subprocess.run([os.environ['KEYCORE_VIAL_COMPLETE_DECODER'], str(path), 'expanded'], check=True)
+			subprocess.run([os.environ['KEYCORE_VIAL_COMPLETE_DECODER'], str(path), 'expanded', '240'], check=True)
 
 
 if __name__ == '__main__':

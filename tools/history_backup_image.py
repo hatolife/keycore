@@ -47,9 +47,9 @@ def validate_kcix(data):
 	# SS44の現行予約キー・各モジュール上限を本体Codecと一致させる。
 	if not data:
 		return
-	require(24 <= len(data) <= 1112 and data[4] in (1, 2) and data[:12] == struct.pack('<4sBBBBI', b'KCIX', data[4], 44, 5, 0, BOARD))
-	nc, ns, nt, nr, term, macro, z1, z2 = data[12:20]
-	require(nc <= 16 and ns <= 64 and nt <= 8 and nr <= 32 and 1 <= term <= 100 and not (z1 or z2))
+	require(24 <= len(data) <= 1112 and data[4] in (1, 2, 3) and data[:12] == struct.pack('<4sBBBBI', b'KCIX', data[4], 44, 5, 0, BOARD))
+	nc, ns, nt, nr, term, macro, tapping = struct.unpack_from('<6BH', data, 12)
+	require(nc <= 16 and ns <= 64 and nt <= 8 and nr <= 32 and 1 <= term <= 100 and (tapping == 0 if data[4] < 3 else 1 <= tapping <= 10000))
 	require(len(data) == 24+16*nc+6*ns+8*nt+12*nr and zlib.crc32(data[:-4]) == struct.unpack_from('<I',data,len(data)-4)[0])
 	p, used, combos = 20, RESERVED, []
 	for _ in range(nc):
@@ -57,7 +57,8 @@ def validate_kcix(data):
 		require(not any(data[p+14:p+16]) and keys < 1<<44 and 2 <= bin(keys).count('1') <= 4 and not keys & RESERVED and 1 <= layers <= 31 and 4 <= usage <= 223)
 		require(not any(keys & k and layers & l for k,l in combos))
 		combos.append((keys,layers)); used |= keys; p += 16
-	if data[4] == 2:
+	multi = data[4] == 2 or (data[4] == 3 and ns and macro == 64)
+	if multi:
 		require(ns and macro == 64)
 	elif ns:
 		require(macro < 44 and not used & (1<<macro)); used |= 1<<macro
@@ -66,7 +67,7 @@ def validate_kcix(data):
 	held, wait, slots = set(), 0, 0
 	for _ in range(ns):
 		op, usage, mods, zero, ms = struct.unpack_from('<BBBBH',data,p); p += 6
-		if data[4] == 2:
+		if multi:
 			if zero:
 				require(not held and slots < 8 and zero <= 44 and not used & (1 << (zero-1)))
 				used |= 1 << (zero-1); slots += 1; wait = 0

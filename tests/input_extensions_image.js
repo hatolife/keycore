@@ -7,10 +7,14 @@ const bytes=encode(c,g); assert.equal(bytes.length,78); assert.deepEqual(decode(
 for(let i=0;i<bytes.length;i++){ const bad=bytes.slice(); bad[i]^=1; assert.throws(()=>decode(bad,g)); assert.throws(()=>decode(bytes.subarray(0,i),g)); }
 assert.throws(()=>decode(bytes,{...g,board:g.board+1})); assert.throws(()=>decode(bytes,{...g,reserved:g.reserved|(1n<<42n)}));
 for(const bad of [{macroKey:42},{triggers:[{...c.triggers[0],key:23}]},{steps:c.steps.slice(0,2)},{comboTerm:101},{overrides:[{...c.overrides[0],layers:32}]},{combos:[...c.combos,...c.combos]},{triggers:[{...c.triggers[0],timeout:60001}]}]){ assert.throws(()=>encode({...c,...bad},g)); }
+for(const term of [1,240,10000]){ const config={...c,tappingTerm:term},image=encode(config,g); assert.equal(image[4],3); assert.equal(new DataView(image.buffer).getUint16(18,true),term); assert.deepEqual(decode(image,g),config); }
+for(const term of [-1,10001,1.5,null])assert.throws(()=>encode({...c,tappingTerm:term},g));
+assert.deepEqual(encode({...c,tappingTerm:0},g),bytes);
 const wide={board:1,keys:64,layers:32,reserved:0n},full={combos:Array.from({length:16},(_,i)=>({keys:3n<<BigInt(2*i),layers:1,usage:4,mods:0})),steps:Array.from({length:64},(_,i)=>({op:i%2,usage:4,mods:0,ms:0})),triggers:Array.from({length:8},(_,i)=>({key:32+i,mods:1,layer:31,timeout:60000})),overrides:Array.from({length:32},(_,i)=>({trigger:4,required:1,forbidden:0,suppress:1,replacement:5,replacementMods:0,layers:2**i})),comboTerm:100,macroKey:63};
 assert.equal(encode(full,wide).length,1112); assert.deepEqual(decode(encode(full,wide),wide),full);
 const multi={...c,macroKey:64,macros:[{key:23,count:3},{key:24,count:2}],steps:[...c.steps,{op:0,usage:6,mods:0,ms:0},{op:1,usage:6,mods:0,ms:0}]};
 const mb=encode(multi,g); assert.equal(mb[4],2); assert.equal(mb[39],24); assert.equal(mb[57],25); assert.deepEqual(decode(mb,g),multi);
+const timedMulti={...multi,tappingTerm:240}; assert.equal(encode(timedMulti,g)[4],3); assert.deepEqual(decode(encode(timedMulti,g),g),timedMulti);
 const repeated={...multi,macros:[{key:23,count:3,repeat:2},multi.macros[1]]};
 assert.deepEqual(decode(encode(repeated,g),g),{...multi,macros:[{key:23,count:6},multi.macros[1]],steps:[...c.steps,...multi.steps]});
 for(const macros of [[{key:23,count:3,repeat:64},multi.macros[1]],[{key:18,count:3},multi.macros[1]],[{key:24,count:3},multi.macros[1]],[{key:23,count:2},{key:24,count:3}],[{key:23,count:3,repeat:0},multi.macros[1]]]){ assert.throws(()=>encode({...multi,macros},g)); }

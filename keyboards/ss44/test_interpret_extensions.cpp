@@ -97,6 +97,17 @@ void testOneShotPhysicalEvidence(){
 	CHECK(m.report()==Report{});
 }
 #ifdef SS44_COMBO_MACRO_PREVIEW
+void testTappingTerm(){
+	Fixture f; auto& m=f.master; InputExtensionsConfig c,readback;
+	c.tappingTerm=30; CHECK(m.applyInputExtensions(c,0,5,true,true));
+	f.event(25,true,6); m.tick(35); CHECK(!m.report().mods); m.tick(36); CHECK(m.report().mods==1);
+	CHECK(!m.applyInputExtensions(InputExtensionsConfig{},0,36,true,true));
+	f.event(25,false,37); f.drain(); f.scan(40); f.scan(45);
+	m.captureInputExtensions(readback); CHECK(readback.tappingTerm==30);
+	CHECK(m.applyInputExtensions(InputExtensionsConfig{},0,45,true,true));
+	f.event(25,true,46); m.tick(145); CHECK(!m.report().mods); m.tick(146); CHECK(m.report().mods==1);
+	f.event(25,false,147); f.drain(); m.captureInputExtensions(readback); CHECK(!readback.tappingTerm);
+}
 void testConfigurationImage(){
 	Fixture f; auto& m=f.master; InputExtensionsConfig c,readback; std::array<std::uint8_t,InputExtensionsImage::MaxBytes> image{},actual{};
 	constexpr std::uint64_t reserved=(1ull<<20)|ConfigEntryKeys|ConfigApprovalKeys;
@@ -200,7 +211,7 @@ void testPreviewDefaults(){
 }
 int main(){ testOneShotAndOverride(); testOneShotConsumption(); testOneShotPhysicalEvidence(); testPreviewDefaults();
 #ifdef SS44_COMBO_MACRO_PREVIEW
-	testCombined(); testConfigurationImage(); testMultipleMacros();
+	testCombined(); testTappingTerm(); testConfigurationImage(); testMultipleMacros();
 #endif
 #ifdef SS44_COMPACT_HISTORY_TEST
 	testCompactRuntime();

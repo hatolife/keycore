@@ -13,6 +13,9 @@ public:
 	DancePipeline(TapState* normal,DanceState* dancing,std::size_t count,std::uint32_t holdTerm,std::uint32_t danceTerm,Resolve resolve,ResolveDance resolveDance,Emit emit):normal_(normal),dancing_(dancing),count_(count),hold_(normal,count,holdTerm,resolve,emit),dance_(dancing,count,danceTerm,resolveDance,emit){}
 	DancePipeline(const DancePipeline&)=delete;
 	DancePipeline& operator=(const DancePipeline&)=delete;
+	// 通常Tap/Hold時間だけを変更し、Tap Danceの個別時間は保持する。
+	bool configureTerm(std::uint32_t term){ return idle() && hold_.configureTerm(term); }
+	std::uint32_t configuredTerm() const{ return hold_.configuredTerm(); }
 	// 前段の物理押下で、既に下流へ渡した通常Holdを確定する。
 	void interrupt(){ hold_.interrupt(); }
 	void tick(std::uint32_t now){ hold_.tick(now); dance_.tick(now); }
