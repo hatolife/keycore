@@ -18,7 +18,7 @@ public:
 		constexpr std::size_t bodySize=sizeof(before)-1+32+sizeof(after)-1;
 		static_assert(bodySize<=ManagerHttpResponse::MaxStaticBody,"configuration UI exceeds HTTP body limit");
 		char header[ManagerHttpResponse::MaxHeader]; std::size_t headerSize=0;
-		if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,bodySize,hash,header,sizeof(header),headerSize)){ return R::Invalid; }
+		if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,bodySize,hash,header,sizeof(header),headerSize,styleHash)){ return R::Invalid; }
 		const std::size_t prefix=headerSize+sizeof(before)-1+32;
 		if(capacity<(tail?prefix:headerSize+bodySize)){ return R::TooSmall; }
 		std::memcpy(output,header,headerSize);

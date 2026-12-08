@@ -25,9 +25,11 @@ async function main(){
 	const legacy=vm.runInContext('configurationPack(1,{board:0x53533434,keys:44,layers:5,actions:Array.from({length:220},()=>[0,0,0,0])},encodeDance([],{board:0x53533434,keys:44,layers:5}),new Uint8Array(0))',ctx);
 	ctx.legacy=legacy;current=vm.runInContext('configurationPack(2,configurationMap(legacy),configurationDance(legacy),new Uint8Array(0))',ctx);
 	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,,,,importFile,importButton]=root.children;
-	const extPanel=row.children[2],timing=extPanel.children[0],advanced=extPanel.children[1],extensions=advanced.children[2],extEdit=advanced.children[3];
+	const extPanel=row.children[3],timing=extPanel.children[0],advanced=extPanel.children[1],extensions=advanced.children[2],extEdit=advanced.children[3];
 	const [term,debounce,combo]=timing.children.slice(3,6).map(r=>r.children[0].children[0]),policy=timing.children[6].children[0],timingEdit=timing.children[7];
-	await read.onclick();assert.equal(extPanel.hidden,false);assert.match(status.textContent,/現用RAM設定を取得/);
+	const keyLayout=row.children[2],keyButtons=keyLayout.children[2].children.flatMap(half=>half.children.slice(1).flatMap(line=>line.children));
+	assert.equal(keyButtons.length,44);assert.ok(keyButtons.every(b=>b.disabled));
+	await read.onclick();assert.ok(keyButtons.every(b=>!b.disabled));keyButtons[0].onclick();assert.equal(row.children[1].children[0].value,'5');row.children[1].children[0].value='0';row.children[1].children[0].onchange();assert.equal(extPanel.hidden,false);assert.match(status.textContent,/現用RAM設定を取得/);
 	assert.deepEqual([term.value,debounce.value,combo.value],['0','0','30']);assert.equal(timingEdit.disabled,false);assert.equal(policy.value,'hold');
 	const beforeCalls=calls.length;
 	for(const [f,invalid] of [[term,''],[term,'-1'],[term,'1.5'],[term,'10001'],[debounce,'101'],[combo,'0'],[combo,'101']]){const old=f.value;f.value=invalid;timingEdit.onclick();assert.match(status.textContent,/入力時間が不正/);assert.equal(prepare.disabled,true);f.value=old;}
@@ -35,7 +37,7 @@ async function main(){
 	extensions.value+=' ';term.value='450';timingEdit.onclick();assert.match(status.textContent,/未反映/);assert.equal(prepare.disabled,true);extEdit.onclick();assert.equal(term.value,'0');
 	const c=JSON.parse(extensions.value);c.triggers=[{key:20,mods:2,layer:0,timeout:1000}];extensions.value=JSON.stringify(c);extEdit.onclick();assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
 	c.triggers[0].key=30;c.tappingTerm=240;c.debounceMs=5;extensions.value=JSON.stringify(c);extEdit.onclick();assert.equal(changes.children.length,1);
-	await prepare.onclick();assert.deepEqual(calls.slice(-2),['configuration-prepare-base','configuration-prepare-candidate']);assert.equal(new DataView(pending.buffer).getUint32(16,true),32);
+	await prepare.onclick();assert.ok(keyButtons.every(b=>b.disabled));keyButtons[0].onclick();assert.equal(row.children[1].children[0].value,'0');assert.deepEqual(calls.slice(-2),['configuration-prepare-base','configuration-prepare-candidate']);assert.equal(new DataView(pending.buffer).getUint32(16,true),32);
 	approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(JSON.parse(extensions.value).triggers[0].key,30);assert.equal(JSON.parse(extensions.value).tappingTerm,240);assert.equal(JSON.parse(extensions.value).debounceMs,5);
 	assert.deepEqual([term.value,debounce.value,combo.value],['240','5','30']);
 	const oldConfig=JSON.parse(extensions.value),oldCalls=calls.length;
@@ -45,6 +47,13 @@ async function main(){
 	term.value='450';debounce.value='7';combo.value='55';policy.value='tap';timingEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();
 	const ext=current.slice(24+896+16,24+896+16+32);
 	const binding={key:1,layer:0,term:180,taps:[[4,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]};dance.value=JSON.stringify([binding]);danceEdit.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),48);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);approved=true;await commit.onclick();
+	const [,,bindingSelect,termInput,termEdit]=root.children[7].children;const selected=bindingSelect.children[0].children[0],danceTerm=termInput.children[0];
+	assert.equal(selected.value,'0:1');assert.equal(danceTerm.value,'180');assert.equal(termEdit.disabled,false);
+	const callsBeforeTerm=calls.length;for(const value of ['','-1','1.5','65536']){danceTerm.value=value;termEdit.onclick();assert.match(status.textContent,/判定時間が不正/);assert.equal(prepare.disabled,true);}
+	dance.value+=' ';danceTerm.value='250';termEdit.onclick();assert.match(status.textContent,/未反映/);danceEdit.onclick();assert.equal(danceTerm.value,'180');
+	extensions.value+=' ';danceTerm.value='250';termEdit.onclick();assert.match(status.textContent,/未反映/);extEdit.onclick();assert.equal(danceTerm.value,'180');
+	danceTerm.value='250';termEdit.onclick();assert.equal(calls.length,callsBeforeTerm);assert.deepEqual(JSON.parse(dance.value),[{...binding,term:250}]);await prepare.onclick();assert.equal(termEdit.disabled,true);assert.equal(danceTerm.disabled,true);const termPending=pending.slice();danceTerm.value='100';termEdit.onclick();assert.deepEqual(pending,termPending);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);approved=true;await commit.onclick();assert.equal(danceTerm.value,'250');
+	danceTerm.value='0';termEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();assert.equal(danceTerm.value,'0');assert.deepEqual(JSON.parse(dance.value),[{...binding,term:0}]);
 	const field=values.children[0].children[0];field.value='4';edit.onclick();await prepare.onclick();assert.equal(pending[36],4);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);await cancel.onclick();
 	// 旧Vial画像を読み込んでも現用拡張設定は失わない。
 	importFile.files=[{size:legacy.length,arrayBuffer:async()=>legacy.buffer}];await importButton.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),16);assert.deepEqual(pending.slice(24+896+16,24+896+16+32),ext);approved=true;await commit.onclick();
