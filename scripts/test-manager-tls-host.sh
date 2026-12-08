@@ -35,10 +35,24 @@ fi
 for name in good other; do
 	openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=keycore.test -addext subjectAltName=DNS:keycore.test -keyout "$work/$name.key" -out "$work/$name.crt"
 done
+# 相互TLS試験も毎回新しいCA・証明書で実行する。
+python3 - "$root/tests/test_manager_paired_tls_candidate.py" "$work" <<'PYTHON'
+import runpy
+import sys
+from pathlib import Path
+m = runpy.run_path(sys.argv[1])
+root = Path(sys.argv[2])
+for ca in ('ca', 'other-ca'):
+	m['generate_ca'](root, ca)
+for name, ca in (('server', 'ca'), ('registered', 'ca'), ('unknown', 'ca'), ('foreign', 'other-ca')):
+	m['generate_leaf'](root, name, ca, name == 'server')
+PYTHON
 for cxx in g++ clang++; do
 	for test in manager_tls_mbedtls manager_lwip_https_mbedtls; do
 		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/auth/secret" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/fake_lwip" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
-		"$work/test" "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
+		set -- "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
+		if [ "$test" = manager_tls_mbedtls ]; then set -- "$@" "$work"; fi
+		"$work/test" "$@"
 	done
 done
 if [ -n "${LWIP_DIR:-}" ]; then
