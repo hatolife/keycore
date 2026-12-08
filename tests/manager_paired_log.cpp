@@ -63,6 +63,11 @@ void testPair(){
 		CHECK(log.append(&a,b,yes)==W::Uncertain && log.load(out)==S::Fault && log.append(&a,b,yes)==W::Uncertain);
 		Log reboot(o,oa,d,da,h); CHECK(reboot.load(out)==S::Ready && same(out,saved?b:a));
 	}
+	// 一方だけ期待値が異なる場合も拒否し、同一画像は書込みを行わない。
+	{ const auto writes=anchor.writes; const auto left=budget; auto wrong=a; wrong.data[0]^=1;
+		CHECK(first.append(&wrong,b,yes)==W::Conflict); wrong=a; wrong.owner[0]^=1;
+		CHECK(first.append(&wrong,b,yes)==W::Conflict && first.append(&a,a,yes)==W::Saved && anchor.writes==writes && budget==left);
+	}
 	// 片方だけの更新は他方の画像・世代を保持する。
 	budget=768; const auto previousData=data.bytes; auto only=a; only.owner=b.owner;
 	CHECK(first.append(&a,only,yes)==W::Saved && data.bytes==previousData && anchor.current.owner.revision==2 && anchor.current.data.revision==1);
@@ -71,6 +76,9 @@ void testPair(){
 	// 半登録・片方だけの破損・古い画像を拒否し、正常な側の画像も出力しない。
 	{ Anchor h=anchor; h.current.data={}; Log broken(owner,oa,data,da,h); out=a; CHECK(broken.load(out)==S::Fault && same(out,a)); }
 	{ const auto previous=data.bytes; data.bytes[1][10]^=1; Log broken(owner,oa,data,da,anchor); out=a; CHECK(broken.load(out)==S::Fault && same(out,a)); data.bytes=previous; }
+	{ const auto previous=data.bytes; data.bytes[1][10]^=1; Log broken(owner,oa,data,da,anchor); auto wrong=b; wrong.owner[0]^=1; const auto writes=anchor.writes;
+		CHECK(broken.append(&wrong,b,yes)==W::Failed && anchor.writes==writes && broken.load(out)==S::Fault); data.bytes=previous;
+	}
 	{ data.bytes=previousData; Log broken(owner,oa,data,da,anchor); CHECK(broken.load(out)==S::Fault && same(out,a)); }
 }
 int main(){ testPair(); std::cout<<"manager paired log PASS\n"; }
