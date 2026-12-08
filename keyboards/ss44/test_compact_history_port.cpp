@@ -8,6 +8,7 @@
 #include <manager_http_history.hpp>
 #include <manager_http_history_read.hpp>
 #include <manager_history_backup_source.hpp>
+#include <manager_history_backup_restore.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_compact_import.hpp>
@@ -394,6 +395,49 @@ void testCompactImport(){
 	CHECK(Import::whole(f.codec,protectedImage,base,BoardId,4,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==added);
 	CHECK(Import::single(f.codec,protectedImage,entry,4,BoardId,4,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==added);
 }
+// 復元専用再認証と物理承認を同じ共有Coordinatorで消費する。実認証器・復号は上位層の担当。
+void testManagerRestore(){
+	using I=HistoryImportStatus; using W=StagedStoreResult;
+	Port p; ApprovalFixture f(p); constexpr std::uint64_t device=0x5544332211ull; CHECK(f.boot(p,device));
+	auto yes=[](){return true;}; auto no=[](){return false;}; std::uint32_t now=5; auto clock=[&](){return now;};
+	CHECK(f.map.set(0,22,key(4))); f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000}; c.tappingTerm=240;
+	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true)); CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
+	Approval::CommittedEntry input{},actual{}; CHECK(f.store.readCommittedHistoryEntry({device,1,1},1,input,yes)); const auto original=input; const auto ops=p.operations;
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerHistoryBackupRestore<Approval> restore(f.store,access,coordinator,device);
+	ManagerHttpPeer peer{1,0,ManagerTransport::Http,true}; ManagerHistoryBackupRestore<Approval>::Preview preview{}; std::uint64_t id=0,physical=0;
+	auto prepare=[&](){return restore.prepareSingle(peer,f.store.revision(),input,0,preview,id,clock,yes);};
+	auto auth=[&](){const auto attempt=restore.beginReauth(peer,id,now); CHECK(attempt && owner.complete(1,attempt,true,now));};
+	auto approve=[&](){const auto target=coordinator.physicalTarget(now); CHECK(target.target==id && target.kind==ManagerWriteKind::ImportBackup && coordinator.physicalFor(target,++physical,now));};
+	auto login=[&](){const auto attempt=owner.beginLogin(1,peer.transport,now); CHECK(attempt && owner.complete(1,attempt,true,now));};
+	CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation(); CHECK(prepare()==I::Conflict && !id && !preview.revision);
+	CHECK(access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); peer.transport=ManagerTransport::VerifiedHttps; CHECK(prepare()==I::Conflict && !id);
+	login(); CHECK(restore.prepareSingle(peer,1,input,0,preview,id,clock,no)==I::Conflict && !id);
+	CHECK(prepare()==I::Ready && preview.revision==1 && preview.beforeCount==1 && preview.afterCount==2 && preview.afterBytes>preview.beforeBytes && preview.after[1].info.id==2);
+	ManagerHttpPeer other=peer; other.channel=2; CHECK(!restore.beginReauth(other,id,now) && restore.confirm(other,id,true,clock,yes)==W::Denied);
+	auth(); CHECK(restore.confirm(peer,id,true,clock,yes)==W::Denied && !restore.pending() && p.operations==ops);
+	CHECK(prepare()==I::Ready); approve(); CHECK(restore.confirm(peer,id,true,clock,yes)==W::Denied && p.operations==ops);
+	CHECK(prepare()==I::Ready); auth(); approve(); CHECK(restore.confirm(peer,id,false,clock,yes)==W::Denied && p.operations==ops);
+	CHECK(prepare()==I::Ready); const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido)); restore.poll(now); CHECK(!restore.pending() && !restore.beginReauth(peer,id,now));
+	CHECK(prepare()==I::Ready); auth(); approve(); CHECK(f.map.set(0,22,key(5))); CHECK(restore.confirm(peer,id,true,clock,yes)==W::Conflict && p.operations==ops); CHECK(f.map.set(0,22,key(4)));
+	CHECK(prepare()==I::Ready); auth(); approve(); input.fill(0); CHECK(restore.confirm(peer,id,true,clock,yes)==W::Pending && p.operations==ops);
+	CHECK(!coordinator.beginFido()); CHECK(restore.advance(clock,yes)==W::Pending && p.operations==ops+1); CHECK(restore.advance(clock,no)==W::Aborted && !restore.pending() && f.store.revision()==1);
+	input=original; CHECK(prepare()==I::Ready); auth(); approve(); input.fill(0); CHECK(restore.confirm(peer,id,true,clock,yes)==W::Pending);
+	auto result=W::Pending; for(unsigned i=0;i<110 && result==W::Pending;++i){ result=restore.advance(clock,yes); }
+	CHECK(result==W::Saved && !restore.pending() && f.store.revision()==2 && f.actions[22].usage==4);
+	CHECK(restore.confirm(peer,id,true,clock,yes)==W::Denied && f.store.readCommittedHistoryEntry({device,1,2},2,actual,yes));
+	CHECK(actual[20]==1 && std::equal(original.begin()+80,original.end(),actual.begin()+80));
+	// 全履歴は現用を完全一致で維持し、旧IDに依存せず未保護項目だけを置き換える。
+	Codec codec(f.map,Reserved); Codec::Entry active{}; InputExtensionsConfig scratch{}; CHECK(Approval::Backup::decode(codec,BoardId,original,scratch,active));
+	Codec::View incoming{}; incoming.board=BoardId; incoming.revision=7; incoming.count=2; incoming.entries[0]=active; incoming.entries[1]=active;
+	incoming.entries[1].info={2,HistoryEntryKind::History,false,false,false}; incoming.entries[1].nameLength=1; incoming.entries[1].name[0]='H';
+	Approval::HistoryPayload whole{}; CHECK(codec.encode(BoardId,Geometry,incoming,scratch,whole));
+	CHECK(restore.prepareWhole(peer,2,whole,preview,id,clock,yes)==I::Ready && preview.beforeCount==2 && preview.afterCount==2 && preview.after[1].info.id==3);
+	auth(); approve(); CHECK(restore.confirm(peer,id,true,clock,yes)==W::Pending); CHECK(restore.advance(clock,yes)==W::Pending); owner.lock(); CHECK(restore.advance(clock,yes)==W::Aborted && f.store.revision()==2);
+	login(); CHECK(restore.prepareWhole(peer,2,whole,preview,id,clock,yes)==I::Ready); auth(); approve(); whole.fill(0); CHECK(restore.confirm(peer,id,true,clock,yes)==W::Pending);
+	result=W::Pending; for(unsigned i=0;i<110 && result==W::Pending;++i){ result=restore.advance(clock,yes); }
+	CHECK(result==W::Saved && f.store.revision()==3 && f.store.readCommittedHistoryEntry({device,1,3},3,actual,yes) && actual[20]==0 && actual[24]=='H');
+	CHECK(!f.store.readCommittedHistoryEntry({device,1,3},2,actual,yes)); CHECK(p.entries==p.leaves && !coordinator.writeActive());
+}
 void testManagerFormat(){
 	using H=ManagerHttpStatus; auto yes=[](){return true;}; auto clock=[](){return 5u;};
 	for(bool old:{false,true}){
@@ -431,4 +475,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testManagerRestore(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
