@@ -9,6 +9,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from cryptography.hazmat.primitives.asymmetric import ec
+from fido2 import cbor
 from fido2.cose import CoseKey
 from fido2.ctap import CtapError
 from fido2.ctap1 import Ctap1, ApduError
@@ -60,6 +61,18 @@ def expect_error(code,call):
     try: call()
     except CtapError as e: assert e.code==code,(e.code,code)
     else: raise AssertionError('unexpected success')
+
+def vendor_mse(dev,peer):
+    # 固定上流のベンダー鍵交換を試験専用の一時鍵で実行する。
+    point=peer.public_key().public_numbers()
+    key={1:2,3:-25,-1:1,-2:point.x.to_bytes(32,'big'),-3:point.y.to_bytes(32,'big')}
+    result=dev.call(0x41,b'\x02'+cbor.encode({1:1,2:{2:key}}))
+    assert result
+    if result[0]: raise CtapError(result[0])
+    response=cbor.decode(result[1:])[1]
+    assert response[1]==2 and response[3]==-25 and response[-1]==1
+    remote=ec.EllipticCurvePublicNumbers(int.from_bytes(response[-2],'big'),int.from_bytes(response[-3],'big'),ec.SECP256R1()).public_key()
+    assert len(peer.exchange(ec.ECDH(),remote))==32
 
 def run(emulator,swtpm,preload):
     for port in (23211,23212,35962):
@@ -242,8 +255,27 @@ def run(emulator,swtpm,preload):
                         retries,power_cycle=pin.get_pin_retries()
                         assert retries==8 and not power_cycle
                         print('PIN lock and retry count survive source fault and restart PASS')
-            logs=['normal.log','restart.log','deleted.log','reset-success.log','reset-restart.log']
-            if preload: logs.extend(['set-pin-fault.log','update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log','retry-fault.log','retry-restart.log'])
+            # 同一の鍵交換操作の正常・故障・再起動後の回復を実CTAP経路で検証する。
+            mse_peer=ec.generate_private_key(ec.SECP256R1())
+            with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'mse-normal.log') as p:
+                with connect(p,root/'mse-normal.log') as dev:
+                    vendor_mse(dev,mse_peer)
+                    print('vendor MSE key agreement PASS')
+            if preload:
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'mse-fault.log') as p:
+                    with connect(p,root/'mse-fault.log') as dev:
+                        ctap=Ctap2(dev)
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,lambda:vendor_mse(dev,mse_peer))
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,ctap.get_info)
+                        print('vendor MSE refuses mandatory reseed failure and latches fault PASS')
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'mse-restart.log') as p:
+                    with connect(p,root/'mse-restart.log') as dev:
+                        vendor_mse(dev,mse_peer)
+                        print('vendor MSE restart recovery PASS')
+            logs=['normal.log','restart.log','deleted.log','reset-success.log','reset-restart.log','mse-normal.log']
+            if preload: logs.extend(['set-pin-fault.log','update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log','retry-fault.log','retry-restart.log','mse-fault.log','mse-restart.log'])
             for name in logs: assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
             print('No TPM fallback warning PASS')
 
