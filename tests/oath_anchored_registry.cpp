@@ -1,0 +1,116 @@
+#include <manager_vault_anchored_snapshot.hpp>
+#include <bound_registry_records.hpp>
+#include <registry_vault.hpp>
+#include <vault_key.hpp>
+#include <record_output.hpp>
+#ifdef KEYCORE_VAULT_TEST_MBEDTLS
+#include <manager_vault_mbedtls.hpp>
+#include <mbedtls/md.h>
+#else
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+#endif
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+constexpr std::size_t N=1536,Page=256,Frame=1792;
+#ifdef KEYCORE_VAULT_TEST_MBEDTLS
+using Aead=VaultMbedTlsAead;
+#else
+// ホスト側の独立したAES-256-GCM実装で保存形式を検証する。
+class Aead {
+	struct Context { EVP_CIPHER_CTX* ctx=EVP_CIPHER_CTX_new(); ~Context(){ EVP_CIPHER_CTX_free(ctx); } };
+public:
+	bool seal(const std::uint8_t* key,const std::uint8_t* nonce,const std::uint8_t* aad,std::size_t size,const std::uint8_t* in,std::size_t length,std::uint8_t* out,std::uint8_t* tag){
+		Context c; int n=0,m=0; std::uint8_t tail[16]{};
+		return c.ctx && EVP_EncryptInit_ex(c.ctx,EVP_aes_256_gcm(),nullptr,key,nonce)==1 && EVP_EncryptUpdate(c.ctx,nullptr,&n,aad,static_cast<int>(size))==1 && EVP_EncryptUpdate(c.ctx,out,&n,in,static_cast<int>(length))==1 && n==static_cast<int>(length) && EVP_EncryptFinal_ex(c.ctx,tail,&m)==1 && m==0 && EVP_CIPHER_CTX_ctrl(c.ctx,EVP_CTRL_GCM_GET_TAG,16,tag)==1;
+	}
+	bool open(const std::uint8_t* key,const std::uint8_t* nonce,const std::uint8_t* aad,std::size_t size,const std::uint8_t* in,std::size_t length,const std::uint8_t* tag,std::uint8_t* out){
+		Context c; int n=0,m=0; SecretBuffer<16> tail;
+		return c.ctx && EVP_DecryptInit_ex(c.ctx,EVP_aes_256_gcm(),nullptr,key,nonce)==1 && EVP_DecryptUpdate(c.ctx,nullptr,&n,aad,static_cast<int>(size))==1 && EVP_DecryptUpdate(c.ctx,out,&n,in,static_cast<int>(length))==1 && n==static_cast<int>(length) && EVP_CIPHER_CTX_ctrl(c.ctx,EVP_CTRL_GCM_SET_TAG,16,const_cast<std::uint8_t*>(tag))==1 && EVP_DecryptFinal_ex(c.ctx,tail.data(),&m)==1 && m==0;
+	}
+};
+#endif
+struct Auth {
+	std::array<std::uint8_t,32> key{};
+	bool mac(const std::uint8_t* p,std::size_t n,std::uint8_t* out){
+#ifdef KEYCORE_VAULT_TEST_MBEDTLS
+		const auto* md=mbedtls_md_info_from_type(MBEDTLS_MD_SHA256); return md && mbedtls_md_hmac(md,key.data(),key.size(),p,n,out)==0;
+#else
+		unsigned len=0; return HMAC(EVP_sha256(),key.data(),static_cast<int>(key.size()),p,n,out,&len) && len==32;
+#endif
+	}
+};
+// Flashと信頼済みアンカーの電断境界だけを模擬する。実機の巻戻し耐性を保証しない。
+struct Flash {
+	std::array<std::array<std::uint8_t,Frame>,2> slots{};
+	std::size_t budget=Frame;
+	Flash(){ for(auto& s:slots){ s.fill(0xff); } }
+	bool read(unsigned s,std::size_t off,std::uint8_t* out,std::size_t n){ if(s>=2 || off>Frame || n>Frame-off){ return false; } std::copy_n(slots[s].data()+off,n,out); return true; }
+	bool erase(unsigned s){ if(s>=2){ return false; } slots[s].fill(0xff); return true; }
+	bool program(unsigned s,std::size_t off,const std::uint8_t* p,std::size_t n){
+		if(s>=2 || off%Page || n!=Page || off>Frame-Page){ return false; }
+		for(std::size_t i=0;i<n;++i){ auto& b=slots[s][off+i]; if(!budget || (b&p[i])!=p[i]){ return false; } --budget; b&=p[i]; } return true;
+	}
+};
+struct Anchor {
+	OwnerAnchor current{}; OwnerAnchorWrite result=OwnerAnchorWrite::Saved; bool uncertainSaved=false;
+	bool load(OwnerAnchor& out){ out=current; return true; }
+	template<class Guard> OwnerAnchorWrite replace(const OwnerAnchor& before,const OwnerAnchor& after,Guard guard){
+		if(!(before==current)){ return OwnerAnchorWrite::Conflict; }
+		if(!guard()){ return OwnerAnchorWrite::Denied; }
+		if(result==OwnerAnchorWrite::Saved || (result==OwnerAnchorWrite::Uncertain && uncertainSaved)){ current=after; }
+		return result;
+	}
+};
+// 再試行でもテスト用nonceを使い回さない。製品乱数源ではない。
+struct Rng { std::uint64_t next=1; bool operator()(std::uint8_t* p,std::size_t n){ if(n!=12){ return false; } std::fill_n(p,n,0); for(unsigned i=0;i<8;++i){ p[i]=static_cast<std::uint8_t>(next>>(8*i)); } ++next; return true; } };
+struct Virgin { bool& value; bool operator()(){ return value; } };
+using Log=ManagerOwnerAnchoredLog<N+61,Page,Flash,Auth,Anchor>;
+using Store=VaultAnchoredSnapshotStore<N,4,Page,Flash,Auth,Anchor,Virgin>;
+using Registry=OathBoundRegistryRecords<2,4>;
+using W=OwnerLogWrite;
+static_assert(Log::recordBytes()==Frame,"test frame size");
+void testRegistry(){
+	Flash flash; Auth auth; auth.key.fill(0x42); Anchor anchor; Rng rng; Aead aead; bool virgin=false,permit=true;
+	SecretBuffer<32> root,dek; std::memset(root.data(),0x11,32); std::array<std::uint8_t,16> vaultId{}; vaultId.fill(7);
+	const OathVaultKey key(vaultId,20); CHECK(key.derive(dek,root));
+	const std::array<VaultSnapshotSpec,4> specs{{{1,32},{2,OathRecordBytes},{3,OathRecordBytes},{4,OathBindingImage<4>::Bytes}}};
+	const Registry registry({0x53533434u,5,44,0x3fffffu&~((1u<<18)|(1u<<20)|(1u<<21))});
+	const auto guard=[&](){ return permit; }; using Vault=OathRegistryVault<N,2,Store,Aead,Rng,decltype(guard),Registry>;
+	Log log(flash,auth,anchor); Store store(log,{virgin},specs,vaultId,20); Vault vault(store,dek,aead,rng,guard,registry);
+	CHECK(vault.provisionEmpty({{1,2,3,4}})==W::Denied && !anchor.current.revision);
+	virgin=true; CHECK(vault.provisionEmpty({{1,2,3,4}})==W::Saved && anchor.current.revision==1); virgin=false;
+	CHECK(vault.provisionEmpty({{1,2,3,4}})==W::Denied); { Vault wrong(store,root,aead,rng,guard,registry); CHECK(!wrong.verify()); }
+	SecretBuffer<OathRecordBytes> record; auto* p=record.data(); p[0]='K'; p[1]='C'; p[2]='O'; p[3]='A'; p[4]=1; p[5]=static_cast<std::uint8_t>(OathKind::Hotp); p[7]=6; p[10]=20; p[14]=1; p[288]='a'; std::memcpy(p+544,"12345678901234567890",20);
+	std::uint64_t id=0; flash.budget=Frame; CHECK(vault.insert(1,record,id)==W::Saved && id==1); flash.budget=Frame; CHECK(vault.setBinding(2,0,3,id)==W::Saved);
+	const auto baseline=flash; const auto saved=anchor;
+	const auto get=[&](Vault& v,std::uint32_t& code,unsigned& digits){
+		OathRecordOutput output; OathClock clock;
+		return output.get(v,clock,id,OathOutput::Display,{true,true},100,[](std::uint64_t,OathOutput,OathEvidence& e){ e={true,true,true,true,false}; return true; },[&](std::uint64_t,OathOutput){ return permit; },[](std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t counter,unsigned,std::uint32_t& out){ out=123456u+static_cast<std::uint32_t>(counter); return true; },code,digits);
+	};
+	const auto check=[&](Vault& v,std::uint32_t generation,std::uint64_t counter){
+		OathKeyBindings<4> map; std::uint32_t actual=0; CHECK(v.readBindings(map,actual) && actual==generation && map.lookup(0,3)==id);
+		CHECK(v.withRecord(id,[&](const std::uint8_t* data,std::size_t size,std::uint64_t g){ OathRecordView r; return g==generation && viewOathRecord(data,size,r,true) && r.counter==counter; }));
+	};
+	// 全書込み中断位置で、確定前にはコードを返さず、旧カウンターと割当を復元する。
+	for(std::size_t cut=0;cut<=Frame;++cut){
+		auto f=baseline; auto h=saved; f.budget=cut; Log writer(f,auth,h); Store s(writer,{virgin},specs,vaultId,20); Vault v(s,dek,aead,rng,guard,registry);
+		std::uint32_t code=99; unsigned digits=0; const bool committed=cut==Frame; CHECK(get(v,code,digits)==committed); CHECK(code==(committed?123456u:99u) && digits==(committed?6u:0u));
+		Log reboot(f,auth,h); Store restored(reboot,{virgin},specs,vaultId,20); Vault after(restored,dek,aead,rng,guard,registry); check(after,committed?4:3,committed?1:0);
+	}
+	// アンカーの応答が失われた場合は、確定済みか否かにかかわらずコードを返さない。
+	for(bool committed:{false,true}){
+		auto f=baseline; auto h=saved; f.budget=Frame; h.result=OwnerAnchorWrite::Uncertain; h.uncertainSaved=committed;
+		Log writer(f,auth,h); Store s(writer,{virgin},specs,vaultId,20); Vault v(s,dek,aead,rng,guard,registry); std::uint32_t code=99; unsigned digits=0;
+		CHECK(!get(v,code,digits) && code==99 && !digits && !v.verify());
+		Log reboot(f,auth,h); Store restored(reboot,{virgin},specs,vaultId,20); Vault after(restored,dek,aead,rng,guard,registry); check(after,committed?4:3,committed?1:0);
+	}
+	flash.budget=Frame; std::uint32_t code=99; unsigned digits=0; CHECK(get(vault,code,digits) && code==123456 && digits==6); check(vault,4,1);
+	{ auto f=baseline; Log reboot(f,auth,anchor); Store restored(reboot,{virgin},specs,vaultId,20); Vault after(restored,dek,aead,rng,guard,registry); CHECK(!after.verify()); }
+	flash.budget=Frame; CHECK(vault.erase(4,id)==W::Saved); OathKeyBindings<4> map; std::uint32_t generation=0; CHECK(vault.readBindings(map,generation) && generation==5 && !map.lookup(0,3) && !vault.withRecord(id,[](auto,auto,auto){ return true; }));
+	for(const auto& slot:flash.slots){ CHECK(std::search(slot.begin(),slot.end(),p+544,p+564)==slot.end()); }
+}
+int main(){ testRegistry(); std::cout<<"OATH anchored registry PASS\n"; }
