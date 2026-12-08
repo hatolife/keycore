@@ -1,3 +1,2 @@
-variant=runtime-memory
-source=b5362129737c778f9beaf9843c07f7c22293ba06
-request=0050-isolated-three-configs-memory-evaluation
+0030 self-signed certificate failure cleanup; isolated evaluation only
+variant=runtime-stack

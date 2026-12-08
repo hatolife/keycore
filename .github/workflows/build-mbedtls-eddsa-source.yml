@@ -1,0 +1,33 @@
+name: Package pinned EdDSA Mbed TLS candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build]
+    paths: [.ci/mbedtls-eddsa-source-request.txt]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Package public candidate without changing product dependencies
+        run: |
+          rev=fc39404125e93ee00e6758605e6c6f2c8db440f1
+          git init mbedtls-eddsa
+          git -C mbedtls-eddsa remote add origin https://github.com/polhenarejos/mbedtls.git
+          git -C mbedtls-eddsa fetch --depth=1 origin "$rev"
+          git -C mbedtls-eddsa checkout --detach FETCH_HEAD
+          test "$(git -C mbedtls-eddsa rev-parse HEAD)" = "$rev"
+          git -C mbedtls-eddsa submodule update --init --depth=1
+          test -z "$(git -C mbedtls-eddsa status --porcelain --untracked-files=no)"
+          mkdir -p eddsa-source
+          git -C mbedtls-eddsa rev-parse HEAD > eddsa-source/source-revision.txt
+          tar --exclude=.git -czf eddsa-source/mbedtls-eddsa.tar.gz mbedtls-eddsa
+          (cd eddsa-source && sha256sum mbedtls-eddsa.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-pinned-mbedtls-eddsa-candidate
+          path: eddsa-source/
+          if-no-files-found: error
+          retention-days: 1
