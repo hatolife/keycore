@@ -8,7 +8,7 @@ async function main(){
 	const document={hidden:false,createElement:node,getElementById:()=>root,querySelector:()=>({content:token}),addEventListener(){}};root.ownerDocument=document;
 	let source=6,revision=1,operation=0,approved=false,hasExtensions=false;
 	const id=Uint8Array.of(1,0,0,0,0,0,0,0),reply=(b,status=200)=>new Response(b,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(b.length)}});
-	vm.runInNewContext(script,{document,window:{addEventListener(){}},location:{protocol:'http:'},TextDecoder,TextEncoder,AbortController,setTimeout,clearTimeout,Uint8Array,DataView,fetch:async(path,o)=>{
+	const estimate=vm.runInNewContext(script+'\nhistoryCompactResizeEstimate;',{document,window:{addEventListener(){}},location:{protocol:'http:'},TextDecoder,TextEncoder,AbortController,setTimeout,clearTimeout,Uint8Array,DataView,fetch:async(path,o)=>{
 		const op=path.split('/').pop();calls.push(op);assert.equal(o.headers['X-KeyCore-CSRF'],token);
 		if(op==='history-diagnostic'){
 			const p=o.body,r=new Uint8Array(16),v=new DataView(r.buffer);r.set(p.slice(0,3));
@@ -22,8 +22,12 @@ async function main(){
 		throw Error(path);
 	}});
 	const [,read,,status,, ,al,,,,,,,reserve,commit,,check]=root.children,action=al.children[0];
+	const data={capacity:{used:6120,total:20192},entries:[{},{},{}],diagnostic:{history:3,profiles:3}};
+	assert.match(estimate(data,7,3,0),/6120 → 6120 \/ 20192 B、全枠最大 18704 → 31152 B/);
+	assert.match(estimate(data,1,1,1),/6120 → 3008〜5144 \/ 20192 B、全枠最大 18704 → 6256 B/);
+	assert.match(estimate(data,7,3,0),/容量不足の可能性/);
 	await read.onclick();assert.equal(action.value,'7');assert.equal(action.children.length,1);await reserve.onclick();await commit.onclick();assert.match(status.textContent,/未完了/);assert.equal(source,6);
-	await read.onclick();await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,5);assert.match(status.textContent,/1008 \/ 20192 B/);assert.ok(action.children.some(x=>x.value==='8'));
+	await read.onclick();await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,5);assert.match(status.textContent,/1008 \/ 20192 B/);assert.match(status.textContent,/空き 19184 B/);assert.ok(action.children.some(x=>x.value==='8'));
 	action.value='8';hasExtensions=true;await reserve.onclick();assert.match(status.textContent,/予約失敗/);assert.equal(source,5);
 	await read.onclick();action.value='8';hasExtensions=false;await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,4);assert.equal(action.value,'7');assert.equal(action.children.length,1);
 	console.log('Manager compact history page PASS');

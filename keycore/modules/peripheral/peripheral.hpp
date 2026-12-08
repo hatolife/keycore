@@ -54,22 +54,30 @@ public:
 class RtcClockGuard {
 	OathClock& clock_;
 	const Ds3231& rtc_;
+	void* context_;
+	std::uint64_t (*nowMs_)(void*);
 public:
-	RtcClockGuard(OathClock& clock,const Ds3231& rtc):clock_(clock),rtc_(rtc){}
-	bool readCounter(std::uint64_t now,std::uint16_t period,std::uint64_t& counter){
-		std::uint64_t utc=0,rtcSeconds=0;
-		std::uint32_t error=0;
-		if(!clock_.readMilliseconds(now,utc,error)){ return false; }
+	// 単調時計はOathClockの同期に使用したものと同一であること。
+	RtcClockGuard(OathClock& clock,const Ds3231& rtc,void* context,std::uint64_t (*nowMs)(void*)):clock_(clock),rtc_(rtc),context_(context),nowMs_(nowMs){}
+	bool readCounter(std::uint16_t period,std::uint64_t& counter){
+		if(!nowMs_ || !period){ return false; }
+		const auto start=nowMs_(context_);
+		std::uint64_t before=0,after=0,rtcSeconds=0;
+		std::uint32_t beforeError=0,afterError=0;
+		if(!clock_.readMilliseconds(start,before,beforeError)){ return false; }
 		if(!rtc_.readUtc(rtcSeconds)){ clock_.invalidate(); return false; }
+		const auto end=nowMs_(context_);
+		// 3回のI2C転送のほかに割込みや処理中断も含めて期限を検査する。
+		if(end<start || end-start>10){ clock_.invalidate(); return false; }
+		if(!clock_.readMilliseconds(end,after,afterError)){ return false; }
+		if(before<beforeError || after>std::numeric_limits<std::uint64_t>::max()-afterError){ return false; }
+		const auto earliest=before-beforeError, latest=after+afterError;
 		const auto rtcMs=rtcSeconds*1000;
-		std::uint64_t difference=0;
-		if(utc>=rtcMs){ difference=utc-rtcMs; }else{ difference=rtcMs-utc; }
-		// 秒単位の丸めと最大6msのバス転送時間を考慮する。RTCの値で補正はしない。
-		if(difference>static_cast<std::uint64_t>(error)+1006){ clock_.invalidate(); return false; }
+		// RTCの秒区間が認証済み時計の誤差範囲と重ならない場合は無効化する。
+		if(rtcMs>latest || rtcMs+999<earliest){ clock_.invalidate(); return false; }
 		const auto span=std::uint64_t(period)*1000;
-		const auto bound=std::uint64_t(error)+6;
-		if(!span || utc<bound || utc>std::numeric_limits<std::uint64_t>::max()-bound || (utc-bound)/span!=(utc+bound)/span){ return false; }
-		counter=utc/span; return true;
+		if(earliest/span!=latest/span){ return false; }
+		counter=after/span; return true;
 	}
 };
 }

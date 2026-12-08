@@ -100,6 +100,19 @@ add_test(NAME vial_complete_import COMMAND "${{CMAKE_COMMAND}}" -E env "KEYCORE_
 						extra += f'if(TARGET keycore::{name})\nmessage(FATAL_ERROR "Unexpected {name}")\nendif()\n'
 				self.configure(modules, extra)
 
+	def test_peripheral_selection(self):
+		self.configure('', 'if(TARGET keycore::peripheral)\nmessage(FATAL_ERROR "Unexpected peripheral")\nendif()')
+		self.configure('peripheral', f'''
+enable_testing()
+add_executable(peripheral_test "{ROOT.as_posix()}/tests/peripheral.cpp")
+target_link_libraries(peripheral_test PRIVATE keycore::peripheral)
+add_test(NAME peripheral COMMAND peripheral_test)
+add_executable(peripheral_rp2040_test "{ROOT.as_posix()}/tests/peripheral_rp2040.cpp")
+target_link_libraries(peripheral_rp2040_test PRIVATE keycore::peripheral)
+target_include_directories(peripheral_rp2040_test PRIVATE "{ROOT.as_posix()}/keycore/platform/rp2040" "{ROOT.as_posix()}/tests/fake_peripheral")
+add_test(NAME peripheral_rp2040 COMMAND peripheral_rp2040_test)
+''', build_test=True)
+
 	def test_invalid_selection(self):
 		self.configure('tap_dance', error='tap_dance requires tap_hold')
 		self.configure('tap_hold;tap_hold', error='Duplicate KeyCore module')

@@ -219,6 +219,32 @@ void *cbor_thread(void *arg);''')
         replace(path, f'                if ({operation} != PICOKEYS_OK) {{', f'                if (dev_state_update(DEV_STATE_CRED_STATE) != PICOKEYS_OK) {{ CBOR_ERROR(CTAP2_ERR_PROCESSING); }}\n                if ({operation} != PICOKEYS_OK) {{')
     replace(path, '                dev_state_update(DEV_STATE_CRED_STATE);\n', '', 2)
     path = fido / 'vault.c'
+    include_api(path)
+    replace(path, '    mbedtls_ecp_keypair_init(&key);\n    int ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_CURVE448,', '''    if (keycore_rng_reseed() != 0) {
+        mbedtls_platform_zeroize(private_key, VAULT_X448_BYTES);
+        mbedtls_platform_zeroize(public_key, VAULT_X448_BYTES);
+        return PICOKEYS_EXEC_ERROR;
+    }
+    mbedtls_ecp_keypair_init(&key);
+    int ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_CURVE448,''')
+    replace(path, '    return private_len == VAULT_X448_BYTES && public_len == VAULT_X448_BYTES ? PICOKEYS_OK : PICOKEYS_WRONG_LENGTH;', '    return PICOKEYS_OK;')
+    replace(path, '    mbedtls_ecp_keypair_free(&key);\n    if (ret != 0) {\n        return PICOKEYS_EXEC_ERROR;\n    }', '''    mbedtls_ecp_keypair_free(&key);
+    if (ret != 0 || private_len != VAULT_X448_BYTES || public_len != VAULT_X448_BYTES) {
+        mbedtls_platform_zeroize(private_key, VAULT_X448_BYTES);
+        mbedtls_platform_zeroize(public_key, VAULT_X448_BYTES);
+        return ret != 0 ? PICOKEYS_EXEC_ERROR : PICOKEYS_WRONG_LENGTH;
+    }''')
+    replace(path, '    mbedtls_ecdh_init(&ecdh);\n    mbedtls_ecp_keypair_init(&ours);', '''    if (keycore_rng_available() != 0) {
+        mbedtls_platform_zeroize(shared, VAULT_X448_BYTES);
+        return PICOKEYS_EXEC_ERROR;
+    }
+    mbedtls_ecdh_init(&ecdh);
+    mbedtls_ecp_keypair_init(&ours);''')
+    replace(path, '    if (ret != 0) {\n        return PICOKEYS_EXEC_ERROR;\n    }\n    return shared_len == VAULT_X448_BYTES ? PICOKEYS_OK : PICOKEYS_WRONG_LENGTH;', '''    if (ret != 0 || shared_len != VAULT_X448_BYTES) {
+        mbedtls_platform_zeroize(shared, VAULT_X448_BYTES);
+        return ret != 0 ? PICOKEYS_EXEC_ERROR : PICOKEYS_WRONG_LENGTH;
+    }
+    return PICOKEYS_OK;''')
     replace(path, '        random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len));\n        if (layer_count == 1) {', '        if (random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len)) != 0) { error = CborErrorImproperValue; }\n        else if (layer_count == 1) {')
     replace(path, '        *blob_len = total_len;', '        if (error == CborNoError) { *blob_len = total_len; }')
     replace(path, '        random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge)));', '        if (random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge))) != 0) { vault_enrollment_reset(); VAULT_CBOR_ERROR(CTAP2_ERR_PROCESSING); }')

@@ -135,6 +135,7 @@ python3 tests/test_elf_size.py
 python3 tests/test_stack_usage.py
 python3 tests/test_runtime_stack_reservation.py
 python3 tests/test_stage_runtime_memory.py
+python3 tests/test_stage_runtime_oom.py
 python3 scripts/sync_configurator_codec.py --check
 python3 scripts/sync_manager_history_ui.py --check
 python3 scripts/sync_manager_configuration_ui.py --check

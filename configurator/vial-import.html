@@ -345,7 +345,12 @@ function inspectVialComplete(data,board,order=null,options={}){
 	const image=new Uint8Array(3072),header=new DataView(image.buffer);image.set([75,67,72,73,2]);header.setUint32(8,nk,true);header.setUint32(12,nd,true);header.setUint32(16,ext.length,true);image.set(old.subarray(16,16+nk+nd),24);image.set(ext,24+nk+nd);
 	report.converted_extensions={combos:config.combos.length,macro_steps:config.steps.length,one_shot:config.triggers.length,overrides:config.overrides.length};
 	report.converted_timing_settings={};for(const [name,count] of [['2',config.combos.length],['6',config.triggers.length],['18',config.steps.length]])if(count&&Object.prototype.hasOwnProperty.call(settings,name)){report.converted_timing_settings[name]=settings[name];delete report.unconverted_settings[name];}
-	report.extension_behavior_differences=!!ext.length;return {...result,image};
+	report.extension_behavior_differences=!!ext.length;
+	report.one_shot_behavior_differences=config.triggers.length?[
+		'KeyCore does not support One Shot locks; repeated presses refresh the timeout.',
+		'Only a resolved ordinary non-dual key consumes the reservation; Tap/Hold, Tap Dance, Combo and Macro outputs do not.',
+		'Modifiers accumulate, the last nonzero layer wins, and the latest trigger sets the shared timeout.'
+	]:[];return {...result,image};
 }
 
 const $=id=>document.getElementById(id);

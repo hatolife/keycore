@@ -1,3 +1,10 @@
+// 可変長KCH v2の実使用量と削除後の範囲、全枠の最大量を区別する。
+function historyCompactResizeEstimate(data,h,p,deleted){
+	const header=32,min=976,max=3112,used=data.capacity.used,total=data.capacity.total,left=data.entries.length-deleted;
+	const low=Math.max(header+left*min,used-deleted*max),high=Math.min(header+left*max,used-deleted*min);
+	const before=header+max*(data.diagnostic.history+data.diagnostic.profiles),after=header+max*(h+p);
+	return '使用量 '+used+' → '+(low===high?String(low):low+'〜'+high)+' / '+total+' B、全枠最大 '+before+' → '+after+' B'+(after>total?'（満杯前に容量不足の可能性）':'');
+}
 // 確定履歴だけを操作する。予約の内容・物理承認・Flash書込みは本体が管理する。
 function mountHistoryEditor(root,csrf){
 	const client=createHistoryManager(createHistoryHttpRequest(csrf,'basic')),doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
@@ -30,7 +37,7 @@ function mountHistoryEditor(root,csrf){
 	function populate(data){
 		clearList();if(!data.diagnostic.ready){status.textContent='確定状態を取得できません。';return;}
 		snapshot=data;const h=data.diagnostic;hist.value=String(h.history);profiles.value=String(h.profiles);name.value='';
-		status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 固定予約 '+h.kib+'KiB'+(data.capacity?' / 有効データ '+data.capacity.used+' / '+data.capacity.total+' B':' / 必要 '+need(h.history,h.profiles)+'KiB / 差 '+(h.kib-need(h.history,h.profiles))+'KiB');
+		status.textContent='改訂 '+h.revision+' / 履歴 '+h.historyCount+'/'+h.history+' / プロファイル '+h.profileCount+'/'+h.profiles+' / 固定予約 '+h.kib+'KiB'+(data.capacity?' / 有効データ '+data.capacity.used+' / '+data.capacity.total+' B / 空き '+(data.capacity.total-data.capacity.used)+' B':' / 必要 '+need(h.history,h.profiles)+'KiB / 差 '+(h.kib-need(h.history,h.profiles))+'KiB');
 		action.replaceChildren();if(h.source===4||h.source===6){action.append(option(7,kinds[7]));action.value='7';}else{kinds.slice(0,7).forEach((label,i)=>action.append(option(i,label)));if(h.source===5)action.append(option(8,kinds[8]));action.value='0';}
 		evict.append(option(0,'削除なし'));for(const x of data.entries){list.append(el('li',describe(x)));item.append(option(x.id,describe(x)));if(removable(x)){remove.append(option(x.id,describe(x)));if(!(x.flags&1))evict.append(option(x.id,describe(x)));}}
 		if(data.entries.length)item.value=String(data.entries[0].id);evict.value='0';update();
@@ -45,8 +52,8 @@ function mountHistoryEditor(root,csrf){
 		if(k===6){
 			const a=Number(hist.value),b=Number(profiles.value),ids=Array.from(remove.selectedOptions,o=>Number(o.value));
 			if(hist.value===''||profiles.value===''||!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<1||a+b>10||(h.source===3&&need(a,b)>h.kib))throw Error('保存数・容量が不正です。');
-			const selected=snapshot.entries.filter(e=>ids.includes(e.id)&&removable(e));if(selected.length!==ids.length||selected.filter(e=>e.flags&1).length!==Math.max(0,h.profileCount-b)||selected.filter(e=>!(e.flags&1)).length!==Math.max(0,h.historyCount-a))throw Error('削除対象：履歴 '+Math.max(0,h.historyCount-a)+'件、プロファイル '+Math.max(0,h.profileCount-b)+'件。必要 '+need(h.history,h.profiles)+' → '+need(a,b)+'KiB。');
-			body[5]=a;body[6]=b;body[7]=ids.length;ids.forEach((n,i)=>v.setUint32(8+i*4,n,true));return {body,text:'保存数 '+h.history+'/'+h.profiles+' → '+a+'/'+b+(h.source===5?'、実容量は本体で検査':'、必要 '+need(h.history,h.profiles)+' → '+need(a,b)+'KiB')+'、削除 '+(selected.map(describe).join(' / ')||'なし')};
+			const selected=snapshot.entries.filter(e=>ids.includes(e.id)&&removable(e));if(selected.length!==ids.length||selected.filter(e=>e.flags&1).length!==Math.max(0,h.profileCount-b)||selected.filter(e=>!(e.flags&1)).length!==Math.max(0,h.historyCount-a))throw Error('削除対象：履歴 '+Math.max(0,h.historyCount-a)+'件、プロファイル '+Math.max(0,h.profileCount-b)+'件。'+(h.source===5?'削除対象を選択してください。':'必要 '+need(h.history,h.profiles)+' → '+need(a,b)+'KiB。'));
+			body[5]=a;body[6]=b;body[7]=ids.length;ids.forEach((n,i)=>v.setUint32(8+i*4,n,true));return {body,text:'保存数 '+h.history+'/'+h.profiles+' → '+a+'/'+b+(h.source===5?'、'+historyCompactResizeEstimate(snapshot,a,b,ids.length)+'、本体で検査':'、必要 '+need(h.history,h.profiles)+' → '+need(a,b)+'KiB')+'、削除 '+(selected.map(describe).join(' / ')||'なし')};
 		}
 		if(!x||!Number.isInteger(k)||k<0||k>5)throw Error('対象を選択してください。');v.setUint32(8,x.id,true);let detail=kinds[k]+'：'+describe(x);
 		if(k===0||k===2){const bytes=new TextEncoder().encode(name.value);if(bytes.length>32||new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)!==name.value||/\p{Cc}/u.test(name.value)||(k===2&&!bytes.length))throw Error('名称はUTF-8で32バイト以内。');body[5]=bytes.length;body.set(bytes,16);detail+=' → '+name.value;}

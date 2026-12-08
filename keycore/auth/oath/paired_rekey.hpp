@@ -38,17 +38,11 @@ template<std::size_t G,std::size_t O,class Pair,class Permit,class Virgin> class
 		}
 	};
 	Pair& pair_; Permit permit_; Virgin virgin_; const std::uint8_t limit_;
-	// 各保存庫の個体・レコード・形式を維持し、データ世代は両方とも1だけ進む。
-	template<class Image> static bool advances(const Image& before,const Image& after,const std::array<std::uint8_t,16>& vault){
-		const auto generation=[](const Image& p){ std::uint32_t g=0; for(unsigned i=0;i<4;++i){ g|=std::uint32_t(p[25+i])<<(8*i); } return g; };
-		const auto g=generation(before); return g && g!=0xffffffffu && generation(after)==g+1 && std::equal(before.begin(),before.begin()+25,after.begin()) && std::equal(vault.begin(),vault.end(),before.begin()+5);
-	}
 public:
 	OathPairedRekeyStore(Pair& pair,Permit permit,Virgin virgin,std::uint8_t limit):pair_(pair),permit_(permit),virgin_(virgin),limit_(limit){}
 	template<class Guard> EnrollmentCommit commitChange(const RecoverySnapshot& before,const RecoverySnapshot& next,const Data& oldData,const Data& newData,Guard guard){
 		if(pair_.commitUncertain()){ return EnrollmentCommit::Uncertain; }
-		typename Codec::General g,ng; typename Codec::Oath o,no;
-		if(!Codec::decode(oldData,g,o) || !Codec::decode(newData,ng,no) || !advances(g,ng,before.binding.vault) || !advances(o,no,before.binding.vault)){ return EnrollmentCommit::Failed; }
+		if(!Codec::advancesBoth(oldData,newData,before.binding.vault)){ return EnrollmentCommit::Failed; }
 		RekeyLog log{pair_,oldData,newData}; ManagerOwnerStore<RekeyLog,Permit,Virgin> store(log,permit_,virgin_,limit_); return store.commitChange(before,next,guard);
 	}
 };

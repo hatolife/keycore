@@ -8,18 +8,31 @@ template<std::size_t GeneralN,std::size_t OathN> struct OathPairedData {
 	using General=decltype(VaultDataImage<GeneralN>::bytes);
 	using Oath=decltype(VaultDataImage<OathN>::bytes);
 	using Image=std::array<std::uint8_t,8+General{}.size()+Oath{}.size()>;
+private:
+	static constexpr std::size_t OathOffset=8+General{}.size();
+	static std::uint32_t get32(const std::uint8_t* p){ std::uint32_t v=0; for(unsigned i=0;i<4;++i){ v|=std::uint32_t(p[i])<<(8*i); } return v; }
+	static bool validParts(const std::uint8_t* g,const std::uint8_t* o){
+		const auto header=[](const std::uint8_t* p){ return p[0]=='K' && p[1]=='C' && p[2]=='V' && p[3]=='D' && p[4]==1; };
+		return header(g) && header(o) && vault_data_detail::nonzero(g+5,16) && std::equal(g+5,g+21,o+5) && get32(g+21) && get32(o+21) && get32(g+21)!=get32(o+21) && get32(g+25) && get32(o+25) && get32(g+29)==GeneralN && get32(o+29)==OathN;
+	}
+	static bool advances(const std::uint8_t* before,const std::uint8_t* after,const std::array<std::uint8_t,16>& vault){
+		const auto g=get32(before+25); return g && g!=0xffffffffu && get32(after+25)==g+1 && std::equal(before,before+25,after) && std::equal(vault.begin(),vault.end(),before+5);
+	}
+public:
 	static bool valid(const Image& image){
 		const std::array<std::uint8_t,8> magic{{'K','C','O','D',1,0,0,0}};
-		if(!std::equal(magic.begin(),magic.end(),image.begin())){ return false; }
-		const auto* g=image.data()+8; const auto* o=g+General{}.size();
-		const auto get=[](const std::uint8_t* p){ std::uint32_t v=0; for(unsigned i=0;i<4;++i){ v|=std::uint32_t(p[i])<<(8*i); } return v; };
-		const auto header=[](const std::uint8_t* p){ return p[0]=='K' && p[1]=='C' && p[2]=='V' && p[3]=='D' && p[4]==1; };
-		return header(g) && header(o) && vault_data_detail::nonzero(g+5,16) && std::equal(g+5,g+21,o+5) && get(g+21) && get(o+21) && get(g+21)!=get(o+21) && get(g+25) && get(o+25) && get(g+29)==GeneralN && get(o+29)==OathN;
+		return std::equal(magic.begin(),magic.end(),image.begin()) && validParts(image.data()+8,image.data()+OathOffset);
 	}
+	// 構造検査を先に済ませ、失敗時は出力を変更しない。複合画像の一時コピーは作らない。
 	static bool encode(Image& out,const General& g,const Oath& o){
-		Image candidate{{'K','C','O','D',1,0,0,0}};
-		std::copy(g.begin(),g.end(),candidate.begin()+8); std::copy(o.begin(),o.end(),candidate.begin()+8+g.size());
-		if(!valid(candidate)){ return false; } out=candidate; return true;
+		if(!validParts(g.data(),o.data())){ return false; }
+		const std::array<std::uint8_t,8> magic{{'K','C','O','D',1,0,0,0}};
+		std::copy(magic.begin(),magic.end(),out.begin());
+		std::copy(g.begin(),g.end(),out.begin()+8); std::copy(o.begin(),o.end(),out.begin()+OathOffset); return true;
+	}
+	// 両画像の構造・保存庫ID・レコードID・次世代を直接検査する。暗号文の真正性は上位層の責務とする。
+	static bool advancesBoth(const Image& before,const Image& after,const std::array<std::uint8_t,16>& vault){
+		return valid(before) && valid(after) && advances(before.data()+8,after.data()+8,vault) && advances(before.data()+OathOffset,after.data()+OathOffset,vault);
 	}
 	static bool decode(const Image& image,General& g,Oath& o){
 		if(!valid(image)){ return false; }

@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: OATH専用保存庫の一括初回登録・復旧・ルート鍵交換を局所検証。製品資源/保護Store・実master配線・ARM/実機残り。
+進捗: 保護保存ログのスタック削減・読戻し故障注入合格。製品資源/独立アンカー・実master配線・固定依存回帰/ARM残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -261,3 +261,9 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 - b21e58c: OathPairedTransitionImages/prepareOathPairedRekeyImages/OathPairedRekeyStoreを追加。実所有者資格情報と既存ラッピングを使用して新ルート鍵・新復旧キー・両暗号文の候補を生成し、ManagerOwnerStore::commitChangeの資格情報検証と全画像CASを共有する。保存世代不一致・無許可・途中書込み失敗後の旧画像維持・重複確定拒否・旧鍵拒否・新復旧キー・HOTPカウンター1と割当の維持を試験2/2 PASS。ルート鍵交換の候補生成と内部確定までであり、再認証/復旧キー確認/物理承認/排他/全リース失効を担う製品操作状態機械とHTTPは未接続。通常復旧と区別する。
 - 試験は各変更時にGCC/Clang C++14 -O1 ASan/UBSan、OpenSSL AES-256-GCM/HMAC-SHA256、既設Mbed TLS 3.6.5 HKDF/PBKDF2（固定版API宣言に合わせた局所ABIヘッダー）で実施し、変更blobを照合後mainへpush。既存test-manager-credential-host.shのoath_anchored_registry試験を拡張した。固定依存の同スクリプト全実行は未実施。
 - 資源上の注意: 試験構成の一般平文64B/OATH平文1536B、各暗号文61B増・KCODヘッダー8Bで複合データ画像1730B、Logのデータフレーム1792B。ホストGCC -Os -fstack-usage（非sanitizer、実テンプレート展開）でAnchoredStore::replace 16416B、OathPairedRekeyStore::commitChange 15712B、ManagerPairedLog::append 7696Bの個別関数スタックが報告された。コールチェーン合計でもARM測定値でもない。製品の一般保存庫を64Bに制限する意味ではなく、現構成を製品採用可能とは判定しない。大きな画像コピーと再帰しない固定作業領域への移動を検討し、ARMで最大スタック・RAM・Flash/消去寿命・通常入力への影響を評価する。利用可能なローカルARMコンパイラなし。実独立アンカー(0098/0092)、製品Secure通信、鍵/解除リース失効の配線、master.cpp・USB製品統合、固定依存全回帰/ARM/実機は未完了。通常版は機密機能を無効のままとする。
+
+### 2026-12-08 保護保存ログの作業領域削減
+
+- [7bcda4d](https://github.com/hatolife/keycore/commit/7bcda4d3a35230d223f0f99fffb035bcd6dbde1a): ManagerOwnerAnchoredLogのヘッダー検査用一時領域を8Bに縮小し、全ページの書込み読戻しを元画像と比較後、同一画像のMACを再検証する。旧画像の一時領域の生存期間も短縮。アンカー比較交換・許可検査・保存形式は変更しない。
+- GCC/Clang C++14 -O1 ASan/UBSan（実OpenSSL HMAC-SHA256、模擬Flash/アンカー）で既存/変更後試験各2/2 PASS。非現用512Bフレームの全512バイト個別不一致と全2ページ読戻し失敗時の旧確定状態維持を追加確認。GCC -Os -fstack-usageの512Bフレーム例でappend 1424→912B、valid 592→96B、scan 560→576B。個別関数のホスト値でありARMや全コールチェーンの最大値ではない。試験対象のblob一致を確認。
+- 0098の成立性評価は完了したが採用部品はなく、独立アンカーの実装・採用判断は0092へ移管された。製品の保護条件を緩和せず、通常構成のOATH無効を維持。実Secure通信・製品用保護Store/master配線、追加作業領域削減、固定依存全体回帰・ARM生成が未完了。実機は0070で追跡する。

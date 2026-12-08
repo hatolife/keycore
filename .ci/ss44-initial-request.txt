@@ -1,0 +1,8 @@
+variant=nkro
+variant=combo-macro
+variant=one-shot-override
+variant=compact-history
+variant=runtime-stack
+variant=runtime-memory
+source=9d424663a9daba4fd104e764adb7938efdd07fb7
+request=0082-capacity-regression
