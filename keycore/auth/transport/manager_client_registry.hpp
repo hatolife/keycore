@@ -60,10 +60,13 @@ template<std::size_t Slots> class ManagerClientSession {
 	using Registry=ManagerClientRegistry<Slots>;
 	ManagerClientFingerprint fingerprint_{};
 	ManagerClientScope scope_{};
-	std::uint64_t channel_=0,lastChannel_=0,sequence_=0;
+	std::uint64_t channel_=0,lastChannel_=0,sequence_=0,pending_=0;
 	std::uint32_t access_=0;
 public:
-	void close(){ fingerprint_={}; scope_={}; channel_=sequence_=0; access_=0; }
+	ManagerClientSession()=default;
+	ManagerClientSession(const ManagerClientSession&)=delete;
+	ManagerClientSession& operator=(const ManagerClientSession&)=delete;
+	void close(){ fingerprint_={}; scope_={}; channel_=sequence_=pending_=0; access_=0; }
 	template<class Load> bool begin(const ManagerClientFingerprint& fingerprint,std::uint64_t channel,std::uint32_t access,Load load){
 		if(channel_ || !channel || channel<=lastChannel_ || !access){ return false; }
 		lastChannel_=channel; typename Registry::Image image{}; ManagerClientScope candidate;
@@ -79,9 +82,14 @@ public:
 	}
 	// 要求番号は接続内で一度限り。再送や対象違いは秘密取得を開始しない。
 	template<class Load> bool admit(std::uint64_t channel,std::uint32_t access,std::uint64_t sequence,ManagerClientResource resource,std::uint64_t record,Load load){
-		if(!live(channel,access,load) || !sequence || sequence<=sequence_){ return false; }
+		if(!live(channel,access,load) || pending_ || !sequence || sequence<=sequence_){ return false; }
 		sequence_=sequence;
-		return scope_.resource==resource && scope_.record==record;
+		if(scope_.resource!=resource || scope_.record!=record){ return false; }
+		pending_=sequence; return true;
 	}
+	// 同じ許可済み要求に限り、配送前の生存を再検査する。解除リースも外側で毎回検査する。
+	template<class Load> bool permit(std::uint64_t channel,std::uint32_t access,std::uint64_t sequence,Load load){ return live(channel,access,load) && sequence && sequence==pending_; }
+	// 成功・失敗を問わず同じ要求番号の許可を一度だけ消費する。
+	bool finish(std::uint64_t sequence){ if(!sequence || sequence!=pending_){ return false; } pending_=0; return true; }
 };
 }

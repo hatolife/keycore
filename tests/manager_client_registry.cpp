@@ -33,8 +33,8 @@ void testSession(){
 	CHECK(!session.begin(a,3,1,load)); CHECK(!session.admit(2,1,0,Kind::OtpCode,9,load));
 	CHECK(!session.admit(2,1,1,Kind::OtpCode,10,load)); CHECK(!session.admit(2,1,1,Kind::OtpCode,9,load));
 	CHECK(!session.admit(2,1,2,Kind::Password,9,load)); CHECK(session.admit(2,1,3,Kind::OtpCode,9,load));
-	CHECK(!session.admit(2,1,3,Kind::OtpCode,9,load)); CHECK(session.live(2,1,load));
-	CHECK(R::revoke(image,1,next)); image=next; CHECK(!session.live(2,1,load));
+	CHECK(!session.admit(2,1,3,Kind::OtpCode,9,load)); CHECK(!session.admit(2,1,4,Kind::OtpCode,9,load)); CHECK(session.permit(2,1,3,load)); CHECK(!session.permit(2,1,4,load)); CHECK(session.finish(3)); CHECK(!session.finish(3)); CHECK(!session.permit(2,1,3,load)); CHECK(session.admit(2,1,4,Kind::OtpCode,9,load));
+	CHECK(R::revoke(image,1,next)); image=next; CHECK(!session.permit(2,1,4,load)); CHECK(!session.finish(4));
 	CHECK(R::add(image,a,Kind::OtpCode,9,next)); image=next; CHECK(!session.admit(2,1,4,Kind::OtpCode,9,load));
 	CHECK(session.begin(a,3,1,load)); CHECK(!session.live(3,2,load)); CHECK(!session.live(3,1,load));
 	CHECK(session.begin(a,4,2,load)); healthy=false; CHECK(!session.live(4,2,load)); healthy=true; CHECK(!session.live(4,2,load));
