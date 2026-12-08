@@ -24,6 +24,10 @@ template<std::size_t Slots,std::size_t Capacity> class OathBoundRegistryRecords 
 	}
 public:
 	struct Image { typename Registry::Image registry{}; typename Codec::Image bindings{}; };
+	static constexpr bool SupportsBindings=true;
+	template<class Records> bool matchesBinding(const Records& records,const Index& index,unsigned layer,unsigned key,std::uint64_t id) const{
+		Bindings map; return id && decodeBindings(records,index,map,[](){ return true; }) && map.lookup(layer,key)==id;
+	}
 	explicit OathBoundRegistryRecords(OathBindingPolicy policy):policy_(policy){}
 	template<class Records> bool initialize(Records& records,Image& image) const{
 		if(records.size()!=Slots+2 || !policy_.valid()){ return false; }

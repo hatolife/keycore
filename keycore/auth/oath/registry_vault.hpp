@@ -14,7 +14,8 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 	Rng& rng_;
 	Guard guard_;
 	Registry registry_;
-	bool busy_=false;
+	bool busy_=false,physical_=false;
+	unsigned layer_=0,key_=0;
 	struct State { Records records{}; OathRegistryIndex<Slots> index; std::uint32_t generation=0; std::uint64_t id=0; bool attempted=false; };
 	State* active_=nullptr;
 	struct Release { bool& busy; State*& active; ~Release(){ active=nullptr; busy=false; } };
@@ -31,6 +32,8 @@ public:
 	OathRegistryVault(Store& store,const SecretBuffer<32>& dek,Aead& aead,Rng& rng,Guard guard,Registry registry=Registry{}):store_(store),dek_(dek),aead_(aead),rng_(rng),guard_(guard),registry_(registry){}
 	OathRegistryVault(const OathRegistryVault&)=delete;
 	OathRegistryVault& operator=(const OathRegistryVault&)=delete;
+	// 物理取得の選択位置を固定し、同じ認証済みスナップショットで照合する。
+	bool requirePhysicalBinding(unsigned layer,unsigned key){ if(busy_ || layer>=32 || key>=64){ return false; } physical_=true; layer_=layer; key_=key; return true; }
 	// 真正な初回登録だけを許すStoreへ空の台帳を渡す。物理IDは信頼済み設定から供給する。
 	OwnerLogWrite provisionEmpty(const std::array<std::uint32_t,std::tuple_size<Records>::value>& physicalIds){
 		if(busy_ || !guard_()){ return OwnerLogWrite::Denied; }
@@ -93,7 +96,7 @@ public:
 		if(busy_ || !id || !guard_()){ return false; }
 		busy_=true; Release release{busy_,active_}; SecretBuffer<N> snapshot; State s;
 		if(!load(snapshot,s)){ return false; }
-		const auto slot=s.index.find(id); if(slot==Slots){ return false; }
+		const auto slot=s.index.find(id); if(slot==Slots || (physical_ && !registry_.matchesBinding(s.records,s.index,layer_,key_,id)) || !guard_()){ return false; }
 		s.id=id; active_=&s; const auto& r=s.records[slot+1]; return fn(r.data,r.size,s.generation) && guard_();
 	}
 	// 借用中の同じID・世代・旧カウンターについて一度だけ原子的に保存する。

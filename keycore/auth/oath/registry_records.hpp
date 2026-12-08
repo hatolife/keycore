@@ -12,6 +12,10 @@ template<std::size_t Slots> class OathRegistryRecords {
 	}
 public:
 	using Image=typename Index::Image;
+	static constexpr bool SupportsBindings=false;
+	// 従来のホスト評価用台帳は永続割当を持たない。
+	template<class Records> static bool matchesBinding(const Records&,const Index&,unsigned,unsigned,std::uint64_t){ return true; }
+	template<class Records> static bool setBinding(Records&,Image&,unsigned,unsigned,std::uint64_t){ return false; }
 	// 外側の保存庫が物理IDと容量を検証した後に、全レコードの論理整合性を検査する。
 	template<class Records> static bool decode(const Records& records,Index& out){
 		if(records.size()!=Slots+1){ return false; }

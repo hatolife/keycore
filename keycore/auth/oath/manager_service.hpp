@@ -14,9 +14,9 @@ struct OathManagerReply {
 	std::uint64_t id=0; unsigned digits=0; SecretBuffer<8> code; OathCodeWindow window{};
 	void clear(){ id=0; digits=0; code.clear(); window={}; }
 };
-template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class Clock,class Calculate> class OathManagerService {
+template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class Clock,class Calculate,class Registry=OathRegistryRecords<Slots>> class OathManagerService {
 	ManagerAccess& access_; ManagerOwnerSession& owner_; ManagerWriteCoordinator& coordinator_; ManagerSecretLifecycle& lifecycle_;
-	Store& store_; Aead& aead_; Rng& rng_; Clock& clock_; Calculate calculate_;
+	Store& store_; Aead& aead_; Rng& rng_; Clock& clock_; Calculate calculate_; Registry registry_;
 	OathManagerReservation<ManagerSecretLifecycle> reservation_;
 	OathClock time_; OathRecordOutput output_; OathPhysicalTrigger physical_;
 	std::uint64_t preparedAt_=0,preparedHidId_=0,preparedHidUsb_=0;
@@ -31,7 +31,7 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 	}
 public:
 	using Entries=std::array<OathRegistryEntry,Slots>;
-	OathManagerService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Store& store,Aead& aead,Rng& rng,Clock& clock,Calculate calculate):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),store_(store),aead_(aead),rng_(rng),clock_(clock),calculate_(calculate),reservation_(access,owner,coordinator,lifecycle){}
+	OathManagerService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Store& store,Aead& aead,Rng& rng,Clock& clock,Calculate calculate,Registry registry=Registry{}):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),store_(store),aead_(aead),rng_(rng),clock_(clock),calculate_(calculate),registry_(registry),reservation_(access,owner,coordinator,lifecycle){}
 	OathManagerService(const OathManagerService&)=delete;
 	OathManagerService& operator=(const OathManagerService&)=delete;
 	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); }
@@ -41,7 +41,7 @@ public:
 	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); return coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lifecycle_.featureLease(n); }
 	// 通常のHTTP経路ではHIDを予約しない。明示選択の内部経路はprepareHidを使う。
 	std::uint64_t prepare(const ManagerHttpPeer& p,const OathManagerRequest& request,const std::uint8_t* data=nullptr,std::size_t size=0){
-		const auto current=clock_(); if(request.kind==ManagerWriteKind::RequestOtpHidFresh || !time_.observe(current)){ return 0; }
+		const auto current=clock_(); if(request.kind==ManagerWriteKind::RequestOtpHidFresh || (request.kind==ManagerWriteKind::SetOtpBinding && !Registry::SupportsBindings) || !time_.observe(current)){ return 0; }
 		const auto id=reservation_.prepare(p,request,data,size,static_cast<std::uint32_t>(current)); if(id){ preparedAt_=current; clearHidReservation(); } return id;
 	}
 	// usbは信頼済みキーボードPortの現用接続世代。HTTP本文から取得しない。
@@ -69,7 +69,7 @@ public:
 			const auto live=[&](const OathHidScope& s){ return permit() && hidLive(s,usbNow()); };
 			if(!live(scope)){ return false; }
 			return lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){
-				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard)> vault(store_,dek,aead_,rng_,guard);
+				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_);
 				bool consumed=false;
 				const auto grant=[&](std::uint64_t selected,OathOutput mode,OathEvidence& evidence){
 					if(consumed || selected!=r.id || mode!=OathOutput::ManagerHid || !guard() || !live(scope)){ return false; }
@@ -98,7 +98,8 @@ public:
 		bool queued=false;
 		const bool ok=coordinator_.withPhysicalOtp([&](){ return now(); },permit,[&](auto guard){
 			return lifecycle_.withFeatureKeyGuarded(scope.lease,[&](){ return now(); },guard,[&](const SecretBuffer<32>& dek,auto keyGuard){
-				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(keyGuard)> vault(store_,dek,aead_,rng_,keyGuard);
+				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(keyGuard),Registry> vault(store_,dek,aead_,rng_,keyGuard,registry_);
+				if(!vault.requirePhysicalBinding(context.layer,selected.key)){ return false; }
 				bool consumed=false;
 				const auto grant=[&](std::uint64_t id,OathOutput mode,OathEvidence& evidence){
 					if(consumed || id!=scope.id || mode!=OathOutput::PhysicalHid || !keyGuard()){ return false; }
@@ -141,7 +142,7 @@ public:
 		if(!session || !lease || !fido){ return false; }
 		const auto lock=coordinator_.beginRead(now()); if(!lock){ return false; }
 		const auto permit=[&](){ return peer(p) && owner_.sessionId(p.channel,now())==session && lifecycle_.managerLease(p.channel,now())==lease && coordinator_.fidoGeneration()==fido; };
-		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){ OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard)> vault(store_,dek,aead_,rng_,guard); return vault.list(out,generation); });
+		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){ OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_); return vault.list(out,generation); });
 		const bool finished=coordinator_.finishRead(lock);
 		if(!ok || !finished || !permit()){ out={}; generation=0; return false; } return true;
 	}
@@ -156,10 +157,11 @@ public:
 				synchronized=time_.synchronize(current,r.utcMs+elapsed,static_cast<std::uint32_t>(uncertainty),true,true); result=synchronized?W::Saved:W::Failed; return synchronized;
 			}
 			return lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){
-				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard)> vault(store_,dek,aead_,rng_,guard);
+				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_);
 				switch(r.kind){
 				case ManagerWriteKind::RegisterOtp: result=vault.insert(r.generation,record,candidate.id); break;
 				case ManagerWriteKind::DeleteOtp: result=vault.erase(r.generation,r.id); break;
+				case ManagerWriteKind::SetOtpBinding: result=vault.setBinding(r.generation,r.layer,r.key,r.id); break;
 				case ManagerWriteKind::ReadOtpCodeFresh: {
 					const auto mode=r.copy?OathOutput::Copy:OathOutput::Display; std::uint32_t code=0; OathCodeCleanup cleanup(code); bool consumed=false;
 					const auto grant=[&](std::uint64_t selected,OathOutput m,OathEvidence& evidence){ if(consumed || selected!=r.id || m!=mode || !guard()){ return false; } consumed=true; evidence={true,true,true,false,false}; return true; };
