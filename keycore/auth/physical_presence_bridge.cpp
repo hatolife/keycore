@@ -10,7 +10,7 @@ keycore::PresenceBoard board;
 bool active=false;
 keycore::PresenceEvent notice=keycore::PresenceEvent::Idle;
 std::uint32_t noticeGeneration=0,noticeAt=0;
-#ifdef SS44_FIDO_LOCAL_PRESENCE
+#if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
 bool boardConfigured=false;
 #endif
 bool online(){ return tud_mounted() && !tud_suspended(); }
@@ -26,7 +26,7 @@ bool configurePresence(const PresenceBoard& next){
 	if(next.policy.mode==PresenceMode::Dedicated && !next.dedicatedAvailable){ return false; }
 	if(next.policy.mode!=PresenceMode::Bootsel && !next.read){ return false; }
 	board=next;
-#ifdef SS44_FIDO_LOCAL_PRESENCE
+#if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
 	boardConfigured=true;
 #endif
 	return true;
@@ -46,7 +46,7 @@ extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
 	if(active){ return false; }
 	notice=keycore::PresenceEvent::Idle; noticeGeneration=keycore_usb_generation(); noticeAt=now;
 	if(!online()){ return false; }
-#ifdef SS44_FIDO_LOCAL_PRESENCE
+#if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
 	if(!boardConfigured){ return false; }
 #endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
