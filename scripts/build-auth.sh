@@ -314,7 +314,13 @@ if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLE
 if [ "$ram_config" = 1 ] || [ "$ss44_presence" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
 if [ "$write_save" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_SAVE_WRITE=ON; fi
 # GCCの関数単位フレーム情報を明示評価時だけ生成する。実行時ピークとは別に扱う。
-if [ "$memory_eval" = 1 ]; then python3 "$root/scripts/stage-runtime-memory.py" "$source"; fi
+if [ "$memory_eval" = 1 ]; then
+	python3 "$root/scripts/stage-runtime-memory.py" "$source"
+	set -- "$@" "-DKEYCORE_RUNTIME_HEAP_BUDGET_BYTES=${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES-270336}"
+elif [ "${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES+x}" = x ]; then
+	printf 'Heap budget requires runtime memory evaluation\n' >&2
+	exit 2
+fi
 stack_report=${KEYCORE_STACK_USAGE_REPORT:-0}
 case "$stack_report" in
 	0) ;;

@@ -13,7 +13,7 @@ typedef struct {
 	uint32_t capacity, painted_words, peak, samples, launches, invalid, bottom_touched;
 } keycore_stack_metrics_t;
 typedef struct {
-	uint32_t capacity, current, peak, requests, failed, invalid;
+	uint32_t capacity, current, peak, requests, failed, invalid, budget, budget_rejected;
 } keycore_heap_metrics_t;
 typedef struct {
 	uint32_t version;

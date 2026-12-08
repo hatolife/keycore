@@ -1,4 +1,6 @@
 #include "runtime_memory_metrics.h"
+#include "runtime_heap_budget.h"
+#include <errno.h>
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
 #include "hardware/structs/mpu.h"
@@ -9,7 +11,7 @@
 #endif
 extern char __StackBottom, __StackTop, __StackOneBottom, __StackOneTop, __end__, __HeapLimit;
 // デバッガーで停止状態の数値だけを取得する。通信APIや秘密のダンプを追加しない。
-volatile keycore_runtime_memory_t keycore_runtime_memory={.version=1};
+volatile keycore_runtime_memory_t keycore_runtime_memory={.version=2};
 static uint32_t last_core0_sample;
 // スタックの書込み・走査中は現在コアの割込みを停止する。別コアの領域は操作しない。
 static void observe_stack(int begin){
@@ -47,8 +49,20 @@ void keycore_runtime_memory_sample(void){
 // 固定SDKのmalloc mutexによる既存の直列化を維持する。直接の並行_sbrkは対象外とする。
 extern void* __real__sbrk(int incr);
 void* __wrap__sbrk(int incr){
+	const uintptr_t start=(uintptr_t)&__end__, end=(uintptr_t)&__HeapLimit;
+	const uint32_t configured=KEYCORE_RUNTIME_HEAP_BUDGET_BYTES;
+	volatile keycore_heap_metrics_t* m=&keycore_runtime_memory.heap;
+	const uintptr_t current=(uintptr_t)__real__sbrk(0);
+	m->budget=configured;
+	if(end>=start && end-start<configured){ m->budget=(uint32_t)(end-start); }
+	if(!keycore_heap_budget_allows(start,end,current,configured,incr)){
+		keycore_memory_increment(&m->budget_rejected);
+		keycore_heap_observe(m,start,end,current,1);
+		errno=ENOMEM;
+		return (void*)-1;
+	}
 	void* result=__real__sbrk(incr);
-	void* current=__real__sbrk(0);
-	keycore_heap_observe(&keycore_runtime_memory.heap,(uintptr_t)&__end__,(uintptr_t)&__HeapLimit,(uintptr_t)current,result==(void*)-1);
+	keycore_heap_observe(m,start,end,(uintptr_t)__real__sbrk(0),result==(void*)-1);
+	if(result==(void*)-1){ errno=ENOMEM; }
 	return result;
 }
