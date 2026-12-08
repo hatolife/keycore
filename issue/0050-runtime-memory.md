@@ -90,3 +90,16 @@ __end__=0x20037adc、__HeapLimit=0x2003c000。ALLOCにcore1予約は含まれcor
 - mallinfoは観測時点のアロケータ集計であり、割当ごとの最大使用量・最大連続空き・全割当失敗を捕捉しない。lwIPの独立プール等は別計測が必要。TinyCBOR・Mbed TLS・Newlib・SDKの全経路の失敗復帰は未確認。IRQ内mallocは外側SDK mutex到達前の制約も残る。実機での故障時入力維持、コア再起動とロック所有権、断片化・長時間負荷・割込み最悪ネストは未検証。
 - 未監査経路のPICO_MALLOC_PANICを解除しない。通常版の既定値・Secure有効化条件を変更しない。新たな割当回復を有効にする際は呼出し元と下流のエラー処理・0033の消去を検査する。
 - 実機計測手順と記録項目を[0073](0073-runtime-memory-hardware.md)に追加。実機でしか判定できない予算・余裕・動作時間は同票で評価する。結果を0050の予算決定に戻す。実機試験のみ残ったとはみなさず、非実機の監査・不足実装も0050で継続する。
+
+
+### 隔離ROSC 3構成の実行時RAM評価版
+
+[48001532664](https://github.com/hatolife/keycore/actions/runs/48001532664) 成功。artifact-build 2db0fc24f0ac4099df77ba55e19d8b31b53d6090（main b5362129737c778f9beaf9843c07f7c22293ba06相当）、artifact 16141447252、ZIP SHA256 98754c576c2650c6c576a26043dfbf886ce2e6f9e731d4ea08f1627d6145007f。各構成UF2/ELF/逆アセンブル9ファイルのSHA256照合合格。全3構成でcore0=8192B、core1=16384B、_sbrk/内部malloc排他/限定callocの実リンク確認。通常版・製品Secure有効化条件は変更しない。
+
+| 構成 | Flash payload B | ALLOC RAM B | ヒープ範囲B |
+|---|---:|---:|---:|
+| Pico minimal ROSC | 475136 | 110688 | 151452 |
+| Pico integrated ROSC | 483840 | 121192 | 140948 |
+| SS44 split-v2 ROSC | 507904 | 123480 | 138660 |
+
+3UF2 SHA256は順に410dc587f5f4af99a63859e10bd3295483188d40cfd6ef6399bf4202e0d910ea、30f5c72ea44d54b936799a46bb47f7661a23889b56b7a71e718facf1ea14263d、6c0fdc295ab8a85555d17ae58dbd7f3530373de53eb28080f7c10aa9d3848394。SS44全入力拡張と合わせ4構成の静的基準値が揃った。実行時安全予算・独立プール・IRQ/入力継続は未確定。これらは実アカウントに使用しない評価専用生成物。
