@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 保護保存ログのスタック削減・読戻し故障注入合格。製品資源/独立アンカー・実master配線・固定依存回帰/ARM残り。
+進捗: 保護ペアログの画像複製削減・電断/比較故障回帰合格。製品資源/独立アンカー・実master配線・固定依存回帰/ARM残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -267,3 +267,9 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 - [7bcda4d](https://github.com/hatolife/keycore/commit/7bcda4d3a35230d223f0f99fffb035bcd6dbde1a): ManagerOwnerAnchoredLogのヘッダー検査用一時領域を8Bに縮小し、全ページの書込み読戻しを元画像と比較後、同一画像のMACを再検証する。旧画像の一時領域の生存期間も短縮。アンカー比較交換・許可検査・保存形式は変更しない。
 - GCC/Clang C++14 -O1 ASan/UBSan（実OpenSSL HMAC-SHA256、模擬Flash/アンカー）で既存/変更後試験各2/2 PASS。非現用512Bフレームの全512バイト個別不一致と全2ページ読戻し失敗時の旧確定状態維持を追加確認。GCC -Os -fstack-usageの512Bフレーム例でappend 1424→912B、valid 592→96B、scan 560→576B。個別関数のホスト値でありARMや全コールチェーンの最大値ではない。試験対象のblob一致を確認。
 - 0098の成立性評価は完了したが採用部品はなく、独立アンカーの実装・採用判断は0092へ移管された。製品の保護条件を緩和せず、通常構成のOATH無効を維持。実Secure通信・製品用保護Store/master配線、追加作業領域削減、固定依存全体回帰・ARM生成が未完了。実機は0070で追跡する。
+
+### 2026-12-08 保護ペアログの期待画像複製削減
+
+- [afadded](https://github.com/hatolife/keycore/commit/afaddedb12abeb74cab8209aed538ace99e235cc): ManagerOwnerAnchoredLogの認証済みフレーム走査を共有し、期待画像との比較ではPayloadを複製しない。ManagerPairedLogのappendは両領域の認証/一致確認後に期待画像を借用し、同じアンカーCASで確定する。保存形式・権限検査・非再入前提は維持。
+- GCC/Clang C++14 ASan/UBSanで変更前後manager_paired_log各2/2 PASS（既設libmbedcrypto.so.16、SHA256の局所ABI宣言、固定版ソースの全試験ではない）、変更後manager_owner_anchored_log 2/2 PASS（OpenSSL HMAC-SHA256）。初回/更新全書込み境界、片側の期待値不一致、同一画像の書込み抑止、片側破損時の故障停止、確定不明・権限失効を確認。GCC -Os -fstack-usage、Owner252B/Data93Bの試験構成でManagerPairedLog::append 1520→1200B。ARM/製品容量・全コールチェーンの値ではない。試験対象の3変更blob一致を確認。
+- 製品用独立アンカー（0092）、実Secure/master配線、資源評価、固定依存全回帰・ARM生成は未完了。実機は0070。機密機能の有効化条件は緩和しない。
