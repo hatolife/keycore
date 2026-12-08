@@ -1,4 +1,5 @@
 #include "manager_http_fido_presence.hpp"
+#include <keycore/manager_config_approval.hpp>
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -93,5 +94,21 @@ void testDelivery(){
 	Fixture f; f.login(); assert(f.request("/api/v1/fido-presence-prepare",f.record.data(),16)==H::Ok && !f.complete(false)); f.prepare();
 	assert(f.request("/api/v1/fido-presence-auth-begin",f.target.data(),8)==H::Ok); auto auth=static_cast<std::uint32_t>(f.number(4)); assert(!f.complete(false) && !f.owner.complete(1,auth,true,f.port.now)); f.prepare();
 }
+void testConfigConflict(){
+	Fixture f; f.login();
+	const ConfigApprovalPolicy policy{{ConfigGestureKind::ChordHold,3,3000,150}};
+	ConfigApprovalSettings settings(f.access,policy,ConfigAllowedKeys,[](const ConfigApprovalPolicy&){ return true; });
+	ManagerConfigApproval config(settings,f.coordinator);
+	const auto id=config.prepare(1,T::VerifiedHttps,policy,f.port.now); assert(id);
+	const auto attempt=config.beginReauth(1,id,T::VerifiedHttps,f.port.now); assert(attempt);
+	const auto ticket=f.coordinator.beginAuthentication(1,T::VerifiedHttps,attempt,f.port.now); assert(ticket);
+	// 設定承認側も再認証中の確定失敗で共有予約を残さない。
+	assert(!config.commit(1,id,T::VerifiedHttps,f.port.now,true,true));
+	assert(!f.coordinator.canContinue(ticket,f.port.now));
+	assert(!f.owner.complete(1,attempt,true,f.port.now) && f.coordinator.finishAuthentication(ticket,false));
+	f.prepare(); f.grant(); assert(f.queue()==H::Ok && f.complete());
+	assert(!config.prepare(1,T::VerifiedHttps,policy,f.port.now));
+	assert(f.http.advance() && applied==1);
 }
-int main(){ testNormal(); testDenied(); testDelivery(); }
+}
+int main(){ testNormal(); testDenied(); testDelivery(); testConfigConflict(); }
