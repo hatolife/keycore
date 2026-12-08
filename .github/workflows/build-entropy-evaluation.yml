@@ -34,7 +34,11 @@ jobs:
           export KEYCORE_STACK_USAGE_REPORT=1
           suffix=
           export KEYCORE_RUNTIME_STACK_EVALUATION=0
-          if [ -f .ci/entropy-build-request.txt ] && grep -qx 'variant=runtime-stack' .ci/entropy-build-request.txt; then
+          export KEYCORE_RUNTIME_MEMORY_EVALUATION=0
+          if [ -f .ci/entropy-build-request.txt ] && grep -qx 'variant=runtime-memory' .ci/entropy-build-request.txt; then
+            export KEYCORE_RUNTIME_STACK_EVALUATION=1 KEYCORE_RUNTIME_MEMORY_EVALUATION=1
+            suffix=-stack16-8-memory-evaluation
+          elif [ -f .ci/entropy-build-request.txt ] && grep -qx 'variant=runtime-stack' .ci/entropy-build-request.txt; then
             export KEYCORE_RUNTIME_STACK_EVALUATION=1
             suffix=-stack16-8
           fi
@@ -55,7 +59,12 @@ jobs:
             dst="artifacts/$(basename "$dir")"
             mkdir -p "$dst"
             cp "$dir/pico_fido.uf2" "$dir/size.json" "$dir/elf-size.json" "$dir/stack-usage.json" "$dir/source-revisions.txt" "$dst/"
-            (cd "$dst" && sha256sum pico_fido.uf2 > SHA256SUMS)
+            if [ "$KEYCORE_RUNTIME_MEMORY_EVALUATION" = 1 ]; then
+              cp "$dir/runtime-memory.elf" "$dir/runtime-memory-sbrk.txt" "$dst/"
+              (cd "$dst" && sha256sum pico_fido.uf2 runtime-memory.elf runtime-memory-sbrk.txt > SHA256SUMS)
+            else
+              (cd "$dst" && sha256sum pico_fido.uf2 > SHA256SUMS)
+            fi
             git rev-parse HEAD > "$dst/keycore-commit.txt"
           done
       - uses: actions/upload-artifact@v4

@@ -93,6 +93,14 @@ for _name, _replacements in ERROR_PATCHES.items():
 	PATCHES[_name] = PATCHES.get(_name, ()) + _replacements
 
 
+# 乱数隔離評価側はトークン再生成の戻り値も検査する。その検査を維持して確保順だけを変更する。
+ENTROPY_CONFIG_RESET = (
+	'            resetPersistentPinUvAuthToken();\n            resetPinUvAuthToken();',
+	'            if (resetPersistentPinUvAuthToken() != 0 || resetPinUvAuthToken() != 0) { CBOR_ERROR(CTAP2_ERR_PROCESSING); }',
+	'            if (resetPersistentPinUvAuthToken() != 0 || resetPinUvAuthToken() != 0) { free(dataf); CBOR_ERROR(CTAP2_ERR_PROCESSING); }',
+)
+
+
 USB = 'pico-keys-sdk/src/usb/usb.c'
 HID = 'pico-keys-sdk/src/usb/hid/hid.c'
 USB_MASKS = {
@@ -161,6 +169,10 @@ def stage(root, static_usb=True):
 		path = root / name
 		text = path.read_text(encoding='utf-8')
 		for old, new in replacements:
+			if name == 'src/fido/cbor_config.c' and ENTROPY_CONFIG_RESET[0] in old:
+				alternate = old.replace(ENTROPY_CONFIG_RESET[0], ENTROPY_CONFIG_RESET[1])
+				if text.count(alternate) == 1 and text.count(old) == 0:
+					old, new = alternate, new.replace(ENTROPY_CONFIG_RESET[0], ENTROPY_CONFIG_RESET[2])
 			if text.count(old) != 1 or new in text:
 				raise ValueError('Unexpected or already patched allocation site: ' + name)
 			text = text.replace(old, new, 1)

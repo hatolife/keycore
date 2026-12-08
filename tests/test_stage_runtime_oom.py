@@ -48,6 +48,19 @@ class StageRuntimeOomTest(unittest.TestCase):
 				for _, new in replacements:
 					self.assertEqual(text.count(new), 1)
 
+	def test_entropy_config_reset(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			self.fixture(root)
+			path = root/'src/fido/cbor_config.c'
+			old, alternate, expected = MODULE.ENTROPY_CONFIG_RESET
+			text = path.read_text(encoding='utf-8').replace(old, alternate)
+			path.write_text(text, encoding='utf-8')
+			MODULE.stage(root, static_usb=False)
+			text = path.read_text(encoding='utf-8')
+			self.assertIn(expected, text)
+			self.assertLess(text.index('uint8_t *dataf ='), text.index(expected))
+
 	def test_static_usb_counts(self):
 		for mask, hid, total, config in ((list(MODULE.USB_MASKS)[0], 1, 1, False), (list(MODULE.USB_MASKS)[1], 3, 3, True), (list(MODULE.USB_MASKS)[2], 2, 3, False)):
 			with self.subTest(mask=mask), tempfile.TemporaryDirectory() as tmp:
