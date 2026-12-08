@@ -3,6 +3,7 @@
 #include <registry_vault.hpp>
 #include <vault_key.hpp>
 #include <record_output.hpp>
+#include <paired_data_transition.hpp>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/md.h>
@@ -113,4 +114,60 @@ void testRegistry(){
 	flash.budget=Frame; CHECK(vault.erase(4,id)==W::Saved); OathKeyBindings<4> map; std::uint32_t generation=0; CHECK(vault.readBindings(map,generation) && generation==5 && !map.lookup(0,3) && !vault.withRecord(id,[](auto,auto,auto){ return true; }));
 	for(const auto& slot:flash.slots){ CHECK(std::search(slot.begin(),slot.end(),p+544,p+564)==slot.end()); }
 }
-int main(){ testRegistry(); std::cout<<"OATH anchored registry PASS\n"; }
+struct PairAnchor {
+	ManagerPairAnchor current{}; bool uncertain=false,committed=false;
+	bool load(ManagerPairAnchor& out){ out=current; return true; }
+	template<class Guard> OwnerAnchorWrite replace(const ManagerPairAnchor& before,const ManagerPairAnchor& after,Guard guard){
+		if(!(before==current)){ return OwnerAnchorWrite::Conflict; } if(!guard()){ return OwnerAnchorWrite::Denied; }
+		if(!uncertain || committed){ current=after; } if(uncertain){ return OwnerAnchorWrite::Uncertain; } return OwnerAnchorWrite::Saved;
+	}
+};
+void testPair(){
+	using Codec=OathPairedData<64,N>; using Pair=ManagerPairedLog<252,Codec::Image{}.size(),Page,Flash,Auth,Flash,Auth,PairAnchor>;
+	Flash ownerFlash,dataFlash; Auth ownerAuth,dataAuth; ownerAuth.key.fill(0x42); dataAuth.key.fill(0x43); PairAnchor anchor; Rng rng; Aead aead; bool virgin=true,permit=true;
+	Pair pair(ownerFlash,ownerAuth,dataFlash,dataAuth,anchor); const auto guard=[&](){ return permit; };
+	SecretBuffer<32> root,newRoot,dek,newDek; std::memset(root.data(),0x11,32); std::memset(newRoot.data(),0x22,32);
+	std::array<std::uint8_t,16> vaultId{}; vaultId.fill(7); const VaultDataBinding gb{vaultId,10,1},ob{vaultId,20,1};
+	const std::array<VaultSnapshotSpec,1> gs{{{1,8}}}; const std::array<VaultSnapshotSpec,4> os{{{1,32},{2,OathRecordBytes},{3,OathRecordBytes},{4,OathBindingImage<4>::Bytes}}};
+	VaultSnapshot<64,1> gf(gs); VaultSnapshot<N,4> of(os); const std::uint8_t value[]={1,2,3}; const VaultSnapshot<64,1>::Records gr{{{1,value,3}}};
+	const Registry registry({0x53533434u,5,44,0x3fffffu&~((1u<<18)|(1u<<20)|(1u<<21))});
+	Pair::Payload first; first.owner.fill(0x31);
+	CHECK((prepareOathPairedData<64,N>(first.data,gb,ob,root,gf,gr,of,{{1,2,3,4}},registry,aead,rng,guard)));
+	// 初回登録の途中では所有者側も公開しない。
+	for(std::size_t cut:{std::size_t(0),Frame-1,Frame}){
+		auto f=ownerFlash,d=dataFlash; auto h=anchor; d.budget=cut; Pair writer(f,ownerAuth,d,dataAuth,h); CHECK(writer.append(nullptr,first,guard)==(cut==Frame?W::Saved:W::Failed));
+		Pair restored(f,ownerAuth,d,dataAuth,h); Pair::Payload image; CHECK(restored.load(image)==(cut==Frame?OwnerLogState::Ready:OwnerLogState::Empty));
+	}
+	CHECK(pair.append(nullptr,first,guard)==W::Saved); virgin=false;
+	using GV=OathPairedDataView<Pair,64,N,false>; using OV=OathPairedDataView<Pair,64,N,true>;
+	GV gv(pair); OV ov(pair); using GS=OathPairedSnapshotStore<64,N,1,Pair,Virgin,false>; using OS=OathPairedSnapshotStore<64,N,4,Pair,Virgin,true>;
+	GS general(gv,{virgin},gs,vaultId,10); OS oath(ov,{virgin},os,vaultId,20); CHECK(OathVaultKey(vaultId,20).derive(dek,root));
+	using Vault=OathRegistryVault<N,2,OS,Aead,Rng,decltype(guard),Registry>; Vault vault(oath,dek,aead,rng,guard,registry);
+	CHECK(vault.verify()); SecretBuffer<64> plain; std::uint32_t gen=0; CHECK(general.load(plain,gen,root,aead,guard) && gen==1);
+	SecretBuffer<OathRecordBytes> record; auto* p=record.data(); p[0]='K'; p[1]='C'; p[2]='O'; p[3]='A'; p[4]=1; p[5]=static_cast<std::uint8_t>(OathKind::Hotp); p[7]=6; p[10]=20; p[14]=1; p[288]='a'; std::memcpy(p+544,"12345678901234567890",20);
+	std::uint64_t id=0; dataFlash.budget=Frame; CHECK(vault.insert(1,record,id)==W::Saved && id==1); dataFlash.budget=Frame; CHECK(vault.setBinding(2,0,3,id)==W::Saved);
+	Pair::Payload current; CHECK(pair.load(current)==OwnerLogState::Ready && current.owner==first.owner); Codec::General beforeGeneral{},afterGeneral{}; Codec::Oath beforeOath{},afterOath{};
+	CHECK(Codec::decode(first.data,beforeGeneral,beforeOath) && Codec::decode(current.data,afterGeneral,afterOath) && beforeGeneral==afterGeneral && beforeOath!=afterOath);
+	// 一般データ更新と所有者側だけの資格情報更新でOATH暗号文を保持する。
+	const std::uint8_t changedValue[]={4,5}; const VaultSnapshot<64,1>::Records changedRecords{{{1,changedValue,2}}}; dataFlash.budget=Frame;
+	CHECK(general.replace(1,root,changedRecords,aead,rng,guard)==W::Saved);
+	CHECK(pair.load(current)==OwnerLogState::Ready && current.owner==first.owner && Codec::decode(current.data,beforeGeneral,beforeOath) && beforeOath==afterOath);
+	Pair::Payload credential=current; credential.owner.fill(0x32); ownerFlash.budget=Frame; CHECK(pair.append(&current,credential,guard)==W::Saved && pair.load(current)==OwnerLogState::Ready && current.data==credential.data && current.owner==credential.owner);
+	const auto transform=[](auto&,const auto&,const auto&){ return true; }; auto latest=ob; latest.generation=3; auto latestGeneral=gb; latestGeneral.generation=2; Pair::Payload next=current; next.owner.fill(0x33);
+	CHECK((!rekeyOathPairedData<64,N>(next.data,current.data,latestGeneral,ob,root,newRoot,gf,of,registry,aead,rng,transform,guard)) && next.data==current.data);
+	CHECK((rekeyOathPairedData<64,N>(next.data,current.data,latestGeneral,latest,root,newRoot,gf,of,registry,aead,rng,transform,guard)));
+	CHECK(OathVaultKey(vaultId,20).derive(newDek,newRoot));
+	// データ書込み中断時は旧所有者・旧一般データ・旧OATH画像を一括復元する。
+	for(std::size_t cut:{std::size_t(0),std::size_t(256),Frame-1,Frame}){
+		auto f=ownerFlash,d=dataFlash; auto h=anchor; f.budget=Frame; d.budget=cut; Pair writer(f,ownerAuth,d,dataAuth,h); CHECK(writer.append(&current,next,guard)==(cut==Frame?W::Saved:W::Failed));
+		Pair restored(f,ownerAuth,d,dataAuth,h); Pair::Payload image; CHECK(restored.load(image)==OwnerLogState::Ready && image.owner==(cut==Frame?next.owner:current.owner) && image.data==(cut==Frame?next.data:current.data));
+	}
+	for(bool committed:{false,true}){
+		auto f=ownerFlash,d=dataFlash; auto h=anchor; f.budget=d.budget=Frame; h.uncertain=true; h.committed=committed; Pair writer(f,ownerAuth,d,dataAuth,h); CHECK(writer.append(&current,next,guard)==W::Uncertain && writer.commitUncertain());
+		Pair restored(f,ownerAuth,d,dataAuth,h); Pair::Payload image; CHECK(restored.load(image)==OwnerLogState::Ready && image.owner==(committed?next.owner:current.owner) && image.data==(committed?next.data:current.data));
+	}
+	ownerFlash.budget=dataFlash.budget=Frame; CHECK(pair.append(&current,next,guard)==W::Saved);
+	CHECK(!vault.verify()); Vault changed(oath,newDek,aead,rng,guard,registry); OathKeyBindings<4> map; CHECK(changed.readBindings(map,gen) && gen==4 && map.lookup(0,3)==id);
+	CHECK(!general.load(plain,gen,root,aead,guard) && general.load(plain,gen,newRoot,aead,guard) && gen==3);
+}
+int main(){ testRegistry(); testPair(); std::cout<<"OATH anchored registry PASS\n"; }
