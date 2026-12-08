@@ -52,6 +52,8 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual(image[24+896+48+104:], bytes(2000))
 		self.assertEqual(report['converted_extensions'], {'combos': 1, 'macro_steps': 6, 'one_shot': 2, 'overrides': 1})
 		self.assertTrue(report['extension_behavior_differences'])
+		self.assertEqual(len(report['one_shot_behavior_differences']), 3)
+		self.assertIn('does not support One Shot locks', report['one_shot_behavior_differences'][0])
 		self.assertEqual(keys[12+2*4:12+5*4], bytes(12))
 		# 物理順序変更をすべてのトリガーに適用する。
 		_, _, reverse = parts(convert_complete(data, [(0, k) for k in reversed(range(44))])[0])

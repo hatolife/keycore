@@ -281,6 +281,11 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 			report['unconverted_settings'].pop(name, None)
 	report['converted_timing_settings'] = converted_timing
 	report['extension_behavior_differences'] = bool(ext)
+	report['one_shot_behavior_differences'] = [
+		'KeyCore does not support One Shot locks; repeated presses refresh the timeout.',
+		'Only a resolved ordinary non-dual key consumes the reservation; Tap/Hold, Tap Dance, Combo and Macro outputs do not.',
+		'Modifiers accumulate, the last nonzero layer wins, and the latest trigger sets the shared timeout.'
+	] if triggers else []
 	return image, report
 
 
