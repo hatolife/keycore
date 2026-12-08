@@ -20,7 +20,13 @@ template<class Port,class Ui=ManagerHttpOwnerUi> class ManagerHttpSecureOwnerPag
 	static ManagerHttpRoute vaultRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/vault-unlock","/api/v1/vault-lock"}; return restrictRoute(r,vault,paths,2); }
 	static ManagerHttpRoute recoveryRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-recovery-prepare","/api/v1/owner-recovery-begin","/api/v1/owner-recovery-token","/api/v1/owner-recovery-confirm","/api/v1/owner-recovery-commit","/api/v1/owner-recovery-status","/api/v1/owner-recovery-cancel"}; return restrictRoute(r,recovery,paths,7); }
 	static bool oath(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/oath-list") || r.path.equals("/api/v1/oath-prepare") || r.path.equals("/api/v1/oath-auth-begin") || r.path.equals("/api/v1/oath-commit") || r.path.equals("/api/v1/oath-cancel")); }
-	static ManagerHttpRoute oathRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/oath-list","/api/v1/oath-prepare","/api/v1/oath-auth-begin","/api/v1/oath-commit","/api/v1/oath-cancel"}; return restrictRoute(r,oath,paths,5); }
+	static bool oathWithBindings(const ManagerHttpRequest& r){ return oath(r) || (r.post && r.path.equals("/api/v1/oath-bindings")); }
+	// 旧評価用の未割当サービスを維持し、対応するサービスにだけ割当一覧を公開する。
+	static ManagerHttpRoute oathRoute(ManagerHttpRoute r){
+		const char* paths[]={"/api/v1/oath-list","/api/v1/oath-prepare","/api/v1/oath-auth-begin","/api/v1/oath-commit","/api/v1/oath-cancel","/api/v1/oath-bindings"};
+		if(r.context && r.matches && r.matches({true,{paths[5],std::strlen(paths[5])},{}})){ return restrictRoute(r,oathWithBindings,paths,6); }
+		return restrictRoute(r,oath,paths,5);
+	}
 	const ManagerHttpRoute routes_[5];
 	ManagerHttpRouter<5> router_;
 	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }

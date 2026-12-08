@@ -1,4 +1,5 @@
 #include <manager_http_route.hpp>
+#include <keycore/manager_http_secure_owner_page.hpp>
 #include <bound_registry_records.hpp>
 #include <manager_vault_snapshot.hpp>
 #include <cstdlib>
@@ -85,6 +86,13 @@ void testBindings(){
 	
 }
 
+// 画面描画は別試験とし、Secureページの実API許可リストを通す。
+struct ApiUi { static constexpr bool OathEnabled=true; };
+struct ApiPort { bool trusted=true; std::uint32_t now=0; bool secureReady(){ return trusted; } std::uint32_t clock(){ return now; } };
+// 所有者関連の経路は本試験で直接処理せず、誤配送時には失敗する。
+ManagerHttpRoute otherRoute(ApiPort& port){
+	return {&port,[](const ManagerHttpRequest&){ return true; },[](void*,const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t&)->ManagerHttpStatus{ CHECK(false); return ManagerHttpStatus::Failed; },[](void*,const ManagerHttpPeer&,std::uint32_t){ return false; },[](void*,std::uint64_t,bool,std::uint32_t){},[](void*,std::uint64_t){}};
+}
 void testHttp(){
 	using S=ManagerHttpStatus; bool permit=true; Store store(permit); Dummy aead,rng; SecretBuffer<32> dek; const auto guard=[&](){ return permit; };
 	using Registry=OathBoundRegistryRecords<2,4>; using Vault=OathRegistryVault<N,2,Store,Dummy,Dummy,decltype(guard),Registry>;
@@ -96,16 +104,25 @@ void testHttp(){
 	const auto calculate=[](std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t counter,unsigned,std::uint32_t& code){ code=static_cast<std::uint32_t>(counter); return true; };
 	using Service=OathManagerService<N,2,Store,Dummy,Dummy,decltype(clock),decltype(calculate),Registry>;
 	Service service(access,owner,coordinator,lifecycle,store,aead,rng,clock,calculate,registry);
-	OathManagerHttpRoute<Service,decltype(clock)> http(access,owner,lifecycle,coordinator,service,clock); const ManagerHttpRoute routes[]={http.route()}; ManagerHttpRouter<1> router(access,routes);
+	using Http=OathManagerHttpRoute<Service,decltype(clock)>;
+	Http http(access,owner,lifecycle,coordinator,service,clock); ApiPort port; const auto other=otherRoute(port);
+	using Page=ManagerHttpSecureOwnerPage<ApiPort,ApiUi>;
+	Page page(access,port,other,other,other,other,http.route());
+	ManagerHttpSecureOwnerPage<ApiPort> normal(access,port,other,other,other,other,http.route());
+	auto legacyRoute=http.route(); legacyRoute.matches=[](const ManagerHttpRequest& r){ return Http::matches(r) && !r.path.equals("/api/v1/oath-bindings"); };
+	Page legacy(access,port,other,other,other,other,legacyRoute),missing(access,port,other,other,other,other);
 	CHECK(access.select(ManagerMode::Basic,true)); ManagerHttpPeer p{1,access.generation(),ManagerTransport::Http,true,1}; std::array<std::uint8_t,128> out{}; std::size_t written=0;
-	const auto dispatch=[&](const char* path,const std::uint8_t* data=nullptr,std::size_t size=0,std::size_t cap=128){ ++p.connection; ManagerHttpRequest r{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}}; return router.dispatch(r,p,now(),out.data(),cap,written); };
-	const auto complete=[&](bool delivered=true){ return router.responseComplete(p.connection,delivered,now()); };
+	const auto dispatch=[&](const char* path,const std::uint8_t* data=nullptr,std::size_t size=0,std::size_t cap=128){ ++p.connection; ManagerHttpRequest r{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}}; port.now=now(); return page.api(r,p,now(),out.data(),cap,written); };
+	const auto complete=[&](bool delivered=true){ port.now=now(); const bool ok=delivered && page.permit(p); page.responseComplete(p.connection,delivered); return ok; };
 	const auto get=[&](unsigned at,unsigned n){ std::uint64_t v=0; for(unsigned i=0;i<n;++i){ v|=std::uint64_t(out[at+i])<<(8*i); } return v; };
 	const auto put=[](std::uint8_t* data,std::uint64_t v,unsigned n){ for(unsigned i=0;i<n;++i){ data[i]=static_cast<std::uint8_t>(v>>(8*i)); } };
 	const auto list=[&](){ return dispatch("/api/v1/oath-bindings"); };
 	CHECK(list()==S::Denied && !written); complete(); CHECK(access.select(ManagerMode::Secure,true)); p.generation=access.generation(); p.transport=ManagerTransport::VerifiedHttps;
 	const auto login=owner.beginLogin(1,p.transport,now()); CHECK(login && owner.complete(1,login,true,now())); CHECK(list()==S::Denied); complete();
 	CHECK(lifecycle.unlockManager(1,now,guard,[](auto&){ return true; }));
+	const auto checkPage=[&](auto& target,const char* path,S expected){ ++p.connection; port.now=now(); CHECK(target.api({true,{path,std::strlen(path)},{}},p,now(),out.data(),out.size(),written)==expected); if(expected==S::Ok){ CHECK(target.permit(p)); }else{ CHECK(!written); } target.responseComplete(p.connection,true); };
+	checkPage(normal,"/api/v1/oath-bindings",S::NotFound); checkPage(legacy,"/api/v1/oath-bindings",S::NotFound); checkPage(legacy,"/api/v1/oath-list",S::Ok); checkPage(missing,"/api/v1/oath-bindings",S::Denied);
+	checkPage(page,"/api/v1/oath-export",S::NotFound); port.trusted=false; CHECK(list()==S::Denied && !written); complete(); port.trusted=true;
 	CHECK(list()==S::Ok && written==12+OathBindingImage<4>::Bytes && get(0,4)==2 && get(4,8)==(0x3fffffu&~((1u<<18)|(1u<<20)|(1u<<21))) && out[12]=='K' && out[15]=='B' && !out[24] && complete());
 	std::array<std::uint8_t,15> body{}; body[0]=6; put(body.data()+1,2,4); put(body.data()+5,1,8); body[14]=3;
 	CHECK(dispatch("/api/v1/oath-prepare",body.data(),14)==S::Invalid); complete();
@@ -119,6 +136,6 @@ void testHttp(){
 	CHECK(list()==S::Ok && get(0,4)==3 && out[24]==1 && out[29]==3 && get(30,8)==1 && complete());
 	prepare(); auth(); CHECK(coordinator.physical(2,now())); CHECK(commit()==S::Conflict && !written); complete();
 	put(body.data()+1,3,4); put(body.data()+5,0,8); prepare(); auth(); CHECK(coordinator.physical(3,now())); CHECK(commit()==S::Ok && complete() && store.generation==4);
-	CHECK(list()==S::Ok && get(0,4)==4 && !out[24]); lifecycle.lockManager(); CHECK(!router.permit(p,now()) && !complete()); CHECK(list()==S::Denied && !written); complete();
+	CHECK(list()==S::Ok && get(0,4)==4 && !out[24]); lifecycle.lockManager(); CHECK(!page.permit(p) && !complete()); CHECK(list()==S::Denied && !written); complete();
 }
 int main(){ testBindings(); testHttp(); std::cout<<"OATH bound Manager PASS\n"; }
