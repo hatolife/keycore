@@ -32,8 +32,9 @@ public:
 		poll(now); if(!same(channel,target,transport)){ return false; }
 		if(!confirmed || !idle){ cancel(); return false; }
 		const auto next=candidate_;
-		const auto id=coordinator_.beginWrite(pending_,transport,now); clear();
-		if(!id){ return false; }
+		const auto id=coordinator_.beginWrite(pending_,transport,now);
+		if(!id){ cancel(); return false; }
+		clear();
 		const bool applied=coordinator_.canContinue(id,now) && settings_.accepts(next) && settings_.apply_(next);
 		if(applied){ settings_.policy_=next; }
 		const bool finished=coordinator_.finishWrite(id);
