@@ -9,13 +9,7 @@ PATCHES = {
 		('                asserted = true;\n                residentx = resident;',
 		 '                uint8_t *new_datax = (uint8_t *)calloc(1, len);\n                if (!new_datax) {\n                    CBOR_ERROR(CTAP2_ERR_PROCESSING);\n                }\n                memcpy(new_datax, data, len);\n                asserted = true;\n                residentx = resident;'),
 		('                datax = (uint8_t *) calloc(1, len);\n                memcpy(datax, data, len);',
-		 '                free(datax);\n                datax = new_datax;'),
-		('    aut_data = (uint8_t *) calloc(1, aut_data_len + clientDataHash.len);\n    uint8_t *pa = aut_data;',
-		 '    if (clientDataHash.len > SIZE_MAX - aut_data_len) {\n        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }\n    aut_data = (uint8_t *) calloc(1, aut_data_len + clientDataHash.len);\n    if (!aut_data) {\n        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }\n    uint8_t *pa = aut_data;'),
-	),
-	'src/fido/cbor_make_credential.c': (
-		('    aut_data = (uint8_t *) calloc(1, aut_data_len + clientDataHash.len);\n    uint8_t *pa = aut_data;',
-		 '    if (clientDataHash.len > SIZE_MAX - aut_data_len) {\n        mbedtls_ecp_keypair_free(&ekey);\n        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }\n    aut_data = (uint8_t *) calloc(1, aut_data_len + clientDataHash.len);\n    if (!aut_data) {\n        mbedtls_ecp_keypair_free(&ekey);\n        CBOR_ERROR(CTAP2_ERR_PROCESSING);\n    }\n    uint8_t *pa = aut_data;'),
+		 '                if (datax) {\n                    mbedtls_platform_zeroize(datax, lenx);\n                    free(datax);\n                }\n                datax = new_datax;'),
 	),
 	'pico-keys-sdk/src/fs/file.c': (
 		('                fdata = (uint8_t *) calloc(1, new_len);\n                if (tpos > ctxi.data) {',

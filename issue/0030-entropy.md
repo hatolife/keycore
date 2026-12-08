@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: ROSCクロック/収集故障注入・実CTR_DRBG負試験合格、拡張スタックARM3構成生成済み。実機評価残り。
+進捗: Vault X448必須再シード・出力消去の故障注入合格。残存暗号経路・Manager製品結合・最新CTAP/ARM・実機評価残り。
 
 ## 背景
 
@@ -225,3 +225,10 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 追記: 修正版のARM生成は4構成すべて成功し、SHA256・新リンカー境界（core0=8192B/core1=16384B）・SS44のFlash予約境界を照合済み。詳細は[0050](0050-runtime-memory.md)。SS44のヒープアドレス範囲24912B。実機評価・製品既定化は未完了。
 
 2026-12-08: M4の管理上の親を[0089](0089-expansion.md)へ統一する。旧親[0018 認証通信のローカル検証](0018-ctap-e2e.md)は先行作業・履歴として参照する。技術上の依存・完了条件・状態・試験結果は変更しない。
+
+## 2026-12-08 Vault X448の乱数障害処理
+
+- 隔離版のX448鍵生成前に主要源の必須再シード、共有秘密生成前に乱数利用可否検査を追加。鍵生成・共有秘密生成・出力長異常時に出力全体を消去し拒否する。通常製品の乱数経路は変更しない（03a574c）。
+- 固定上流ソース生成run 47991991314、artifact 16137597627を取得。ZIP SHA256 02eb6f0bdfef8ccb90fd62a23c33b92fd6ebcac21ff6ddd111d744df4bad5b13、内部tarのSHA256照合成功。上流vault.c blob e03040e607fc8dace7bc7374ad642278c29655e1。
+- 実ステージのX448関数を抽出し暗号APIを模擬する故障注入19ケースをGCC/Clang C11 ASan/UBSanで各合格（859479d、5b63739、cbab6dd）。minimal/integratedのCTR_DRBGシンボル4構成、実vault.cを含むCソースのGCCコンパイル、PIN/Reset既存局所回帰も成功。再現: PICO_FIDO_DIRに固定上流を指定し `sh scripts/test-stage-entropy-host.sh`。ローカル試験対象とGitHubの4ファイルのblob SHAを照合済み。
+- これは暗号API境界の局所試験であり、実X448の暗号強度・Vault全コマンドの結合試験ではない。TPM開発ライブラリ不足のため最新CTAP全体・ARM再生成・実機は未実施。残る救済/外部鍵/Vaultの結合障害試験、Manager製品統合、0071実機評価を継続する。0030は作業中。

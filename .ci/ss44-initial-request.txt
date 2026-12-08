@@ -4,5 +4,5 @@ variant=one-shot-override
 variant=compact-history
 variant=runtime-stack
 variant=runtime-memory
-source=2cfbe722dce85f8f37aaa843986f0a80306e3524
-request=0050-oom-guard-runtime-memory
+source=a52e55d1003c86ecdb63afb254d1e6c5dce04cba
+request=0050-oom-guard-cleanup-composition
