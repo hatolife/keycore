@@ -4,7 +4,7 @@
 
 ## マイルストーン
 
-M1〜M3は初期実装、M4はRP2040、M5はRP2350の追加能力、M6は両MCU単体で実現困難な範囲。旧A〜Gは各チケットの履歴に保持する。所属は複数指定可能であり、完了状態とは別。実機試験は0064に集約する。詳細は[ロードマップ](../docs/roadmap.md)。
+M1〜M3は初期実装、M4はRP2040、M5はRP2350の追加能力、M6は両MCU単体で実現困難な範囲。旧A〜Gは各チケットの履歴に保持する。所属は複数指定可能であり、完了状態とは別。実機試験は0104に集約する（旧0064から移管）。移管完了と実際の受入合格は区別する。詳細は[ロードマップ](../docs/roadmap.md)。
 
 | ID | マイルストーン | 目標 |
 |---|---|---|
@@ -87,14 +87,14 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0064](0064-hardware-validation.md) | M1/M2/M3 | 実機検証 | 完了 | 残作業を0104（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。 | — |
 | [0065](0065-keyboard-hardware.md) | M2 | キーボード入力・操作感の実機検証 | 完了 | 残作業を0106（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。 | [0064](0064-hardware-validation.md) |
 | [0066](0066-composite-hardware.md) | M1/M2 | 複合USB・認証物理承認の実機検証 | 完了 | 残作業を0107（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。 | [0064](0064-hardware-validation.md) |
-| [0067](0067-flash-hardware.md) | M4 | 設定Flash永続化・電源断の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
+| [0067](0067-flash-hardware.md) | M4 | 設定Flash永続化・電源断の実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0104](0104-hardware-acceptance.md) |
 | [0068](0068-split-hardware.md) | M2 | 左右分割通信・PIO電気特性の実機検証 | 完了 | 残作業を0108（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。 | [0064](0064-hardware-validation.md) |
 | [0069](0069-configuration-hardware.md) | M3 | 設定HID・SS44物理設定許可の実機検証 | 完了 | 残作業を0109（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。 | [0064](0064-hardware-validation.md) |
-| [0070](0070-oath-hardware.md) | M4 | TOTP/HOTPの実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
-| [0071](0071-entropy-hardware.md) | M4 | 乱数源・補助エントロピーの実機評価 | 未着手 | 拡張スタック隔離ROSC ARM3構成生成・境界照合済み。実機測定待ち。 | [0064](0064-hardware-validation.md) |
+| [0070](0070-oath-hardware.md) | M4 | TOTP/HOTPの実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0104](0104-hardware-acceptance.md) |
+| [0071](0071-entropy-hardware.md) | M4 | 乱数源・補助エントロピーの実機評価 | 未着手 | 拡張スタック隔離ROSC ARM3構成生成・境界照合済み。実機測定待ち。 | [0104](0104-hardware-acceptance.md) |
 | [0072](0072-manager-hardware.md) | M1/M2/M3 | Managerと実認証器の連携検証 | 完了 | 残作業を0110（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。 | [0064](0064-hardware-validation.md) |
-| [0073](0073-runtime-memory-hardware.md) | M4 | 初期構成の実行時RAM・安定性評価 | 作業中 | 16/8KiB実行時計測SS44 UF2/ELF生成済み。実機の両コア・ヒープ高水位、長時間負荷残り。 | [0064](0064-hardware-validation.md) |
-| [0074](0074-secret-memory-hardware.md) | M4 | 秘密情報寿命・消去の実機評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0064](0064-hardware-validation.md) |
+| [0073](0073-runtime-memory-hardware.md) | M4 | 初期構成の実行時RAM・安定性評価 | 作業中 | 16/8KiB実行時計測SS44 UF2/ELF生成済み。実機の両コア・ヒープ高水位、長時間負荷残り。 | [0104](0104-hardware-acceptance.md) |
+| [0074](0074-secret-memory-hardware.md) | M4 | 秘密情報寿命・消去の実機評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0104](0104-hardware-acceptance.md) |
 | [0075](0075-keyboard-repository-policy.md) | M2/M3 | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
 | [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0032](0032-credential-inventory.md) |
 | [0077](0077-combo-module.md) | M4 | Comboモジュール（初期実装後） | 作業中 | SS44評価ARM・Manager/KCH v2・Vial物理キー一意変換のホスト合格。未対応Combo条件・実機残り。 | [0023](0023-additional-modules.md) |
