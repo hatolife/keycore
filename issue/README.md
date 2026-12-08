@@ -27,7 +27,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0004](0004-auth-host-test.md) | M1 | 上流認証エミュレーション試験 | 完了 | 製品最小パッチCTAP・実button_wait模擬試験完了、実機0066 | — |
 | [0005](0005-pico-hardware-test.md) | M1 | Pico 1 実機認証試験 | 作業中 | USB修正後minimalのFIDO HID列挙、PIN追加・変更・再接続後PIN保持、Yubico WebAuthn登録・認証成功。認証資格情報の再接続後保持・負試験・更新保持等は未確認。 | [0064](0064-hardware-validation.md) |
 | [0006](0006-keyboard-core.md) | M2/M4 | モジュール基盤・キーボードエンジン (B) | 完了 | 共通エンジン・モジュール選択・左右通信・動的RAM設定の実装/ホスト/ARM完了。製品拡張0019/0082、実機0065/0068。 | — |
-| [0007](0007-composite.md) | M1/M2/M4 | 認証・キーボード統合 (C) | 作業中 | Pico/SS44明示承認ブリッジ・Pico入力抑止の局所GCC/Clang試験合格。製品回帰・追加Manager統合残り。 | — |
+| [0007](0007-composite.md) | M1/M2/M4 | 認証・キーボード統合 (C) | 作業中 | Pico実ボードコードの模擬GPIO/HID結合・GCC/Clang合格。ARM・製品CTAP・追加Manager統合残り。 | — |
 | [0008](0008-configuration.md) | M3/M4 | 設定通信・設定永続化の基礎 (D) | 完了 | 設定プロトコル・HID・保存形式・初期GUI/CLI・通常保存基盤の実装/ホスト/ARM完了。拡張0019/0082、実機0067/0069/0072。 | — |
 | [0009](0009-vial-import.md) | M2/M3/M4 | Vial設定移行ツール (D/E) | 作業中 | 対応キー/Tap Dance/入力拡張の限定KCHI v2変換CLI・実ブラウザ合格。一般設定・未対応割当・実ブラウザHTTP/実機残り。 | — |
 | [0010](0010-configuration-hid.md) | M3 | 設定専用HIDと物理設定許可 | 完了 | Pico実験版SET完了証拠・ホスト試験・ARM生成、基本GUI試験完了、実機は0069 | — |
@@ -42,7 +42,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0019](0019-ss44-consumer.md) | M2/M3/M4 | SS44サンプルキーボードへの製品機能統合 (E) | 作業中 | 初期統合共通UF2生成・ホスト回帰合格。SS44実機は0068等、Secure/保護設定永続化等は初期実装後。 | [0089](0089-expansion.md) |
 | [0020](0020-online-configurator.md) | M3 | オンライン設定ツール (D) | 完了 | 実験CLI/WebHID・安全停止・対象Pico ARM生成確認完了、製品統合/実機は関連チケット | [0014](0014-prehardware-a-g.md) |
 | [0021](0021-oath-expansion.md) | M4 | TOTP/HOTP拡張 (G) | 作業中 | 物理/Manager共通取得・TinyUSB転送追跡を局所検証。製品走査・鍵提供/保護保存・固定依存回帰・ARM/実機残り。 | [0089](0089-expansion.md) |
-| [0022](0022-pre-hardware-validation.md) | M1/M2/M3/M4 | 実機前の回帰・評価 (F) | 作業中 | 初期統合ホスト108+30件、修正後SS44 Clang ASan/UBSan 30件、Vial実ブラウザ4件、共通UF2生成・照合成功。未実施試験は継続追跡。 | [0089](0089-expansion.md) |
+| [0022](0022-pre-hardware-validation.md) | M1/M2/M3/M4 | 実機前の回帰・評価 (F) | 作業中 | 12/8固定ソース共通127・SS44標準30/拡張5、Configurator/Vial/WebHID実ブラウザ35件合格。Manager Origin・固定上流・ARM残り。 | [0089](0089-expansion.md) |
 | [0023](0023-additional-modules.md) | M2 | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | M4 | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | Secure登録/復旧UI・実TLS・個体鍵暗号化保存/登録局署名のホスト合格。独立アンカー/製品配線残り。 | [0020](0020-online-configurator.md) |
 | [0025](0025-manager-access.md) | M4 | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | Basic製品接続済み。Secure個体生成/暗号化保存・独立署名検証のホスト合格。実信頼登録/製品統合残り。 | [0024](0024-local-management.md) |
