@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: SS44追加機能86件・TLS4件・M4 ARM/履歴境界合格。NCM世代・Secure承認捕捉接続済み。実通信/保護Store・実行時資源/製品配線残り。
+進捗: SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。共通通信枠/個体信頼接続済み。製品配線/資源・実保護Store残り。
 
 目的: 0019の初期共通UF2完了後に残るボード側の製品配線を担当する。既存初期構成の回帰を維持する。
 
@@ -79,3 +79,12 @@
 - 同一ソースのtest-manager-tls-host.shで固定Mbed TLS 068ff080をローカルビルドし、実TLSサーバーと模擬TCP上のlwIP HTTPS接続のGCC/Clang計4/4 PASS。実lwIPループバックは固定ソース未取得のためSKIP。製品TLS・USB実機は未試験。
 - ARM GCC 13.2.1、NKRO/Combo/Macro/One Shot/Key Override/compact history/16KiB・8KiB stack構成。UF2実ペイロード762880B、Flash予算999424B、余裕236544B（76.332%使用）。SHA256SUMS一致、正式verify-history48-update --compact-historyで2980ブロック境界検証合格。RAM割当セクション237596B/270336B、リンク上のヒープアドレス範囲24544B、core0/1スタック予約8192/16384B。2748関数のスタック報告で無制限動的フレーム0、最大個別フレーム6792B。コールチェーン・実行時high-water・Secure追加時の資源保証ではない。
 - M4通常構成であり、Secure/OATH機密機能の製品有効化を行っていない。0092と実機を待たず継続できる実通信評価配線・追加機能の最終統合・全資格情報回帰・資源計測が残る。現在のmainは試験対象より先行しており、最新main全体合格とはしない。
+
+### 2026-12-08 共通通信枠・固定版実lwIP回帰
+
+- 03415e1: ManagerLwipPageServiceでBasic/Secureページを単一Access・HTTPチャネル・ManagerLwipTransportに接続するための境界を追加。GETで論理チャネル/モード/信頼世代を拘束し、API・応答許可・完了通知・失効を同じページへ配送する。旧信頼世代・旧要求・旧チャネルの再許可/誤配送を拒否する。ManagerLwipIdentityServiceは既存ManagerTlsIdentityGateと乱数源を参照しTLS開始を登録済み信頼世代に拘束する。既存BasicとSecureページ、共通認可の実装を複製しない。
+- ソース生成物16140705996（e60cd9e、SHA256一致）で変更前blobを照合し、追加後のmanager_lwip_transport実Router・共通チャネル・模擬TCP/Trustの切替試験をGCC/Clang C++14 ASan/UBSan 2/2 PASS。実Mbed TLSのHTTPS回帰でも既存の個体信頼Gateを経由する試験に変更した。実製品のページ/所有者ストレージ・master.cppへ配線する前の接続層検証であり、Secure製品有効化ではない。
+- 固定Mbed TLS 068ff080のローカルビルド済みlibmbedcrypto.aを使用し、test-manager-credential-host.shに列挙された23試験を各GCC/Clangで個別実行（OATHマクロは全試験に指定、C++14・厳格警告・ASan/UBSan）46/46 PASS。前回時間上限で中断した資格情報回帰を補完した。ソース生成物を基準とし、最新main全体とは区別する。
+- bb80e20: 公開固定lwIPチェックアウトの生成専用workflowを追加。YAMLとsh構文検査合格。artifact-build 049c80dのrun 48000153414成功、生成物16140877884のSHA256・HEAD 0a0452b2・tree f0a99ea8一致、追跡ファイルの変更なしを検査。CIはソース生成のみ、試験はローカルで実施。
+- 上記ソースと今回差分、固定版lwIP・Mbed TLSで正式test-manager-tls-host.shを実行。GCC/Clangの実TLSサーバー・模擬TCP上HTTPS・実lwIP/Mbed TLSループバック計6/6 PASS。lwIP本体もASan/UBSan計装。Mbed TLSは前回固定ソースから生成済みの静的ライブラリを再利用した。証明書は試験時に生成し、製品鍵を使用していない。実USB・製品用TLS設定・新規ARM生成は未実施。
+- 0099は完了・実機0113へ移管済み。0101の0092非依存範囲は引き続きSS44製品評価用通信/認証/共有物理承認配線、通常設定最終統合、資源評価・最新ARM/回帰が残る。0092依存の独立アンカー・機密機能製品有効化条件は変更しない。全件のissue一覧をソース生成物と変更メタデータから正式生成し、現行READMEのblob照合後に0101進捗を変更して--checkを実施。
