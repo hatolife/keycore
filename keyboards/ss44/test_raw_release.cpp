@@ -21,4 +21,15 @@ void testSlave(){
 	auto exchange=[&](std::uint32_t now){ CHECK(master.poll(now) && master.transmit(write,done,32)); for(auto b:wire){ port.receive(b,slave.keys(),now,slave.rawReleased(now)); } wire.clear(); CHECK(port.transmit(write,done,32)); for(auto b:wire){ master.receive(b,now+1,emit); } wire.clear(); };
 	exchange(34); CHECK(master.remoteRawReleased(35)); raw[0][1]=true; scan(36); exchange(36); CHECK(master.remoteReleased(37) && !master.remoteRawReleased(37));
 }
-int main(){ testSlave(); std::cout<<"SS44 raw release PASS\n"; }
+void testSeparateDebounce(){
+	Slave slave; bool raw=false; std::size_t row=0,reads=0;
+	auto scan=[&](std::uint32_t now,std::uint32_t delay){ reads=0; slave.scan(now,delay,10,[&](std::size_t r){ row=r; },[&](std::size_t c){ ++reads; return raw && !row && !c; },[](std::size_t){}); CHECK(reads==KeysPerSide); };
+	scan(0,1); scan(5,1); scan(10,1); CHECK(slave.rawReleased(10));
+	raw=true; scan(11,1); scan(12,1); CHECK(slave.keys()[0] && !slave.rawReleased(12));
+	raw=false; scan(13,1); scan(14,1); CHECK(!slave.keys()[0] && !slave.rawReleased(14)); scan(19,1); scan(23,1); CHECK(slave.rawReleased(23));
+	// 通常側の長い解放待ちが残る間も証拠を公開しない。
+	raw=true; for(unsigned t=24;t<=44;t+=5){ scan(t,20); } CHECK(slave.keys()[0]);
+	raw=false; scan(45,20); for(unsigned t=50;t<=60;t+=5){ scan(t,20); } CHECK(slave.keys()[0] && !slave.rawReleased(60));
+	scan(65,20); CHECK(!slave.keys()[0] && slave.rawReleased(65));
+}
+int main(){ testSlave(); testSeparateDebounce(); std::cout<<"SS44 raw release PASS\n"; }

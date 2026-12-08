@@ -73,7 +73,7 @@ class Master {
 	struct ComboEmit { Master* self; void operator()(keycore::Action a,bool down) const{ self->emitFromSlot(KeyCount,a,down); } };
 	struct MacroEmit { Master* self; void operator()(std::size_t slot,keycore::Action a,bool down) const{ self->emitFromSlot(KeyCount+1+slot,a,down); } };
 #endif
-	std::array<keycore::Debounce,KeysPerSide> debounce_{};
+	std::array<keycore::Debounce,KeysPerSide> debounce_{},physicalDebounce_{};
 	keycore::Matrix matrix_{MatrixMap.data(),debounce_.data(),Rows,Cols,KeysPerSide};
 	std::array<keycore::TapState,KeyCount> states_{};
 	keycore::LayerMap layers_;
@@ -390,26 +390,32 @@ public:
 		dynamicDance_=true; return true;
 	}
 #endif
-	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,Select select,Read read,End end){
+	// 二つの時間は信頼済みボード走査から指定する。利用者設定にはまだ公開しない。
+	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,std::uint32_t physicalDelay,Select select,Read read,End end){
+		auto observe=[&](std::size_t key,bool raw,std::uint32_t t){ physicalDebounce_[key].update(raw,t,physicalDelay); };
 #ifdef SS44_TAP_DANCE_PREVIEW
 		bootRestoreOpen_=false;
 		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
 #endif
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 		capture_.begin(now);
-		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ if(capture_.forward(e)){ inputEvent(e,true); } });
-		physical_.capture(now,debounce_);
+		matrix_.scanObserved(now,delay,select,read,end,observe,[&](keycore::Event e){ if(capture_.forward(e)){ inputEvent(e,true); } });
+		physical_.capture(now,physicalDebounce_);
 		LocalPhysicalSample sample;
-		if(!physical_.take(sample) || !capture_.finish(sample)){ physical_.reset(); }
-		else{ physical_.capture(now,debounce_); }
+		if(!physical_.take(sample)){ physical_.reset(); }else{
+			// 通常出力が未解放の間は新しい捕捉を開始しない。承認には物理側の値だけを公開する。
+			for(std::size_t i=0;i<debounce_.size();++i){ if(debounce_[i].stable){ sample.stable|=std::uint32_t{1}<<i; } }
+			if(!capture_.finish(sample)){ physical_.reset(); }else{ physical_.capture(now,physicalDebounce_); }
+		}
 #else
-		matrix_.scan(now,delay,select,read,end,[&](keycore::Event e){ inputEvent(e,true); });
+		matrix_.scanObserved(now,delay,select,read,end,observe,[&](keycore::Event e){ inputEvent(e,true); });
 #endif
-		quiet_.sample(now,delay,debounce_);
+		quiet_.sample(now,physicalDelay,physicalDebounce_);
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
-		entryPhysical_.capture(now,debounce_);
+		entryPhysical_.capture(now,physicalDebounce_);
 #endif
 	}
+	template<class Select,class Read,class End> void scan(std::uint32_t now,std::uint32_t delay,Select select,Read read,End end){ scan(now,delay,delay,select,read,end); }
 #ifdef SS44_LOCAL_CAPTURE_PREVIEW
 	// 信頼済みの承認待ち制御からのみ指定する。0は新規捕捉の停止とし、捕捉済みキーの解放は継続して消費する。
 	void requestLocalCapture(std::uint32_t mask){
@@ -463,7 +469,7 @@ public:
 	// 現在の左側実走査の証拠だけを返す。右側・論理入力を含めない。
 	bool localPresenceSample(std::uint32_t now,LocalPhysicalSample& out) const{
 		out={}; if(!quiet_.fresh(now)){ return false; }
-		for(std::size_t i=0;i<debounce_.size();++i){ const auto bit=std::uint32_t{1}<<i; if(debounce_[i].candidate){ out.raw|=bit; } if(debounce_[i].stable){ out.stable|=bit; } }
+		for(std::size_t i=0;i<physicalDebounce_.size();++i){ const auto bit=std::uint32_t{1}<<i; if(physicalDebounce_[i].candidate){ out.raw|=bit; } if(physicalDebounce_[i].stable){ out.stable|=bit; } }
 		out.now=quiet_.sampleTime(); return true;
 	}
 #endif
@@ -471,7 +477,7 @@ public:
 	bool takeEntryPhysical(std::uint32_t now,LocalPhysicalSample& out){ out={}; LocalPhysicalSample s; if(!entryPhysical_.take(s) || now-s.now>5u){ return false; } out=s; return true; }
 	bool localRawMask(std::uint32_t now,std::uint32_t& mask) const{
 		mask=0; if(!quiet_.fresh(now)){ return false; }
-		for(std::size_t i=0;i<debounce_.size();++i){ if(debounce_[i].candidate){ mask|=std::uint32_t{1}<<i; } }
+		for(std::size_t i=0;i<physicalDebounce_.size();++i){ if(physicalDebounce_[i].candidate){ mask|=std::uint32_t{1}<<i; } }
 		return true;
 	}
 #endif
@@ -516,6 +522,7 @@ public:
 	bool inputsReleased(std::uint32_t now,bool remoteReleased) const{
 		if(!quiet_.released(now) || !remoteReleased || reports_.front() || !(hid_.report()==keycore::Report{})){ return false; }
 		if(!logicalIdle()){ return false; }
+		for(const auto& state:debounce_){ if(state.candidate || state.stable){ return false; } }
 		for(const auto& state:states_){ if(state.down || state.held){ return false; } }
 		return true;
 	}

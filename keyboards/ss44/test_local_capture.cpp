@@ -86,8 +86,19 @@ void testFreshness(){
 	f.now+=5; scan(); f.master.requestLocalCapture(0); CHECK(!f.master.takeLocalPhysical(f.now,sample));
 	f.master.requestLocalCapture(0x400000u); scan(); CHECK(!f.master.takeLocalPhysical(f.now,sample));
 }
+void testIndependentPhysicalSample(){
+	std::array<Action,KeyCount*Layers> map{}; map[0]=key(4); Master master(map,100,10,30); bool raw=false; std::size_t row=0;
+	master.requestLocalCapture(1);
+	auto scan=[&](std::uint32_t now){ master.scan(now,1,10,[&](std::size_t r){ row=r; },[&](std::size_t c){ return raw && !row && !c; },[](std::size_t){}); };
+	LocalPhysicalSample sample; scan(0); CHECK(master.takeLocalPhysical(0,sample) && !sample.raw && !sample.stable);
+	scan(5); scan(10); raw=true; scan(11); scan(12);
+	CHECK(master.takeLocalPhysical(12,sample) && sample.raw==1 && !sample.stable && master.report()==Report{});
+	scan(17); scan(21); CHECK(master.takeLocalPhysical(21,sample) && sample.raw==1 && sample.stable==1);
+	raw=false; scan(22); scan(23); CHECK(!master.takeLocalPhysical(23,sample));
+	CHECK(!master.inputsReleased(23,true)); scan(28); scan(32); scan(37); scan(42); CHECK(master.inputsReleased(42,true));
+}
 int main(){
-	testCapture(); testGap(); testLogicalOutput(); testFreshness();
+	testIndependentPhysicalSample(); testCapture(); testGap(); testLogicalOutput(); testFreshness();
 #ifdef SS44_TAP_DANCE_PREVIEW
 	testDanceOutput();
 #endif
