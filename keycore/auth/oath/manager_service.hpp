@@ -67,6 +67,10 @@ public:
 		if(!ok || !finished || !generation || !permit()){ bindings.clear(); if(lifecycle_.featureLease(now())==lease){ lifecycle_.lockFeature(); } return false; }
 		bindingCache_=&bindings; bindingGeneration_=bindings.generation(); bindingLease_=lease; bindingAccess_=access; return true;
 	}
+	// 走査開始から確定まで同じ解除・接続・FIDO・割当世代に拘束する。期限を延長しない。
+	OathPhysicalContext physicalCaptureContext(std::uint64_t usb,std::uint64_t binding,unsigned layer){
+		return {usb,lifecycle_.featureLease(now()),binding,layer,coordinator_.fidoGeneration(),access_.generation()};
+	}
 	// 通常のHTTP経路ではHIDを予約しない。明示選択の内部経路はprepareHidを使う。
 	std::uint64_t prepare(const ManagerHttpPeer& p,const OathManagerRequest& request,const std::uint8_t* data=nullptr,std::size_t size=0){
 		const auto current=clock_(); if(request.kind==ManagerWriteKind::RequestOtpHidFresh || (request.kind==ManagerWriteKind::SetOtpBinding && !Registry::SupportsBindings) || !time_.observe(current)){ return 0; }
