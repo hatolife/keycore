@@ -19,8 +19,9 @@ struct Auth {
 struct Flash {
 	std::array<std::array<std::uint8_t,512>,2> bytes;
 	std::size_t budget=1024; bool eraseFail=false;
+	int readFaultSlot=-1; std::size_t readFaultOffset=512; bool readFaultCorrupt=false;
 	Flash(){ for(auto& b:bytes){ b.fill(0xff); } }
-	bool read(unsigned slot,std::size_t off,std::uint8_t* out,std::size_t n){ if(slot>=2 || off+n>512 || n!=256 || off%256){ return false; } std::copy_n(bytes[slot].data()+off,n,out); return true; }
+	bool read(unsigned slot,std::size_t off,std::uint8_t* out,std::size_t n){ if(slot>=2 || off+n>512 || n!=256 || off%256){ return false; } std::copy_n(bytes[slot].data()+off,n,out); if(static_cast<int>(slot)==readFaultSlot && readFaultOffset>=off && readFaultOffset-off<n){ if(!readFaultCorrupt){ return false; } out[readFaultOffset-off]^=1; } return true; }
 	bool erase(unsigned slot){ if(slot>=2){ return false; } if(eraseFail){ bytes[slot][0]=0xff; return false; } bytes[slot].fill(0xff); return true; }
 	bool program(unsigned slot,std::size_t off,const std::uint8_t* p,std::size_t n){
 		if(slot>=2 || off+n>512 || n!=256 || off%256){ return false; }
@@ -50,6 +51,14 @@ void testLog(){
 		Flash f=baseline; Anchor h=saved; f.budget=cut; Log writer(f,auth,h); const auto result=writer.append(&b,c,yes); Log reboot(f,auth,h);
 		if(cut==512){ CHECK(result==W::Saved && reboot.load(out)==S::Ready && out==c); }
 		else { CHECK(result==W::Failed && reboot.load(out)==S::Ready && out==b && h.current==saved.current); }
+	}
+	// 非現用領域の読戻し失敗・全バイトの不一致ではアンカーを更新しない。
+	for(bool corrupt:{false,true}){
+		for(std::size_t i=0;i<512;i+=(corrupt?1:256)){
+			Flash f=baseline; Anchor h=saved; f.readFaultSlot=0; f.readFaultOffset=i; f.readFaultCorrupt=corrupt; Log writer(f,auth,h);
+			CHECK(writer.append(&b,c,yes)==W::Failed && h.current==saved.current);
+			Log reboot(f,auth,h); CHECK(reboot.load(out)==S::Ready && out==b);
+		}
 	}
 	for(unsigned fail=1;fail<=5;++fail){ Flash f=baseline; Anchor h=saved; Log writer(f,auth,h); unsigned count=0; CHECK(writer.append(&b,c,[&](){ return ++count!=fail; })==W::Denied); Log reboot(f,auth,h); CHECK(reboot.load(out)==S::Ready && out==b); }
 	{ Flash f=baseline; Anchor h=saved; f.eraseFail=true; Log writer(f,auth,h); CHECK(writer.append(&b,c,yes)==W::Failed && writer.load(out)==S::Ready && out==b); }
