@@ -29,3 +29,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [hidden]{display:none!important}
 @media(max-width:600px){#editor{grid-template-columns:repeat(2,minmax(0,1fr))}label{display:flex;margin-right:0}fieldset,details{padding:9px}}
 @media(max-width:360px){#editor{grid-template-columns:minmax(0,1fr)}}
+
+#editor .key-layout{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px}
+#editor .key-layout h3{border:0;padding:0;margin:0}
+.keyboard-halves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.keyboard-half{min-width:0}
+.keyboard-half>p{margin:4px 0;font-weight:600}
+.keyboard-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:4px 0}
+.keyboard-row.thumbs{grid-template-columns:repeat(4,minmax(0,1fr));padding-inline-start:20%}
+.keyboard-half+ .keyboard-half .thumbs{padding-inline-start:0;padding-inline-end:20%}
+.keyboard-row button{display:grid;align-content:center;justify-items:center;min-width:0;min-height:50px;padding:4px;font-size:.8rem;line-height:1.2;overflow-wrap:anywhere}
+.keyboard-row button small{font-size:.72rem;color:var(--muted);font-weight:400}
+.keyboard-row button[aria-pressed=true]{border:2px solid var(--accent);padding:3px;background:var(--accent);color:var(--accent-ink)}
+.keyboard-row button[aria-pressed=true] small{color:inherit}
+@media(max-width:800px){.keyboard-halves{grid-template-columns:minmax(0,1fr);gap:8px}}

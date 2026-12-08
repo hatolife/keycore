@@ -8,6 +8,9 @@ from pathlib import Path
 
 def generate(root):
 	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in ('kckm.js', 'kctd.js', 'kcix.js', 'manager-configuration.js'))
+	# SS44の共通座標だけを使用し、オフライン配置ファイル用UIは含めない。
+	geometry = (root / 'configurator/key_layout.js').read_text(encoding='utf-8').split('function hasPhysicalLayout', 1)[0]
+	script = script.replace("'use strict';\n", "'use strict';\n" + geometry, 1)
 	script += "const editor=mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);\nwindow.addEventListener('pagehide',()=>editor.clear());\ndocument.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});\n"
 	# 複数行文字列を許さず、行コメントと先頭TABだけを除く。
 	if '`' in script or any(line.rstrip('\r\n').endswith('\\') for line in script.splitlines(keepends=True)):

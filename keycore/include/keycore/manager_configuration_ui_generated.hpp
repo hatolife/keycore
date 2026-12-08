@@ -32,7 +32,30 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [hidden]{display:none!important}
 @media(max-width:600px){#editor{grid-template-columns:repeat(2,minmax(0,1fr))}label{display:flex;margin-right:0}fieldset,details{padding:9px}}
 @media(max-width:360px){#editor{grid-template-columns:minmax(0,1fr)}}
+
+#editor .key-layout{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px}
+#editor .key-layout h3{border:0;padding:0;margin:0}
+.keyboard-halves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.keyboard-half{min-width:0}
+.keyboard-half>p{margin:4px 0;font-weight:600}
+.keyboard-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:4px 0}
+.keyboard-row.thumbs{grid-template-columns:repeat(4,minmax(0,1fr));padding-inline-start:20%}
+.keyboard-half+ .keyboard-half .thumbs{padding-inline-start:0;padding-inline-end:20%}
+.keyboard-row button{display:grid;align-content:center;justify-items:center;min-width:0;min-height:50px;padding:4px;font-size:.8rem;line-height:1.2;overflow-wrap:anywhere}
+.keyboard-row button small{font-size:.72rem;color:var(--muted);font-weight:400}
+.keyboard-row button[aria-pressed=true]{border:2px solid var(--accent);padding:3px;background:var(--accent);color:var(--accent-ink)}
+.keyboard-row button[aria-pressed=true] small{color:inherit}
+@media(max-width:800px){.keyboard-halves{grid-template-columns:minmax(0,1fr);gap:8px}}
 </style></head><body><main><h1>KeyCore Manager</h1><div id="editor"></div></main><script>'use strict';
+function ss44Positions(){
+ const positions=[];
+ for(let row=0;row<3;row++){
+  for(let col=0;col<6;col++){const x=5-col,y=row+(col===5?.5:col===0?.25:0);positions.push({id:row*6+col,x,y});}
+  for(let col=0;col<6;col++){const x=8+col,y=row+(col===5?.5:col===0?.25:0);positions.push({id:22+row*6+col,x,y});}
+ }
+ for(let col=0;col<4;col++){const y=3+(col===0?.5:col===1?.25:0);positions.push({id:18+col,x:6.5-col,y});positions.push({id:40+col,x:7.5+col,y});}
+ return positions.sort((a,b)=>Math.floor(a.y)-Math.floor(b.y)||a.x-b.x);
+}
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 function validate(a,layers){const [u,m,l,f]=a;return a.length===4&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)&&l<layers&&f<=2&&!(f===2&&(u||m||l))&&(!u||(u>=4&&u<224))&&!(l&&(m||(u&&f!==1)))&&!(f===1&&(!u||(!m&&!l)));}
 function decode(bytes){
@@ -228,6 +251,16 @@ const read=el('button','現用設定を読み込む'),prepare=el('button','変�
 const save=el('button','Flash保存を予約'),check=el('button','保存結果を確認'),history=el('button','履歴・プロファイル');
 const importFile=el('input'),importButton=el('button','KCHIを編集候補に読み込む');importFile.type='file';importFile.accept='.kchi,application/octet-stream';
 const layer=el('select'),key=el('select'),changes=el('ul'),fields=[],dance=el('textarea'),danceEdit=el('button','Tap Dance編集を反映');
+const keyLayout=el('section'),keyButtons=[];keyLayout.setAttribute('class','key-layout');keyLayout.setAttribute('aria-label','SS44物理キー配置');
+const usageNames=new Map([[0,'なし'],[0x87,'ろ'],[0x88,'かな'],[0x89,'円'],[0x8a,'変換'],[0x8b,'無変換']]);
+for(const [start,names] of [[4,Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ')],[30,Array.from('1234567890')],[40,['Enter','Esc','Backspace','Tab','Space','-','=','[',']','Backslash','Non-US #',';','Quote','Grave',',','.','/','Caps Lock']],[58,Array.from({length:12},(_,i)=>'F'+(i+1))],[70,['Print Screen','Scroll Lock','Pause','Insert','Home','Page Up','Delete','End','Page Down','Right','Left','Down','Up']]]){names.forEach((name,i)=>usageNames.set(start+i,name));}
+const usageName=u=>usageNames.get(u)||'HID '+u;
+const modifiers=m=>['Ctrl','Shift','Alt','GUI','RCtrl','RShift','RAlt','RGUI'].filter((_,i)=>m&(1<<i)).join('+');
+function actionName(a){const [u,m,l,f]=a;if(f===2){return '透過';}if(f===1){return usageName(u)+' / '+(l?'L'+l:modifiers(m));}if(l){return 'L'+l;}if(!u){return m?modifiers(m):'無効';}return (m?modifiers(m)+'+':'')+usageName(u);}
+const halves=el('div');halves.setAttribute('class','keyboard-halves');keyLayout.append(el('h3','物理キー配置'),el('p','上面視のキー順。狭い画面では左右を縦に表示します。表示は選択中レイヤーの編集候補です。'),halves);
+const positions=ss44Positions();
+for(const side of [0,1]){const half=el('div');half.setAttribute('class','keyboard-half');half.append(el('p',side?'右手':'左手'));for(let row=0;row<4;row++){const line=el('div');line.setAttribute('class',row===3?'keyboard-row thumbs':'keyboard-row');for(const p of positions.filter(p=>Math.floor(p.id/22)===side&&Math.floor(p.y)===row)){const button=el('button'),caption=el('span'),ident=el('small',String(p.id));button.type='button';button.setAttribute('data-key-id',String(p.id));button.append(caption,ident);button.onclick=()=>{if(button.disabled){return;}key.value=String(p.id);display();};keyButtons.push({id:p.id,button,caption});line.append(button);}half.append(line);}halves.append(half);}
+function displayLayout(map){const selected=Number(key.value),offset=Number(layer.value)*44;for(const {id,button,caption} of keyButtons){const label=map?actionName(map.actions[offset+id]):'—';caption.textContent=label;button.setAttribute('aria-label','キー '+id+' '+label);button.setAttribute('title','キー '+id+' '+label);button.setAttribute('aria-pressed',String(id===selected));}}
 dance.rows=12;dance.cols=60;dance.maxLength=65536;
 const danceTiming=el('fieldset'),danceBinding=el('select'),danceTerm=el('input'),danceTimingEdit=el('button','Tap Dance時間を編集候補に反映');
 danceTerm.type='number';danceTerm.min='0';danceTerm.max='65535';danceTerm.step='1';
@@ -243,16 +276,16 @@ timingFields.forEach((f,i)=>{const row=el('div');row.append(labeled(timingSpecs[
 advanced.append(el('summary','詳細設定 (KCIX JSON)'),el('p','Comboのkeysは10進数文字列の物理キービット集合。Macro opは0=Press/1=Release/2=Wait。One ShotとOverrideも同時編集できます。'),extensions,extensionsEdit);
 extPanel.append(timing,advanced);
 let active=true,busy=false,baseline=null,draft=null,reservation=null,controller=null,dirty=false,saving=false,confirmed=false;
-function labeled(name,input){const label=el('label',name+' ');label.append(input);return label;}
+function labeled(name,input){const label=el('label',name+' ');input.setAttribute('aria-label',name);label.append(input);return label;}
 function options(select,count){for(let i=0;i<count;i++){const o=el('option',String(i));o.value=String(i);select.append(o);}}
 for(let i=0;i<4;i++){const field=el('input');field.type='number';field.min='0';field.max='255';field.step='1';fields.push(field);}
 options(layer,5);options(key,44);status.setAttribute('role','status');
-function sync(){history.disabled=!active||busy||!!reservation||dirty;const editing=active&&!busy&&!!draft&&!reservation;read.disabled=!active||busy||!!reservation;prepare.disabled=!editing||!dirty;commit.disabled=!active||busy||!reservation;save.disabled=!editing||dirty;check.disabled=!active||busy||!reservation||!confirmed;commit.disabled=commit.disabled||confirmed;cancel.disabled=commit.disabled;commit.textContent=saving?'物理承認後にFlash保存':'物理承認後にRAM適用';edit.disabled=danceEdit.disabled=importButton.disabled=importFile.disabled=!editing;for(const f of [layer,key,...fields,dance]){f.disabled=!editing;}danceBinding.disabled=!editing||!danceBindings.length;danceTerm.disabled=danceTimingEdit.disabled=danceBinding.disabled;extPanel.hidden=!draft||draft[4]!==2;extensions.disabled=extensionsEdit.disabled=timingEdit.disabled=!editing||extPanel.hidden;for(const f of [...timingFields,policy]){f.disabled=timingEdit.disabled;}}
-function clear(){baseline=draft=reservation=null;dirty=saving=confirmed=false;changes.replaceChildren();danceBindings=[];danceBinding.replaceChildren();danceTerm.value='';dance.value=extensions.value='';importFile.value='';policy.value='hold';for(const f of [...fields,...timingFields]){f.value='';}}
+function sync(){history.disabled=!active||busy||!!reservation||dirty;const editing=active&&!busy&&!!draft&&!reservation;read.disabled=!active||busy||!!reservation;prepare.disabled=!editing||!dirty;commit.disabled=!active||busy||!reservation;save.disabled=!editing||dirty;check.disabled=!active||busy||!reservation||!confirmed;commit.disabled=commit.disabled||confirmed;cancel.disabled=commit.disabled;commit.textContent=saving?'物理承認後にFlash保存':'物理承認後にRAM適用';edit.disabled=danceEdit.disabled=importButton.disabled=importFile.disabled=!editing;for(const f of [layer,key,...fields,dance]){f.disabled=!editing;}for(const {button} of keyButtons){button.disabled=!editing;}danceBinding.disabled=!editing||!danceBindings.length;danceTerm.disabled=danceTimingEdit.disabled=danceBinding.disabled;extPanel.hidden=!draft||draft[4]!==2;extensions.disabled=extensionsEdit.disabled=timingEdit.disabled=!editing||extPanel.hidden;for(const f of [...timingFields,policy]){f.disabled=timingEdit.disabled;}}
+function clear(){baseline=draft=reservation=null;dirty=saving=confirmed=false;changes.replaceChildren();danceBindings=[];danceBinding.replaceChildren();danceTerm.value='';dance.value=extensions.value='';importFile.value='';policy.value='hold';for(const f of [...fields,...timingFields]){f.value='';}displayLayout(null);}
 function showChanges(){const before=configurationMap(baseline),after=configurationMap(draft);changes.replaceChildren();after.actions.forEach((a,i)=>{if(a.some((v,j)=>v!==before.actions[i][j])){changes.append(el('li','Layer '+Math.floor(i/44)+' / Key '+i%44+': '+before.actions[i].join(',')+' → '+a.join(',')));}});const a=configurationDance(baseline),b=configurationDance(draft);if(a.length!==b.length||a.some((v,i)=>v!==b[i])){changes.append(el('li','Tap Dance: '+describeDance(a,before)+' → '+describeDance(b,after)));}const x=configurationExtensions(baseline),y=configurationExtensions(draft);if(x.length!==y.length||x.some((v,i)=>v!==y[i])){changes.append(el('li','入力拡張: '+configurationExtensionRows(baseline)+' → '+configurationExtensionRows(draft)));}}
 function displayDanceTerm(){const selected=danceBindings.find(r=>r.layer+':'+r.key===danceBinding.value);danceTerm.value=selected?String(selected.term):'';}
 function displayDance(){const previous=danceBinding.value;danceBindings=danceRows(configurationDance(draft),configurationMap(draft));danceBinding.replaceChildren();for(const r of danceBindings){const option=el('option','Layer '+r.layer+' / Key '+r.key);option.value=r.layer+':'+r.key;danceBinding.append(option);}if(danceBindings.length){danceBinding.value=danceBindings.some(r=>r.layer+':'+r.key===previous)?previous:danceBinding.children[0].value;}displayDanceTerm();dance.value=JSON.stringify(danceBindings,null,2);extensions.value=draft[4]===2?configurationExtensionRows(draft):'';const c=extensions.value?JSON.parse(extensions.value):null;timingFields.forEach((f,i)=>{const [name,,,,fallback]=timingSpecs[i];f.value=c?String(c[name]??fallback):'';});policy.value=c&&c.tapOnPress?'tap':'hold';}
-function display(){const map=configurationMap(draft);const a=map.actions[Number(layer.value)*44+Number(key.value)];fields.forEach((f,i)=>{f.value=String(a[i]);});}
+function display(){const map=configurationMap(draft);const a=map.actions[Number(layer.value)*44+Number(key.value)];fields.forEach((f,i)=>{f.value=String(a[i]);});displayLayout(map);}
 async function post(path,body,size){
 const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
 try{
@@ -264,7 +297,7 @@ const n=configurationResponseSize(r,size),data=new Uint8Array(await r.arrayBuffe
 async function run(task,failure){if(!active||busy){return;}busy=true;sync();try{await task();}catch(e){if(active){if(typeof failure==='function'){failure();}else{clear();status.textContent=failure;}}}finally{busy=false;sync();}}
 read.onclick=()=>run(async()=>{clear();const image=await post('configuration',new Uint8Array(0),configurationSizes);configurationMap(image);baseline=image;draft=image.slice();display();displayDance();status.textContent='現用RAM設定を取得。';},'取得失敗。再接続。');
 layer.onchange=key.onchange=()=>{if(draft&&!busy&&!reservation){display();}};
-edit.onclick=()=>{if(!active||busy||!draft||reservation){return;}try{const map=configurationMap(draft),a=fields.map(f=>f.valueAsNumber);map.actions[Number(layer.value)*44+Number(key.value)]=a;const next=draft.slice();next.set(encode(map),configurationHeader(next));configurationMap(next);draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();status.textContent=dirty?'編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='割当値が不正です。';}sync();};
+edit.onclick=()=>{if(!active||busy||!draft||reservation){return;}try{const map=configurationMap(draft),a=fields.map(f=>f.valueAsNumber);map.actions[Number(layer.value)*44+Number(key.value)]=a;const next=draft.slice();next.set(encode(map),configurationHeader(next));configurationMap(next);draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();displayLayout(map);status.textContent=dirty?'編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='割当値が不正です。';}sync();};
 danceBinding.onchange=()=>{if(!danceBinding.disabled){displayDanceTerm();}};
 danceTimingEdit.onclick=()=>{if(danceTimingEdit.disabled){return;}try{const map=configurationMap(draft),rows=danceRows(configurationDance(draft),map),term=danceTerm.valueAsNumber;if(dance.value!==JSON.stringify(rows,null,2)||(draft[4]===2&&extensions.value!==configurationExtensionRows(draft))){status.textContent='詳細設定JSONに未反映の編集があります。先に詳細設定を反映してください。';return;}const row=rows.find(r=>r.layer+':'+r.key===danceBinding.value);if(!row||!Number.isInteger(term)||term<0||term>65535){throw Error('Invalid dance timing');}row.term=term;const next=configurationPack(draft[4],map,encodeDance(rows,map),configurationExtensions(draft));draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();displayDance();status.textContent=dirty?'Tap Dance時間を編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='Tap Dance判定時間が不正です。';}sync();};
 danceEdit.onclick=()=>{if(!active||busy||!draft||reservation){return;}try{if(dance.value.length>65536){throw Error('Input too long');}const data=encodeDance(JSON.parse(dance.value),configurationMap(draft));const next=configurationPack(draft[4],configurationMap(draft),data,configurationExtensions(draft));draft=next;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();displayDance();status.textContent=dirty?'編集済み（未適用）。':'変更なし。';}catch(e){status.textContent='Tap Dance割当が不正です。';}sync();};
@@ -286,14 +319,14 @@ check.onclick=()=>{if(check.disabled){return;}return run(async()=>saveResult((aw
 commit.onclick=()=>{if(commit.disabled||!reservation){return;}return run(async()=>{if(saving){saveResult((await post('history-commit',reservation,1))[0]);return;}const id=reservation;reservation=null;await post('configuration-commit',id,0);const actual=await post('configuration',new Uint8Array(0),draft.length);configurationMap(actual);if(actual.some((b,i)=>b!==draft[i])){throw Error('Readback mismatch');}baseline=actual;draft=actual.slice();dirty=false;showChanges();display();displayDance();status.textContent='RAM適用・読戻し一致。Flashには保存していません。';},saving?saveUnknown:'適用結果未確認。再送せず再読込み。');};
 cancel.onclick=()=>{if(cancel.disabled||!reservation){return;}return run(async()=>{await post(saving?'history-cancel':'configuration-cancel',reservation,0);reservation=null;saving=confirmed=false;status.textContent='予約を取消しました。';},saving?saveUnknown:'取消結果未確認。期限後に再読込み。');};
 history.onclick=()=>{if(history.disabled){return;}return run(async()=>{await post('ui-close',new Uint8Array(0),0);active=false;clear();root.replaceChildren();location.assign('/history');},'切替失敗。再入場してください。');};
-const row=el('div');row.append(labeled('Layer ID',layer),labeled('Key ID',key),extPanel);const values=el('div');fields.forEach((f,i)=>values.append(labeled(['HID Usage','Modifier mask','Target layer','Flags'][i],f)));
-root.replaceChildren(el('h2','SS44 キーマップ編集'),el('p','RAM適用・明示保存。Flags: 0=通常、1=Dual、2=透過。'),read,row,values,edit,el('h3','Tap Dance'),danceTiming,dance,danceEdit,el('h3','変更一覧 (Usage, Modifier, Layer, Flags)'),changes,prepare,commit,cancel,status,save,check,el('h3','Vial移行済みKCHI'),el('p','変換済みKCHI。'),importFile,importButton,history);sync();
+const row=el('div');row.append(labeled('Layer ID',layer),labeled('Key ID',key),keyLayout,extPanel);const values=el('div');fields.forEach((f,i)=>values.append(labeled(['HID Usage','Modifier mask','Target layer','Flags'][i],f)));
+root.replaceChildren(el('h2','SS44 キーマップ編集'),el('p','RAM適用・明示保存。Flags: 0=通常、1=Dual、2=透過。'),read,row,values,edit,el('h3','Tap Dance'),danceTiming,dance,danceEdit,el('h3','変更一覧 (Usage, Modifier, Layer, Flags)'),changes,prepare,commit,cancel,status,save,check,el('h3','Vial移行済みKCHI'),el('p','変換済みKCHI。'),importFile,importButton,history);displayLayout(null);sync();
 return {clear(){active=false;if(controller){controller.abort();}clear();root.replaceChildren();sync();}};
 }
 const editor=mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="4hXlZv4lw7bOuOIDh3Qt3Yp1ShcUWp+BYEcfIVm960Y=";
-static constexpr char styleHash[]="aAnV9ibglsD6/UaHniLcPgzxcNUqux6khsyAIY4fTFw=";
+static constexpr char hash[]="S3qCPEkPdOia7gAAdK4Mqd0zArVlmEZl2ZMj7WE82rc=";
+static constexpr char styleHash[]="me+y55kUbrJ8HolvtKrP0JJ3X1s/OMELuRWKMOfg8Iw=";
 }}

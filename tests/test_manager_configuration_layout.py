@@ -29,11 +29,32 @@ def main():
 		page.evaluate('''source=>{
 			const location={protocol:'http:'};
 			const fetch=async(path,request)=>{if(path!=='/api/v1/configuration'){throw Error('unexpected operation');}return new Response(window.fixture.slice(),{headers:{'Content-Type':'application/octet-stream','Content-Length':String(window.fixture.length)}});};
-			new Function('globalThis','location','fetch',source+"\\nconst m={board:0x53533434,keys:44,layers:5,actions:Array.from({length:220},()=>[0,0,0,0])};window.fixture=configurationPack(2,m,encodeDance([{key:1,layer:0,term:180,taps:[[4,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]}],m),new Uint8Array(0));")({location},location,fetch);
+			new Function('globalThis','location','fetch',source+"\\nconst m={board:0x53533434,keys:44,layers:5,actions:Array.from({length:220},()=>[0,0,0,0])};m.actions[5]=[4,4,0,1];m.actions[49]=[5,0,0,0];window.fixture=configurationPack(2,m,encodeDance([{key:1,layer:0,term:180,taps:[[4,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]}],m),new Uint8Array(0));")({location},location,fetch);
 		}''', script)
 		page.get_by_role('button',name='現用設定を読み込む').click()
 		page.get_by_role('status').wait_for()
 		assert '現用RAM設定を取得' in page.get_by_role('status').inner_text()
+		# 共通ボード配置の44個のIDが一度ずつ表示され、選択操作は候補編集のみである。
+		keys = page.locator('.key-layout [data-key-id]')
+		assert keys.count() == 44
+		ids = keys.evaluate_all('(bs)=>bs.map(b=>Number(b.dataset.keyId))')
+		assert ids[:6] == [5,4,3,2,1,0] and ids[18:22] == [21,20,19,18] and ids[22:28] == [22,23,24,25,26,27] and ids[40:44] == [40,41,42,43]
+		assert sorted(ids) == list(range(44))
+		key5 = page.locator('[data-key-id="5"]')
+		assert 'A / Alt' in key5.inner_text()
+		key5.click()
+		assert key5.get_attribute('aria-pressed') == 'true'
+		assert page.get_by_label('Key ID',exact=True).input_value() == '5'
+		assert page.get_by_label('HID Usage',exact=True).input_value() == '4'
+		page.get_by_label('Layer ID',exact=True).select_option('1')
+		assert 'B' in key5.inner_text() and key5.get_attribute('aria-pressed') == 'true'
+		page.get_by_label('HID Usage',exact=True).fill('6')
+		page.get_by_role('button',name='編集を反映',exact=True).click()
+		assert 'C' in key5.inner_text()
+		assert page.get_by_role('status').inner_text() == '編集済み（未適用）。'
+		page.get_by_label('Key ID',exact=True).select_option('27')
+		assert key5.get_attribute('aria-pressed') == 'false'
+		assert page.locator('[data-key-id="27"]').get_attribute('aria-pressed') == 'true'
 		page.get_by_text('詳細設定 (KCIX JSON)',exact=True).click()
 		page.get_by_label('判定時間 (ms)',exact=True).fill('350')
 		page.get_by_role('button',name='Tap Dance時間を編集候補に反映').click()
