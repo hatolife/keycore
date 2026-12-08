@@ -35,7 +35,7 @@ const RecoveryRevocationProgress=(()=>{
 // 復号・形式検証済みの台帳から、手動失効の対応一覧を作成する。実サービスへの操作は行わない。
 function renderRecoveryRevocation(root, inventory, adapter=null){
 	root.replaceChildren();
-	const doc=root.ownerDocument, states=new Map();
+	const doc=root.ownerDocument, states=new Map(), scopes=new Map();
 	let disposed=false, revision=0, busy=false, url=null, clearInputs=()=>{}, clearOutput=()=>{};
 	const element=(tag,value)=>{const e=doc.createElement(tag);e.textContent=value;return e;};
 	const labels={pending:'未対応',checking:'確認中',confirmed:'サービス側失効確認済み（利用者申告）',deferred:'保留',unknown:'確認不能'};
@@ -52,15 +52,40 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 	const select=doc.createElement('select');select.setAttribute('aria-label','紛失機器の表示名');
 	const none=element('option','機器名を選択');none.value='';select.append(none);
 	for(const device of devices){const option=element('option',device);option.value=device;select.append(option);}
-	const body=doc.createElement('div');
-	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。確認済みリンクだけを候補として表示します。登録先とアカウントを確認してから利用者自身で開いてください。未対応の登録先は既知の公式サイトを別途開いてください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,body);
+	const scope=doc.createElement('div'), body=doc.createElement('div');
+	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。確認済みリンクだけを候補として表示します。登録先とアカウントを確認してから利用者自身で開いてください。未対応の登録先は既知の公式サイトを別途開いてください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,scope,body);
 
 	function invalidate(){++revision;if(url!==null){URL.revokeObjectURL(url);url=null;}clearOutput();}
-	function dispose(){disposed=true;invalidate();states.clear();clearInputs();root.replaceChildren();}
+	function dispose(){disposed=true;invalidate();states.clear();scopes.clear();clearInputs();root.replaceChildren();}
+	// 表示名は個体識別子ではないため、候補の絞り込みを台帳ID単位で行う。
+	function showScope(){
+		scope.replaceChildren();
+		const device=select.value;if(!device){return;}
+		const items=inventory.items.filter(i=>i.device===device);
+		if(!scopes.has(device)){scopes.set(device,new Set(items.map(i=>i.id)));}
+		const selected=scopes.get(device), details=doc.createElement('details'), summary=element('summary',''), list=doc.createElement('div');
+		const update=()=>{summary.textContent='対象候補の絞り込み（'+selected.size+' / '+items.length+'件表示）';show();};
+		const all=element('button','全候補を表示'), none=element('button','全候補を非表示');all.type=none.type='button';
+		const live=()=>!disposed&&root.contains(details)&&select.value===device;
+		const checks=[];
+		for(const item of items){
+			const label=doc.createElement('label'), check=doc.createElement('input');check.type='checkbox';check.checked=selected.has(item.id);
+			check.setAttribute('aria-label','候補を表示 '+item.id);
+			label.append(check,doc.createTextNode([item.service||'登録先不明',item.rp_id,item.account,item.kind,item.display_label,item.id].filter(Boolean).join(' / ')));
+			const row=doc.createElement('div');row.append(label);list.append(row);checks.push([item.id,check]);
+			check.onchange=()=>{if(!live()){return;}if(check.checked){selected.add(item.id);}else{selected.delete(item.id);}update();};
+		}
+		all.onclick=()=>{if(!live()){return;}for(const [id,check] of checks){selected.add(id);check.checked=true;}update();};
+		none.onclick=()=>{if(!live()){return;}selected.clear();for(const [,check] of checks){check.checked=false;}update();};
+		details.append(summary,element('p','表示だけを絞り込みます。同名の機器を自動識別するものではありません。非表示項目の記録済み進捗も暗号化保存の対象になります。'),all,none,list);
+		scope.append(details);update();
+	}
 	function show(){
 		body.replaceChildren();
 		if(!select.value){return;}
-		const items=inventory.items.filter(i=>i.device===select.value);
+		const selected=scopes.get(select.value);
+		const items=inventory.items.filter(i=>i.device===select.value&&selected&&selected.has(i.id));
+		if(!items.length){body.append(element('p','表示対象の候補がありません。'));return;}
 		const table=doc.createElement('table'), head=table.createTHead().insertRow(), rows=table.createTBody();
 		for(const label of ['登録先・アカウント','認証方式・照合情報','手動対応','進捗']){head.append(element('th',label));}
 		for(const item of items){
@@ -91,7 +116,7 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 		}
 		body.append(table);
 	}
-	select.onchange=()=>{if(!disposed&&root.contains(select)){show();}};
+	select.onchange=()=>{if(!disposed&&root.contains(select)){showScope();if(!select.value){show();}}};
 	if(adapter&&typeof adapter.encryptProgress==='function'&&typeof adapter.decryptProgress==='function'){
 		const panel=doc.createElement('fieldset');panel.append(element('legend','失効進捗の暗号化保存・再読込み'));
 		panel.append(element('p','元の台帳と完全に一致する進捗だけを復元します。暗号文の完全性は申告内容や作成者の本人性、最新版であることを保証しません。既存の進捗を置き換える場合は明示確認が必要です。'));
