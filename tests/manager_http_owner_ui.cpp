@@ -24,8 +24,8 @@ void testPage(bool emit){
 	CHECK(response.find("Cache-Control: no-store")!=std::string::npos && response.find("connect-src 'self'")!=std::string::npos && response.find(csrf)!=std::string::npos);
 	auto call=[&](const char* path){++peer.connection; return page.api({true,{path,std::strlen(path)},{}},peer,5,nullptr,0,n);};
 	CHECK(call("/api/v1/owner-enrollment-prepare")==H::Ok && enroll.calls==1 && page.permit(peer)); page.responseComplete(peer.connection,true);
-	CHECK(call("/api/v1/owner-authenticate")==H::Ok && auth.calls==1); port.trusted=false; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true); CHECK(auth.failed==1); port.trusted=true;
-	CHECK(call("/api/v1/vault-lock")==H::Ok && vault.calls==1); page.responseComplete(peer.connection,true);
+	CHECK(call("/api/v1/owner-authenticate")==H::Ok && auth.calls==1); port.trusted=false; CHECK(!page.permit(peer)); port.trusted=true; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true); CHECK(auth.failed==1);
+	CHECK(call("/api/v1/vault-lock")==H::Ok && vault.calls==1); auto stale=peer; --stale.connection; port.trusted=false; CHECK(!page.permit(stale)); port.trusted=true; CHECK(page.permit(peer)); page.responseComplete(peer.connection,true); CHECK(!vault.failed);
 	CHECK(call("/api/v1/owner-recovery-prepare")==H::Ok && recover.calls==1); page.responseComplete(peer.connection,true);
 	CHECK(call("/api/v1/history-commit")==H::NotFound); page.responseComplete(peer.connection,true); CHECK(enroll.calls==1 && auth.calls==1 && vault.calls==1);
 	page.channelClosed(1); CHECK(enroll.closed==1 && auth.closed==1 && vault.closed==1 && recover.closed==1);

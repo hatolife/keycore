@@ -46,13 +46,13 @@ public:
 		if(result==ManagerAttemptResult::Busy){ return S::Busy; }
 		if(result!=ManagerAttemptResult::Accepted){ return S::Denied; }
 		now=provider_.clock(); const auto session=owner_.sessionId(peer.channel,now);
-		if(!allowed(peer) || !session || owner_.pendingAttempt(peer.channel,id,now)){ retire(peer.channel); return S::Denied; }
-		response_=peer; session_=session; reply_=Reply::Authenticated; return S::Ok;
+		if(!allowed(peer) || !session || owner_.pendingAttempt(peer.channel,id,now) || !owner_.authenticationResponseValid(peer.channel,id,now)){ retire(peer.channel); return S::Denied; }
+		response_=peer; attempt_=id; session_=session; reply_=Reply::Authenticated; return S::Ok;
 	}
 	bool permit(const ManagerHttpPeer& peer,std::uint32_t now){
 		if(!response_.connection || !same(peer) || !allowed(peer)){ return false; }
 		if(reply_==Reply::Challenge){ return owner_.pendingAttempt(peer.channel,attempt_,now); }
-		if(reply_==Reply::Authenticated){ return session_ && owner_.sessionId(peer.channel,now)==session_; }
+		if(reply_==Reply::Authenticated){ return session_ && owner_.sessionId(peer.channel,now)==session_ && owner_.authenticationResponseValid(peer.channel,attempt_,now); }
 		return reply_==Reply::Closed && !owner_.authenticated(peer.channel,now);
 	}
 	void responseComplete(std::uint64_t connection,bool delivered,std::uint32_t now){

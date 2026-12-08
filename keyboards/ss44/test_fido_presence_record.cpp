@@ -1,4 +1,4 @@
-#include "fido_presence_record.hpp"
+#include "fido_presence_settings.hpp"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -52,4 +52,17 @@ void testInvalid(){
 	reject(original.data(),original.size(),1u<<20);
 	assert(!encodeFidoPresence(image,{},1u<<20));
 }
-int main(){ testRoundTrip(); testInvalid(); }
+void testSettingsValidation(){
+	keycore::ManagerAccess access({true,true,false});
+	auto apply=[](const FidoPresenceConfig&){ return true; };
+	auto permissive=[](const FidoPresenceConfig&){ return true; };
+	auto strict=[](const FidoPresenceConfig& p){ return p.valid(1u<<20); };
+	FidoPresenceSettings settings(access,apply,permissive),board(access,apply,strict),unavailable(access,nullptr,permissive),unvalidated(access,apply,nullptr);
+	assert(settings.accepts({}));
+	assert(!settings.accepts({{PresenceMode::Bootsel,0,0}}));
+	assert(!settings.accepts({{PresenceMode::Key,1ull<<32,0}}));
+	assert(!settings.accepts({{PresenceMode::Key,ConfigEntryKeys&-ConfigEntryKeys,0}}));
+	assert(!board.accepts({}) && board.accepts({{PresenceMode::Key,1,0}}));
+	assert(!unavailable.accepts({}) && !unvalidated.accepts({}));
+}
+int main(){ testRoundTrip(); testInvalid(); testSettingsValidation(); }

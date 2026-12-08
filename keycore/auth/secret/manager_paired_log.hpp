@@ -46,15 +46,22 @@ public:
 	template<class Guard> OwnerLogWrite append(const Payload* expected,const Payload& next,Guard guard){
 		if(fault_){ if(uncertain_){ return OwnerLogWrite::Uncertain; } return OwnerLogWrite::Failed; }
 		if(!guard()){ return OwnerLogWrite::Denied; }
-		Payload current; ManagerPairAnchor before; const auto state=scan(current,before);
-		if(state==OwnerLogState::Fault){ return OwnerLogWrite::Failed; }
-		if((expected && (state!=OwnerLogState::Ready || current.owner!=expected->owner || current.data!=expected->data)) || (!expected && state!=OwnerLogState::Empty)){ return OwnerLogWrite::Conflict; }
-		const bool changeOwner=!expected || current.owner!=next.owner,changeData=!expected || current.data!=next.data;
+		ManagerPairAnchor before;
+		if(!anchor_.load(before) || (!before.owner.revision)!=(!before.data.revision)){ fail(); return OwnerLogWrite::Failed; }
+		ManagerPairAnchor after=before; StagingAnchor o{before.owner,after.owner},d{before.data,after.data};
+		const typename OwnerLog::Payload* oldOwner=nullptr; const typename DataLog::Payload* oldData=nullptr;
+		if(expected){ oldOwner=&expected->owner; oldData=&expected->data; }
+		// 両領域を認証してから比較結果を使用する。期待画像の複製は不要。
+		bool ownerMatches=false,dataMatches=false;
+		OwnerLog owner(ownerBackend_,ownerAuth_,o); DataLog data(dataBackend_,dataAuth_,d);
+		const auto os=owner.matches(oldOwner,ownerMatches),ds=data.matches(oldData,dataMatches);
+		if(os!=ds || os==OwnerLogState::Fault){ fail(); return OwnerLogWrite::Failed; }
+		if(!ownerMatches || !dataMatches){ return OwnerLogWrite::Conflict; }
+		const bool changeOwner=!expected || expected->owner!=next.owner,changeData=!expected || expected->data!=next.data;
 		if(!changeOwner && !changeData){ if(!guard()){ return OwnerLogWrite::Denied; } return OwnerLogWrite::Saved; }
 		if((changeOwner && before.owner.revision==0xffffffffu) || (changeData && before.data.revision==0xffffffffu)){ return OwnerLogWrite::Full; }
-		ManagerPairAnchor after=before; StagingAnchor o{before.owner,after.owner},d{before.data,after.data};
-		if(changeOwner){ const typename OwnerLog::Payload* old=nullptr; if(expected){ old=&current.owner; } OwnerLog log(ownerBackend_,ownerAuth_,o); const auto r=log.append(old,next.owner,[&](){ return guard(); }); if(r!=OwnerLogWrite::Saved){ return r; } }
-		if(changeData){ const typename DataLog::Payload* old=nullptr; if(expected){ old=&current.data; } DataLog log(dataBackend_,dataAuth_,d); const auto r=log.append(old,next.data,[&](){ return guard(); }); if(r!=OwnerLogWrite::Saved){ return r; } }
+		if(changeOwner){ const auto r=owner.append(oldOwner,next.owner,[&](){ return guard(); }); if(r!=OwnerLogWrite::Saved){ return r; } }
+		if(changeData){ const auto r=data.append(oldData,next.data,[&](){ return guard(); }); if(r!=OwnerLogWrite::Saved){ return r; } }
 		if(!guard()){ return OwnerLogWrite::Denied; }
 		// 2領域の読戻し後にペアを1回だけ確定する。準備中の画像を読み出しに使用しない。
 		switch(anchor_.replace(before,after,[&](){ return guard(); })){

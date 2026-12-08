@@ -130,6 +130,25 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual(ext[13], 9)
 		self.assertEqual(struct.unpack_from('<BBBxH', ext, 36+3*6), (0,4,2,0))
 
+	def test_multiple_macros(self):
+		data = example()
+		data['layout'][0][0][7] = 'M1'
+		data['macro'][1] = [['tap', 'KC_G']]
+		_, _, ext = parts(convert_complete(data)[0])
+		self.assertEqual(ext[4], 2)
+		self.assertEqual(ext[17], 64)
+		self.assertEqual(ext[39], 3)
+		self.assertEqual(ext[39+6*6], 8)
+		from history_backup_image import validate_kcix
+		validate_kcix(ext)
+		bad = bytearray(ext); bad[39+6*6] = 3
+		struct.pack_into('<I', bad, len(bad)-4, zlib.crc32(bad[:-4]))
+		with self.assertRaises(ValueError):
+			validate_kcix(bad)
+		data['layout'][0][0][8] = 'M1'
+		with self.assertRaisesRegex(ValueError, 'duplicate physical macro trigger'):
+			convert_complete(data)
+
 	def test_rejections(self):
 		def reject(edit, message):
 			data = example()

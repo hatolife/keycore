@@ -32,26 +32,31 @@ private:
 		std::uint8_t diff=0; for(std::size_t i=0;i<tag.size();++i){ diff|=tag[i]^a.tag[i]; diff|=tag[i]^f[TagOffset+i]; } return diff==0;
 	}
 	OwnerLogState fail(){ fault_=true; return OwnerLogState::Fault; }
-	OwnerLogState scan(Payload& out,OwnerAnchor& a){
+	template<class Visit> OwnerLogState scan(OwnerAnchor& a,Visit visit){
 		if(fault_ || !anchor_.load(a)){ return fail(); }
 		if(!a.revision){ if(a.tag!=OwnerAnchor{}.tag){ return fail(); } return OwnerLogState::Empty; }
 		Frame f; if(!read(slot(a.revision),f) || !valid(f,a)){ return fail(); }
-		std::copy_n(f.begin()+8,N,out.begin()); return OwnerLogState::Ready;
+		visit(f.begin()+8); return OwnerLogState::Ready;
+	}
+	OwnerLogState inspect(const Payload* expected,bool& matches,OwnerAnchor& a){
+		bool equal=false;
+		const auto state=scan(a,[&](const std::uint8_t* payload){ equal=expected && std::equal(expected->begin(),expected->end(),payload); });
+		if(state!=OwnerLogState::Fault){ matches=equal || (state==OwnerLogState::Empty && !expected); }
+		return state;
 	}
 public:
 	ManagerOwnerAnchoredLog(Backend& b,Auth& auth,Anchor& anchor):backend_(b),auth_(auth),anchor_(anchor){}
 	ManagerOwnerAnchoredLog(const ManagerOwnerAnchoredLog&)=delete;
 	ManagerOwnerAnchoredLog& operator=(const ManagerOwnerAnchoredLog&)=delete;
 	static constexpr std::size_t recordBytes(){ return Bytes; }
-	OwnerLogState load(Payload& out){ OwnerAnchor a; return scan(out,a); }
+	OwnerLogState load(Payload& out){ OwnerAnchor a; return scan(a,[&](const std::uint8_t* payload){ std::copy_n(payload,N,out.begin()); }); }
+	// 認証済み現用画像と期待値を比較する。Fault時は比較結果を変更しない。
+	OwnerLogState matches(const Payload* expected,bool& equal){ OwnerAnchor a; return inspect(expected,equal,a); }
 	// 非現用領域だけを消去し、認証済み読み戻し後に最新記録を切り替える。切替前の中断では現用領域を維持する。
 	template<class Guard> OwnerLogWrite append(const Payload* expected,const Payload& next,Guard guard){
-		OwnerAnchor before;
-		{
-			Payload current{}; const auto state=scan(current,before);
-			if(state==OwnerLogState::Fault){ return OwnerLogWrite::Failed; }
-			if((expected && (state!=OwnerLogState::Ready || current!=*expected)) || (!expected && state!=OwnerLogState::Empty)){ return OwnerLogWrite::Conflict; }
-		}
+		OwnerAnchor before; bool equal=false; const auto state=inspect(expected,equal,before);
+		if(state==OwnerLogState::Fault){ return OwnerLogWrite::Failed; }
+		if(!equal){ return OwnerLogWrite::Conflict; }
 		if(before.revision==0xffffffffu){ return OwnerLogWrite::Full; }
 		OwnerAnchor after; after.revision=before.revision+1;
 		Frame f{}; header(f.data(),after.revision); std::copy(next.begin(),next.end(),f.begin()+8);

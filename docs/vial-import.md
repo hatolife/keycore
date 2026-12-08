@@ -51,7 +51,7 @@ python3 tools/import_vial_complete.py layout.vil --output layout.kchi --accept-b
 | 機能 | 対応範囲 |
 |---|---|
 | Combo | 2〜4通常キー、単一出力、物理位置が一意な組合せ。5層の全16有効集合を照合し、最高層ごとの物理集合が定まらない場合は拒否。最大16規則。settings 2の1〜100msが必要。 |
-| Macro | 全層で同じ物理トリガー1個。tap/down/up/delay、平衡したキー操作（最大64ステップ・8同時保持、待機1〜5000ms・合計20000ms）。settings 18は指定時に反映。textはUS配列の印字可能ASCII（空白・英数字・記号）をPress/Releaseへ展開。settings 18の待機も含め最大64命令。マクロ内のキー保持中のtext・制御文字・Unicode・複数非空スロットは拒否。 |
+| Macro | 全層で同じ物理トリガーを最大8スロットに割当（各Vialスロットに1個、全スロット合計64命令）。tap/down/up/delay、US配列の印字可能ASCII text、平衡したキー操作（8同時保持、待機1〜5000ms・スロット合計20000ms）。settings 18は指定時に反映。Unicode、未割当の非空スロット、容量超過は拒否。単一スロットはKCIX v1、複数はKCIX v2。 |
 | One Shot | 全層で同じOSM/OSLトリガー最大8個。settings 6の明示タイムアウト1〜60000msが必要。無期限・混合左右修飾・レイヤー依存割当は拒否。連続押下によるロックは移行せず、レポートの `one_shot_behavior_differences` に明示する。 |
 | Key Override | 有効・押下時のみ・再登録なし・別キーで解除なしのoptions=0xb1/0xb9に限定。OR条件と左右いずれかのAND条件は既存のAND規則へ展開する。抑制マスクを全展開規則で表現できない場合は拒否。通常usage・修飾付き置換、展開後最大32規則。 |
 | Tap Dance | 既存の限定変換を維持。 |

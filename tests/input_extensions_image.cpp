@@ -35,6 +35,15 @@ void testPolicy(){
 	c=example(); c.stepCount=0; CHECK(!validateInputExtensions(c,44,5,Reserved));
 	c=example(); c.comboCount=17; CHECK(!InputExtensionsImage::size(c)); CHECK(!validateInputExtensions(c,44,5,Reserved));
 }
+void testMultipleMacros(){
+	auto c=example(); c.macroKey=64; c.macroCount=2; c.macros[0]={23,3}; c.macros[1]={24,2}; c.steps[3]={MacroOp::Press,6}; c.steps[4]={MacroOp::Release,6}; c.stepCount=5;
+	Bytes bytes{},again{}; InputExtensionsConfig out; const auto n=InputExtensionsImage::size(c);
+	CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,c,bytes.data(),n) && bytes[4]==2 && bytes[39]==24 && bytes[57]==25);
+	CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,bytes.data(),n,out) && out.macroCount==2 && out.macros[1].key==24 && out.macros[1].count==2);
+	CHECK(InputExtensionsImage::encode(Board,44,5,Reserved,out,again.data(),n) && bytes==again);
+	for(auto marker:{0u,19u,24u,45u}){ auto bad=bytes; bad[39]=static_cast<std::uint8_t>(marker); imageWrite32(bad.data()+n-4,keymapCrc(bad.data(),n-4)); if(marker==24){ continue; } CHECK(!InputExtensionsImage::decode(Board,44,5,Reserved,bad.data(),n,out) && !out.macroCount); }
+	c.macros[1].key=23; CHECK(!validateInputExtensions(c,44,5,Reserved)); c.macros[1].key=24; c.macros[0].count=2; c.macros[1].count=3; CHECK(!validateInputExtensions(c,44,5,Reserved));
+}
 void testCapacity(){
 	InputExtensionsConfig c,out; Bytes bytes{}; CHECK(InputExtensionsImage::size(c)==24); CHECK(InputExtensionsImage::encode(Board,64,32,0,c,bytes.data(),24)); CHECK(InputExtensionsImage::decode(Board,64,32,0,bytes.data(),24,out));
 	c.comboCount=16; for(std::size_t i=0;i<16;++i){ c.combos[i]={3ull<<(2*i),1,key(4)}; }
@@ -50,5 +59,5 @@ int main(int argc,char** argv){
 		if(std::string(argv[1])=="--stdin"){ InputExtensionsConfig decoded; std::cin.read(reinterpret_cast<char*>(input.data()),n); CHECK(std::cin.gcount()==static_cast<std::streamsize>(n) && std::cin.peek()==std::char_traits<char>::eof()); CHECK(InputExtensionsImage::decode(Board,44,5,Reserved,input.data(),n,decoded) && input==expected); std::cout<<"JS → C++ KCIX PASS\n"; return 0; }
 		return 2;
 	}
-	testRoundTrip(); testPolicy(); testCapacity(); std::cout<<"KCIX PASS\n";
+	testRoundTrip(); testPolicy(); testMultipleMacros(); testCapacity(); std::cout<<"KCIX PASS\n";
 }

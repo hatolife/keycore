@@ -75,21 +75,21 @@ op9/10の受付番号・追加物理承認・USB応答完了証拠を通常保�
 
 POST `/api/v1/history-diagnostic` の本文は上記op20/21/22の16バイト要求と同じ。成功時は16バイト応答を返す。不正形式、改訂不一致、権限不足、排他競合はHTTPエラーとして扱う。Basicでは管理用USB上のHTTP、Secureでは検証済みHTTPSと所有者セッションを要求する。共有Coordinatorの読取り排他を使用し、応答配送時にも要求番号・チャネル・接続世代・所有者セッション・確定診断状態を再確認する。画像や秘密情報を返さず、Flash書込みを行わない。製品のHTTPルート登録・GUI・実通信は未接続。
 
-## 入力拡張設定画像 KCIX v1（内部候補）
+## 入力拡張設定画像 KCIX v1/v2（内部候補）
 
 C++ `keycore/include/keycore/input_extensions_image.hpp` とJS `configurator/kcix.js`。現行の4モジュール（Combo/Macro/One Shot/Key Override）を一体で検査する。NKROはUSB記述子を伴うため当面ビルド時選択。予約・実行中の入力・認証情報を保存しない。整数はLE、CRC32は破損検出であり認証ではない。
 
 | 位置 | 内容 |
 |---|---|
 | 0–3 | KCIX |
-| 4–7 | version=1、物理キー数1〜64、層数1〜32、予約0 |
+| 4–7 | version=1または2、物理キー数1〜64、層数1〜32、予約0 |
 | 8–11 | Board ID |
 | 12–15 | Combo件数0〜16、Macro命令0〜64、One Shot件数0〜8、Override件数0〜32 |
 | 16–19 | Combo期限1〜100ms、Macro物理ID（未割当64）、予約2B=0 |
 | 20以降 | Combo→Macro→One Shot→Overrideの順に可変長レコード |
 | 最終4B | 先行全バイトのCRC32 |
 
-Combo 16B: 64bit物理キー集合、32bit層集合、Usage、修飾、予約2B。Macro 6B: 命令（0=Press/1=Release/2=Wait）、Usage、修飾、予約1B、待機ms u16。One Shot 8B: 物理ID、修飾、層、予約1B、期限ms u32。Override 12B: trigger/required/forbidden/suppress/replacement/replacementMods各u8、予約2B、層集合u32。予約値は0。サイズ=24+16×Combo+6×Macro+8×One Shot+12×Override（最大1112B）。Macroは単一トリガー、One Shotは通常非Dualキーのみ消費する現行暫定仕様。
+Combo 16B: 64bit物理キー集合、32bit層集合、Usage、修飾、予約2B。Macro 6B: 命令（0=Press/1=Release/2=Wait）、Usage、修飾、予約1B、待機ms u16。One Shot 8B: 物理ID、修飾、層、予約1B、期限ms u32。Override 12B: trigger/required/forbidden/suppress/replacement/replacementMods各u8、予約2B、層集合u32。予約値は0。サイズ=24+16×Combo+6×Macro+8×One Shot+12×Override（最大1112B）。Macroのv1は単一トリガー。v2ではヘッダーの物理IDを64とし、各Macro命令の予約1Bをスロット先頭のみ物理ID+1（その他は0）とする。最大8スロット、全スロット合計64命令。各スロットを独立に検証し、予約・Combo・One Shotとの競合を拒否する。旧v1画像はバイト単位で互換、新v2画像は旧FWで拒否する。実行中の別スロット起動は無視し、キューに積まない。One Shotは通常非Dualキーのみ消費する現行暫定仕様。
 
 ボード寸法・ID、実効物理承認キー集合、重複/競合、Usage、押下解放、待機、期限、予約値、全長を検査する。SS44全拡張版の内部RAM反映は全入力停止と許可を要求し、信頼済み呼出し側が現行の承認キー・世代・排他を保証する。HTTP/USB入口は未公開。
 
@@ -177,3 +177,7 @@ python3 tools/manager_tls_registration.py device.der --device "$DEVICE_ID" --rev
 ### 可変長履歴の暗号化バックアップ（ホスト評価）
 
 KCE v2は magic KCE・version=2、Board ID、画像長3072、予約0の16Bヘッダー、64B履歴管理情報（40〜63は0）、正規KCHI v2 3072B、計3152B。全履歴KCH v2の実長KCKM/KCTD/KCIXを保持したまま抽出する。KCE v1は2032B、KCH v1/v2は20192B。PC暗号化文書のsection.version=2を維持し、内側形式で識別する。Python/JSは全履歴・単一画像を検証し、選択した履歴だけを暗号化処理へ渡す。本体のSecure単一履歴読取りはホスト試験合格。製品Secure通信、復元書込み・移行UI、実機は未接続。機密マクロを含み得るため平文バックアップを公開しない。認証秘密鍵のバックアップ形式ではない。
+
+### マクロの繰り返し
+
+ManagerのKCIX JSONでは、複数スロットを `macroKey: 64`、`macros: [{"key":27,"count":2,"repeat":3}]` と `steps` の組合せで表現する。countは展開前の各命令数、repeatは省略時1。保存前に展開し、読戻しでは展開済みcountとstepsを返す。各スロットは8同時保持、最大20秒待機、実行30秒、全体64命令の範囲に制限する。無限ループ・同時実行・実行時の文字列解釈は行わない。

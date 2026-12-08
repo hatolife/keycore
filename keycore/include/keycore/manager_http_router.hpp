@@ -54,6 +54,8 @@ public:
 		}
 		return S::Ok;
 	}
+	// 上位通信層が失効を検出した場合も、同じ要求に限って再許可を禁止する。
+	void revokeResponse(const ManagerHttpPeer& p){ if(same(p)){ denied_=true; } }
 	// 一度失効した応答は再許可しない。別要求の通知は現在の配送先を変更しない。
 	bool permit(const ManagerHttpPeer& p,std::uint32_t now){
 		if(!same(p) || denied_){ return false; }

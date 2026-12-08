@@ -127,26 +127,39 @@ class Master {
 	keycore::Combo combo_;
 	keycore::MacroPlayer macro_;
 	std::array<keycore::MacroStep,64> macroSteps_{};
-	std::size_t macroCount_=0,macroKey_=KeyCount;
-	std::uint64_t comboKeys_=0;
-	bool macroDown_=false,macroOnline_=false;
+	std::array<keycore::MacroBinding,8> macroBindings_{};
+	std::size_t macroCount_=0,macroBindingCount_=0,macroKey_=KeyCount;
+	std::uint64_t comboKeys_=0,macroKeys_=0,macroDown_=0;
+	bool macroOnline_=false;
 	bool installCombo(const keycore::ComboRule* rules,std::size_t count,std::uint32_t term){
 		if(count>16 || (count && !rules)){ return false; }
 		std::uint64_t keys=0;
 		for(std::size_t i=0;i<count;++i){ if((rules[i].keys>>KeyCount) || (rules[i].layers>>Layers)){ return false; } keys|=rules[i].keys; }
-		if(macroKey_<KeyCount && (keys&(std::uint64_t{1}<<macroKey_))){ return false; }
+		if(keys&macroKeys_){ return false; }
 #ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
 		if(keys&interpretation_.triggerMask()){ return false; }
 #endif
 		if(!combo_.configure(rules,count,term)){ return false; } comboKeys_=keys; return true;
 	}
-	bool installMacro(std::size_t physical,const keycore::MacroStep* steps,std::size_t count){
-		if(!count){ macroCount_=0; macroKey_=KeyCount; return true; }
-		if(physical>=KeyCount || (comboKeys_&(std::uint64_t{1}<<physical)) || !keycore::MacroPlayer::validate(steps,count)){ return false; }
+	bool installMacros(const keycore::MacroBinding* bindings,std::size_t slots,const keycore::MacroStep* steps,std::size_t count){
+		auto used=comboKeys_;
 #ifdef SS44_ONE_SHOT_OVERRIDE_PREVIEW
-		if(interpretation_.trigger(physical)){ return false; }
+		used|=interpretation_.triggerMask();
 #endif
-		for(std::size_t i=0;i<count;++i){ macroSteps_[i]=steps[i]; } macroCount_=count; macroKey_=physical; return true;
+		const auto before=used;
+		if(!keycore::validateMacroBindings(bindings,slots,steps,count,KeyCount,used)){ return false; }
+		for(std::size_t i=0;i<count;++i){ macroSteps_[i]=steps[i]; }
+		for(std::size_t i=0;i<slots;++i){ macroBindings_[i]=bindings[i]; }
+		macroCount_=count; macroBindingCount_=slots; macroKeys_=used&~before; macroKey_=KeyCount; return true;
+	}
+	bool installMacro(std::size_t physical,const keycore::MacroStep* steps,std::size_t count){
+		if(!count){ return installMacros(nullptr,0,nullptr,0); }
+		if(physical>=KeyCount || count>64){ return false; }
+		const keycore::MacroBinding binding{static_cast<std::uint8_t>(physical),static_cast<std::uint8_t>(count)};
+		if(!installMacros(&binding,1,steps,count)){ return false; } macroKey_=physical; return true;
+	}
+	void startMacro(std::size_t physical,std::uint32_t now){
+		std::size_t offset=0; for(std::size_t i=0;i<macroBindingCount_;++i){ const auto& b=macroBindings_[i]; if(b.key==physical){ macro_.start(macroSteps_.data()+offset,b.count,now); return; } offset+=b.count; }
 	}
 	// コンストラクターからのみ実行し、不正な既定値では両機能を無効にする。
 	void installDefaults(const InputExtensionDefaults* defaults){
@@ -160,7 +173,7 @@ class Master {
 	std::uint64_t interpretationUsedKeys() const{
 		std::uint64_t used=0;
 #ifdef SS44_COMBO_MACRO_PREVIEW
-		used=comboKeys_; if(macroKey_<KeyCount){ used|=std::uint64_t{1}<<macroKey_; }
+		used=comboKeys_|macroKeys_;
 #endif
 		return used;
 	}
@@ -178,7 +191,7 @@ class Master {
 		// 旧割当を先に除去することで、旧Macroと新Comboなどの交換も許容する。
 		interpretation_.configureOneShot(nullptr,0,0); installMacro(KeyCount,nullptr,0); installCombo(nullptr,0,30);
 		// idleと全入力範囲を検証済み。入力処理を挟まなければ下記の設定条件はすべて成立する。
-		return installCombo(c.combos.data(),c.comboCount,c.comboTerm) && installMacro(c.macroKey,c.steps.data(),c.stepCount) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount);
+		return installCombo(c.combos.data(),c.comboCount,c.comboTerm) && (c.macroCount ? installMacros(c.macros.data(),c.macroCount,c.steps.data(),c.stepCount) : installMacro(c.macroKey,c.steps.data(),c.stepCount)) && interpretation_.configureOneShot(c.triggers.data(),c.triggerCount,interpretationUsedKeys()) && interpretation_.configureOverride(c.overrides.data(),c.overrideCount);
 	}
 #endif
 	bool logicalIdle() const{
@@ -211,20 +224,21 @@ class Master {
 #endif
 #ifdef SS44_COMBO_MACRO_PREVIEW
 		// 左右通信断でマクロを停止し、物理入力とは別の論理押下だけを解放する。
+		const auto bit=std::uint64_t{1}<<e.key;
 		if(e.cancel){ macro_.cancel(MacroEmit{this}); }
 		else{
 			engine_.tick(e.ms);
-			bool pressed=combo_.pressed(e.key); if(e.key==macroKey_){ pressed=macroDown_; }
+			bool pressed=combo_.pressed(e.key); if(macroKeys_&bit){ pressed=(macroDown_&bit)!=0; }
 			if(e.down && !pressed){ engine_.interrupt(); }
 		}
-		if(e.key==macroKey_){
-			if(e.cancel){ macroDown_=false; engine_.event(e); return; }
-			if(e.down && !macroDown_){
+		if(macroKeys_&bit){
+			if(e.cancel){ macroDown_&=~bit; engine_.event(e); return; }
+			if(e.down && !(macroDown_&bit)){
 				// マクロ起動キーも無関係な物理押下として保留Comboを確定する。
 				combo_.tick(e.ms,32,[this](keycore::Event event){ engine_.event(event); }); engine_.interrupt();
-				if(macroOnline_){ macro_.start(macroSteps_.data(),macroCount_,e.ms); }
+				if(macroOnline_){ startMacro(e.key,e.ms); }
 			}
-			macroDown_=e.down; return;
+			if(e.down){ macroDown_|=bit; }else{ macroDown_&=~bit; } return;
 		}
 		bool forwarded=false;
 		combo_.event(e,layers_.activeLayer(),[this,&forwarded](keycore::Event event){ forwarded=true; engine_.event(event); },ComboEmit{this});
@@ -293,7 +307,8 @@ public:
 #if defined(SS44_COMBO_MACRO_PREVIEW) && defined(SS44_ONE_SHOT_OVERRIDE_PREVIEW)
 	// 内部処理専用。呼出し側の候補領域に設定だけを取得し、実行状態は含めない。
 	void captureInputExtensions(keycore::InputExtensionsConfig& c) const{
-		c.comboCount=combo_.ruleCount(); c.comboTerm=combo_.term(); c.stepCount=macroCount_; c.macroKey=64; if(macroCount_){ c.macroKey=macroKey_; }
+		c.comboCount=combo_.ruleCount(); c.comboTerm=combo_.term(); c.stepCount=macroCount_; c.macroKey=64; c.macroCount=0;
+		if(macroCount_ && macroKey_<KeyCount){ c.macroKey=macroKey_; }else if(macroCount_){ c.macroCount=macroBindingCount_; for(std::size_t i=0;i<c.macroCount;++i){ c.macros[i]=macroBindings_[i]; } }
 		c.triggerCount=interpretation_.triggerCount(); c.overrideCount=interpretation_.ruleCount();
 		for(std::size_t i=0;i<c.comboCount;++i){ c.combos[i]=combo_.rules()[i]; }
 		for(std::size_t i=0;i<c.stepCount;++i){ c.steps[i]=macroSteps_[i]; }
