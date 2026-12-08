@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 物理/Manager共通取得・TinyUSB転送追跡を局所検証。製品走査・鍵提供/保護保存・固定依存回帰・ARM/実機残り。
+進捗: SS44 MasterのOTP専用走査・承認競合・HID待機を局所結合検証。実周期/左右通信・保護Store/鍵提供・ARM/実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -182,3 +182,10 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic のASan/UBSanおよびReleas
 GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_tinyusb_keyboard（実Port/Backend/フックと模擬TinyUSB）各PASS、既存usb_save_hooksをKEYCORE_OATH_HID=0/1で両コンパイラ各PASS、stage-tinyusb-saveの模擬上流5/5 PASS、C11ヘッダー構文検査PASS。変更8ファイルのGit blobを照合済み。固定版86ad6e5のdcd.h/usbd.cのblobと全置換アンカーの一意性も照合。実固定依存を用いたARMコンパイル、IRQ/DCDと実ホスト間の配送、TinyUSB内部/HWバッファの秘密残留は未検証。
 
 残り: SS44/Picoの実記述子からinterface/endpointを供給し、通常レポート・物理キー走査を排他、USBタスクから周期配送/排出を接続。用途別鍵提供とOATH専用の共通暗号化台帳・独立アンカー成立条件、割当認可/保存、製品HTTP入口、全体ホスト回帰・ARM生成・実機を追跡する。実機での合格や製品有効化を宣言しない。
+
+## 2026-12-08 SS44の物理キー捕捉・通常入力との競合制御
+
+- [0e5c127](https://github.com/hatolife/keycore/commit/0e5c1274268bf5756a498f1bada7ce5f53cca6a2): OathLocalCapture/OathScanを追加。既存捕捉器を共有し承認を優先、所有権切替時に旧押下・解放を再利用しない。左側の現用レイヤー割当を対象とし、設定開始/承認・呼出し元指定の予約キーと重複した場合はレイヤー全体を拒否する。右側割当も拒否。生入力と安定状態の競合・走査鮮度・割当世代を検査し、全解放後のみ選択を確定。通常HID送信前に配送・排出を処理して排他を維持する内部入口を追加。
+- [95daa62](https://github.com/hatolife/keycore/commit/95daa62ae5cc812ad2f24b128afb3b89bcd74f6b)、[1cf57d0](https://github.com/hatolife/keycore/commit/1cf57d06e7eee0b8ff3de0db2b9565800a6973e4): SS44 Masterの選択式SS44_OATH_HID_PREVIEWで実捕捉器を共有。通常承認とOTPで実走査サンプルを単回かつ別経路消費する。FIDO条件付き承認は入力待ちを含む要求全期間でOTP捕捉を拒否する。未選択のMasterに追加状態を持たせない。評価用コンパイル定義はホスト試験だけに設定し、製品を有効化しない。
+- GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan局所試験: ss44_oath_scan（実デバウンス/捕捉器/物理選択、模擬Master/サービス）2/2、oath_manager_service（実共通サービス、模擬Store/USB/HMAC、既設libmbedcrypto.so.16のzeroize）2/2、ss44_oath_master（実Master/Matrix/TapHold/LayerMap/ReportQueue、模擬サービス・右側解放・USB配送）6/6（6KRO、6KRO+FIDO、NKRO+FIDOを各2）、既存SS44ホスト通常入力6/6（未選択、通常捕捉選択、OTP捕捉選択を各2）。計16/16 PASS。取得依存・変更ソース・試験のblob照合済み。CTestへ新規試験登録済み。全CMake、固定依存、ARM生成、実機は未実施。
+- 製品前提: master.cppの実周期呼出し・通常HID送信経路・実USB記述子接続、OATH専用保護Store/用途別鍵提供、割当認可と永続化、実行時RAM、全体回帰。左右通信では応答待ち中にremoteRawReleasedがfalseになるため、現状の厳密な解放条件では選択・配送が頻繁に中断され得る。応答待ちと明示非解放/通信失効を区別し、未知時は取得・新規OTP転送を行わず待機する設計と検証が必要。物理出力は左側単独押下、論理入力停止を満たすレイヤーに限定（保持中のレイヤーキーとの組合せ等は未対応）。実製品有効化・実機合格とは区別する。
