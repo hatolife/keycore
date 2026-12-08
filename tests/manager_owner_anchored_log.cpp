@@ -1,5 +1,6 @@
 #include "manager_owner_anchored_log.hpp"
 #include "../keyboards/ss44/fido_presence_anchored_store.hpp"
+#include "../keyboards/ss44/manager_fido_presence.hpp"
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <mbedtls/md.h>
 #else
@@ -111,4 +112,36 @@ void testFidoPolicy(){
 	CHECK(!store.load(out,ConfigApprovalKeys,yes) && out.presence.keys==1 && store.faulted());
 	virgin=true; CHECK(store.provisionDefault(ConfigApprovalKeys,yes)==W::Uncertain);
 }
-int main(){ testLog(); testFidoPolicy(); std::cout<<"owner anchored log PASS\n"; }
+void testProtectedCommit(){
+	using namespace ss44;
+	using PolicyLog=ManagerOwnerAnchoredLog<16,256,Flash,Auth,Anchor>;
+	using T=ManagerTransport;
+	for(unsigned reason=0;reason<6;++reason){
+		Auth auth; auth.key.fill(0x73); Flash flash; Anchor anchor;
+		bool virgin=true; auto manufacturing=[&](){ return virgin; }; auto yes=[](){ return true; };
+		using Store=FidoPresenceAnchoredStore<256,Flash,Auth,Anchor,decltype(manufacturing)>;
+		PolicyLog log(flash,auth,anchor); Store store(log,manufacturing);
+		CHECK(store.provisionDefault(ConfigApprovalKeys,yes)==W::Saved); virgin=false;
+		ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+		const FidoPresenceConfig next{{PresenceMode::Key,1,0}};
+		auto applyOk=[](const FidoPresenceConfig&){ return true; }; auto applyFail=[](const FidoPresenceConfig&){ return false; };
+		FidoPresenceSettings settings(access,reason==3?+applyFail:+applyOk,[](const FidoPresenceConfig& p){ return p.valid(ConfigApprovalKeys); });
+		ManagerFidoPresence manager(settings,coordinator); std::uint32_t now=10;
+		CHECK(access.select(ManagerMode::Secure,true)); const auto login=owner.beginLogin(1,T::VerifiedHttps,now); CHECK(login && owner.complete(1,login,true,now));
+		const auto id=manager.prepare(1,T::VerifiedHttps,next,now); CHECK(id); const auto reauth=manager.beginReauth(1,id,T::VerifiedHttps,now); CHECK(reauth && owner.complete(1,reauth,true,now));
+		CHECK(manager.queueCommit(1,id,T::VerifiedHttps,now,true,true));
+		if(reason==1){ flash.budget=128; }
+		if(reason==2){ anchor.result=OwnerAnchorWrite::Uncertain; anchor.uncertainSaved=true; }
+		if(reason==5){ anchor.current={}; }
+		bool stopped=false;
+		const bool ok=manager.advanceProtectedCommit(1,id,T::VerifiedHttps,store,[&](){ return now; },[&](std::uint32_t){ return reason!=4; },[](){ return ConfigApprovalKeys; },[&](){ stopped=true; });
+		CHECK(ok==(reason==0) && stopped==(reason==2 || reason==3 || reason==5) && settings.faulted()==stopped && !coordinator.writeActive());
+		FidoPresenceRecord record{}; CHECK(manager.readRecord(record)==!stopped);
+		if(stopped){ CHECK(access.mode()==ManagerMode::Restricted && !settings.accepts(next)); }
+		PolicyLog reboot(flash,auth,anchor); Store restored(reboot,manufacturing); FidoPresenceConfig current;
+		if(reason==5){ CHECK(!restored.load(current,ConfigApprovalKeys,yes)); }
+		else{ CHECK(restored.load(current,ConfigApprovalKeys,yes) && current.presence.keys==((reason==0 || reason==2 || reason==3)?1u:FidoPolicy.keys)); }
+		CHECK(settings.policy().presence.keys==(reason==0?1u:FidoPolicy.keys));
+	}
+}
+int main(){ testLog(); testFidoPolicy(); testProtectedCommit(); std::cout<<"owner anchored log PASS\n"; }
