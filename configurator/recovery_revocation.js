@@ -41,6 +41,11 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 	const labels={pending:'未対応',checking:'確認中',confirmed:'サービス側失効確認済み（利用者申告）',deferred:'保留',unknown:'確認不能'};
 	const passkeys=new Set(['fido2-discoverable','fido2-nondiscoverable','u2f']);
 	const pins=new Set(['fido-pin','manager-pin']);
+	// 公式文書で確認した固定URLのみを使用する。台帳の文字列をURLに連結しない。
+	const google=['Google アカウント','https://myaccount.google.com/signinoptions/passkeys','https://support.google.com/accounts/answer/13548313?hl=ja'];
+	const github=['GitHub','https://github.com/settings/security','https://docs.github.com/en/authentication/authenticating-with-a-passkey/managing-your-passkeys'];
+	const official=new Map([['google.com',google],['accounts.google.com',google],['github.com',github]]);
+	function officialLink(label,url){const a=element('a',label+'（'+new URL(url).hostname+'）');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';return a;}
 	const devices=[...new Set(inventory.items.map(i=>i.device))];
 	const title=element('h3','盗難・紛失時の対応一覧');
 	const warning=element('p','台帳は過去の記録です。最終確認日時が新しくても未収録のパスキー・non-discoverable・U2F等があり得ます。同じ機器名の別個体は区別できません。登録先・対象鍵・代替認証手段をサービス側で照合してください。');
@@ -48,7 +53,7 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 	const none=element('option','機器名を選択');none.value='';select.append(none);
 	for(const device of devices){const option=element('option',device);option.value=device;select.append(option);}
 	const body=doc.createElement('div');
-	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。リンクを台帳から生成せず、既知の公式サイトを別途開いて確認してください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,body);
+	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。確認済みリンクだけを候補として表示します。登録先とアカウントを確認してから利用者自身で開いてください。未対応の登録先は既知の公式サイトを別途開いてください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,body);
 
 	function invalidate(){++revision;if(url!==null){URL.revokeObjectURL(url);url=null;}clearOutput();}
 	function dispose(){disposed=true;invalidate();states.clear();clearInputs();root.replaceChildren();}
@@ -65,7 +70,9 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 			for(const [key,label] of [['registered_at','登録日時'],['last_verified_at','最終確認']]){const t=item.times[key];detail.append(element('div',label+': '+(t===null?'不明':t.value+' / '+t.confidence)));}
 			detail.append(element('div','台帳上の存在状態: '+item.presence+'（現在の状態ではありません）'));
 			const guidance=passkeys.has(item.kind)?'代替認証でログインし、必要なら新しい鍵を登録する。対象個体の登録だけを照合・削除し、他の鍵を残したまま旧登録が無効になったことを確認する。':pin?'本体用PINはサービス側の登録ではありません。紛失機器の各登録先で失効を行ってください。':'代替認証・復旧手段を確保し、サービス側で旧OTPシードを失効・再発行する。新しい設定で認証でき、旧設定が使えないことを確認する。';
-			row.append(element('td',guidance));
+			const help=row.insertCell();help.append(element('div',guidance));
+			const known=passkeys.has(item.kind)?official.get(item.rp_id):null;
+			if(known){help.append(element('div','台帳のRP IDから選んだ候補です。対象サービスとの一致を確認してください。'),officialLink(known[0]+' 認証設定',known[1]),officialLink(known[0]+' 公式手順',known[2]));}
 			const progress=row.insertCell(), current=element('div',labels[state]);
 			const choice=doc.createElement('select');choice.setAttribute('aria-label','失効進捗 '+item.id);
 			for(const [value,label] of Object.entries(labels)){if(pin&&value==='confirmed'){continue;}const option=element('option',label);option.value=value;choice.append(option);}

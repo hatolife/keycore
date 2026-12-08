@@ -146,7 +146,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0073](0073-runtime-memory-hardware.md) | M4 | 初期構成の実行時RAM・安定性評価 | 作業中 | version 3 SS44評価UF2/ELF照合・数値JSON取得/検査ツール追加。実機高水位・割当故障/並行負荷・長時間試験未実施。 | [0113](0113-m4-hardware-acceptance.md) |
 | [0074](0074-secret-memory-hardware.md) | M4 | 秘密情報寿命・消去の実機評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0113](0113-m4-hardware-acceptance.md) |
 | [0075](0075-keyboard-repository-policy.md) | M2/M3 | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
-| [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | オフライン対応一覧・明示確認・OTP手順・暗号化進捗の保存/再読込み合格。確認済みリンク・安定個体ID連携残り。 | [0032](0032-credential-inventory.md) |
+| [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | オフライン対応一覧・暗号化進捗・限定公式リンクの回帰合格。安定個体ID連携・実ブラウザ暗号操作の受入残り。 | [0032](0032-credential-inventory.md) |
 | [0077](0077-combo-module.md) | M4 | Comboモジュール（初期実装後） | 完了 | 選択式Combo・設定/Vial限定移行・境界回帰・評価ARM完了。追加挙動は非採用、製品統合0101・実機0113へ。 | [0089](0089-expansion.md) |
 | [0078](0078-macro-module.md) | M4 | Macroモジュール（初期実装後） | 完了 | 複数マクロ・定型文・繰返し実装、ホスト検証・ARM生成・資源評価完了。実機受入は0113。 | [0089](0089-expansion.md) |
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCH v2・Vial限定変換・ホスト評価完了。ロックは非採用、実機受入は0113。 | [0089](0089-expansion.md) |

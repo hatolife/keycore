@@ -76,6 +76,25 @@ class RevocationTest(unittest.TestCase):
 		self.device.select_option('lost')
 		self.assertEqual(self.rows.first.get_by_role('combobox').input_value(),'pending')
 
+	def test_fixed_official_links(self):
+		self.page.evaluate('''()=>{inventory.items[0].rp_id='github.com';inventory.items[1].rp_id='accounts.google.com';inventory.items[2].rp_id='google.com';inventory.items[4].rp_id='github.com.example.invalid';renderRecoveryRevocation(document.querySelector('main'),inventory);}''')
+		self.device.select_option('lost')
+		links=self.page.locator('a')
+		self.assertEqual(links.count(),2)
+		self.assertEqual(links.first.get_attribute('href'),'https://github.com/settings/security')
+		for a in links.all():
+			self.assertEqual(a.get_attribute('rel'),'noopener noreferrer')
+			self.assertEqual(a.get_attribute('referrerpolicy'),'no-referrer')
+			self.assertEqual(a.get_attribute('target'),'_blank')
+			self.assertNotIn(self.items[0]['id'],a.get_attribute('href'))
+		self.device.select_option('other')
+		self.assertEqual(links.count(),2)
+		self.assertEqual(links.first.get_attribute('href'),'https://myaccount.google.com/signinoptions/passkeys')
+		for rp in ('github.com@evil.invalid','github.com.example.invalid','GITHUB.COM','__proto__','https://github.com'):
+			self.page.evaluate('(rp)=>{inventory.items[1].rp_id=rp;renderRecoveryRevocation(document.querySelector("main"),inventory);}',rp)
+			self.device.select_option('other')
+			self.assertEqual(links.count(),0)
+
 	def enable_progress(self):
 		# この環境はfile/HTTPナビゲーションを拒否するため、SHA-256と暗号アダプターのみを模擬する。
 		self.page.expose_function('testDigest',lambda data:list(hashlib.sha256(bytes(data)).digest()))
