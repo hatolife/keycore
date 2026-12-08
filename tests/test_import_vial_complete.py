@@ -181,6 +181,10 @@ class CompleteImportTest(unittest.TestCase):
 			path = Path(directory)/'layout.kchi'
 			path.write_bytes(image)
 			subprocess.run([os.environ['KEYCORE_VIAL_COMPLETE_DECODER'], str(path)], check=True)
+			data = example()
+			data['key_override'][0].update(options=0xb9, trigger_mods=0x22, suppressed_mods=0)
+			path.write_bytes(convert_complete(data)[0])
+			subprocess.run([os.environ['KEYCORE_VIAL_COMPLETE_DECODER'], str(path), 'expanded'], check=True)
 
 
 if __name__ == '__main__':
