@@ -37,6 +37,8 @@ public:
 	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); }
 	void cancel(){ reservation_.cancel(); clearHidReservation(); physical_.cancel(); }
 	void channelClosed(std::uint64_t channel){ reservation_.channelClosed(channel); }
+	void cancelPhysicalInput(){ physical_.cancel(); }
+	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); return coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lifecycle_.featureLease(n); }
 	// 通常のHTTP経路ではHIDを予約しない。明示選択の内部経路はprepareHidを使う。
 	std::uint64_t prepare(const ManagerHttpPeer& p,const OathManagerRequest& request,const std::uint8_t* data=nullptr,std::size_t size=0){
 		const auto current=clock_(); if(request.kind==ManagerWriteKind::RequestOtpHidFresh || !time_.observe(current)){ return 0; }
