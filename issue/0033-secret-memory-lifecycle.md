@@ -84,3 +84,7 @@ minimal/integratedの固定版Pico Fido PIN経路にGCC/Clang cleanup属性に�
 HTTP受信枠の要求データをdispatch直後（成功・失敗とも）に消去し、応答配送に必要な状態だけを保持する。b9242e7、cb660c7、f6a65d8。受信枠・交換試験（8192a79、c05a66f）はGCC/Clang C++14 ASan/UBSan各2/2 PASS。TLS/lwIP/ブラウザーの別所有バッファ、実機と全体回帰は未確認。
 
 2026-12-08: 1643efaの実CTR_DRBG結合負試験で1,024B一括生成途中の再シード失敗でも生成済み部分を含む全出力消去を確認。GCC/Clang ASan/UBSanおよびReleaseのSecretBuffer消去呼出し確認PASS。スタック残留/実機RAM全体の消去を保証しない。
+
+## 2026-12-08 M4〜M6の能力別再編
+
+用途別秘密寿命・RAM消去・鍵借用・異常時失効とRP2040製品統合はM4。RP2350固有のTrustZone/OTP鍵保護は0093 (M5)、両MCU単体では困難な耐物理攻撃・侵害済みPC上の秘密保護は0097 (M6)。独立アンカーは0092。既存の秘密出力・消去方針を維持する。
