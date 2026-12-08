@@ -17,6 +17,7 @@
 <label>物理キーID順の座標JSON（省略時は行優先） <input id="order" type="file" accept=".json"></label>
 <label><input type="checkbox" id="history"> SS44用KCHI（Tap Danceを含む。48KiB保存構成向け）</label>
 <label><input type="checkbox" id="complete"> SS44用KCHI v2（入力拡張を含む。可変長履歴評価構成向け）</label>
+<label>通常入力デバウンス（KCHI v2のみ、0はボード既定値、1〜100ms、Vial原本からは推定しない） <input id="debounce" type="number" min="0" max="100" step="1" value="0" disabled></label>
 <label><input type="checkbox" id="drop_mouse"> マウス・スクロールを明示除外</label>
 <label><input type="checkbox" id="drop_boot"> QK_BOOTを明示除外</label>
 <label><input type="checkbox" id="allow_advanced"> 未対応追加機能の定義を明示除外（未対応キー参照は変換不可）</label>
@@ -168,7 +169,7 @@ function encodeVialHistory(model,records){
 }
 
 // BEGIN GENERATED KCIX CODEC
-// 入力拡張の設定候補をKCIX v1/v2/v3へ変換する。通信・権限確認・保存は行わない。
+// 入力拡張の設定候補をKCIX v1〜v4へ変換する。通信・権限確認・保存は行わない。
 const KeyCoreInputExtensions=(()=>{
 	const fail=()=>{ throw new Error('入力拡張の設定形式または割当が不正です。'); };
 	const uint=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max, usage=n=>uint(n,223)&&n>=4;
@@ -181,7 +182,7 @@ const KeyCoreInputExtensions=(()=>{
 	function validate(c,g){
 		const {keyMask,layerMask}=geometry(g);
 		const layer=n=>uint(n,0xffffffff)&&n!==0&&(BigInt(n)&~layerMask)===0n, byte=n=>uint(n,255);
-		if(!c||(c.tappingTerm!==undefined&&!uint(c.tappingTerm,10000))||!Array.isArray(c.combos)||c.combos.length>16||!Array.isArray(c.steps)||c.steps.length>64||!Array.isArray(c.triggers)||c.triggers.length>8||!Array.isArray(c.overrides)||c.overrides.length>32||!uint(c.comboTerm,100)||!c.comboTerm){ fail(); }
+		if(!c||(c.tappingTerm!==undefined&&!uint(c.tappingTerm,10000))||(c.debounceMs!==undefined&&!uint(c.debounceMs,100))||!Array.isArray(c.combos)||c.combos.length>16||!Array.isArray(c.steps)||c.steps.length>64||!Array.isArray(c.triggers)||c.triggers.length>8||!Array.isArray(c.overrides)||c.overrides.length>32||!uint(c.comboTerm,100)||!c.comboTerm){ fail(); }
 		let used=g.reserved;
 		for(let i=0;i<c.combos.length;i++){
 			const r=c.combos[i]; if(!r||!bits(r.keys,keyMask)||(r.keys&g.reserved)||!layer(r.layers)||!usage(r.usage)||!byte(r.mods)){ fail(); }
@@ -236,7 +237,7 @@ const KeyCoreInputExtensions=(()=>{
 	function encode(c,g){
 		validate(c,g); c=expand(c); validate(c,g); const nc=c.combos.length,ns=c.steps.length,nt=c.triggers.length,nr=c.overrides.length;
 		const bytes=new Uint8Array(length(nc,ns,nt,nr)),v=new DataView(bytes.buffer);
-		bytes.set([75,67,73,88,c.tappingTerm?3:c.macros?2:1,g.keys,g.layers,0]); v.setUint32(8,g.board,true); bytes.set([nc,ns,nt,nr,c.comboTerm,c.macroKey],12); v.setUint16(18,c.tappingTerm??0,true);
+		bytes.set([75,67,73,88,c.debounceMs?4:c.tappingTerm?3:c.macros?2:1,g.keys,g.layers,c.debounceMs??0]); v.setUint32(8,g.board,true); bytes.set([nc,ns,nt,nr,c.comboTerm,c.macroKey],12); v.setUint16(18,c.tappingTerm??0,true);
 		let p=20;
 		for(const r of c.combos){ v.setBigUint64(p,r.keys,true); v.setUint32(p+8,r.layers,true); bytes.set([r.usage,r.mods],p+12); p+=16; }
 		let next=0,slot=0;
@@ -247,14 +248,14 @@ const KeyCoreInputExtensions=(()=>{
 	}
 	function decode(bytes,g){
 		geometry(g);
-		if(!(bytes instanceof Uint8Array)||bytes.length<24||bytes.length>1112||String.fromCharCode(...bytes.subarray(0,4))!=='KCIX'||(bytes[4]<1||bytes[4]>3)||bytes[5]!==g.keys||bytes[6]!==g.layers||bytes[7]){ fail(); }
+		if(!(bytes instanceof Uint8Array)||bytes.length<24||bytes.length>1112||String.fromCharCode(...bytes.subarray(0,4))!=='KCIX'||(bytes[4]<1||bytes[4]>4)||bytes[5]!==g.keys||bytes[6]!==g.layers){ fail(); }
 		const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),nc=bytes[12],ns=bytes[13],nt=bytes[14],nr=bytes[15];
-		const term=v.getUint16(18,true); if((bytes[4]<3&&term)||(bytes[4]===3&&(!term||term>10000))){ fail(); }
+		const term=v.getUint16(18,true),debounce=bytes[7]; if((bytes[4]<3&&term)||(bytes[4]===3&&!term)||term>10000||(bytes[4]<4&&debounce)||(bytes[4]===4&&(!debounce||debounce>100))){ fail(); }
 		if(v.getUint32(8,true)!==g.board||nc>16||ns>64||nt>8||nr>32||bytes.length!==length(nc,ns,nt,nr)||v.getUint32(bytes.length-4,true)!==crc32(bytes.subarray(0,-4))){ fail(); }
-		const c={combos:[],steps:[],triggers:[],overrides:[],comboTerm:bytes[16],macroKey:bytes[17]}; if(term)c.tappingTerm=term; let p=20;
+		const c={combos:[],steps:[],triggers:[],overrides:[],comboTerm:bytes[16],macroKey:bytes[17]}; if(term)c.tappingTerm=term; if(debounce)c.debounceMs=debounce; let p=20;
 		for(let i=0;i<nc;i++,p+=16){ if(bytes[p+14]||bytes[p+15]){ fail(); } c.combos.push({keys:v.getBigUint64(p,true),layers:v.getUint32(p+8,true),usage:bytes[p+12],mods:bytes[p+13]}); }
 		if(bytes[4]===2){ if(!ns||c.macroKey!==64){ fail(); } c.macros=[]; }
-		else if(bytes[4]===3&&ns&&c.macroKey===64){ c.macros=[]; }
+		else if(bytes[4]>=3&&ns&&c.macroKey===64){ c.macros=[]; }
 		for(let i=0;i<ns;i++,p+=6){
 			const marker=bytes[p+3];
 			if(c.macros){ if(marker){ if(c.macros.length===8||marker>g.keys){ fail(); } c.macros.push({key:marker-1,count:0}); } if(!c.macros.length){ fail(); } c.macros[c.macros.length-1].count++; }
@@ -282,6 +283,7 @@ function inspectVialComplete(data,board,order=null,options={}){
 	const macros=list('macro'),combos=list('combo'),overrides=list('key_override');if(!macros.every(Array.isArray))fail('invalid macro slot');
 	const reserved=(1n<<18n)|(1n<<20n)|(1n<<21n);let used=reserved;const macroSlots=new Set(),bindings=[];
 	const config={combos:[],steps:[],triggers:[],overrides:[],comboTerm:30,macroKey:64};
+	config.debounceMs=integer(options.debounceMs??0,0,100,'explicit debounce ms');
 	if(Object.prototype.hasOwnProperty.call(settings,'7'))config.tappingTerm=integer(settings['7'],0,10000,'tapping term (settings 7)');
 	const logical=(value,plain=false)=>{
 		if(typeof value!=='string')fail('unsupported logical action');
@@ -375,12 +377,13 @@ function inspectVialComplete(data,board,order=null,options={}){
 	for(const name of ['macro','combo','key_override'])delete work[name];
 	const result=inspectVial(work,board,cells,{...options,history:true,allow_advanced:false});if(!result.model)return result;
 	const old=encodeVialHistory(result.model,result.records),report=result.report,view=new DataView(old.buffer),nk=view.getUint32(8,true),nd=view.getUint32(12,true);
-	const active=config.combos.length||config.steps.length||config.triggers.length||config.overrides.length||config.tappingTerm;
+	const active=config.combos.length||config.steps.length||config.triggers.length||config.overrides.length||config.tappingTerm||config.debounceMs;
 	const ext=active?KeyCoreInputExtensions.encode(config,{board,keys:44,layers:5,reserved}):new Uint8Array(0);
 	const image=new Uint8Array(3072),header=new DataView(image.buffer);image.set([75,67,72,73,2]);header.setUint32(8,nk,true);header.setUint32(12,nd,true);header.setUint32(16,ext.length,true);image.set(old.subarray(16,16+nk+nd),24);image.set(ext,24+nk+nd);
 	report.converted_extensions={combos:config.combos.length,macro_steps:config.steps.length,one_shot:config.triggers.length,overrides:config.overrides.length};
 	report.converted_timing_settings={};for(const [name,count] of [['2',config.combos.length],['6',config.triggers.length],['18',config.steps.length],['7',config.tappingTerm]])if(count&&Object.prototype.hasOwnProperty.call(settings,name)){report.converted_timing_settings[name]=settings[name];delete report.unconverted_settings[name];}
 	report.extension_behavior_differences=!!ext.length;
+	if(config.debounceMs)report.configured_debounce_ms=config.debounceMs;
 	if(config.tappingTerm)report.tap_hold_behavior_differences=['Only the general timing is migrated; KeyCore commits Hold on another physical key press. Tap Dance uses its own term.'];
 	report.one_shot_behavior_differences=config.triggers.length?[
 		'KeyCore does not support One Shot locks; repeated presses refresh the timeout.',
@@ -391,8 +394,8 @@ function inspectVialComplete(data,board,order=null,options={}){
 
 const $=id=>document.getElementById(id);
 let image=null,imageName='keycore-imported.kckm',generation=0;
-function invalidate(){generation++;image=null;$('report').value='';$('confirm').checked=false;$('confirm').disabled=true;$('export').disabled=true;$('history').disabled=$('allow_advanced').disabled=$('complete').checked;if($('complete').checked){$('history').checked=false;$('allow_advanced').checked=false;}$('export').textContent=($('history').checked||$('complete').checked)?'KCHIファイルを保存':'KCKMファイルを保存';$('report-save').disabled=true;$('status').textContent='再検査してください。';}
-for(const id of ['source','board','order','history','complete','drop_mouse','drop_boot','allow_advanced'])$(id).addEventListener('input',invalidate);
+function invalidate(){generation++;image=null;$('report').value='';$('confirm').checked=false;$('confirm').disabled=true;$('export').disabled=true;$('history').disabled=$('allow_advanced').disabled=$('complete').checked;$('debounce').disabled=!$('complete').checked;if($('complete').checked){$('history').checked=false;$('allow_advanced').checked=false;}$('export').textContent=($('history').checked||$('complete').checked)?'KCHIファイルを保存':'KCKMファイルを保存';$('report-save').disabled=true;$('status').textContent='再検査してください。';}
+for(const id of ['source','board','order','history','complete','debounce','drop_mouse','drop_boot','allow_advanced'])$(id).addEventListener('input',invalidate);
 $('confirm').addEventListener('change',()=>{$('export').disabled=!image||!$('confirm').checked;});
 $('inspect').addEventListener('click',async()=>{
 	invalidate();const token=generation;
@@ -400,6 +403,7 @@ $('inspect').addEventListener('click',async()=>{
 		const source=$('source').files[0],orderFile=$('order').files[0],boardText=$('board').value.trim();
 		if(!source||!(/^(?:[0-9]+|0[xX][0-9a-fA-F]+)$/.test(boardText)))throw Error('ファイルとBoard IDを指定してください。');
 		const options=Object.fromEntries(['history','complete','drop_mouse','drop_boot','allow_advanced'].map(id=>[id,$(id).checked]));
+		if(options.complete){ const value=$('debounce').value; if(!/^\d+$/.test(value))throw Error('通常デバウンスは0〜100の整数を指定してください。'); options.debounceMs=Number(value); }
 		const data=JSON.parse(await source.text()),order=orderFile?JSON.parse(await orderFile.text()):null;
 		if(token!==generation)return;
 		const result=options.complete?inspectVialComplete(data,Number(boardText),order,options):inspectVial(data,Number(boardText),order,options);

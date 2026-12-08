@@ -262,7 +262,7 @@ auto& splitBus(){
 }
 // 入力停止候補を通知する。Flash保存許可そのものではない。
 bool inputsIdle(std::uint32_t now){
-	return linkOk && !is_busy() && tud_hid_n_ready(ITF_HID_KB) && master.inputsReleased(now,splitBus().remoteRawReleased(now));
+	return linkOk && !is_busy() && tud_hid_n_ready(ITF_HID_KB) && master.inputsReleased(now,splitBus().remoteRawReleased(now,master.inputDebounceMs()));
 }
 bool available(){ return initialized && tud_mounted() && !tud_suspended() && ITF_HID_KB!=0xff; }
 #ifdef SS44_MANAGER_NCM_PREVIEW
@@ -499,7 +499,7 @@ ApprovedSaveEvidence writeEvidence(){
 	return e;
 }
 #ifdef SS44_HISTORY48_PREVIEW
-HistoryApplyEvidence historyApplyEvidence(){ const auto e=writeEvidence(); return {e.now,e.readiness==SaveReadiness::Ready && e.context.eligible && !e.transactionActive,splitBus().remoteRawReleased(e.now)}; }
+HistoryApplyEvidence historyApplyEvidence(){ const auto e=writeEvidence(); return {e.now,e.readiness==SaveReadiness::Ready && e.context.eligible && !e.transactionActive,splitBus().remoteRawReleased(e.now,master.inputDebounceMs())}; }
 #endif
 #endif
 // 共有mutex取得後と各物理操作直前にだけ使用する。USB処理・Flash処理を呼ばない。
@@ -542,7 +542,7 @@ struct WebBoard {
 	bool ready(){ return get_core_num()==0 && session.matches(keycore_usb_generation(),available()) && authIdle() && approvalStore.ready(); }
 	bool random(std::uint8_t* out,std::size_t n){ return random_fill_iterator(nullptr,out,n)==0; }
 	bool idle(std::uint32_t now){ return inputsIdle(now) && usbQuiet(); }
-	bool remoteReleased(std::uint32_t now){ return linkOk && splitBus().remoteRawReleased(now); }
+	bool remoteReleased(std::uint32_t now){ return linkOk && splitBus().remoteRawReleased(now,master.inputDebounceMs()); }
 	bool remoteActive(std::uint32_t now){ return linkOk && splitBus().remoteRawActive(now); }
 	bool physicalConflict(std::uint32_t now){ std::uint32_t raw=0; return !master.localRawMask(now,raw) || raw || remoteActive(now); }
 	bool flashAvailable(){ return keycore_flash_peer_available(); }
@@ -635,11 +635,11 @@ extern "C" void keycore_keyboard_task(void){
 #endif
 #ifdef SS44_TAP_DANCE_PREVIEW
 	// 右側の切断取消を左側の新規押下より先に処理する。
-	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
+	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); },master.inputDebounceMs()); }
 	gpio.scan(master,now,50);
 #else
 	gpio.scan(master,now,50);
-	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); }); }
+	if(linkOk){ splitBus().step(now,[](Event e){ master.remote(e); },master.inputDebounceMs()); }
 #endif
 #if (defined(SS44_APPROVAL_HOST_PREVIEW) || defined(SS44_APPROVAL_SAVE_PREVIEW)) && !defined(SS44_MANAGER_NCM_PREVIEW)
 #ifdef SS44_FIDO_LOCAL_PRESENCE
@@ -668,7 +668,7 @@ extern "C" void keycore_keyboard_task(void){
 	if(!syncSession()){ return; }
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	if(master.entropyBlocked()){
-		if(!entropyCapture.blocked() && entropyEligible() && master.finishEntropyInput(now,splitBus().remoteRawReleased(now))){ queue.resync(); }
+		if(!entropyCapture.blocked() && entropyEligible() && master.finishEntropyInput(now,splitBus().remoteRawReleased(now,master.inputDebounceMs()))){ queue.resync(); }
 		return;
 	}
 #endif
@@ -723,7 +723,7 @@ extern "C" bool keycore_entropy_capture_begin(void){
 	if(master.entropyBlocked() || !entropyEligible() || !inputsIdle(now) || keycore_rng_available()!=0){ return false; }
 	resetFeature();
 	if(!entropyCapture.begin(time_us_64(),keycore_usb_generation(),true,true)){ return false; }
-	if(master.beginEntropyInput(now,splitBus().remoteRawReleased(now),entropyEdge)){ return true; }
+	if(master.beginEntropyInput(now,splitBus().remoteRawReleased(now,master.inputDebounceMs()),entropyEdge)){ return true; }
 	entropyCapture.cancel(); return false;
 }
 extern "C" bool keycore_entropy_capture_finish(void){

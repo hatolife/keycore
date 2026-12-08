@@ -66,8 +66,12 @@ python3 tools/import_vial_complete.py layout.vil --output layout.kchi --accept-b
 
 ## 一般Tap/Hold時間の移行（0099）
 
-KCHI v2の入力拡張モードではVial QMK SettingsのID 7（Tapping Term）1〜10000msをKCIX v3に変換する。0はKeyCoreで同じ挙動を保証できないため未移行設定に残す。ID 8、22〜27等の割込み・Quick Tap等の挙動やデバウンスは移行しない。KeyCoreは他の物理キー押下でHoldを確定するため時間の一致だけでVialと同じ操作感になるとは限らない。Tap Dance個別時間は変更しない。Managerの入力拡張JSONのtappingTermで編集でき、0または省略はボード既定値。KCIX v3対応ファームウェアが必要であり、旧版向けには時間未設定の画像を使用する。
+KCHI v2の入力拡張モードではVial QMK SettingsのID 7（Tapping Term）1〜10000msをKCIX v3に変換する。0はKeyCoreで同じ挙動を保証できないため未移行設定に残す。ID 8、22〜27等の割込み・Quick Tap等の挙動は移行しない。KeyCoreは他の物理キー押下でHoldを確定するため時間の一致だけでVialと同じ操作感になるとは限らない。Tap Dance個別時間は変更しない。Managerの入力拡張JSONのtappingTermで編集でき、0または省略はボード既定値。KCIX v3対応ファームウェアが必要であり、旧版向けには時間未設定の画像を使用する。
+
+## 通常入力のデバウンス指定（0099）
+
+標準Vial GUIのQMK Settings定義にはデバウンス値の設定IDがないため、推定による変換は行わない。KCHI v2変換時にCLI `--debounce-ms 5`、またはオフラインHTMLの通常デバウンス欄で1〜100msを明示指定できる。0はボード既定値（SS44は50ms）。指定値はKCIX v4へ格納し、レポートの `configured_debounce_ms` に記録する。Vial原本の未知設定は引き続き未移行として残す。Managerの入力拡張JSONの `debounceMs` で変更できる。左右の対応FWを更新する必要があり、物理承認時間には影響しない。
 
 ## 追加の通常キー割当（0099）
 
-テンキー、F13〜F24、Application、Execute等の通常Keyboard Usage、Non-US BSLASH、JISかな、LANG1/2、Vial上流の対応する別名をCLIとオフラインHTMLで共通対応する。Comboは別名を正規化して物理位置の一意性を判定し、同じUsageの別名を用いた重複入力も拒否する。System/Consumer、マウス、Vial固有の動的挙動は通常Keyboard Usageに置換しない。KCHI v2 CLIは未移行設定・レイアウトオプション・明示除外がある場合も `--accept-behavior-differences` を要求する。デバウンスの実移行は未対応。一般Tap/Hold時間は上記の限定範囲で対応する。
+テンキー、F13〜F24、Application、Execute等の通常Keyboard Usage、Non-US BSLASH、JISかな、LANG1/2、Vial上流の対応する別名をCLIとオフラインHTMLで共通対応する。Comboは別名を正規化して物理位置の一意性を判定し、同じUsageの別名を用いた重複入力も拒否する。System/Consumer、マウス、Vial固有の動的挙動は通常Keyboard Usageに置換しない。KCHI v2 CLIは未移行設定・レイアウトオプション・明示除外がある場合も `--accept-behavior-differences` を要求する。一般Tap/Hold時間と通常デバウンスは上記の限定範囲で対応する。
