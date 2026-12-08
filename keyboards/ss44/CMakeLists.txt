@@ -56,6 +56,7 @@ add_executable(ss44_fido_presence_record_test test_fido_presence_record.cpp)
 target_include_directories(ss44_fido_presence_record_test PRIVATE "${KEYCORE_ROOT}/auth" "${KEYCORE_ROOT}/include")
 target_compile_features(ss44_fido_presence_record_test PRIVATE cxx_std_14)
 add_test(NAME ss44_fido_presence_record COMMAND ss44_fido_presence_record_test)
+add_test(NAME ss44_fido_presence_options COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_fido_presence_options.cmake")
 
 add_executable(ss44_manager_fido_presence_test test_manager_fido_presence.cpp)
 target_include_directories(ss44_manager_fido_presence_test PRIVATE "${KEYCORE_ROOT}/auth" "${KEYCORE_ROOT}/include")
