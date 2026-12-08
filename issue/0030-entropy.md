@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: Vault X448必須再シード・出力消去の故障注入合格。残存暗号経路・Manager製品結合・最新CTAP/ARM・実機評価残り。
+進捗: MSE故障注入・実CTAP/U2F36件・隔離ARM3構成合格。残存暗号経路・Manager製品結合・実機評価残り。
 
 ## 背景
 
@@ -232,3 +232,12 @@ run 47057777922（artifact-build 0f58237 / main d216ad8）成功。Pico minimal/
 - 固定上流ソース生成run 47991991314、artifact 16137597627を取得。ZIP SHA256 02eb6f0bdfef8ccb90fd62a23c33b92fd6ebcac21ff6ddd111d744df4bad5b13、内部tarのSHA256照合成功。上流vault.c blob e03040e607fc8dace7bc7374ad642278c29655e1。
 - 実ステージのX448関数を抽出し暗号APIを模擬する故障注入19ケースをGCC/Clang C11 ASan/UBSanで各合格（859479d、5b63739、cbab6dd）。minimal/integratedのCTR_DRBGシンボル4構成、実vault.cを含むCソースのGCCコンパイル、PIN/Reset既存局所回帰も成功。再現: PICO_FIDO_DIRに固定上流を指定し `sh scripts/test-stage-entropy-host.sh`。ローカル試験対象とGitHubの4ファイルのblob SHAを照合済み。
 - これは暗号API境界の局所試験であり、実X448の暗号強度・Vault全コマンドの結合試験ではない。TPM開発ライブラリ不足のため最新CTAP全体・ARM再生成・実機は未実施。残る救済/外部鍵/Vaultの結合障害試験、Manager製品統合、0071実機評価を継続する。0030は作業中。
+
+## 2026-12-08 外部鍵MSE・救済署名と結合回帰
+
+- 外部鍵MSEの新規P-256鍵交換前に主要源から必須再シードを実行する。ECDHのセットアップ・鍵生成・座標取込み・共有秘密・HKDF・CBOR応答作成の戻り値と出力長を検査。失敗時はECDHコンテキストと共有秘密・MSEセッション状態を消去し、完全な応答の作成と主要源の利用可否確認後にのみセッションを有効化する。救済署名のr/s書出し失敗時も部分応答を消去し拒否する。隔離評価用パッチのみ（1b5551d）。
+- 実ステージのMSE関数の暗号・CBOR障害注入17ケースをGCC/Clang C11 ASan/UBSanで各合格。固定上流minimal/integratedのCTR_DRBGシンボル4構成、実rescue.c・cbor_vendor.c等のGCCコンパイル、Vault X448 19ケース×2・既存PIN/Reset局所回帰も成功（f51a9b9、4f6dd8b、8a287d3）。再現: `PICO_FIDO_DIR=<固定上流> sh scripts/test-stage-entropy-host.sh`。
+- 旧依存artifact取得404に対し依存生成run 47993518973、artifact 16137963595を取得（ZIP SHA256 8d59f4f99fc6f10a7ed2c79dc2e4b226fe8ea8d764a95a87fe118915524bd32a、内包SHA256SUMS照合）。Debian 13のTPM関連パッケージ・python-fido2を隔離展開し、システムへインストールしない。固定上流・製品最小パッチ・隔離乱数パッチのloopback限定エミュレーター138ステップ生成成功、上流CTest 5/5。実MSE正常、必須再シード時getrandom障害の拒否とラッチ、再起動後正常復帰を追加したCTAP/U2F回帰36/36合格（34099e7）。TPMフォールバック警告なし。試験用資格情報のみ。救済APDU自体、実外部鍵のバックアップ/解除全体、Vault全コマンドの結合障害試験は未実施。
+- ローカル検証対象のGitHub blob照合: stage_entropy_credential.py b854ff90a046bf77f38a9dbb0e1ce89e1c9879cf、test-stage-entropy-host.sh 74ebed8615789da27fd9ae2ee57eb6656131d388、test-mse-entropy-host.sh 39430f9c86219122fcf3c1ed82f689840d090bb7、mse_entropy_fault.c de455c497a4fd5c6617a0d2465dbafe731d25e65、ctap_entropy_smoke.py db2217b82e9e06cf1e36adfaa9b63ddc47d45487。KeyCore source artifact 16138520354の内包SHA256照合と主要ステージ/乱数サービスの一致を確認。
+- 隔離評価ARM生成run 47993562873成功、artifact-build 393aa6c8e959981a787266b3c5f065dfed9943fb、artifact 16137203447（ZIP SHA256 8c78dcd6002579464f409cac9e7183345a020381a679184177f122cc43d9c0df）。Pico minimal/integrated・SS44 split v2のUF2 SHA256 3/3一致。Flashロード465664/474368/497920B、ALLOC RAM106308/108588/110688B、リンカーcore0=8192B/core1=16384B、ヒープアドレス範囲155832/153552/151452B。容量警告なし。これらは48KiB履歴保存版や実行時高水位の測定ではない。
+- 残り: 救済/外部鍵/Vault等の未実施の結合障害試験、全経路監査とManager製品結合（0024/0025/0101）、0071の実機評価。評価版を通常製品へ有効化せず、実資格情報で使用しない。0030は作業中。

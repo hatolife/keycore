@@ -153,7 +153,7 @@ class VialBrowserTest(unittest.TestCase):
 				data=complete_example()
 				if use_text:
 					data['macro'][0]=[['text','aA1! ?']]
-					data['layout'][0][0][7]='M1'; data['macro'][1]=[['tap','KC_G']] 
+					data['layout'][0][0][15]='M1'; data['macro'][1]=[['tap','KC_G']]
 					page.locator('#order').set_input_files([])
 				data['layout'][0][0][0]='KC_P1';data['combo'][0][0]='KC_KP_1'
 				data['layout'][0][0][7:15]=['KC_F13','KC_F24','KC_NUBS','KC_INT2','KC_LANG2','KC_LCTRL','LT(2, KC_ESC)','LSFT(KC_PENT)']

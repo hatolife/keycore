@@ -44,10 +44,14 @@ void testPair(){
 		if(cut==768){ CHECK(r==W::Saved && h.writes==1 && reboot.load(out)==S::Ready && same(out,a)); }
 		else{ CHECK(r==W::Failed && h.writes==0 && reboot.load(out)==S::Empty && same(out,b)); }
 	}
-	Log first(owner,oa,data,da,anchor); CHECK(first.append(nullptr,a,yes)==W::Saved);
+	Log first(owner,oa,data,da,anchor);
+	Log::Payload emptyCheck=b; CHECK(first.loadOwner(emptyCheck.owner)==S::Empty && same(emptyCheck,b));
+	CHECK(first.appendParts(nullptr,&a.data,a.owner,a.data,yes)==W::Denied && first.appendParts(&a.owner,nullptr,a.owner,a.data,yes)==W::Denied && anchor.writes==0);
+	CHECK(first.appendParts(nullptr,nullptr,a.owner,a.data,yes)==W::Saved);
+	CHECK(first.loadOwner(emptyCheck.owner)==S::Ready && emptyCheck.owner==a.owner && emptyCheck.data==b.data);
 	for(std::size_t cut=0;cut<=768;++cut){
 		std::size_t left=cut; Flash<512> o(left); Flash<256> d(left); o.bytes=owner.bytes; d.bytes=data.bytes; Anchor h=anchor; Log log(o,oa,d,da,h);
-		const auto r=log.append(&a,b,yes); Log reboot(o,oa,d,da,h);
+		const auto r=log.appendParts(&a.owner,&a.data,b.owner,b.data,yes); Log reboot(o,oa,d,da,h);
 		if(cut==768){ CHECK(r==W::Saved && h.writes==2 && reboot.load(out)==S::Ready && same(out,b)); }
 		else{ CHECK(r==W::Failed && h.writes==1 && h.current==anchor.current && reboot.load(out)==S::Ready && same(out,a)); }
 	}
@@ -60,7 +64,7 @@ void testPair(){
 	}
 	for(bool saved:{false,true}){
 		std::size_t left=768; Flash<512> o(left); Flash<256> d(left); o.bytes=owner.bytes; d.bytes=data.bytes; Anchor h=anchor; h.result=OwnerAnchorWrite::Uncertain; h.uncertainSaved=saved; Log log(o,oa,d,da,h);
-		CHECK(log.append(&a,b,yes)==W::Uncertain && log.load(out)==S::Fault && log.append(&a,b,yes)==W::Uncertain);
+		CHECK(log.appendParts(&a.owner,&a.data,b.owner,b.data,yes)==W::Uncertain && log.load(out)==S::Fault && log.append(&a,b,yes)==W::Uncertain);
 		Log reboot(o,oa,d,da,h); CHECK(reboot.load(out)==S::Ready && same(out,saved?b:a));
 	}
 	// 一方だけ期待値が異なる場合も拒否し、同一画像は書込みを行わない。
@@ -75,7 +79,7 @@ void testPair(){
 	budget=768; const auto previousOwner=owner.bytes; CHECK(first.append(&only,b,yes)==W::Saved && owner.bytes==previousOwner && anchor.current.owner.revision==2 && anchor.current.data.revision==2);
 	// 半登録・片方だけの破損・古い画像を拒否し、正常な側の画像も出力しない。
 	{ Anchor h=anchor; h.current.data={}; Log broken(owner,oa,data,da,h); out=a; CHECK(broken.load(out)==S::Fault && same(out,a)); }
-	{ const auto previous=data.bytes; data.bytes[1][10]^=1; Log broken(owner,oa,data,da,anchor); out=a; CHECK(broken.load(out)==S::Fault && same(out,a)); data.bytes=previous; }
+	{ const auto previous=data.bytes; data.bytes[1][10]^=1; Log broken(owner,oa,data,da,anchor); out=a; CHECK(broken.loadOwner(out.owner)==S::Fault && same(out,a) && broken.load(out)==S::Fault); data.bytes=previous; }
 	{ const auto previous=data.bytes; data.bytes[1][10]^=1; Log broken(owner,oa,data,da,anchor); auto wrong=b; wrong.owner[0]^=1; const auto writes=anchor.writes;
 		CHECK(broken.append(&wrong,b,yes)==W::Failed && anchor.writes==writes && broken.load(out)==S::Fault); data.bytes=previous;
 	}

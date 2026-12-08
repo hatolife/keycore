@@ -1,4 +1,6 @@
-#include <keycore/manager_http_passkeys.hpp>
+#include <keycore/manager_http_passkey_route.hpp>
+#include <keycore/manager_http_owner_auth.hpp>
+#include <keycore/manager_cm_session.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -170,4 +172,54 @@ void testHttp(){
 	CHECK(f.access.select(M::Basic,true)); f.peer.generation=f.access.generation(); f.peer.transport=T::Http;
 	CHECK(call("/api/v1/passkeys-open",0)==R::Denied && !n);
 }
-int main(){ testCancelledReauth(); testHttp(); testDeletion(); testAuthorization(); testConflictAndUnknown(); testSelectionAndFence(); testRead(); std::cout<<"manager passkey tests PASS\n"; }
+// 共通Router上でCM認証・対象別再認証・物理承認・配送失敗を一貫して扱う。
+void testRouterDelivery(){
+	using S=ManagerHttpStatus;
+	for(unsigned mode=0;mode<8;++mode){
+		Fixture f;
+		// 実CMセッションは既存の独立権限実装を使用する。
+		struct Provider {
+			std::uint64_t active=0;
+			void invalidate(){ active=0; }
+			std::uint64_t grant() const{ return active; }
+			bool authenticate(const std::uint8_t* pin,std::size_t size){ if(size!=4 || std::memcmp(pin,"1234",4)){ return false; } active=1; return true; }
+		} provider;
+		ManagerCmSession<Provider> cm(f.access,f.owner,f.coordinator,provider);
+		ManagerPasskeyHttpRoute<Backend,decltype(cm)> route(f.access,f.owner,f.service,cm);
+		struct Auth {
+			Fixture& f;
+			bool connected(const ManagerHttpPeer& p){ return p.channel==f.peer.channel; }
+			std::uint32_t clock(){ return f.now; }
+			ManagerAttemptResult authenticate(const ManagerHttpPeer& p,std::uint32_t id,const std::uint8_t* secret,std::size_t size){
+				const auto ticket=f.coordinator.beginAuthentication(p.channel,p.transport,id,f.now); if(!ticket){ return ManagerAttemptResult::Busy; }
+				const bool ok=size==8 && !std::memcmp(secret,"testpass",8) && f.owner.complete(p.channel,id,true,f.now);
+				return f.coordinator.finishAuthentication(ticket,ok) && ok?ManagerAttemptResult::Accepted:ManagerAttemptResult::Denied;
+			}
+			void channelClosed(std::uint64_t c){ f.owner.channelClosed(c); }
+		} auth{f};
+		ManagerHttpOwnerAuth<Auth> httpAuth(f.access,f.owner,auth);
+		const ManagerHttpRoute routes[]={route.route(),httpAuth.route()}; ManagerHttpRouter<2> router(f.access,routes);
+		std::uint8_t out[1032]{},body[13]{}; std::size_t n=0;
+		auto call=[&](const char* path,std::size_t size=0){ ++f.peer.connection; return router.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(body),size}},f.peer,f.now,out,sizeof(out),n); };
+		auto finish=[&](bool ok=true){ return router.responseComplete(f.peer.connection,ok,f.now); };
+		auto number=[&](unsigned count){ std::uint64_t v=0; for(unsigned i=0;i<count;++i){ v|=std::uint64_t(out[i])<<(8*i); } return v; };
+		auto set=[&](std::uint64_t id){ std::memset(body,0,sizeof(body)); for(unsigned i=0;i<8;++i){ body[i]=static_cast<std::uint8_t>(id>>(8*i)); } };
+		std::memcpy(body,"1234",4); CHECK(call("/api/v1/passkeys-cm-authenticate",4)==S::Ok);
+		if(mode==1){ CHECK(!finish(false) && !provider.grant()); continue; }
+		CHECK(finish()); CHECK(call("/api/v1/passkeys-open")==S::Ok && n==16); const auto view=number(8);
+		if(mode==2){ f.now+=60000; CHECK(!router.permit(f.peer,f.now) && !finish() && !provider.grant()); continue; }
+		CHECK(finish()); set(view); CHECK(call("/api/v1/passkeys-read",12)==S::Ok && finish()); body[12]=1;
+		CHECK(call("/api/v1/passkeys-delete-prepare",13)==S::Ok && n==8); const auto target=number(8);
+		if(mode==3){ CHECK(!finish(false) && !provider.grant() && !f.coordinator.physicalTarget(f.now).target); continue; }
+		CHECK(finish()); set(target); CHECK(call("/api/v1/passkeys-delete-auth-begin",8)==S::Ok && n==4); const auto attempt=number(4);
+		if(mode==4){ CHECK(!finish(false) && !f.owner.pendingAttempt(f.peer.channel,attempt,f.now) && !provider.grant()); continue; }
+		if(mode==5){ f.owner.cancelReauth(f.peer.channel,ManagerOperation::DeletePasskey,target); CHECK(!router.permit(f.peer,f.now) && !finish() && !provider.grant()); continue; }
+		CHECK(!router.responseComplete(f.peer.connection-1,false,f.now) && finish()); set(attempt); std::memcpy(body+4,"testpass",8);
+		CHECK(call("/api/v1/owner-authenticate",12)==S::Ok && finish()); CHECK(f.coordinator.physical(1,f.now)); set(target);
+		CHECK(call("/api/v1/passkeys-delete-commit",8)==S::Ok && f.backend.deletes==1);
+		if(mode==6){ CHECK(!finish(false) && !provider.grant()); }else{ CHECK(finish()); }
+		CHECK(call("/api/v1/passkeys-delete-commit",8)!=S::Ok && f.backend.deletes==1); finish();
+		if(mode==7){ router.channelClosed(f.peer.channel,f.now); CHECK(!provider.grant() && !f.owner.authenticated(f.peer.channel,f.now)); }
+	}
+}
+int main(){ testRouterDelivery(); testCancelledReauth(); testHttp(); testDeletion(); testAuthorization(); testConflictAndUnknown(); testSelectionAndFence(); testRead(); std::cout<<"manager passkey tests PASS\n"; }

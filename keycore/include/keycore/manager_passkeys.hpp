@@ -85,6 +85,11 @@ public:
 	}
 	void channelClosed(std::uint64_t channel){ if(channel && channel==channel_){ clear(); } coordinator_.channelClosed(channel); }
 	void invalidate(){ clear(); }
+	// 配送時にも一覧・削除予約・再認証試行が同じ内部状態に属することを確認する。
+	bool viewResponseValid(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t now){ poll(now); return same(p) && view==view_; }
+	bool deletionResponseValid(const ManagerPasskeyPeer& p,std::uint64_t target,std::uint32_t attempt,std::uint32_t now){
+		poll(now); return same(p) && target && target==pending_.target && (!attempt || owner_.pendingReauth(p.channel,attempt,ManagerOperation::DeletePasskey,target,now));
+	}
 	R open(const ManagerPasskeyPeer& p,std::uint32_t now,ManagerPasskeyCatalog& out){
 		out={}; poll(now);
 		if(!peer(p,now)){ return R::Denied; }

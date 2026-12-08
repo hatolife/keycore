@@ -24,17 +24,13 @@ bool prepareOathPairedRekeyImages(OathPairedTransitionImages<G,O>& out,SecretBuf
 template<std::size_t G,std::size_t O,class Pair,class Permit,class Virgin> class OathPairedRekeyStore {
 	using Codec=OathPairedData<G,O>;
 	using Data=typename Codec::Image;
-	using PairImage=typename Pair::Payload;
 	struct RekeyLog {
 		Pair& pair; const Data& before; const Data& after;
-		OwnerLogState load(ManagerOwnerImage& out){ PairImage current; const auto state=pair.load(current); if(state==OwnerLogState::Ready){ out=current.owner; } return state; }
+		OwnerLogState load(ManagerOwnerImage& out){ return pair.loadOwner(out); }
 		template<class Guard> OwnerLogWrite append(const ManagerOwnerImage* expected,const ManagerOwnerImage& next,Guard guard){
 			if(pair.commitUncertain()){ return OwnerLogWrite::Uncertain; }
 			if(!expected || !guard()){ return OwnerLogWrite::Denied; }
-			PairImage current; const auto state=pair.load(current);
-			if(state==OwnerLogState::Fault){ return OwnerLogWrite::Failed; }
-			if(state!=OwnerLogState::Ready || current.owner!=*expected || current.data!=before){ return OwnerLogWrite::Conflict; }
-			PairImage candidate; candidate.owner=next; candidate.data=after; return pair.append(&current,candidate,guard);
+			return pair.appendParts(expected,&before,next,after,guard);
 		}
 	};
 	Pair& pair_; Permit permit_; Virgin virgin_; const std::uint8_t limit_;

@@ -11,12 +11,12 @@ bool prepareOathPairedData(typename OathPairedData<G,O>::Image& out,const VaultD
 	VaultDataImage<G> g; VaultDataImage<O> o;
 	{
 		SecretBuffer<G> plain;
-		if(!generalFormat.encode(plain,generalRecords) || !guard() || !sealVaultData(g,general,root,plain,aead,rng)){ return false; }
+		if(!generalFormat.encodeDisjoint(plain,generalRecords) || !guard() || !sealVaultData(g,general,root,plain,aead,rng)){ return false; }
 	}
 	{
 		SecretBuffer<32> dek; SecretBuffer<O> plain; typename OathBoundRegistryRecords<Slots,Capacity>::Image image; typename VaultSnapshot<O,Slots+2>::Records records{};
 		for(std::size_t i=0;i<ids.size();++i){ records[i].id=ids[i]; }
-		if(!OathVaultKey(oath.vault,oath.record).derive(dek,root) || !registry.initialize(records,image) || !oathFormat.encode(plain,records) || !guard() || !sealVaultData(o,oath,dek,plain,aead,rng)){ return false; }
+		if(!OathVaultKey(oath.vault,oath.record).derive(dek,root) || !registry.initialize(records,image) || !oathFormat.encodeDisjoint(plain,records) || !guard() || !sealVaultData(o,oath,dek,plain,aead,rng)){ return false; }
 	}
 	return guard() && OathPairedData<G,O>::encode(out,g.bytes,o.bytes);
 }
