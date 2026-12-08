@@ -18,7 +18,7 @@ struct InterruptLock {
 extern "C" void keycore_usb_stamp_event(bool setup,bool invalidate,uint32_t* generation,uint32_t* sequence){
 	InterruptLock lock;
 #if defined(KEYCORE_OATH_HID) && KEYCORE_OATH_HID
-	if(invalidate){ oath.invalidate(); }
+	if(invalidate){ oath.invalidateSession(); }
 #endif
 	const auto stamp=events.observe(setup,invalidate);
 	*generation=stamp.generation; *sequence=stamp.setup;
@@ -37,7 +37,7 @@ extern "C" bool keycore_usb_save_consume(uint32_t board,uint32_t token){
 }
 extern "C" void keycore_usb_save_invalidate(void){ InterruptLock lock; events.observe(false,true);
 #if defined(KEYCORE_OATH_HID) && KEYCORE_OATH_HID
-	oath.invalidate();
+	oath.invalidateSession();
 #endif
 }
 extern "C" void keycore_usb_save_traffic(bool control){ InterruptLock lock; events.traffic(control); }
@@ -45,6 +45,8 @@ extern "C" bool keycore_usb_save_permitted(uint32_t board,uint32_t token){ Inter
 extern "C" void keycore_usb_save_revoke(void){ InterruptLock lock; events.revoke(); }
 extern "C" bool keycore_usb_set_consume(uint8_t interface_number,size_t size){ InterruptLock lock; return events.consumeSet(interface_number,size); }
 #if defined(KEYCORE_OATH_HID) && KEYCORE_OATH_HID
+extern "C" uint64_t keycore_usb_oath_generation(void){ InterruptLock lock; return oath.generation(); }
+extern "C" void keycore_usb_oath_invalidate_session(void){ InterruptLock lock; oath.invalidateSession(); }
 extern "C" bool keycore_usb_oath_idle(void){ InterruptLock lock; return oath.idle(); }
 extern "C" uint64_t keycore_usb_oath_arm(uint8_t endpoint,size_t size){ InterruptLock lock; return oath.arm(endpoint,size); }
 extern "C" bool keycore_usb_oath_reject(uint64_t ticket){ InterruptLock lock; return oath.reject(ticket); }

@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 個体専用割当の台帳統合・再認証/物理承認・保存済み照合を局所検証。製品鍵/保護Store・RAM再読込・周期/HTTP・ARM/実機残り。
+進捗: OATH用途限定解除・状態/ロックAPI・二段階解除UIを局所検証。製品保護Store・実master配線・ARM/実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -213,3 +213,37 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 - [d07573e](https://github.com/hatolife/keycore/commit/d07573eb842a893fd20952d41287ae003bb4112d): OathManagerServiceを選択式の台帳ポリシーに接続。SetOtpBindingの予約・操作別再認証・新規物理承認・世代比較交換をSecureの共有Coordinatorに接続する。未選択台帳では予約を拒否。永続割当ありの場合は、OTP取得直前の同一認証済みスナップショットで物理位置と論理IDを照合し、古いRAM割当による別登録のHOTP/TOTP取得を防止する。旧評価用台帳は永続照合を持たないため製品に使用しない。HTTPワイヤー/UIへの登録は未実施。
 - GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan局所試験、oath_bound_registry、oath_bound_manager、既存oath_manager_service各2/2、計6/6 PASS（既設libmbedcrypto 3.6.5のzeroizeのみ、暗号・アンカー・Flashは模擬）。未認証/未承認、再利用、旧永続世代、予約・右側キー、削除と再登録、HOTP更新の割当維持、失敗/結果不明、保存後失効、正規外側画像中の不正割当、RAM旧割当の拒否を確認。固定版用scripts/test-oath-host.shへ新規2試験を登録。固定版全体試験・ARM・実機は未実施。
 - 残り: 実保護Store/鍵提供、解除状態に拘束したRAM割当の読み込みと変更/失効時の捕捉禁止、Secure HTTP/UI、製品周期、全体回帰・ARM・実機。結果不明時は出力を停止し、真正な保存状態の復元まで再試行しない。実製品有効化は行っていない。並行更新があったため、変更対象の旧blob一致を確認して最新mainへ積み直した。
+
+### 2026-12-08 割当の解除連動・管理画面
+
+- 64a7365: 保存済み割当のRAM同期を解除世代・アクセス世代に拘束。変更・失効時は旧割当を無効化し、再読込失敗時は機能鍵をロック。GCC/Clang C++14 ASan/UBSanの対象5試験×2で10/10合格。
+- 7ecf9d8: Secure専用の割当一覧と変更予約を追加。保存世代照合、所有者認証・新規物理承認を既存の操作確定経路で要求。対象3試験×2で6/6合格（実HTTP Router・模擬Store/USB）。
+- 7d81da4: ブラウザで許可物理位置への割当・解除、登録一覧と割当一覧の世代照合、64bit IDのBigInt保持、結果不明時の再送禁止を実装。Node.js新規試験1/1、対象JS構文検査合格。生成HTMLの対象ソース置換とCSPハッシュ再計算・取得内容照合済み。既存UI全試験と生成Python --checkは未実施。
+- 製品の走査周期からの同期呼出し、個体専用鍵・独立アンカー付きStore、Secure/HID製品配線、固定依存での全回帰・ARM・実機は未完了。模擬Storeは巻戻し耐性の実機証明ではない。通常構成で機密機能を有効化しない。独立アンカーの成立性は0098/0092で追跡する。
+
+### 2026-12-08 SS44周期制御・USB送信境界
+
+- [2baf4b7](https://github.com/hatolife/keycore/commit/2baf4b72cfd94b9def578541a477cca4c63bc927): OathCycleを追加。長寿命のMaster/Service/HidSessionを共有し、走査前に保存済み割当同期、走査後に単回選択、通常送信前に配送/排他検査を行う。生押下から安定押下までにUSB/解除/FIDO/アクセス/割当/レイヤー世代が変わった場合、捕捉を解除し旧選択を破棄する。実Master/Matrix・実OathManagerService/Coordinator/Lifecycle・実OathKeyboardPortを模擬Store/USBへ接続し、6KRO・NKRO+FIDOでGCC/Clang C++14 ASan/UBSan 4/4、既存oath_bound_manager/oath_manager_service 4/4、計8/8 PASS。固定版向け試験スクリプトへ登録した。
+- [fe220ae](https://github.com/hatolife/keycore/commit/fe220aeeea6fb18564188f0e68dccfcd5a4e816d): OathKeyboardPortから期待USB世代・プロトコルをBackendへ渡し、RP2040 TinyUSBアダプタで再照合・転送番号登録・同期送信を同一短時間割込み禁止区間に置く。未処理USBイベントがある場合は新規受付を拒否する。固定TinyUSB 86ad6e56のtud_hid_n_report/usbd_edpt_claim/usbd_edpt_xfer/dcd_edpt_xferの経路を確認。OSなし/core 0前提。模擬IRQ・USBで世代/プロトコル不一致と未処理イベントの拒否、既存配送/失敗/遅延完了を検証。oath_keyboard_port/oath_tinyusb_keyboard各2/2、SS44周期回帰4/4、計8/8 PASS。実IRQの競合タイミングや実転送の保証は未検証。
+- [9f2f746](https://github.com/hatolife/keycore/commit/9f2f746d70673d99936ac147b83c79f91082912c): 隔離ステージの実キーボード記述子と同じ列挙値からINエンドポイントを取得する関数を追加。固定pico-keys-sdk 7c5f4d9bのusb_descriptors.c（blob 42822957）の列挙・記述子アンカーを確認。OATH無効時には関数を生成せず、HIDなしでは0を返す。integrated生成とローカル試験に登録。模擬C記述子の有効/無効・HIDなし/あり/CCID+LWIP組合せをGCC/Clang C11で12/12実行、重複ステージ/不一致/上流checkout拒否のPython試験2/2 PASS。変更ソースのblob照合済み。
+- 実master.cppは現状Secure非対応のManagerAccessを生成しており、真正な製品用鍵提供・独立アンカー付き保護Storeも存在しない。OathCycleの実インスタンス生成とmaster.cppの承認/走査/通常送信への接続は未実施。USB切断/サスペンド復帰時の通常レポート再同期（全解放優先）、GET_REPORTと通常/OTPの整合、実IRQ・実行時RAM/スタック・固定依存全体回帰・ARM生成・実機は未検証。既存のBasic製品版を機密対応に変更せず、通常版のOATH無効を維持した。0098/0092の未成立条件を緩めずに継続する。
+
+### 2026-12-08 USB復帰と接続世代の失効処理
+
+- [9b49bd5](https://github.com/hatolife/keycore/commit/9b49bd57ac5ab8f380ed51ba9407de3e5062c820): OTP送信中にUSB世代が変化した場合は残りの数字を破棄する。未確定の押下が残り得る場合は接続不能中も排他を維持し、利用可能な次の世代・現用プロトコルで全解放レポートだけを送り、その転送完了後に通常送信を再開する。復帰処理中の再切断・旧ticket・新規OTP開始を検査。OathCycleのGET_REPORT入口は排他中の要求を拒否し、解放後のみ通常画像取得を呼ぶ。GET_REPORTはIN転送の完了通知を代替しない。GCC/Clang C++14 ASan/UBSanでkeyboard port、TinyUSB模擬、SS44 6KRO/NKRO+FIDO結合を各2回、8/8 PASS。
+- [fd89bb3](https://github.com/hatolife/keycore/commit/fd89bb36c22ff61833c8c94ab3d2b3636a52cd34): OATH専用の64bit USB世代と転送追跡を同じ短時間割込み排他で失効させる。DCDイベント、mount/unmount/suspend/resume通知、設定側明示失効を接続し、上限では0に固定して再利用を禁止する。旧32bit設定用世代のABIは変更しない。TinyUSB模擬/既存save hooks GCC/Clang 4/4 PASS、無効構成のコンパイルとOATH参照シンボルなしを2/2確認。CMake試験対象を更新した。
+- 局所追加回帰はManager service、bound Manager、bound registry、HID session、key binding、binding image、split raw state、split busをGCC/Clang C++14 ASan/UBSanで16/16 PASS。GCC -O2、Clang -O2または-O1（実行枠上限のため分割再実行）。変更ソースのblob照合済み。暗号・Flash/USB物理層は模擬または既設ライブラリ。固定依存全体試験・ARM/実機は未実施。
+- 残りはOATH専用世代取得・OathCycle/GET_REPORT入口を実master.cppへ接続する製品構成、Secure Managerと製品鍵・独立アンカー付き保護Store、実USB復帰・IRQ競合・実行時資源検証。通常版はOATH無効のまま。製品保護条件は0098/0092で追跡し、未成立のまま有効化しない。
+
+### 2026-12-08 Secureページ・OATH専用鍵・明示解除の統合
+
+- 9c5b580: Secure所有者ページのOATHルート許可リストが新しい割当一覧を拒否していた不具合を修正。必須5経路を維持し、実ルートが割当一覧を提供する場合だけ第6経路を登録。通常所有者ページ・旧評価構成・未知のOATH API・未信頼接続は拒否。実Secureページ/Router/OathManagerHttpRoute/Service（保存庫・その他所有者ルートは模擬、UI描画は別試験）でGCC/Clang C++14 ASan/UBSan 2/2 PASS。
+- e15f733: OathVaultKeyを追加。暗号乱数由来の32B所有者ルート鍵をHKDF-SHA256のPRKとして、固定ラベルKeyCore/OATH/v1/vault-key（NULなし）・保存庫ID16B・物理レコードID LE32をinfoに使用し32BのOATH用鍵を導出。ルート鍵の露出・同一用途での直接流用を避ける。ルート鍵侵害に対する独立性を保証するものではない。既存評価用の直接鍵モードは自動移行しない。実Mbed TLS 3.6.5既設共有ライブラリ（固定版宣言に合わせた局所ABIヘッダー）でPython独立HMAC期待値照合・個体/レコード変更・誤鍵・Managerと物理キーの同一保存庫利用、既存サービス回帰を各GCC/Clangで4/4 PASS。固定版スクリプトへHKDFを追加したが全実行は未実施。
+- ca48f29: oath-prepare op7（1Bのみ）による用途限定解除を追加。明示構成済み・専用鍵ポリシー・永続割当Registry・Secure所有者ログイン・Manager解除・操作別再認証・新規物理承認が必須。最新の認証済み保存庫全体を検証し、OATH鍵だけを機能リースに保持。解除応答未配送中の物理取得を禁止し、配送失敗・5秒期限・ログイン/解除/FIDO/アクセス世代失効・チャネル終了時は未確定鍵を破棄する。鍵/解除世代はHTTP本文へ出さない。破損時は旧解除も破棄。GCC/Clang C++14 ASan/UBSanで実Secureページと模擬Storeを用いた試験2/2、manager service/bound registry/feature lease/physical OTP fence回帰8/8、計10/10 PASS。全変更ソースのblob照合済み。
+- 未完了: ブラウザの明示解除・手動機能ロック・状態表示、実所有者認証/鍵ラップと専用保存庫の初回登録・再暗号化/復旧設計、個体信頼済みTLS・実保護Store・master.cpp/USB配線・実行資源・固定依存全体回帰/ARM/実機。暗号計算と局所認可合格を製品の独立アンカー成立とはみなさない。0056の機能解除既定無効を維持。0098/0092の採用・保証は未決定。通常版でOATHを有効化しない。
+
+### 2026-12-08 用途限定解除・状態取得・手動ロックUI
+
+- 7a19164: Secure所有者認証済みの `/api/v1/oath-feature-status` と `/api/v1/oath-feature-lock` を追加。専用鍵/割当対応サービスに限定。状態は1B（0:無効、1:ロック中、2:解除済み）、未確定解除はロック中として返す。Manager鍵解除なしでも所有者が手動停止可能。解除予約/未配送鍵/割当キャッシュを破棄し、機能鍵をロックする。状態確認で鍵の期限を延長しない。状態変更後の旧応答を拒否し、ロック応答消失時にも解除を復活させない。実Secureページ/Router/Service＋模擬StoreでGCC/Clang C++14 ASan/UBSan 2/2 PASS、変更4ファイルのblob照合済み。
+- 23ebb6b: ブラウザの物理OTP解除を再認証準備と新規物理承認後の明示確定に分離。30秒の予約期限、取消、期限切れ・単調時計異常、応答消失時の再送禁止、状態再取得、手動ロック、パスフレーズ/応答バイト消去を接続。状態は最終取得時点と明記。新規oath_feature_ui.jsと既存oath_binding_ui.jsのNode.js試験2/2 PASS、JS構文検査2/2 PASS。組み込みHTMLの対象ソース置換・CSP SHA256再計算・取得内容照合済み。test-local.shに追加。正式生成スクリプト--check・全体回帰・実ブラウザは未実施。
+- 現行SecureページはManager保存庫ロック時にOATHパネルを閉じる。ロック済みManagerから直接停止可能なAPIは完成したが、パネル外の停止ボタンは未接続。解除準備中の画面終了では確定せず、本体の予約期限/チャネル失効に従う。製品用鍵登録・独立アンカー付きStore・実Secure通信/master.cpp配線・実行資源・固定依存回帰/ARM/実機は未完了。通常版のOATH無効と既定機能解除無効を維持する。

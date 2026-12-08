@@ -46,6 +46,11 @@ public:
 		if(result==OwnerLogWrite::Saved && !guard_()){ return OwnerLogWrite::Uncertain; }
 		return result;
 	}
+	// 用途限定解除の前に最新の保存庫全体を検証する。平文を返さない。
+	bool verify(){
+		if(busy_ || !guard_()){ return false; }
+		busy_=true; Release release{busy_,active_}; SecretBuffer<N> snapshot; State s; return load(snapshot,s);
+	}
 	// 一覧にはシードと内部カウンターを含めない。失敗時に候補を残さない。
 	bool list(Entries& out,std::uint32_t& generation){
 		out={}; generation=0;
@@ -80,6 +85,15 @@ public:
 		generation=0; if(busy_ || !guard_()){ return false; }
 		busy_=true; Release release{busy_,active_}; SecretBuffer<N> snapshot; State s;
 		if(!load(snapshot,s) || !registry_.readBindings(s.records,out,guard_)){ return false; }
+		generation=s.generation; return true;
+	}
+	// Manager向けに認証済み割当と許可物理位置だけを借用する。シードは出力しない。
+	bool listBindingImage(std::uint8_t* out,std::size_t cap,std::size_t& written,std::uint32_t& generation,std::uint64_t& allowed){
+		written=0; generation=0; allowed=0;
+		if(busy_ || !Registry::SupportsBindings || !guard_()){ return false; }
+		busy_=true; Release release{busy_,active_}; SecretBuffer<N> snapshot; State s;
+		if(!load(snapshot,s) || !registry_.exportBindings(s.records,out,cap,written,allowed)){ return false; }
+		if(!guard_()){ std::fill_n(out,written,0); written=0; allowed=0; return false; }
 		generation=s.generation; return true;
 	}
 	// 割当変更を他の台帳操作と同じ世代比較交換で保存する。現用RAMはここで変更しない。

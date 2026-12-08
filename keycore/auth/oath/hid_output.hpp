@@ -6,7 +6,7 @@ namespace keycore {
 enum class OathHidResult : std::uint8_t { Idle, Pending, Sent, Aborted };
 enum class OathHidCompletion : std::uint8_t { Pending, Delivered, Failed };
 // Portは通常キーとの排他、無修飾状態、USB接続世代、転送完了の照合を保証する。
-// finish(false)は保留転送の取消または排出と同一接続への全解放を保証し、別接続には送らない。
+// finish(false)は保留転送の取消または排出と必要な全解放を保証する。接続変更後は全解放以外を送らない。
 // 排出完了までPortは通常送信の排他を維持する。単一実行文脈で再入させない。
 template<class Port> class OathHidSender {
 	Port& port_;

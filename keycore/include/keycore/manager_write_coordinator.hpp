@@ -29,6 +29,7 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::ReadOtpCodeFresh: op=ManagerOperation::ReadOtpCodeFresh; return true;
 		case ManagerWriteKind::RequestOtpHidFresh: op=ManagerOperation::RequestOtpHidFresh; return true;
 		case ManagerWriteKind::SetOtpBinding: op=ManagerOperation::SetOtpBinding; return true;
+		case ManagerWriteKind::UnlockOtpFeature: op=ManagerOperation::UnlockOtpFeature; return true;
 		default: return false;
 		}
 	}

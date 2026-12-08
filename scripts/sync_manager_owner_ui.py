@@ -10,7 +10,7 @@ def generate(root, oath=False):
 	names = ('manager-owner.js', 'oath-import.js', 'oath-qr.js', 'manager-oath.js', 'manager-oath-ui.js') if oath else ('manager-owner.js',)
 	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in names)
 	if oath:
-		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,oathRoot=document.getElementById('oath');\nlet oathPanel=null;\nfunction clearOath(){if(oathPanel){oathPanel.clear();oathPanel=null;}}\nconst editor=mountOwner(document.getElementById('editor'),csrf,{beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));}});\n"
+		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,oathRoot=document.getElementById('oath');\nlet oathPanel=null;\nfunction clearOath(){if(oathPanel){oathPanel.clear();oathPanel=null;}}\nconst editor=mountOwner(document.getElementById('editor'),csrf,{oathControls:true,beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));}});\n"
 	else:
 		script += "const editor=mountOwner(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);\n"
 	script += "window.addEventListener('pagehide',()=>editor.clear());\ndocument.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});\n"

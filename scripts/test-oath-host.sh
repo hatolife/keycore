@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 for compiler in gcc clang; do
 	case "$compiler" in gcc) cxx=g++ ;; clang) cxx=clang++ ;; esac
-	for source in md sha1 sha256 sha512 platform_util; do
+	for source in md sha1 sha256 sha512 hkdf platform_util; do
 		"$compiler" -std=c11 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR/library" -c "$MBEDTLS_DIR/library/$source.c" -o "$work/$source.o"
 	done
 	"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/auth/oath" -I"$MBEDTLS_DIR/include" "$root/tests/otp.cpp" "$work"/*.o -o "$work/test"
@@ -21,9 +21,16 @@ for compiler in gcc clang; do
 	"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/oath_manager_service.cpp" "$work/platform_util.o" -o "$work/manager-service-test"
 	"$work/manager-service-test"
 	for test in oath_bound_registry oath_bound_manager; do
-		"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$work/platform_util.o" -o "$work/$test"
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$work"/*.o -o "$work/$test"
 		"$work/$test"
 	done
 	"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/oath_manager_http.cpp" "$work/platform_util.o" -o "$work/manager-http-test"
 	"$work/manager-http-test"
+	for mode in 6kro nkro-fido; do
+		set -- -DSS44_LOCAL_CAPTURE_PREVIEW=1 -DSS44_OATH_HID_PREVIEW=1
+		if [ "$mode" = nkro-fido ]; then set -- "$@" -DSS44_FIDO_LOCAL_PRESENCE=1 -DSS44_NKRO_PREVIEW=1; fi
+		for module in debounce keyboard_hid layer layer_tap matrix mod_tap split tap_hold nkro; do set -- "$@" "-I$root/keycore/modules/$module"; done
+		"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$@" "$root/keyboards/ss44/test_oath_cycle.cpp" "$work/platform_util.o" -o "$work/oath-cycle-test"
+		"$work/oath-cycle-test"
+	done
 done

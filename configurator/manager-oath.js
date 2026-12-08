@@ -1,8 +1,8 @@
 // Secure Managerの同一オリジン通信専用。要求・応答の機密バイト列は使用後に消去する。
 const KeyCoreOathManager=(()=>{
 	const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
-	const prefix='/api/v1/oath-',paths=new Set(['list','prepare','auth-begin','commit','cancel'].map(x=>prefix+x).concat('/api/v1/owner-authenticate'));
-	const maxId=0xffffffffffffffffn,maxList=12+5*(18+512),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+	const prefix='/api/v1/oath-',paths=new Set(['list','bindings','feature-status','feature-lock','prepare','auth-begin','commit','cancel'].map(x=>prefix+x).concat('/api/v1/owner-authenticate'));
+	const maxId=0xffffffffffffffffn,maxList=12+5*(18+512),maxBindings=4096,decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 	const fail=()=>{throw Error('OATH操作を確認できませんでした。');};
 	const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 	const validId=id=>typeof id==='bigint'&&id>0n&&id<=maxId;
@@ -22,6 +22,19 @@ const KeyCoreOathManager=(()=>{
 		}
 		if(at!==b.length)fail();return Object.freeze({generation,rows:Object.freeze(rows)});
 	}
+	// KCOBの固定長・正規順・ID参照・保存世代を検証する。
+	function decodeBindings(b,catalog){
+		if(!(b instanceof Uint8Array)||b.length<38||b.length>maxBindings||!catalog||b[12]!==75||b[13]!==67||b[14]!==79||b[15]!==66||b[16]!==1||b[19])fail();
+		const v=view(b),generation=v.getUint32(0,true),allowed=v.getBigUint64(4,true),layers=b[17],keys=b[18],board=v.getUint32(20,true),count=v.getUint16(24,true),capacity=v.getUint16(26,true),entries=[];
+		if(!validGeneration(generation)||generation!==catalog.generation||!board||!layers||layers>32||!keys||keys>64||(allowed>>BigInt(keys))||!capacity||capacity>2048||count>capacity||b.length!==28+10*capacity)fail();
+		let previous=-1;for(let i=0;i<capacity;++i){
+			const at=28+10*i;if(i>=count){if(b.subarray(at,at+10).some(x=>x))fail();continue;}
+			const layer=b[at],key=b[at+1],id=v.getBigUint64(at+2,true),position=layer*64+key;
+			if(layer>=layers||key>=keys||!(allowed&(1n<<BigInt(key)))||position<=previous||!validId(id)||!catalog.rows.some(r=>r.id===id))fail();
+			previous=position;entries.push(Object.freeze({layer,key,id}));
+		}
+		return Object.freeze({generation,board,allowed,layers,keys,capacity,entries:Object.freeze(entries)});
+	}
 	// バイナリ応答の長さを検査してから読み込む。所有者認証以外は短い期限を使用する。
 	function createHttpRequest(csrf){
 		if(globalThis.location?.protocol!=='https:'||globalThis.isSecureContext!==true||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf))fail();
@@ -31,7 +44,7 @@ const KeyCoreOathManager=(()=>{
 			const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),path==='/api/v1/owner-authenticate'?120000:5000);
 			try{
 				const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
-				const length=r.headers.get('Content-Length');if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||Number(length)>maxList)fail();
+				const length=r.headers.get('Content-Length');if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||Number(length)>(path===prefix+'bindings'?maxBindings:maxList))fail();
 				const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||data.length!==Number(length)){data.fill(0);fail();}return data;
 			}finally{clearTimeout(timer);pending=null;body.fill(0);}
 		}
@@ -39,29 +52,33 @@ const KeyCoreOathManager=(()=>{
 	}
 	// clientは一度に1操作だけを許可する。登録・削除・同期・コード取得は同じ予約手順を使用する。
 	function createClient(request,{wall=()=>Date.now(),monotonic=()=>performance.now()}={}){
-		if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,lastCode=null;
+		if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null,featureTarget=0n,featureUntil=0;
 		function wipeCode(){if(lastCode)lastCode.fill(0);lastCode=null;}
-		function invalidate(){++epoch;catalog=null;wipeCode();if(typeof request.abort==='function')request.abort();}
+		function invalidate(){++epoch;featureTarget=0n;featureUntil=0;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
 		function current(e){if(e!==epoch)fail();}
 		async function send(e,path,body,min,max=min){
 			let data;try{current(e);data=await request(path,body);current(e);if(!(data instanceof Uint8Array)||data.length<min||data.length>max)fail();return data;}catch(error){if(data instanceof Uint8Array)data.fill(0);throw error;}finally{body.fill(0);}
 		}
 		async function refresh(){
-			if(busy)return null;busy=true;catalog=null;wipeCode();const e=epoch;
+			if(busy||featureTarget)return null;busy=true;catalog=bindings=null;wipeCode();const e=epoch;
 			try{const data=await send(e,prefix+'list',new Uint8Array(0),12,maxList);try{catalog=decodeList(data);return catalog;}finally{data.fill(0);}}catch{return null;}finally{busy=false;}
+		}
+		async function refreshBindings(){
+			if(busy||featureTarget||!catalog)return null;busy=true;bindings=null;wipeCode();const e=epoch;
+			try{const data=await send(e,prefix+'bindings',new Uint8Array(0),38,maxBindings);try{bindings=decodeBindings(data,catalog);return bindings;}finally{data.fill(0);}}catch{return null;}finally{busy=false;}
 		}
 		function validPassword(b){return b instanceof Uint8Array&&b.length>=8&&b.length<=128;}
 		// 成功応答が不明ならcommitを再送しない。事前失敗時だけ既知の予約を取消する。
-		async function operate(body,password,expected,{maxPrepareMs=null}={}){
+		async function operate(body,password,expected,{maxPrepareMs=null,prepareOnly=false}={}){
 			let target=0n,dispatched=false;const e=epoch;
-			if(busy||!validPassword(password)){body.fill(0);if(password instanceof Uint8Array)password.fill(0);return {status:'denied'};}
-			busy=true;wipeCode();catalog=null;
+			if(busy||featureTarget||!validPassword(password)){body.fill(0);if(password instanceof Uint8Array)password.fill(0);return {status:'denied'};}
+			busy=true;wipeCode();catalog=bindings=null;
 			try{
 				const start=monotonic(),prepared=await send(e,prefix+'prepare',body,8);try{target=view(prepared).getBigUint64(0,true);}finally{prepared.fill(0);}if(!validId(target))fail();
 				const elapsed=monotonic()-start;if(maxPrepareMs!==null&&(!Number.isFinite(elapsed)||elapsed<0||elapsed>maxPrepareMs))fail();
 				const challenge=await send(e,prefix+'auth-begin',idFrame(target),4);
 				try{if(!view(challenge).getUint32(0,true))fail();const auth=new Uint8Array(4+password.length);auth.set(challenge);auth.set(password,4);password.fill(0);await send(e,'/api/v1/owner-authenticate',auth,0);}finally{challenge.fill(0);}
-				current(e);dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9,17);
+				current(e);if(prepareOnly){const age=monotonic()-start;if(!Number.isFinite(age)||age<0||age>=30000)fail();featureTarget=target;featureUntil=start+30000;return {status:'prepared'};}dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9,17);
 				try{
 					const id=view(reply).getBigUint64(0,true),digits=reply[8];if(reply.length!==9+digits||![0,6,8].includes(digits))fail();
 					if(expected.kind==='register'){if(!validId(id)||digits)fail();return {status:'saved',id};}
@@ -84,6 +101,31 @@ const KeyCoreOathManager=(()=>{
 			if(busy||confirmed!==true||!catalog?.rows.includes(row))return reject(password);
 			const b=new Uint8Array(13);b[0]=2;view(b).setUint32(1,catalog.generation,true);view(b).setBigUint64(5,row.id,true);return operate(b,password,{kind:'delete'});
 		}
+		function setBinding(layer,key,row,password,confirmed){
+			if(busy||confirmed!==true||!catalog||!bindings||bindings.generation!==catalog.generation||!Number.isInteger(layer)||layer<0||layer>=bindings.layers||!Number.isInteger(key)||key<0||key>=bindings.keys||!(bindings.allowed&(1n<<BigInt(key)))||(row!==null&&!catalog.rows.includes(row)))return reject(password);
+			const id=row===null?0n:row.id,old=bindings.entries.find(e=>e.layer===layer&&e.key===key);
+			if((old?.id||0n)===id||(!old&&bindings.entries.length>=bindings.capacity))return reject(password);
+			const b=new Uint8Array(15);b[0]=6;view(b).setUint32(1,bindings.generation,true);view(b).setBigUint64(5,id,true);b[13]=layer;b[14]=key;return operate(b,password,{kind:'binding'});
+		}
+		// 解除の確定は本体での新規物理承認後に明示的に行う。
+		function prepareFeature(password){return operate(new Uint8Array([7]),password,{kind:'feature'},{prepareOnly:true});}
+		async function finishFeature(confirmed){
+			if(busy||!featureTarget||confirmed!==true)return {status:'denied'};
+			const target=featureTarget,until=featureUntil,e=epoch;featureTarget=0n;featureUntil=0;busy=true;
+			let dispatched=false;try{
+				const now=monotonic();if(!Number.isFinite(now)||now<until-30000||now>=until){await send(e,prefix+'cancel',idFrame(target),0);return {status:'denied'};}
+				dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9);try{if(reply.some(Boolean))fail();return {status:'saved'};}finally{reply.fill(0);}
+			}catch{return {status:dispatched?'unknown':'denied'};}finally{busy=false;}
+		}
+		async function cancelFeature(){
+			if(busy||!featureTarget)return false;const target=featureTarget,e=epoch;featureTarget=0n;featureUntil=0;busy=true;
+			try{await send(e,prefix+'cancel',idFrame(target),0);return true;}catch{return false;}finally{busy=false;}
+		}
+		async function featureState(lock=false){
+			if(busy||(!lock&&featureTarget))return null;busy=true;wipeCode();const e=epoch;
+			if(lock){featureTarget=0n;featureUntil=0;catalog=bindings=null;}
+			try{const b=await send(e,prefix+(lock?'feature-lock':'feature-status'),new Uint8Array(0),1);try{if(b[0]>2||(lock&&b[0]===2))fail();return b[0];}finally{b.fill(0);}}catch{return null;}finally{busy=false;}
+		}
 		function synchronize(password,confirmed){
 			if(busy||confirmed!==true)return reject(password);const utc=wall();if(!Number.isSafeInteger(utc)||utc<0)return reject(password);
 			const b=new Uint8Array(13);b[0]=3;view(b).setBigUint64(1,BigInt(utc),true);view(b).setUint32(9,1000,true);return operate(b,password,{kind:'sync'},{maxPrepareMs:1000});
@@ -92,8 +134,8 @@ const KeyCoreOathManager=(()=>{
 			if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!['display','copy'].includes(mode))return reject(password);
 			const b=new Uint8Array(9);b[0]=mode==='display'?4:5;view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'read',id:row.id,digits:row.digits,mode});
 		}
-		return Object.freeze({refresh,register,remove,synchronize,read,invalidate,wipeCode});
+		return Object.freeze({refresh,refreshBindings,setBinding,register,remove,synchronize,read,invalidate,wipeCode,prepareFeature,finishFeature,cancelFeature,featureState});
 	}
-	return Object.freeze({createHttpRequest,createClient,decodeList});
+	return Object.freeze({createHttpRequest,createClient,decodeList,decodeBindings});
 })();
 if(typeof module!=='undefined'&&module.exports){module.exports=KeyCoreOathManager;}

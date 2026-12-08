@@ -39,6 +39,41 @@ class IndexTest(unittest.TestCase):
 		self.assertIn('| [0002](0002-child.md) | M1/M3 | 子 \\| 検証 | 未着手 | 設計 \\| 実装待ち | [0001](0001-parent.md) |', result)
 		self.assertLess(result.index('[0001]'), result.index('[0002]'))
 
+	def tree(self):
+		return MODULE.render(self.directory).split('## 未完了チケットの親子関係\n', 1)[1].split('## マイルストーン', 1)[0]
+
+	def test_open_tree(self):
+		tree = self.tree()
+		self.assertIn('0001 [M1/M2/M3 / 作業中] 親\n└─ 0002 [M1/M3 / 未着手] 子 | 検証\n', tree)
+		self.child.write_text('# 0002 子\n親: [0001 親](0001-parent.md)\n状態: 完了\n進捗: 完了\n', encoding='utf-8')
+		self.assertNotIn('0002 [', self.tree())
+		self.parent.write_text('# 0001 親\n状態: 完了\n進捗: 完了\n', encoding='utf-8')
+		self.assertIn('未完了チケットはありません。', self.tree())
+		self.assertIn('| [0002](0002-child.md) |', MODULE.render(self.directory))
+
+	def test_open_tree_completed_ancestors(self):
+		self.parent.write_text('# 0001 親\n状態: 完了\n進捗: 完了\n', encoding='utf-8')
+		for issue_id, name, parent, state in [('0003', 'grandchild', '0002-child', '完了'), ('0004', 'leaf', '0003-grandchild', '作業中'), ('0005', 'sibling', '0002-child', '未着手'), ('0006', 'deep', '0004-leaf', '未着手'), ('0007', 'root', '0001-parent', '作業中')]:
+			self.milestones['tickets'][issue_id] = ['M4']
+			(self.directory / f'{issue_id}-{name}.md').write_text(f'# {issue_id} {name}\n親: [{parent[:4]}]({parent}.md)\n状態: {state}\n進捗: 検証\n', encoding='utf-8')
+		self.write_manifest()
+		tree = self.tree()
+		self.assertIn('0002 [M1/M3 / 未着手] 子 | 検証\n├─ 0004 [M4 / 作業中] leaf\n│  └─ 0006 [M4 / 未着手] deep\n└─ 0005 [M4 / 未着手] sibling\n0007 [M4 / 作業中] root\n', tree)
+		for issue_id in ('0001', '0003'):
+			self.assertNotIn(issue_id+' [', tree)
+		for issue_id in ('0002', '0004', '0005', '0006', '0007'):
+			self.assertEqual(tree.count(issue_id+' ['), 1)
+
+	def test_open_tree_milestone_root_order(self):
+		self.parent.write_text('# 0001 M4親\n状態: 作業中\n進捗: 検証中\n', encoding='utf-8')
+		self.child.write_text('# 0002 M3親\n状態: 作業中\n進捗: 検証中\n', encoding='utf-8')
+		self.milestones['tickets'] = {'0001': ['M4'], '0002': ['M3'], '0003': ['M4'], '0004': ['M4']}
+		for issue_id in ('0003', '0004'):
+			(self.directory / f'{issue_id}-child.md').write_text(f'# {issue_id} 子\n親: [0001](0001-parent.md)\n状態: 未着手\n進捗: 検証\n', encoding='utf-8')
+		self.write_manifest()
+		tree = self.tree()
+		self.assertIn('0002 [M3 / 作業中] M3親\n0001 [M4 / 作業中] M4親\n├─ 0003 [M4 / 未着手] 子\n└─ 0004 [M4 / 未着手] 子\n', tree)
+
 	def test_invalid(self):
 		self.parent.unlink()
 		with self.assertRaises(ValueError):

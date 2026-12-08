@@ -43,6 +43,8 @@ if command -v node >/dev/null 2>&1; then
 	node tests/oath_qr.js
 	node tests/oath_manager_client.js
 	node tests/oath_manager_ui.js
+	node tests/oath_binding_ui.js
+	node tests/oath_feature_ui.js
 	node tests/entropy_supplier.js
 	node tests/entropy_supplier_timeout.js
 	node tests/manager_passkeys.js
@@ -77,6 +79,7 @@ python3 tests/test_stage_manager_basic.py
 python3 tests/test_stage_ss44_ram.py
 python3 tests/test_stage_ss44_unified.py
 python3 tests/test_stage_ss44_nkro.py
+python3 tests/test_stage_oath_keyboard_endpoint.py
 python3 tests/test_import_vial.py
 python3 tests/test_manager_tls_registration.py
 python3 tests/test_config_client.py

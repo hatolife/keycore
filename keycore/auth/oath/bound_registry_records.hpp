@@ -25,6 +25,11 @@ template<std::size_t Slots,std::size_t Capacity> class OathBoundRegistryRecords 
 public:
 	struct Image { typename Registry::Image registry{}; typename Codec::Image bindings{}; };
 	static constexpr bool SupportsBindings=true;
+	// 台帳全体の検証後にKCOBだけを出力する。許可範囲はボードポリシーから取得する。
+	template<class Records> bool exportBindings(const Records& records,std::uint8_t* out,std::size_t cap,std::size_t& written,std::uint64_t& allowed) const{
+		if(records.size()!=Slots+2 || !out || cap<Codec::Bytes || records[Slots+1].size!=Codec::Bytes || !records[Slots+1].data){ return false; }
+		std::copy_n(records[Slots+1].data,Codec::Bytes,out); written=Codec::Bytes; allowed=policy_.allowed; return true;
+	}
 	template<class Records> bool matchesBinding(const Records& records,const Index& index,unsigned layer,unsigned key,std::uint64_t id) const{
 		Bindings map; return id && decodeBindings(records,index,map,[](){ return true; }) && map.lookup(layer,key)==id;
 	}

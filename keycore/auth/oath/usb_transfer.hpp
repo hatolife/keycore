@@ -3,16 +3,20 @@
 namespace keycore {
 // IRQとUSBタスク間で転送受付・キュー投入・実完了を照合する。呼出し側で短い割込み排他を行う。
 class OathUsbTransfer {
-	std::uint64_t serial_=0,ticket_=0;
+	std::uint64_t serial_=0,ticket_=0,generation_=1;
 	std::uint8_t endpoint_=0;
 	std::size_t size_=0;
 	bool stamped_=false,rejected_=false;
 	OathHidCompletion result_=OathHidCompletion::Pending;
 public:
 	bool idle() const{ return !ticket_; }
+	std::uint64_t generation() const{ return generation_; }
+	// 世代上限では0に固定し、旧世代の再利用を永久に拒否する。
+	static constexpr std::uint64_t nextGeneration(std::uint64_t g){ if(!g || g==UINT64_MAX){ return 0; } return g+1; }
+	void invalidateSession(){ generation_=nextGeneration(generation_); invalidate(); }
 	void invalidate(){ ticket_=0; endpoint_=0; size_=0; stamped_=rejected_=false; result_=OathHidCompletion::Pending; }
 	std::uint64_t arm(std::uint8_t endpoint,std::size_t size){
-		if(!idle() || serial_==UINT64_MAX || endpoint<=0x80 || endpoint>0x8f || (size!=8 && size!=29)){ return 0; }
+		if(!generation_ || !idle() || serial_==UINT64_MAX || endpoint<=0x80 || endpoint>0x8f || (size!=8 && size!=29)){ return 0; }
 		endpoint_=endpoint; size_=size; ticket_=++serial_; return ticket_;
 	}
 	// キュー投入時の番号をイベントに保持する。後から現在の番号を読み直してはならない。

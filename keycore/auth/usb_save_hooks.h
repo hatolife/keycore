@@ -20,6 +20,11 @@ void keycore_usb_save_revoke(void);
 #if defined(KEYCORE_OATH_HID) && KEYCORE_OATH_HID
 // 物理OTP用キーボードIN転送だけを追跡する。レポート内容は保持しない。
 typedef enum { KEYCORE_USB_OATH_PENDING, KEYCORE_USB_OATH_DELIVERED, KEYCORE_USB_OATH_FAILED } keycore_usb_oath_status;
+// 隔離ステージのキーボード記述子と同じINエンドポイントを返す。
+uint8_t keycore_oath_keyboard_endpoint(void);
+// 物理USB接続の失効ごとに進む。0は利用不能を表し、世代は周回しない。
+uint64_t keycore_usb_oath_generation(void);
+void keycore_usb_oath_invalidate_session(void);
 bool keycore_usb_oath_idle(void);
 uint64_t keycore_usb_oath_arm(uint8_t endpoint,size_t size);
 bool keycore_usb_oath_reject(uint64_t ticket);

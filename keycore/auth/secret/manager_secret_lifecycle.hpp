@@ -21,6 +21,7 @@ public:
 	void lockAll(){ clearManager(); clearFeature(); session_.lock(); }
 	void lockManager(){ clearManager(); }
 	void lockFeature(){ clearFeature(); }
+	bool featureConfigured() const{ return featureEnabled_; }
 	void logout(){ clearManager(); session_.lock(); if(lockOnClose_){ clearFeature(); } }
 	void channelClosed(std::uint64_t channel){
 		session_.channelClosed(channel);

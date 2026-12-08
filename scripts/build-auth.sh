@@ -268,6 +268,7 @@ fi
 if [ "$entropy_eval" = 1 ]; then python3 "$root/scripts/stage-entropy.py" "$source"; fi
 if [ "$ss44_unified" = 1 ]; then python3 "$root/scripts/stage-ss44-unified.py" "$source"; fi
 if [ "$ss44_nkro" = 1 ]; then python3 "$root/scripts/stage-ss44-nkro.py" "$source"; fi
+if [ "$mode" = integrated ]; then python3 "$root/scripts/stage-oath-keyboard-endpoint.py" "$source"; fi
 if [ "$ss44_manager_ncm" = 1 ]; then
 	python3 "$root/scripts/stage-manager-basic.py" "$source" --ss44
 fi
