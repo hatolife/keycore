@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 48KiB KCH v2評価構成・移行/容量表示・模擬Flash合格。製品標準化・最終ARM/回帰・Vial/バックアップ・実機残り。
+進捗: KCH v2容量変更表示・ホスト回帰・M4 ARM生成合格。通常版既定化・Secure復元統合・実機受入残り。
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -222,3 +222,13 @@ SS44の既存Basic編集ページとNCM実配線に `/api/v1/history-diagnostic`
 `13b539a` で `sh scripts/build-ss44-m4.sh` を追加。NKRO・Combo/Macro・One Shot/Key Override・KCH/KCHI v2・16/8KiB独立スタック・スタック使用量レポートを一括選択し、既存のSS44初期版ビルドと48KiB UF2境界検査を再利用する。`KEYCORE_RUNTIME_MEMORY_EVALUATION=1` を指定すれば計測版を選択できる。初期版の既定・Flash配置・移行の物理承認は変更しない。
 
 ローカルPOSIX sh構文検査および模擬ビルド入口4/4（選択固定、計測選択、子処理の終了コード伝播、不正引数拒否）成功。スクリプトのローカル/GitHub blob SHAは `181e65e2869debed0c65b5042e457b6b5777443d`。この変更を含むARM生成、実行時RAM高水位、全体回帰は未実施。旧形式からの更新、Vial/バックアップの最終接続、製品既定化は完了扱いしない。
+
+## 2026-12-08 可変長容量変更とM4統合受入候補の再検証
+
+- 6c4c3de: ManagerのKCH v2容量変更では現在の実使用量・空き容量、削除後の使用量の上下界、変更前後の全枠最大データ量を別表示する。KCH v2ヘッダー32B、1件976〜3112B、1バンクの有効Payload上限20192B。既定3+3の全枠最大18704B、7+3は31152Bなので最大データでは満杯前に容量不足となる。上限変更だけで実データ量は増えない。削除後の値は各画像長を取得しない保守的な概算範囲であり、実際の容量・保護・改訂・明示選択は従来通り本体が再検査する。旧固定長形式の容量表示、48KiB予約、物理承認と書込み条件を維持。
+- efdb038: 配信生成JSのChromium DOM回帰を追加し `scripts/test-local.sh all` に登録。容量超過の注意、保護/現用項目の削除候補からの除外、選択不足で予約を送らないこと、明示選択後の48B予約パケットを検証した。環境が実HTTPナビゲーションを拒否するため通信開始を模擬し、実HTTP/TCP・CSP強制・実機の試験とは区別する。
+- 固定ソース生成コミット2dc0347878729e0f4cf910f82b290a1db5dcc639、artifact 16137472218の内部SHA256を照合。Clang C++14 ASan/UBSan共通CTest 135/135、SS44全入力拡張39/39、Node履歴/設定編集5件、モジュール選択9/9、Vial旧画像の実C++ Codec 7/7、KCHI v2の実C++ Codec 10/10、Vial Chromium 5/5、KCH/KCE v1/v2実Codec相互運用2構成、バックアップ文書5/5・GnuPG暗号化往復1/1成功。実OpenPGP.jsとの全体回帰・固定上流の全試験は今回未実施。
+- RAM計測を含むARM生成run [47992643571](https://github.com/hatolife/KeyCore/actions/runs/47992643571) は、並行開発のstage-runtime-oom.pyの固定上流置換条件不一致（cbor_get_assertion.c）で停止。0050の担当範囲であり、今回の容量表示変更による失敗ではない。失敗を回避するため保護を無効化して製品化しない。
+- M4受入候補（計測なし・16/8KiB独立スタック維持）のARM生成run [47993291298](https://github.com/hatolife/KeyCore/actions/runs/47993291298) 成功。生成コミットe5b479b65e49bff9c2a4b8adfb844b992e6c345d（main fa358a5相当）、artifact 16137613252、ZIP SHA256 7aa4c22afcedb52daa038bc85ff8e1ebb09cb4c6f561b26ef2ec029aa8935e13、UF2 SHA256 6831433d22dc84c55f53ce71a4eda66117b1bb852042817b598c1adf0ce7d3ef、48KiB更新境界2965ブロックPASS。Flash 759040/999424B、ALLOC RAM 237380/270336B、ヒープアドレス範囲24760B、core0 8192B/core1 16384B。実行時余裕の保証ではない。同runのソースartifact 16136923490のZIPと内部SHA256を照合し、最新生成HTMLの再生成整合性・Node履歴/設定4件・追加Chromium DOM試験PASS。新規ブラウザー試験のblob 4655b4b9fb71a620dd736dcb53809deeb3c5ed5aを照合。
+
+残り: 実行時RAM・実Flash/電断・実通信の検証（0050/0113配下0067/0073）、通常製品への既定化（0101と共通の統合判断）、Secure認証/暗号化バックアップの製品復元接続（0031/0035）、0099の一般設定の追加対応、全体の実ブラウザーHTTP受入（0102）。現時点で通常版の既定・Secureの独立アンカー要件を緩和しない。実機以外の統合残作業があるため本票は作業中とする。
