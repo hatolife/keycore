@@ -126,7 +126,9 @@ def run(emulator, swtpm, cm_library=None):
 	# ポートが使用中なら既存のサービスに接続せず中止する。
 	for port in (23211, 23212, 35962):
 		with socket.socket() as probe:
+			probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 			probe.bind(('127.0.0.1', port))
+			probe.listen(1)
 	with tempfile.TemporaryDirectory(prefix='keycore-ctap-') as temp:
 		root = Path(temp)
 		(root / 'tpm').mkdir()
