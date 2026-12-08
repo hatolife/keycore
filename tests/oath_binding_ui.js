@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 // 割当編集だけを検証する。登録・QRモジュールは使用しない。
-const env={Uint8Array,DataView,TextEncoder,TextDecoder,performance,setTimeout,clearTimeout,KeyCoreOathImport:{},KeyCoreOathQr:{}};
-vm.createContext(env);for(const name of ['manager-oath.js','manager-oath-ui.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../configurator',name),'utf8'),env);
+const env={Uint8Array,DataView,TextEncoder,TextDecoder,performance,setTimeout,clearTimeout,KeyCoreOathQr:{}};
+vm.createContext(env);for(const name of ['oath-import.js','manager-oath.js','manager-oath-ui.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../configurator',name),'utf8'),env);
 const api=vm.runInContext('KeyCoreOathManager',env),mount=vm.runInContext('mountOathManager',env);
 const prefix='/api/v1/oath-',view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength),id=9007199254740993n;
 function list(g=7){const b=new Uint8Array(33);b.set([75,67,79,76,1,1,0,0]);const v=view(b);v.setUint32(8,g,true);v.setBigUint64(12,id,true);b[20]=1;b[22]=6;v.setUint16(26,1,true);v.setUint16(28,2,true);b.set([65,98,99],30);return b;}

@@ -48,8 +48,10 @@ int main(){
 	CHECK(dispatch("/api/v1/oath-prepare",reg.data(),reg.size()-1)==S::Invalid); complete();
 	prepare(reg.data(),reg.size()); CHECK(commit()==S::Denied); complete(); CHECK(store.generation==1);
 	prepare(reg.data(),reg.size()); auth(); CHECK(commit(16)==S::Invalid && store.generation==1); complete(); CHECK(commit()==S::Ok && written==9 && get(8)==1 && complete());
+	CHECK(dispatch("/api/v1/oath-list")==S::Ok && written==31 && out[4]==1 && out[5]==1 && complete());
+	tot.data()[4]=2; tot.data()[24]=1; tot.data()[25]=1;
 	put(reg.data()+1,2,4); std::copy_n(tot.data(),tot.size(),reg.data()+5); prepare(reg.data(),reg.size()); auth(); CHECK(commit()==S::Ok && get(8)==2 && complete()); reg.clear();
-	CHECK(dispatch("/api/v1/oath-list")==S::Ok && written==50 && out[5]==2 && out[8]==3 && out[30]=='a' && out[49]=='b' && complete());
+	CHECK(dispatch("/api/v1/oath-list")==S::Ok && written==56 && out[4]==2 && out[5]==2 && out[8]==3 && out[30]==15 && out[31]==0 && out[32]==0 && out[33]=='a' && out[52]==1 && out[53]==1 && out[54]==0 && out[55]=='b' && complete());
 	std::array<std::uint8_t,9> read{}; read[0]=4; put(read.data()+1,1,8);
 	prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Ok && written==15 && out[8]==6 && std::equal(out.begin()+9,out.begin()+15,"000000") && store.generation==4);
 	CHECK(!complete(false)); CHECK(commit()==S::Denied && store.generation==4); complete();
@@ -57,6 +59,8 @@ int main(){
 	std::array<std::uint8_t,13> sync{}; sync[0]=3; put(sync.data()+1,89000,8); put(sync.data()+9,10,4); ms+=5000; prepare(sync.data(),sync.size()); auth(); CHECK(commit()==S::Ok && complete());
 	put(read.data()+1,2,8); prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Ok && written==15 && std::equal(out.begin()+9,out.begin()+15,"000002"));
 	ms+=1000; CHECK(!router.permit(p,now()) && !complete()); CHECK(store.generation==5);
+	// 登録時の追加制限によりコピーは拒否し、保存世代は変化しない。
+	ms+=5000; read[0]=5; prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Failed && store.generation==5); complete(); read[0]=4;
 	// 未配送の予約は再認証できない。
 	CHECK(dispatch("/api/v1/oath-prepare",read.data(),read.size())==S::Ok); put(id.data(),get(8),8); CHECK(!complete(false)); CHECK(dispatch("/api/v1/oath-auth-begin",id.data(),8)==S::Denied); complete();
 	ms+=5000; put(read.data()+1,1,8); prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Ok && store.generation==6); lifecycle.lockManager(); CHECK(!router.permit(p,now()) && !complete());

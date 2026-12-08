@@ -19,6 +19,8 @@ const encoded=encodeRegistration(candidate),view=new DataView(encoded.buffer);
 assert.equal(encoded.length,672);assert.deepEqual(Array.from(encoded.slice(0,16)),[75,67,79,65,1,0,1,8,60,0,20,0,7,0,5,0]);
 assert.equal(view.getBigUint64(16,true),0n);assert.equal(Buffer.from(encoded.slice(544,564)).toString(),'12345678901234567890');assert(encoded.slice(564).every(x=>x===0));
 for(const bad of [{period:14},{counter:0n},{digits:7},{issuer:'\u0080'},{account:'あ'.repeat(86)},{account:'\ud800'},{account:''},{secret:new Uint8Array(15)}])assert.throws(()=>encodeRegistration({...candidate,...bad}));
+const restricted=encodeRegistration({...candidate,policy:{enabled:5,fresh:1,physical:4}});assert.equal(restricted[4],2);assert.deepEqual(Array.from(restricted.slice(24,32)),[5,1,4,0,0,0,0,0]);restricted.fill(0);
+for(const policy of [null,{enabled:16,fresh:0,physical:0},{enabled:1,fresh:2,physical:0},{enabled:1,fresh:0,physical:4},{enabled:1,fresh:-1,physical:0}])assert.throws(()=>encodeRegistration({...candidate,policy}));
 const hotp=parseUri(base.replace('/totp/','/hotp/')+'&counter=18446744073709551614'),hotpBytes=encodeRegistration(hotp);
 assert.equal(hotpBytes[5],1);assert.equal(new DataView(hotpBytes.buffer).getBigUint64(16,true),18446744073709551614n);hotp.secret.fill(0);hotpBytes.fill(0);
 if(process.argv[2]==='--record'){require('node:fs').writeFileSync(1,encoded);}else{console.log('OATH import PASS');}

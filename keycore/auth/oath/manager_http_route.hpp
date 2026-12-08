@@ -15,15 +15,17 @@ template<class Service,class Clock> class OathManagerHttpRoute {
 	static std::uint64_t read(const char* p,unsigned n){ std::uint64_t v=0; for(unsigned i=0;i<n;++i){ v|=std::uint64_t(static_cast<unsigned char>(p[i]))<<(8*i); } return v; }
 	static void put(std::uint8_t* p,std::uint64_t v,unsigned n){ for(unsigned i=0;i<n;++i){ p[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
 	static S status(OwnerLogWrite w){ switch(w){ case OwnerLogWrite::Saved: return S::Ok; case OwnerLogWrite::Denied: return S::Denied; case OwnerLogWrite::Conflict: return S::Conflict; case OwnerLogWrite::Full: return S::Busy; default: return S::Failed; } }
-	// KCOL v1: ヘッダー12B、各項目は固定18Bとissuer/accountのUTF-8。シードとカウンターは含めない。
+	// KCOL v1/v2: ヘッダー12B、各項目は固定18/21Bとissuer/accountのUTF-8。v2は追加認可マスク3Bを含む。
 	static bool encodeList(const typename Service::Entries& entries,std::uint32_t generation,std::uint8_t* out,std::size_t cap,std::size_t& written){
 		if(!generation || !out || cap<12){ return false; }
-		std::size_t size=12; unsigned count=0;
-		for(const auto& e:entries){ if(!e.id){ continue; } const auto& m=e.metadata; if(m.issuerSize>m.issuer.size() || !m.accountSize || m.accountSize>m.account.size() || 18u+m.issuerSize+m.accountSize>cap-size){ return false; } size+=18u+m.issuerSize+m.accountSize; ++count; }
+		bool extended=false;
+		for(const auto& e:entries){ if(e.id){ const auto& p=e.metadata.policy; if(!p.valid()){ return false; } if(p.enabled!=OathRecordPolicy::All || p.fresh || p.physical){ extended=true; } } }
+		const unsigned header=extended?21u:18u; std::size_t size=12; unsigned count=0;
+		for(const auto& e:entries){ if(!e.id){ continue; } const auto& m=e.metadata; if(m.issuerSize>m.issuer.size() || !m.accountSize || m.accountSize>m.account.size() || header+m.issuerSize+m.accountSize>cap-size){ return false; } size+=header+m.issuerSize+m.accountSize; ++count; }
 		if(count>255){ return false; }
-		out[0]='K'; out[1]='C'; out[2]='O'; out[3]='L'; out[4]=1; out[5]=static_cast<std::uint8_t>(count); out[6]=out[7]=0; put(out+8,generation,4);
+		out[0]='K'; out[1]='C'; out[2]='O'; out[3]='L'; out[4]=extended?2:1; out[5]=static_cast<std::uint8_t>(count); out[6]=out[7]=0; put(out+8,generation,4);
 		std::size_t at=12;
-		for(const auto& e:entries){ if(!e.id){ continue; } const auto& m=e.metadata; put(out+at,e.id,8); out[at+8]=static_cast<std::uint8_t>(m.kind); out[at+9]=m.hash; out[at+10]=m.digits; out[at+11]=m.exhausted?1:0; put(out+at+12,m.period,2); put(out+at+14,m.issuerSize,2); put(out+at+16,m.accountSize,2); at+=18; std::copy_n(m.issuer.data(),m.issuerSize,out+at); at+=m.issuerSize; std::copy_n(m.account.data(),m.accountSize,out+at); at+=m.accountSize; }
+		for(const auto& e:entries){ if(!e.id){ continue; } const auto& m=e.metadata; put(out+at,e.id,8); out[at+8]=static_cast<std::uint8_t>(m.kind); out[at+9]=m.hash; out[at+10]=m.digits; out[at+11]=m.exhausted?1:0; put(out+at+12,m.period,2); put(out+at+14,m.issuerSize,2); put(out+at+16,m.accountSize,2); if(extended){ out[at+18]=m.policy.enabled; out[at+19]=m.policy.fresh; out[at+20]=m.policy.physical; } at+=header; std::copy_n(m.issuer.data(),m.issuerSize,out+at); at+=m.issuerSize; std::copy_n(m.account.data(),m.accountSize,out+at); at+=m.accountSize; }
 		written=size; return true;
 	}
 	// ワイヤー上の操作番号はManagerOperation/ManagerWriteKindとは独立した固定値とする。
