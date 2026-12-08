@@ -1,2 +1,1 @@
-0030 self-signed certificate failure cleanup; isolated evaluation only
-variant=runtime-stack
+0030 isolated evaluation after PIN, Reset, credential and 0033 cleanup composition fixes: 4ba7b97

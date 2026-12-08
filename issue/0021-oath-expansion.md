@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 項目別認可編集・追加物理承認・物理キー再認証のUI/APIと固定依存回帰合格。Manager HID製品接続・独立アンカー・ARM残り。
+進捗: 項目別認可編集・追加物理承認・物理キー再認証のUI/APIと固定依存回帰合格。HID接続・ARM残り。独立アンカー依存の有効化は0114。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -303,3 +303,7 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 - 243eef7d: 物理HID再認証操作をManager UIへ接続。対象選択・再認証・解除状態確認後に許可を発行し、自動入力は行わない。
 - 固定版Mbed TLSによるtest-oath-host.sh GCC/Clang C++14 ASan/UBSan 22/22 PASS。物理キー試験の拒否後は製品周期と同様に割当キャッシュを再同期し、5秒の共通取得間隔を維持。Node.js Manager client/UI・feature client/UI・binding client/UI 4/4 PASS。正式Managerページ生成および--check成功。変更blobを照合してmainへ反映。
 - 0092独立アンカー、0101実Secure/master・Manager HIDの製品入口、ARM資源/実機0070は未完了。ホスト上の模擬Flash/アンカーによる試験であり、製品有効化条件は緩和しない。
+
+## 2026-12-08 M4/M6の完了境界
+
+[0089の担当区分](0089-expansion.md)に従い、0092に直接依存する製品有効化・実保護Store接続・当該製品実機受入のみ[0114](0114-anchored-product-activation.md)へ移管する。本票の非依存実装・評価・必要ARM/実機試験は継続する。既存保護条件を緩和せず、評価構成を製品合格と扱わない。移管は本票の完了を意味しない。

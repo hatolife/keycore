@@ -126,3 +126,7 @@ ManagerInventoryに非discoverable FIDO2/U2Fの手動登録・訂正を追加。
 ## 0027の共有台帳HTTP・GUI・CM照合（2026-12-03）
 
 [0027](0027-passkey-metadata.md) を参照。共有C++スキーマ/メモ編集候補生成を暗号化台帳サービスとHTTPルートに接続し、照合表・key_checkを公開台帳応答から除外。共有JS厳格デコーダーとメモ編集GUI接続、模擬通信Chromium 4/4 PASS。 `manager_inventory_cm_lookup.hpp` にCM権限検証済みの借用行と認証済み個体IDによる永続照合関数を追加し、Python HMAC既知値との整合、同名別ID・別個体・別user handle・誤鍵・削除済み記録の拒否をGCC/Clang ASan/UBSanで検証。実CMの選択処理・権限寿命・台帳の同一排他結合、製品個体ID、取込み/復元/再登録の操作別実装と実Flash/TLS/GUI配信は残る。状態は作業中。
+
+## 2026-12-08 M4/M6の完了境界
+
+[0089の担当区分](0089-expansion.md)に従い、0092に直接依存する製品有効化・実保護Store接続・当該製品実機受入のみ[0114](0114-anchored-product-activation.md)へ移管する。本票の非依存実装・評価・必要ARM/実機試験は継続する。既存保護条件を緩和せず、評価構成を製品合格と扱わない。移管は本票の完了を意味しない。

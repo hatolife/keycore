@@ -3,10 +3,12 @@ set -eu
 
 usage(){
 	cat <<'USAGE'
-Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all]
+Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all|m4|m4-memory]
   setup          固定依存とホストツールのみ構築する。
   basic          Pico minimal/integrated、SS44共通UF2と比較用master/slaveを生成する（既定）。
   all            basicにPico通常キー承認・分割、SS44予約/v2/48KiB、Manager NCM評価版、SS44初期統合版を追加する。
+  m4             SS44のM4全入力拡張・可変長履歴評価版のみ生成する。
+  m4-memory      M4の実行時RAM計測版のみ生成する。
   --repo DIR     KeyCoreの既存作業ツリーを指定する。
   --install-deps aptでビルド依存を導入する（sudoを使用する）。
   --jobs N       CMake/Ninjaの最大並列数を指定する。
@@ -26,7 +28,7 @@ main(){
 			--repo) [ "$#" -ge 2 ] || fail '--repo requires a directory'; repo=$2; shift ;;
 			--install-deps) install_deps=1 ;;
 			--jobs) [ "$#" -ge 2 ] || fail '--jobs requires a number'; case "$2" in ''|*[!0-9]*) fail 'Invalid jobs' ;; esac; [ "$2" -gt 0 ] || fail 'Invalid jobs'; export CMAKE_BUILD_PARALLEL_LEVEL="$2"; shift ;;
-			setup|basic|all) [ "$mode_set" = 0 ] || fail 'Specify only one build mode'; mode=$1; mode_set=1 ;;
+			setup|basic|all|m4|m4-memory) [ "$mode_set" = 0 ] || fail 'Specify only one build mode'; mode=$1; mode_set=1 ;;
 			*) usage >&2; fail "Unknown argument: $1" ;;
 		esac
 		shift
@@ -83,33 +85,43 @@ main(){
 	[ -x build/pioasm-install/bin/pioasm ] || fail 'pioasm installation failed'
 	[ -f build/pioasm-install/lib/cmake/pioasm/pioasmConfig.cmake ] || fail 'pioasm CMake package is missing'
 	if [ "$mode" = setup ]; then step 'Host tools ready'; return 0; fi
-	step 'Pico minimal / integrated'
-	sh scripts/build-auth.sh minimal
-	sh scripts/build-auth.sh integrated
-	step 'SS44 unified / fixed master / fixed slave'
-	build_ss44
-	build_ss44 KEYCORE_SS44_UNIFIED=1
-	cmake --fresh -S keyboards/ss44/slave -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$root/keycore" -Dpioasm_DIR="$root/build/pioasm-install/lib/cmake/pioasm" -DCMAKE_BUILD_TYPE=Release
-	cmake --build build/ss44-slave
-	set -- build/pico-minimal/pico_fido.uf2 build/pico-integrated/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-unified/pico_fido.uf2 build/ss44-slave/ss44_slave.uf2
-	if [ "$mode" = all ]; then
-		step 'Pico local presence (evaluation only)'
-		KEYCORE_PICO_FIDO_LOCAL_PRESENCE=1 sh scripts/build-auth.sh integrated
-		step 'Pico split'
-		cmake --fresh -S keycore/examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico -Dpioasm_DIR="$root/build/pioasm-install/lib/cmake/pioasm" -DCMAKE_BUILD_TYPE=Release
-		cmake --build build/pico-split
-		step 'SS44 reserved / split v2 / history48 (experimental)'
-		build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1
-		build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1
-		build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 KEYCORE_SS44_HISTORY48_PREVIEW=1
-		history=build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48
-		python3 scripts/reserve-keymap-flash.py verify-history48-update "$history/pico_fido.uf2" "$history/history48-manifest.json"
-		step 'SS44 initial unified (evaluation only)'
-		sh scripts/build-ss44-initial.sh
-		initial=build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
-		step 'Manager NCM (evaluation only)'
-		KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 KEYCORE_MANAGER_NCM_PREVIEW=1 sh scripts/build-auth.sh integrated
-		set -- "$@" build/pico-integrated-local-presence/pico_fido.uf2 build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2 "$history/pico_fido.uf2" "$initial/pico_fido.uf2" build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2
+	if [ "$mode" = m4 ] || [ "$mode" = m4-memory ]; then
+		memory=0
+		suffix=
+		if [ "$mode" = m4-memory ]; then memory=1; suffix=-memory-evaluation; fi
+		step "SS44 M4 unified ($mode, evaluation only)"
+		KEYCORE_RUNTIME_MEMORY_EVALUATION="$memory" sh scripts/build-ss44-m4.sh
+		m4="build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8$suffix-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
+		set -- "$m4/pico_fido.uf2"
+	else
+		step 'Pico minimal / integrated'
+		sh scripts/build-auth.sh minimal
+		sh scripts/build-auth.sh integrated
+		step 'SS44 unified / fixed master / fixed slave'
+		build_ss44
+		build_ss44 KEYCORE_SS44_UNIFIED=1
+		cmake --fresh -S keyboards/ss44/slave -B build/ss44-slave -G Ninja -DPICO_BOARD=waveshare_rp2040_zero -DKEYCORE_ROOT="$root/keycore" -Dpioasm_DIR="$root/build/pioasm-install/lib/cmake/pioasm" -DCMAKE_BUILD_TYPE=Release
+		cmake --build build/ss44-slave
+		set -- build/pico-minimal/pico_fido.uf2 build/pico-integrated/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-unified/pico_fido.uf2 build/ss44-slave/ss44_slave.uf2
+		if [ "$mode" = all ]; then
+			step 'Pico local presence (evaluation only)'
+			KEYCORE_PICO_FIDO_LOCAL_PRESENCE=1 sh scripts/build-auth.sh integrated
+			step 'Pico split'
+			cmake --fresh -S keycore/examples/pico-split -B build/pico-split -G Ninja -DPICO_BOARD=pico -Dpioasm_DIR="$root/build/pioasm-install/lib/cmake/pioasm" -DCMAKE_BUILD_TYPE=Release
+			cmake --build build/pico-split
+			step 'SS44 reserved / split v2 / history48 (experimental)'
+			build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1
+			build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1
+			build_ss44 KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 KEYCORE_EXTERNAL_RAM_CONFIG=1 KEYCORE_EXTERNAL_FLASH_RESTORE=1 KEYCORE_SS44_APPROVAL_SAVE_PREVIEW=1 KEYCORE_SS44_TAP_DANCE_PREVIEW=1 KEYCORE_SS44_HISTORY48_PREVIEW=1
+			history=build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48
+			python3 scripts/reserve-keymap-flash.py verify-history48-update "$history/pico_fido.uf2" "$history/history48-manifest.json"
+			step 'SS44 initial unified (evaluation only)'
+			sh scripts/build-ss44-initial.sh
+			initial=build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
+			step 'Manager NCM (evaluation only)'
+			KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1 KEYCORE_MANAGER_NCM_PREVIEW=1 sh scripts/build-auth.sh integrated
+			set -- "$@" build/pico-integrated-local-presence/pico_fido.uf2 build/pico-split/pico_split_master.uf2 build/pico-split/pico_split_slave.uf2 build/external-waveshare_rp2040_zero-integrated-reserved/pico_fido.uf2 build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2 "$history/pico_fido.uf2" "$initial/pico_fido.uf2" build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2
+		fi
 	fi
 	step 'Verify output files and SHA-256'
 	for uf2 in "$@"; do [ -s "$uf2" ] || fail "Missing or empty UF2: $uf2"; done
@@ -149,17 +161,30 @@ collect_uf2(){ (
 			build/external-waveshare_rp2040_zero-integrated-reserved-split-v2/pico_fido.uf2) name=keycore-ss44-master-split-v2-experimental.uf2 ;;
 			build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48/pico_fido.uf2) name=keycore-ss44-master-history48-experimental.uf2 ;;
 			build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-initial-unified-evaluation.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-m4-unified-evaluation.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-memory-evaluation-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-m4-unified-memory-evaluation.uf2 ;;
 			build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2) name=keycore-pico-manager-ncm-entropy-evaluation.uf2 ;;
 			*) fail "Unknown UF2 configuration: $uf2" ;;
 		esac
 		[ ! -e "$stage/$name" ] || fail "Duplicate UF2 output: $name"
 		cp "$uf2" "$stage/$name"
 		cmp -s "$uf2" "$stage/$name" || fail "UF2 copy verification failed: $name"
+		if [ "$name" = keycore-ss44-m4-unified-evaluation.uf2 ] || [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
+			manifest="${uf2%/*}/history48-manifest.json"
+			[ -s "$manifest" ] || fail 'Missing M4 history manifest'
+			cp "$manifest" "$stage/history48-manifest.json"
+			cmp -s "$manifest" "$stage/history48-manifest.json" || fail 'M4 manifest copy verification failed'
+			python3 scripts/reserve-keymap-flash.py verify-history48-update --compact-history "$stage/$name" "$stage/history48-manifest.json"
+		fi
 		printf '%s\t%s\n' "$name" "$uf2" >> "$stage/source-paths.tsv"
 	done
 	(
 		cd "$stage"
-		sha256sum ./*.uf2 > SHA256SUMS
+		if [ -f history48-manifest.json ]; then
+			sha256sum ./*.uf2 ./history48-manifest.json > SHA256SUMS
+		else
+			sha256sum ./*.uf2 > SHA256SUMS
+		fi
 		sha256sum -c SHA256SUMS
 	)
 	printf '%s\n' "$revision" > "$stage/keycore-commit.txt"

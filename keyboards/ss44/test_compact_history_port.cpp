@@ -25,7 +25,7 @@ struct Port {
 	Rp2040LayoutEvidence e{0x200000,0x10000000,0x100f3000,0x100f4000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000};
 	std::vector<std::uint8_t> data=std::vector<std::uint8_t>(0x200000,0xff);
 	bool active=false,boot=false,busy=false,failLeave=false,core0=true;
-	std::size_t failRead=0;
+	std::size_t failRead=0,lastOffset=0,lastSize=0;
 	unsigned entries=0,leaves=0,operations=0,leaseOps=0;
 	std::array<unsigned,10> erases{};
 	bool onCore0() const{ return core0; }
@@ -34,8 +34,8 @@ struct Port {
 	std::size_t capacity(){ return e.capacity; }
 	bool layouts(FlashLayout& old,FlashLayout& next){ return (active || boot) && rp2040History48Layout(e,old,next); }
 	bool read(std::size_t off,std::uint8_t* out,std::size_t n){ CHECK((active || boot) && off>=0xf4000 && off+n<=0x100000 && n<=4096-off%4096); if(failRead && off<=failRead && failRead-off<n){ return false; } std::copy_n(data.begin()+off,n,out); return true; }
-	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; ++erases[(off-0xf4000)/4096]; std::fill_n(data.begin()+off,n,0xff); return true; }
-	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(active && ++leaseOps==1 && n==256 && off>=0xf4000 && off+n<=0xfe000); ++operations; for(std::size_t i=0;i<n;++i){ CHECK((data[off+i]&in[i])==in[i]); data[off+i]&=in[i]; } return true; }
+	bool erase(std::size_t off,std::size_t n){ CHECK(active && ++leaseOps==1 && n==4096 && off>=0xf4000 && off+n<=0xfe000); ++operations; lastOffset=off; lastSize=n; ++erases[(off-0xf4000)/4096]; std::fill_n(data.begin()+off,n,0xff); return true; }
+	bool program(std::size_t off,const std::uint8_t* in,std::size_t n){ CHECK(active && ++leaseOps==1 && n==256 && off>=0xf4000 && off+n<=0xfe000); ++operations; lastOffset=off; lastSize=n; for(std::size_t i=0;i<n;++i){ CHECK((data[off+i]&in[i])==in[i]); data[off+i]&=in[i]; } return true; }
 };
 using Runtime=HistoryCompactRuntime;
 using Codec=Runtime::Codec;
@@ -433,6 +433,131 @@ void testImportPowerLoss(){
 	CHECK(p.operations-startOps==6*85); for(std::size_t i=0;i<p.erases.size();++i){ CHECK(p.erases[i]-start[i]==3); }
 	CHECK(p.entries==p.leaves && !p.active);
 }
+// 初回保存・旧8KiB移行・KCH v1/v2変換の全段階で再起動を検証する。
+void testFormatPowerLoss(){
+	auto yes=[](){return true;};
+	for(unsigned mode=0;mode<4;++mode){
+		Port p;
+		if(mode==1){ seedOld8(p); }
+		if(mode>=2){ seedLegacy(p); }
+		Fixture f(p);
+		if(mode==3){ CHECK(f.boot(p)==S::LegacyV1 && f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending); f.finish(); }
+		const S before=mode==0?S::Empty:mode==1?S::Legacy8KiB:mode==2?S::LegacyV1:S::CompactV2;
+		const S after=mode==3?S::LegacyV1:S::CompactV2;
+		const std::uint32_t beforeRevision=mode==0?0:mode==3?2:1;
+		const std::uint32_t afterRevision=mode<=1?1:beforeRevision+1;
+		const auto probe=[&](Port& port,Fixture& fixture){ port.boot=true; const auto source=fixture.service.bootProbe(fixture.current,fixture.scratch,fixture.view,{3,3}); port.boot=false; return source; };
+		CHECK(probe(p,f)==before && f.view.revision==beforeRevision);
+		const auto base=f.current;
+		const auto original=p.data;
+		const auto ops=p.operations;
+		Runtime::Entry initial{};
+		if(mode==0){ CHECK(f.map.set(0,22,key(9)) && f.runtime.capture(f.saved,Reserved,initial)); }
+		if(mode<=1){ CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},before,mode==0?&initial:nullptr,true,yes)==R::Pending); }
+		else if(mode==2){ CHECK(f.service.beginMigration(f.current,f.scratch,beforeRevision,true,yes)==R::Pending); }
+		else{ CHECK(f.service.beginDowngrade(f.current,f.scratch,beforeRevision,true,yes)==R::Pending); }
+		CHECK(p.operations==ops && p.data==original);
+		const auto next=f.current;
+		for(unsigned i=0;i<=105;++i){
+			if(i){ CHECK(f.service.advance(yes)==(i==105?R::Saved:R::Pending)); }
+			Port cut=p; Fixture reboot(cut);
+			const auto source=probe(cut,reboot);
+			CHECK(source==(i==105?after:before));
+			CHECK(reboot.view.revision==(i==105?afterRevision:beforeRevision));
+			CHECK(reboot.current==(i==105?next:base));
+			if(source!=S::Empty){ CHECK(reboot.runtime.restoreAtBoot(reboot.active(),Reserved,reboot.scratch) && reboot.actions[22].usage==(mode<=1?9:4)); }
+			CHECK(cut.operations==p.operations && cut.data==p.data && !cut.active);
+			CHECK(std::equal(original.begin(),original.begin()+0xf4000,cut.data.begin()) && std::equal(original.begin()+0xfe000,original.end(),cut.data.begin()+0xfe000));
+		}
+		CHECK(p.operations-ops==85 && p.entries==p.leaves && !p.active);
+	}
+}
+// 物理操作の途中で電源断した画像を生成し、確定済みの別バンクを保護する。
+void testTornHistoryWrite(){
+	auto yes=[](){return true;};
+	Port p;
+	seedLegacy(p);
+	Fixture f(p);
+	CHECK(f.boot(p)==S::LegacyV1 && f.service.beginMigration(f.current,f.scratch,1,true,yes)==R::Pending);
+	f.finish();
+	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2 && f.view.revision==2);
+	const auto base=f.current;
+	HistoryEditRequest edit{};
+	edit.id=1;
+	edit.nameLength=1;
+	edit.name[0]='T';
+	CHECK(f.service.beginEdit(f.current,f.candidate,f.scratch,edit,2,true,yes)==R::Pending);
+	const auto next=f.candidate;
+	unsigned tested=0,physical=0;
+	while(f.service.pending()){
+		const auto before=p.data;
+		const auto ops=p.operations;
+		const auto result=f.service.advance(yes);
+		if(p.operations==ops){ CHECK(result==R::Pending); continue; }
+		CHECK(p.operations==ops+1 && (p.lastSize==256 || p.lastSize==4096));
+		++physical;
+		const bool commit=result==R::Saved;
+		CHECK(commit || result==R::Pending);
+		const auto off=p.lastOffset,n=p.lastSize;
+		auto verify=[&](Port& cut,bool committed){
+			Fixture reboot(cut);
+			CHECK(reboot.boot(cut)==S::CompactV2 && reboot.current==(committed?next:base));
+			CHECK(reboot.view.revision==(committed?3u:2u) && reboot.actions[22].usage==4 && cut.operations==p.operations && !cut.active);
+			++tested;
+		};
+		// 先頭1バイト、半分、末尾1バイト未完了の消去・プログラムを模擬する。
+		for(const auto prefix: {std::size_t{1},n/2,n-1}){
+			Port cut=p;
+			std::copy_n(before.begin()+off+prefix,n-prefix,cut.data.begin()+off+prefix);
+			verify(cut,commit && prefix>=4);
+		}
+		// 各バイトの上位4ビットだけが新状態に変化した場合を模擬する。
+		Port cut=p;
+		for(std::size_t i=off;i<off+n;++i){ cut.data[i]=static_cast<std::uint8_t>((before[i]&0x0f)|(p.data[i]&0xf0)); }
+		verify(cut,false);
+		if(commit){
+			// 4バイトのマーカーの全境界を個別に確認する。
+			for(std::size_t prefix=0;prefix<=4;++prefix){
+				Port marker=p;
+				std::copy_n(before.begin()+off+prefix,n-prefix,marker.data.begin()+off+prefix);
+				verify(marker,prefix==4);
+			}
+		}
+	}
+	CHECK(physical==85 && tested==345 && f.service.state()==R::Saved && p.entries==p.leaves);
+}
+// 旧確定バンクがない初回保存で、不完全マーカーを未確定扱いに戻さない。
+void testTornFirstCommit(){
+	auto yes=[](){return true;};
+	for(bool old:{false,true}){
+		Port p;
+		if(old){ seedOld8(p); }
+		Fixture f(p);
+		const auto source=old?S::Legacy8KiB:S::Empty;
+		p.boot=true;
+		CHECK(f.service.bootProbe(f.current,f.scratch,f.view,{3,3})==source);
+		p.boot=false;
+		Runtime::Entry initial{};
+		CHECK(f.runtime.capture(f.saved,Reserved,initial));
+		CHECK(f.service.beginInitialize(f.current,f.scratch,{3,3},source,old?nullptr:&initial,true,yes)==R::Pending);
+		for(unsigned i=0;i<104;++i){ CHECK(f.service.advance(yes)==R::Pending); }
+		const auto before=p.data;
+		CHECK(f.service.advance(yes)==R::Saved && p.lastSize==256);
+		for(std::size_t prefix=0;prefix<=4;++prefix){
+			Port cut=p;
+			const auto off=p.lastOffset;
+			std::copy_n(before.begin()+off+prefix,p.lastSize-prefix,cut.data.begin()+off+prefix);
+			Fixture reboot(cut);
+			cut.boot=true;
+			const auto actual=reboot.service.bootProbe(reboot.current,reboot.scratch,reboot.view,{3,3});
+			cut.boot=false;
+			if(prefix==0){ CHECK(actual==source); }
+			else if(prefix==4){ CHECK(actual==S::CompactV2 && reboot.view.revision==1); }
+			else{ CHECK(actual==S::Invalid && !reboot.view.count); }
+			CHECK(cut.operations==p.operations && std::equal(before.begin()+0xfe000,before.end(),cut.data.begin()+0xfe000));
+		}
+	}
+}
 // 復元専用再認証と物理承認を同じ共有Coordinatorで消費する。実認証器・復号は上位層の担当。
 void testManagerRestore(){
 	using I=HistoryImportStatus; using W=StagedStoreResult;
@@ -570,4 +695,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testImportPowerLoss(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }

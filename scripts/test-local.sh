@@ -50,6 +50,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/manager_entropy_ui.js
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
+	node tests/recovery_revocation_progress.js
 	node tests/history_import_online.js
 	node tests/manager_history.js
 	node tests/manager_history_edit_page.js
@@ -113,6 +114,7 @@ python3 tests/test_inventory_vault_roundtrip.py
 python3 tests/test_capture_metadata.py
 python3 tests/test_credential_catalog.py
 python3 tests/test_credential_selection.py
+python3 tests/test_password_generator.py
 python3 tests/test_credential_management_service.py
 python3 tests/test_selective_backup.py
 python3 tests/test_history_backup_document.py
@@ -136,6 +138,7 @@ python3 tests/test_firmware_size.py
 python3 tests/test_elf_size.py
 python3 tests/test_stack_usage.py
 python3 tests/test_runtime_stack_reservation.py
+python3 tests/test_runtime_memory_report.py
 python3 tests/test_stage_runtime_memory.py
 python3 tests/test_stage_runtime_oom.py
 python3 scripts/sync_configurator_codec.py --check
@@ -151,6 +154,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_recovery_inventory_ui.py
 	python3 tests/test_manager_inventory_ui.py
 	python3 tests/test_recovery_preview.py
+	python3 tests/test_recovery_revocation_ui.py
 	python3 tests/test_history_backup_preview.py
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		python3 tests/test_recovery_page.py

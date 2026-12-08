@@ -2,7 +2,7 @@
 
 親: [0113](0113-m4-hardware-acceptance.md)
 状態: 作業中
-進捗: version 3 SS44評価UF2/ELF・測定手順あり。実機高水位・割当故障/並行負荷・長時間試験未実施。
+進捗: version 3 SS44評価UF2/ELF照合・数値JSON取得/検査ツール追加。実機高水位・割当故障/並行負荷・長時間試験未実施。
 
 関連: [0029](0029-firmware-size.md)、[0022](0022-pre-hardware-validation.md)、[0050](0050-runtime-memory.md)
 
@@ -51,3 +51,25 @@
 - ヒープの現在/ピーク・mallinfoのarena/allocated/free_bytes/free_blocksを繰返し比較し、累積増加や断片化の兆候を記録する。最大連続空きはこの計測だけでは特定できない。lwIP等の独立プールは別途評価する。物理上限の17700Bを安全予算とはみなさず、観測値・最悪経路・未計測領域を踏まえて0050で構成別予算を決定する。
 
 実機結果は未取得。上記の評価版生成とホスト故障注入合格を実機合格に読み替えない。
+
+## 2026-12-08 数値スナップショット取得・検査補助
+
+- 生成済みのSS44 M4 RAM計測版artifact 16141855618（artifact-build 325badd4e9a4e59e71be80a8d9cbc6c483a3321b）を取得。ZIP SHA256 2552d9244604d04974b8756461b9ed1a1ceb6a7c4dc08b85eed1f3331215db4b、UF2 SHA256 e3f985509afb7da1e4b50396d2d1ff429f92592540f49507cddc17166d879dab、ELF SHA256 af6fac895ecf3a9446f953ec274e9074b9136106b3302d08b7d614cb6bfc3fd5。添付SHA256SUMSのUF2一致、KCH v2更新境界2897ブロックPASS。elf-size.py再計算結果も添付報告と一致。
+- Flash payload 741632/999424B、ALLOC RAM 244240/270336B、core0/core1予約8192/16384B、ヒープアドレス範囲17900B。通常版と区別した隔離評価用。実機安全余裕・現在mainの最新ARM生成とはみなさない。
+
+GDBで対象ELFを読み、両コアを停止済みの状態で以下を実行する。接続・書込み・停止は自動実行しない。
+
+```text
+source scripts/runtime-memory-capture.gdb
+keycore-memory-json
+```
+
+表示された1行のJSONのみをsnapshot.jsonとして保存し、対応する生成物のelf-size.jsonと比較する。
+
+```sh
+python3 scripts/runtime-memory-report.py snapshot.json elf-size.json
+```
+
+終了コード0は観測した数値に異常なし（実機受入合格ではない）、1は計測異常・割当失敗・境界不整合等あり、2はサンプル不足、3は入力不正。意図的な割当失敗試験の1は観測した事象として扱い、復帰・維持の合否は別途判断する。対象UF2/ELFの一致、負荷内容、未観測期間、独立プール、MPUによる測定拒否は従来通り記録する。実秘密・生RAM・ポインタは採取しない。
+
+ホストの合成スナップショットによる6試験PASS（構造体全数値フィールドとGDB固定書式の一致、境界/失敗/未観測、JSON型/重複、CLI終了コード）。実ARMのelf-size.jsonと合成数値でCLIも確認。test-local.sh登録・sh構文・issue一覧生成/--check合格。GDB本体・実機接続での実行は未実施。実機高水位、並行負荷、長時間評価は引き続き未実施。

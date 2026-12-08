@@ -1,0 +1,10 @@
+# 両コア停止・対応ELF読込み後に呼び出す。数値フィールドのみを表示する。
+define keycore-memory-json
+	printf "{\"version\":%u,\"stack\":[", keycore_runtime_memory.version
+	printf "{\"capacity\":%u,\"painted_words\":%u,\"peak\":%u,\"samples\":%u,\"launches\":%u,\"invalid\":%u,\"bottom_touched\":%u}", keycore_runtime_memory.stack[0].capacity, keycore_runtime_memory.stack[0].painted_words, keycore_runtime_memory.stack[0].peak, keycore_runtime_memory.stack[0].samples, keycore_runtime_memory.stack[0].launches, keycore_runtime_memory.stack[0].invalid, keycore_runtime_memory.stack[0].bottom_touched
+	printf ",{\"capacity\":%u,\"painted_words\":%u,\"peak\":%u,\"samples\":%u,\"launches\":%u,\"invalid\":%u,\"bottom_touched\":%u}", keycore_runtime_memory.stack[1].capacity, keycore_runtime_memory.stack[1].painted_words, keycore_runtime_memory.stack[1].peak, keycore_runtime_memory.stack[1].samples, keycore_runtime_memory.stack[1].launches, keycore_runtime_memory.stack[1].invalid, keycore_runtime_memory.stack[1].bottom_touched
+	printf "],\"heap\":{\"capacity\":%u,\"current\":%u,\"peak\":%u,\"requests\":%u,\"failed\":%u,\"invalid\":%u,\"budget\":%u,\"budget_rejected\":%u,\"arena\":%u,\"allocated\":%u,\"allocated_peak\":%u,\"free_bytes\":%u,\"free_blocks\":%u,\"allocation_samples\":%u,\"allocation_invalid\":%u,\"try_requests\":%u,\"try_failed\":%u}}\n", keycore_runtime_memory.heap.capacity, keycore_runtime_memory.heap.current, keycore_runtime_memory.heap.peak, keycore_runtime_memory.heap.requests, keycore_runtime_memory.heap.failed, keycore_runtime_memory.heap.invalid, keycore_runtime_memory.heap.budget, keycore_runtime_memory.heap.budget_rejected, keycore_runtime_memory.heap.arena, keycore_runtime_memory.heap.allocated, keycore_runtime_memory.heap.allocated_peak, keycore_runtime_memory.heap.free_bytes, keycore_runtime_memory.heap.free_blocks, keycore_runtime_memory.heap.allocation_samples, keycore_runtime_memory.heap.allocation_invalid, keycore_runtime_memory.heap.try_requests, keycore_runtime_memory.heap.try_failed
+end
+document keycore-memory-json
+Print only KeyCore version 3 numeric memory counters as JSON. Halt both cores first.
+end

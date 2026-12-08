@@ -46,8 +46,8 @@ const RecoveryCrypto=(()=>{
 		const key=await readOne(data,false);await key.getEncryptionKey(undefined,new Date(),undefined,{...openpgp.config,...config()});
 		return {fingerprint:key.getFingerprint().toUpperCase(),userIDs:key.getUserIDs()};
 	}
-	async function encrypt(plain,recipients=[],passphrase=null){
-		RecoveryBackup.decode(plain);
+	async function encryptPayload(plain,recipients,passphrase,validate){
+		validate(plain);
 		if(!Array.isArray(recipients)||recipients.length>8||(!recipients.length&&passphrase===null)){fail();}
 		const keys=[],seen=new Set();
 		for(const r of recipients){const key=await readOne(r.data,false),fpr=key.getFingerprint().toUpperCase();if(fpr!==r.fingerprint||seen.has(fpr)){fail();}seen.add(fpr);keys.push(key);}
@@ -58,10 +58,10 @@ const RecoveryCrypto=(()=>{
 			const counts=envelope(cipher);if(counts.publicKeys!==keys.length||counts.passwords!==passwords.length){fail();}return cipher;
 		}finally{sessionKey.fill(0);}
 	}
-	async function decrypt(cipher,method,passphrase,keyData=null){
+	async function decryptPayload(cipher,method,passphrase,keyData,validate,progress=false){
 		let key=null,unlocked=null,plain=null;
 		try{
-			const counts=envelope(cipher),opts={message:await openpgp.readMessage({binaryMessage:cipher,config:config()}),format:'binary',config:config()};
+			const counts=envelope(cipher);if(progress&&(counts.publicKeys||counts.passwords!==1)){fail();}const opts={message:await openpgp.readMessage({binaryMessage:cipher,config:config()}),format:'binary',config:config()};
 			if(method==='passphrase'&&counts.passwords){opts.passwords=[password(passphrase)];}
 			else if(method==='key'&&counts.publicKeys){
 				key=await readOne(keyData,true);unlocked=key;
@@ -72,9 +72,15 @@ const RecoveryCrypto=(()=>{
 			// 初期版は署名の真正性を保証しない。署名付き入力は未対応とする。
 			for(const signature of result.signatures){signature.verified.catch(()=>{});signature.signature.catch(()=>{});}
 			if(result.signatures.length||!(plain instanceof Uint8Array)||plain.length>RecoveryBackup.MAX_BYTES){fail();}
-			RecoveryBackup.decode(plain);const out=plain;plain=null;return out;
+			validate(plain);const out=plain;plain=null;return out;
 		}finally{if(plain instanceof Uint8Array){plain.fill(0);}if(unlocked){unlocked.clearPrivateParams();}if(key&&key!==unlocked){key.clearPrivateParams();}}
 	}
+
+	// バックアップと進捗の形式検査を独立させる。任意平文の暗号化APIを公開しない。
+	function encrypt(plain,recipients=[],passphrase=null){return encryptPayload(plain,recipients,passphrase,RecoveryBackup.decode);}
+	function decrypt(cipher,method,passphrase,keyData=null){return decryptPayload(cipher,method,passphrase,keyData,RecoveryBackup.decode);}
+	function encryptProgress(plain,passphrase){return encryptPayload(plain,[],passphrase,RecoveryRevocationProgress.decode);}
+	function decryptProgress(cipher,passphrase){return decryptPayload(cipher,'passphrase',passphrase,null,RecoveryRevocationProgress.decode,true);}
 	async function generate(name,passphrase){
 		if(typeof name!=='string'||!name.trim()||Array.from(name).length>128||/[\u0000-\u001f\u007f<>]/u.test(name)){fail();}
 		const generated=await openpgp.generateKey({type:'ecc',curve:'curve25519Legacy',userIDs:[{name}],passphrase:password(passphrase,true),format:'armored',config:config()});
@@ -82,5 +88,5 @@ const RecoveryCrypto=(()=>{
 		try{key=await readOne(privateData,true);if(key.isDecrypted()){fail();}const info=await inspectPublic(data);if(info.fingerprint!==key.getFingerprint().toUpperCase()){fail();}return {...generated,fingerprint:info.fingerprint};}
 		finally{data.fill(0);privateData.fill(0);if(key){key.clearPrivateParams();}}
 	}
-	return Object.freeze({MAX_CIPHER,MAX_KEY,envelope,inspectPublic,encrypt,decrypt,generate});
+	return Object.freeze({MAX_CIPHER,MAX_KEY,envelope,inspectPublic,encrypt,decrypt,encryptProgress,decryptProgress,generate});
 })();
