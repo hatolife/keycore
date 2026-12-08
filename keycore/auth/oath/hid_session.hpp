@@ -18,6 +18,7 @@ public:
 	OathHidSession(const OathHidSession&)=delete;
 	OathHidSession& operator=(const OathHidSession&)=delete;
 	~OathHidSession(){ cancel(); }
+	bool usesCoordinator(const Coordinator& coordinator) const{ return &coordinator_==&coordinator; }
 	bool blocked() const{ return fault_ || lock_ || delivery_.blocked(); }
 	void cancel(){ delivery_.cancel(); release(); }
 	// 書込み排他内で予約だけを作成する。取得制御と保存完了は上位層で保証する。
