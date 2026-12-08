@@ -11,8 +11,8 @@ namespace keycore {
 // Manager内部サービス。HIDは明示選択の内部経路に限定し、製品のUSB・保護Storeは別途接続する。
 // Clockは信頼済み64bit単調ミリ秒時計、Calculateは既存HMAC実装とする。
 struct OathManagerReply {
-	std::uint64_t id=0,featureLease=0; unsigned digits=0; SecretBuffer<8> code; OathCodeWindow window{};
-	void clear(){ id=featureLease=0; digits=0; code.clear(); window={}; }
+	std::uint64_t id=0,featureLease=0,freshGrant=0; unsigned digits=0; SecretBuffer<8> code; OathCodeWindow window{};
+	void clear(){ id=featureLease=freshGrant=0; digits=0; code.clear(); window={}; }
 };
 // 旧評価用の直接鍵を明示的に維持する。用途限定解除の製品経路には使用しない。
 struct OathDirectEvaluationKey {
@@ -24,13 +24,21 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 	Store& store_; Aead& aead_; Rng& rng_; Clock& clock_; Calculate calculate_; Registry registry_; KeyPolicy keyPolicy_;
 	OathManagerReservation<ManagerSecretLifecycle> reservation_;
 	OathClock time_; OathRecordOutput output_; OathPhysicalTrigger physical_;
-	std::uint64_t preparedAt_=0,preparedHidId_=0,preparedHidUsb_=0;
+	std::uint64_t preparedAt_=0,preparedHidId_=0,preparedHidUsb_=0,preparedFreshFeature_=0;
 	const void* bindingCache_=nullptr;
 	std::uint64_t bindingLease_=0,bindingGeneration_=0;
 	std::uint32_t bindingAccess_=0;
 	ManagerHttpPeer pendingFeaturePeer_{};
 	std::uint64_t pendingFeature_=0,pendingFeatureManager_=0,pendingFeatureFido_=0;
 	std::uint32_t pendingFeatureOwner_=0,pendingFeatureAt_=0;
+	// 追加再認証を要求する物理出力だけに使用する一回限りの許可。秘密鍵やコードは保持しない。
+	struct PhysicalFresh { std::uint64_t request=0,id=0,manager=0,feature=0,fido=0,at=0,created=0; ManagerHttpPeer peer{}; std::uint32_t owner=0; bool ready=false; } fresh_;
+	void clearFresh(){ fresh_={}; }
+	bool freshLive(){
+		const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current);
+		return fresh_.request && current>=fresh_.at && current-fresh_.at<30000u && (fresh_.ready || (current>=fresh_.created && current-fresh_.created<5000u)) && peer(fresh_.peer) && owner_.sessionId(fresh_.peer.channel,n)==fresh_.owner && lifecycle_.managerLease(fresh_.peer.channel,n)==fresh_.manager && lifecycle_.featureLease(n)==fresh_.feature && coordinator_.fidoGeneration()==fresh_.fido;
+	}
+	bool freshPending() const{ return fresh_.request && !fresh_.ready; }
 	bool pendingFeatureLive(){
 		const auto current=now(); return pendingFeature_ && current-pendingFeatureAt_<5000u && peer(pendingFeaturePeer_) && owner_.sessionId(pendingFeaturePeer_.channel,current)==pendingFeatureOwner_ && lifecycle_.managerLease(pendingFeaturePeer_.channel,current)==pendingFeatureManager_ && coordinator_.fidoGeneration()==pendingFeatureFido_ && lifecycle_.featureLease(current)==pendingFeature_;
 	}
@@ -53,6 +61,8 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 		return scope.valid() && scope.origin==OathHidOrigin::Manager && usb==scope.usb && access_.mode()==ManagerMode::Secure && access_.generation()==scope.generation && owner_.sessionId(scope.channel,now())==scope.owner && lifecycle_.managerLease(scope.channel,now())==scope.lease && coordinator_.fidoGeneration()==scope.fido;
 	}
 	bool physicalLive(const OathHidScope& scope,std::uint64_t usb,std::uint64_t binding,unsigned layer,bool eligible){
+		const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current);
+		if(scope.freshLease && (current<scope.freshAt || current-scope.freshAt>=30000 || owner_.sessionId(scope.channel,n)!=scope.owner || lifecycle_.managerLease(scope.channel,n)!=scope.freshLease)){ return false; }
 		return eligible && bindingsLive(scope.lease) && (!Registry::SupportsBindings || bindingGeneration_==binding) && scope.valid() && scope.origin==OathHidOrigin::Physical && usb==scope.usb && binding==scope.binding && layer==scope.layer && access_.mode()==ManagerMode::Secure && access_.generation()==scope.generation && coordinator_.fidoGeneration()==scope.fido && lifecycle_.featureLease(now())==scope.lease;
 	}
 public:
@@ -62,14 +72,21 @@ public:
 	OathManagerService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Store& store,Aead& aead,Rng& rng,Clock& clock,Calculate calculate,Registry registry=Registry{},KeyPolicy keyPolicy=KeyPolicy{}):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),store_(store),aead_(aead),rng_(rng),clock_(clock),calculate_(calculate),registry_(registry),keyPolicy_(keyPolicy),reservation_(access,owner,coordinator,lifecycle){}
 	OathManagerService(const OathManagerService&)=delete;
 	OathManagerService& operator=(const OathManagerService&)=delete;
-	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); if(pendingFeature_ && !pendingFeatureLive()){ clearPendingFeature(true); } if(!bindingsLive(lifecycle_.featureLease(static_cast<std::uint32_t>(current)))){ invalidateBindings(); } }
-	void cancel(){ reservation_.cancel(); clearHidReservation(); clearPendingFeature(true); invalidateBindings(); }
+	void poll(){ const auto current=clock_(); if(!time_.observe(current)){ clearFresh(); } reservation_.poll(static_cast<std::uint32_t>(current)); if(pendingFeature_ && !pendingFeatureLive()){ clearPendingFeature(true); } if(fresh_.request && !freshLive()){ clearFresh(); } if(!bindingsLive(lifecycle_.featureLease(static_cast<std::uint32_t>(current)))){ invalidateBindings(); } }
+	void cancel(){ reservation_.cancel(); clearFresh(); preparedFreshFeature_=0; clearHidReservation(); clearPendingFeature(true); invalidateBindings(); }
 	// 本体USB世代の失効を共有認証・排他・用途別解除に伝える。HTTPチャネル終了とは区別する。
 	void connectionChanged(){ cancel(); coordinator_.invalidate(); lifecycle_.connectionChanged(); }
-	void channelClosed(std::uint64_t channel){ reservation_.channelClosed(channel); if(channel && pendingFeaturePeer_.channel==channel){ clearPendingFeature(true); } }
+	void channelClosed(std::uint64_t channel){ reservation_.channelClosed(channel); if(channel && fresh_.peer.channel==channel){ clearFresh(); } if(channel && pendingFeaturePeer_.channel==channel){ clearPendingFeature(true); } }
 	// 解除応答の配送完了通知は信頼済み内部経路からだけ受け取る。未配送・期限切れでは鍵を破棄する。
 	bool featureUnlockCurrent(std::uint64_t lease){ return lease && lease==pendingFeature_ && pendingFeatureLive(); }
 	bool finishFeatureUnlock(std::uint64_t lease,bool delivered){ if(!lease || lease!=pendingFeature_){ return false; } const bool ok=delivered && pendingFeatureLive(); clearPendingFeature(!ok); return ok; }
+	// 応答の配送完了まで物理取得を許可しない。未配送・失効時は許可を消去する。
+	bool physicalFreshCurrent(std::uint64_t id){ return id && id==fresh_.request && freshPending() && freshLive(); }
+	bool finishPhysicalFresh(std::uint64_t id,bool delivered){
+		if(!id || id!=fresh_.request || !freshPending()){ return false; }
+		const bool ok=delivered && freshLive(); if(!ok){ clearFresh(); return false; }
+		fresh_.ready=true; physical_.cancel(); return true;
+	}
 	// 状態取得と手動ロックは認証済み所有者だけに許可する。Manager鍵の解除は不要とする。
 	bool featureStatus(const ManagerHttpPeer& p,std::uint8_t& state){
 		state=0; if(!SupportsFeatureUnlock || !peer(p) || !owner_.sessionId(p.channel,now())){ return false; }
@@ -81,7 +98,7 @@ public:
 		cancel(); lifecycle_.lockFeature(); return true;
 	}
 	void cancelPhysicalInput(){ physical_.cancel(); }
-	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n); return !pendingFeature_ && coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lease && bindingsLive(lease); }
+	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n); return !pendingFeature_ && !freshPending() && coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lease && bindingsLive(lease); }
 	// 永続割当ありの製品周期で走査前に呼ぶ。同じ長寿命のRAM割当を渡し、変更時は全解放確認後だけ再読込する。
 	// eligibleは通常入力・USB・他承認との非競合を表す。確認のみでは鍵の無操作期限を更新しない。
 	template<std::size_t Capacity,class Eligible> bool syncPhysicalBindings(OathKeyBindings<Capacity>& bindings,Eligible eligible){
@@ -110,14 +127,14 @@ public:
 	}
 	// 通常のHTTP経路ではHIDを予約しない。明示選択の内部経路はprepareHidを使う。
 	std::uint64_t prepare(const ManagerHttpPeer& p,const OathManagerRequest& request,const std::uint8_t* data=nullptr,std::size_t size=0){
-		const auto current=clock_(); if(pendingFeature_ || (request.kind==ManagerWriteKind::UnlockOtpFeature && (!SupportsFeatureUnlock || !lifecycle_.featureConfigured())) || request.kind==ManagerWriteKind::RequestOtpHidFresh || (request.kind==ManagerWriteKind::SetOtpBinding && !Registry::SupportsBindings) || !time_.observe(current)){ return 0; }
-		const auto id=reservation_.prepare(p,request,data,size,static_cast<std::uint32_t>(current)); if(id){ preparedAt_=current; clearHidReservation(); } return id;
+		const auto current=clock_(); if(pendingFeature_ || freshPending() || (request.kind==ManagerWriteKind::AuthorizePhysicalOtpFresh && (!SupportsFeatureUnlock || !lifecycle_.featureLease(static_cast<std::uint32_t>(current)))) || (request.kind==ManagerWriteKind::UnlockOtpFeature && (!SupportsFeatureUnlock || !lifecycle_.featureConfigured())) || request.kind==ManagerWriteKind::RequestOtpHidFresh || (request.kind==ManagerWriteKind::SetOtpBinding && !Registry::SupportsBindings) || !time_.observe(current)){ return 0; }
+		const auto id=reservation_.prepare(p,request,data,size,static_cast<std::uint32_t>(current)); if(id){ clearFresh(); preparedAt_=current; preparedFreshFeature_=request.kind==ManagerWriteKind::AuthorizePhysicalOtpFresh?lifecycle_.featureLease(static_cast<std::uint32_t>(current)):0; clearHidReservation(); } return id;
 	}
 	// usbは信頼済みキーボードPortの現用接続世代。HTTP本文から取得しない。
 	std::uint64_t prepareHid(const ManagerHttpPeer& p,std::uint64_t selected,std::uint64_t usb){
-		const auto current=clock_(); if(!usb || !selected || !time_.observe(current)){ return 0; }
+		const auto current=clock_(); if(!usb || !selected || freshPending() || !time_.observe(current)){ return 0; }
 		const auto id=reservation_.prepare(p,{ManagerWriteKind::RequestOtpHidFresh,0,selected},nullptr,0,static_cast<std::uint32_t>(current));
-		if(id){ preparedHidId_=id; preparedHidUsb_=usb; } return id;
+		if(id){ clearFresh(); preparedFreshFeature_=0; preparedHidId_=id; preparedHidUsb_=usb; } return id;
 	}
 	std::uint32_t beginReauth(const ManagerHttpPeer& p,std::uint64_t id){ return reservation_.beginReauth(p,id,now()); }
 	bool validFor(const ManagerHttpPeer& p,std::uint64_t id){ return reservation_.validFor(p,id,now()); }
@@ -158,11 +175,13 @@ public:
 	// 選択証拠は内部で一度だけ生成・消費し、外部から選択IDや解除世代を注入する入口を設けない。
 	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible,class CanAcquire> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible,CanAcquire canAcquire){
 		const auto current=clock_();
-		if(!coordinator_.usesAccess(access_) || !session.usesCoordinator(coordinator_) || session.blocked() || !time_.observe(current) || !eligible() || !coordinator_.physicalOtpAvailable(static_cast<std::uint32_t>(current))){ physical_.cancel(); return false; }
+		if(freshPending() || !coordinator_.usesAccess(access_) || !session.usesCoordinator(coordinator_) || session.blocked() || !time_.observe(current) || !eligible() || !coordinator_.physicalOtpAvailable(static_cast<std::uint32_t>(current))){ physical_.cancel(); return false; }
 		const OathPhysicalContext context{usbNow(),lifecycle_.featureLease(now()),bindings.generation(),layerNow(),coordinator_.fidoGeneration(),access_.generation()};
 		if(!context.fido || !context.generation || !bindingsLive(context.lease) || (Registry::SupportsBindings && (bindingCache_!=&bindings || bindingGeneration_!=context.binding))){ physical_.cancel(); return false; }
 		const auto selected=physical_.sample(bindings,context,localPressed,current,true,canAcquire()); if(!selected.id){ return false; }
-		const OathHidScope scope{OathHidOrigin::Physical,selected.id,context.connection,context.lease,context.fido,context.binding,0,context.generation,0,context.layer};
+		OathHidScope scope{OathHidOrigin::Physical,selected.id,context.connection,context.lease,context.fido,context.binding,0,context.generation,0,context.layer};
+		if(fresh_.ready && fresh_.id==scope.id && freshLive()){ scope.channel=fresh_.peer.channel; scope.owner=fresh_.owner; scope.freshLease=fresh_.manager; scope.freshAt=fresh_.at; }
+		clearFresh();
 		const auto permit=[&](){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible() && canAcquire()); };
 		bool queued=false;
 		const bool ok=coordinator_.withPhysicalOtp([&](){ return now(); },permit,[&](auto guard){
@@ -172,7 +191,7 @@ public:
 				bool consumed=false;
 				const auto grant=[&](std::uint64_t id,OathOutput mode,OathEvidence& evidence){
 					if(consumed || id!=scope.id || mode!=OathOutput::PhysicalHid || !keyGuard()){ return false; }
-					consumed=true; evidence={true,false,false,true,false}; return true;
+					consumed=true; evidence={true,false,scope.freshLease!=0,true,false}; return true;
 				};
 				const auto live=[&](const OathHidScope&){ return keyGuard(); };
 				queued=queueOathHid(output_,time_,vault,session,scope,{false,true},[&](){ return clock_(); },grant,live,calculate_);
@@ -229,7 +248,7 @@ public:
 	}
 	// 再認証済み予約を消費し、DEKを操作中だけ借用する。結果不明の変更やコード取得は自動再試行しない。
 	OwnerLogWrite commit(const ManagerHttpPeer& p,std::uint64_t id,OathManagerReply& reply){
-		using W=OwnerLogWrite; reply.clear(); if(id && id==preparedHidId_){ return W::Denied; } OathManagerReply candidate; W result=W::Denied; bool synchronized=false,featureAttempted=false;
+		using W=OwnerLogWrite; reply.clear(); if(id && id==preparedHidId_){ return W::Denied; } OathManagerReply candidate; W result=W::Denied; bool synchronized=false,featureAttempted=false; std::uint64_t freshId=0,freshFeature=0;
 		const bool ok=reservation_.execute(p,id,[&](){ return now(); },[&](const OathManagerRequest& r,const SecretBuffer<OathRecordBytes>& record,auto permit){
 			if(r.kind==ManagerWriteKind::UnlockOtpFeature){
 				if(!SupportsFeatureUnlock || !lifecycle_.featureConfigured()){ return false; }
@@ -255,6 +274,11 @@ public:
 				case ManagerWriteKind::RegisterOtp: if(Registry::SupportsBindings){ invalidateBindings(); } result=vault.insert(r.generation,record,candidate.id); break;
 				case ManagerWriteKind::DeleteOtp: if(Registry::SupportsBindings){ invalidateBindings(); } result=vault.erase(r.generation,r.id); break;
 				case ManagerWriteKind::SetOtpBinding: invalidateBindings(); result=vault.setBinding(r.generation,r.layer,r.key,r.id); break;
+				case ManagerWriteKind::AuthorizePhysicalOtpFresh: {
+					freshFeature=lifecycle_.featureLease(now());
+					const bool valid=freshFeature && freshFeature==preparedFreshFeature_ && vault.withRecord(r.id,[&](const std::uint8_t* data,std::size_t size,std::uint64_t){ OathRecordView v; return viewOathRecord(data,size,v,true) && oathSelected(v.kind) && (v.policy.enabled&4) && (v.policy.fresh&4); });
+					if(valid && lifecycle_.featureLease(now())==freshFeature && guard()){ freshId=r.id; result=W::Saved; }else{ result=W::Denied; } break;
+				}
 				case ManagerWriteKind::ChangeOtpPolicy: if(Registry::SupportsBindings){ invalidateBindings(); } result=vault.changePolicy(r.generation,r.id,r.policy); break;
 				case ManagerWriteKind::ReadOtpCodePhysicalFresh:
 				case ManagerWriteKind::ReadOtpCodeFresh: {
@@ -275,6 +299,12 @@ public:
 			pendingFeature_=candidate.featureLease; pendingFeaturePeer_=p; pendingFeatureAt_=now(); pendingFeatureOwner_=owner_.sessionId(p.channel,pendingFeatureAt_); pendingFeatureManager_=lifecycle_.managerLease(p.channel,pendingFeatureAt_); pendingFeatureFido_=coordinator_.fidoGeneration();
 			if(!pendingFeatureOwner_ || !pendingFeatureManager_ || !pendingFeatureFido_ || !pendingFeatureLive()){ clearPendingFeature(true); return W::Denied; }
 			reply.featureLease=pendingFeature_;
+		}
+		if(result==W::Saved && freshId){
+			const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current);
+			fresh_={id,freshId,lifecycle_.managerLease(p.channel,n),freshFeature,coordinator_.fidoGeneration(),preparedAt_,current,p,owner_.sessionId(p.channel,n),false};
+			if(!fresh_.owner || !fresh_.manager || !fresh_.fido || !freshLive()){ clearFresh(); return W::Denied; }
+			physical_.cancel(); reply.freshGrant=id;
 		}
 		if(result==W::Saved){ reply.id=candidate.id; reply.digits=candidate.digits; reply.window=candidate.window; std::copy_n(candidate.code.data(),candidate.code.size(),reply.code.data()); } return result;
 	}

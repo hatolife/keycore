@@ -7,11 +7,11 @@ namespace keycore {
 template<class Service,class Clock> class OathManagerHttpRoute {
 	using S=ManagerHttpStatus;
 	ManagerAccess& access_; ManagerOwnerSession& owner_; ManagerSecretLifecycle& lifecycle_; ManagerWriteCoordinator& coordinator_; Service& service_; Clock& clock_;
-	ManagerHttpPeer response_{}; std::uint32_t session_=0,started_=0; std::uint64_t lease_=0,fido_=0,reservation_=0,feature_=0; bool code_=false,denied_=false,stateReply_=false; std::uint8_t state_=0; OathCodeWindow window_{};
+	ManagerHttpPeer response_{}; std::uint32_t session_=0,started_=0; std::uint64_t lease_=0,fido_=0,reservation_=0,feature_=0,fresh_=0; bool code_=false,denied_=false,stateReply_=false; std::uint8_t state_=0; OathCodeWindow window_{};
 	std::uint32_t now(){ return static_cast<std::uint32_t>(clock_()); }
 	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && p.usbManagement && p.channel && p.connection && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
 	bool same(const ManagerHttpPeer& p) const{ return peer(p) && p.channel==response_.channel && p.connection==response_.connection && p.generation==response_.generation; }
-	void clear(){ response_={}; session_=started_=0; lease_=fido_=reservation_=feature_=0; code_=denied_=stateReply_=false; state_=0; window_={}; }
+	void clear(){ response_={}; session_=started_=0; lease_=fido_=reservation_=feature_=fresh_=0; code_=denied_=stateReply_=false; state_=0; window_={}; }
 	static std::uint64_t read(const char* p,unsigned n){ std::uint64_t v=0; for(unsigned i=0;i<n;++i){ v|=std::uint64_t(static_cast<unsigned char>(p[i]))<<(8*i); } return v; }
 	static void put(std::uint8_t* p,std::uint64_t v,unsigned n){ for(unsigned i=0;i<n;++i){ p[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
 	static S status(OwnerLogWrite w){ switch(w){ case OwnerLogWrite::Saved: return S::Ok; case OwnerLogWrite::Denied: return S::Denied; case OwnerLogWrite::Conflict: return S::Conflict; case OwnerLogWrite::Full: return S::Busy; default: return S::Failed; } }
@@ -40,6 +40,7 @@ template<class Service,class Clock> class OathManagerHttpRoute {
 		case 7: if(body.size!=1){ return false; } r.kind=ManagerWriteKind::UnlockOtpFeature; return true;
 		case 8: case 9: if(body.size!=9){ return false; } r.kind=ManagerWriteKind::ReadOtpCodePhysicalFresh; r.id=read(p+1,8); r.copy=p[0]==9; return r.id!=0;
 		case 10: if(body.size!=17 || p[16]!=1){ return false; } r.kind=ManagerWriteKind::ChangeOtpPolicy; r.generation=static_cast<std::uint32_t>(read(p+1,4)); r.id=read(p+5,8); r.policy={static_cast<std::uint8_t>(p[13]),static_cast<std::uint8_t>(p[14]),static_cast<std::uint8_t>(p[15])}; r.confirmed=true; return r.generation && r.id && r.policy.valid();
+		case 11: if(body.size!=9){ return false; } r.kind=ManagerWriteKind::AuthorizePhysicalOtpFresh; r.id=read(p+1,8); return r.id!=0;
 		default: return false;
 		}
 	}
@@ -52,7 +53,7 @@ public:
 	bool permit(const ManagerHttpPeer& p,std::uint32_t){
 		if(!response_.connection || denied_ || !same(p)){ return false; }
 		const auto current=now();
-		if(current-started_>=5000u || owner_.sessionId(p.channel,current)!=session_ || (!stateReply_ && lifecycle_.managerLease(p.channel,current)!=lease_) || coordinator_.fidoGeneration()!=fido_ || (reservation_ && !service_.validFor(p,reservation_)) || (code_ && !service_.codeCurrent(window_)) || (feature_ && !service_.featureUnlockCurrent(feature_))){ denied_=true; return false; }
+		if(current-started_>=5000u || owner_.sessionId(p.channel,current)!=session_ || (!stateReply_ && lifecycle_.managerLease(p.channel,current)!=lease_) || coordinator_.fidoGeneration()!=fido_ || (reservation_ && !service_.validFor(p,reservation_)) || (code_ && !service_.codeCurrent(window_)) || (feature_ && !service_.featureUnlockCurrent(feature_)) || (fresh_ && !service_.physicalFreshCurrent(fresh_))){ denied_=true; return false; }
 		if(stateReply_){ std::uint8_t currentState=0; if(!service_.featureStatus(p,currentState) || currentState!=state_){ denied_=true; return false; } }
 		return true;
 	}
@@ -87,7 +88,7 @@ public:
 				// 容量不足でHOTPを消費しない。応答はID8B・桁数1B・コード0/6/8Bとする。
 				if(!out || cap<17){ return S::Invalid; } OathManagerReply reply; const auto result=status(service_.commit(p,id,reply)); if(result!=S::Ok){ return result; }
 				if(reply.digits!=0 && reply.digits!=6 && reply.digits!=8){ return S::Failed; }
-				put(out,reply.id,8); out[8]=static_cast<std::uint8_t>(reply.digits); std::copy_n(reply.code.data(),reply.digits,out+9); written=9+reply.digits; code_=reply.digits!=0; window_=reply.window; feature_=reply.featureLease;
+				put(out,reply.id,8); out[8]=static_cast<std::uint8_t>(reply.digits); std::copy_n(reply.code.data(),reply.digits,out+9); written=9+reply.digits; code_=reply.digits!=0; window_=reply.window; feature_=reply.featureLease; fresh_=reply.freshGrant;
 			}else if(!service_.cancelFor(p,id)){ return S::Denied; }
 		}
 		response_=p; session_=session; lease_=lease; fido_=fido; started_=now();
@@ -95,8 +96,8 @@ public:
 		return S::Ok;
 	}
 	// 未配送の予約・認証試行を取り消す。確定済みHOTP等は巻き戻さない。
-	void responseComplete(std::uint64_t connection,bool delivered,std::uint32_t){ if(!connection || response_.connection!=connection){ return; } const bool ok=delivered && permit(response_,now()); if(reservation_ && !ok){ service_.cancelFor(response_,reservation_); } if(feature_){ service_.finishFeatureUnlock(feature_,ok); } clear(); }
-	void channelClosed(std::uint64_t channel){ if(channel && response_.channel==channel){ if(feature_){ service_.finishFeatureUnlock(feature_,false); } clear(); } service_.channelClosed(channel); lifecycle_.channelClosed(channel); }
+	void responseComplete(std::uint64_t connection,bool delivered,std::uint32_t){ if(!connection || response_.connection!=connection){ return; } const bool ok=delivered && permit(response_,now()); if(reservation_ && !ok){ service_.cancelFor(response_,reservation_); } if(feature_){ service_.finishFeatureUnlock(feature_,ok); } if(fresh_){ service_.finishPhysicalFresh(fresh_,ok); } clear(); }
+	void channelClosed(std::uint64_t channel){ if(channel && response_.channel==channel){ if(feature_){ service_.finishFeatureUnlock(feature_,false); } if(fresh_){ service_.finishPhysicalFresh(fresh_,false); } clear(); } service_.channelClosed(channel); lifecycle_.channelClosed(channel); }
 	ManagerHttpRoute route(){ return {this,matches,
 		[](void* self,const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t n,std::uint8_t* out,std::size_t cap,std::size_t& written){ return static_cast<OathManagerHttpRoute*>(self)->dispatch(r,p,n,out,cap,written); },
 		[](void* self,const ManagerHttpPeer& p,std::uint32_t n){ return static_cast<OathManagerHttpRoute*>(self)->permit(p,n); },

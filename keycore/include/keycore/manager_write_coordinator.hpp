@@ -27,7 +27,8 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::DeleteOtp: op=ManagerOperation::DeleteOtp; return true;
 		case ManagerWriteKind::SynchronizeOtpTime: op=ManagerOperation::SynchronizeOtpTime; return true;
 		case ManagerWriteKind::ReadOtpCodeFresh:
-		case ManagerWriteKind::ReadOtpCodePhysicalFresh: op=ManagerOperation::ReadOtpCodeFresh; return true;
+		case ManagerWriteKind::ReadOtpCodePhysicalFresh:
+		case ManagerWriteKind::AuthorizePhysicalOtpFresh: op=ManagerOperation::ReadOtpCodeFresh; return true;
 		case ManagerWriteKind::ChangeOtpPolicy: op=ManagerOperation::ChangeOtpPolicy; return true;
 		case ManagerWriteKind::RequestOtpHidFresh: op=ManagerOperation::RequestOtpHidFresh; return true;
 		case ManagerWriteKind::SetOtpBinding: op=ManagerOperation::SetOtpBinding; return true;

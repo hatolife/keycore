@@ -38,6 +38,7 @@ template<class Lifecycle> class OathManagerReservation {
 		case ManagerWriteKind::ChangeOtpPolicy: return r.generation && r.id && !r.utcMs && !r.uncertaintyMs && !r.copy && r.confirmed && r.policy.valid();
 		case ManagerWriteKind::ReadOtpCodePhysicalFresh:
 		case ManagerWriteKind::ReadOtpCodeFresh: return !r.generation && r.id && !r.utcMs && !r.uncertaintyMs;
+		case ManagerWriteKind::AuthorizePhysicalOtpFresh:
 		case ManagerWriteKind::RequestOtpHidFresh: return !r.generation && r.id && !r.utcMs && !r.uncertaintyMs && !r.copy;
 		default: return false;
 		}

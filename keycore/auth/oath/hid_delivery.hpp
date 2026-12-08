@@ -8,10 +8,11 @@ struct OathHidScope {
 	std::uint64_t id=0,usb=0,lease=0,fido=0,binding=0,channel=0;
 	std::uint32_t generation=0,owner=0;
 	unsigned layer=0;
+	std::uint64_t freshLease=0,freshAt=0;
 	bool valid() const{
 		if(!id || !usb || !lease || !fido || !generation){ return false; }
-		if(origin==OathHidOrigin::Physical){ return binding && !channel && !owner && layer<32; }
-		return origin==OathHidOrigin::Manager && !binding && channel && owner && !layer;
+		if(origin==OathHidOrigin::Physical){ return binding && layer<32 && ((!freshLease && !freshAt && !channel && !owner) || (freshLease && channel && owner)); }
+		return origin==OathHidOrigin::Manager && !binding && channel && owner && !layer && !freshLease && !freshAt;
 	}
 };
 // HOTPは保存確定済みのコードのみ、TOTPは生成ステップを配送中も検査する。
