@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 個体専用割当の台帳統合・再認証/物理承認・保存済み照合を局所検証。製品鍵/保護Store・RAM再読込・周期/HTTP・ARM/実機残り。
+進捗: 個体専用割当・解除連動RAM同期・Secure HTTP/API/画面を局所検証。製品鍵/保護Store・周期統合・ARM/実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -213,3 +213,10 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 - [d07573e](https://github.com/hatolife/keycore/commit/d07573eb842a893fd20952d41287ae003bb4112d): OathManagerServiceを選択式の台帳ポリシーに接続。SetOtpBindingの予約・操作別再認証・新規物理承認・世代比較交換をSecureの共有Coordinatorに接続する。未選択台帳では予約を拒否。永続割当ありの場合は、OTP取得直前の同一認証済みスナップショットで物理位置と論理IDを照合し、古いRAM割当による別登録のHOTP/TOTP取得を防止する。旧評価用台帳は永続照合を持たないため製品に使用しない。HTTPワイヤー/UIへの登録は未実施。
 - GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan局所試験、oath_bound_registry、oath_bound_manager、既存oath_manager_service各2/2、計6/6 PASS（既設libmbedcrypto 3.6.5のzeroizeのみ、暗号・アンカー・Flashは模擬）。未認証/未承認、再利用、旧永続世代、予約・右側キー、削除と再登録、HOTP更新の割当維持、失敗/結果不明、保存後失効、正規外側画像中の不正割当、RAM旧割当の拒否を確認。固定版用scripts/test-oath-host.shへ新規2試験を登録。固定版全体試験・ARM・実機は未実施。
 - 残り: 実保護Store/鍵提供、解除状態に拘束したRAM割当の読み込みと変更/失効時の捕捉禁止、Secure HTTP/UI、製品周期、全体回帰・ARM・実機。結果不明時は出力を停止し、真正な保存状態の復元まで再試行しない。実製品有効化は行っていない。並行更新があったため、変更対象の旧blob一致を確認して最新mainへ積み直した。
+
+### 2026-12-08 割当の解除連動・管理画面
+
+- 64a7365: 保存済み割当のRAM同期を解除世代・アクセス世代に拘束。変更・失効時は旧割当を無効化し、再読込失敗時は機能鍵をロック。GCC/Clang C++14 ASan/UBSanの対象5試験×2で10/10合格。
+- 7ecf9d8: Secure専用の割当一覧と変更予約を追加。保存世代照合、所有者認証・新規物理承認を既存の操作確定経路で要求。対象3試験×2で6/6合格（実HTTP Router・模擬Store/USB）。
+- 7d81da4: ブラウザで許可物理位置への割当・解除、登録一覧と割当一覧の世代照合、64bit IDのBigInt保持、結果不明時の再送禁止を実装。Node.js新規試験1/1、対象JS構文検査合格。生成HTMLの対象ソース置換とCSPハッシュ再計算・取得内容照合済み。既存UI全試験と生成Python --checkは未実施。
+- 製品の走査周期からの同期呼出し、個体専用鍵・独立アンカー付きStore、Secure/HID製品配線、固定依存での全回帰・ARM・実機は未完了。模擬Storeは巻戻し耐性の実機証明ではない。通常構成で機密機能を有効化しない。独立アンカーの成立性は0098/0092で追跡する。
