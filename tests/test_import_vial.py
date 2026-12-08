@@ -22,6 +22,16 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(action('MO(1)',5),(0,0,1,0))
         with self.assertRaises(ValueError): action('LT5(KC_Q)',5)
 
+    def test_combined_modifiers(self):
+        for name, mods in [('C_S',3),('LCS',3),('LCA',5),('LCG',9),('LSA',6),('LAG',12),('LSG',10),('LCAG',13),('RCG',144),('MEH',7)]:
+            self.assertEqual(action(name+'(KC_ENT)',5),(40,mods,0,0))
+            self.assertEqual(action(name+'_T(KC_ENT)',5),(40,mods,0,1))
+        self.assertEqual(action('HYPR(KC_A)',5),(4,15,0,0))
+        self.assertEqual(action('ALL_T(KC_A)',5),(4,15,0,1))
+        self.assertEqual(action('RCAG_T(KC_A)',5),(4,208,0,1))
+        with self.assertRaises(ValueError): action('KC_MEH',5)
+        with self.assertRaises(ValueError): action('HYPR_T(KC_A)',5)
+
     def test_shifted_symbols(self):
         for name, usage in zip('EXLM AT HASH DLR PERC CIRC AMPR ASTR LPRN RPRN UNDS PLUS LCBR RCBR PIPE COLN DQUO TILD LT GT QUES'.split(), [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56]):
             self.assertEqual(action('KC_'+name,5),(usage,2,0,0))
