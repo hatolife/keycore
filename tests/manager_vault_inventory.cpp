@@ -197,6 +197,19 @@ void testRoute(){
 	auto bad=body; bad[4]='z'; CHECK(call(edit,bad)==S::Invalid); bad=body; bad[40]=0; CHECK(call(edit,bad)==S::Invalid);
 	CHECK(call(edit,body)==S::Ok && !written && route.permit(peer,t)); CHECK(call(edit,body)==S::Conflict && !written);
 	CHECK(call(read,"")==S::Ok && output[0]==2 && std::string(reinterpret_cast<const char*>(output.data()+4),written-4).find("note <tag>")!=std::string::npos);
+	// 配送失敗後は同じ解除世代だけをロックし、確定済み編集は再実行しない。
+	const ManagerHttpRoute routes[]={route.route()}; ManagerHttpRouter<1> router(access,routes);
+	auto request=[&](const char* path,const std::string& data){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{data.data(),data.size()}},peer,t,output.data(),output.size(),written); };
+	auto finish=[&](bool ok){ return router.responseComplete(peer.connection,ok,t); };
+	CHECK(request(read,"")==S::Ok && output[0]==2 && router.permit(peer,t)); CHECK(!router.responseComplete(peer.connection-1,false,t) && finish(true));
+	CHECK(request(read,"")==S::Ok && !finish(false) && !lifecycle.managerLease(peer.channel,t) && owner.authenticated(peer.channel,t));
+	CHECK(request(read,"")==S::Denied); finish(true); unlock();
+	CHECK(request(read,"")==S::Ok); const auto oldLease=lifecycle.managerLease(peer.channel,t); unlock(); const auto newLease=lifecycle.managerLease(peer.channel,t); CHECK(oldLease && newLease && oldLease!=newLease);
+	CHECK(!router.permit(peer,t) && !finish(true) && lifecycle.managerLease(peer.channel,t)==newLease);
+	body[0]=2; flash.budget=Bytes; CHECK(request(edit,body)==S::Ok && !finish(false) && !lifecycle.managerLease(peer.channel,t));
+	unlock(); CHECK(request(edit,body)==S::Conflict); finish(true);
+	CHECK(request(read,"")==S::Ok && output[0]==3 && finish(true));
+	router.channelClosed(peer.channel,t); CHECK(!lifecycle.managerLease(peer.channel,t) && !owner.authenticated(peer.channel,t));
 	lifecycle.logout(); CHECK(!route.permit(peer,t) && call(read,"")==S::Denied); CHECK(call("/api/v1/other","")==S::NotFound);
 }
 void testKeyGuard(){
