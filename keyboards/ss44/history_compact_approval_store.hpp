@@ -22,6 +22,15 @@ public:
 	using SaveImage=typename CompleteImage::Image;
 	using Backup=keycore::HistoryCompactBackupEntry<Codec>;
 	using CommittedEntry=typename Backup::Bytes;
+	using HistoryPayload=typename Codec::Payload;
+	using Import=keycore::HistoryCompactImport<Codec>;
+	using ImportStatus=keycore::HistoryImportStatus;
+	struct ImportPreview {
+		std::uint32_t revision=0;
+		keycore::HistoryLimits beforeLimits{},afterLimits{};
+		std::size_t beforeBytes=0,afterBytes=0,beforeCount=0,afterCount=0;
+		std::array<keycore::HistoryManagerEntry,10> before{},after{};
+	};
 	using Result=keycore::StagedStoreResult;
 	using HistoryView=keycore::HistoryManagerView<View>;
 private:
@@ -38,7 +47,7 @@ private:
 	std::uint32_t revision_=0;
 	std::uint64_t device_=0;
 	std::size_t usedBytes_=0;
-	bool booted_=false,historyOperation_=false,resizing_=false;
+	bool booted_=false,historyOperation_=false,resizing_=false,importing_=false,importWriting_=false;
 	std::uint64_t serial_=0,proposal_=0;
 	keycore::HistoryResizeContext context_{};
 	keycore::HistoryEditRequest edit_{};
@@ -48,7 +57,11 @@ private:
 	std::array<keycore::HistoryManagerEntry,10> committed_{};
 	static keycore::HistoryCapacityGeometry geometry(){ return {HistoryRuntime::Codec::ImageBytes,64,32,256,4096,40960}; }
 	static const Entry* active(const View& v){ for(std::size_t i=0;i<v.count;++i){ if(v.entries[i].info.active){ return &v.entries[i]; } } return nullptr; }
-	R finish(R r){ if(state_==R::CommitUncertain){ return state_; } if(r==R::CommitUncertain){ source_=Source::Invalid; } state_=r; return r; }
+	void wipeCandidate(){ volatile std::uint8_t* p=candidate_.data(); for(std::size_t i=0;i<candidate_.size();++i){ p[i]=0; } }
+	R finish(R r){
+		if(importWriting_ && r!=R::Pending){ wipeCandidate(); importWriting_=false; }
+		if(state_==R::CommitUncertain){ return state_; } if(r==R::CommitUncertain){ source_=Source::Invalid; } state_=r; return r;
+	}
 	bool capture(){ return runtime_.capture(saved_,reserved_,captured_); }
 	bool unchanged(){ return runtime_.matches(captured_,compare_,reserved_); }
 	void cache(Source source,const View& view){
@@ -70,12 +83,25 @@ private:
 	}
 	static bool same(keycore::HistoryResizeContext a,keycore::HistoryResizeContext b){ return a.device==b.device && a.session==b.session && a.revision==b.revision; }
 	static bool same(const keycore::HistoryEditRequest& a,const keycore::HistoryEditRequest& b){ return a.kind==b.kind && a.id==b.id && a.evict==b.evict && a.protection==b.protection && a.nameLength==b.nameLength && a.name==b.name; }
-	void clearProposal(){ proposal_=0; resizing_=false; }
+	void clearProposal(){ if(importing_){ wipeCandidate(); } proposal_=0; resizing_=importing_=false; }
 	bool reserveProposal(keycore::HistoryResizeContext c){ if(serial_==UINT64_MAX){ return false; } context_=c; candidate_=current_; proposal_=++serial_; return true; }
 	template<class Guard> bool checkProposal(keycore::HistoryResizeContext c,Guard guard){ return validContext(c) && guard() && cleanCommitted(guard) && current_==candidate_; }
 	template<class Guard> bool cleanCommitted(Guard guard){
 		View view{}; if(service_.read(current_,scratch_,view,guard)!=source_ || view.revision!=revision_){ return false; }
 		const auto* e=active(view); return e && runtime_.matches(*e,compare_,reserved_) && guard();
+	}
+	// 復元対象と確定画像を既存の2領域に固定し、予約後に入力画像を再受信しない。
+	template<class Guard,class Generate> ImportStatus prepareImport(keycore::HistoryResizeContext c,ImportPreview& preview,std::uint64_t& id,Guard guard,Generate generate){
+		using I=ImportStatus; preview={}; id=0;
+		if(proposal_ || !validContext(c) || serial_==UINT64_MAX || !guard() || !cleanCommitted(guard)){ return I::Conflict; }
+		const auto result=generate();
+		if(result!=I::Ready){ wipeCandidate(); return result; }
+		View v{};
+		if(!codec_.decode(BoardId,geometry(),candidate_,scratch_,v) || !guard()){ wipeCandidate(); return I::Conflict; }
+		preview.revision=revision_; preview.beforeLimits=limits_; preview.afterLimits=v.limits; preview.beforeBytes=usedBytes_; preview.afterBytes=v.usedBytes;
+		preview.beforeCount=committedCount_; preview.afterCount=v.count; std::copy_n(committed_.begin(),committedCount_,preview.before.begin());
+		for(std::size_t i=0;i<v.count;++i){ const auto& e=v.entries[i]; preview.after[i]={e.info,e.nameLength,e.name}; }
+		context_=c; proposal_=++serial_; importing_=true; id=proposal_; return I::Ready;
 	}
 	// 候補を確定前に検証する。形式変換は現用RAMと同一の場合だけ許可する。
 	R prepared(R r,bool inCurrent,bool sameActive){
@@ -229,6 +255,24 @@ public:
 		}
 		return false;
 	}
+	// 完全性確認済みバックアップだけを信頼済み内部処理から受け取る。通信・再認証は外側で拘束する。
+	template<class Bytes,class Guard> ImportStatus prepareHistoryImport(keycore::HistoryResizeContext c,const Bytes& in,std::uint32_t target,ImportPreview& preview,std::uint64_t& id,Guard guard){
+		return prepareImport(c,preview,id,guard,[&](){ return Import::single(codec_,current_,in,target,BoardId,revision_,geometry(),scratch_,candidate_); });
+	}
+	template<class Guard> ImportStatus prepareHistoryImportWhole(keycore::HistoryResizeContext c,const HistoryPayload& in,ImportPreview& preview,std::uint64_t& id,Guard guard){
+		return prepareImport(c,preview,id,guard,[&](){ return Import::whole(codec_,current_,in,BoardId,revision_,geometry(),scratch_,candidate_); });
+	}
+	template<class Guard> Result confirmHistoryImport(keycore::HistoryResizeContext c,std::uint64_t id,bool confirmed,Guard guard){
+		if(!importing_){ return Result::Conflict; }
+		const bool accepted=confirmed && id && id==proposal_ && same(context_,c) && validContext(c) && guard();
+		if(!accepted){ clearProposal(); return Result::Conflict; }
+		importing_=false; clearProposal();
+		View v{}; if(!codec_.decode(BoardId,geometry(),current_,scratch_,v)){ wipeCandidate(); return Result::Invalid; }
+		const auto* e=active(v); if(!e || !runtime_.matches(*e,compare_,reserved_) || !capture() || !guard()){ wipeCandidate(); return Result::Conflict; }
+		importWriting_=true;
+		const auto r=prepared(service_.beginPreparedImport(current_,candidate_,scratch_,true,[&](){ return guard() && unchanged(); }),false,true);
+		historyOperation_=r==R::Pending; return stagedResult(r);
+	}
 	// 準備時の確定画像を既存候補領域に保持し、別の全画像領域を追加しない。
 	template<class Guard> bool prepareHistoryEdit(keycore::HistoryResizeContext c,const keycore::HistoryEditRequest& request,keycore::HistoryEditStatus& status,std::uint64_t& id,Guard guard){
 		using E=keycore::HistoryEditStatus; status=E::Invalid; id=0; clearProposal();
@@ -259,7 +303,7 @@ public:
 		return true;
 	}
 	template<class Guard> Result confirmHistoryEdit(keycore::HistoryResizeContext c,const keycore::HistoryEditRequest& request,std::uint64_t id,bool confirmed,Guard guard){
-		const bool accepted=confirmed && id && id==proposal_ && !resizing_ && same(context_,c) && same(edit_,request) && (formatEdit(request)?(checkFormatBase(c,request,guard) && current_==candidate_):checkProposal(c,guard)); clearProposal();
+		const bool accepted=confirmed && id && id==proposal_ && !resizing_ && !importing_ && same(context_,c) && same(edit_,request) && (formatEdit(request)?(checkFormatBase(c,request,guard) && current_==candidate_):checkProposal(c,guard)); clearProposal();
 		if(!accepted){ return Result::Conflict; }
 		auto r=R::Invalid;
 		if(request.kind==keycore::HistoryEditKind::MigrateFormat){ r=beginMigration(revision_,true,guard); }

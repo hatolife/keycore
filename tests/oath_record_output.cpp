@@ -42,10 +42,31 @@ void testOutput(){
 	assert(get(45000) && counter==1 && store.writes==exhausted);
 	store.image[0]=0; assert(!get(50000) && store.writes==exhausted);
 }
+void testPolicyOutput(){
+	// 出力禁止・追加認証不足ではHMAC計算もHOTP保存も行わない。最低条件は従来どおり。
+	for(unsigned mode=0;mode<5;++mode){
+		for(unsigned evidence=0;evidence<16;++evidence){
+			for(unsigned policy=0;policy<8;++policy){
+				Store store; store.set(OathKind::Hotp,42); store.image[4]=2;
+				const auto bit=std::uint8_t(1u<<mode); if(policy&1){ store.image[24]=bit&0x0f; }
+				if(policy&2){ store.image[25]=store.image[24]; } if(policy&4){ store.image[26]=store.image[24]; }
+				const auto selected=static_cast<OathOutput>(mode); OathEvidence e{bool(evidence&1),bool(evidence&2),bool(evidence&4),bool(evidence&8),false};
+				OathClock clock; OathRecordOutput output; std::uint32_t code=99; unsigned digits=8,calls=0,grants=0;
+				const auto grant=[&](std::uint64_t,OathOutput,OathEvidence& out){ ++grants; out=e; return true; };
+				const auto calc=[&](auto,const auto*,auto,auto,auto,std::uint32_t& out){ ++calls; out=123456; return true; };
+				const bool base=e.unlocked && (mode==0 || mode==1?e.secureOwner:mode==2?e.physical:mode==3?e.secureOwner && e.physical:false);
+				const bool expected=base && (policy&1) && (!(policy&2) || e.freshAuth) && (!(policy&4) || e.physical);
+				const bool ok=output.get(store,clock,7,selected,{},0,grant,[](auto,auto){ return true; },calc,code,digits);
+				assert(ok==expected && calls==unsigned(expected) && store.writes==unsigned(expected) && grants<=1);
+				assert(store.image[16]==(expected?43:42) && code==(expected?123456u:99u) && digits==(expected?6u:8u));
+			}
+		}
+	}
+}
 void testClockBoundary(){
 	OathClock clock; std::uint64_t counter=99;
 	assert(clock.synchronize(0,29900,100,true,true)); assert(!clock.readCounter(0,30,counter) && counter==99);
 	assert(!clock.readCounter(100,30,counter)); assert(clock.readCounter(300,30,counter) && counter==1);
 	assert(!clock.readCounter(301,0,counter));
 }
-int main(){ testOutput(); testClockBoundary(); }
+int main(){ testOutput(); testPolicyOutput(); testClockBoundary(); }

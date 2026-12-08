@@ -119,13 +119,13 @@ public:
 			case ManagerOperation::ChangeOtpPolicy:
 			case ManagerOperation::EditPassword:
 			case ManagerOperation::ExportBackup:
-			case ManagerOperation::ImportBackup:
 			case ManagerOperation::ChangeProtectedSetting:
 			case ManagerOperation::UnlockVault:
 			case ManagerOperation::ChangeOwnerAuthentication:
 			case ManagerOperation::RegisterClient:
 			case ManagerOperation::RevokeClient: return e.owner && e.freshOperationAuth;
 			case ManagerOperation::DeletePasskey:
+			case ManagerOperation::ImportBackup:
 			case ManagerOperation::FactoryReset: return e.owner && e.freshOperationAuth && e.physicalApproval;
 			default: return false;
 			}

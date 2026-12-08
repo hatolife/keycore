@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: Secure再認証・通信失効の応答拘束を追加検証。独立アンカー/製品配線・固定依存回帰残り。
+進捗: Secureパスキー選択式UI・再認証・台帳Routerをホスト結合。台帳/バックアップUI・製品配線/独立アンカー・回帰残り。
 
 ## 0025・0028・0031の共通結合境界（2026-12-03）
 
@@ -256,3 +256,11 @@ RP2040で成立する共通実装、認証・通信・保存の結合と評価�
 - 332b23a: Secureページの信頼条件失効を同一要求のRouterに記録し、信頼条件が回復しても失効した応答を再許可しない。異なる要求番号の通知で現用応答を失効させない。
 
 検証: GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSanでmanager_owner_auth、manager_owner_session各PASS（初回修正）。後続修正でmanager_http_owner_ui、manager_http_oath_ui、manager_http_router、manager_owner_auth各PASS。変更前の直接依存・変更3ファイルずつのblob SHAを照合しmainへ反映。通信ポート、認証プロバイダー、Flashは模擬。実TLS・固定依存全回帰・ARM・実機は今回未実施。操作別再認証の製品操作発行、実Secure配線、独立アンカーは未完了。既存Secure有効化条件を維持する。
+
+## 2026-12-08 Secureパスキー管理・台帳の統合
+
+- 1d0fae9: パスキー操作を共通HTTP Routerに接続し、一覧・削除予約・再認証試行を応答配送に拘束する。配送失敗時は独立CM権限と未消費予約を失効し、確定済み削除を再実行しない。実Coordinator/Owner/CMセッション/HTTP認証と模擬CM・認証プロバイダーによる8シナリオをGCC/Clang C++14 ASan/UBSanで検証。関連5試験も両コンパイラで成功。
+- 05e6a19: 選択式Secureパスキー管理ページとOATH併用ページを追加。CM PIN・所有者再認証・物理承認を分離し、操作中は所有者画面との同時操作を禁止する。同一Originの限定HTTP経路のみ登録し、不完全なルート表ではページを公開しない。生成4ページの同期検査、GCC/Clang C++14 ASan/UBSanのmanager_http_owner_ui/manager_http_oath_ui、Node.jsのmanager_passkeys/manager_owner_page/manager_oath_page/oath_feature_ui/oath_binding_ui、Chromium模擬HTTPのパスキーUI試験が成功。
+- 6335c06: 台帳閲覧・メタデータ編集を共通Routerへ接続するアダプターを追加。応答失効を保持し、配送失敗または保存結果不明時は同じManager解除世代だけをロックする。新しい解除世代を巻き込まない。確定済み編集の結果喪失後に旧保存世代からの再実行を拒否する。固定Mbed TLS 068ff080b369adfac81509f9b57b2afabaf82dc5をソースから生成し、並行更新された保存庫依存ヘッダーも照合してmanager_vault_inventoryをGCC/Clang C++14 ASan/UBSanで検証。暗号処理は実ライブラリ、Flash/独立アンカーは模擬。
+
+変更ファイルのGit blob SHAを試験済みローカル内容と照合してmainに反映済み。現状は選択式ホスト統合であり、製品のCM Provider、台帳画面の登録、暗号化バックアップ/復元のSecure画面接続、実USB/TLS/独立アンカー/保護鍵・資源評価、固定依存全回帰は残る。実HTTPSブラウザ遷移は環境制限により未確認。今回の追加分のARM・実機は未実施。I1〜I6の条件とSecure有効化条件を変更しない。

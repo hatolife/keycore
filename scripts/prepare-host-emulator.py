@@ -11,12 +11,23 @@ def replace_once(path, old, new):
 	path.write_text(text.replace(old, new, 1))
 
 
-def prepare(source, stage, minimal):
+def prepare(source, stage, minimal, rescue=False):
 	# 製品ソースを変更せず、ローカル試験専用の作業コピーを作る。
 	shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
 	emul = stage / 'pico-keys-sdk/src/usb/emulation/emulation.c'
 	replace_once(emul, 'htonl(INADDR_ANY)', 'htonl(INADDR_LOOPBACK)')
 	replace_once(emul, 'HID server listening on 0.0.0.0:', 'HID server listening on 127.0.0.1:')
+	if rescue:
+		# 隔離乱数評価の最小構成に限り、ループバックCCIDの救済APDU試験を有効にする。
+		cmake = stage / 'CMakeLists.txt'
+		if '# KeyCore isolated entropy evaluation' not in cmake.read_text():
+			raise RuntimeError('Rescue test requires the isolated entropy stage')
+		replace_once(cmake, '    set(USB_ITF_CCID 0)', '    set(USB_ITF_CCID 1)')
+		with cmake.open('a') as f:
+			f.write('\nif(NOT ENABLE_EMULATION)\n    message(FATAL_ERROR "Rescue CCID is host-test only")\nendif()\n')
+		usb = stage / 'pico-keys-sdk/src/usb/usb.c'
+		replace_once(usb, 'enabled_usb_itf = PHY_USB_ITF_HID;', 'enabled_usb_itf = PHY_USB_ITF_HID | PHY_USB_ITF_CCID;')
+		return
 	if not minimal:
 		return
 	# CCIDを除いたLinuxエミュレーションに必要なコンパイル条件だけを修正する。
@@ -33,9 +44,11 @@ def main():
 	parser = argparse.ArgumentParser(description='Prepare a loopback-only host emulator source copy')
 	parser.add_argument('source', type=Path)
 	parser.add_argument('stage', type=Path)
-	parser.add_argument('--minimal', action='store_true')
+	mode = parser.add_mutually_exclusive_group()
+	mode.add_argument('--minimal', action='store_true')
+	mode.add_argument('--rescue', action='store_true')
 	args = parser.parse_args()
-	prepare(args.source, args.stage, args.minimal)
+	prepare(args.source, args.stage, args.minimal, args.rescue)
 
 
 if __name__ == '__main__':

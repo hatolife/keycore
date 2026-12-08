@@ -38,8 +38,8 @@ public:
 		}
 		return true;
 	}
-	// KCE v2は同種の未保護項目へ上書きするか、空き枠へ新IDで追加する。現用化しない。
-	static S single(const Codec& codec,const Payload& current,const typename Backup::Bytes& incoming,std::uint32_t target,std::uint32_t board,std::uint32_t revision,const HistoryCapacityGeometry& geometry,InputExtensionsConfig& scratch,Payload& candidate){
+	// KCE v1/v2は同種の未保護項目へ上書きするか、空き枠へ新IDで追加する。現用化しない。
+	template<class Bytes> static S single(const Codec& codec,const Payload& current,const Bytes& incoming,std::uint32_t target,std::uint32_t board,std::uint32_t revision,const HistoryCapacityGeometry& geometry,InputExtensionsConfig& scratch,Payload& candidate){
 		View v{}; Entry e{};
 		if(&current==&candidate || !codec.decode(board,geometry,current,scratch,v) || !Backup::decode(codec,board,incoming,scratch,e)){ return S::Invalid; }
 		if(v.revision!=revision){ return S::Conflict; }

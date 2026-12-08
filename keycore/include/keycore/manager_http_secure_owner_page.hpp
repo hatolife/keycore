@@ -29,12 +29,18 @@ template<class Port,class Ui=ManagerHttpOwnerUi> class ManagerHttpSecureOwnerPag
 		if(r.context && r.matches && r.matches({true,{paths[5],std::strlen(paths[5])},{}})){ return restrictRoute(r,oathWithBindings,paths,6); }
 		return restrictRoute(r,oath,paths,5);
 	}
-	const ManagerHttpRoute routes_[5];
-	ManagerHttpRouter<5> router_;
-	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
+	static bool passkeys(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/passkeys-cm-authenticate") || r.path.equals("/api/v1/passkeys-open") || r.path.equals("/api/v1/passkeys-read") || r.path.equals("/api/v1/passkeys-delete-prepare") || r.path.equals("/api/v1/passkeys-delete-auth-begin") || r.path.equals("/api/v1/passkeys-delete-commit") || r.path.equals("/api/v1/passkeys-delete-cancel")); }
+	static ManagerHttpRoute passkeyRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/passkeys-cm-authenticate","/api/v1/passkeys-open","/api/v1/passkeys-read","/api/v1/passkeys-delete-prepare","/api/v1/passkeys-delete-auth-begin","/api/v1/passkeys-delete-commit","/api/v1/passkeys-delete-cancel"}; return restrictRoute(r,passkeys,paths,7); }
+	// 既存のUI型との互換性を維持し、明示選択されたページだけにパスキー経路を登録する。
+	template<class U> static constexpr auto passkeysEnabled(int)->decltype(U::PasskeysEnabled){ return U::PasskeysEnabled; }
+	template<class U> static constexpr bool passkeysEnabled(long){ return false; }
+	static constexpr bool PasskeysEnabled=passkeysEnabled<Ui>(0);
+	const ManagerHttpRoute routes_[6];
+	ManagerHttpRouter<6> router_;
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
 	bool allowed(const ManagerHttpPeer& p){ return ready() && p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}); }
 public:
-	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{}},router_(access,routes_){}
+	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{}},router_(access,routes_){}
 	ManagerHttpSecureOwnerPage(const ManagerHttpSecureOwnerPage&)=delete;
 	ManagerHttpSecureOwnerPage& operator=(const ManagerHttpSecureOwnerPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }

@@ -4,5 +4,5 @@ variant=one-shot-override
 variant=compact-history
 variant=runtime-stack
 variant=runtime-memory
-source=537063c22e9e360c0450ebbad29bf033122cf53b
-request=0050-static-usb-and-credential-load
+source=f1596dfb60a04f2c961ec6b987dc2fc0af29a39e
+request=0082-restore-m4-memory

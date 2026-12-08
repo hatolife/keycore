@@ -48,6 +48,10 @@ def stage_credential_entropy(fido, sdk, replace, include_api):
         }
         else { res_APDU_size = key_size; }""")
     replace(path, "        mbedtls_mpi_free(&s);\n    }\n    else if (p1 == 0x02)", "        mbedtls_mpi_free(&s);\n        if (ret != 0) return SW_EXEC_ERROR();\n    }\n    else if (p1 == 0x02)")
+    # 救済署名・公開鍵計算の前にも主要源を再確認し、障害中の応答を拒否する。
+    replace(path, '        if (!rescue_require_user_presence()) {\n            return SW_CONDITIONS_NOT_SATISFIED();\n        }\n        mbedtls_ecp_keypair ecp;', '        if (!rescue_require_user_presence()) {\n            return SW_CONDITIONS_NOT_SATISFIED();\n        }\n        if (keycore_rng_reseed() != 0) return SW_EXEC_ERROR();\n        mbedtls_ecp_keypair ecp;')
+    replace(path, '        // Return public key\n        if (apdu.nc != 0) {\n            return SW_WRONG_LENGTH();\n        }', '        // Return public key\n        if (apdu.nc != 0) {\n            return SW_WRONG_LENGTH();\n        }\n        if (keycore_rng_reseed() != 0) return SW_EXEC_ERROR();')
+    replace(path, '    if ((p1 == 0x01 || p1 == 0x02) && keycore_rng_available() != 0) { res_APDU_size = 0; return SW_EXEC_ERROR(); }\n    return SW_OK();', '    if ((p1 == 0x01 || p1 == 0x02) && keycore_rng_available() != 0) { mbedtls_platform_zeroize(res_APDU, res_APDU_size); res_APDU_size = 0; return SW_EXEC_ERROR(); }\n    return SW_OK();')
     # 外部鍵の鍵交換では必須再シードを行い、応答完成までセッションを有効化しない。
     path = fido / 'cbor_vendor.c'
     include_api(path)

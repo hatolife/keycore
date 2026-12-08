@@ -8,6 +8,7 @@ template<std::size_t N> class LocalCapture {
 	std::uint32_t requested_=0,suppressed_=0,last_=0;
 	bool ready_=false,scanned_=false;
 public:
+	bool requested() const{ return requested_!=0; }
 	void request(std::uint32_t mask){
 		if(mask&~Allowed){ mask=0; }
 		if(mask!=requested_){ requested_=mask; ready_=false; }

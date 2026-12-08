@@ -1,4 +1,5 @@
 #include "manager_owner_anchored_log.hpp"
+#include "../keyboards/ss44/fido_presence_anchored_store.hpp"
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
 #include <mbedtls/md.h>
 #else
@@ -72,4 +73,42 @@ void testLog(){
 	CHECK(anchor.current.revision==202 && log.load(out)==S::Ready && out==b);
 	{ Flash old=baseline; Log reboot(old,auth,anchor); CHECK(reboot.load(out)==S::Fault); }
 }
-int main(){ testLog(); std::cout<<"owner anchored log PASS\n"; }
+void testFidoPolicy(){
+	using namespace ss44;
+	using PolicyLog=ManagerOwnerAnchoredLog<16,256,Flash,Auth,Anchor>;
+	Auth auth; auth.key.fill(0x73); Flash flash; Anchor anchor;
+	bool virgin=false; auto manufacturing=[&](){ return virgin; }; auto yes=[](){ return true; };
+	using Store=FidoPresenceAnchoredStore<256,Flash,Auth,Anchor,decltype(manufacturing)>;
+	PolicyLog log(flash,auth,anchor); Store store(log,manufacturing);
+	const FidoPresenceConfig initial{},next{{PresenceMode::Key,1,0}};
+	FidoPresenceConfig out=next;
+	CHECK(!store.load(out,ConfigApprovalKeys,yes) && out.presence.keys==1);
+	CHECK(store.provisionDefault(ConfigApprovalKeys,yes)==W::Denied);
+	virgin=true; CHECK(store.provisionDefault(ConfigApprovalKeys,yes)==W::Saved); virgin=false;
+	CHECK(store.load(out,ConfigApprovalKeys,yes) && out.presence.keys==FidoPolicy.keys);
+	CHECK(store.replace(next,initial,ConfigApprovalKeys,yes)==W::Conflict);
+	CHECK(store.replace(initial,next,1,yes)==W::Failed);
+	const auto oldFlash=flash; const auto oldAnchor=anchor;
+	// 非現用画像の全書込み境界で旧方針を維持する。
+	for(unsigned cut=0;cut<=256;++cut){
+		Flash f=oldFlash; Anchor a=oldAnchor; f.budget=cut; PolicyLog writer(f,auth,a); Store s(writer,manufacturing);
+		const auto r=s.replace(initial,next,ConfigApprovalKeys,yes); PolicyLog reboot(f,auth,a); Store restored(reboot,manufacturing);
+		CHECK(restored.load(out,ConfigApprovalKeys,yes));
+		if(cut==256){ CHECK(r==W::Saved && out.presence.keys==1); }
+		else{ CHECK(r==W::Failed && out.presence.keys==FidoPolicy.keys); }
+	}
+	for(bool committed:{false,true}){
+		Flash f=oldFlash; Anchor a=oldAnchor; a.result=OwnerAnchorWrite::Uncertain; a.uncertainSaved=committed;
+		PolicyLog writer(f,auth,a); Store s(writer,manufacturing);
+		CHECK(s.replace(initial,next,ConfigApprovalKeys,yes)==W::Uncertain && s.faulted() && !s.load(out,ConfigApprovalKeys,yes));
+		PolicyLog reboot(f,auth,a); Store restored(reboot,manufacturing);
+		CHECK(restored.load(out,ConfigApprovalKeys,yes) && out.presence.keys==(committed?1u:FidoPolicy.keys));
+	}
+	CHECK(store.replace(initial,next,ConfigApprovalKeys,yes)==W::Saved && store.load(out,ConfigApprovalKeys,yes) && out.presence.keys==1);
+	{ Flash f=oldFlash; PolicyLog reboot(f,auth,anchor); Store restored(reboot,manufacturing); CHECK(!restored.load(out,ConfigApprovalKeys,yes) && restored.faulted()); }
+	// 真正なMACでも構造不正な方針は拒否し、自動的な既定値復帰をしない。
+	PolicyLog::Payload image{},bad{}; CHECK(log.load(image)==S::Ready); CHECK(log.append(&image,bad,yes)==W::Saved);
+	CHECK(!store.load(out,ConfigApprovalKeys,yes) && out.presence.keys==1 && store.faulted());
+	virgin=true; CHECK(store.provisionDefault(ConfigApprovalKeys,yes)==W::Uncertain);
+}
+int main(){ testLog(); testFidoPolicy(); std::cout<<"owner anchored log PASS\n"; }

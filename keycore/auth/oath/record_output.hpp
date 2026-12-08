@@ -14,12 +14,16 @@ class OathRecordOutput {
 public:
 	template<class Store,class Grant,class Live,class Calculate> bool get(Store& store,OathClock& clock,std::uint64_t id,OathOutput output,const OathOutputPolicy& policy,std::uint64_t now,Grant grant,Live live,Calculate calculate,std::uint32_t& code,unsigned& digits,OathCodeWindow* window=nullptr){
 		OathCodeWindow validity{}; unsigned length=0; std::uint32_t result=0; OathCodeCleanup cleanup(result);
-		const bool ok=gate_.get(id,output,policy,now,grant,live,[&](std::uint64_t selected,std::uint32_t& candidate){
+		OathEvidence recordEvidence{};
+		const auto consume=[&](std::uint64_t selected,OathOutput mode,OathEvidence& evidence){
+			if(!grant(selected,mode,evidence)){ return false; } recordEvidence=evidence; return true;
+		};
+		const bool ok=gate_.get(id,output,policy,now,consume,live,[&](std::uint64_t selected,std::uint32_t& candidate){
 			bool called=false,verified=false;
 			const bool read=store.withRecord(selected,[&](const std::uint8_t* data,std::size_t size,std::uint64_t generation){
 				if(called){ verified=false; return false; } called=true;
 				OathRecordView v;
-				if(!generation || !live(selected,output) || !viewOathRecord(data,size,v,true) || !oathSelected(v.kind)){ return false; }
+				if(!generation || !live(selected,output) || !viewOathRecord(data,size,v,true) || !oathSelected(v.kind) || !v.policy.allows(output,recordEvidence)){ return false; }
 				auto counter=v.counter;
 				if(v.kind==OathKind::Totp){ if(!clock.readCounter(now,v.period,counter)){ return false; } }
 				else if(counter==UINT64_MAX){ return false; }

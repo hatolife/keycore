@@ -18,8 +18,9 @@ template<class Board,class Runtime,class Store> class ManagerNcm {
 	using Link=keycore::ManagerTinyUsbNcmLink;
 	struct Port {
 		Board& board; Link& link; Access& access;
+		keycore::ManagerNcmSyncedEpoch epoch{};
 		std::uint32_t clock(){ return board.clock(); }
-		bool ready(){ return link.sample().ready && board.ready(); }
+		bool ready(){ return epoch.allows(link.sample()) && board.ready(); }
 		bool random(std::uint8_t* p,std::size_t size){ return ready() && board.random(p,size) && ready(); }
 		bool idle(std::uint32_t now){ return ready() && access.mode()==Mode::Basic && board.idle(now); }
 		bool guard(){ return idle(clock()); }
@@ -53,7 +54,7 @@ public:
 	ManagerNcm(const ManagerNcm&)=delete;
 	ManagerNcm& operator=(const ManagerNcm&)=delete;
 	bool start(const std::uint8_t* mac){ if(!attempted_){ attempted_=true; lwip_init(); started_=network_.start(mac); } return started_; }
-	void reset(){ approval_.reset(); coordinator_.invalidate(); entry_.reset(); if(access_.mode()!=Mode::Restricted){ access_.stop(); } }
+	void reset(){ approval_.reset(); coordinator_.invalidate(); owner_.lock(); entry_.reset(); if(access_.mode()!=Mode::Restricted){ access_.stop(); } }
 	void beforeScan(std::uint32_t now){ expire(); board_.capture(approval_.beforeScan(now,port_.ready() && access_.mode()==Mode::Basic)); }
 	void afterScan(std::uint32_t now){
 		expire(); LocalPhysicalSample sample{};
@@ -79,7 +80,12 @@ public:
 	bool writeCheck(){ return writeWindow_ && port_.guard() && coordinator_.activeWritePermitted(port_.clock()); }
 	bool waiting() const{ return approval_.waiting(); }
 	bool writing() const{ return coordinator_.writeActive(); }
-	void poll(){ if(started_){ expire(); network_.poll(); sys_check_timeouts(); } }
+	void poll(){
+		if(!started_){ return; }
+		// NCM再初期化後は旧承認を失効してから、新しいリンク世代の通信を開始する。
+		if(port_.epoch.sync(link_.sample())){ reset(); }
+		expire(); network_.poll(); sys_check_timeouts();
+	}
 	void usbReset(){ link_.reset(); }
 	void alternate(bool enabled){ link_.alternate(enabled); }
 	bool receive(const std::uint8_t* src,std::uint16_t size){ return network_.receive(src,size); }

@@ -15,7 +15,7 @@ template<std::size_t KeymapBytes,std::size_t MaxDanceEntries,std::size_t MaxEntr
 	Codec legacy_;
 public:
 	using Payload=typename LegacySnapshot::Payload;
-	static constexpr std::size_t KeymapSize=KeymapBytes, MaxDanceSize=Codec::MaxDanceBytes;
+	static constexpr std::size_t KeymapSize=KeymapBytes, MaxDanceSize=Codec::MaxDanceBytes, LegacyImageBytes=Codec::ImageBytes;
 	struct Entry {
 		HistoryResizeEntry info{};
 		std::uint8_t nameLength=0;
@@ -47,6 +47,11 @@ public:
 		if(!board || !validateKeymapImage(map_,board,e.keymap,KeymapBytes) || e.danceSize<16 || e.danceSize>Codec::MaxDanceBytes || !validateDanceImage(map_,board,e.dance,e.danceSize,MaxDanceEntries,n)){ return false; }
 		// KCIXなしは旧画像から移行した拡張なしの設定を表す。実行時に評価割当を復活させない。
 		return !e.extensionsSize ? !e.extensions : InputExtensionsImage::decode(board,map_.keys(),map_.layers(),reserved_,e.extensions,e.extensionsSize,scratch);
+	}
+	// KCHI v1の設定を複製せず借用し、旧形式に存在しない入力拡張を空として扱う。
+	bool viewLegacyConfiguration(std::uint32_t board,const std::uint8_t* in,std::size_t size,Entry& out) const{
+		out={}; typename Codec::View v{}; if(!legacy_.view(board,in,size,v)){ return false; }
+		out.keymap=v.keymap; out.dance=v.dance; out.danceSize=v.danceSize; return true;
 	}
 	// 枠数の制約と実際の総バイト数を別に検査する。収まらない場合も必要サイズを返す。
 	std::size_t measure(std::uint32_t board,const HistoryCapacityGeometry& geometry,const View& v,InputExtensionsConfig& scratch) const{

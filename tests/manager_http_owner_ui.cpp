@@ -1,4 +1,5 @@
 #include <keycore/manager_http_secure_owner_page.hpp>
+#include <keycore/manager_http_passkey_ui.hpp>
 #include <array>
 #include <cstdlib>
 #include <iostream>
@@ -32,4 +33,30 @@ void testPage(bool emit){
 	CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call("/api/v1/owner-authenticate")==H::Denied && auth.calls==1);
 	if(emit){ std::cout<<response; }
 }
-int main(int argc,char** argv){ const bool emit=argc==2 && std::string(argv[1])=="--response"; testPage(emit); if(!emit){ std::cout<<"secure owner page PASS\n"; } }
+// 選択されていない機能や不完全なルート表では機密操作を公開しない。
+template<bool Oath> void testPasskeyPage(){
+	ManagerAccess access({true,true,false}); Port port; Route enroll,auth,vault,recover,oath,passkeys;
+	using Page=ManagerHttpSecureOwnerPage<Port,ManagerHttpPasskeyUi<Oath>>;
+	CHECK(access.select(M::Secure,true)); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,1};
+	const char csrf[]="0123456789abcdef0123456789abcdef"; std::array<char,5120> prefix{}; ManagerHttpView tail{}; std::size_t n=0;
+	ManagerHttpRequest get{false,{"/",1},{}};
+	auto render=[&](auto& p){ return p.render(get,peer,csrf,prefix.data(),prefix.size(),n,&tail); };
+	Page missing(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route()); CHECK(!render(missing) && !n);
+	auto partial=passkeys.route(); partial.matches=[](const ManagerHttpRequest& r){ return !r.path.equals("/api/v1/passkeys-delete-auth-begin"); };
+	Page incomplete(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),partial); CHECK(!render(incomplete) && !n);
+	ManagerHttpSecureOwnerPage<Port> normal(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route());
+	CHECK(render(normal)); normal.responseComplete(peer.connection,true); ++peer.connection;
+	const char* path="/api/v1/passkeys-open"; CHECK(normal.api({true,{path,std::strlen(path)},{}},peer,5,nullptr,0,n)==H::NotFound && !passkeys.calls); normal.responseComplete(peer.connection,true);
+	Page page(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route()); ++peer.connection;
+	CHECK(render(page) && n<5120 && tail.size && page.permit(peer)); std::string response(tail.data,tail.size); CHECK(response.find("mountPasskeyPanel")!=std::string::npos); page.responseComplete(peer.connection,true);
+	auto call=[&](const char* op){ ++peer.connection; return page.api({true,{op,std::strlen(op)},{}},peer,5,nullptr,0,n); };
+	const char* paths[]={"/api/v1/passkeys-cm-authenticate","/api/v1/passkeys-open","/api/v1/passkeys-read","/api/v1/passkeys-delete-prepare","/api/v1/passkeys-delete-auth-begin","/api/v1/passkeys-delete-commit","/api/v1/passkeys-delete-cancel"};
+	for(const auto* op:paths){ CHECK(call(op)==H::Ok && page.permit(peer)); page.responseComplete(peer.connection,true); }
+	CHECK(passkeys.calls==7 && !auth.calls && !enroll.calls && !vault.calls);
+	CHECK(call("/api/v1/owner-authenticate")==H::Ok && auth.calls==1); page.responseComplete(peer.connection,true);
+	CHECK(call("/api/v1/oath-list")== (Oath?H::Ok:H::NotFound)); page.responseComplete(peer.connection,true);
+	CHECK(call("/api/v1/raw-ctap")==H::NotFound); page.responseComplete(peer.connection,true);
+	CHECK(call(path)==H::Ok); port.trusted=false; CHECK(!page.permit(peer)); port.trusted=true; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true); CHECK(passkeys.failed==1);
+	page.channelClosed(1); CHECK(passkeys.closed==1); CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call(path)==H::Denied);
+}
+int main(int argc,char** argv){ const bool emit=argc==2 && std::string(argv[1])=="--response"; testPage(emit); if(!emit){ testPasskeyPage<false>(); testPasskeyPage<true>(); std::cout<<"secure owner page PASS\n"; } }

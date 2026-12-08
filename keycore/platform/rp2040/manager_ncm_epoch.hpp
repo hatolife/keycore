@@ -24,4 +24,15 @@ public:
 		return {epoch_,online_};
 	}
 };
+// 外側の管理タスクが同期済みの世代だけを走査・承認・Flash許可へ渡す。
+// USBコールバックからは同期しない。resetとalternate再開がpoll間に完了しても旧許可を再使用しない。
+class ManagerNcmSyncedEpoch {
+	ManagerNcmLinkState state_{};
+public:
+	bool sync(ManagerNcmLinkState state){
+		const bool changed=state_.generation!=state.generation || state_.ready!=state.ready;
+		state_=state; return changed;
+	}
+	bool allows(ManagerNcmLinkState state) const{ return state.ready && state_.ready && state.generation && state.generation==state_.generation; }
+};
 }
