@@ -48,6 +48,16 @@ def main():
 		assert page.get_by_label('HID Usage',exact=True).input_value() == '4'
 		page.get_by_label('Layer ID',exact=True).select_option('1')
 		assert 'B' in key5.inner_text() and key5.get_attribute('aria-pressed') == 'true'
+		page.get_by_label('割当の種類',exact=True).select_option('modtap')
+		page.get_by_label('キー名',exact=True).select_option('6')
+		page.get_by_label('Alt',exact=True).check()
+		page.get_by_role('button',name='キー割当を編集候補に反映').click()
+		assert 'C / Alt' in key5.inner_text()
+		assert page.get_by_label('Modifier mask',exact=True).input_value() == '4'
+		page.get_by_label('割当の種類',exact=True).select_option('normal')
+		page.get_by_label('Alt',exact=True).uncheck()
+		page.get_by_role('button',name='キー割当を編集候補に反映').click()
+		assert 'C' in key5.inner_text() and 'Alt' not in key5.inner_text()
 		page.get_by_label('HID Usage',exact=True).fill('6')
 		page.get_by_role('button',name='編集を反映',exact=True).click()
 		assert 'C' in key5.inner_text()
@@ -55,18 +65,47 @@ def main():
 		page.get_by_label('Key ID',exact=True).select_option('27')
 		assert key5.get_attribute('aria-pressed') == 'false'
 		assert page.locator('[data-key-id="27"]').get_attribute('aria-pressed') == 'true'
+		nav = page.get_by_role('navigation',name='設定区分')
+		assert nav.get_by_role('button',name='キーマップ').get_attribute('aria-pressed') == 'true'
+		assert not page.get_by_label('判定時間 (ms)',exact=True).is_visible()
+		nav.get_by_role('button',name='入力時間・拡張').click()
+		assert not key5.is_visible()
 		page.get_by_text('詳細設定 (KCIX JSON)',exact=True).click()
+		page.get_by_label('Tap Hold判定時間 (ms)',exact=True).fill('440')
+		nav.get_by_role('button',name='Tap Dance',exact=True).click()
+		assert page.get_by_label('判定時間 (ms)',exact=True).is_visible()
+		nav.get_by_role('button',name='入力時間・拡張').click()
+		assert page.get_by_label('Tap Hold判定時間 (ms)',exact=True).input_value() == '440'
+		nav.get_by_role('button',name='Tap Dance',exact=True).click()
+		assert page.get_by_role('button',name='変更を予約').is_visible()
+		assert page.get_by_role('button',name='Flash保存を予約').is_visible()
+		assert '未適用' in page.locator('.manager-state').inner_text()
 		page.get_by_label('判定時間 (ms)',exact=True).fill('350')
 		page.get_by_role('button',name='Tap Dance時間を編集候補に反映').click()
 		assert 'Tap Dance時間を編集済み' in page.get_by_role('status').inner_text()
+		page.get_by_text('Tap Dance割当の新規登録・編集・削除',exact=True).click()
+		page.get_by_label('Dance対象キー',exact=True).select_option('2')
+		page.get_by_label('Dance対象レイヤー',exact=True).select_option('1')
+		page.get_by_label('Tap回数',exact=True).select_option('2')
+		page.get_by_label('Tap 1 キー名',exact=True).select_option('4')
+		page.get_by_label('Tap 2 キー名',exact=True).select_option('5')
+		page.get_by_label('Hold 2を指定',exact=True).check()
+		page.get_by_label('Hold 2 Alt',exact=True).check()
+		page.get_by_role('button',name='Tap Dance割当を編集候補に反映').click()
+		assert 'Tap Dance割当を編集済み' in page.get_by_role('status').inner_text()
+		assert page.get_by_label('対象割当',exact=True).locator('option[value="1:2"]').count() == 1
+		page.get_by_role('button',name='選択したTap Dance割当を削除').click()
+		assert page.get_by_label('対象割当',exact=True).locator('option[value="1:2"]').count() == 0
 		# 長い設定差分や折り畳みを開いた状態でも画面外にはみ出さない。
 		page.evaluate("document.querySelector('#editor ul').append(Object.assign(document.createElement('li'),{textContent:'A'.repeat(1024)}))")
 		for scheme in ('light','dark'):
 			page.emulate_media(color_scheme=scheme)
 			for width in (320,375,768,1200):
 				page.set_viewport_size({'width':width,'height':800})
-				assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (scheme,width,page.evaluate('document.documentElement.scrollWidth'))
-				assert page.evaluate('''()=>Array.from(document.querySelectorAll('#editor button,#editor input,#editor textarea,#editor select')).filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})'''), (scheme,width)
+				for section in ('キーマップ','入力時間・拡張','Tap Dance','インポート'):
+					nav.get_by_role('button',name=section,exact=True).click()
+					assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (scheme,width,section,page.evaluate('document.documentElement.scrollWidth'))
+					assert page.evaluate('''()=>Array.from(document.querySelectorAll('#editor button,#editor input,#editor textarea,#editor select')).filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})'''), (scheme,width,section)
 		page.keyboard.press('Tab')
 		assert page.evaluate('document.activeElement.matches(":focus-visible")')
 		browser.close()

@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。Tap優先KCIX/Manager/履歴ホスト合格。通常製品配線/資源・最新ARM残り。実保護Storeは0114。
+進捗: SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。Tap優先・Manager UI更新の関連GCC/Clang回帰・M4計測ARM合格。通常製品配線/資源・実機残り。実保護Storeは0114。
 
 目的: 0019の初期共通UF2完了後に残るボード側の製品配線を担当する。既存初期構成の回帰を維持する。
 
@@ -104,3 +104,9 @@
 TapOnPressをKCIX v5として選択式に接続。offset7の上位bit=1でTap優先、下位7bitは従来の通常デバウンス0〜100ms。旧版1〜4はHoldOnPress、Tap優先無効時は従来の正規形を維持する。最大1112B、KCHI v2/KCH v2の容量は不変。C++/JS/Python検証を同じ条件に更新し、Masterの適用・読戻し・履歴候補・再起動復元に接続。KCIXなしの旧履歴では既定方針に戻る。Vial変換は推定で有効化しない。ManagerにHold優先/Tap優先の選択を追加し、既存の物理承認付きRAM適用と明示Flash保存を共用する。旧FWはv5拒否のため、復帰時はv5を含まない対応バックアップが必要。物理承認・Tap Danceの判定は変更しない。
 
 GCC/Clang C++14 ASan/UBSanでSS44複合入力・可変長履歴各2/2、KCIXの単体/JS相互運用各合格。KCH/KCEのPython/C++相互運用は旧形式と新Tap優先形式を各合格。Node画面4/4・Codec合格、Python履歴文書6/6、Vial移行12/13合格（native decoder未指定で1 skip）。GCCの設定/履歴HTTPページ2/2合格。KCIX試験はSS44全拡張CMake/test-local.shにも登録。生成同期・issue一覧再生成/--check合格。ARM再生成、実WSL、実ブラウザ、実機入力感は未確認。高速修飾のトレードオフを明記し、通常版の既定は変更せず状態は作業中。
+
+## 2026-12-09 Tap優先・Manager更新のM4計測版
+
+main 221e36e35d0cfa7df3d7b0bde5e474ce3e59dcd8 の公開ソース1034ファイル（artifact 16227800977に今回の3コミットを適用）をGit blobパス集約値FNV-1a 64bit 788613b61f16b212でGit treeと照合し一致。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各12/12（共通keyboard/tap_dance/HTTP応答/Basic・History・Owner・OATH UI 7件、SS44全拡張のKCIX・複合入力・compact履歴・設定/履歴HTTPページ5件）。KCIX C++/JS、KCH/KCE Python/C++相互運用も両コンパイラ合格。0024のNode画面、実DOM・CSS/CSP試験も参照。全体回帰ではなく変更関連の回帰である。
+
+生成専用[run 48184610603](https://github.com/hatolife/keycore/actions/runs/48184610603) のsource/buildジョブ成功。生成コミット3f278ea6a25080a5b2fe762ea360b541b09c69b9、main 221e36e相当。無関係な生成要求を維持し、対象ワークフロー1件のみ起動。artifact 16229465482、ZIP SHA256 257978f4b622a164cc80cceabdbb2097eaf149bbf4aec42b26d4894d0bed67e1、UF2 SHA256 d36ff5dceb7665e41715b4cf4e8f89fbc7d3578d7e730ba258a0a5287d46b002、ELF SHA256 28339954129569262703a8ad87033d2c2675f47a34096068d8dd509e0952870e。ローカルでZIP/UF2ハッシュ、KCH v2更新境界2973ブロック、ELF再解析/添付レポート一致・8/16KiB予約を確認。Flash 761088/999424B（76.153%）、ALLOC RAM 244440/270336B、ヒープアドレス範囲17700B。個別フレーム2758件、無制限動的0、最大6792B。前回計測版よりFlash13056B増加、静的RAM配置・ヒープ範囲は同じ。ランタイム安全予算・実機操作感は未確認。通常版の既定・独立アンカー依存機能の保護条件は変更しない。0073に評価候補を記録し、通常製品統合は作業中。

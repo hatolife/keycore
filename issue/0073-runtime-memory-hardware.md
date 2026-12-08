@@ -2,7 +2,7 @@
 
 親: [0113](0113-m4-hardware-acceptance.md)
 状態: 作業中
-進捗: 新version 3評価UF2/ELF再生成・境界検査・WSL診断資料集約済み。実機高水位・割当故障/並行負荷・長時間試験未実施。
+進捗: Tap優先/Manager UI更新のversion 3評価UF2/ELF生成・境界検査済み。実機高水位・割当故障/並行負荷・長時間試験未実施。
 
 関連: [0029](0029-firmware-size.md)、[0022](0022-pre-hardware-validation.md)、[0050](0050-runtime-memory.md)
 
@@ -83,3 +83,7 @@ WSL模擬試験5/5（両M4モードの資料とSHA256/元パス、欠落ELF、�
 ## 2026-12-08 最新の隔離M4計測候補
 
 0050の[run 48067412670](https://github.com/hatolife/keycore/actions/runs/48067412670)、artifact 16170389968（生成ee294a0、main 052b152相当）を受入候補に追加。UF2 SHA256 073c22c57b0c1edf50fb1205b6b27a50ef93d2d0841a928f28f15d410fb027ed、ELF SHA256 0892b93f9704237f785a58577b563bb74aa5bf7fce2f4bf685057f0dc0c25db7。ローカルでZIP/UF2・ELF再解析一致・KCH v2更新境界・8/16KiB予約を確認。Flash 748032B、ALLOC RAM 244440B、ヒープアドレス範囲17700B。詳しい識別値は0050と[実機受入手順](../docs/m4-hardware-acceptance.md)に記載。古いversion 1の手順をversion 3の数値JSON取得/検査に更新し、M4/M6の実機受入境界と初回不完全コミットの復旧注意を合わせた。実機書込み・高水位測定・割当故障復帰・長時間評価は未実施。状態は作業中。
+
+## 2026-12-09 最新UI・Tap優先を含む隔離評価候補
+
+0101の[run 48184610603](https://github.com/hatolife/keycore/actions/runs/48184610603)、artifact 16229465482（生成3f278ea、main 221e36e相当）を追加。UF2 SHA256 d36ff5dceb7665e41715b4cf4e8f89fbc7d3578d7e730ba258a0a5287d46b002、ELF SHA256 28339954129569262703a8ad87033d2c2675f47a34096068d8dd509e0952870e。Flash 761088B、ALLOC RAM 244440B、ヒープ範囲17700B、core0/core1予約8192/16384B。実ELF再解析・KCH v2更新境界2973ブロック・UF2ハッシュ合格。[実機受入手順](../docs/m4-hardware-acceptance.md)の候補を更新。実機書込み・高水位・故障復帰・長時間評価は未実施。実行時予算を確定せず、通常利用向けとは扱わない。状態は作業中。
