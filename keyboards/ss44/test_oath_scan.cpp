@@ -34,16 +34,16 @@ struct Session { bool held=false; bool blocked() const{ return held; } };
 struct Service {
 	OathPhysicalTrigger trigger;
 	MasterFixture& master;
-	bool available=true,drain=false;
+	bool available=true,drain=false,pressReady=false;
 	std::uint64_t lease=1,selected=0;
 	unsigned queued=0;
 	bool physicalHidAvailable(){ return available; }
 	void cancelPhysicalInput(){ trigger.cancel(); }
-	template<class B,class S,class U,class L,class E> bool samplePhysicalHid(const B& b,std::uint64_t pressed,S& s,U usb,L layer,E eligible){
-		const auto result=trigger.sample(b,{usb(),lease,b.generation(),layer(),1,1},pressed,master.now,eligible());
+	template<class B,class S,class U,class L,class E,class R> bool samplePhysicalHid(const B& b,std::uint64_t pressed,S& s,U usb,L layer,E eligible,R ready){
+		const auto result=trigger.sample(b,{usb(),lease,b.generation(),layer(),1,1},pressed,master.now,eligible(),ready());
 		if(!result.id){ return false; } selected=result.id; ++queued; s.held=true; return true;
 	}
-	template<class S,class U,class B,class L,class E> void tickHid(S& s,U,const B&,L,E eligible){ if(s.held && !eligible()){ drain=true; } if(drain){ return; } }
+	template<class S,class U,class B,class L,class E,class R> void tickHid(S& s,U,const B&,L,E eligible,R ready){ if(s.held && !eligible()){ drain=true; } pressReady=s.held && !drain && ready(); }
 };
 struct Fixture {
 	MasterFixture master;
@@ -51,16 +51,17 @@ struct Fixture {
 	Session session;
 	OathKeyBindings<4> bindings;
 	OathScan scan;
-	bool eligible=true,remote=true;
+	bool eligible=true,remote=true,waiting=false;
 	std::uint32_t reserved=1u<<20;
 	std::uint64_t usb=1;
 	Fixture(){ CHECK(bindings.set(0,3,11) && bindings.set(0,4,22)); }
+	SplitReleaseState remoteState() const{ if(!remote){ return SplitReleaseState::Unavailable; } if(waiting){ return SplitReleaseState::Waiting; } return SplitReleaseState::Released; }
 	bool step(std::uint32_t raw){
 		master.now+=5; master.raw=raw; scan.beforeScan(master,service,bindings,session,master.now,reserved,eligible && remote);
-		master.scan(); return scan.afterScan(master,service,bindings,session,[&](){ return master.now; },[&](){ return usb; },[&](){ return eligible; },[&](){ return remote; });
+		master.scan(); return scan.afterScan(master,service,bindings,session,[&](){ return master.now; },[&](){ return usb; },[&](){ return eligible; },[&](){ return remoteState(); });
 	}
 	void steps(std::uint32_t raw,unsigned n=2){ for(unsigned i=0;i<n;++i){ CHECK(!step(raw)); } }
-	bool normal(){ return scan.allowNormalReport(master,service,bindings,session,[&](){ return master.now; },[&](){ return usb; },[&](){ return eligible; },[&](){ return remote; }); }
+	bool normal(){ return scan.allowNormalReport(master,service,bindings,session,[&](){ return master.now; },[&](){ return usb; },[&](){ return eligible; },[&](){ return remoteState(); }); }
 };
 void testCapture(){
 	Fixture f; const auto key=1u<<3;
@@ -84,4 +85,15 @@ void testArbitration(){
 	CHECK(f.bindings.set(0,18,55)); CHECK(!oathCaptureMask(f.bindings,0,0)); CHECK(f.bindings.set(0,18,0));
 	CHECK(f.bindings.set(0,KeysPerSide,55)); CHECK(!oathCaptureMask(f.bindings,0,0)); CHECK(!oathCaptureMask(f.bindings,Layers,0));
 }
-int main(){ testCapture(); testArbitration(); std::cout<<"SS44 OATH scan PASS\n"; }
+void testWaiting(){
+	Fixture f; const auto key=1u<<3;
+	f.steps(0,3); f.waiting=true; f.steps(key); f.steps(0,4);
+	CHECK(!f.service.queued && !f.session.blocked() && f.master.forwarded.empty());
+	f.waiting=false; CHECK(f.step(0) && f.service.queued==1 && f.session.blocked());
+	f.waiting=true; CHECK(!f.normal() && !f.service.drain && !f.service.pressReady);
+	f.waiting=false; CHECK(!f.normal() && f.service.pressReady); f.session.held=false;
+	f.steps(0,3); f.steps(key); f.waiting=true; f.steps(0,4); f.steps(key); f.waiting=false; f.steps(0,4); CHECK(f.service.queued==1);
+	f.steps(key); f.waiting=true; f.steps(0,4); f.remote=false; f.steps(0); f.remote=true; f.waiting=false; f.steps(0,4); CHECK(f.service.queued==1);
+	f.steps(key); f.steps(0); CHECK(f.step(0) && f.service.queued==2);
+}
+int main(){ testCapture(); testArbitration(); testWaiting(); std::cout<<"SS44 OATH scan PASS\n"; }

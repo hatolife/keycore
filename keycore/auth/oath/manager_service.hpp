@@ -87,14 +87,14 @@ public:
 	// デバウンス済みの専用ローカル走査だけを渡す。通常アクションと他の物理承認を抑止した状態をeligibleで確認する。
 	// このStoreはOATH専用台帳とし、用途限定鍵は同じ台帳のDEKを解除する。一般Manager保存庫の鍵を流用しない。
 	// 選択証拠は内部で一度だけ生成・消費し、外部から選択IDや解除世代を注入する入口を設けない。
-	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible){
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible,class CanAcquire> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible,CanAcquire canAcquire){
 		const auto current=clock_();
 		if(!coordinator_.usesAccess(access_) || !session.usesCoordinator(coordinator_) || session.blocked() || !time_.observe(current) || !eligible() || !coordinator_.physicalOtpAvailable(static_cast<std::uint32_t>(current))){ physical_.cancel(); return false; }
 		const OathPhysicalContext context{usbNow(),lifecycle_.featureLease(now()),bindings.generation(),layerNow(),coordinator_.fidoGeneration(),access_.generation()};
 		if(!context.fido || !context.generation){ physical_.cancel(); return false; }
-		const auto selected=physical_.sample(bindings,context,localPressed,current,true); if(!selected.id){ return false; }
+		const auto selected=physical_.sample(bindings,context,localPressed,current,true,canAcquire()); if(!selected.id){ return false; }
 		const OathHidScope scope{OathHidOrigin::Physical,selected.id,context.connection,context.lease,context.fido,context.binding,0,context.generation,0,context.layer};
-		const auto permit=[&](){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible()); };
+		const auto permit=[&](){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible() && canAcquire()); };
 		bool queued=false;
 		const bool ok=coordinator_.withPhysicalOtp([&](){ return now(); },permit,[&](auto guard){
 			return lifecycle_.withFeatureKeyGuarded(scope.lease,[&](){ return now(); },guard,[&](const SecretBuffer<32>& dek,auto keyGuard){
@@ -111,6 +111,9 @@ public:
 		});
 		if(!ok || !queued || !permit() || !session.seal(now())){ if(queued){ session.cancel(); } return false; }
 		if(!permit()){ session.cancel(); return false; } return true;
+	}
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible){
+		return samplePhysicalHid(bindings,localPressed,session,usbNow,layerNow,eligible,[](){ return true; });
 	}
 	// 同じ周期処理で両出力元を配送し、物理キー割当・レイヤー・入力排他・解除世代も毎回確認する。
 	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible,class CanPress> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,const OathKeyBindings<Capacity>& bindings,LayerNow layerNow,Eligible eligible,CanPress canPress){

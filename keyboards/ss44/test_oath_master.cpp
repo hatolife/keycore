@@ -12,11 +12,11 @@ struct Service {
 	bool available=true,draining=false;
 	bool physicalHidAvailable(){ return available; }
 	void cancelPhysicalInput(){ trigger.cancel(); }
-	template<class B,class S,class U,class L,class E> bool samplePhysicalHid(const B& b,std::uint64_t pressed,S& s,U usb,L layer,E eligible){
-		const auto result=trigger.sample(b,{usb(),1,b.generation(),layer(),1,1},pressed,now,eligible());
+	template<class B,class S,class U,class L,class E,class R> bool samplePhysicalHid(const B& b,std::uint64_t pressed,S& s,U usb,L layer,E eligible,R ready){
+		const auto result=trigger.sample(b,{usb(),1,b.generation(),layer(),1,1},pressed,now,eligible(),ready());
 		if(!result.id){ return false; } selected=result.id; s.held=true; return true;
 	}
-	template<class S,class U,class B,class L,class E> void tickHid(S& s,U,const B&,L,E eligible){ if(s.held && !eligible()){ draining=true; } }
+	template<class S,class U,class B,class L,class E,class R> void tickHid(S& s,U,const B&,L,E eligible,R){ if(s.held && !eligible()){ draining=true; } }
 };
 struct Fixture {
 	std::array<Action,KeyCount*Layers> map{};

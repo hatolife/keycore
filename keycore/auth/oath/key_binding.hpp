@@ -47,20 +47,20 @@ class OathPhysicalTrigger {
 	OathPhysicalContext context_{};
 	std::uint64_t last_=0,pressedAt_=0,id_=0;
 	unsigned key_=0;
-	bool seen_=false,armed_=false;
-	void reset(){ armed_=false; id_=0; key_=0; pressedAt_=0; }
+	bool seen_=false,armed_=false,released_=false;
+	void reset(){ armed_=released_=false; id_=0; key_=0; pressedAt_=0; }
 public:
 	static constexpr std::uint64_t MaxGapMs=100,MaxHoldMs=5000;
 	void cancel(){ reset(); seen_=false; context_={}; }
 	// 単独キーの新規押下と全解放を同じ世代内で検出し、一度だけ選択を返す。
-	template<std::size_t Capacity> OathPhysicalSelection sample(const OathKeyBindings<Capacity>& bindings,const OathPhysicalContext& c,std::uint64_t localPressed,std::uint64_t now,bool eligible){
+	template<std::size_t Capacity> OathPhysicalSelection sample(const OathKeyBindings<Capacity>& bindings,const OathPhysicalContext& c,std::uint64_t localPressed,std::uint64_t now,bool eligible,bool complete=true){
 		if(!eligible || !c.connection || !c.lease || c.layer>=32 || c.binding!=bindings.generation()){ cancel(); return {}; }
 		if(!seen_ || !(context_==c) || now<last_ || now-last_>MaxGapMs){ reset(); seen_=true; context_=c; last_=now; armed_=localPressed==0; return {}; }
 		last_=now;
 		if(id_){
 			if(now-pressedAt_>=MaxHoldMs || bindings.lookup(c.layer,key_)!=id_){ reset(); return {}; }
-			if(!localPressed){ const OathPhysicalSelection result{id_,key_,c}; reset(); armed_=true; return result; }
-			if(localPressed!=(std::uint64_t{1}<<key_)){ reset(); } return {};
+			if(!localPressed){ if(!complete){ released_=true; return {}; } const OathPhysicalSelection result{id_,key_,c}; reset(); armed_=true; return result; }
+			if(released_ || localPressed!=(std::uint64_t{1}<<key_)){ reset(); } return {};
 		}
 		if(!localPressed){ armed_=true; return {}; }
 		if(!armed_){ return {}; } armed_=false;
