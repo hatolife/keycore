@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 固定依存OATH22件・保護保存8件・SS44ホスト84件合格。NCM世代・Secure承認捕捉を接続。実通信/資源/製品配線残り。
+進捗: SS44追加機能86件・TLS4件・M4 ARM/履歴境界合格。NCM世代・Secure承認捕捉接続済み。実通信/保護Store・実行時資源/製品配線残り。
 
 目的: 0019の初期共通UF2完了後に残るボード側の製品配線を担当する。既存初期構成の回帰を維持する。
 
@@ -72,3 +72,10 @@
 - 0cf303e: ManagerPhysicalScopeを追加。従来のSettingsOnlyを既定として維持し、明示した評価構成のみ共通Coordinatorが物理承認を要求した対象を捕捉する。実Master走査/Coordinatorで所有者初回登録・復旧、削除、OTP機能解除/割当/出力、バックアップ取込みの承認を検証。再認証不足・承認不足・FIDO割込み・再利用・Basic/既定構成を拒否。GCC/Clang C++14 ASan/UBSan 2/2 PASS。製品のSecure有効化や保護Store接続は未実施。
 - ソースfa21218（生成物16138573789、SHA256一致）のSS44追加機能構成で厳格警告・ASan/UBSanを用いたGCC/ClangのCTest各42件、計84/84 PASS。NKRO・Combo/Macro・One Shot/Key Override・履歴/プロファイル・一般Tap/Hold時間・FIDO物理承認・旧初期版の保存/復元を含む。最新main全体と変更後の実NCM/ARMの合格ではない。物理承認追加試験は並行変更されたAccess/Coordinator/Fenceの実blobを照合して実行。
 - 0098は成立性評価完了、実独立アンカーの採用・実装は0092へ移管済み。0092に依存しない通常設定統合・Secure/共有認証の条件付き評価配線・資源削減・ホスト/ARM回帰を継続し、機密機能を有効化しない。0092依存の実保護Store/製品有効化と0113の実機は別途追跡する。0101は実通信・追加製品統合・資源/ARM回帰が残るため作業中を維持する。
+
+### 2026-12-08 M4統合ARM・固定依存通信回帰
+
+- artifact-build fea07b0（main 22bc5dfを基準）の生成専用run 47997698191が成功。ソース生成物16139132731とUF2生成物16139574722を取得し、SHA256・ソースリビジョン・変更4blobを照合。GCC/Clang C++14厳格警告・ASan/UBSanによるSS44追加機能CTestは各43件、計86/86 PASS（前回84件を更新）。履歴復元・電断境界を含む。
+- 同一ソースのtest-manager-tls-host.shで固定Mbed TLS 068ff080をローカルビルドし、実TLSサーバーと模擬TCP上のlwIP HTTPS接続のGCC/Clang計4/4 PASS。実lwIPループバックは固定ソース未取得のためSKIP。製品TLS・USB実機は未試験。
+- ARM GCC 13.2.1、NKRO/Combo/Macro/One Shot/Key Override/compact history/16KiB・8KiB stack構成。UF2実ペイロード762880B、Flash予算999424B、余裕236544B（76.332%使用）。SHA256SUMS一致、正式verify-history48-update --compact-historyで2980ブロック境界検証合格。RAM割当セクション237596B/270336B、リンク上のヒープアドレス範囲24544B、core0/1スタック予約8192/16384B。2748関数のスタック報告で無制限動的フレーム0、最大個別フレーム6792B。コールチェーン・実行時high-water・Secure追加時の資源保証ではない。
+- M4通常構成であり、Secure/OATH機密機能の製品有効化を行っていない。0092と実機を待たず継続できる実通信評価配線・追加機能の最終統合・全資格情報回帰・資源計測が残る。現在のmainは試験対象より先行しており、最新main全体合格とはしない。

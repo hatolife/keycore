@@ -172,7 +172,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0098](0098-rp2040-anchor-feasibility.md) | M4 | RP2040用保護保存・外部アンカー成立性評価 | 完了 | RP2040の資源・脅威・候補・寿命/費用評価完了。製品採用なし、独立アンカー実装・採用判断は0092へ移管。 | [0089](0089-expansion.md) |
 | [0099](0099-vial-extended-import.md) | M4 | Vial追加設定・未対応割当の移行 | 作業中 | 通常キー拡張・一般Tap/Hold時間のKCIX v3/Manager/永続化・局所回帰合格。デバウンス/固有挙動/最新回帰/ARM残り。 | [0089](0089-expansion.md) |
 | [0100](0100-presence-expansion.md) | M4 | 追加物理承認方式と保護設定の製品統合 | 作業中 | 0007の追加物理承認・保護設定・動的方針・追加製品回帰を継承。 | [0089](0089-expansion.md) |
-| [0101](0101-ss44-expansion-integration.md) | M4 | SS44追加機能の製品統合 | 作業中 | 固定依存OATH22件・保護保存8件・SS44ホスト84件合格。NCM世代・Secure承認捕捉を接続。実通信/資源/製品配線残り。 | [0089](0089-expansion.md) |
+| [0101](0101-ss44-expansion-integration.md) | M4 | SS44追加機能の製品統合 | 作業中 | SS44追加機能86件・TLS4件・M4 ARM/履歴境界合格。NCM世代・Secure承認捕捉接続済み。実通信/保護Store・実行時資源/製品配線残り。 | [0089](0089-expansion.md) |
 | [0102](0102-final-regression.md) | M3 | 最終回帰・実ブラウザHTTP受入（M1〜M3引継ぎ） | 作業中 | C++回帰・Linux ARM生成済み。Origin・全体回帰・0031一過性障害の確認残り。 | [0112](0112-m3-remaining.md) |
 | [0103](0103-wsl-acceptance.md) | M3 | WSL実環境一括ビルド受入（M1〜M3引継ぎ） | 作業中 | Linux all 13 UF2照合済み。実WSL basic/allの実行・結果記録待ち。 | [0112](0112-m3-remaining.md) |
 | [0104](0104-hardware-acceptance.md) | M3 | 初期実機受入の集約（M1〜M3引継ぎ） | 作業中 | 旧0064の初期実機受入を継承。子6件の結果・未採用理由・不具合対応の集約待ち。 | [0112](0112-m3-remaining.md) |
