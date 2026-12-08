@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fido2.cose import CoseKey
 from fido2.ctap import CtapError
 from fido2.ctap1 import Ctap1, ApduError
-from fido2.ctap2 import ClientPin, CredentialManagement, Ctap2
+from fido2.ctap2 import ClientPin, Config, CredentialManagement, Ctap2
 from fido2.hid import CTAPHID
 from ctap_smoke import connect, process, expect_error
 
@@ -21,7 +21,9 @@ def run(emulator, swtpm):
 	# 実デバイスと既存サービスには接続しない。
 	for port in (23211, 23212, 35962):
 		with socket.socket() as probe:
+			probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 			probe.bind(('127.0.0.1', port))
+			probe.listen(1)
 	with tempfile.TemporaryDirectory(prefix='keycore-oom-') as temp:
 		root = Path(temp)
 		(root / 'tpm').mkdir()
@@ -109,7 +111,7 @@ def check(dev, trigger, p):
 	try:
 		u2f.authenticate(challenge, app, reg.key_handle)
 	except ApduError as err:
-		assert err.code != 0x9000
+		assert err.code == 0x6400
 	else:
 		raise AssertionError('U2F allocation failure accepted')
 	assert not trigger.exists() and p.poll() is None
@@ -117,6 +119,16 @@ def check(dev, trigger, p):
 	print('U2F allocation failure rejected; signature recovered PASS', flush=True)
 	assert catalog_count() == 2
 	print('resident catalog unchanged PASS', flush=True)
+	# 設定の割当失敗でPINポリシーと既存PINが変化しないことを確認する。
+	before = ctap.get_info()
+	for n in (1, 2):
+		token = pin.get_pin_token(pin_value, ClientPin.PERMISSION.AUTHENTICATOR_CFG)
+		config = Config(ctap, pin.protocol, token)
+		fault(f'{n}:calloc:cbor_config', lambda: config.set_min_pin_length(6, [rp], force_change_pin=True))
+		after = ctap.get_info()
+		assert after.min_pin_length == before.min_pin_length and after.force_pin_change == before.force_pin_change
+		assert catalog_count() == 2
+	print('configuration allocation failures preserve PIN policy PASS', flush=True)
 
 
 def main():
