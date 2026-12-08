@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH共通処理・SS44左右応答待ちの取得/配送保留を周期試験。製品周期・鍵提供/保護保存・割当永続化・ARM残り。
+進捗: OATH左右通信の保留・キー割当画像を局所検証。製品周期・鍵提供/保護保存・割当認可/保存・ARM残り。
 
 ## 方針
 
@@ -309,3 +309,11 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_tinyusb_ke
 - [1559e5e](https://github.com/hatolife/keycore/commit/1559e5e5f7479aa6bd5c9e0057931fd262dc187d): 送信期限切れをtick前にも拒否。実SS44 Master/Matrix/キー処理・SplitBusMaster/Slave・OathScan/Triggerを模擬半二重ポートで周期接続し、連続ポーリングでの取得成立、待機時の新規数字停止、通信断時の中止を確認。USBとサービスはこの周期試験では模擬。実共通OathManagerService/Coordinator/Lifecycleの別結合試験では待機中のHOTP世代不変・配送排他・再開を確認。
 - GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan: oath_manager_service 2/2、oath_hid_session 2/2、split_raw_state 2/2、ss44_oath_scan 2/2、ss44_oath_master 6/6（6KRO、6KRO+FIDO、NKRO+FIDO）、既存split_protocol/transport/bus/remote_release/raw_release/oath_key_binding 12/12、計26/26 PASS。取得元・変更ソースのGit blob照合済み。サービス試験は既設Mbed TLS 3.6.5のzeroizeのみ。固定版全体試験・ARM・実機は未実施。
 - 残り: master.cpp実周期と通常HIDの配線、OATH専用の鍵提供/保護Store、Manager Secure入口、割当認可・永続化、全体回帰・ARM・実機。右側の証拠は入力競合防止に限定し物理承認として使用しない。分割通信自体を暗号認証された経路とはみなさない。追加状態の実ARM RAM費用は未測定。製品有効化は行わない。
+
+## 2026-12-08 個体専用OATHキー割当画像
+
+[9aa0a73](https://github.com/hatolife/keycore/commit/9aa0a7369bb600d8a36732b7a796d3bf9593fb43) でKCOB v1を追加。16Bヘッダー（版、ボードID、キー/レイヤー数、件数/容量）と容量ごとの10Bエントリ（レイヤー/物理キー/64bit論理ID）を正規順で固定長保存する。未使用領域はゼロ、重複位置・不正範囲・予約/未許可キー・未登録または削除済み論理IDを拒否。真正性と永続世代は外側の保護Storeが保証する契約。共有キーマップ・平文エクスポートには追加しない。認証済み画像の一括反映では期待RAM世代と許可を前後で照合し、同一画像でも新しい世代に進め旧物理選択を失効させる。失敗時は現用割当を変更しない。容量はテンプレートで与え、製品の割当数/Flash配置は未確定。
+
+GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_image各PASS、既存oath_key_binding回帰も各PASS。新規2/2、既存再試験2/2。64bit精度（2^53超とUINT64_MAX）、正規順往復、全ヘッダーバイト改変、全未使用領域、切詰め/過長、予約キー/右側、重複・不正ID、期待世代、許可失効、実OathRegistryIndexの削除/再登録時の旧ID拒否を確認。変更ソースと既存Indexのblob照合済み。CTest登録済み。
+
+保護スナップショットへの収録、登録削除時の割当同時更新、Secure Manager操作予約と設定認可、実Flashコミット確定後のみRAM反映する製品経路は未接続。KCOBのデコード成功だけで永続化・認証・巻戻し耐性を保証しない。製品への有効化はまだ行わない。
