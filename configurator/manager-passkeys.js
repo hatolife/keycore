@@ -1,14 +1,15 @@
 // 個体認証済みHTTPSのManager画面だけで構築する。外部通信・リダイレクト・再送を禁止する。
-function createPasskeyHttpRequest(csrf){
+function createPasskeyHttpRequest(csrf,ownerAuth=false){
 	if(globalThis.location?.protocol!=='https:'||!globalThis.isSecureContext||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)){throw Error('Secure Manager required');}
 	const paths=new Set(['cm-authenticate','open','read','delete-prepare','delete-auth-begin','delete-commit','delete-cancel'].map(x=>'/api/v1/passkeys-'+x));
 	let pending=null;
 	async function request(path,body){
-		if(pending||!paths.has(path)||!(body instanceof Uint8Array)||body.length>63){throw Error('Invalid request');}
+		const reauth=ownerAuth&&path==='/api/v1/owner-authenticate';
+		if(pending||!(body instanceof Uint8Array)||(reauth?(body.length<5||body.length>132):(!paths.has(path)||body.length>63))){throw Error('Invalid request');}
 		const controller=new AbortController();pending=controller;
 		const timer=setTimeout(()=>controller.abort(),5000);
 		try{
-			const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+			const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 			if(controller.signal.aborted||response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'){throw Error('Unavailable');}
 			const length=response.headers.get('Content-Length');
 			if(!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||Number(length)>1032){throw Error('Invalid response');}
@@ -111,7 +112,7 @@ function createPasskeyManager(request, reauthenticate, approvePhysical){
 	return {refresh,remove,invalidate,authenticate};
 }
 // Secure認証済み画面専用。ログアウト・切断・画面終了時は上位層からclearを呼ぶ。
-function mountPasskeyManager(root,client){
+function mountPasskeyManager(root,client,onBusy=()=>{}){
 	const doc=root.ownerDocument;
 	const el=(tag,value='')=>{const node=doc.createElement(tag);node.textContent=value;return node;};
 	const button=(value)=>{const b=el('button',value);b.type='button';return b;};
@@ -123,7 +124,7 @@ function mountPasskeyManager(root,client){
 	function stopCmTimer(){if(cmTimer!==null){clearTimeout(cmTimer);cmTimer=null;}}
 	function expireCm(){stopCmTimer();++cmGeneration;cmReady=false;pin.value='';client.invalidate();reset();controls();status.textContent='CTAP認証の期限切れ。削除中だった場合は結果不明です。再認証して一覧を取得してください。';}
 	pin.type='password';pin.autocomplete='off';pin.setAttribute('aria-label','CTAP PIN');pin.maxLength=63;
-	function controls(){refresh.disabled=busy||!cmReady;pin.disabled=authenticate.disabled=busy;}
+	function controls(){refresh.disabled=busy||!cmReady;pin.disabled=authenticate.disabled=busy;onBusy(busy);}
 	authenticate.onclick=async()=>{
 		if(!active||busy||!hasCm){return;}
 		busy=true;cmReady=false;stopCmTimer();++cmGeneration;reset();controls();status.textContent='CTAP認証中';
@@ -176,9 +177,9 @@ function mountPasskeyManager(root,client){
 			try{
 				const result=await client.remove(row,true);
 				if(!active||cm!==cmGeneration){return;}
-				setCatalog(result.catalog);
-				if(result.status==='deleted'){status.textContent=result.catalog?'削除完了。 '+summary(result.catalog):'削除完了。一覧を手動で再取得してください。';}
-				else if(result.status==='unknown'){status.textContent='削除結果不明。再送せず一覧を手動で再取得してください。';}
+				setCatalog(result.catalog);if(!result.catalog&&hasCm){cmReady=false;stopCmTimer();}
+				if(result.status==='deleted'){status.textContent=result.catalog?'削除完了。 '+summary(result.catalog):'削除完了。必要に応じてCTAP再認証し、一覧を手動で再取得してください。';}
+				else if(result.status==='unknown'){status.textContent='削除結果不明。再送せずCTAP再認証し、一覧を手動で再取得してください。';}
 				else{status.textContent='削除は確認できませんでした。一覧を再取得してください。';}
 			}catch(_){if(active&&cm===cmGeneration){status.textContent='結果不明。再送せず一覧を手動で再取得してください。';}}
 			finally{busy=false;if(active){controls();draw();}}
@@ -199,4 +200,29 @@ function mountPasskeyManager(root,client){
 	section.append(el('h2','パスキー管理'),el('p','このKeyCore本体のdiscoverable credentialだけが対象です。他の認証器、クラウド、非discoverable credentialは一覧化されません。'));if(hasCm){section.append(el('p','Managerの所有者認証とは別にCTAP PIN認証が必要です。'),pin,authenticate);}section.append(refresh,status,search,filter,table,details);root.replaceChildren(section);reset();controls();
 	return {clear(){active=false;stopCmTimer();++cmGeneration;pin.value='';client.invalidate();reset();root.replaceChildren();}};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={createPasskeyHttpRequest,createPasskeyManager,mountPasskeyManager};}
+// 所有者画面から明示的に選択する。閉じるまで他の所有者操作と同時実行しない。
+function mountPasskeyPanel(root,csrf,onClose){
+	const doc=root.ownerDocument,el=(tag,text='')=>{const x=doc.createElement(tag);x.textContent=text;return x;};
+	const close=el('button','所有者画面に戻る'),prompt=el('section'),content=el('div');close.type='button';
+	const request=createPasskeyHttpRequest(csrf,true);let active=true,answer=null,timer=null;
+	function stopPrompt(){if(answer)answer(false);}
+	function ask(secret){
+		if(!active||answer)return Promise.resolve(false);
+		return new Promise(resolve=>{
+			const input=el('input'),ok=el('button',secret?'再認証する':'本体の物理承認を行った');const cancel=el('button','取消');ok.type=cancel.type='button';input.type='password';input.autocomplete='off';input.maxLength=128;
+			prompt.replaceChildren(el('p',secret?'削除対象に対する所有者パスフレーズを再入力してください。':'本体で新しい物理承認を行ってから確定してください。'),...(secret?[input]:[]),ok,cancel);
+			answer=value=>{if(!answer)return;answer=null;clearTimeout(timer);timer=null;const bytes=secret&&value?new TextEncoder().encode(input.value):value;input.value='';prompt.replaceChildren();resolve(bytes);};
+			ok.onclick=()=>{if(active&&answer)answer(true);};cancel.onclick=stopPrompt;timer=setTimeout(stopPrompt,30000);
+		});
+	}
+	async function reauth(attempt){
+		const secret=await ask(true);if(!(secret instanceof Uint8Array))return false;
+		try{if(!active||secret.length<8||secret.length>128)return false;const body=new Uint8Array(4+secret.length);new DataView(body.buffer).setUint32(0,attempt,true);body.set(secret,4);
+			try{const response=await request('/api/v1/owner-authenticate',body);return active&&response.length===0;}finally{body.fill(0);}
+		}finally{secret.fill(0);}
+	}
+	const client=createPasskeyManager(request,reauth,()=>ask(false)),manager=mountPasskeyManager(content,client,busy=>{close.disabled=busy;});
+	root.replaceChildren(close,prompt,content);close.onclick=()=>{if(active&&!close.disabled)onClose();};
+	return {clear(){active=false;stopPrompt();manager.clear();root.replaceChildren();}};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={createPasskeyHttpRequest,createPasskeyManager,mountPasskeyManager,mountPasskeyPanel};}

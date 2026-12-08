@@ -6,10 +6,16 @@ import hashlib
 from pathlib import Path
 
 
-def generate(root, oath=False):
+def generate(root, oath=False, passkeys=False):
 	names = ('manager-owner.js', 'oath-import.js', 'oath-qr.js', 'manager-oath.js', 'manager-oath-ui.js') if oath else ('manager-owner.js',)
+	if passkeys:
+		names += ('manager-passkeys.js',)
 	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in names)
-	if oath:
+	if oath and passkeys:
+		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,oathRoot=document.getElementById('oath'),passkeyRoot=document.getElementById('passkeys');\nlet oathPanel=null;\nfunction clearOath(){if(oathPanel){oathPanel.clear();oathPanel=null;}}\nconst editor=mountOwner(document.getElementById('editor'),csrf,{oathControls:true,beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));},openPasskeys:close=>mountPasskeyPanel(passkeyRoot,csrf,close)});\n"
+	elif passkeys:
+		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,passkeyRoot=document.getElementById('passkeys');\nconst editor=mountOwner(document.getElementById('editor'),csrf,{openPasskeys:close=>mountPasskeyPanel(passkeyRoot,csrf,close)});\n"
+	elif oath:
 		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,oathRoot=document.getElementById('oath');\nlet oathPanel=null;\nfunction clearOath(){if(oathPanel){oathPanel.clear();oathPanel=null;}}\nconst editor=mountOwner(document.getElementById('editor'),csrf,{oathControls:true,beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));}});\n"
 	else:
 		script += "const editor=mountOwner(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);\n"
@@ -21,12 +27,13 @@ def generate(root, oath=False):
 	if '</script' in script.lower() or ')HTML"' in script:
 		raise ValueError('unsafe script delimiter')
 	oath_div = '<div id="oath"></div>' if oath else ''
-	after = '"><title>KeyCore Secure Manager</title></head><body><main><h1>KeyCore Secure Manager</h1><div id="editor"></div>' + oath_div + '</main><script>' + script + '</script></body></html>'
+	passkey_div = '<div id="passkeys"></div>' if passkeys else ''
+	after = '"><title>KeyCore Secure Manager</title></head><body><main><h1>KeyCore Secure Manager</h1><div id="editor"></div>' + oath_div + passkey_div + '</main><script>' + script + '</script></body></html>'
 	before = "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"keycore-csrf\" content=\""
 	if len((before + '0' * 32 + after).encode('utf-8')) > 256*1024:
 		raise ValueError('Manager HTML exceeds static page limit')
 	digest = base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
-	namespace = 'manager_oath_ui_detail' if oath else 'manager_owner_ui_detail'
+	namespace = ('manager_oath_passkey_ui_detail' if oath else 'manager_passkey_ui_detail') if passkeys else ('manager_oath_ui_detail' if oath else 'manager_owner_ui_detail')
 	return '#pragma once\n// scripts/sync_manager_owner_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace ' + namespace + ' {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
 
 
@@ -35,9 +42,9 @@ def main():
 	parser.add_argument('--check', action='store_true')
 	args = parser.parse_args()
 	root = Path(__file__).resolve().parents[1]
-	for oath, name in ((False, 'manager_owner_ui_generated.hpp'), (True, 'manager_oath_ui_generated.hpp')):
+	for oath, passkeys, name in ((False, False, 'manager_owner_ui_generated.hpp'), (True, False, 'manager_oath_ui_generated.hpp'), (False, True, 'manager_passkey_ui_generated.hpp'), (True, True, 'manager_oath_passkey_ui_generated.hpp')):
 		path = root / 'keycore/include/keycore' / name
-		content = generate(root, oath).encode('utf-8')
+		content = generate(root, oath, passkeys).encode('utf-8')
 		if args.check:
 			if not path.is_file() or path.read_bytes() != content:
 				parser.error('outdated Manager UI: ' + name)
