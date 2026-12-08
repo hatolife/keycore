@@ -52,6 +52,11 @@ target_include_directories(ss44_local_physical_test PRIVATE "${KEYCORE_ROOT}/inc
 target_link_libraries(ss44_local_physical_test PRIVATE keycore::matrix)
 add_test(NAME ss44_local_physical COMMAND ss44_local_physical_test)
 
+add_executable(ss44_fido_presence_record_test test_fido_presence_record.cpp)
+target_include_directories(ss44_fido_presence_record_test PRIVATE "${KEYCORE_ROOT}/auth")
+target_compile_features(ss44_fido_presence_record_test PRIVATE cxx_std_14)
+add_test(NAME ss44_fido_presence_record COMMAND ss44_fido_presence_record_test)
+
 add_executable(ss44_local_capture_test test_local_capture.cpp)
 target_compile_definitions(ss44_local_capture_test PRIVATE SS44_LOCAL_CAPTURE_PREVIEW=1)
 target_include_directories(ss44_local_capture_test PRIVATE "${KEYCORE_ROOT}/include/keycore")
