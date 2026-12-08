@@ -2,7 +2,7 @@
 
 親: [0113](0113-m4-hardware-acceptance.md)
 状態: 作業中
-進捗: version 3評価UF2/ELF・数値JSON取得/検査・WSL診断資料集約あり。実機高水位・割当故障/並行負荷・長時間試験未実施。
+進捗: 新version 3評価UF2/ELF再生成・境界検査・WSL診断資料集約済み。実機高水位・割当故障/並行負荷・長時間試験未実施。
 
 関連: [0029](0029-firmware-size.md)、[0022](0022-pre-hardware-validation.md)、[0050](0050-runtime-memory.md)
 
@@ -79,3 +79,7 @@ python3 scripts/runtime-memory-report.py snapshot.json elf-size.json
 `sh scripts/build-wsl.sh m4-memory` ではUF2・履歴manifestだけでなくsize/elf-size/stack-usage JSON、固定上流版記録、runtime-memory.elf、runtime-memory-sbrk.txtを同じ生成元から集約する。通常M4版は計測ELFとリンク確認テキストを除いた5資料を集約する。コピー後の計測ELFを予約境界検査付きで再解析し、添付elf-size.jsonとの完全一致を検査する。全資料とUF2のSHA256・元パスを保存する。欠落/空ファイル/不一致時は一時集約先だけを削除し、既存latestを維持する。basic/allのUF2構成を変更しない。
 
 WSL模擬試験5/5（両M4モードの資料とSHA256/元パス、欠落ELF、不一致レポート、不正manifest、失敗時latest維持）とPOSIX sh構文・issue一覧再生成/--check合格。実ARM/WSLの新規集約・実機接続は未実施。計測の実施は従来通り、隔離評価機と両コア停止・対応ELF確認を前提とする。実行時の安全余裕・実機合格は証明しない。
+
+## 2026-12-08 最新の隔離M4計測候補
+
+0050の[run 48067412670](https://github.com/hatolife/keycore/actions/runs/48067412670)、artifact 16170389968（生成ee294a0、main 052b152相当）を受入候補に追加。UF2 SHA256 073c22c57b0c1edf50fb1205b6b27a50ef93d2d0841a928f28f15d410fb027ed、ELF SHA256 0892b93f9704237f785a58577b563bb74aa5bf7fce2f4bf685057f0dc0c25db7。ローカルでZIP/UF2・ELF再解析一致・KCH v2更新境界・8/16KiB予約を確認。Flash 748032B、ALLOC RAM 244440B、ヒープアドレス範囲17700B。詳しい識別値は0050と[実機受入手順](../docs/m4-hardware-acceptance.md)に記載。古いversion 1の手順をversion 3の数値JSON取得/検査に更新し、M4/M6の実機受入境界と初回不完全コミットの復旧注意を合わせた。実機書込み・高水位測定・割当故障復帰・長時間評価は未実施。状態は作業中。
