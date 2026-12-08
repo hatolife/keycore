@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: SS44 MasterのOTP専用走査・承認競合・HID待機を局所結合検証。実周期/左右通信・保護Store/鍵提供・ARM/実機残り。
+進捗: 個体専用割当の台帳統合・再認証/物理承認・保存済み照合を局所検証。製品鍵/保護Store・RAM再読込・周期/HTTP・ARM/実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -189,3 +189,27 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_tinyusb_ke
 - [95daa62](https://github.com/hatolife/keycore/commit/95daa62ae5cc812ad2f24b128afb3b89bcd74f6b)、[1cf57d0](https://github.com/hatolife/keycore/commit/1cf57d06e7eee0b8ff3de0db2b9565800a6973e4): SS44 Masterの選択式SS44_OATH_HID_PREVIEWで実捕捉器を共有。通常承認とOTPで実走査サンプルを単回かつ別経路消費する。FIDO条件付き承認は入力待ちを含む要求全期間でOTP捕捉を拒否する。未選択のMasterに追加状態を持たせない。評価用コンパイル定義はホスト試験だけに設定し、製品を有効化しない。
 - GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan局所試験: ss44_oath_scan（実デバウンス/捕捉器/物理選択、模擬Master/サービス）2/2、oath_manager_service（実共通サービス、模擬Store/USB/HMAC、既設libmbedcrypto.so.16のzeroize）2/2、ss44_oath_master（実Master/Matrix/TapHold/LayerMap/ReportQueue、模擬サービス・右側解放・USB配送）6/6（6KRO、6KRO+FIDO、NKRO+FIDOを各2）、既存SS44ホスト通常入力6/6（未選択、通常捕捉選択、OTP捕捉選択を各2）。計16/16 PASS。取得依存・変更ソース・試験のblob照合済み。CTestへ新規試験登録済み。全CMake、固定依存、ARM生成、実機は未実施。
 - 製品前提: master.cppの実周期呼出し・通常HID送信経路・実USB記述子接続、OATH専用保護Store/用途別鍵提供、割当認可と永続化、実行時RAM、全体回帰。左右通信では応答待ち中にremoteRawReleasedがfalseになるため、現状の厳密な解放条件では選択・配送が頻繁に中断され得る。応答待ちと明示非解放/通信失効を区別し、未知時は取得・新規OTP転送を行わず待機する設計と検証が必要。物理出力は左側単独押下、論理入力停止を満たすレイヤーに限定（保持中のレイヤーキーとの組合せ等は未対応）。実製品有効化・実機合格とは区別する。
+
+## 2026-12-08 左右通信の応答待ちとOTP取得・配送の保留
+
+- [9087852](https://github.com/hatolife/keycore/commit/9087852025ea683e7bcb3781511262c87bb2d99c): 共通HID配送に新規数字押下の一時保留を追加。待機中も認可・接続・TOTP時刻窓・5秒期限を検査し、保留中の押下済みキーは解放する。取得やHOTP保存を再実行せず、共有読取り排他を維持。物理/Manager両出力元に共通入力生存条件を適用する。
+- [e903ff4](https://github.com/hatolife/keycore/commit/e903ff4ecdbab853c962691b88ef55d853e64714): SplitReleaseStateにUnavailable/Waiting/Releasedを追加。従来の厳密なremoteRawReleased/remoteRawActive判定と通信形式は維持する。正常な直前の全解放証拠と送受信期限内の未完了要求が揃う場合だけWaitingとし、新規数字の許可には使わない。破損/異常バイト、期限切れ、別応答、非解放、初回未確認ではUnavailable。異常を観測した要求は後から正常応答を受けても新APIでは復活させず、次の正常な要求から復帰する。
+- [6451403](https://github.com/hatolife/keycore/commit/6451403dc610a32eaf0504069c199f75ac02847c): SS44のOathScanとOathPhysicalTrigger/Serviceで物理押下・全解放後の確定を保留。待機中の再押下、別キー、解除/割当等の世代変更や通信失効で破棄。最新全解放確認と生存検査を揃えた場合だけ取得/保存へ進む。
+- [1559e5e](https://github.com/hatolife/keycore/commit/1559e5e5f7479aa6bd5c9e0057931fd262dc187d): 送信期限切れをtick前にも拒否。実SS44 Master/Matrix/キー処理・SplitBusMaster/Slave・OathScan/Triggerを模擬半二重ポートで周期接続し、連続ポーリングでの取得成立、待機時の新規数字停止、通信断時の中止を確認。USBとサービスはこの周期試験では模擬。実共通OathManagerService/Coordinator/Lifecycleの別結合試験では待機中のHOTP世代不変・配送排他・再開を確認。
+- GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan: oath_manager_service 2/2、oath_hid_session 2/2、split_raw_state 2/2、ss44_oath_scan 2/2、ss44_oath_master 6/6（6KRO、6KRO+FIDO、NKRO+FIDO）、既存split_protocol/transport/bus/remote_release/raw_release/oath_key_binding 12/12、計26/26 PASS。取得元・変更ソースのGit blob照合済み。サービス試験は既設Mbed TLS 3.6.5のzeroizeのみ。固定版全体試験・ARM・実機は未実施。
+- 残り: master.cpp実周期と通常HIDの配線、OATH専用の鍵提供/保護Store、Manager Secure入口、割当認可・永続化、全体回帰・ARM・実機。右側の証拠は入力競合防止に限定し物理承認として使用しない。分割通信自体を暗号認証された経路とはみなさない。追加状態の実ARM RAM費用は未測定。製品有効化は行わない。
+
+## 2026-12-08 個体専用OATHキー割当画像
+
+[9aa0a73](https://github.com/hatolife/keycore/commit/9aa0a7369bb600d8a36732b7a796d3bf9593fb43) でKCOB v1を追加。16Bヘッダー（版、ボードID、キー/レイヤー数、件数/容量）と容量ごとの10Bエントリ（レイヤー/物理キー/64bit論理ID）を正規順で固定長保存する。未使用領域はゼロ、重複位置・不正範囲・予約/未許可キー・未登録または削除済み論理IDを拒否。真正性と永続世代は外側の保護Storeが保証する契約。共有キーマップ・平文エクスポートには追加しない。認証済み画像の一括反映では期待RAM世代と許可を前後で照合し、同一画像でも新しい世代に進め旧物理選択を失効させる。失敗時は現用割当を変更しない。容量はテンプレートで与え、製品の割当数/Flash配置は未確定。
+
+GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_image各PASS、既存oath_key_binding回帰も各PASS。新規2/2、既存再試験2/2。64bit精度（2^53超とUINT64_MAX）、正規順往復、全ヘッダーバイト改変、全未使用領域、切詰め/過長、予約キー/右側、重複・不正ID、期待世代、許可失効、実OathRegistryIndexの削除/再登録時の旧ID拒否を確認。変更ソースと既存Indexのblob照合済み。CTest登録済み。
+
+保護スナップショットへの収録、登録削除時の割当同時更新、Secure Manager操作予約と設定認可、実Flashコミット確定後のみRAM反映する製品経路は未接続。KCOBのデコード成功だけで永続化・認証・巻戻し耐性を保証しない。製品への有効化はまだ行わない。
+
+## 2026-12-08 OATH登録・割当の保護スナップショット統合
+
+- [5829042](https://github.com/hatolife/keycore/commit/5829042dcdf69722c3aca1fc5374526b0b36d7e1): OathBoundRegistryRecordsを選択式で追加。KCOI、KCOA各スロット、末尾KCOBを同一のVaultSnapshotとして検証・比較交換する。登録削除と関連する全物理割当の解除を一回の保存候補に含める。登録・HOTP更新は割当を維持。削除済み論理IDの復活を拒否。現用RAMは保存候補編集では変更せず、認証済み保存画像の再読込で一括更新する。既存ホスト評価用の割当なし台帳形式も維持し、相互の暗黙変換は行わない。
+- [d07573e](https://github.com/hatolife/keycore/commit/d07573eb842a893fd20952d41287ae003bb4112d): OathManagerServiceを選択式の台帳ポリシーに接続。SetOtpBindingの予約・操作別再認証・新規物理承認・世代比較交換をSecureの共有Coordinatorに接続する。未選択台帳では予約を拒否。永続割当ありの場合は、OTP取得直前の同一認証済みスナップショットで物理位置と論理IDを照合し、古いRAM割当による別登録のHOTP/TOTP取得を防止する。旧評価用台帳は永続照合を持たないため製品に使用しない。HTTPワイヤー/UIへの登録は未実施。
+- GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSan局所試験、oath_bound_registry、oath_bound_manager、既存oath_manager_service各2/2、計6/6 PASS（既設libmbedcrypto 3.6.5のzeroizeのみ、暗号・アンカー・Flashは模擬）。未認証/未承認、再利用、旧永続世代、予約・右側キー、削除と再登録、HOTP更新の割当維持、失敗/結果不明、保存後失効、正規外側画像中の不正割当、RAM旧割当の拒否を確認。固定版用scripts/test-oath-host.shへ新規2試験を登録。固定版全体試験・ARM・実機は未実施。
+- 残り: 実保護Store/鍵提供、解除状態に拘束したRAM割当の読み込みと変更/失効時の捕捉禁止、Secure HTTP/UI、製品周期、全体回帰・ARM・実機。結果不明時は出力を停止し、真正な保存状態の復元まで再試行しない。実製品有効化は行っていない。並行更新があったため、変更対象の旧blob一致を確認して最新mainへ積み直した。

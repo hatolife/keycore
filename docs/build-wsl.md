@@ -506,3 +506,31 @@ RAMはELFセクション割当量であり実行時の最大消費量ではな�
 ## Pico通常物理キー承認評価版
 
 `sh scripts/build-wsl.sh all` はGPIO4の長押し・解放で承認する独立評価構成も生成し、`build/uf2/latest/keycore-pico-local-presence-evaluation.uf2` に集約する。`basic` の既定BOOTSEL構成は変えない。呼び出し元の承認評価・スタック/RAM計測用環境変数をリセットする。実際のARM生成・実機試験は未実施。
+
+## Manager実ブラウザHTTP試験の個別再実行
+
+`test-local.sh all` は従来どおり模擬fetchと実ブラウザOriginの両方を要求する。Originだけを再検証する場合は、ホスト試験のビルド済み実行ファイルを使用し、次のように実行する。
+
+```sh
+python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests --case origin
+```
+
+`--case mock` は模擬fetchの7件だけを診断する。全体合格の代用ではない。HTTPが管理者ポリシーで拒否される環境では、ポリシーを変更せず、Origin試験を実行できる開発環境で確認する。`KEYCORE_OPENPGP_JS` は固定配布物の `package/dist/openpgp.min.js` を指定し、Node向けCJSは指定しない。
+
+### 2026-12-08 Linux一括実ARM生成成功
+
+[run 47963316869](https://github.com/hatolife/keycore/actions/runs/47963316869) はUbuntu 24.04上で `sh scripts/build-wsl.sh --install-deps --jobs 2 all` を実行し成功。生成commit `14eac31b2cb38e95e8eee324700a653f61563512`（main `f7f68d73ab7d3b7d4339a46d14f993b802bd1570`）。[artifact 16124264619](https://github.com/hatolife/keycore/actions/runs/47963316869/artifacts/16124264619)、ZIP SHA256 `bd69bb1272c34157d140e814cc23068d83446c19ae55a3dd158346044e4899ef`。
+
+取得後、13/13 UF2のSHA256、RP2040 family ID、各ブロックのマジック・連続番号・総数、生成元パス13件、コミットと空のworktree-statusを照合した。予約領域検査はreserved 1865、split-v2 1865、history48 2257、initial-unified 2912ブロックPASS。生成専用workflowでホスト試験は実施していない。既存のbasic5/all13模擬試験と利用者のWSL基本4構成の手動生成実績を維持する。
+
+これで一括スクリプトのLinux実ビルド・集約経路は検証済み。Ubuntu 26.04 WSLでの一括実行は未実施であり、環境固有の受入のみ残る。実機試験や評価版の製品有効化を意味しない。
+
+## 初期実装の残る環境受入を一括記録する
+
+依存を準備したWSLの作業ツリーで `sh scripts/check-initial-environment.sh all` を実行する。Managerのブラウザ生成Origin試験だけなら `origin`、WSLのbasic/all実ビルドだけなら `wsl` を指定する。既存の依存導入手順に従うこと。自動で依存導入・git pull・実機書込みは行わない。
+
+結果は `build/initial-acceptance.XXXXXX/results.tsv` と同じディレクトリのログ・revision・worktree状態・UF2照合結果に保存する。PASSは選択した環境試験のみの合格。FAIL/BLOCKEDを一件でも含む場合は終了コード1。WSL以外ではWSL項目をBLOCKEDとする。Origin失敗時もWSL試験を継続するが、basic失敗時はallをBLOCKEDにする。既存のlatestを使い回さず、5/13件と全UF2のSHA256を確認する。実機の合否は0064で別管理する。ログを共有する際は作業ツリー状態等を確認する。
+
+## 2026-12-08 受入担当変更
+
+実WSL一括生成結果は[0103](../issue/0103-wsl-acceptance.md)、実ブラウザOrigin・最終回帰は[0102](../issue/0102-final-regression.md)へ記録する。0087/0022は移管により管理上完了。コマンド・期待値・既存の未検証条件は維持する。

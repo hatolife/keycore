@@ -3,9 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 namespace keycore {
+template<std::size_t Capacity> class OathBindingImage;
 // 通常キーマップの4Bアクションとは分離した個体専用割当。共有用キーマップには含めない。
 template<std::size_t Capacity> class OathKeyBindings {
 	static_assert(Capacity>0,"empty OATH binding table");
+	friend class OathBindingImage<Capacity>;
 	struct Entry { std::uint8_t layer=0,key=0; std::uint64_t id=0; };
 	std::array<Entry,Capacity> entries_{};
 	std::uint64_t generation_=1;
@@ -17,6 +19,11 @@ public:
 	std::uint64_t lookup(unsigned layer,unsigned key) const{
 		if(layer>=32 || key>=64){ return 0; }
 		for(const auto& e:entries_){ if(e.id && e.layer==layer && e.key==key){ return e.id; } } return 0;
+	}
+	// 解除失効時に全割当を消去する。世代上限では再登録も拒否する。
+	void clear(){
+		bool changed=false; for(const auto& e:entries_){ if(e.id){ changed=true; break; } }
+		entries_={}; if(changed && generation_!=UINT64_MAX){ ++generation_; }
 	}
 	// id=0は割当解除。対象IDの存在確認・認可・保存は呼出し元が担当する。
 	bool set(unsigned layer,unsigned key,std::uint64_t id){
@@ -47,20 +54,20 @@ class OathPhysicalTrigger {
 	OathPhysicalContext context_{};
 	std::uint64_t last_=0,pressedAt_=0,id_=0;
 	unsigned key_=0;
-	bool seen_=false,armed_=false;
-	void reset(){ armed_=false; id_=0; key_=0; pressedAt_=0; }
+	bool seen_=false,armed_=false,released_=false;
+	void reset(){ armed_=released_=false; id_=0; key_=0; pressedAt_=0; }
 public:
 	static constexpr std::uint64_t MaxGapMs=100,MaxHoldMs=5000;
 	void cancel(){ reset(); seen_=false; context_={}; }
 	// 単独キーの新規押下と全解放を同じ世代内で検出し、一度だけ選択を返す。
-	template<std::size_t Capacity> OathPhysicalSelection sample(const OathKeyBindings<Capacity>& bindings,const OathPhysicalContext& c,std::uint64_t localPressed,std::uint64_t now,bool eligible){
+	template<std::size_t Capacity> OathPhysicalSelection sample(const OathKeyBindings<Capacity>& bindings,const OathPhysicalContext& c,std::uint64_t localPressed,std::uint64_t now,bool eligible,bool complete=true){
 		if(!eligible || !c.connection || !c.lease || c.layer>=32 || c.binding!=bindings.generation()){ cancel(); return {}; }
 		if(!seen_ || !(context_==c) || now<last_ || now-last_>MaxGapMs){ reset(); seen_=true; context_=c; last_=now; armed_=localPressed==0; return {}; }
 		last_=now;
 		if(id_){
 			if(now-pressedAt_>=MaxHoldMs || bindings.lookup(c.layer,key_)!=id_){ reset(); return {}; }
-			if(!localPressed){ const OathPhysicalSelection result{id_,key_,c}; reset(); armed_=true; return result; }
-			if(localPressed!=(std::uint64_t{1}<<key_)){ reset(); } return {};
+			if(!localPressed){ if(!complete){ released_=true; return {}; } const OathPhysicalSelection result{id_,key_,c}; reset(); armed_=true; return result; }
+			if(released_ || localPressed!=(std::uint64_t{1}<<key_)){ reset(); } return {};
 		}
 		if(!localPressed){ armed_=true; return {}; }
 		if(!armed_){ return {}; } armed_=false;

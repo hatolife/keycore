@@ -50,6 +50,9 @@ int main(){
 	coordinator.writing=true; CHECK(start()); coordinator.writing=false; CHECK(seal() && coordinator.read && !seal()); CHECK(tick()==OathHidResult::Pending && port.sends==1 && coordinator.read);
 	for(unsigned i=0;i<12;++i){ port.delivered=true; tick(); } CHECK(!coordinator.read && !session.blocked());
 	coordinator.writing=true; CHECK(start()); coordinator.writing=false; CHECK(seal()); tick(); permitted=false; CHECK(tick()==OathHidResult::Aborted && !coordinator.read); permitted=true;
+	coordinator.writing=true; CHECK(start()); coordinator.writing=false; CHECK(seal());
+	const auto sends=port.sends; CHECK(session.tick(++now,live,current,[](){ return false; })==OathHidResult::Pending && port.sends==sends && coordinator.read);
+	now+=5000; CHECK(session.tick(now,live,current,[](){ return false; })==OathHidResult::Aborted && !coordinator.read && !session.blocked() && port.sends==sends);
 	coordinator.writing=true; CHECK(start()); coordinator.writing=false; CHECK(seal()); session.cancel(); CHECK(!coordinator.read && !session.blocked());
 	coordinator.writing=true; CHECK(start()); coordinator.writing=false; CHECK(seal()); coordinator.failFinish=true; session.cancel(); CHECK(session.blocked()); coordinator.writing=true; CHECK(!start());
 	std::cout<<"OATH HID session PASS\n";

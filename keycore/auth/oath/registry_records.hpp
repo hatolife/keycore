@@ -12,6 +12,10 @@ template<std::size_t Slots> class OathRegistryRecords {
 	}
 public:
 	using Image=typename Index::Image;
+	static constexpr bool SupportsBindings=false;
+	// 従来のホスト評価用台帳は永続割当を持たない。
+	template<class Records> static bool matchesBinding(const Records&,const Index&,unsigned,unsigned,std::uint64_t){ return true; }
+	template<class Records> static bool setBinding(Records&,Image&,unsigned,unsigned,std::uint64_t){ return false; }
 	// 外側の保存庫が物理IDと容量を検証した後に、全レコードの論理整合性を検査する。
 	template<class Records> static bool decode(const Records& records,Index& out){
 		if(records.size()!=Slots+1){ return false; }
@@ -28,6 +32,11 @@ public:
 	}
 	// 真正な初回登録にのみ用いる空のインデックスを生成する。
 	static Image empty(){ return Index{}.encode(); }
+	// 初回登録用の画像を借用させる。
+	template<class Records> static bool initialize(Records& records,Image& image){
+		if(records.size()!=Slots+1){ return false; }
+		image=empty(); records[0].data=image.data(); records[0].size=image.size(); return true;
+	}
 	// 登録候補は元の秘密バッファから借用する。既存項目の上書きや未選択方式の登録は許可しない。
 	template<class Records> static bool insert(Records& records,Image& image,const std::uint8_t* data,std::size_t size,std::uint64_t& id){
 		Index index; OathRecordView candidate;

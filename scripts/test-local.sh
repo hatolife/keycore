@@ -26,8 +26,8 @@ run_cpp(){
 	ctest --test-dir "build/test-ss44-$name" --output-on-failure --no-tests=error
 	# 既定構成とは別に追加入力モジュールのボード結合を検査する。
 	cmake -S keyboards/ss44 -B "build/test-ss44-extensions-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -DKEYCORE_ROOT="$root/keycore" '-DKEYCORE_MODULES=debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal;tap_dance;nkro;combo;macro;one_shot;key_override' "$@"
-	cmake --build "build/test-ss44-extensions-$name" --target ss44_combo_macro_test ss44_nkro_test ss44_interpret_extensions_test ss44_interpret_extensions_combined_test ss44_compact_history_port_test
-	ctest --test-dir "build/test-ss44-extensions-$name" --output-on-failure --no-tests=error -R '^ss44_(combo_macro|nkro|interpret_extensions|interpret_extensions_combined|compact_history_port)$'
+	cmake --build "build/test-ss44-extensions-$name" --target ss44_combo_macro_test ss44_nkro_test ss44_interpret_extensions_test ss44_interpret_extensions_combined_test ss44_compact_history_port_test ss44_oath_nkro_capture_test
+	ctest --test-dir "build/test-ss44-extensions-$name" --output-on-failure --no-tests=error -R '^ss44_(combo_macro|nkro|interpret_extensions|interpret_extensions_combined|compact_history_port|oath_nkro_capture)$'
 	python3 tests/test_history_backup_native.py "$root/build/test-ss44-extensions-$name/ss44_compact_history_port_test" --compact
 }
 if [ "$mode" = host ]; then
@@ -125,6 +125,7 @@ sh tests/test_verify_upstream.sh
 python3 tests/test_verify_upstream_archive.py
 python3 tests/test_issue_index.py
 python3 tests/test_build_wsl.py
+python3 tests/test_initial_environment.py
 python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
 python3 tests/test_elf_size.py
@@ -150,9 +151,9 @@ if [ "$mode" = all ]; then
 	else
 		printf 'SKIP: standalone recovery HTML test (set KEYCORE_OPENPGP_PACKAGE)\n'
 	fi
-	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 	python3 tests/test_manager_passkey_ui.py
 	python3 tests/test_manager_history_ui.py
+	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 else
 	printf 'SKIP: browser UI test (use all)\n'
 fi

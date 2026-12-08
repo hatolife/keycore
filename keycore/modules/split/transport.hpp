@@ -52,6 +52,7 @@ public:
 	bool remoteReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteReleased(now); }
 	bool remoteRawReleased(std::uint32_t now) const{ return !tx_.active() && master_.remoteRawReleased(now); }
 	bool remoteRawActive(std::uint32_t now) const{ return master_.remoteRawActive(now); }
+	SplitReleaseState remoteRawState(std::uint32_t now) const{ if(tx_.active() && now-since_>=txTimeout_){ return SplitReleaseState::Unavailable; } return master_.remoteRawState(now); }
 	void reset(){ tx_.abort(); reader_.reset(); master_.cancelPoll(); }
 	bool poll(std::uint32_t now){
 		if(tx_.active()){ return false; }
@@ -66,9 +67,10 @@ public:
 		tx_.abort(); reader_.reset(); master_.cancelPoll(); return true;
 	}
 	template<class Emit> bool receive(std::uint8_t byte,std::uint32_t now,Emit emit){
-		master_.invalidateSnapshot();
-		if(tx_.active()){ return false; }
-		Frame f; if(!reader_.push(byte,f)){ return false; } return master_.receive(f,now,emit);
+		master_.receiveByte();
+		if(tx_.active()){ master_.invalidateSnapshot(); return false; }
+		Frame f; bool invalid=false;
+		if(!reader_.push(byte,f,&invalid)){ if(invalid){ master_.invalidateSnapshot(); } return false; } return master_.receive(f,now,emit);
 	}
 };
 }

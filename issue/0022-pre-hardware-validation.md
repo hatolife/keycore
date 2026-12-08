@@ -1,8 +1,8 @@
 # 0022 実機前の回帰・評価 (F)
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
-状態: 作業中
-進捗: 固定ソース共通129・SS44標準30、CTAP最小22、上流5、Pico/SS44 ARM7合格。Manager Origin・全体最終回帰残り。
+状態: 完了
+進捗: 残作業を0102（M4）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -190,3 +190,49 @@ Chromium/Playwright: オフライン3/3、Vial5/5、汎用配置4/4、オンラ�
 ### 追加のローカル回帰
 
 同じ固定ソースに対し、test-local.shに列挙された独立Python試験56本を個別実行して終了コード0。並列実行で時間制限に達したモジュール選択とVial変換は個別再実行で各8/8 PASS。Node.js 16本、OpenPGP.js/GnuPG相互運用（固定artifact 16042115559）、上流チェックアウト検査もPASS。固定上流・OpenPGP.jsの従来の依存不足はこれらの範囲で解消した。一括スクリプトの全モード完走、全構成sanitized、実ブラウザOrigin、並行main変更後の全体回帰は未完了であり作業中を維持する。
+
+### 2026-12-08 追加回帰で発見した復旧HTML試験の不整合
+
+KCIX追加後のHTMLはスクリプト8本を含むが、旧テストが7本を期待して失敗していた。生成物を変えず、期待値とKCIX埋込みの内容照合を修正。固定OpenPGP.js 6.3.3（artifact 16042115559）を使用した実Chromium/Playwrightの復旧HTML/UI/CSP試験がPASS。全スクリプトとスタイルのCSPハッシュ照合も維持する。暗号UIは模擬アダプター、暗号処理自体は別の相互運用試験で検証する。対象ソースはmain 1cf57d0相当の固定アーカイブ。
+
+Manager実ブラウザ試験に明示診断用 `--case mock|origin` を追加。既定allは両試験必須、個別成功を全体成功と扱わない。固定ソース1cf57d0相当のClang ASan/UBSan生成バイナリでmock 7/7 PASS。originは実ブラウザのHTTPナビゲーションがERR_BLOCKED_BY_ADMINISTRATORとなり終了コード1（ループバックHTTPでも同制限を確認）。ポリシーの変更なし。test-local.sh allでは他ブラウザ試験を先に実行し、Originが失敗しても他の結果を取りこぼさない。
+
+## 2026-12-08 全体サニタイザー回帰・環境制限の分離
+
+固定ソースrun [47962944497](https://github.com/hatolife/keycore/actions/runs/47962944497)、artifact 16124591241、生成commit edf2dc3972a74d962ea9b978cc0cd4dd8b43df34（main 1cf57d06e7eee0b8ff3de0db2b9565800a6973e4）。ZIP SHA256 `bcf2ad57261cf313dedb546923529704e6efefa2b2574d008f2363d5e9d48b40`、内側tar SHA256 `d443decb7a45a859c8dbb9680b46e34bff4b36515223365abdc396eed88d4227`を照合。実行環境Debian、GCC 14.2/Clang 17。
+
+- `test-local.sh sanitized` を固定Pico Fido上流とOpenPGP.jsブラウザ向け固定配布JSを指定して実行し終了コード0。GCC/Clang各共通129/129、SS44標準33/33、選択拡張5/5（計334）、Python・Node.js・固定上流ステージ/物理承認・PIN障害試験・OpenPGP.js/GnuPG相互運用・生成同期検査を通過。初回は環境変数でNode向けCJSを指定しハッシュ検査で拒否されたため、固定の `package/dist/openpgp.min.js` を指定して全体再実行した。
+- `test-auth-host.sh sanitized` 固定上流単体5/5、終了コード0。CTAPエミュレーター全経路・実USB・ARMはこの試験の対象外。
+- 並行追加のSS44 OATH/NKRO結合試験はCMakeLists.txtのblob `2db5bb68ba9e7da3a46f9b82fbb28791175581bd` を照合して反映し、GCC/Clang ASan/UBSan各1/1 PASS。一括拡張回帰の対象にも追加。
+- Chromium/Playwright: 台帳・Manager一覧・復旧プレビュー・履歴バックアップ・パスキー・履歴画面の6本、修正済み復旧HTML、Manager模擬fetch7/7成功。管理者によるOriginナビゲーション禁止は継続。模擬試験の成功をOrigin合格としない。
+- ARM一括生成要求は0087のLinux生成専用run 47963316869で追跡。実WSLは未確認。新しいM4製品構成や実機受入は別途未完了。
+
+本チケットはOriginの実ブラウザ検証と追加構成の最終回帰が残るため作業中を維持する。
+
+### 2026-12-08 Linux一括実ARM生成成功
+
+[run 47963316869](https://github.com/hatolife/keycore/actions/runs/47963316869) はUbuntu 24.04上で `sh scripts/build-wsl.sh --install-deps --jobs 2 all` を実行し成功。生成commit `14eac31b2cb38e95e8eee324700a653f61563512`（main `f7f68d73ab7d3b7d4339a46d14f993b802bd1570`）。[artifact 16124264619](https://github.com/hatolife/keycore/actions/runs/47963316869/artifacts/16124264619)、ZIP SHA256 `bd69bb1272c34157d140e814cc23068d83446c19ae55a3dd158346044e4899ef`。
+
+取得後、13/13 UF2のSHA256、RP2040 family ID、各ブロックのマジック・連続番号・総数、生成元パス13件、コミットと空のworktree-statusを照合した。予約領域検査はreserved 1865、split-v2 1865、history48 2257、initial-unified 2912ブロックPASS。生成専用workflowでホスト試験は実施していない。既存のbasic5/all13模擬試験と利用者のWSL基本4構成の手動生成実績を維持する。
+
+これで一括スクリプトのLinux実ビルド・集約経路は検証済み。Ubuntu 26.04 WSLでの一括実行は未実施であり、環境固有の受入のみ残る。実機試験や評価版の製品有効化を意味しない。
+
+### 2026-12-08 all回帰の混合バックアップ失敗
+
+固定ソース1cf57d0相当にOATH/NKRO追加試験と今回の試験修正を反映（blob照合）。test-local.sh allはGCC/Clang ASan/UBSan共通129・SS44標準33・拡張6が各168/168合格した後、test_backup_mixed.pyのtest_protected_keyで正しい試験用鍵パスフレーズの復号がBackupCryptoErrorとなり終了コード1。GnuPG 2.4.7/libgcrypt 1.11.0。単独4/4および保護鍵試験5回追加実行は成功したが原因は未確定。混合形式から指定方式以外の鍵パケットを除く局所試作は秘密鍵キャッシュで誤パスフレーズ拒否試験が失敗したため不採用。元の製品コードに戻し両blobを照合済み。M4の0031で鍵キャッシュ・対称鍵試行・agent起動の影響を調査する。合否条件は緩和しない。実ユーザーの鍵は使用していない。
+
+all停止位置以降の未実行項目を独立実行した。履歴暗号、固定上流アーカイブ・索引・WSL模擬・Flash/ELF/UF2/スタック境界、Configurator/Vial/オンライン設定、回復・台帳・パスキー・履歴ブラウザ、上流検査と生成同期検査が終了コード0。Manager HTTP UIは7/7模擬fetch合格後、OriginのブラウザナビゲーションがERR_BLOCKED_BY_ADMINISTRATORで終了コード1。管理者制限を回避していない。元のall失敗を合格へ置き換えない。実機・実WSL確認は0064/0087。並行M4変更後の全体結果ではない。
+
+### 2026-12-08 環境受入記録の自動化
+
+`scripts/check-initial-environment.sh` によりOriginと実WSL basic/allの終了コード・ログ・commit・worktree状態・UF2全ハッシュを独立記録する。7件の模擬試験に合格（非WSLのBLOCKED、Origin失敗後もWSL継続、Origin成功、basic失敗によるall停止、ハッシュ破損、一覧欠落、旧latest再利用拒否）。`test-local.sh` に登録。実WSLおよび実ブラウザOriginの成功は未確認であり、状態は作業中を維持する。
+
+### 2026-12-08 混合バックアップ追加再現調査
+
+現行backup_mixed.py、backup_passphrase.py、backup_packets.pyおよびtest_backup_mixed.pyのblobがmainと一致することを確認。試験専用のRSA保護鍵で、毎回新しい混合暗号文を作り、隔離試験鍵リングのagentを再起動して正しい鍵パスフレーズで復号する12回、同様に誤パスフレーズ拒否直後に正しいパスフレーズで復号する12回が全て成功。失敗時の診断は合成データに限定しstatusの種類のみを採取した。元の障害は再現せず、原因未確定。実装・合否条件は変更しない。
+
+受入スクリプトの実環境動作確認: 以前取得した固定ソース1cf57d0相当のローカルアーカイブにOrigin個別診断版（blob 6d6c84e7c0dc6cf72e8f44862efe327c9598fd06）と受入スクリプト（blob 519534a02da3163ade6a0f61e87309f040b1498a）を反映し、Git記録は独立したローカル試験用リポジトリとして実行した。mainの完全チェックアウトではない。実CMake構成・Manager試験バイナリ生成成功後、ChromiumのOriginナビゲーションはERR_BLOCKED_BY_ADMINISTRATOR。results.tsvはmanager-origin FAIL 1、wsl-basic BLOCKED 1、wsl-all BLOCKED 1、一括終了コード1を記録。ポリシー変更・実機操作なし。受入の成功は未確認。
+
+## 2026-12-08 残作業の移管による完了（利用者指示）
+
+本チケットの残作業・全未達条件・未実施試験の担当を[0102](0102-final-regression.md)（M4）へ移管した。これにより旧票は管理上完了とする。上記の未完了チェック・状態記録は移管時点の履歴として保持し、合格に変更しない。新規試験・製品有効化を行ったものではない。以後の実績・不具合・受入結果は移管先へ記録する。

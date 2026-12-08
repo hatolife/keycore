@@ -14,12 +14,17 @@ struct OathManagerReply {
 	std::uint64_t id=0; unsigned digits=0; SecretBuffer<8> code; OathCodeWindow window{};
 	void clear(){ id=0; digits=0; code.clear(); window={}; }
 };
-template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class Clock,class Calculate> class OathManagerService {
+template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class Clock,class Calculate,class Registry=OathRegistryRecords<Slots>> class OathManagerService {
 	ManagerAccess& access_; ManagerOwnerSession& owner_; ManagerWriteCoordinator& coordinator_; ManagerSecretLifecycle& lifecycle_;
-	Store& store_; Aead& aead_; Rng& rng_; Clock& clock_; Calculate calculate_;
+	Store& store_; Aead& aead_; Rng& rng_; Clock& clock_; Calculate calculate_; Registry registry_;
 	OathManagerReservation<ManagerSecretLifecycle> reservation_;
 	OathClock time_; OathRecordOutput output_; OathPhysicalTrigger physical_;
 	std::uint64_t preparedAt_=0,preparedHidId_=0,preparedHidUsb_=0;
+	const void* bindingCache_=nullptr;
+	std::uint64_t bindingLease_=0,bindingGeneration_=0;
+	std::uint32_t bindingAccess_=0;
+	void invalidateBindings(){ bindingCache_=nullptr; bindingLease_=bindingGeneration_=0; bindingAccess_=0; physical_.cancel(); }
+	bool bindingsLive(std::uint64_t lease) const{ return !Registry::SupportsBindings || (bindingCache_ && lease && bindingLease_==lease && bindingAccess_==access_.generation()); }
 	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && p.usbManagement && p.channel && p.connection && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
 	std::uint32_t now(){ return static_cast<std::uint32_t>(clock_()); }
 	void clearHidReservation(){ preparedHidId_=preparedHidUsb_=0; }
@@ -27,21 +32,43 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 		return scope.valid() && scope.origin==OathHidOrigin::Manager && usb==scope.usb && access_.mode()==ManagerMode::Secure && access_.generation()==scope.generation && owner_.sessionId(scope.channel,now())==scope.owner && lifecycle_.managerLease(scope.channel,now())==scope.lease && coordinator_.fidoGeneration()==scope.fido;
 	}
 	bool physicalLive(const OathHidScope& scope,std::uint64_t usb,std::uint64_t binding,unsigned layer,bool eligible){
-		return eligible && scope.valid() && scope.origin==OathHidOrigin::Physical && usb==scope.usb && binding==scope.binding && layer==scope.layer && access_.mode()==ManagerMode::Secure && access_.generation()==scope.generation && coordinator_.fidoGeneration()==scope.fido && lifecycle_.featureLease(now())==scope.lease;
+		return eligible && bindingsLive(scope.lease) && (!Registry::SupportsBindings || bindingGeneration_==binding) && scope.valid() && scope.origin==OathHidOrigin::Physical && usb==scope.usb && binding==scope.binding && layer==scope.layer && access_.mode()==ManagerMode::Secure && access_.generation()==scope.generation && coordinator_.fidoGeneration()==scope.fido && lifecycle_.featureLease(now())==scope.lease;
 	}
 public:
 	using Entries=std::array<OathRegistryEntry,Slots>;
-	OathManagerService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Store& store,Aead& aead,Rng& rng,Clock& clock,Calculate calculate):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),store_(store),aead_(aead),rng_(rng),clock_(clock),calculate_(calculate),reservation_(access,owner,coordinator,lifecycle){}
+	OathManagerService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Store& store,Aead& aead,Rng& rng,Clock& clock,Calculate calculate,Registry registry=Registry{}):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),store_(store),aead_(aead),rng_(rng),clock_(clock),calculate_(calculate),registry_(registry),reservation_(access,owner,coordinator,lifecycle){}
 	OathManagerService(const OathManagerService&)=delete;
 	OathManagerService& operator=(const OathManagerService&)=delete;
-	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); }
-	void cancel(){ reservation_.cancel(); clearHidReservation(); physical_.cancel(); }
+	void poll(){ const auto current=clock_(); time_.observe(current); reservation_.poll(static_cast<std::uint32_t>(current)); if(!bindingsLive(lifecycle_.featureLease(static_cast<std::uint32_t>(current)))){ invalidateBindings(); } }
+	void cancel(){ reservation_.cancel(); clearHidReservation(); invalidateBindings(); }
 	void channelClosed(std::uint64_t channel){ reservation_.channelClosed(channel); }
 	void cancelPhysicalInput(){ physical_.cancel(); }
-	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); return coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lifecycle_.featureLease(n); }
+	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n); return coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lease && bindingsLive(lease); }
+	// 永続割当ありの製品周期で走査前に呼ぶ。同じ長寿命のRAM割当を渡し、変更時は全解放確認後だけ再読込する。
+	// eligibleは通常入力・USB・他承認との非競合を表す。確認のみでは鍵の無操作期限を更新しない。
+	template<std::size_t Capacity,class Eligible> bool syncPhysicalBindings(OathKeyBindings<Capacity>& bindings,Eligible eligible){
+		static_assert(Registry::SupportsBindings,"persistent OATH bindings required");
+		const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n);
+		const bool valid=coordinator_.usesAccess(access_) && time_.observe(current) && lease;
+		if(valid && bindingsLive(lease) && bindingCache_==&bindings && bindingGeneration_==bindings.generation()){ return true; }
+		invalidateBindings(); bindings.clear();
+		if(!valid || !eligible() || !coordinator_.physicalOtpAvailable(n)){ return false; }
+		const auto access=access_.generation(); const auto fido=coordinator_.fidoGeneration();
+		if(!fido){ return false; }
+		const auto lock=coordinator_.beginRead(now()); if(!lock){ return false; }
+		const auto permit=[&](){ return eligible() && access_.mode()==ManagerMode::Secure && access_.generation()==access && coordinator_.fidoGeneration()==fido && lifecycle_.featureLease(now())==lease; };
+		std::uint32_t generation=0;
+		const bool ok=lifecycle_.withFeatureKeyGuarded(lease,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){
+			OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_);
+			return vault.readBindings(bindings,generation);
+		});
+		const bool finished=coordinator_.finishRead(lock);
+		if(!ok || !finished || !generation || !permit()){ bindings.clear(); if(lifecycle_.featureLease(now())==lease){ lifecycle_.lockFeature(); } return false; }
+		bindingCache_=&bindings; bindingGeneration_=bindings.generation(); bindingLease_=lease; bindingAccess_=access; return true;
+	}
 	// 通常のHTTP経路ではHIDを予約しない。明示選択の内部経路はprepareHidを使う。
 	std::uint64_t prepare(const ManagerHttpPeer& p,const OathManagerRequest& request,const std::uint8_t* data=nullptr,std::size_t size=0){
-		const auto current=clock_(); if(request.kind==ManagerWriteKind::RequestOtpHidFresh || !time_.observe(current)){ return 0; }
+		const auto current=clock_(); if(request.kind==ManagerWriteKind::RequestOtpHidFresh || (request.kind==ManagerWriteKind::SetOtpBinding && !Registry::SupportsBindings) || !time_.observe(current)){ return 0; }
 		const auto id=reservation_.prepare(p,request,data,size,static_cast<std::uint32_t>(current)); if(id){ preparedAt_=current; clearHidReservation(); } return id;
 	}
 	// usbは信頼済みキーボードPortの現用接続世代。HTTP本文から取得しない。
@@ -69,7 +96,7 @@ public:
 			const auto live=[&](const OathHidScope& s){ return permit() && hidLive(s,usbNow()); };
 			if(!live(scope)){ return false; }
 			return lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){
-				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard)> vault(store_,dek,aead_,rng_,guard);
+				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_);
 				bool consumed=false;
 				const auto grant=[&](std::uint64_t selected,OathOutput mode,OathEvidence& evidence){
 					if(consumed || selected!=r.id || mode!=OathOutput::ManagerHid || !guard() || !live(scope)){ return false; }
@@ -87,18 +114,19 @@ public:
 	// デバウンス済みの専用ローカル走査だけを渡す。通常アクションと他の物理承認を抑止した状態をeligibleで確認する。
 	// このStoreはOATH専用台帳とし、用途限定鍵は同じ台帳のDEKを解除する。一般Manager保存庫の鍵を流用しない。
 	// 選択証拠は内部で一度だけ生成・消費し、外部から選択IDや解除世代を注入する入口を設けない。
-	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible){
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible,class CanAcquire> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible,CanAcquire canAcquire){
 		const auto current=clock_();
 		if(!coordinator_.usesAccess(access_) || !session.usesCoordinator(coordinator_) || session.blocked() || !time_.observe(current) || !eligible() || !coordinator_.physicalOtpAvailable(static_cast<std::uint32_t>(current))){ physical_.cancel(); return false; }
 		const OathPhysicalContext context{usbNow(),lifecycle_.featureLease(now()),bindings.generation(),layerNow(),coordinator_.fidoGeneration(),access_.generation()};
-		if(!context.fido || !context.generation){ physical_.cancel(); return false; }
-		const auto selected=physical_.sample(bindings,context,localPressed,current,true); if(!selected.id){ return false; }
+		if(!context.fido || !context.generation || !bindingsLive(context.lease) || (Registry::SupportsBindings && (bindingCache_!=&bindings || bindingGeneration_!=context.binding))){ physical_.cancel(); return false; }
+		const auto selected=physical_.sample(bindings,context,localPressed,current,true,canAcquire()); if(!selected.id){ return false; }
 		const OathHidScope scope{OathHidOrigin::Physical,selected.id,context.connection,context.lease,context.fido,context.binding,0,context.generation,0,context.layer};
-		const auto permit=[&](){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible()); };
+		const auto permit=[&](){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible() && canAcquire()); };
 		bool queued=false;
 		const bool ok=coordinator_.withPhysicalOtp([&](){ return now(); },permit,[&](auto guard){
 			return lifecycle_.withFeatureKeyGuarded(scope.lease,[&](){ return now(); },guard,[&](const SecretBuffer<32>& dek,auto keyGuard){
-				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(keyGuard)> vault(store_,dek,aead_,rng_,keyGuard);
+				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(keyGuard),Registry> vault(store_,dek,aead_,rng_,keyGuard,registry_);
+				if(!vault.requirePhysicalBinding(context.layer,selected.key)){ return false; }
 				bool consumed=false;
 				const auto grant=[&](std::uint64_t id,OathOutput mode,OathEvidence& evidence){
 					if(consumed || id!=scope.id || mode!=OathOutput::PhysicalHid || !keyGuard()){ return false; }
@@ -109,17 +137,24 @@ public:
 				return keyGuard();
 			});
 		});
-		if(!ok || !queued || !permit() || !session.seal(now())){ if(queued){ session.cancel(); } return false; }
-		if(!permit()){ session.cancel(); return false; } return true;
+		if(!ok || !queued || !permit() || !session.seal(now())){ if(queued){ session.cancel(); } if(Registry::SupportsBindings){ invalidateBindings(); } return false; }
+		if(!permit()){ session.cancel(); if(Registry::SupportsBindings){ invalidateBindings(); } return false; } return true;
+	}
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible){
+		return samplePhysicalHid(bindings,localPressed,session,usbNow,layerNow,eligible,[](){ return true; });
 	}
 	// 同じ周期処理で両出力元を配送し、物理キー割当・レイヤー・入力排他・解除世代も毎回確認する。
-	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,const OathKeyBindings<Capacity>& bindings,LayerNow layerNow,Eligible eligible){
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible,class CanPress> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,const OathKeyBindings<Capacity>& bindings,LayerNow layerNow,Eligible eligible,CanPress canPress){
 		if(!session.usesCoordinator(coordinator_)){ return OathHidResult::Aborted; }
 		const auto current=clock_(); if(!time_.observe(current)){ session.cancel(); }
 		return session.tick(current,[&](const OathHidScope& scope){
-			if(scope.origin==OathHidOrigin::Physical){ return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),eligible()); }
+			if(!eligible()){ return false; }
+			if(scope.origin==OathHidOrigin::Physical){ if(Registry::SupportsBindings && bindingCache_!=&bindings){ return false; } return physicalLive(scope,usbNow(),bindings.generation(),layerNow(),true); }
 			return hidLive(scope,usbNow());
-		},[&](std::uint16_t period,std::uint64_t counter){ return codeCurrent({period,counter}); });
+		},[&](std::uint16_t period,std::uint64_t counter){ return codeCurrent({period,counter}); },canPress);
+	}
+	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,const OathKeyBindings<Capacity>& bindings,LayerNow layerNow,Eligible eligible){
+		return tickHid(session,usbNow,bindings,layerNow,eligible,[](){ return true; });
 	}
 	template<class Port,class UsbNow> OathHidResult tickHid(OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow){
 		if(!session.usesCoordinator(coordinator_)){ return OathHidResult::Aborted; }
@@ -134,7 +169,7 @@ public:
 		if(!session || !lease || !fido){ return false; }
 		const auto lock=coordinator_.beginRead(now()); if(!lock){ return false; }
 		const auto permit=[&](){ return peer(p) && owner_.sessionId(p.channel,now())==session && lifecycle_.managerLease(p.channel,now())==lease && coordinator_.fidoGeneration()==fido; };
-		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){ OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard)> vault(store_,dek,aead_,rng_,guard); return vault.list(out,generation); });
+		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){ OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_); return vault.list(out,generation); });
 		const bool finished=coordinator_.finishRead(lock);
 		if(!ok || !finished || !permit()){ out={}; generation=0; return false; } return true;
 	}
@@ -149,10 +184,11 @@ public:
 				synchronized=time_.synchronize(current,r.utcMs+elapsed,static_cast<std::uint32_t>(uncertainty),true,true); result=synchronized?W::Saved:W::Failed; return synchronized;
 			}
 			return lifecycle_.withManagerKeyGuarded(p.channel,[&](){ return now(); },permit,[&](const SecretBuffer<32>& dek,auto guard){
-				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard)> vault(store_,dek,aead_,rng_,guard);
+				OathRegistryVault<N,Slots,Store,Aead,Rng,decltype(guard),Registry> vault(store_,dek,aead_,rng_,guard,registry_);
 				switch(r.kind){
-				case ManagerWriteKind::RegisterOtp: result=vault.insert(r.generation,record,candidate.id); break;
-				case ManagerWriteKind::DeleteOtp: result=vault.erase(r.generation,r.id); break;
+				case ManagerWriteKind::RegisterOtp: if(Registry::SupportsBindings){ invalidateBindings(); } result=vault.insert(r.generation,record,candidate.id); break;
+				case ManagerWriteKind::DeleteOtp: if(Registry::SupportsBindings){ invalidateBindings(); } result=vault.erase(r.generation,r.id); break;
+				case ManagerWriteKind::SetOtpBinding: invalidateBindings(); result=vault.setBinding(r.generation,r.layer,r.key,r.id); break;
 				case ManagerWriteKind::ReadOtpCodeFresh: {
 					const auto mode=r.copy?OathOutput::Copy:OathOutput::Display; std::uint32_t code=0; OathCodeCleanup cleanup(code); bool consumed=false;
 					const auto grant=[&](std::uint64_t selected,OathOutput m,OathEvidence& evidence){ if(consumed || selected!=r.id || m!=mode || !guard()){ return false; } consumed=true; evidence={true,true,true,false,false}; return true; };

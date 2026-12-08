@@ -52,7 +52,9 @@ def main():
 	assert data==build(package)
 	assert 'MIT License' in data.decode('utf-8') and 'GNU GENERAL PUBLIC LICENSE' in data.decode('utf-8')
 	parsed=Document();parsed.feed(data.decode('utf-8'))
-	assert len(parsed.scripts)==7 and len(parsed.style)==1
+	assert len(parsed.scripts)==8 and len(parsed.style)==1
+	# 入力拡張Codecも復旧文書の検証に必要なため、固定ソースと一致することを確認する。
+	assert parsed.scripts[2]==(ROOT / 'configurator/kcix.js').read_text(encoding='utf-8')
 	for script in parsed.scripts+parsed.style:
 		assert "'sha256-"+base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()+"'" in parsed.csp
 	assert "connect-src 'none'" in parsed.csp and "'unsafe-inline'" not in parsed.csp and "'unsafe-eval'" not in parsed.csp
