@@ -26,7 +26,8 @@ int main(){
 	bad=records; bad[2].data=c.data(); CHECK(!Registry::decode(bad,index));
 	bad=records; bad[0].size--; CHECK(!Registry::erase(bad,image,3));
 	CHECK(Registry::erase(records,image,3)); bad=records; bad[1].size=c.size(); bad[1].data=c.data(); CHECK(!Registry::decode(bad,index));
-	auto invalid=c; invalid[4]=2; CHECK(!Registry::insert(records,image,invalid.data(),invalid.size(),id) && id==3);
+	auto invalid=c; invalid[4]=3; CHECK(!Registry::insert(records,image,invalid.data(),invalid.size(),id) && id==3);
+	invalid[4]=2; invalid[24]=0x80; CHECK(!Registry::insert(records,image,invalid.data(),invalid.size(),id) && id==3);
 	CHECK(Registry::decode(records,index) && index.find(2)==1 && index.find(3)==2);
 	std::cout<<"OATH registry records PASS\n";
 }
