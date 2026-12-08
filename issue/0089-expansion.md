@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: OATH用途限定解除・状態/ロックAPI・二段階解除UIを局所検証。製品保護Store・実master配線・ARM残り。
+進捗: OATH解除UI/停止・暗号化保存/HOTP電断を局所検証。製品初回登録/保護Store・実master配線・ARM残り。
 
 ## 方針
 
@@ -384,3 +384,9 @@ M1〜M3の未完了9票を新規0102〜0110へ引き継ぎ、旧票を管理上�
 2026-12-08 所属再整理（利用者指示）: 0102〜0110の9件はM4からM3残作業に変更し、新親0112で管理する。初期実機受入は0104、M4追加実機評価は0113、最終回帰は0102、WSL受入は0103。M1/M2旧票は完了のまま、M3は親1件と引継ぎ9件が未完了。過去のM4移管記録は履歴であり現行の所属ではない。実際の合否・技術的な依存条件は変更しない。
 
 管理親0089の直下に0024（Manager）、0030（乱数）、0050（RAM）、0077〜0080（入力拡張）、0085（単色LED）、0113（追加実機評価）を明示する。旧親や技術依存は各子の履歴として残す。0036はM4/M5所属だが、現行の管理親0024の下に一度だけ表示する。
+
+### 2026-12-08 所有者画面の機能停止・認証付きOATH保存試験
+
+- 0026f56: OATH選択ページの所有者画面に、Manager保存庫がロック中でも認証済み所有者が利用できる物理OTP状態取得・停止を追加。保存庫解除中は従来のOATHパネルを使用し、未対応サービスや通信失敗でも所有者操作を維持する。状態は取得時点と明記し、結果不明で自動再送しない。OATH非選択ページにはボタンを追加しない。生成ページ/解除UI/割当UI Node.js試験3/3 PASS。元ソース5件・生成スクリプト・旧生成ファイルのblob照合後、正式Python生成スクリプト実行・--check 2ファイル成功。変更5ファイルのテスト済みblob照合後push。
+- f1e5381: tests/oath_anchored_registry.cppで実OathVaultKey/OathRegistryVault/OathBoundRegistryRecords/VaultAnchoredSnapshotStore/ManagerOwnerAnchoredLog/OathRecordOutputを接続。GCC/Clang C++14 ASan/UBSan 2/2 PASS（OpenSSL AES-256-GCM/HMAC-SHA256、既設Mbed TLS 3.6.5 HKDF、固定版宣言に合わせた局所ABIヘッダー）。1,792Bフレームの全書込み中断位置0〜1792を各コンパイラで検査し、確定前のコード非公開と再起動時の旧/新カウンター・割当整合を確認。アンカー確定応答消失の確定あり/なし、誤鍵・無許可初回登録・Flash巻戻し拒否・削除時の割当消去も確認。OTP計算・Flash・アンカー・乱数・許可は試験用実装/模擬であり実機耐性の証明ではない。固定版Mbed TLS用test-manager-credential-host.shに登録したが同構成の実行は未実施。
+- 並行実装のManagerPairedEnrollmentStore/ManagerPairedInitialPolicy/ManagerPairedLog/VaultPairedSnapshotStoreは所有者情報と一般データの一括確定を提供する。OATH専用DEKと領域を含む初回登録・DEK変更/復旧の整合保証は未実装。既存の一括確定処理を重複作成せず、同じ保護条件を維持して接続する。実独立アンカー(0098/0092)・製品鍵/実Secure通信・master.cpp配線・全体回帰・ARM・実機は未成立。通常版は機密機能を無効のまま維持する。
