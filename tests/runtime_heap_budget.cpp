@@ -3,6 +3,8 @@
 #include <climits>
 #include <cstdlib>
 #include <iostream>
+#include <mutex>
+#include <thread>
 #define CHECK(x) do{ if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 // 物理境界、明示予算、縮小、極端な増分を検査する。
 void testBudget(){
@@ -55,4 +57,26 @@ void testExtend(){
 	CHECK(call(0)==arena.data() && m.requests==8 && m.failed==4 && m.budget_rejected==3);
 	CHECK(keycore_heap_extend(&m,start,end,0,1,mockSbrk)==rejected && !offset && m.budget==0);
 }
-int main(){ testBudget(); testExtend(); std::cout<<"runtime heap budget PASS\n"; }
+// 2スレッドが排他の下で同じ予算を使用しても、確保範囲の重複や超過を生じないことを確認する。
+void testConcurrentExtend(){
+	offset=changes=0; fail=false;
+	keycore_heap_metrics_t m{};
+	const auto start=reinterpret_cast<uintptr_t>(arena.data()),end=start+arena.size();
+	std::mutex mutex;
+	std::array<unsigned,64> owners{};
+	auto worker=[&](unsigned id){
+		for(unsigned i=0;i<64;++i){
+			std::lock_guard<std::mutex> lock(mutex);
+			void* p=keycore_heap_extend(&m,start,end,owners.size(),1,mockSbrk);
+			if(p==reinterpret_cast<void*>(intptr_t(-1))){ continue; }
+			const auto index=reinterpret_cast<uintptr_t>(p)-start;
+			CHECK(index<owners.size() && owners[index]==0);
+			owners[index]=id;
+		}
+	};
+	std::thread first(worker,1),second(worker,2);
+	first.join(); second.join();
+	for(auto id:owners){ CHECK(id==1 || id==2); }
+	CHECK(offset==64 && changes==64 && m.requests==128 && m.failed==64 && m.budget_rejected==64 && m.peak==64);
+}
+int main(){ testBudget(); testExtend(); testConcurrentExtend(); std::cout<<"runtime heap budget PASS\n"; }
