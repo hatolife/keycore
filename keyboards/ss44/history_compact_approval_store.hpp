@@ -256,7 +256,7 @@ public:
 		return false;
 	}
 	// 完全性確認済みバックアップだけを信頼済み内部処理から受け取る。通信・再認証は外側で拘束する。
-	template<class Guard> ImportStatus prepareHistoryImport(keycore::HistoryResizeContext c,const CommittedEntry& in,std::uint32_t target,ImportPreview& preview,std::uint64_t& id,Guard guard){
+	template<class Bytes,class Guard> ImportStatus prepareHistoryImport(keycore::HistoryResizeContext c,const Bytes& in,std::uint32_t target,ImportPreview& preview,std::uint64_t& id,Guard guard){
 		return prepareImport(c,preview,id,guard,[&](){ return Import::single(codec_,current_,in,target,BoardId,revision_,geometry(),scratch_,candidate_); });
 	}
 	template<class Guard> ImportStatus prepareHistoryImportWhole(keycore::HistoryResizeContext c,const HistoryPayload& in,ImportPreview& preview,std::uint64_t& id,Guard guard){

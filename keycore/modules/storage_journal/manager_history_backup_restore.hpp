@@ -40,7 +40,7 @@ public:
 	void cancel(){ if(pending()){ store_.cancelHistory(); release(); } }
 	void poll(std::uint32_t now){ if(pending() && !writing() && !coordinator_.reservationValid(target_,now)){ cancel(); } }
 	void channelClosed(std::uint64_t channel){ if(channel && target_.channel==channel){ cancel(); } coordinator_.channelClosed(channel); }
-	template<class Clock,class Guard> S prepareSingle(const ManagerHttpPeer& p,std::uint32_t revision,const typename Store::CommittedEntry& in,std::uint32_t destination,Preview& preview,std::uint64_t& id,Clock clock,Guard guard){
+	template<class Bytes,class Clock,class Guard> S prepareSingle(const ManagerHttpPeer& p,std::uint32_t revision,const Bytes& in,std::uint32_t destination,Preview& preview,std::uint64_t& id,Clock clock,Guard guard){
 		return prepare(p,revision,preview,id,clock,guard,[&](auto permit){ return store_.prepareHistoryImport(context_,in,destination,preview,proposal_,permit); });
 	}
 	template<class Clock,class Guard> S prepareWhole(const ManagerHttpPeer& p,std::uint32_t revision,const typename Store::HistoryPayload& in,Preview& preview,std::uint64_t& id,Clock clock,Guard guard){

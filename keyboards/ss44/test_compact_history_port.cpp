@@ -12,6 +12,7 @@
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_compact_import.hpp>
+#include <history_backup_entry.hpp>
 #include <history_rp2040_layout.hpp>
 #include <cstdlib>
 #include <iostream>
@@ -360,6 +361,12 @@ void testCompactImport(){
 	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true)); Runtime::Entry next{}; CHECK(f.runtime.capture(f.saved,Reserved,next));
 	CHECK(f.service.beginActiveSave(f.current,f.candidate,f.scratch,next,2,yes)==R::Pending); f.finish();
 	CHECK(f.service.read(f.current,f.scratch,f.view,yes)==S::CompactV2 && f.view.count==2 && f.view.revision==3);
+	// 旧版の実Codecが出力した単一バックアップを検証する。
+	using Old=HistorySnapshot<Codec::LegacyImageBytes,10>; Old old; HistoryRuntime::Codec oldCodec(f.map);
+	CHECK(old.decode(legacy,BoardId,Geometry,oldCodec)); Import::Backup::LegacyBytes oldEntry{};
+	CHECK(HistoryBackupEntry<Old>::encode(old,1,BoardId,Geometry,oldEntry,oldCodec));
+	Codec::Entry oldView{}; CHECK(Import::Backup::decode(f.codec,BoardId,oldEntry,f.scratch,oldView) && !oldView.extensionsSize && !oldView.extensions);
+	for(auto offset:{3u,4u,12u,20u,22u,79u,2031u}){ auto bad=oldEntry; bad[offset]^=0x80; CHECK(!Import::Backup::decode(f.codec,BoardId,bad,f.scratch,oldView) && !oldView.keymap); }
 	const auto base=f.current; Import::Backup::Bytes entry{}; CHECK(Import::Backup::encode(f.codec,BoardId,Geometry,f.view,1,f.scratch,entry));
 	f.candidate.fill(0xa5); const auto sentinel=f.candidate;
 	auto single=[&](std::uint32_t target,std::uint32_t revision){return Import::single(f.codec,base,entry,target,BoardId,revision,Geometry,f.scratch,f.candidate);};
@@ -368,6 +375,8 @@ void testCompactImport(){
 	{ auto bad=entry; bad[20]|=8; CHECK(Import::single(f.codec,base,bad,0,BoardId,3,Geometry,f.scratch,f.candidate)==I::Protected && f.candidate==sentinel); }
 	CHECK(single(0,3)==I::Ready && f.current==base); Codec::View out{}; CHECK(f.codec.decode(BoardId,Geometry,f.candidate,f.scratch,out) && out.revision==4 && out.count==3);
 	CHECK(out.entries[0].info.active && out.entries[0].info.id==1 && out.entries[2].info.id==4 && !out.entries[2].info.active && out.entries[2].extensionsSize==32);
+	{ Codec::Payload restored{}; CHECK(Import::single(f.codec,base,oldEntry,0,BoardId,3,Geometry,f.scratch,restored)==I::Ready); Codec::View view{};
+		CHECK(f.codec.decode(BoardId,Geometry,restored,f.scratch,view) && view.count==3 && view.entries[0].extensionsSize==32 && view.entries[2].extensionsSize==0 && !view.entries[2].info.active); }
 	const auto added=f.candidate; CHECK(Import::single(f.codec,added,entry,4,BoardId,4,Geometry,f.scratch,f.candidate)==I::Unchanged && f.candidate==added);
 	CHECK(Import::single(f.codec,added,entry,0,BoardId,4,Geometry,f.scratch,f.candidate)==I::Ready); const auto full=f.candidate;
 	CHECK(Import::single(f.codec,full,entry,0,BoardId,5,Geometry,f.scratch,f.candidate)==I::CapacityExceeded && f.candidate==full);
@@ -437,6 +446,16 @@ void testManagerRestore(){
 	result=W::Pending; for(unsigned i=0;i<110 && result==W::Pending;++i){ result=restore.advance(clock,yes); }
 	CHECK(result==W::Saved && f.store.revision()==3 && f.store.readCommittedHistoryEntry({device,1,3},3,actual,yes) && actual[20]==0 && actual[24]=='H');
 	CHECK(!f.store.readCommittedHistoryEntry({device,1,3},2,actual,yes)); CHECK(p.entries==p.leaves && !coordinator.writeActive());
+	// KCE v1も同じ予約と承認で追加し、現用のKCIX v3を保持する。
+	using Old=HistorySnapshot<Codec::LegacyImageBytes,10>; Old old; HistoryRuntime::Codec oldCodec(f.map); HistoryRuntime::Codec::Legacy keys{}; Old::Image oldImage{};
+	std::copy_n(original.data()+104,keys.size(),keys.begin()); CHECK(oldCodec.fromLegacy(BoardId,keys,oldImage)); CHECK(old.importLegacy(oldImage,BoardId,{3,3},Geometry,oldCodec));
+	Approval::Backup::LegacyBytes oldEntry{}; CHECK(HistoryBackupEntry<Old>::encode(old,1,BoardId,Geometry,oldEntry,oldCodec));
+	CHECK(restore.prepareSingle(peer,3,oldEntry,0,preview,id,clock,yes)==I::Ready && preview.afterCount==3 && preview.after[2].info.id==4);
+	auth(); approve(); oldEntry.fill(0); CHECK(restore.confirm(peer,id,true,clock,yes)==W::Pending);
+	result=W::Pending; for(unsigned i=0;i<110 && result==W::Pending;++i){ result=restore.advance(clock,yes); }
+	CHECK(result==W::Saved && f.store.revision()==4 && f.store.readCommittedHistoryEntry({device,1,4},4,actual,yes));
+	Codec::Entry restored{}; CHECK(Approval::Backup::decode(codec,BoardId,actual,scratch,restored) && !restored.extensionsSize && !restored.info.active);
+	f.master.captureInputExtensions(c); CHECK(c.tappingTerm==240 && c.triggerCount==1 && p.entries==p.leaves && !coordinator.writeActive());
 }
 void testManagerFormat(){
 	using H=ManagerHttpStatus; auto yes=[](){return true;}; auto clock=[](){return 5u;};
