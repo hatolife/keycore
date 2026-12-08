@@ -297,13 +297,20 @@ function inspectVialComplete(data,board,order=null,options={}){
 		const byMask=new Map();for(const [layer,mask] of masks)if(mask)byMask.set(mask,(byMask.get(mask)||0)|(1<<layer));if(!byMask.size)fail('unreachable combo slot '+i);
 		for(const [keys,layers] of byMask){if(config.combos.some(r=>(keys&r.keys)&&(layers&r.layers)))fail('conflicting combo slot '+i);config.combos.push({keys,layers,usage,mods});}
 	}
-	for(const row of overrides){
+	for(const [index,row] of overrides.entries()){
 		if(!row||typeof row!=='object'||Array.isArray(row))fail('invalid override slot');if(row.trigger==='KC_NO'&&row.replacement==='KC_NO')continue;
-		if(integer(row.options,0,255,'override options')!==0xb1)fail('unsupported override options (requires 0xb1)');
+		const options=integer(row.options,0,255,'override options');
+		if(options!==0xb1&&options!==0xb9)fail(`unsupported override options (slot ${index}, requires 0xb1 or 0xb9)`);
 		const [trigger]=logical(row.trigger,true),[replacement,replacementMods]=logical(row.replacement);
 		const required=integer(row.trigger_mods,1,255,'required modifiers'),forbidden=integer(row.negative_mod_mask,0,255,'negative modifiers'),suppress=integer(row.suppressed_mods,0,255,'suppressed modifiers'),layers=integer(row.layers,1,65535,'override layers')&31;
-		if(!replacement||!layers||(required&forbidden)||(suppress&~required)||(required&(required>>4)&15))fail('unsupported override modifier or layer mask');
-		config.overrides.push({trigger,required,forbidden,suppress,replacement,replacementMods,layers});
+		if(!replacement||!layers||(required&forbidden)||(suppress&~required))fail(`unsupported override modifier or layer mask (slot ${index})`);
+		// OR条件と左右いずれかのAND条件を、既存形式の最小AND条件へ展開する。
+		const masks=[],groups=(required|(required>>4))&15;
+		if(options===0xb9){ for(let bit=0;bit<8;bit++){ if(required&(1<<bit))masks.push(1<<bit); } }
+		else{ for(let m=1;m<256;m++){ if(!(m&~required)&&!(m&(m>>4)&15)&&((m|(m>>4))&15)===groups)masks.push(m); } }
+		if(masks.some(m=>suppress&~m))fail(`unsupported override modifier or layer mask (slot ${index}: suppression cannot be represented)`);
+		if(config.overrides.length+masks.length>32)fail(`input extension capacity exceeded (override slot ${index})`);
+		for(const mask of masks)config.overrides.push({trigger,required:mask,forbidden,suppress,replacement,replacementMods,layers});
 	}
 	if(config.combos.length>16||config.triggers.length>8||config.overrides.length>32)fail('input extension capacity exceeded');
 	for(const name of ['macro','combo','key_override'])delete work[name];

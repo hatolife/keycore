@@ -199,23 +199,35 @@ def convert_complete(data, order=None, drop_mouse=False, drop_boot=False):
 			if any(mask & old_mask and layers & old_layers for old_mask, old_layers, _, _ in rules):
 				raise ValueError('conflicting combo slot ' + str(i))
 			rules.append((mask, layers, u, m))
-	for row in overrides:
+	for index, row in enumerate(overrides):
 		if not isinstance(row, dict):
 			raise ValueError('invalid override slot')
 		if row.get('trigger') == row.get('replacement') == 'KC_NO':
 			continue
 		# 有効・押下時のみ・再登録なし・別キーで解除なしに限定する。
-		if integer(row.get('options'), 0, 255, 'override options') != 0xb1:
-			raise ValueError('unsupported override options (requires 0xb1)')
+		options = integer(row.get('options'), 0, 255, 'override options')
+		if options not in (0xb1, 0xb9):
+			raise ValueError('unsupported override options (slot %d, requires 0xb1 or 0xb9)' % index)
 		u, _ = logical(row.get('trigger'), plain=True)
 		v, mods = logical(row.get('replacement'))
 		req = integer(row.get('trigger_mods'), 1, 255, 'required modifiers')
 		neg = integer(row.get('negative_mod_mask'), 0, 255, 'negative modifiers')
 		sup = integer(row.get('suppressed_mods'), 0, 255, 'suppressed modifiers')
 		layers = integer(row.get('layers'), 1, 65535, 'override layers') & 31
-		if not v or not layers or req & neg or sup & ~req or req & (req >> 4) & 15:
-			raise ValueError('unsupported override modifier or layer mask')
-		replacements.append((u, req, neg, sup, v, mods, layers))
+		if not v or not layers or req & neg or sup & ~req:
+			raise ValueError('unsupported override modifier or layer mask (slot %d)' % index)
+		# OR条件と左右いずれかのAND条件を、既存形式の最小AND条件へ展開する。
+		if options == 0xb9:
+			masks = [1 << bit for bit in range(8) if req & (1 << bit)]
+		else:
+			groups = (req | (req >> 4)) & 15
+			masks = [m for m in range(1, 256) if not (m & ~req) and not (m & (m >> 4) & 15) and ((m | (m >> 4)) & 15) == groups]
+		if any(sup & ~m for m in masks):
+			raise ValueError('unsupported override modifier or layer mask (slot %d: suppression cannot be represented)' % index)
+		if len(replacements) + len(masks) > 32:
+			raise ValueError('input extension capacity exceeded (override slot %d)' % index)
+		for mask in masks:
+			replacements.append((u, mask, neg, sup, v, mods, layers))
 	if len(rules) > 16 or len(triggers) > 8 or len(replacements) > 32:
 		raise ValueError('input extension capacity exceeded')
 	for name in ('macro', 'combo', 'key_override'):

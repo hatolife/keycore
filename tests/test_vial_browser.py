@@ -151,6 +151,8 @@ class VialBrowserTest(unittest.TestCase):
 			expect(page.locator('#allow_advanced')).to_be_disabled()
 			for mapping in (None, [(0,k) for k in reversed(range(44))]):
 				data=complete_example()
+				if mapping:
+					data['key_override'][0].update(options=0xb9, trigger_mods=0x22, suppressed_mods=0)
 				page.locator('#source').set_input_files({'name':'layout.vil','mimeType':'application/json','buffer':json.dumps(data).encode()})
 				if mapping:
 					page.locator('#order').set_input_files({'name':'order.json','mimeType':'application/json','buffer':json.dumps(mapping).encode()})

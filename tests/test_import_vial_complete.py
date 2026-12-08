@@ -75,6 +75,20 @@ class CompleteImportTest(unittest.TestCase):
 		self.assertEqual(struct.unpack_from('<QIBB', ext, 20), (3, 29, 8, 0))
 		self.assertEqual(struct.unpack_from('<QIBB', ext, 36), (130, 2, 8, 0))
 
+	def test_override_expansion(self):
+		for options, required, suppress, masks in ((0xb9, 2, 2, [2]), (0xb9, 0x22, 0, [2, 32]), (0xb1, 0x26, 4, [6, 36])):
+			data = example()
+			data['key_override'][0].update(options=options, trigger_mods=required, suppressed_mods=suppress)
+			image, report = convert_complete(data)
+			_, _, ext = parts(image)
+			self.assertEqual(report['converted_extensions']['overrides'], len(masks))
+			self.assertEqual([struct.unpack_from('<6B2xI', ext, 88 + 12*i) for i in range(len(masks))], [(7, m, 1, suppress, 9, 0, 31) for m in masks])
+		data = example()
+		data['key_override'][0].update(options=0xb9, trigger_mods=0x22, suppressed_mods=0)
+		data['key_override'] *= 17
+		with self.assertRaisesRegex(ValueError, 'capacity exceeded.*slot 16'):
+			convert_complete(data)
+
 	def test_rejections(self):
 		def reject(edit, message):
 			data = example()
