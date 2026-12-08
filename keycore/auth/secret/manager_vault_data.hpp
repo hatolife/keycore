@@ -3,6 +3,7 @@
 #include <mbedtls/hkdf.h>
 #include <array>
 #include <algorithm>
+#include <functional>
 namespace keycore {
 struct VaultDataBinding {
 	std::array<std::uint8_t,16> vault{};
@@ -45,19 +46,29 @@ template<std::size_t N,class Aead,class Rng> bool sealVaultData(VaultDataImage<N
 	if(!rng(nonce,NonceSize) || !nonzero(nonce,NonceSize) || !aead.seal(key.data(),nonce,h.data(),h.size(),plaintext.data(),N,cipher,tag)){ return false; }
 	out=candidate; return true;
 }
-// 最新の期待世代は外部の信頼済み保存層から渡す。失敗時は平文を公開しない。
-template<std::size_t N,class Aead> bool openVaultData(SecretBuffer<N>& out,const VaultDataBinding& expected,const SecretBuffer<32>& dek,const std::uint8_t* image,std::size_t size,Aead& aead){
-	static_assert(N>0 && N<=vault_data_detail::MaxPayload,"invalid vault payload size");
-	using namespace vault_data_detail;
+namespace vault_data_detail {
+// 呼出し元が非公開の一時領域を所有する経路。AEAD失敗時の途中平文も消去する。
+template<std::size_t N,class Aead> bool openScratch(SecretBuffer<N>& out,const VaultDataBinding& expected,const SecretBuffer<32>& dek,const std::uint8_t* image,std::size_t size,Aead& aead){
+	static_assert(N>0 && N<=MaxPayload,"invalid vault payload size");
 	if(out.data()==dek.data()){ return false; }
 	out.clear();
 	if(!valid(expected) || !image || size!=N+HeaderSize+NonceSize+TagSize){ return false; }
+	const std::less<const std::uint8_t*> less{};
+	if(less(image,out.data()+N) && less(out.data(),image+size)){ return false; }
 	const auto h=header(expected,N);
 	if(!std::equal(h.begin(),h.end(),image)){ return false; }
 	const auto* nonce=image+HeaderSize; const auto* cipher=nonce+NonceSize; const auto* tag=cipher+N;
 	if(!nonzero(nonce,NonceSize)){ return false; }
-	SecretBuffer<32> key; SecretBuffer<N> candidate;
-	if(!derive(key,dek,h) || !aead.open(key.data(),nonce,h.data(),h.size(),cipher,N,tag,candidate.data())){ return false; }
+	SecretBuffer<32> key;
+	if(!derive(key,dek,h) || !aead.open(key.data(),nonce,h.data(),h.size(),cipher,N,tag,out.data())){ out.clear(); return false; }
+	return true;
+}
+} // namespace vault_data_detail
+// 最新の期待世代は外部の信頼済み保存層から渡す。検証完了まで出力へ平文を書き込まない。
+template<std::size_t N,class Aead> bool openVaultData(SecretBuffer<N>& out,const VaultDataBinding& expected,const SecretBuffer<32>& dek,const std::uint8_t* image,std::size_t size,Aead& aead){
+	if(out.data()==dek.data()){ return false; }
+	out.clear(); SecretBuffer<N> candidate;
+	if(!vault_data_detail::openScratch(candidate,expected,dek,image,size,aead)){ return false; }
 	std::copy_n(candidate.data(),N,out.data()); return true;
 }
 }

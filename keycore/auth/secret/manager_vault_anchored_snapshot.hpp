@@ -23,7 +23,7 @@ template<std::size_t N,std::size_t Count,class Log,class Virgin> class AnchoredS
 		std::uint32_t g=0;
 		for(unsigned i=0;i<4;++i){ g|=static_cast<std::uint32_t>(image[25+i])<<(8*i); }
 		typename Snapshot::Records views{};
-		if(!openVaultData(out,binding(g),dek,image.data(),image.size(),aead) || !format_.decode(views,out)){ out.clear(); return false; }
+		if(!vault_data_detail::openScratch(out,binding(g),dek,image.data(),image.size(),aead) || !format_.decode(views,out)){ out.clear(); return false; }
 		generation=g; return true;
 	}
 	template<class Guard> OwnerLogWrite write(const Payload* before,const Payload& after,Guard guard){
