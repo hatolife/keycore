@@ -138,3 +138,7 @@ OathKeyboardPortを追加。6KRO/Bootの8BとNKRO Reportの29Bの無修飾レポ
 ## 2026-12-08 OATH HID配送世代
 
 OathHidDeliveryを追加。物理/Manager出力元、論理ID・USB接続・解除・FIDO・割当・所有者世代を固定し、周期tickの各転送前に信頼済み内部状態とTOTP生成ステップを再照合する。失効時は中断し、Portの解放処理を継続する。実OathHidSenderと模擬PortによるGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。依存headerと試験対象blob照合済み。共通取得サービスからの呼出し、実状態照合とTinyUSB接続、全体回帰・ARM・実機は未完了。
+
+## 2026-12-08 OATH共通取得ゲートとHID配送の接続
+
+queueOathHidを追加。既存OathRecordOutputの同じインスタンスを借用し、表示・コピーと共通の取得制限・保存確定・TOTP時刻を維持する。物理証拠を必須、Manager HIDでは再認証も必須とし、保存済みコードのみHID配送へ渡す。数値・数字列の作業バッファを消去。実OathRecordOutput/OathClock/OathHidDeliveryと模擬Store/Port/計算でGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、依存・試験対象blob照合済み。実Manager/物理走査からの共通インスタンス呼出し、実DEK/共有排他/送信中状態照合、TinyUSB接続、全体回帰・ARM・実機は未完了。
