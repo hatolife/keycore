@@ -152,7 +152,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCH v2・Vial限定変換・ホスト評価完了。ロックは非採用、実機受入は0113。 | [0089](0089-expansion.md) |
 | [0080](0080-key-override-module.md) | M4 | Key Overrideモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCHI v2・Vial限定移行・ホスト/評価ARM完了。追加互換0099、製品統合0101、実機0113へ。 | [0089](0089-expansion.md) |
 | [0081](0081-nkro-module.md) | M4 | NKROモジュール（初期実装後） | 完了 | 選択式NKRO/Boot実装・ホスト試験・固定依存ARM/UF2照合完了。実機0065/0066/0073、最終回帰0022。 | [0023](0023-additional-modules.md) |
-| [0082](0082-history-capacity.md) | M4 | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | KCH/KCE復元・電断/寿命評価・M4計測ARM合格。WSLのM4明示生成/UF2集約を追加。製品既定化・復元連携・実機残り。 | [0089](0089-expansion.md) |
+| [0082](0082-history-capacity.md) | M4 | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | KCH/KCE復元・電断/寿命評価・M4計測ARM合格。WSLの通常/計測M4生成と集約manifest再検証を追加。製品既定化・復元連携・実機残り。 | [0089](0089-expansion.md) |
 | [0083](0083-rp2350-board.md) | M5 | RP2350移行・新規基板（M5） | 未着手 | M5の移植・基板・TRNG担当。既存方針を継承し未着手。 | [0090](0090-rp2350-expansion.md) |
 | [0084](0084-history-flash-budget-choice.md) | M3 | 初期設定履歴のFlash予約容量 (D) | 完了 | B案48KiB採用決定、実装・検証は0082/0015等 | [0052](0052-spec-decisions.md) |
 | [0085](0085-mono-led-notification.md) | M4 | 単色LEDの汎用設定通知ドライバー（将来拡張） | 完了 | 共通GPIO実装・ホスト試験・Pico ARM生成・ハッシュ照合完了。実機確認は0113へ移管（未実施）。 | [0089](0089-expansion.md) |

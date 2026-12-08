@@ -3,11 +3,12 @@ set -eu
 
 usage(){
 	cat <<'USAGE'
-Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all|m4]
+Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all|m4|m4-memory]
   setup          固定依存とホストツールのみ構築する。
   basic          Pico minimal/integrated、SS44共通UF2と比較用master/slaveを生成する（既定）。
   all            basicにPico通常キー承認・分割、SS44予約/v2/48KiB、Manager NCM評価版、SS44初期統合版を追加する。
   m4             SS44のM4全入力拡張・可変長履歴評価版のみ生成する。
+  m4-memory      M4の実行時RAM計測版のみ生成する。
   --repo DIR     KeyCoreの既存作業ツリーを指定する。
   --install-deps aptでビルド依存を導入する（sudoを使用する）。
   --jobs N       CMake/Ninjaの最大並列数を指定する。
@@ -27,7 +28,7 @@ main(){
 			--repo) [ "$#" -ge 2 ] || fail '--repo requires a directory'; repo=$2; shift ;;
 			--install-deps) install_deps=1 ;;
 			--jobs) [ "$#" -ge 2 ] || fail '--jobs requires a number'; case "$2" in ''|*[!0-9]*) fail 'Invalid jobs' ;; esac; [ "$2" -gt 0 ] || fail 'Invalid jobs'; export CMAKE_BUILD_PARALLEL_LEVEL="$2"; shift ;;
-			setup|basic|all|m4) [ "$mode_set" = 0 ] || fail 'Specify only one build mode'; mode=$1; mode_set=1 ;;
+			setup|basic|all|m4|m4-memory) [ "$mode_set" = 0 ] || fail 'Specify only one build mode'; mode=$1; mode_set=1 ;;
 			*) usage >&2; fail "Unknown argument: $1" ;;
 		esac
 		shift
@@ -84,10 +85,13 @@ main(){
 	[ -x build/pioasm-install/bin/pioasm ] || fail 'pioasm installation failed'
 	[ -f build/pioasm-install/lib/cmake/pioasm/pioasmConfig.cmake ] || fail 'pioasm CMake package is missing'
 	if [ "$mode" = setup ]; then step 'Host tools ready'; return 0; fi
-	if [ "$mode" = m4 ]; then
-		step 'SS44 M4 unified (evaluation only)'
-		sh scripts/build-ss44-m4.sh
-		m4=build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
+	if [ "$mode" = m4 ] || [ "$mode" = m4-memory ]; then
+		memory=0
+		suffix=
+		if [ "$mode" = m4-memory ]; then memory=1; suffix=-memory-evaluation; fi
+		step "SS44 M4 unified ($mode, evaluation only)"
+		KEYCORE_RUNTIME_MEMORY_EVALUATION="$memory" sh scripts/build-ss44-m4.sh
+		m4="build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8$suffix-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
 		set -- "$m4/pico_fido.uf2"
 	else
 		step 'Pico minimal / integrated'
@@ -158,17 +162,19 @@ collect_uf2(){ (
 			build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48/pico_fido.uf2) name=keycore-ss44-master-history48-experimental.uf2 ;;
 			build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-initial-unified-evaluation.uf2 ;;
 			build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-m4-unified-evaluation.uf2 ;;
+			build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-memory-evaluation-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-m4-unified-memory-evaluation.uf2 ;;
 			build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2) name=keycore-pico-manager-ncm-entropy-evaluation.uf2 ;;
 			*) fail "Unknown UF2 configuration: $uf2" ;;
 		esac
 		[ ! -e "$stage/$name" ] || fail "Duplicate UF2 output: $name"
 		cp "$uf2" "$stage/$name"
 		cmp -s "$uf2" "$stage/$name" || fail "UF2 copy verification failed: $name"
-		if [ "$name" = keycore-ss44-m4-unified-evaluation.uf2 ]; then
+		if [ "$name" = keycore-ss44-m4-unified-evaluation.uf2 ] || [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
 			manifest="${uf2%/*}/history48-manifest.json"
 			[ -s "$manifest" ] || fail 'Missing M4 history manifest'
 			cp "$manifest" "$stage/history48-manifest.json"
 			cmp -s "$manifest" "$stage/history48-manifest.json" || fail 'M4 manifest copy verification failed'
+			python3 scripts/reserve-keymap-flash.py verify-history48-update --compact-history "$stage/$name" "$stage/history48-manifest.json"
 		fi
 		printf '%s\t%s\n' "$name" "$uf2" >> "$stage/source-paths.tsv"
 	done

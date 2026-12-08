@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: KCH/KCE復元・電断/寿命評価・M4計測ARM合格。WSLのM4明示生成/UF2集約を追加。製品既定化・復元連携・実機残り。
+進捗: KCH/KCE復元・電断/寿命評価・M4計測ARM合格。WSLの通常/計測M4生成と集約manifest再検証を追加。製品既定化・復元連携・実機残り。
 
 0061/0034の初期本体保存を対象とする。既定は過去履歴3件、現用を含むプロファイル3件、各上限は変更可能。
 
@@ -252,3 +252,9 @@ SS44の既存Basic編集ページとNCM実配線に `/api/v1/history-diagnostic`
 既存の `scripts/build-ss44-m4.sh` を `sh scripts/build-wsl.sh m4` から実行可能にした。固定依存・ホストツールの構築後、M4全入力拡張・可変長履歴・独立スタックの左右共通UF2のみ生成し、既存の48KiB更新境界検査を経てUF2とhistory48-manifest.jsonを日時/コミット別に集約する。双方のSHA256を記録し、成功時のみlatestを更新する。basic/allの5/13 UF2構成・通常版の既定・物理承認・機密機能の有効化条件は変更しない。
 
 POSIX sh構文検査、模擬WSL入口のbasic/all/m4 3/3 PASS（M4選択フラグ、生成物/manifest、SHA256、失敗時の既存latest維持）。実ARM/WSL・実機の再試験は未実施。0101/0103と連携して実環境の結果を記録する。製品既定化と復元連携は残るため作業中を維持する。
+
+## 2026-12-08 M4計測版の一括生成と集約後の検査
+
+`sh scripts/build-wsl.sh m4-memory` を追加。既存の計測用フラグを明示的に設定し、通常M4評価版と出力名を分離する。両M4モードでは集約先のUF2とmanifestを正式なKCH v2更新境界検査に再度通し、成功時だけ集約を確定する。通常版・basic/all・保護条件は変更しない。
+
+POSIX sh構文検査、模擬WSL入口4/4 PASS（basic/all/m4/m4-memory、誤manifest拒否、失敗時latest維持・一時集約先消去）、Flash予約/manifest試験8/8 PASS。実ARM/WSL・実機の再試験は未実施。0050/0073の計測に利用する。状態は作業中を維持する。
