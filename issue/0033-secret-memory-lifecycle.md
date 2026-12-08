@@ -94,3 +94,7 @@ HTTP受信枠の要求データをdispatch直後（成功・失敗とも）に�
 [b341a4f](https://github.com/hatolife/keycore/commit/b341a4f045f423d92dd0074a251c1981f9d66c89) でManagerSecretLifecycleに用途限定解除ごとの64bit識別番号を追加。ロック・期限切れ・設定変更・接続失効では解除番号を無効化し、再解除で旧番号を復活させない。旧番号指定での鍵借用は現在の解除を破棄せず拒否。番号の確認だけでは無操作期限を延長しない。既存の別用途鍵分離・切断時ロック設定を維持する。新規manager_feature_lease試験を固定依存用スクリプトに登録。
 
 GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic のASan/UBSanおよびRelease各PASS、既存OATH Managerサービス結合試験も両コンパイラASan/UBSan PASS。ホスト既設libmbedcrypto.so.16の消去関数と宣言用ヘッダーを使用。変更ヘッダーと新規試験のblobをローカル試験対象と照合済み。固定依存スクリプト全体・ARM・実機は未実施。物理選択から共有Flash排他・同一解除世代・HID配送への製品接続は残る。製品Secure/OATHは有効化しない。
+
+## 2026-12-08 M4/M6の完了境界
+
+[0089の担当区分](0089-expansion.md)に従い、0092に直接依存する製品有効化・実保護Store接続・当該製品実機受入のみ[0114](0114-anchored-product-activation.md)へ移管する。本票の非依存実装・評価・必要ARM/実機試験は継続する。既存保護条件を緩和せず、評価構成を製品合格と扱わない。移管は本票の完了を意味しない。
