@@ -16,7 +16,7 @@ class ManagerOwnerSession {
 	std::uint64_t ownerChannel_=0;
 	std::uint32_t opened_=0, activity_=0;
 	struct Attempt { std::uint32_t id=0, started=0; std::uint64_t channel=0, target=0; Operation op=Operation::OwnerAuthenticate; } attempt_;
-	struct Grant { std::uint64_t target=0; Operation op=Operation::OwnerAuthenticate; std::uint32_t created=0; } grant_;
+	struct Grant { std::uint64_t target=0; Operation op=Operation::OwnerAuthenticate; std::uint32_t created=0,attempt=0; } grant_;
 	static constexpr std::uint32_t AuthTimeout=120000, MaxSession=1800000, GrantTimeout=30000;
 	std::uint32_t idleTimeout_=300000, maximumTimeout_=MaxSession;
 	// 秘密寿命と所有者セッションの期限を同じ保護設定から更新する。
@@ -79,8 +79,10 @@ public:
 		if(!verified){ return false; }
 		if(attempt.op==Operation::OwnerAuthenticate){ sessionId_=id; ownerChannel_=channel; opened_=activity_=now; return true; }
 		if(!live(channel) || !critical(attempt.op)){ return false; }
-		grant_={attempt.target,attempt.op,now}; activity_=now; return true;
+		grant_={attempt.target,attempt.op,now,id}; activity_=now; return true;
 	}
+	// 認証応答は成立した試行そのものに拘束し、失効・消費済み再認証を配送しない。
+	bool authenticationResponseValid(std::uint64_t channel,std::uint32_t id,std::uint32_t now){ poll(now); return live(channel) && id && (id==sessionId_ || (grant_.target && grant_.attempt==id && critical(grant_.op))); }
 	bool authenticated(std::uint64_t channel,std::uint32_t now){ poll(now); return live(channel); }
 	// 内部鍵保持をログインごとの世代に拘束する。外部へ公開しない。
 	std::uint32_t sessionId(std::uint64_t channel,std::uint32_t now){ poll(now); if(!live(channel)){ return 0; } return sessionId_; }

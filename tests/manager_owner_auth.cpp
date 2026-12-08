@@ -66,6 +66,15 @@ void testHttpAuth(){
 	CHECK(begin()==S::Conflict); finish(true);
 	attempt=session.beginReauth(1,O::DeletePasskey,42,provider.now); CHECK(attempt); CHECK(auth(attempt)==S::Ok && finish(true)); CHECK(session.admit(1,O::DeletePasskey,42,true,provider.now)); CHECK(!session.admit(1,O::DeletePasskey,42,true,provider.now));
 	attempt=session.beginReauth(1,O::DeletePasskey,43,provider.now); CHECK(attempt); CHECK(auth(attempt)==S::Ok); const auto old=peer.connection; CHECK(!router.responseComplete(old-1,false,provider.now)); provider.live=false; CHECK(!router.permit(peer,provider.now) && !finish(true) && !session.authenticated(1,provider.now)); provider.live=true;
+	// 操作別再認証の応答はログインが生存中でも、該当する許可が失効すれば配送しない。
+	auto login=[&](){ CHECK(begin()==S::Ok && written==4); const auto challenge=id(); CHECK(finish(true)); CHECK(auth(challenge)==S::Ok && finish(true)); };
+	login(); attempt=session.beginReauth(1,O::DeletePasskey,44,provider.now); CHECK(attempt && auth(attempt)==S::Ok && router.permit(peer,provider.now));
+	provider.now+=30000; CHECK(session.authenticated(1,provider.now) && !router.permit(peer,provider.now) && !finish(true) && !session.authenticated(1,provider.now));
+	login(); attempt=session.beginReauth(1,O::DeletePasskey,45,provider.now); CHECK(attempt && auth(attempt)==S::Ok);
+	session.cancelReauth(1,O::DeletePasskey,45); CHECK(!router.permit(peer,provider.now) && !finish(true));
+	login(); attempt=session.beginReauth(1,O::DeletePasskey,46,provider.now); CHECK(attempt && auth(attempt)==S::Ok);
+	const auto replacement=session.beginReauth(1,O::DeletePasskey,47,provider.now); CHECK(replacement && session.complete(1,replacement,true,provider.now)); CHECK(!router.permit(peer,provider.now) && !finish(true) && !session.admit(1,O::DeletePasskey,47,true,provider.now));
+	login(); attempt=session.beginReauth(1,O::DeletePasskey,48,provider.now); CHECK(attempt && auth(attempt)==S::Ok && session.admit(1,O::DeletePasskey,48,true,provider.now)); CHECK(!router.permit(peer,provider.now) && !finish(true));
 	CHECK(begin()==S::Ok && written==4); attempt=id(); CHECK(finish(true)); CHECK(auth(attempt)==S::Ok && finish(true)); CHECK(send("/api/v1/owner-logout",nullptr,0)==S::Ok && finish(true) && !session.authenticated(1,provider.now));
 	CHECK(begin()==S::Ok && written==4); attempt=id(); CHECK(finish(true)); router.channelClosed(1,provider.now); CHECK(!session.pendingAttempt(1,attempt,provider.now));
 }
