@@ -74,6 +74,22 @@ def vendor_mse(dev,peer):
     remote=ec.EllipticCurvePublicNumbers(int.from_bytes(response[-2],'big'),int.from_bytes(response[-3],'big'),ec.SECP256R1()).public_key()
     assert len(peer.exchange(ec.ECDH(),remote))==32
 
+def vendor_vault(dev,subcommand,params=None,authorization=None):
+    arguments={1:subcommand}
+    if params is not None: arguments[2]=params
+    if authorization is not None:
+        protocol,token=authorization
+        arguments[3]=protocol.VERSION
+        arguments[4]=protocol.authenticate(token,b'\xff'*32+b'\x0d'+bytes([subcommand])+(cbor.encode(params) if params is not None else b''))
+    result=dev.call(0x41,b'\x05'+cbor.encode(arguments))
+    assert result
+    if result[0]: raise CtapError(result[0])
+    return cbor.decode(result[1:]) if len(result)>1 else {}
+
+def vault_authorization(dev,pin_value):
+    pin=ClientPin(Ctap2(dev))
+    return pin.protocol,pin.get_pin_token(pin_value,ClientPin.PERMISSION.AUTHENTICATOR_CFG)
+
 def run(emulator,swtpm,preload):
     for port in (23211,23212,35962):
         with socket.socket() as s: s.bind(('127.0.0.1',port))
@@ -274,8 +290,38 @@ def run(emulator,swtpm,preload):
                     with connect(p,root/'mse-restart.log') as dev:
                         vendor_mse(dev,mse_peer)
                         print('vendor MSE restart recovery PASS')
-            logs=['normal.log','restart.log','deleted.log','reset-success.log','reset-restart.log','mse-normal.log']
-            if preload: logs.extend(['set-pin-fault.log','update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log','retry-fault.log','retry-restart.log','mse-fault.log','mse-restart.log'])
+            # Vault登録の開始・失敗・回復は固定上流の実CTAPコマンドを使用する。
+            with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'vault-normal.log') as p:
+                with connect(p,root/'vault-normal.log') as dev:
+                    authorization=vault_authorization(dev,pin_value)
+                    assert not vendor_vault(dev,1)[4]
+                    expect_error(CtapError.ERR.PUAT_REQUIRED,lambda:vendor_vault(dev,2))
+                    first=vendor_vault(dev,2,authorization=authorization)
+                    assert len(first[1])==56 and len(first[2])==32
+                    expect_error(CtapError.ERR.INTEGRITY_FAILURE,lambda:vendor_vault(dev,3,{1:b'\x00'},authorization))
+                    assert not vendor_vault(dev,1)[4]
+                    second=vendor_vault(dev,2,authorization=authorization)
+                    assert len(second[1])==56 and len(second[2])==32 and second!=first
+                    print('vault enrollment begins, rejects invalid finish and preserves empty storage PASS')
+            if preload:
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'vault-fault.log') as p:
+                    with connect(p,root/'vault-fault.log') as dev:
+                        authorization=vault_authorization(dev,pin_value)
+                        sentinel.touch()
+                        try: expect_error(CtapError.ERR.PROCESSING,lambda:vendor_vault(dev,2,authorization=authorization))
+                        finally: sentinel.unlink()
+                        expect_error(CtapError.ERR.PROCESSING,lambda:vendor_vault(dev,1))
+                        print('vault enrollment refuses mandatory reseed failure and latches fault PASS')
+                with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'vault-restart.log') as p:
+                    with connect(p,root/'vault-restart.log') as dev:
+                        assert not vendor_vault(dev,1)[4]
+                        authorization=vault_authorization(dev,pin_value)
+                        third=vendor_vault(dev,2,authorization=authorization)
+                        assert len(third[1])==56 and len(third[2])==32
+                        expect_error(CtapError.ERR.INTEGRITY_FAILURE,lambda:vendor_vault(dev,3,{1:b'\x00'},authorization))
+                        print('vault enrollment restart recovery PASS')
+            logs=['normal.log','restart.log','deleted.log','reset-success.log','reset-restart.log','mse-normal.log','vault-normal.log']
+            if preload: logs.extend(['set-pin-fault.log','update-fault.log','delete-fault.log','pin-change-fault.log','reset-fault.log','retry-fault.log','retry-restart.log','mse-fault.log','mse-restart.log','vault-fault.log','vault-restart.log'])
             for name in logs: assert 'TPM path unavailable' not in (root/name).read_text(errors='replace')
             print('No TPM fallback warning PASS')
 
