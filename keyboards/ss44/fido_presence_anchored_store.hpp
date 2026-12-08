@@ -41,8 +41,10 @@ public:
 		if(!guard()){ return W::Denied; }
 		FidoPresenceRecord before{},after{};
 		if(!encodeFidoPresence(before,expected,settingKeys) || !encodeFidoPresence(after,next,settingKeys)){ return W::Failed; }
-		FidoPresenceConfig current;
-		if(!load(current,settingKeys,guard)){ return fault_?W::Failed:W::Denied; }
+		FidoPresenceRecord current{}; FidoPresenceConfig decoded;
+		if(log_.load(current)!=S::Ready || !decodeFidoPresence(decoded,current.data(),current.size(),settingKeys)){ fault_=true; return W::Failed; }
+		if(!guard()){ return W::Denied; }
+		if(current!=before){ return W::Conflict; }
 		return result(log_.append(&before,after,guard));
 	}
 };
