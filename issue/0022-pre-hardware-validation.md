@@ -220,3 +220,5 @@ Manager実ブラウザ試験に明示診断用 `--case mock|origin` を追加。
 ### 2026-12-08 all回帰の混合バックアップ失敗
 
 固定ソース1cf57d0相当にOATH/NKRO追加試験と今回の試験修正を反映（blob照合）。test-local.sh allはGCC/Clang ASan/UBSan共通129・SS44標準33・拡張6が各168/168合格した後、test_backup_mixed.pyのtest_protected_keyで正しい試験用鍵パスフレーズの復号がBackupCryptoErrorとなり終了コード1。GnuPG 2.4.7/libgcrypt 1.11.0。単独4/4および保護鍵試験5回追加実行は成功したが原因は未確定。混合形式から指定方式以外の鍵パケットを除く局所試作は秘密鍵キャッシュで誤パスフレーズ拒否試験が失敗したため不採用。元の製品コードに戻し両blobを照合済み。M4の0031で鍵キャッシュ・対称鍵試行・agent起動の影響を調査する。合否条件は緩和しない。実ユーザーの鍵は使用していない。
+
+all停止位置以降の未実行項目を独立実行した。履歴暗号、固定上流アーカイブ・索引・WSL模擬・Flash/ELF/UF2/スタック境界、Configurator/Vial/オンライン設定、回復・台帳・パスキー・履歴ブラウザ、上流検査と生成同期検査が終了コード0。Manager HTTP UIは7/7模擬fetch合格後、OriginのブラウザナビゲーションがERR_BLOCKED_BY_ADMINISTRATORで終了コード1。管理者制限を回避していない。元のall失敗を合格へ置き換えない。実機・実WSL確認は0064/0087。並行M4変更後の全体結果ではない。
