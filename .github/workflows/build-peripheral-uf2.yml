@@ -1,0 +1,32 @@
+name: Build 0094 peripheral evaluation UF2
+on:
+  workflow_dispatch:
+  push:
+    branches: [artifact-build-peripheral-0094]
+    paths: [.ci/peripheral-build-request.txt]
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare pinned upstream and tools
+        run: sh scripts/build-wsl.sh --install-deps --jobs 2 setup
+      - name: Generate independent Pico evaluation images and size reports
+        run: sh scripts/build-peripheral-evaluation.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keycore-pico-peripheral-evaluation
+          path: |
+            build/pico-peripheral-evaluation/*.uf2
+            build/pico-peripheral-evaluation/*.elf
+            build/pico-peripheral-evaluation/*-flash.json
+            build/pico-peripheral-evaluation/*-ram.json
+            build/pico-peripheral-evaluation/SHA256SUMS
+            build/pico-peripheral-evaluation/keycore-commit.txt
+          if-no-files-found: error
+          retention-days: 7

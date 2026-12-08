@@ -1,0 +1,2 @@
+0094 standalone Pico 1 baseline and RTC UF2 generation
+Source: 9cb15c11a8bb8d40ce7ccd9da6f0d955e14158ac
