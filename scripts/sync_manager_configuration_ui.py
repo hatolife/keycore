@@ -15,12 +15,16 @@ def generate(root):
 	script = ''.join(line.lstrip('\t') for line in script.splitlines(keepends=True) if not line.lstrip().startswith('//'))
 	if '</script' in script.lower() or ')HTML"' in script:
 		raise ValueError('unsafe script delimiter')
-	after = '"><title>KeyCore Manager</title></head><body><main><h1>KeyCore Manager</h1><div id="editor"></div></main><script>' + script + '</script></body></html>'
+	style = (root / 'configurator/manager-configuration.css').read_text(encoding='utf-8')
+	if '</style' in style.lower() or ')HTML"' in style:
+		raise ValueError('unsafe style delimiter')
+	after = '"><title>KeyCore Manager</title><style>' + style + '</style></head><body><main><h1>KeyCore Manager</h1><div id="editor"></div></main><script>' + script + '</script></body></html>'
 	before = "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"keycore-csrf\" content=\""
 	if len((before + '0' * 32 + after).encode('utf-8')) > 256*1024:
 		raise ValueError('Manager HTML exceeds static page limit')
 	digest = base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
-	return '#pragma once\n// scripts/sync_manager_configuration_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace manager_configuration_ui_detail {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
+	style_hash = base64.b64encode(hashlib.sha256(style.encode('utf-8')).digest()).decode('ascii')
+	return '#pragma once\n// scripts/sync_manager_configuration_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace manager_configuration_ui_detail {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\nstatic constexpr char styleHash[]="' + style_hash + '";\n}}\n'
 
 
 def main():

@@ -1,7 +1,38 @@
 #pragma once
 // scripts/sync_manager_configuration_ui.py で生成する。直接編集しない。
 namespace keycore { namespace manager_configuration_ui_detail {
-static constexpr char after[]=R"HTML("><title>KeyCore Manager</title></head><body><main><h1>KeyCore Manager</h1><div id="editor"></div></main><script>'use strict';
+static constexpr char after[]=R"HTML("><title>KeyCore Manager</title><style>:root{color-scheme:light dark;--bg:#f2f5f8;--surface:#fff;--ink:#182331;--muted:#45566b;--line:#c5cfdb;--accent:#174d91;--accent-ink:#fff;--focus:#175bb5;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+@media(prefers-color-scheme:dark){:root{--bg:#151b23;--surface:#202a36;--ink:#eff3f8;--muted:#bdc9d7;--line:#586a80;--accent:#a5c9ff;--accent-ink:#14243c;--focus:#a5c9ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;padding:clamp(12px,3vw,32px)}
+main{max-width:1000px;margin:auto;min-width:0}
+h1{font-size:1.65rem;letter-spacing:-.02em;margin:0 0 12px}
+#editor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:clamp(12px,2.5vw,24px);border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+#editor>*{grid-column:1/-1;min-width:0;max-width:100%;margin:0}
+#editor>button{grid-column:auto}
+#editor h2{font-size:1.2rem}
+#editor h3{font-size:1.05rem;padding-top:12px;border-top:1px solid var(--line)}
+p{color:var(--muted);overflow-wrap:anywhere}
+fieldset,details{min-inline-size:0;max-width:100%;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px}
+legend,summary{font-weight:600;overflow-wrap:anywhere}
+summary{cursor:pointer}
+label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%;margin:4px 8px 4px 0}
+input,select,textarea,button{font:inherit;color:var(--ink);min-width:0;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:7px 10px}
+input[type=number]{width:8em}
+input[type=file]{width:100%;overflow:hidden}
+textarea{width:100%;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace}
+button{font-weight:600;cursor:pointer;min-height:40px;overflow-wrap:anywhere;white-space:normal}
+button:not(:disabled):hover{border-color:var(--accent)}
+button:not(:disabled):active{background:var(--accent);color:var(--accent-ink)}
+button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#editor [role=status]{padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;color:var(--ink);font-weight:600}
+#editor ul{padding-left:1.5em;white-space:pre-wrap;overflow-wrap:anywhere}
+#editor ul:empty{display:none}
+[hidden]{display:none!important}
+@media(max-width:600px){#editor{grid-template-columns:repeat(2,minmax(0,1fr))}label{display:flex;margin-right:0}fieldset,details{padding:9px}}
+@media(max-width:360px){#editor{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main><h1>KeyCore Manager</h1><div id="editor"></div></main><script>'use strict';
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 function validate(a,layers){const [u,m,l,f]=a;return a.length===4&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)&&l<layers&&f<=2&&!(f===2&&(u||m||l))&&(!u||(u>=4&&u<224))&&!(l&&(m||(u&&f!==1)))&&!(f===1&&(!u||(!m&&!l)));}
 function decode(bytes){
@@ -264,4 +295,5 @@ window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
 static constexpr char hash[]="4hXlZv4lw7bOuOIDh3Qt3Yp1ShcUWp+BYEcfIVm960Y=";
+static constexpr char styleHash[]="aAnV9ibglsD6/UaHniLcPgzxcNUqux6khsyAIY4fTFw=";
 }}

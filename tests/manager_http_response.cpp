@@ -39,5 +39,13 @@ void testHtml(){
 	CHECK(ManagerHttpResponse::header(S::Ok,ManagerHttpResponse::MaxStaticBody,hash,out.data(),out.size(),n));
 	CHECK(!ManagerHttpResponse::header(S::Ok,ManagerHttpResponse::MaxStaticBody+1,hash,out.data(),out.size(),n));
 	CHECK(!ManagerHttpResponse::header(S::Ok,32768,nullptr,out.data(),out.size(),n));
+	CHECK(h.find("style-src")==std::string::npos);
+	CHECK(ManagerHttpResponse::header(S::Ok,ManagerHttpResponse::MaxStaticBody,hash,out.data(),out.size(),n,hash));
+	const std::string styled(out.data(),n); CHECK(styled.find(std::string("style-src 'sha256-")+hash+"'; connect-src 'self'")!=std::string::npos && styled.find("unsafe-inline")==std::string::npos);
+	const auto size=n; out.fill('x'); CHECK(!ManagerHttpResponse::header(S::Ok,ManagerHttpResponse::MaxStaticBody,hash,out.data(),size-1,n,hash) && n==0); for(auto c:out){ CHECK(c=='x'); }
+	CHECK(!ManagerHttpResponse::header(S::Ok,123,nullptr,out.data(),out.size(),n,hash) && n==0);
+	CHECK(!ManagerHttpResponse::header(S::Denied,0,hash,out.data(),out.size(),n,hash) && n==0);
+	for(std::size_t i=0;i<bad.size();++i){ bad=hash; bad[i]='\n'; CHECK(!ManagerHttpResponse::header(S::Ok,123,hash,out.data(),out.size(),n,bad.c_str()) && n==0); }
+	for(auto c:out){ CHECK(c=='x'); }
 }
 int main(){ testHeader(); testHtml(); std::cout<<"manager HTTP response tests PASS\n"; }

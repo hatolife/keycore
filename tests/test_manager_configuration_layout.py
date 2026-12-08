@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+# 生成された設定画面を実DOMで検証する。HTTP操作は模擬し、実機の受入とは区別する。
+import base64
+import hashlib
+from pathlib import Path
+import re
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+	generated = (ROOT/'keycore/include/keycore/manager_configuration_ui_generated.hpp').read_text(encoding='utf-8')
+	style = re.search(r'<style>(.*?)</style>', generated, re.S).group(1)
+	script = re.search(r'<script>(.*?)</script>', generated, re.S).group(1)
+	digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+	assert 'styleHash[]="'+digest+'"' in generated
+	assert style == (ROOT/'configurator/manager-configuration.css').read_text(encoding='utf-8')
+	with sync_playwright() as playwright:
+		browser = playwright.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+		# CSPを適用した静的試験で、一致するCSSだけが有効になることを確認する。
+		policy = browser.new_page()
+		policy.set_content('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'sha256-'+digest+'\'"><style>'+style+'</style><style>main{display:none}</style><main><div id="editor"></div></main>')
+		assert policy.locator('main').is_visible()
+		assert policy.locator('#editor').evaluate('e=>getComputedStyle(e).display') == 'grid'
+		policy.close()
+		page = browser.new_page(viewport={'width':375,'height':800})
+		page.set_content('<style>'+style+'</style><meta name="keycore-csrf" content="0123456789abcdef0123456789abcdef"><main><h1>KeyCore Manager</h1><div id="editor"></div></main>')
+		page.evaluate('''source=>{
+			const location={protocol:'http:'};
+			const fetch=async(path,request)=>{if(path!=='/api/v1/configuration'){throw Error('unexpected operation');}return new Response(window.fixture.slice(),{headers:{'Content-Type':'application/octet-stream','Content-Length':String(window.fixture.length)}});};
+			new Function('globalThis','location','fetch',source+"\\nconst m={board:0x53533434,keys:44,layers:5,actions:Array.from({length:220},()=>[0,0,0,0])};window.fixture=configurationPack(2,m,encodeDance([{key:1,layer:0,term:180,taps:[[4,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]}],m),new Uint8Array(0));")({location},location,fetch);
+		}''', script)
+		page.get_by_role('button',name='現用設定を読み込む').click()
+		page.get_by_role('status').wait_for()
+		assert '現用RAM設定を取得' in page.get_by_role('status').inner_text()
+		page.get_by_text('詳細設定 (KCIX JSON)',exact=True).click()
+		page.get_by_label('判定時間 (ms)',exact=True).fill('350')
+		page.get_by_role('button',name='Tap Dance時間を編集候補に反映').click()
+		assert 'Tap Dance時間を編集済み' in page.get_by_role('status').inner_text()
+		# 長い設定差分や折り畳みを開いた状態でも画面外にはみ出さない。
+		page.evaluate("document.querySelector('#editor ul').append(Object.assign(document.createElement('li'),{textContent:'A'.repeat(1024)}))")
+		for scheme in ('light','dark'):
+			page.emulate_media(color_scheme=scheme)
+			for width in (320,375,768,1200):
+				page.set_viewport_size({'width':width,'height':800})
+				assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (scheme,width,page.evaluate('document.documentElement.scrollWidth'))
+				assert page.evaluate('''()=>Array.from(document.querySelectorAll('#editor button,#editor input,#editor textarea,#editor select')).filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})'''), (scheme,width)
+		page.keyboard.press('Tab')
+		assert page.evaluate('document.activeElement.matches(":focus-visible")')
+		browser.close()
+	print('Manager configuration CSS/CSP/layout PASS')
+
+
+if __name__ == '__main__':
+	main()

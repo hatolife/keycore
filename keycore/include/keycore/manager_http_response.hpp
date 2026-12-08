@@ -27,15 +27,15 @@ class ManagerHttpResponse {
 	}
 public:
 	static constexpr std::size_t MaxHeader=512, MaxBody=16384, MaxStaticBody=256*1024;
-	// HTMLは信頼済みの静的スクリプトハッシュのみを許可する。失敗時は出力を変更しない。
-	static bool header(ManagerHttpStatus status,std::size_t bodySize,const char* scriptHash,char* output,std::size_t capacity,std::size_t& written){
+	// HTMLは信頼済みの静的スクリプトと任意のスタイルハッシュのみを許可する。失敗時は出力を変更しない。
+	static bool header(ManagerHttpStatus status,std::size_t bodySize,const char* scriptHash,char* output,std::size_t capacity,std::size_t& written,const char* styleHash=nullptr){
 		written=0;
 		const auto* line=statusLine(status);
-		if(!line || !output || bodySize>(scriptHash?MaxStaticBody:MaxBody) || (status!=ManagerHttpStatus::Ok && (bodySize || scriptHash)) || (scriptHash && !validHash(scriptHash))){ return false; }
+		if(!line || !output || bodySize>(scriptHash?MaxStaticBody:MaxBody) || (status!=ManagerHttpStatus::Ok && (bodySize || scriptHash)) || (scriptHash && !validHash(scriptHash)) || (styleHash && (!scriptHash || !validHash(styleHash)))){ return false; }
 		char temp[MaxHeader]; int n=0;
 		if(scriptHash){
 			// 同一オリジンPOSTのOriginがnullにならないようにする。外部へのRefererは送らない。
-			n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\nContent-Security-Policy: default-src 'none'; script-src 'sha256-%s'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",line,bodySize,scriptHash);
+			n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\nContent-Security-Policy: default-src 'none'; script-src 'sha256-%s'; %s%s%sconnect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",line,bodySize,scriptHash,styleHash?"style-src 'sha256-":"",styleHash?styleHash:"",styleHash?"'; ":"");
 		}else{
 			n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: application/octet-stream\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox\r\nConnection: close\r\n\r\n",line,bodySize);
 		}
