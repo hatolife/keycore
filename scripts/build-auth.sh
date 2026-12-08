@@ -361,6 +361,16 @@ if [ "$memory_eval" = 1 ]; then
 	# 評価版のELFはデバッガーから数値を確認するために保存する。
 	arm-none-eabi-objdump -d --disassemble=_sbrk_r "$build/pico_fido.elf" > "$out/runtime-memory-sbrk.txt"
 	grep -q '<__wrap__sbrk>' "$out/runtime-memory-sbrk.txt" || { printf 'Runtime memory sbrk wrapper not linked\n' >&2; exit 1; }
+	arm-none-eabi-objdump -d --disassemble=_malloc_r "$build/pico_fido.elf" > "$run/runtime-memory-malloc.txt"
+	for hook in __wrap___malloc_lock __wrap___malloc_unlock; do
+		grep -q "<$hook>" "$run/runtime-memory-malloc.txt" || { printf 'Runtime memory malloc hook not linked: %s\n' "$hook" >&2; exit 1; }
+	done
+	cat "$run/runtime-memory-malloc.txt" >> "$out/runtime-memory-sbrk.txt"
+	for fn in cbor_make_credential cbor_get_assertion credential_load cmd_authenticate cbor_config cbor_client_pin; do
+		arm-none-eabi-objdump -d --disassemble="$fn" "$build/pico_fido.elf" > "$run/runtime-memory-call.txt"
+		grep -q '<keycore_runtime_try_calloc>' "$run/runtime-memory-call.txt" || { printf 'Recoverable allocation not linked: %s\n' "$fn" >&2; exit 1; }
+		cat "$run/runtime-memory-call.txt" >> "$out/runtime-memory-sbrk.txt"
+	done
 	cp "$build/pico_fido.elf" "$out/runtime-memory.elf"
 else
 	rm -f "$out/runtime-memory.elf" "$out/runtime-memory-sbrk.txt"

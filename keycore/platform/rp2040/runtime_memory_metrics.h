@@ -14,6 +14,8 @@ typedef struct {
 } keycore_stack_metrics_t;
 typedef struct {
 	uint32_t capacity, current, peak, requests, failed, invalid, budget, budget_rejected;
+	uint32_t arena, allocated, allocated_peak, free_bytes, free_blocks, allocation_samples, allocation_invalid;
+	uint32_t try_requests, try_failed;
 } keycore_heap_metrics_t;
 typedef struct {
 	uint32_t version;
@@ -54,5 +56,12 @@ KEYCORE_MEMORY_INLINE void keycore_heap_observe(volatile keycore_heap_metrics_t*
 #endif
 	m->capacity=(uint32_t)(end-start); m->current=(uint32_t)(current-start);
 	if(m->current>m->peak){ m->peak=m->current; }
+}
+// Newlibのmallinfo集計を記録する。観測時点の値であり、個別の生存量や最大連続空きを保証しない。
+KEYCORE_MEMORY_INLINE void keycore_heap_sample_allocation(volatile keycore_heap_metrics_t* m,uint32_t capacity,int arena,int allocated,int free_bytes,int free_blocks){
+	if(arena<0 || allocated<0 || free_bytes<0 || free_blocks<0 || (uint32_t)arena>capacity || allocated>arena || free_bytes>arena-allocated){ m->allocation_invalid=1; return; }
+	m->arena=(uint32_t)arena; m->allocated=(uint32_t)allocated; m->free_bytes=(uint32_t)free_bytes; m->free_blocks=(uint32_t)free_blocks;
+	if(m->allocated>m->allocated_peak){ m->allocated_peak=m->allocated; }
+	keycore_memory_increment(&m->allocation_samples);
 }
 #undef KEYCORE_MEMORY_INLINE
