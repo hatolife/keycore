@@ -18,7 +18,7 @@ class IndexTest(unittest.TestCase):
 		self.addCleanup(self.temp.cleanup)
 		self.directory = Path(self.temp.name)
 		self.manifest = self.directory / 'milestones.json'
-		self.milestones = {'milestones': [{'id': i, 'title': f'目標{i}', 'description': f'説明{i}'} for i in ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'M4', 'M5', 'M6']], 'tickets': {'0001': list('ABCDEFG'), '0002': ['D', 'A']}}
+		self.milestones = {'milestones': [{'id': i, 'title': f'目標{i}', 'description': f'説明{i}'} for i in ['M1', 'M2', 'M3', 'M4', 'M5', 'M6']], 'tickets': {'0001': ['M1', 'M2', 'M3'], '0002': ['M3', 'M1']}}
 		self.write_manifest()
 		self.parent = self.directory / '0001-parent.md'
 		self.child = self.directory / '0002-child.md'
@@ -35,8 +35,8 @@ class IndexTest(unittest.TestCase):
 		self.assertIn('| M5 | 目標M5 | 説明M5 |', result)
 		self.assertIn('| M6 | 目標M6 | 説明M6 |', result)
 		self.assertIn('| ID | M | タイトル | 状態 | 進捗・残作業 | 親 |', result)
-		self.assertIn('| [0001](0001-parent.md) | A–G |', result)
-		self.assertIn('| [0002](0002-child.md) | A/D | 子 \\| 検証 | 未着手 | 設計 \\| 実装待ち | [0001](0001-parent.md) |', result)
+		self.assertIn('| [0001](0001-parent.md) | M1/M2/M3 |', result)
+		self.assertIn('| [0002](0002-child.md) | M1/M3 | 子 \\| 検証 | 未着手 | 設計 \\| 実装待ち | [0001](0001-parent.md) |', result)
 		self.assertLess(result.index('[0001]'), result.index('[0002]'))
 
 	def test_invalid(self):
@@ -58,7 +58,7 @@ class IndexTest(unittest.TestCase):
 					MODULE.render(self.directory)
 
 	def test_milestone_assignments(self):
-		for assignments in ({'0001': ['A']}, {'0001': ['A'], '0002': ['Z']}, {'0001': ['A'], '0002': []}, {'0001': ['A'], '0002': ['D', 'D']}, {'0001': ['A'], '0002': ['D'], '0003': ['B']}, {'0001': ['A'], '0002': 'D'}):
+		for assignments in ({'0001': ['M1']}, {'0001': ['M1'], '0002': ['Z']}, {'0001': ['M1'], '0002': []}, {'0001': ['M1'], '0002': ['M3', 'M3']}, {'0001': ['M1'], '0002': ['M3'], '0003': ['M2']}, {'0001': ['M1'], '0002': 'M3'}):
 			with self.subTest(assignments=assignments):
 				self.milestones['tickets'] = assignments
 				self.write_manifest()
