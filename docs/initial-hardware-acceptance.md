@@ -100,3 +100,19 @@ PIN値、資格情報ID、認証チャレンジ、秘密鍵、個人用キーマ
 上記結果を[0064](../issue/0064-hardware-validation.md)配下の該当チケットへ反映する。追加負試験、更新保持・削除、波形/電気特性、追加永続化、Secure/OATH、実行時RAM等の原票の条件は別途確認する。試験項目を減らしたことにせず、未実施を合格扱いしない。
 
 環境受入（0022/0087）は[WSL構築手順](build-wsl.md)に従い、`sh scripts/check-initial-environment.sh all` で記録する。
+
+## 2026-12-08 担当チケットの移管
+
+上の旧IDは作成時点の対応表。試験の操作・期待値・対象UF2は変更せず、記録先を以下に切り替える。
+
+- 0022 → [0102](../issue/0102-final-regression.md)
+- 0087 → [0103](../issue/0103-wsl-acceptance.md)
+- 0064 → [0104](../issue/0104-hardware-acceptance.md)
+- 0005 → [0105](../issue/0105-pico-auth-acceptance.md)
+- 0065 → [0106](../issue/0106-keyboard-acceptance.md)
+- 0066 → [0107](../issue/0107-composite-acceptance.md)
+- 0068 → [0108](../issue/0108-split-acceptance.md)
+- 0069 → [0109](../issue/0109-configuration-acceptance.md)
+- 0072 → [0110](../issue/0110-manager-acceptance.md)
+
+新親0104へ結果を集約する。旧票の完了は移管であり、実機合格ではない。

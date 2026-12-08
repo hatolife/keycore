@@ -530,3 +530,7 @@ python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http
 依存を準備したWSLの作業ツリーで `sh scripts/check-initial-environment.sh all` を実行する。Managerのブラウザ生成Origin試験だけなら `origin`、WSLのbasic/all実ビルドだけなら `wsl` を指定する。既存の依存導入手順に従うこと。自動で依存導入・git pull・実機書込みは行わない。
 
 結果は `build/initial-acceptance.XXXXXX/results.tsv` と同じディレクトリのログ・revision・worktree状態・UF2照合結果に保存する。PASSは選択した環境試験のみの合格。FAIL/BLOCKEDを一件でも含む場合は終了コード1。WSL以外ではWSL項目をBLOCKEDとする。Origin失敗時もWSL試験を継続するが、basic失敗時はallをBLOCKEDにする。既存のlatestを使い回さず、5/13件と全UF2のSHA256を確認する。実機の合否は0064で別管理する。ログを共有する際は作業ツリー状態等を確認する。
+
+## 2026-12-08 受入担当変更
+
+実WSL一括生成結果は[0103](../issue/0103-wsl-acceptance.md)、実ブラウザOrigin・最終回帰は[0102](../issue/0102-final-regression.md)へ記録する。0087/0022は移管により管理上完了。コマンド・期待値・既存の未検証条件は維持する。

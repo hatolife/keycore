@@ -57,3 +57,21 @@ M4はRP2040上で成立する共通機能・限定製品構成・検証。M5はR
 ## M1〜M3の受入整理（2026-12-08）
 
 初期実装の残作業は0007（複合認証）、0011（Manager編集）、0009（Vial）、0019（SS44）、0087（WSL生成）、0022（統合回帰）の順で確認する。M4との複数所属は初期範囲と追加範囲を区別するために維持し、追加統合のみ残る12件と追加評価5件をM4所属へ整理する。実機受入は0005/0065/0066/0068/0069/0072と親0064で追跡する。未実施の試験や未実装項目を完了扱いしない。旧A〜G表は従来の開発分類・履歴として参照する。
+
+## M1〜M3のチケット管理完了（2026-12-08）
+
+利用者指示により初期実装の残作業をM4の新規9票へ移管した。旧M1〜M3所属票はすべて完了（移管による管理上の完了を含む）。実際の受入は未完了。
+
+| 旧票 | 継続担当（M4） |
+|---|---|
+| [0022](../issue/0022-pre-hardware-validation.md) | [0102](../issue/0102-final-regression.md) 最終回帰・実ブラウザHTTP受入 |
+| [0087](../issue/0087-wsl-build.md) | [0103](../issue/0103-wsl-acceptance.md) WSL実環境一括ビルド受入 |
+| [0064](../issue/0064-hardware-validation.md) | [0104](../issue/0104-hardware-acceptance.md) 実機受入・追加実機検証の集約 |
+| [0005](../issue/0005-pico-hardware-test.md) | [0105](../issue/0105-pico-auth-acceptance.md) Pico認証実機受入 |
+| [0065](../issue/0065-keyboard-hardware.md) | [0106](../issue/0106-keyboard-acceptance.md) キーボード入力実機受入 |
+| [0066](../issue/0066-composite-hardware.md) | [0107](../issue/0107-composite-acceptance.md) 複合USB・物理承認実機受入 |
+| [0068](../issue/0068-split-hardware.md) | [0108](../issue/0108-split-acceptance.md) 左右共通UF2・分割通信実機受入 |
+| [0069](../issue/0069-configuration-hardware.md) | [0109](../issue/0109-configuration-acceptance.md) 設定通信・物理設定許可実機受入 |
+| [0072](../issue/0072-manager-hardware.md) | [0110](../issue/0110-manager-acceptance.md) Manager実機連携受入 |
+
+今後の実機検証は[0104](../issue/0104-hardware-acceptance.md)、環境・回帰は0102/0103。過去のロードマップ記録は履歴として参照し、実機合否やセキュリティ要件は変更しない。

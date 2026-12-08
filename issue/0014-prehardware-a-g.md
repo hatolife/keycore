@@ -151,3 +151,19 @@ SS44共通UF2の起動役割選択、固定Slaveループの共通化（0088）�
 - [ ] 乱数・負試験・実行時RAM・永続化の追加範囲は0030/0022/0050/0082とM4で継続する。Secure等の未成立条件を緩和しない。
 
 以前の記録・未完了試験・旧初期目標の判定は履歴として残す。ここで新規の試験を実行したものではない。
+
+## 2026-12-08 M1〜M3残作業のM4移管（利用者指示）
+
+M1〜M3の未完了9票を新規0102〜0110へ引き継ぎ、旧票を管理上完了とする。M1〜M3所属の未完了票は0件。これはチケット管理上の区切りであり、実WSL・Origin・実機や追加機能が合格したことを意味しない。試験結果と未完了条件を継承する。
+
+- [0022](0022-pre-hardware-validation.md) → [0102](0102-final-regression.md): 最終回帰・実ブラウザHTTP受入
+- [0087](0087-wsl-build.md) → [0103](0103-wsl-acceptance.md): WSL実環境一括ビルド受入
+- [0064](0064-hardware-validation.md) → [0104](0104-hardware-acceptance.md): 実機受入・追加実機検証の集約
+- [0005](0005-pico-hardware-test.md) → [0105](0105-pico-auth-acceptance.md): Pico認証実機受入
+- [0065](0065-keyboard-hardware.md) → [0106](0106-keyboard-acceptance.md): キーボード入力実機受入
+- [0066](0066-composite-hardware.md) → [0107](0107-composite-acceptance.md): 複合USB・物理承認実機受入
+- [0068](0068-split-hardware.md) → [0108](0108-split-acceptance.md): 左右共通UF2・分割通信実機受入
+- [0069](0069-configuration-hardware.md) → [0109](0109-configuration-acceptance.md): 設定通信・物理設定許可実機受入
+- [0072](0072-manager-hardware.md) → [0110](0110-manager-acceptance.md): Manager実機連携受入
+
+実機検証の新親は0104、既存M4専用実機5票も同親へ付け替えた。初期受入と追加機能の試験は区別し、製品の安全条件を緩和しない。
