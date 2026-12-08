@@ -48,3 +48,9 @@ Windowsで integrated を書込み、VID 2E8A/PID 10FE のUSB Composite Device�
 ## 2026-12-06 Pico NCM非診断版の複合動作
 
 利用者報告でManager利用中および物理停止後のKeyboard入力・FIDO2認証が成功。[0072](0072-manager-hardware.md) に8項目の詳細を記録。認証待ち中の通常入力、要求の厳密な重複、GPIOによる誤承認の拒否、認証取消・誤PIN等の独立性は未確認。NCM構成の結果を設定HID構成の試験へ流用せず、完了条件は維持する。
+
+## 2026-12-08 完了範囲・残作業の整理
+
+0081の実装完了に伴い、以下を実機検証として追跡する（未実施）。
+
+- [ ] NKRO評価版のFIDO2/U2F・設定HID/NCMとの複合USB列挙と同時操作、認証待ち中の入力、Boot/Report切替と再接続、既定6KRO版との差。

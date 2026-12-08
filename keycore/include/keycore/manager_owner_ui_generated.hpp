@@ -2,7 +2,7 @@
 // scripts/sync_manager_owner_ui.py で生成する。直接編集しない。
 namespace keycore { namespace manager_owner_ui_detail {
 static constexpr char after[]=R"HTML("><title>KeyCore Secure Manager</title></head><body><main><h1>KeyCore Secure Manager</h1><div id="editor"></div></main><script>'use strict';
-function mountOwner(root,csrf){
+function mountOwner(root,csrf,{beforeOperation=()=>{},vaultUnlocked=()=>{}}={}){
 const doc=root.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
 const password=el('input'),recovery=el('input'),token=el('pre'),status=el('p');
 password.type=recovery.type='password';password.autocomplete=recovery.autocomplete='off';password.maxLength=128;recovery.maxLength=64;status.setAttribute('role','status');
@@ -23,7 +23,7 @@ function pass(){const b=new TextEncoder().encode(password.value);password.value=
 function recoveryInput(){const text=recovery.value;recovery.value='';token.textContent='';if(!/^[0-9a-fA-F]{64}$/.test(text))throw Error('recovery format');return Uint8Array.from(text.match(/../g),s=>parseInt(s,16));}
 const operation=name=>'owner-'+(recovering?'recovery':'enrollment')+'-'+name;
 function joined(prefix,secret){const b=new Uint8Array(prefix.length+secret.length);b.set(prefix);b.set(secret,prefix.length);secret.fill(0);return b;}
-function run(i,fn){buttons[i].onclick=async()=>{if(buttons[i].disabled)return;busy=true;sync();try{await fn();}catch(e){forget();stage='unknown';status.textContent='結果未確認、または拒否されました。自動再送しません。本体状態を確認して再接続してください。';}finally{busy=false;sync();}};}
+function run(i,fn){buttons[i].onclick=async()=>{if(buttons[i].disabled)return;busy=true;sync();try{beforeOperation(i);await fn();}catch(e){forget();stage='unknown';status.textContent='結果未確認、または拒否されました。自動再送しません。本体状態を確認して再接続してください。';}finally{busy=false;sync();}};}
 run(0,async()=>{forget();recovering=false;replaceId(await post('owner-enrollment-prepare',empty(),8));if(!validId(id))throw Error('id');stage='start';status.textContent='本体で最初の物理承認を行い、パスフレーズを入力してください。';});
 run(1,async()=>{const data=await post('owner-enrollment-begin',joined(id,pass()),32);try{token.textContent=Array.from(data,x=>x.toString(16).padStart(2,'0')).join('');}finally{data.fill(0);}stage='recovery';status.textContent='復旧キーを保管し、確認欄へ再入力してください。';});
 run(2,async()=>{const b=recoveryInput();erase();const next=await post(operation('confirm'),joined(id,b),8);if(!validId(next)||next.every((x,i)=>x===id[i])){next.fill(0);throw Error('id');}replaceId(next);stage='final';status.textContent='本体で二度目の物理承認を行ってください。';});
@@ -32,18 +32,18 @@ run(3,async()=>result(await post(operation('commit'),id.slice(),1)));
 run(4,async()=>result(await post(operation('status'),id.slice(),1)));
 run(5,async()=>{erase();const b=await post(operation('cancel'),id.slice(),1);if(b[0]!==3){b.fill(0);throw Error('cancel');}result(b);});
 run(6,async()=>{const b=pass();try{const attempt=await post('owner-login-begin',empty(),4);try{if(!validId(attempt))throw Error('attempt');await post('owner-authenticate',joined(attempt,b),0);}finally{attempt.fill(0);}}finally{b.fill(0);}stage='owner';status.textContent='ログイン応答を確認しました。保存庫は別途解除してください。';});
-run(7,async()=>{await post('vault-unlock',pass(),0);status.textContent='保存庫解除の応答を確認しました。';});
+run(7,async()=>{await post('vault-unlock',pass(),0);status.textContent='保存庫解除の応答を確認しました。';vaultUnlocked();});
 run(8,async()=>{erase();await post('vault-lock',empty(),0);status.textContent='保存庫ロックの応答を確認しました。';});
 run(9,async()=>{forget();await post('owner-logout',empty(),0);stage='idle';status.textContent='ログアウト応答を確認しました。';});
 run(10,async()=>{forget();recovering=true;replaceId(await post(operation('prepare'),empty(),8));if(!validId(id))throw Error('id');stage='recoverStart';status.textContent='本体で最初の物理承認を行い、旧復旧キーと新パスフレーズを入力してください。';});
 run(11,async()=>{const old=recoveryInput();try{const b=pass();try{const body=new Uint8Array(40+b.length);body.set(id);body.set(old,8);body.set(b,40);stage='trial';result(await post(operation('begin'),body,1));}finally{b.fill(0);}}finally{old.fill(0);}});
 run(12,async()=>{const data=await post(operation('token'),id.slice(),32);try{token.textContent=Array.from(data,x=>x.toString(16).padStart(2,'0')).join('');}finally{data.fill(0);}stage='recovery';status.textContent='新復旧キーを保管し、確認欄へ再入力してください。旧復旧キーは保存完了まで保管してください。';});
-function clear(){closed=true;if(controller)controller.abort();forget();sync();status.textContent='画面を失効しました。本体状態を確認して再接続してください。';}
+function clear(){closed=true;beforeOperation(-1);if(controller)controller.abort();forget();sync();status.textContent='画面を失効しました。本体状態を確認して再接続してください。';}
 status.textContent=trusted?'操作を選択してください。':'検証済みHTTPSでのみ利用できます。';sync();return {clear};
 }
 const editor=mountOwner(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="q0ZkxeQU5tfE+ryAQSb4K9qFzaLWH0oLLspAYiM7ooY=";
+static constexpr char hash[]="HkTVOTm3YPnyskFVCujh3GIU6LHPT4z2Qe7QlpUdffs=";
 }}

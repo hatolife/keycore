@@ -1,8 +1,8 @@
 # 0081 NKROモジュール（初期実装後）
 
 親: [0023 その他の追加モジュール](0023-additional-modules.md)
-状態: 作業中
-進捗: SS44 NKRO/Boot選択式実装・固定依存ARM生成・UF2照合合格。実USB/OS/BIOS・FIDO同時動作評価残り。
+状態: 完了
+進捗: 選択式NKRO/Boot実装・ホスト試験・固定依存ARM/UF2照合完了。実機0065/0066/0073、最終回帰0022。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -27,3 +27,13 @@
 ## 2026-12-07 共通処理・生成の進捗
 
 NKRO固定依存ARM生成 [47729806405](https://github.com/hatolife/KeyCore/actions/runs/47729806405) 成功。生成専用commit 836d2fc8b7beb2a393df7c8dccfba1c4c5bd3146（main 479cd4d相当）、artifact 16021311644、ZIP SHA256 5674a7b827c2c9af2be2232b80cd82ee8e5847a0544d7b2d637116d7921f4383、UF2 SHA256 34cbc6647b97d0803ff9a1cd506e40ee4a15c7101d352f03a0625fac4f86799f を照合。48KiB予約領域2771ブロックPASS。Flash payload 709376/999424B、静的RAM 225988/270336B（未配置44348B）。実行時ピーク・実USB、OS/BIOS、FIDO同時動作は未確認。既定6KROを維持。
+
+## 2026-12-08 完了範囲・残作業の整理
+
+選択式SS44 NKRO評価構成の実装・ホスト試験・必要生成を完了とする。2026-12-07の共通NKRO試験、SS44 Clang ASan/UBSan 31/31、モジュール選択/ステージ試験、run 47729806405のUF2/SHA256/予約境界確認を根拠とする。既定6KROと評価版の区別を維持する。
+
+- [ ] 実USB、Report/Boot切替、OS/BIOS互換性、入力遅延・再接続は[0065](0065-keyboard-hardware.md)。
+- [ ] FIDO/設定通信との同時動作は[0066](0066-composite-hardware.md)。
+- [ ] 実行時RAM/長時間負荷は[0073](0073-runtime-memory-hardware.md)。最新全体回帰は[0022](0022-pre-hardware-validation.md)、未対応Vial変換は[0009](0009-vial-import.md)。
+
+実機検証は未実施で、NKRO評価版の通常製品への既定化は行わない。

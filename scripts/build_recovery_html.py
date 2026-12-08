@@ -34,7 +34,7 @@ def build(package):
 		raise ValueError('unexpected OpenPGP.js script hash')
 	library = library.decode('utf-8').removesuffix('//# sourceMappingURL=openpgp.min.js.map\n')
 	root = ROOT / 'configurator'
-	scripts = [library] + [(root / name).read_text(encoding='utf-8') for name in ('kckm.js','backup_document.js','recovery_inventory.js','recovery_preview.js','recovery_crypto.js','recovery_page.js')]
+	scripts = [library] + [(root / name).read_text(encoding='utf-8') for name in ('kckm.js','kcix.js','backup_document.js','recovery_inventory.js','recovery_preview.js','recovery_crypto.js','recovery_page.js')]
 	if any('</script' in script.lower() or '\r' in script for script in scripts):
 		raise ValueError('unsafe inline script')
 	template = (root / 'recovery_template.html').read_text(encoding='utf-8')

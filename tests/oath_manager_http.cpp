@@ -1,0 +1,65 @@
+#include <manager_http_route.hpp>
+#include <manager_vault_snapshot.hpp>
+#include <cstdlib>
+#include <iostream>
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+constexpr std::size_t N=1409;
+struct Dummy {};
+// 実スナップショットCodecと保存結果の模擬。暗号・Flash・アンカーの試験ではない。
+struct Store {
+	using Format=VaultSnapshot<N,3>; using Records=Format::Records;
+	Format format{{{{1,32},{2,OathRecordBytes},{3,OathRecordBytes}}}};
+	SecretBuffer<N> image;
+	std::uint32_t generation=0; OwnerLogWrite result=OwnerLogWrite::Saved; bool fault=false, revoke=false; bool& permit;
+	explicit Store(bool& p):permit(p){}
+	template<class A,class G> bool load(SecretBuffer<N>& out,std::uint32_t& gen,const SecretBuffer<32>&,A&,G guard){ if(fault || !generation || !guard()){ return false; } std::copy_n(image.data(),N,out.data()); gen=generation; return true; }
+	bool decode(Records& records,const SecretBuffer<N>& snapshot){ return format.decode(records,snapshot); }
+	template<class A,class R,class G> OwnerLogWrite provision(const SecretBuffer<32>&,const Records& records,A&,R&,G guard){ if(generation){ return OwnerLogWrite::Conflict; } if(!guard() || !format.encode(image,records)){ return OwnerLogWrite::Failed; } generation=1; return OwnerLogWrite::Saved; }
+	template<class A,class R,class G> OwnerLogWrite replace(std::uint32_t expected,const SecretBuffer<32>&,const Records& records,A&,R&,G guard){
+		if(fault){ return OwnerLogWrite::Uncertain; } if(expected!=generation){ return OwnerLogWrite::Conflict; } if(!guard()){ return OwnerLogWrite::Denied; }
+		if(result==OwnerLogWrite::Saved || result==OwnerLogWrite::Uncertain){ CHECK(format.encode(image,records)); ++generation; }
+		if(result==OwnerLogWrite::Uncertain){ fault=true; } if(revoke){ permit=false; } return result;
+	}
+};
+void make(SecretBuffer<OathRecordBytes>& b,char name,OathKind kind){ auto* p=b.data(); p[0]='K'; p[1]='C'; p[2]='O'; p[3]='A'; p[4]=1; p[5]=static_cast<std::uint8_t>(kind); p[7]=6; if(kind==OathKind::Totp){ p[8]=30; } p[10]=20; p[14]=1; p[288]=name; p[544]=1; }
+int main(){
+	using S=ManagerHttpStatus; bool permit=true; Store store(permit); Dummy aead,rng; SecretBuffer<32> dek; const auto guard=[&](){ return permit; };
+	OathRegistryVault<N,2,Store,Dummy,Dummy,decltype(guard)> vault(store,dek,aead,rng,guard); CHECK(vault.provisionEmpty({{1,2,3}})==OwnerLogWrite::Saved);
+	ManagerAccess access({true,true,true}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner);
+	std::uint64_t ms=100; auto clock=[&](){ return ms; }; auto now=[&](){ return static_cast<std::uint32_t>(ms); };
+	auto calculate=[](std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t counter,unsigned,std::uint32_t& code){ code=static_cast<std::uint32_t>(counter%1000000); return true; };
+	using Service=OathManagerService<N,2,Store,Dummy,Dummy,decltype(clock),decltype(calculate)>; Service service(access,owner,coordinator,lifecycle,store,aead,rng,clock,calculate);
+	OathManagerHttpRoute<Service,decltype(clock)> http(access,owner,lifecycle,coordinator,service,clock); const ManagerHttpRoute routes[]={http.route()}; ManagerHttpRouter<1> router(access,routes);
+	CHECK(access.select(ManagerMode::Basic,true)); ManagerHttpPeer p{1,access.generation(),ManagerTransport::Http,true,1}; std::array<std::uint8_t,2048> out{}; std::size_t written=0;
+	auto dispatch=[&](const char* path,const std::uint8_t* data=nullptr,std::size_t size=0,std::size_t cap=2048){ ++p.connection; ManagerHttpRequest r{true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}}; return router.dispatch(r,p,now(),out.data(),cap,written); };
+	auto complete=[&](bool delivered=true){ return router.responseComplete(p.connection,delivered,now()); };
+	auto get=[&](unsigned n){ std::uint64_t v=0; for(unsigned i=0;i<n;++i){ v|=std::uint64_t(out[i])<<(8*i); } return v; };
+	auto put=[](std::uint8_t* data,std::uint64_t v,unsigned n){ for(unsigned i=0;i<n;++i){ data[i]=static_cast<std::uint8_t>(v>>(8*i)); } };
+	CHECK(dispatch("/api/v1/oath-list")==S::Denied && !written); complete();
+	CHECK(access.select(ManagerMode::Secure,true)); p.generation=access.generation(); p.transport=ManagerTransport::VerifiedHttps;
+	const auto login=owner.beginLogin(1,p.transport,now()); CHECK(login && owner.complete(1,login,true,now())); CHECK(dispatch("/api/v1/oath-list")==S::Denied); complete();
+	CHECK(lifecycle.unlockManager(1,now,guard,[](auto&){ return true; })); CHECK(dispatch("/api/v1/oath-list")==S::Ok && written==12 && out[5]==0 && out[8]==1 && complete());
+	std::array<std::uint8_t,8> id{};
+	auto prepare=[&](const std::uint8_t* data,std::size_t n){ CHECK(dispatch("/api/v1/oath-prepare",data,n)==S::Ok && written==8 && get(8)); put(id.data(),get(8),8); CHECK(complete()); };
+	auto auth=[&](){ CHECK(dispatch("/api/v1/oath-auth-begin",id.data(),8)==S::Ok && written==4); const auto attempt=static_cast<std::uint32_t>(get(4)); CHECK(complete()); const auto lock=coordinator.beginAuthentication(p.channel,p.transport,attempt,now()); CHECK(lock && owner.complete(p.channel,attempt,true,now()) && coordinator.finishAuthentication(lock,true)); };
+	auto commit=[&](std::size_t cap=2048){ return dispatch("/api/v1/oath-commit",id.data(),8,cap); };
+	SecretBuffer<OathRecordBytes> hot,tot; make(hot,'a',OathKind::Hotp); make(tot,'b',OathKind::Totp); SecretBuffer<5+OathRecordBytes> reg; reg.data()[0]=1; put(reg.data()+1,1,4); std::copy_n(hot.data(),hot.size(),reg.data()+5);
+	CHECK(dispatch("/api/v1/oath-prepare",reg.data(),reg.size()-1)==S::Invalid); complete();
+	prepare(reg.data(),reg.size()); CHECK(commit()==S::Denied); complete(); CHECK(store.generation==1);
+	prepare(reg.data(),reg.size()); auth(); CHECK(commit(16)==S::Invalid && store.generation==1); complete(); CHECK(commit()==S::Ok && written==9 && get(8)==1 && complete());
+	put(reg.data()+1,2,4); std::copy_n(tot.data(),tot.size(),reg.data()+5); prepare(reg.data(),reg.size()); auth(); CHECK(commit()==S::Ok && get(8)==2 && complete()); reg.clear();
+	CHECK(dispatch("/api/v1/oath-list")==S::Ok && written==50 && out[5]==2 && out[8]==3 && out[30]=='a' && out[49]=='b' && complete());
+	std::array<std::uint8_t,9> read{}; read[0]=4; put(read.data()+1,1,8);
+	prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Ok && written==15 && out[8]==6 && std::equal(out.begin()+9,out.begin()+15,"000000") && store.generation==4);
+	CHECK(!complete(false)); CHECK(commit()==S::Denied && store.generation==4); complete();
+	ms+=5000; prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Ok && std::equal(out.begin()+9,out.begin()+15,"000001") && store.generation==5 && complete());
+	std::array<std::uint8_t,13> sync{}; sync[0]=3; put(sync.data()+1,89000,8); put(sync.data()+9,10,4); ms+=5000; prepare(sync.data(),sync.size()); auth(); CHECK(commit()==S::Ok && complete());
+	put(read.data()+1,2,8); prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Ok && written==15 && std::equal(out.begin()+9,out.begin()+15,"000002"));
+	ms+=1000; CHECK(!router.permit(p,now()) && !complete()); CHECK(store.generation==5);
+	// 未配送の予約は再認証できない。
+	CHECK(dispatch("/api/v1/oath-prepare",read.data(),read.size())==S::Ok); put(id.data(),get(8),8); CHECK(!complete(false)); CHECK(dispatch("/api/v1/oath-auth-begin",id.data(),8)==S::Denied); complete();
+	ms+=5000; put(read.data()+1,1,8); prepare(read.data(),read.size()); auth(); CHECK(commit()==S::Ok && store.generation==6); lifecycle.lockManager(); CHECK(!router.permit(p,now()) && !complete());
+	CHECK(dispatch("/api/v1/oath-list")==S::Denied && !written); complete();
+	std::cout<<"OATH manager HTTP PASS\n";
+}

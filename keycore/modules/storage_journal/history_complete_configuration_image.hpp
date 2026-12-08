@@ -27,16 +27,17 @@ public:
 	}
 	static bool encode(const Codec& codec,std::uint32_t board,const Entry& e,InputExtensionsConfig& scratch,Image& out){ return encodeTo(codec,board,e,scratch,out.data(),out.size()); }
 	// 旧版を暗黙に受理せず、全検証が成功した場合だけ借用ビューを返す。
-	static bool view(const Codec& codec,std::uint32_t board,const Image& image,InputExtensionsConfig& scratch,Entry& out){
-		out={}; const auto* p=image.data();
+	static bool viewFrom(const Codec& codec,std::uint32_t board,const std::uint8_t* p,std::size_t size,InputExtensionsConfig& scratch,Entry& out){
+		out={}; if(!p || size!=ImageBytes){ return false; }
 		if(p[0]!='K' || p[1]!='C' || p[2]!='H' || p[3]!='I' || p[4]!=2 || !history_snapshot_detail::zero(p+5,3) || imageRead32(p+8)!=Codec::KeymapSize || !history_snapshot_detail::zero(p+20,4)){ return false; }
 		const auto dance=imageRead32(p+12),extensions=imageRead32(p+16);
 		if(dance<16 || dance>Codec::MaxDanceSize || extensions>InputExtensionsImage::MaxBytes){ return false; }
 		Entry e{}; e.keymap=p+HeaderBytes; e.dance=e.keymap+Codec::KeymapSize; e.danceSize=dance; e.extensionsSize=extensions;
 		if(extensions){ e.extensions=e.dance+dance; }
 		const auto used=HeaderBytes+Codec::KeymapSize+dance+extensions;
-		if(!history_snapshot_detail::zero(p+used,image.size()-used) || !codec.validConfiguration(board,e,scratch)){ return false; }
+		if(!history_snapshot_detail::zero(p+used,size-used) || !codec.validConfiguration(board,e,scratch)){ return false; }
 		out=e; return true;
 	}
+	static bool view(const Codec& codec,std::uint32_t board,const Image& image,InputExtensionsConfig& scratch,Entry& out){ return viewFrom(codec,board,image.data(),image.size(),scratch,out); }
 };
 }

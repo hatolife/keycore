@@ -177,6 +177,15 @@ case "$write_save" in
 	1) [ "$usb_completion" = 1 ] || { printf 'Save write requires experimental USB completion\n' >&2; exit 2; } ;;
 	*) printf 'Invalid KEYCORE_EXPERIMENTAL_SAVE_WRITE\n' >&2; exit 2 ;;
 esac
+# Picoの通常キー承認は独立した読取り専用評価構成とする。
+pico_presence=${KEYCORE_PICO_FIDO_LOCAL_PRESENCE:-0}
+case "$pico_presence" in
+	0) ;;
+	1) [ "$mode" = integrated ] && [ "$board" = pico ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] && [ "$entropy_eval" = 0 ] && [ "$port" = 0 ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] && [ "${KEYCORE_MANAGER_NCM_PREVIEW:-0}" = 0 ] || { printf 'Pico local FIDO presence requires isolated read-only integrated mode\n' >&2; exit 2; }
+		set -- "$@" -DKEYCORE_PICO_FIDO_LOCAL_PRESENCE=ON
+		name="$name-local-presence" ;;
+	*) printf 'Invalid KEYCORE_PICO_FIDO_LOCAL_PRESENCE\n' >&2; exit 2 ;;
+esac
 # 読取り専用ManagerはPico 1の隔離乱数評価版だけで明示生成する。
 manager_ncm=${KEYCORE_MANAGER_NCM_PREVIEW:-0}
 case "$manager_ncm" in

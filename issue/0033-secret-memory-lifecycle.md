@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: HTTP/TLS鍵失効・乱数失敗時全出力消去・Release消去呼出し検査済み。製品統合・実機残り。
+進捗: HTTP/TLS鍵失効・乱数失敗時消去・用途限定解除世代を局所検証。製品統合・実機残り。
 
 ## 目的
 
@@ -84,3 +84,13 @@ minimal/integratedの固定版Pico Fido PIN経路にGCC/Clang cleanup属性に�
 HTTP受信枠の要求データをdispatch直後（成功・失敗とも）に消去し、応答配送に必要な状態だけを保持する。b9242e7、cb660c7、f6a65d8。受信枠・交換試験（8192a79、c05a66f）はGCC/Clang C++14 ASan/UBSan各2/2 PASS。TLS/lwIP/ブラウザーの別所有バッファ、実機と全体回帰は未確認。
 
 2026-12-08: 1643efaの実CTR_DRBG結合負試験で1,024B一括生成途中の再シード失敗でも生成済み部分を含む全出力消去を確認。GCC/Clang ASan/UBSanおよびReleaseのSecretBuffer消去呼出し確認PASS。スタック残留/実機RAM全体の消去を保証しない。
+
+## 2026-12-08 M4〜M6の能力別再編
+
+用途別秘密寿命・RAM消去・鍵借用・異常時失効とRP2040製品統合はM4。RP2350固有のTrustZone/OTP鍵保護は0093 (M5)、両MCU単体では困難な耐物理攻撃・侵害済みPC上の秘密保護は0097 (M6)。独立アンカーは0092。既存の秘密出力・消去方針を維持する。
+
+## 2026-12-08 物理OTP出力の用途限定解除世代
+
+[b341a4f](https://github.com/hatolife/keycore/commit/b341a4f045f423d92dd0074a251c1981f9d66c89) でManagerSecretLifecycleに用途限定解除ごとの64bit識別番号を追加。ロック・期限切れ・設定変更・接続失効では解除番号を無効化し、再解除で旧番号を復活させない。旧番号指定での鍵借用は現在の解除を破棄せず拒否。番号の確認だけでは無操作期限を延長しない。既存の別用途鍵分離・切断時ロック設定を維持する。新規manager_feature_lease試験を固定依存用スクリプトに登録。
+
+GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic のASan/UBSanおよびRelease各PASS、既存OATH Managerサービス結合試験も両コンパイラASan/UBSan PASS。ホスト既設libmbedcrypto.so.16の消去関数と宣言用ヘッダーを使用。変更ヘッダーと新規試験のblobをローカル試験対象と照合済み。固定依存スクリプト全体・ARM・実機は未実施。物理選択から共有Flash排他・同一解除世代・HID配送への製品接続は残る。製品Secure/OATHは有効化しない。

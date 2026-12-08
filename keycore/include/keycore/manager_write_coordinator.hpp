@@ -13,6 +13,8 @@ class ManagerWriteCoordinator {
 	std::uint32_t pendingSession_=0,activeSession_=0,requested_=0;
 	std::uint64_t serial_=0,fidoGeneration_=1,activeTicket_=0;
 	bool physicalRequired_=false,authentication_=false;
+	void* otpContext_=nullptr;
+	bool (*otpPermit_)(void*)=nullptr;
 	static bool operation(ManagerWriteKind kind,ManagerOperation& op){
 		switch(kind){
 		case ManagerWriteKind::Apply: op=ManagerOperation::ApplyKeymap; return true;
@@ -21,6 +23,11 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::DeletePasskey: op=ManagerOperation::DeletePasskey; return true;
 		case ManagerWriteKind::EditPasskeyMetadata: op=ManagerOperation::EditPasskeyMetadata; return true;
 		case ManagerWriteKind::Reset: op=ManagerOperation::FactoryReset; return true;
+		case ManagerWriteKind::RegisterOtp: op=ManagerOperation::RegisterOtp; return true;
+		case ManagerWriteKind::DeleteOtp: op=ManagerOperation::DeleteOtp; return true;
+		case ManagerWriteKind::SynchronizeOtpTime: op=ManagerOperation::SynchronizeOtpTime; return true;
+		case ManagerWriteKind::ReadOtpCodeFresh: op=ManagerOperation::ReadOtpCodeFresh; return true;
+		case ManagerWriteKind::RequestOtpHidFresh: op=ManagerOperation::RequestOtpHidFresh; return true;
 		default: return false;
 		}
 	}
@@ -139,6 +146,11 @@ public:
 		active_=t; activeSession_=session; activeTicket_=id; return id;
 	}
 	bool canContinue(std::uint64_t id,std::uint32_t now){
+		if(otpPermit_){
+			if(!id || id!=activeTicket_){ return false; }
+			if(access_.mode()!=ManagerMode::Secure || !otpPermit_(otpContext_)){ fence_.invalidate(); }
+			return fence_.canContinue(id,access_.generation(),now);
+		}
 		if(!active_.target){ return false; }
 		if(!sameOwner(active_,activeSession_,now)){ fence_.invalidate(); }
 		return fence_.canContinue(id,access_.generation(),now);
@@ -146,7 +158,18 @@ public:
 	// 実FlashポートがIRQ停止中の最終検査で使用する。内部の実行中ticketは外部へ公開しない。
 	bool activeWritePermitted(std::uint32_t now){ return activeTicket_ && canContinue(activeTicket_,now); }
 	bool writeActive() const{ return activeTicket_!=0; }
-	bool finishWrite(std::uint64_t id){ if(!fence_.finishWrite(id)){ return false; } active_={}; activeSession_=0; activeTicket_=0; authentication_=false; return true; }
+	bool finishWrite(std::uint64_t id){ if(!fence_.finishWrite(id)){ return false; } active_={}; activeSession_=0; activeTicket_=0; authentication_=false; otpContext_=nullptr; otpPermit_=nullptr; return true; }
+	// 信頼済みローカル走査の同期OTP処理専用。許可は解除世代と物理選択を検査し、再入しない。
+	bool physicalOtpAvailable(std::uint32_t now){ return poll(now) && access_.mode()==ManagerMode::Secure && fence_.idle() && !activeTicket_; }
+	template<class Clock,class Permit,class Use> bool withPhysicalOtp(Clock clock,Permit permit,Use use){
+		if(!physicalOtpAvailable(clock()) || !permit()){ return false; }
+		const auto ticket=fence_.beginPhysicalOtp(access_.generation(),clock()); if(!ticket){ return false; }
+		activeTicket_=ticket; otpContext_=&permit; otpPermit_=[](void* p){ return (*static_cast<Permit*>(p))(); };
+		struct Release { ManagerWriteCoordinator& self; std::uint64_t ticket; ~Release(){ if(ticket){ self.finishWrite(ticket); } } } release{*this,ticket};
+		const auto guard=[&](){ return canContinue(ticket,clock()); };
+		const bool ok=guard() && use(guard) && guard();
+		const bool finished=finishWrite(ticket); release.ticket=0; return ok && finished;
+	}
 	// 失敗した操作別再認証では、元の物理承認と予約も失効させる。
 	bool finishAuthentication(std::uint64_t id,bool accepted){
 		if(!authentication_ || !id || id!=activeTicket_){ return false; }

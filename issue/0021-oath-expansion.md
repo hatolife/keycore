@@ -1,8 +1,8 @@
 # 0021 TOTP/HOTP拡張 (G)
 
-親: [0014 A〜G 実機不要作業](0014-prehardware-a-g.md)
+親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 実HMAC・AES-GCM保存庫と取得処理を結合しホスト合格。製品アンカー・保存寿命/登録管理・Secure/HID残り。
+進捗: 物理キー/Manager/HIDの共通取得・共有排他接続を局所検証。製品走査・USB・保護保存・固定依存回帰・実機残り。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -86,3 +86,91 @@ TOTP/HOTPのissuer・アカウント名・方式等の非秘密情報は [0032 �
 ## 2026-12-07 OATH実暗号化保存庫との接続
 
 75c1912/c676316: KCOAアルゴリズム番号を固定Mbed TLSの既存HMAC実装に接続。OathVaultRecordStoreは解除済みDEKと許可を借用し、認証済みスナップショットから対象固定IDだけを選ぶ。HOTPは同一借用内で一度だけ旧値・保存世代を照合し、既存VaultAnchoredSnapshotStoreの比較交換で確定後に出力する。失敗/結果不明なら出力しない。固定上流アーカイブ15977154501のSHA256SUMS照合・内側upstream-lock一致。Mbed TLS 3.6.7をソースから生成。RFC HMAC/TOTP 3種とHOTPをGCC/Clang C++14 ASan/UBSanで合格。暗号化スナップショット結合では実AES-256-GCM/HKDF/HMACを使用し、模擬Flash・アンカーで書込み中断、旧値拒否、結果不明後の停止、再起動後の確定カウンター、旧Flash画像拒否、他レコード保持、シード平文非収録を確認。乱数・Flash・独立アンカーは試験用。全体のアンカー巻戻し耐性や実行時RAM、HOTP毎回保存のFlash寿命は未保証。製品登録管理・Secure/HID/時刻同期・実ストア結合は未完成。
+
+## 2026-12-08 OATH論理IDの管理形式
+
+KCOI v1を追加。固定スロットと64bit論理IDを分離し、発行上限を保存することで削除後のスロット再利用でも旧キー割当を復活させない。既存4KiBスナップショットに合わせた暫定1〜5スロット。GCC/Clang C++14 ASan/UBSanで不正画像・重複ID・削除後再登録・再起動相当の復元・ID枯渇の局所試験PASS。CTest登録。認証済み保存庫内でのKCOAとKCOIの原子的更新、権限・重複登録・製品接続は次工程。KCOI単独は巻戻し保護を提供しない。
+
+KCOI/KCOAを同一スナップショット候補として検査・更新するOathRegistryRecordsを追加。方式・issuer・account完全一致の重複登録、空き不足、不正レコード、論理IDと実データの不一致を拒否。削除はスロットを空けるが発行上限を維持する。GCC/Clang C++14 ASan/UBSan局所試験PASS、既存record/selectionと新規2ファイルのblob照合。候補生成のみであり、保存確定・権限・製品出力接続は未実施。
+
+## 2026-12-08 OATH登録台帳と保存庫の共通接続
+
+OathRegistryVaultを追加。空台帳の真正な初回保存、世代比較付き登録・削除、シード/内部カウンターを含まない一覧、論理IDによる取得とHOTP旧値比較更新を既存Store契約へ接続。登録IDは保存確定後のみ返し、再入・結果不明・権限失効を拒否する。既存KCVS Codecと模擬Store、ローカルMbed TLS 3.6.5のzeroize（宣言のみの補助ヘッダー）を用いたGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。依存6ファイルのblob照合済み。固定版Mbed TLSの専用試験スクリプトへ登録したが同スクリプト全体は未実行。実AEAD/アンカーとの新アダプターの結合、製品認可・HTTP/HID・時刻同期・RAM/Flash寿命・ARMは未検証。製品の有効化は行わない。
+
+## 2026-12-08 QR画像入力の共通部
+
+PNG/JPEG/WebPファイルとpasteイベントの単一画像を受け取るローカルQR入力アダプターを追加。8MiB入力・4096px/12Mi画素のデコード後寸法上限、単一QR、otpauth URIの既存検査、取消時の結果破棄、bitmap解放を実装。標準BarcodeDetector対応ブラウザ用であり、非対応ブラウザの同梱デコーダー・実画像によるブラウザ試験・Manager画面接続は未実施。画像展開前の寸法保証ではない。Nodeの模擬認識器と実URI解析の局所試験PASS、ローカル回帰スクリプト登録。外部CDN/通信を追加しない。
+
+## 2026-12-08 Manager操作予約と共通Coordinator
+
+登録・削除・時刻同期・個別コード取得・Manager HID要求を共有Coordinatorに追加。既存enum値を維持し、Secure HTTPS・所有者再認証・同一解除世代・FIDO世代・30秒予約に拘束。登録内容はSecretBufferへ固定し、他の操作も予約時の対象と値を変更不可とする。取消・期限・切断・実行完了で消去し、Manager HIDは既存物理承認も必須。現段階では全取得に再認証を要求する内部経路のみ（項目別ポリシーは後続）。実Coordinator/Owner/Accessと模擬解除世代を使ったGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。ローカルMbed TLS共有ライブラリのzeroize使用、固定版試験スクリプトに登録（全体未実行）。HTTP・実Lifecycle/保存庫・コード/HID送信・製品有効化は未接続。
+
+## 2026-12-08 Manager内部サービス結合
+
+OathManagerServiceで共有予約・ManagerSecretLifecycleの解除済みDEK借用・登録台帳・保存庫・時刻・個別コード取得を結合。独立したReadOtpMetadataをSecure所有者に限定し、共有読取り排他で一覧を取得。再認証中の時刻経過を単調時計で補正し100ppm誤差を加算。HOTP保存確定前はコードを返さず、全項目共通5秒取得間隔を維持。数値コードと固定長応答は消去付き作業領域を利用する。実Lifecycle/Coordinator/Owner/Access/KCVS Codecと模擬Store/計算でGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS（Mbed TLS 3.6.5共有ライブラリのzeroizeのみ、固定依存試験全体は未実行）。登録・削除・一覧、未解除、未同期、HOTP更新、取得間隔、時刻同期遅延、削除済みID、旧世代、解除失効を検証。実HMACと保護Storeの結合、初回製品保存、応答配送時の再検証、HTTP/GUI、項目別ポリシー、共通取得制限を維持したHID接続は残る。製品APIは未公開、ARM/実機未検証。
+
+## 2026-12-08 OATH専用HTTPSルート
+
+ManagerHttpRouter登録用の5ルートを追加（oath-list/prepare/auth-begin/commit/cancel）。KCOL v1一覧は論理ID・方式・非秘密メタデータのみ。予約本文は固定長・操作番号を分離、commitは予約IDのみ。応答は同一TCP要求・所有者・解除・FIDO世代と5秒期限に拘束し、TOTPは配送時にも同一ステップを再確認する。未配送予約は取消、HOTP応答消失時はカウンターを巻き戻さない。応答容量不足ならcommit前に拒否。実HTTPルーター・Lifecycle・Coordinator・KCVS Codecと模擬Store/計算のGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。Mbed TLS 3.6.5のzeroizeのみ。Basic・未解除・不正長・未再認証・容量不足・HOTP応答消失・TOTP期限切れ・解除失効を検証。固定依存全体試験、製品登録・CSRF/TLS実通信・GUI・実HMAC/保護Store・HIDは未接続。HTTP失敗時は書込み結果不明の場合があるため再送禁止。
+
+## 2026-12-08 Managerブラウザ通信クライアント
+
+KCOL v1一覧の厳密検査、BigInt論理ID、登録・削除・時刻同期・個別表示/コピーの予約→再認証→確定を実装。HTTPS同一origin・CSRF・no-store・redirect拒否・固定パスと応答サイズ検査、機密バイト列消去、結果不明時の再送禁止を維持。PC時刻同期の暫定通信誤差1秒とprepare往復時間検査を追加（PC時計の正当性は保証しない）。Node.js模擬HTTP試験PASS、ローカル回帰に登録。実ブラウザ、DOM、C++ルートとの相互運用、製品ページ登録、QRデコーダー互換性、HIDは未完了。
+
+## 2026-12-08 OATH管理画面の共通UI
+
+mountOathManagerを追加。Base32/otpauth URI/QRファイル/paste画像の登録候補確認、一覧選択・削除確認、PC時刻同期、個別表示/コピーを通信クライアントへ接続できる。候補30秒・コード5秒の暫定表示/保持期限、シード非表示、専用コピー操作、解除/画面終了時のreset/clear契約、結果不明の再送禁止。JS文字列/クリップボード履歴の物理消去は保証しない。Node模擬DOM/ClientとQR認識器の試験PASS、回帰スクリプト登録。実Secureページへの条件付き配信、所有者パネルとの状態連携、実ブラウザ/QR互換性、HID、ARM/実機は未完了。
+
+- 選択式Secureページを追加。ManagerHttpOathUiを明示選択し、5本のOATH経路を供給した場合だけ配信する。通常ページではOATH経路を登録しない。保存庫解除応答後にUIを構成し、所有者操作開始・ページ離脱時に破棄する。GCC/Clang C++14 ASan/UBSanによるページ・経路試験、生成HTML Node.js模擬DOM試験、生成ファイル一致検査PASS。製品側の有効化、実ブラウザ・実機、HID出力、個別ポリシー、独立した巻戻し防止アンカーは未完了。
+
+## 2026-12-08 OATH HID転送状態機械
+
+OathHidSenderを追加。6/8桁の数字のみ、無修飾・Enterなし、押下/全解放の各USB転送完了を照合して逐次送信する。再入、権限失効、接続変更、時計逆行、5秒期限、送信失敗を拒否し、再送しない。送信終了時に保持usageを消去。GCC/Clang C++14 -Wall -Wextra -Werror -pedantic ASan/UBSanで模擬Port試験2/2 PASS、試験対象のblob SHAを照合。CTest登録。Portによる通常キー排他、USB転送番号照合、取消時の全解放と接続分離、共通取得ゲート・物理入力への接続は未実装。実機/全体回帰未実施。
+
+## 2026-12-08 OATH物理キー割当基盤
+
+既存4Bキーマップとは独立したレイヤー・物理キー・64bit論理ID割当と、デバウンス済みローカル走査用のOathPhysicalTriggerを追加。新規単独押下・全解放で一度だけ選択を返し、接続・解除・割当世代・レイヤー変更、複数キー、走査途絶、5秒以上の押下を取消す。共有キーマップの変更なし。GCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、blob SHA照合、CTest登録。割当認可・対象ID照合・永続化・Manager操作・実走査経路での通常アクション抑止・用途限定解除世代・共通取得ゲートとの接続は未完了。組合せ/Tap Dance連携は未実装。
+
+## 2026-12-08 OATHキーボード送信ポート
+
+OathKeyboardPortを追加。6KRO/Bootの8BとNKRO Reportの29Bの無修飾レポートを生成し、通常入力の空き・接続世代・プロトコルと転送ticketを検査する。中断時に通常キー排他を維持し、残存転送後に同じ接続へ全解放を送り、完了後に排他解除する。異なるUSB接続への再送なし。GCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、blob SHA照合、CTest登録。Backendの実TinyUSB完了通知・通常キューの排他・物理入力経路は未接続。解放完了が得られない間は排他を維持する設計（接続変更時解除）。全体回帰・ARM・実機未実施。
+
+## 2026-12-08 OATH HID配送世代
+
+OathHidDeliveryを追加。物理/Manager出力元、論理ID・USB接続・解除・FIDO・割当・所有者世代を固定し、周期tickの各転送前に信頼済み内部状態とTOTP生成ステップを再照合する。失効時は中断し、Portの解放処理を継続する。実OathHidSenderと模擬PortによるGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS。依存headerと試験対象blob照合済み。共通取得サービスからの呼出し、実状態照合とTinyUSB接続、全体回帰・ARM・実機は未完了。
+
+## 2026-12-08 OATH共通取得ゲートとHID配送の接続
+
+queueOathHidを追加。既存OathRecordOutputの同じインスタンスを借用し、表示・コピーと共通の取得制限・保存確定・TOTP時刻を維持する。物理証拠を必須、Manager HIDでは再認証も必須とし、保存済みコードのみHID配送へ渡す。数値・数字列の作業バッファを消去。実OathRecordOutput/OathClock/OathHidDeliveryと模擬Store/Port/計算でGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、依存・試験対象blob照合済み。実Manager/物理走査からの共通インスタンス呼出し、実DEK/共有排他/送信中状態照合、TinyUSB接続、全体回帰・ARM・実機は未完了。
+
+## 2026-12-08 OATH HID共有排他の引継ぎ
+
+OathHidSessionを追加。共有書込み排他内で配送を予約し、書込み終了後の同一同期処理で読取り排他を取得するまで数字を送信しない。引継ぎ失敗・認可失効・送信完了・取消で配送と排他を終了する。模擬Coordinator/Portと実配送処理を用いたGCC/Clang C++14 ASan/UBSan局所試験2/2 PASS、blob照合済み。実ManagerWriteCoordinatorとの結合、実物理承認・解除鍵・TinyUSB接続、全体回帰・ARM・実機は未完了。
+
+## 2026-12-08 M4〜M6の能力別再編
+
+TOTP/HOTP計算・台帳・Secure API/UI・物理キー割当/HID・共通保存更新・原子的HOTPカウンター更新はM4に残す。PC時刻同期を維持し外部RTCは0094。独立した高頻度巻戻し防止は0092 (M6)、RP2040外部アンカー候補は0098 (M4)、RP2350固有保護は0093 (M5)。実独立アンカー等の既存製品前提が未成立の場合は機密機能を無効のまま保持する。M4分類は製品HOTPの有効化承認ではない。実機は0070。
+
+## 2026-12-08 完了範囲・残作業の整理
+
+0014の初期対応範囲の先行管理完了に伴い、本チケットの親を0089へ変更する。既存の未実装・未検証項目と進捗を維持し、初期構成に残る受入条件も引き続き追跡する。
+
+### 2026-12-08 ManagerからHID配送への共通接続
+
+- [work/0089-oath-hid](https://github.com/hatolife/keycore/tree/work/0089-oath-hid) の [51ff420](https://github.com/hatolife/keycore/commit/51ff420bdef9e70fe94067da386bc0f113ac9730) の変更をmainに統合。表示・コピーと同じ取得ゲート、所有者再認証、物理承認、USB接続世代、HOTP保存確定、書込みから読取り排他への引継ぎを結ぶ内部経路。既存HTTPではHID要求を引き続き拒否し、製品機能を有効化しない。
+- 配送セッションと実ManagerWriteCoordinatorを結ぶ追加試験をGCC/Clang C++14、警告エラー化、ASan/UBSan付きで局所実行し両方PASS。再認証・物理承認後の排他引継ぎ、FIDO競合拒否、チャネル切断による配送中止・排他解放を確認。試験ソースblob 71cb26307bd145fd38e1663bdabb02346d755e7fを照合。
+- Managerサービス結合試験も同条件で両方PASS。模擬Store/USB/計算処理を使用し、HOTP保存確定後の送信、表示・コピー・HID共通取得間隔、認証・物理承認、USB世代変更拒否、TOTP配送中止、再実行拒否を確認。試験ソースblob f9fb60da133b78653b5a23b0f498936efd5e4ea5を照合。Mbed TLSの消去関数はホスト既設3.6.5を使用し、固定依存ソース試験とは区別する。
+- 未完了: 全体CMake/固定依存ホスト回帰、製品USB・物理キー・保護Store接続、ARM生成、実機受入。共通接続の局所検証完了と製品有効化を区別する。
+
+## 2026-12-08 物理OTP出力の用途限定解除世代
+
+[b341a4f](https://github.com/hatolife/keycore/commit/b341a4f045f423d92dd0074a251c1981f9d66c89) でManagerSecretLifecycleに用途限定解除ごとの64bit識別番号を追加。ロック・期限切れ・設定変更・接続失効では解除番号を無効化し、再解除で旧番号を復活させない。旧番号指定での鍵借用は現在の解除を破棄せず拒否。番号の確認だけでは無操作期限を延長しない。既存の別用途鍵分離・切断時ロック設定を維持する。新規manager_feature_lease試験を固定依存用スクリプトに登録。
+
+GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic のASan/UBSanおよびRelease各PASS、既存OATH Managerサービス結合試験も両コンパイラASan/UBSan PASS。ホスト既設libmbedcrypto.so.16の消去関数と宣言用ヘッダーを使用。変更ヘッダーと新規試験のblobをローカル試験対象と照合済み。固定依存スクリプト全体・ARM・実機は未実施。物理選択から共有Flash排他・同一解除世代・HID配送への製品接続は残る。製品Secure/OATHは有効化しない。
+
+## 2026-12-08 物理キーから共通OTP取得・HID配送への接続
+
+- [0a78dd3](https://github.com/hatolife/keycore/commit/0a78dd3e4feed123425d75606de6fdefad326912): 共有Coordinatorに信頼済みローカルOTP専用の同期排他を追加。Secure限定、一般Manager予約を消費せず、FIDO・読取り・書込みと排他。実行中の最終Flash許可にも同じ内部ガードを使用し、失効後の再許可を拒否。CTestにphysical_otp_fenceを登録。
+- [cd0e822](https://github.com/hatolife/keycore/commit/cd0e822acaa3d39f2bb0b5c5a103eb78960baab8): OathManagerServiceの同じOathRecordOutput/OathClockから物理HIDを取得。単独押下・全解放の内部証拠、USB/用途限定解除/FIDO/割当/アクセス世代とレイヤーに拘束。用途限定鍵借用・HOTP保存確定・読取り排他引継ぎ後に配送。Managerと物理キーは同じ5秒取得制限を維持。旧Manager専用tickは物理配送を許可せず、物理対応構成は両出力元の共通tickを使用する。
+- 実ManagerAccess/Owner/Coordinator/Lifecycle/KCVS Codec、模擬Store/HMAC/USBの局所試験。GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanでoath_manager_service（物理追加と既存Manager）、oath_hid_session、manager_feature_lease、physical_otp_fence 各PASS（8/8）。既設Mbed TLS 3.6.5共有ライブラリのzeroizeと宣言ヘッダー使用。変更した共通ヘッダー・試験ソースのGit blob照合済み。固定依存全体・ARM・実機は未実施。
+- 製品側はOATH専用台帳の同じDEKを用途別の許可済み鍵提供経路から借用できることが必要。一般Manager保存庫の鍵流用・別台帳のHOTPカウンター分岐は不可。実暗号化Store/鍵提供、デバウンス済みローカル走査の専用捕捉・通常アクション抑止、割当認可と永続化、TinyUSB転送通知、全体回帰・ARMが残る。製品でSecure/OATHを有効化しない。

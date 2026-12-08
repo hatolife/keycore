@@ -255,14 +255,14 @@ void button_task(void) {''')
     }
     while (!accepted && !cancel_button) {''')
         replace_once(button, '            accepted = keycore_presence_step(&presence, picok_board_button_read(), now);', '''            if (cancel_button) { break; }
-#ifdef SS44_FIDO_LOCAL_PRESENCE
+#if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
             int result = keycore_presence_poll(false, now);
 #else
             int result = keycore_presence_poll(picok_board_button_read(), now);
 #endif
             accepted = result == 1;
             if (result == 2) { cancel_button = true; }''')
-        replace_once(button, '    led_set_mode(led_mode);', '''#ifdef SS44_FIDO_LOCAL_PRESENCE
+        replace_once(button, '    led_set_mode(led_mode);', '''#if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
     keycore_presence_end_at(timeout ? 1 : cancel_button ? 2 : 0, board_millis());
 #else
     keycore_presence_end();
@@ -290,6 +290,9 @@ void button_task(void) {''')
             f.write('    keycore_board_attach(pico_fido)\n')
             f.write('else()\n')
             f.write('    target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/examples/pico/keyboard.cpp")\n')
+            f.write('    if(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)\n')
+            f.write('        target_compile_definitions(pico_fido PRIVATE KEYCORE_PICO_FIDO_LOCAL_PRESENCE=1)\n')
+            f.write('    endif()\n')
             f.write('    target_link_libraries(pico_fido PRIVATE keycore::debounce keycore::keyboard_hid keycore::mod_tap keycore::layer_tap keycore::configuration)\n')
             f.write('endif()\n')
         f.write('if(KEYCORE_RUNTIME_LINKER)\n')

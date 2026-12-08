@@ -7,6 +7,13 @@
 #include <layer_tap.hpp>
 #include <feature.hpp>
 #include <transaction_feature.hpp>
+#ifdef KEYCORE_PICO_FIDO_LOCAL_PRESENCE
+#include "physical_presence_bridge.h"
+#include "local_presence_key_capture.hpp"
+#if defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC) || defined(KEYCORE_USB_SAVE_PREVIEW) || defined(KEYCORE_RESERVED_FLASH_PORT) || defined(KEYCORE_MANAGER_NCM_PREVIEW)
+#error Pico local presence requires isolated read-only configuration
+#endif
+#endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 #include "entropy/timing_entropy.hpp"
 #include "entropy/capture_mode.hpp"
@@ -112,6 +119,16 @@ bool idle(){
 	for(std::size_t i=0;i<count;++i){ if(!gpio_get(pins[i]) || states[i].down || debounce[i].stable){ return false; } }
 	return true;
 }
+#ifdef KEYCORE_PICO_FIDO_LOCAL_PRESENCE
+// GPIOを承認要求ごとに直接読み、論理キーマップやUSB入力を証拠にしない。
+constexpr std::size_t presenceKey=2;
+LocalPresenceKeyCapture presenceCapture;
+PresenceInput readLocalPresence(){
+	std::uint64_t pressed=0;
+	for(std::size_t i=0;i<count;++i){ if(!gpio_get(pins[i])){ pressed|=std::uint64_t{1}<<i; } }
+	return {pressed,false,online() && keycore_usb_generation()==observedGeneration,transaction.active() || !gpio_get(configPin)};
+}
+#endif
 void disconnect(){
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	entropyCapture.cancel();
@@ -164,7 +181,12 @@ extern "C" bool keycore_restore_at_boot(void){
 #endif
 extern "C" void keycore_keyboard_task(void){
 	syncUsbSession();
-	if(!initialized){ for(auto pin:pins){ gpio_init(pin); gpio_set_dir(pin,GPIO_IN); gpio_pull_up(pin); } gpio_init(configPin); gpio_set_dir(configPin,GPIO_IN); gpio_pull_up(configPin); initialized=true; }
+	if(!initialized){ for(auto pin:pins){ gpio_init(pin); gpio_set_dir(pin,GPIO_IN); gpio_pull_up(pin); } gpio_init(configPin); gpio_set_dir(configPin,GPIO_IN); gpio_pull_up(configPin); initialized=true;
+#ifdef KEYCORE_PICO_FIDO_LOCAL_PRESENCE
+		// GPIO4の新規長押しと解放を要求する。構成失敗時は承認を開始できない。
+		configurePresence({{PresenceMode::Hold,std::uint64_t{1}<<presenceKey,1000},(std::uint64_t{1}<<count)-1,false,false,readLocalPresence});
+#endif
+	}
 	const auto now=to_ms_since_boot(get_absolute_time());
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
 	if(entropyCapture.blocked()){
@@ -180,7 +202,13 @@ extern "C" void keycore_keyboard_task(void){
 		return;
 	}
 #endif
-	for(std::size_t i=0;i<count;++i){ if(debounce[i].update(!gpio_get(pins[i]),now,5)){ engine.event({i,debounce[i].stable,now}); } }
+	for(std::size_t i=0;i<count;++i){
+		if(!debounce[i].update(!gpio_get(pins[i]),now,5)){ continue; }
+#ifdef KEYCORE_PICO_FIDO_LOCAL_PRESENCE
+		if(i==presenceKey && !presenceCapture.forward(debounce[i].stable,presenceActive())){ continue; }
+#endif
+		engine.event({i,debounce[i].stable,now});
+	}
 	engine.tick(now);
 	if(!tud_mounted() || tud_suspended() || ITF_HID_KB==0xff){ disconnect(); return; }
 	if(!connected){ queue.resync(); connected=true; ++session; gate.reset(); feature.reset(); }

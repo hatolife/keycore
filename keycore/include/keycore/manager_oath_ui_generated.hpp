@@ -1,0 +1,315 @@
+#pragma once
+// scripts/sync_manager_owner_ui.py で生成する。直接編集しない。
+namespace keycore { namespace manager_oath_ui_detail {
+static constexpr char after[]=R"HTML("><title>KeyCore Secure Manager</title></head><body><main><h1>KeyCore Secure Manager</h1><div id="editor"></div><div id="oath"></div></main><script>'use strict';
+function mountOwner(root,csrf,{beforeOperation=()=>{},vaultUnlocked=()=>{}}={}){
+const doc=root.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
+const password=el('input'),recovery=el('input'),token=el('pre'),status=el('p');
+password.type=recovery.type='password';password.autocomplete=recovery.autocomplete='off';password.maxLength=128;recovery.maxLength=64;status.setAttribute('role','status');
+const buttons=['初回登録の準備','物理承認後に登録開始','復旧キーを再入力して確認','二度目の物理承認後に確定','保存結果確認','登録・復旧取消','ログイン','保存庫解除','保存庫ロック','ログアウト','復旧の準備','物理承認後に復旧開始','新復旧キー取得'].map(s=>el('button',s));
+for(const b of buttons)b.type='button';
+root.append(el('p','初回登録は未登録機器専用です。復旧では既存復旧キーと新パスフレーズが必要です。復旧キーは安全な場所へ保管してください。'),el('label','専用パスフレーズ'),password,el('label','復旧キー（64桁の16進数）'),recovery,token,...buttons,status);
+let stage='idle',id=null,busy=false,closed=false,controller=null,recovering=false;
+const trusted=location.protocol==='https:'&&window.isSecureContext===true&&/^[0-9a-f]{32}$/.test(csrf);
+function erase(){password.value=recovery.value=token.textContent='';}
+function forget(){erase();if(id)id.fill(0);id=null;}
+function sync(){const allowed={idle:[0,6,9,10],start:[1,5],recoverStart:[11,5],trial:[4,5],token:[12,5],recovery:[2,5],final:[3,5],queued:[4,5],owner:[7,8,9],unknown:[9]}[stage]||[];buttons.forEach((b,i)=>b.disabled=!trusted||closed||busy||!allowed.includes(i));password.disabled=!trusted||closed||busy||!['idle','start','recoverStart','owner'].includes(stage);recovery.disabled=!trusted||closed||busy||!['recoverStart','recovery'].includes(stage);}
+async function post(op,body,size){
+const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),120000);
+try{const r=await fetch('/api/v1/'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});if(closed||c.signal.aborted||!r.ok||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size))throw Error('request failed');const data=new Uint8Array(await r.arrayBuffer());if(closed||c.signal.aborted||data.length!==size){data.fill(0);throw Error('response failed');}return data;}finally{clearTimeout(timer);controller=null;body.fill(0);}
+}
+const empty=()=>new Uint8Array(0),validId=b=>b.some(Boolean),replaceId=b=>{if(id)id.fill(0);id=b;};
+function pass(){const b=new TextEncoder().encode(password.value);password.value='';if(b.length<8||b.length>128){b.fill(0);throw Error('password length');}return b;}
+function recoveryInput(){const text=recovery.value;recovery.value='';token.textContent='';if(!/^[0-9a-fA-F]{64}$/.test(text))throw Error('recovery format');return Uint8Array.from(text.match(/../g),s=>parseInt(s,16));}
+const operation=name=>'owner-'+(recovering?'recovery':'enrollment')+'-'+name;
+function joined(prefix,secret){const b=new Uint8Array(prefix.length+secret.length);b.set(prefix);b.set(secret,prefix.length);secret.fill(0);return b;}
+function run(i,fn){buttons[i].onclick=async()=>{if(buttons[i].disabled)return;busy=true;sync();try{beforeOperation(i);await fn();}catch(e){forget();stage='unknown';status.textContent='結果未確認、または拒否されました。自動再送しません。本体状態を確認して再接続してください。';}finally{busy=false;sync();}};}
+run(0,async()=>{forget();recovering=false;replaceId(await post('owner-enrollment-prepare',empty(),8));if(!validId(id))throw Error('id');stage='start';status.textContent='本体で最初の物理承認を行い、パスフレーズを入力してください。';});
+run(1,async()=>{const data=await post('owner-enrollment-begin',joined(id,pass()),32);try{token.textContent=Array.from(data,x=>x.toString(16).padStart(2,'0')).join('');}finally{data.fill(0);}stage='recovery';status.textContent='復旧キーを保管し、確認欄へ再入力してください。';});
+run(2,async()=>{const b=recoveryInput();erase();const next=await post(operation('confirm'),joined(id,b),8);if(!validId(next)||next.every((x,i)=>x===id[i])){next.fill(0);throw Error('id');}replaceId(next);stage='final';status.textContent='本体で二度目の物理承認を行ってください。';});
+function result(b){const r=b[0];b.fill(0);if(r===1){if(stage!=='trial')stage='queued';status.textContent='処理中。結果を確認してください。';return;}if(r===5&&recovering&&stage==='trial'){stage='token';status.textContent='新復旧キーを取得してください。';return;}forget();if(r===2){stage='idle';status.textContent=recovering?'復旧完了。新パスフレーズでログインしてください。':'登録完了。別途ログインしてください。';}else if(r===3){stage='idle';status.textContent=recovering?'復旧中断。試行回数が消費された可能性があります。':'登録中断。';}else{stage='unknown';status.textContent='保存結果未確認。本体状態を確認して再接続してください。';}}
+run(3,async()=>result(await post(operation('commit'),id.slice(),1)));
+run(4,async()=>result(await post(operation('status'),id.slice(),1)));
+run(5,async()=>{erase();const b=await post(operation('cancel'),id.slice(),1);if(b[0]!==3){b.fill(0);throw Error('cancel');}result(b);});
+run(6,async()=>{const b=pass();try{const attempt=await post('owner-login-begin',empty(),4);try{if(!validId(attempt))throw Error('attempt');await post('owner-authenticate',joined(attempt,b),0);}finally{attempt.fill(0);}}finally{b.fill(0);}stage='owner';status.textContent='ログイン応答を確認しました。保存庫は別途解除してください。';});
+run(7,async()=>{await post('vault-unlock',pass(),0);status.textContent='保存庫解除の応答を確認しました。';vaultUnlocked();});
+run(8,async()=>{erase();await post('vault-lock',empty(),0);status.textContent='保存庫ロックの応答を確認しました。';});
+run(9,async()=>{forget();await post('owner-logout',empty(),0);stage='idle';status.textContent='ログアウト応答を確認しました。';});
+run(10,async()=>{forget();recovering=true;replaceId(await post(operation('prepare'),empty(),8));if(!validId(id))throw Error('id');stage='recoverStart';status.textContent='本体で最初の物理承認を行い、旧復旧キーと新パスフレーズを入力してください。';});
+run(11,async()=>{const old=recoveryInput();try{const b=pass();try{const body=new Uint8Array(40+b.length);body.set(id);body.set(old,8);body.set(b,40);stage='trial';result(await post(operation('begin'),body,1));}finally{b.fill(0);}}finally{old.fill(0);}});
+run(12,async()=>{const data=await post(operation('token'),id.slice(),32);try{token.textContent=Array.from(data,x=>x.toString(16).padStart(2,'0')).join('');}finally{data.fill(0);}stage='recovery';status.textContent='新復旧キーを保管し、確認欄へ再入力してください。旧復旧キーは保存完了まで保管してください。';});
+function clear(){closed=true;beforeOperation(-1);if(controller)controller.abort();forget();sync();status.textContent='画面を失効しました。本体状態を確認して再接続してください。';}
+status.textContent=trusted?'操作を選択してください。':'検証済みHTTPSでのみ利用できます。';sync();return {clear};
+}
+const KeyCoreOathImport=(()=>{
+const fail=()=>{ throw new Error('未対応または不正なOATH登録情報です。'); };
+function decodeBase32(text){
+if(typeof text!=='string' || text.length>208 || !/^[A-Za-z2-7]+={0,6}$/.test(text)){ fail(); }
+const raw=text.replace(/=+$/,'').toUpperCase(), padding=text.length-raw.length;
+const required=({0:0,2:6,4:4,5:3,7:1})[raw.length%8];
+if(required===undefined || (padding && padding!==required)){ fail(); }
+const size=Math.floor(raw.length*5/8);
+if(size<16 || size>128){ fail(); }
+const out=new Uint8Array(size); let bits=0, acc=0, pos=0;
+for(const ch of raw){ acc=(acc<<5)|'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch); bits+=5; if(bits>=8){ bits-=8; out[pos++]=acc>>bits; acc&=(1<<bits)-1; } }
+if(acc!==0){ out.fill(0); fail(); }
+return out;
+}
+function decodeText(s){
+let value; try{ value=decodeURIComponent(s); }catch{ fail(); }
+if(!value || value.length>256 || /[\u0000-\u001f\u007f]/.test(value)){ fail(); }
+return value;
+}
+function parseUri(text){
+if(typeof text!=='string' || text.length>4096 || /[\s#]/.test(text)){ fail(); }
+const match=/^otpauth:\/\/(totp|hotp)\/([^/?]+)\?(.+)$/.exec(text);
+if(!match){ fail(); }
+const type=match[1], label=decodeText(match[2]), params=new Map();
+for(const field of match[3].split('&')){
+const i=field.indexOf('='); if(i<=0){ fail(); }
+const key=field.slice(0,i); if(!['secret','issuer','algorithm','digits','period','counter'].includes(key) || params.has(key)){ fail(); }
+params.set(key,decodeText(field.slice(i+1)));
+}
+const algorithm=params.get('algorithm')||'SHA1', digits=params.get('digits')||'6', period=params.get('period')||'30';
+if(!['SHA1','SHA256','SHA512'].includes(algorithm) || !['6','8'].includes(digits)){ fail(); }
+let counter=null;
+if(type==='hotp'){
+const value=params.get('counter'); if(params.has('period') || !value || !/^(0|[1-9][0-9]{0,19})$/.test(value)){ fail(); }
+counter=BigInt(value); if(counter>=18446744073709551615n){ fail(); }
+}else if(params.has('counter') || !/^[1-9][0-9]{0,2}$/.test(period) || Number(period)<15 || Number(period)>120){ fail(); }
+const colon=label.indexOf(':'), prefix=colon<0?'':label.slice(0,colon).trim(), account=(colon<0?label:label.slice(colon+1)).trim(), issuer=params.get('issuer')||prefix;
+if(!account || (colon>=0 && !prefix) || (prefix && params.has('issuer') && prefix!==issuer)){ fail(); }
+const secret=decodeBase32(params.get('secret'));
+return {type,account,issuer,algorithm,digits:Number(digits),period:type==='totp'?Number(period):null,counter,secret};
+}
+function encodeRegistration(record){
+if(!record || !['totp','hotp'].includes(record.type) || !['SHA1','SHA256','SHA512'].includes(record.algorithm) || ![6,8].includes(record.digits) || !(record.secret instanceof Uint8Array) || record.secret.length<16 || record.secret.length>128){ fail(); }
+const totp=record.type==='totp';
+if(totp?(!Number.isInteger(record.period)||record.period<15||record.period>120||record.counter!==null):(record.period!==null||typeof record.counter!=='bigint'||record.counter<0n||record.counter>=18446744073709551615n)){ fail(); }
+const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+function text(value,required){
+if(typeof value!=='string'||value.length>256||(required&&!value)||/[\u0000-\u001f\u007f-\u009f]/u.test(value)){ fail(); }
+const bytes=encoder.encode(value); if(bytes.length>256||decoder.decode(bytes)!==value){ fail(); } return bytes;
+}
+const issuer=text(record.issuer,false),account=text(record.account,true),out=new Uint8Array(672),view=new DataView(out.buffer);
+out.set([75,67,79,65,1,totp?0:1,['SHA1','SHA256','SHA512'].indexOf(record.algorithm),record.digits]);
+view.setUint16(8,totp?record.period:0,true);view.setUint16(10,record.secret.length,true);view.setUint16(12,issuer.length,true);view.setUint16(14,account.length,true);view.setBigUint64(16,totp?0n:record.counter,true);
+out.set(issuer,32);out.set(account,288);out.set(record.secret,544);return out;
+}
+return Object.freeze({decodeBase32,parseUri,encodeRegistration});
+})();
+if(typeof module!=='undefined' && module.exports){ module.exports=KeyCoreOathImport; }
+const KeyCoreOathQr=(()=>{
+const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
+const MaxBytes=8*1024*1024,MaxPixels=12*1024*1024,MaxSide=4096;
+const types=['image/png','image/jpeg','image/webp'];
+const invalid=()=>new Error('未対応または不正なOATH QR画像です。');
+const unsupported=()=>new Error('このブラウザはQR画像の認識に対応していません。URIまたはBase32を入力してください。');
+async function nativeDetector(){
+if(typeof globalThis.BarcodeDetector!=='function'){ throw unsupported(); }
+const Detector=globalThis.BarcodeDetector;
+if(typeof Detector.getSupportedFormats==='function' && !(await Detector.getSupportedFormats()).includes('qr_code')){ throw unsupported(); }
+return new Detector({formats:['qr_code']});
+}
+async function readImage(blob,{createBitmap=globalThis.createImageBitmap,createDetector=nativeDetector,alive=()=>true}={}){
+if(!blob || !types.includes(blob.type) || !Number.isSafeInteger(blob.size) || blob.size<1 || blob.size>MaxBytes || !alive()){ throw invalid(); }
+if(typeof createBitmap!=='function'){ throw unsupported(); }
+const detector=await createDetector();
+if(!detector || typeof detector.detect!=='function'){ throw unsupported(); }
+let bitmap;
+try{
+if(!alive()){ throw invalid(); }
+bitmap=await createBitmap(blob);
+if(!bitmap || !Number.isSafeInteger(bitmap.width) || !Number.isSafeInteger(bitmap.height) || bitmap.width<1 || bitmap.height<1 || bitmap.width>MaxSide || bitmap.height>MaxSide || bitmap.width*bitmap.height>MaxPixels || !alive()){ throw invalid(); }
+const results=await detector.detect(bitmap);
+if(!alive() || !Array.isArray(results) || results.length!==1 || results[0]?.format!=='qr_code' || typeof results[0].rawValue!=='string'){ throw invalid(); }
+const record=importer.parseUri(results[0].rawValue);
+if(!alive()){ record.secret.fill(0); throw invalid(); }
+return record;
+}catch{ throw invalid(); }
+finally{ if(bitmap && typeof bitmap.close==='function'){ bitmap.close(); } }
+}
+function clipboardImage(data){
+const images=Array.from(data?.items||[]).filter(item=>item.kind==='file' && String(item.type).startsWith('image/'));
+if(images.length!==1 || !types.includes(images[0].type)){ throw invalid(); }
+const blob=images[0].getAsFile();
+if(!blob || !types.includes(blob.type) || !Number.isSafeInteger(blob.size) || blob.size<1 || blob.size>MaxBytes){ throw invalid(); }
+return blob;
+}
+return Object.freeze({readImage,clipboardImage});
+})();
+if(typeof module!=='undefined'&&module.exports){ module.exports=KeyCoreOathQr; }
+const KeyCoreOathManager=(()=>{
+const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
+const prefix='/api/v1/oath-',paths=new Set(['list','prepare','auth-begin','commit','cancel'].map(x=>prefix+x).concat('/api/v1/owner-authenticate'));
+const maxId=0xffffffffffffffffn,maxList=12+5*(18+512),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+const fail=()=>{throw Error('OATH操作を確認できませんでした。');};
+const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
+const validId=id=>typeof id==='bigint'&&id>0n&&id<=maxId;
+const validGeneration=g=>Number.isInteger(g)&&g>0&&g<=0xffffffff;
+function idFrame(id){if(!validId(id))fail();const b=new Uint8Array(8);view(b).setBigUint64(0,id,true);return b;}
+function decodeList(b){
+if(!(b instanceof Uint8Array)||b.length<12||b.length>maxList||b[0]!==75||b[1]!==67||b[2]!==79||b[3]!==76||b[4]!==1||b[5]>5||b[6]||b[7])fail();
+const v=view(b),generation=v.getUint32(8,true),rows=[],ids=new Set();let at=12;
+if(!generation)fail();
+for(let i=0;i<b[5];++i){
+if(at+18>b.length)fail();
+const id=v.getBigUint64(at,true),kind=b[at+8],hash=b[at+9],digits=b[at+10],flags=b[at+11],period=v.getUint16(at+12,true),issuerSize=v.getUint16(at+14,true),accountSize=v.getUint16(at+16,true);at+=18;
+if(!validId(id)||ids.has(id)||kind>1||hash>2||![6,8].includes(digits)||flags>1||issuerSize>256||!accountSize||accountSize>256||at+issuerSize+accountSize>b.length||(kind===0?(period<15||period>120||flags!==0):period!==0))fail();
+const issuer=decoder.decode(b.subarray(at,at+issuerSize));at+=issuerSize;const account=decoder.decode(b.subarray(at,at+accountSize));at+=accountSize;
+if(/[\u0000-\u001f\u007f-\u009f]/u.test(issuer+account))fail();
+ids.add(id);rows.push(Object.freeze({id,type:kind===0?'totp':'hotp',algorithm:['SHA1','SHA256','SHA512'][hash],digits,exhausted:flags===1,period,issuer,account}));
+}
+if(at!==b.length)fail();return Object.freeze({generation,rows:Object.freeze(rows)});
+}
+function createHttpRequest(csrf){
+if(globalThis.location?.protocol!=='https:'||globalThis.isSecureContext!==true||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf))fail();
+let pending=null;
+async function request(path,body){
+if(pending||!paths.has(path)||!(body instanceof Uint8Array)||body.length>677)fail();
+const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),path==='/api/v1/owner-authenticate'?120000:5000);
+try{
+const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+const length=r.headers.get('Content-Length');if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||Number(length)>maxList)fail();
+const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||data.length!==Number(length)){data.fill(0);fail();}return data;
+}finally{clearTimeout(timer);pending=null;body.fill(0);}
+}
+request.abort=()=>{if(pending)pending.abort();};return request;
+}
+function createClient(request,{wall=()=>Date.now(),monotonic=()=>performance.now()}={}){
+if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,lastCode=null;
+function wipeCode(){if(lastCode)lastCode.fill(0);lastCode=null;}
+function invalidate(){++epoch;catalog=null;wipeCode();if(typeof request.abort==='function')request.abort();}
+function current(e){if(e!==epoch)fail();}
+async function send(e,path,body,min,max=min){
+let data;try{current(e);data=await request(path,body);current(e);if(!(data instanceof Uint8Array)||data.length<min||data.length>max)fail();return data;}catch(error){if(data instanceof Uint8Array)data.fill(0);throw error;}finally{body.fill(0);}
+}
+async function refresh(){
+if(busy)return null;busy=true;catalog=null;wipeCode();const e=epoch;
+try{const data=await send(e,prefix+'list',new Uint8Array(0),12,maxList);try{catalog=decodeList(data);return catalog;}finally{data.fill(0);}}catch{return null;}finally{busy=false;}
+}
+function validPassword(b){return b instanceof Uint8Array&&b.length>=8&&b.length<=128;}
+async function operate(body,password,expected,{maxPrepareMs=null}={}){
+let target=0n,dispatched=false;const e=epoch;
+if(busy||!validPassword(password)){body.fill(0);if(password instanceof Uint8Array)password.fill(0);return {status:'denied'};}
+busy=true;wipeCode();catalog=null;
+try{
+const start=monotonic(),prepared=await send(e,prefix+'prepare',body,8);try{target=view(prepared).getBigUint64(0,true);}finally{prepared.fill(0);}if(!validId(target))fail();
+const elapsed=monotonic()-start;if(maxPrepareMs!==null&&(!Number.isFinite(elapsed)||elapsed<0||elapsed>maxPrepareMs))fail();
+const challenge=await send(e,prefix+'auth-begin',idFrame(target),4);
+try{if(!view(challenge).getUint32(0,true))fail();const auth=new Uint8Array(4+password.length);auth.set(challenge);auth.set(password,4);password.fill(0);await send(e,'/api/v1/owner-authenticate',auth,0);}finally{challenge.fill(0);}
+current(e);dispatched=true;const reply=await send(e,prefix+'commit',idFrame(target),9,17);
+try{
+const id=view(reply).getBigUint64(0,true),digits=reply[8];if(reply.length!==9+digits||![0,6,8].includes(digits))fail();
+if(expected.kind==='register'){if(!validId(id)||digits)fail();return {status:'saved',id};}
+if(expected.kind==='read'){
+if(id!==expected.id||digits!==expected.digits||!reply.subarray(9).every(x=>x>=48&&x<=57))fail();lastCode=reply.slice(9);return {status:'code',code:lastCode,mode:expected.mode};
+}
+if(id||digits)fail();return {status:'saved'};
+}finally{reply.fill(0);}
+}catch{
+if(!dispatched&&target&&e===epoch){try{await send(e,prefix+'cancel',idFrame(target),0);}catch{}}
+return {status:dispatched?'unknown':'denied'};
+}finally{password.fill(0);body.fill(0);busy=false;}
+}
+function reject(password,record){if(password instanceof Uint8Array)password.fill(0);if(record?.secret instanceof Uint8Array)record.secret.fill(0);return Promise.resolve({status:'denied'});}
+function register(record,password,confirmed){
+if(busy||confirmed!==true||!catalog||!validGeneration(catalog.generation))return reject(password,record);
+let encoded,body;try{encoded=importer.encodeRegistration(record);body=new Uint8Array(677);body[0]=1;view(body).setUint32(1,catalog.generation,true);body.set(encoded,5);return operate(body,password,{kind:'register'});}catch{if(body)body.fill(0);return reject(password,record);}finally{if(encoded)encoded.fill(0);if(record?.secret instanceof Uint8Array)record.secret.fill(0);}
+}
+function remove(row,password,confirmed){
+if(busy||confirmed!==true||!catalog?.rows.includes(row))return reject(password);
+const b=new Uint8Array(13);b[0]=2;view(b).setUint32(1,catalog.generation,true);view(b).setBigUint64(5,row.id,true);return operate(b,password,{kind:'delete'});
+}
+function synchronize(password,confirmed){
+if(busy||confirmed!==true)return reject(password);const utc=wall();if(!Number.isSafeInteger(utc)||utc<0)return reject(password);
+const b=new Uint8Array(13);b[0]=3;view(b).setBigUint64(1,BigInt(utc),true);view(b).setUint32(9,1000,true);return operate(b,password,{kind:'sync'},{maxPrepareMs:1000});
+}
+function read(row,mode,password,confirmed){
+if(busy||confirmed!==true||!catalog?.rows.includes(row)||row.exhausted||!['display','copy'].includes(mode))return reject(password);
+const b=new Uint8Array(9);b[0]=mode==='display'?4:5;view(b).setBigUint64(1,row.id,true);return operate(b,password,{kind:'read',id:row.id,digits:row.digits,mode});
+}
+return Object.freeze({refresh,register,remove,synchronize,read,invalidate,wipeCode});
+}
+return Object.freeze({createHttpRequest,createClient,decodeList});
+})();
+if(typeof module!=='undefined'&&module.exports){module.exports=KeyCoreOathManager;}
+function mountOathManager(root,client,{clipboard=globalThis.navigator?.clipboard}={}){
+const importer=typeof module!=='undefined'&&module.exports?require('./oath-import.js'):KeyCoreOathImport;
+const qr=typeof module!=='undefined'&&module.exports?require('./oath-qr.js'):KeyCoreOathQr;
+const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
+const button=text=>{const e=el('button',text);e.type='button';return e;};
+const input=(type,label)=>{const e=el('input');e.type=type;e.setAttribute('aria-label',label);e.autocomplete='off';return e;};
+const select=(label,values)=>{const e=el('select');e.setAttribute('aria-label',label);for(const v of values){const o=el('option',v);o.value=v;e.append(o);}e.value=values[0]||'';return e;};
+const label=(text,node)=>{const e=el('label',text+' ');e.append(node);return e;};
+const section=el('section'),status=el('p','未取得'),catalogInfo=el('p'),rows=select('登録済み認証情報',[]),details=el('p'),code=el('pre');
+const password=input('password','操作別再認証用パスフレーズ'),secret=input('password','Base32またはotpauth URI'),issuer=input('text','サービス名'),account=input('text','アカウント名');
+const type=select('方式',['totp','hotp']),algorithm=select('ハッシュ',['SHA1','SHA256','SHA512']),digits=select('桁数',['6','8']),period=input('number','TOTP周期（秒）'),counter=input('text','HOTP初期カウンター');
+const image=input('file','QR画像'),preview=button('登録候補を確認'),candidateInfo=el('p'),confirmRegister=input('checkbox','登録内容を確認'),confirmDelete=input('checkbox','削除対象を確認');
+const refresh=button('一覧を取得'),register=button('この内容を登録'),discard=button('登録候補を破棄'),remove=button('選択項目を削除'),sync=button('PC時刻を同期'),show=button('コード表示'),getCopy=button('コピー用コード取得'),copy=button('クリップボードにコピー');
+status.setAttribute('role','status');password.maxLength=128;secret.maxLength=4096;issuer.maxLength=account.maxLength=256;period.min='15';period.max='120';period.value='30';counter.maxLength=20;counter.value='0';image.accept='image/png,image/jpeg,image/webp';
+let active=true,busy=false,epoch=0,catalog=null,candidate=null,previewTimer=null,codeTimer=null,copyBytes=null,previewUntil=0,codeUntil=0;
+const selected=()=>catalog?.rows.find(r=>r.id.toString()===rows.value)||null;
+function clearCode(){if(codeTimer!==null)clearTimeout(codeTimer);codeTimer=null;codeUntil=0;if(copyBytes)copyBytes.fill(0);copyBytes=null;client.wipeCode();code.textContent='';}
+function clearCandidate(){if(previewTimer!==null)clearTimeout(previewTimer);previewTimer=null;previewUntil=0;if(candidate?.secret)candidate.secret.fill(0);candidate=null;secret.value='';image.value='';candidateInfo.textContent='';confirmRegister.checked=false;}
+function clearCatalog(){catalog=null;rows.replaceChildren();rows.value='';catalogInfo.textContent=details.textContent='';confirmDelete.checked=false;}
+function controls(){
+const locked=!active||busy,row=selected();
+for(const e of [refresh,password,secret,issuer,account,type,algorithm,digits,image,preview,sync])e.disabled=locked;
+period.disabled=locked||type.value!=='totp';counter.disabled=locked||type.value!=='hotp';rows.disabled=locked||!catalog;
+confirmRegister.disabled=locked||!candidate||!catalog;register.disabled=confirmRegister.disabled||!confirmRegister.checked;discard.disabled=locked||!candidate;
+confirmDelete.disabled=locked||!row;remove.disabled=confirmDelete.disabled||!confirmDelete.checked;
+show.disabled=locked||!row||row.exhausted;getCopy.disabled=show.disabled||typeof clipboard?.writeText!=='function';copy.disabled=locked||!copyBytes||typeof clipboard?.writeText!=='function';
+}
+function reset(){++epoch;client.invalidate();clearCode();clearCandidate();clearCatalog();password.value=issuer.value=account.value='';controls();}
+function draw(value){clearCatalog();catalog=value;if(!value)return;catalogInfo.textContent='登録済み '+value.rows.length+' 件';for(const r of value.rows){const o=el('option',(r.issuer?r.issuer+' / ':'')+r.account+' ('+r.type.toUpperCase()+')');o.value=r.id.toString();rows.append(o);}rows.value=value.rows.length?value.rows[0].id.toString():'';selectRow();}
+function selectRow(){clearCode();confirmDelete.checked=false;const r=selected();details.textContent=r?(r.issuer?r.issuer+' / ':'')+r.account+' / '+r.type.toUpperCase()+' / '+r.algorithm+' / '+r.digits+'桁'+(r.exhausted?' / カウンター枯渇':''):'';controls();}
+function keepCandidate(record){
+let checked;try{checked=importer.encodeRegistration(record);}catch(error){record.secret.fill(0);throw error;}finally{if(checked)checked.fill(0);}
+candidate=record;candidateInfo.textContent=(record.issuer?record.issuer+' / ':'')+record.account+' / '+record.type.toUpperCase()+' / '+record.algorithm+' / '+record.digits+'桁 / '+(record.type==='totp'?record.period+'秒':'初期カウンター '+record.counter.toString());
+previewUntil=performance.now()+30000;previewTimer=setTimeout(()=>{clearCandidate();controls();},30000);
+}
+function manual(text){
+if(text.startsWith('otpauth://'))return importer.parseUri(text);
+const hot=type.value==='hotp';if(hot&&!/^(0|[1-9][0-9]{0,19})$/.test(counter.value))throw Error('invalid counter');
+return {type:type.value,issuer:issuer.value,account:account.value,algorithm:algorithm.value,digits:Number(digits.value),period:hot?null:Number(period.value),counter:hot?BigInt(counter.value):null,secret:importer.decodeBase32(text)};
+}
+function pass(){const b=new TextEncoder().encode(password.value);password.value='';return b;}
+async function run(fn){if(!active||busy)return;busy=true;const e=epoch;controls();try{await fn(e);}catch{if(active&&e===epoch)status.textContent='操作できませんでした。自動再送は行いません。';}finally{busy=false;if(active)controls();}}
+function valid(e){return active&&e===epoch;}
+function showResult(result){
+if(result.status==='unknown'){status.textContent='結果不明です。再送せず一覧を取得して確認してください。HOTPカウンターは既に進んでいる可能性があります。';return;}
+if(result.status==='saved'){status.textContent='操作完了。一覧を再取得してください。';return;}
+if(result.status!=='code'){status.textContent='操作は拒否されました。一覧を再取得してください。';return;}
+if(result.mode==='display'){code.textContent=new TextDecoder().decode(result.code);status.textContent='コード表示中。5秒後に消去します。';}
+else{copyBytes=result.code;status.textContent='5秒以内に「クリップボードにコピー」を押してください。';}
+codeUntil=performance.now()+5000;codeTimer=setTimeout(()=>{clearCode();controls();},5000);
+}
+async function operate(fn){return run(async e=>{clearCode();const result=await fn(pass());if(!valid(e)){if(result.code)result.code.fill(0);return;}clearCatalog();clearCandidate();showResult(result);});}
+refresh.onclick=()=>run(async e=>{clearCode();clearCandidate();const value=await client.refresh();if(!valid(e))return;draw(value);status.textContent=value?'一覧取得完了。':'取得できません。所有者ログインと保存庫解除を確認してください。';});
+preview.onclick=()=>run(async()=>{const text=secret.value;clearCode();clearCandidate();keepCandidate(manual(text));status.textContent='登録候補を確認してください。シードは表示しません。';});
+async function readQr(blob){return run(async e=>{clearCode();clearCandidate();const record=await qr.readImage(blob,{alive:()=>valid(e)});if(!valid(e)){record.secret.fill(0);return;}keepCandidate(record);status.textContent='QR登録候補を確認してください。';});}
+image.onchange=()=>{const blob=image.files?.[0];image.value='';if(blob)return readQr(blob);};
+secret.onpaste=e=>{if(!Array.from(e.clipboardData?.items||[]).some(item=>item.kind==='file'&&String(item.type).startsWith('image/')))return;e.preventDefault();if(!active||busy)return;try{return readQr(qr.clipboardImage(e.clipboardData));}catch{status.textContent='未対応または不正な画像です。';}};
+discard.onclick=()=>{if(!busy){clearCandidate();controls();}};
+register.onclick=()=>{if(register.disabled)return;if(performance.now()>=previewUntil){clearCandidate();controls();return;}const record=candidate;candidate=null;clearCandidate();return operate(async p=>{try{return await client.register(record,p,true);}finally{record.secret.fill(0);}});};
+remove.onclick=()=>{if(remove.disabled)return;const r=selected();return operate(p=>client.remove(r,p,true));};
+sync.onclick=()=>{if(!sync.disabled)return operate(p=>client.synchronize(p,true));};
+show.onclick=()=>{if(show.disabled)return;const r=selected();return operate(p=>client.read(r,'display',p,true));};
+getCopy.onclick=()=>{if(getCopy.disabled)return;const r=selected();return operate(p=>client.read(r,'copy',p,true));};
+copy.onclick=async()=>{if(copy.disabled)return;if(performance.now()>=codeUntil){clearCode();controls();return;}const e=epoch;let pending;try{pending=clipboard.writeText(new TextDecoder().decode(copyBytes));}catch{clearCode();controls();status.textContent='コピーできませんでした。';return;}clearCode();controls();try{await pending;if(valid(e))status.textContent='コピーしました。クリップボード履歴に残る場合があります。';}catch{if(valid(e))status.textContent='コピーできませんでした。';}};
+rows.onchange=selectRow;type.onchange=confirmRegister.onchange=confirmDelete.onchange=controls;
+section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,copy,code,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
+root.replaceChildren(section);controls();
+return {reset,clear(){reset();active=false;controls();root.replaceChildren();}};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={mountOathManager};}
+const csrf=document.querySelector('meta[name=keycore-csrf]').content,oathRoot=document.getElementById('oath');
+let oathPanel=null;
+function clearOath(){if(oathPanel){oathPanel.clear();oathPanel=null;}}
+const editor=mountOwner(document.getElementById('editor'),csrf,{beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));}});
+window.addEventListener('pagehide',()=>editor.clear());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
+</script></body></html>)HTML";
+static constexpr char hash[]="dmA+4ESgkAGfW2eeB1jI0nWDe5/ilfKq4sTYXX3OPVM=";
+}}

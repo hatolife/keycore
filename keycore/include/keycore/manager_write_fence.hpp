@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 namespace keycore {
-enum class ManagerWriteKind : std::uint8_t { Apply, Save, ProtectedSetting, Reset, DeletePasskey, EditPasskeyMetadata, EnrollOwner, AuthenticateOwner, RecoverOwner };
+enum class ManagerWriteKind : std::uint8_t { Apply, Save, ProtectedSetting, Reset, DeletePasskey, EditPasskeyMetadata, EnrollOwner, AuthenticateOwner, RecoverOwner, RegisterOtp, DeleteOtp, SynchronizeOtpTime, ReadOtpCodeFresh, RequestOtpHidFresh };
 struct ManagerWriteTarget {
 	std::uint32_t generation=0;
 	std::uint64_t channel=0,target=0;
@@ -15,7 +15,7 @@ class ManagerWriteFence {
 	ManagerWriteTarget pending_{},active_{};
 	bool clockSeen_=false,approved_=false,invalidated_=false;
 	void clear(){ pending_={}; approved_=false; }
-	bool valid(const ManagerWriteTarget& t) const{ return t.generation && t.generation==generation_ && t.channel && t.target && static_cast<unsigned>(t.kind)<=static_cast<unsigned>(ManagerWriteKind::RecoverOwner); }
+	bool valid(const ManagerWriteTarget& t) const{ return t.generation && t.generation==generation_ && t.channel && t.target && static_cast<unsigned>(t.kind)<=static_cast<unsigned>(ManagerWriteKind::RequestOtpHidFresh); }
 	std::uint64_t next(){ if(serial_==UINT64_MAX){ return 0; } return ++serial_; }
 public:
 	ManagerWriteFence()=default;
@@ -58,6 +58,12 @@ public:
 	// 失効後は新しい不可逆処理を開始しない。既に開始した処理は安全境界まで排他を維持する。
 	bool canContinue(std::uint64_t id,std::uint32_t generation,std::uint32_t now){ return poll(generation,now) && id && id==write_ && !invalidated_ && active_.generation==generation_; }
 	bool finishWrite(std::uint64_t id){ if(!id || id!=write_){ return false; } write_=0; active_={}; invalidated_=false; return true; }
+	// ローカルOTPの同期処理専用。Manager予約を消費せず、他の保存操作と同じ排他を取得する。
+	bool idle() const{ return !write_ && !fido_ && !pending_.target; }
+	std::uint64_t beginPhysicalOtp(std::uint32_t generation,std::uint32_t now){
+		if(!poll(generation,now) || !idle()){ return 0; }
+		write_=next(); if(write_){ active_={}; active_.generation=generation; requested_=now; invalidated_=false; } return write_;
+	}
 	// 読取りも保存領域を排他するが、他の操作の予約は取り消さない。
 	std::uint64_t beginRead(){ if(write_ || fido_ || pending_.target){ return 0; } fido_=next(); return fido_; }
 	std::uint64_t beginFido(){ if(write_ || fido_){ return 0; } clear(); fido_=next(); return fido_; }

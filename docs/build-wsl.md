@@ -501,3 +501,7 @@ RAMはELFセクション割当量であり実行時の最大消費量ではな�
 ## SS44初期統合版（左右共通）
 
 依存準備済みの作業ツリーで `sh scripts/build-ss44-initial.sh` を実行する。`build-wsl.sh all` にも含まれる。出力は `build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2`。左右とも同じUF2、USBは物理左側のみ。試験用構成であり、実機未検証の間は実アカウントや既存保存データを使用しない。通常の固定役割版は比較用として残す。
+
+## Pico通常物理キー承認評価版
+
+`sh scripts/build-wsl.sh all` はGPIO4の長押し・解放で承認する独立評価構成も生成し、`build/uf2/latest/keycore-pico-local-presence-evaluation.uf2` に集約する。`basic` の既定BOOTSEL構成は変えない。呼び出し元の承認評価・スタック/RAM計測用環境変数をリセットする。実際のARM生成・実機試験は未実施。
