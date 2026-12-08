@@ -28,3 +28,5 @@ Pico左右試験版・SS44対応左右UF2。配線・電圧を事前確認し、
 左USB固定、両側同時USB接続・通電中TRRS挿抜・右USB接続は非対応のため行わない。初回USB検出の2秒以内にバスリセット/SOFを観測できないホストでは役割判定が失敗する可能性を確認対象とし、必要なら起動方式を修正する。2026-12-06の実機試験は終了したため、ここは未実施のまま次回に回す。
 
 初期統合版ARM生成 [run 47640856096](https://github.com/hatolife/KeyCore/actions/runs/47640856096) 成功。生成専用ブランチコミット `996e98e0c8bcecdce3ca49c3a28533dc12ac9f11`（mainの実装コミット `f5964de7137a6aad12a6e007d915af55b536580a`）。[artifact 15984265904](https://github.com/hatolife/KeyCore/actions/runs/47640856096/artifacts/15984265904)。取得ZIP SHA256 `ab5d822ff41cd6f5a5f20dc5d2cd31aee7374b4a672bf4203950accecbcbe734`、UF2 SHA256 `c9a7e3cdc4d86e552256d4ac820b00abe4be63a7201b59a7ccc9ad8629a317a7`。両者照合、48KiB予約領域検査2619ブロックPASS。Flash 670464/999424B、静的RAM 236996/270336B（未配置33340B）。実行時RAM余裕・実機USB検出・入力・認証・管理操作は未測定・未試験。
+
+2026-12-08: 一括生成artifact 16124264619の初期統合左右共通UF2を受入候補に追加し、SHA256・RP2040 family ID・UF2ブロック構造を再照合した。対象ファイルと左右操作手順は[初期実機受入手順](../docs/initial-hardware-acceptance.md)を参照。従来の生成実績と区別する。実機試験・波形測定は未実施のため未着手を維持する。
