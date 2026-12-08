@@ -16,7 +16,10 @@ public:
 	// 通常Tap/Hold時間だけを変更し、Tap Danceの個別時間は保持する。
 	bool configureTerm(std::uint32_t term){ return idle() && hold_.configureTerm(term); }
 	std::uint32_t configuredTerm() const{ return hold_.configuredTerm(); }
-	// 前段の物理押下で、既に下流へ渡した通常Holdを確定する。
+	// 通常Tap/Holdの割込み方針だけを選択し、Tap Danceの挙動は変更しない。
+	bool configureInterruptPolicy(TapHoldInterruptPolicy policy){ return idle() && hold_.configureInterruptPolicy(policy); }
+	TapHoldInterruptPolicy interruptPolicy() const{ return hold_.interruptPolicy(); }
+	// 前段の物理押下で、既に下流へ渡した通常Tap/Holdを確定する。
 	void interrupt(){ hold_.interrupt(); }
 	void tick(std::uint32_t now){ hold_.tick(now); dance_.tick(now); }
 	bool idle() const{ for(std::size_t i=0;i<count_;++i){ if(normal_[i].down || dancing_[i].active){ return false; } } return true; }
@@ -26,7 +29,7 @@ public:
 		tick(e.ms);
 		if(e.down){
 			if(normal_[e.key].down || dancing_[e.key].down){ return; }
-			// 保留中の通常Holdを先に確定してからDanceの割当を解決する。
+			// 保留中の通常Tap/Holdを先に確定してからDanceの割当を解決する。
 			hold_.interrupt();
 			if(!dance_.event(e)){ hold_.event(e); }
 		}else if(normal_[e.key].down){ hold_.event(e); }
