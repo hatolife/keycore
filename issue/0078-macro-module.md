@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: SS44評価ARM・Manager/KCH v2・Vialキー操作Macro変換のホスト合格。複数スロット/定型文/繰返し・実機残り。
+進捗: 複数スロット・ASCII定型文・上限付き繰返し実装とホスト検証合格。新構成UF2生成結果・資源評価・実機残り。
 
 関連: [0060](0060-keyboard-modules-choice.md)、[0009](0009-vial-import.md)、[0024](0024-local-management.md)
 
@@ -43,3 +43,11 @@ cc23388/dacb960/344364d: KCIXの検証・SS44一括RAM適用/読戻し・C++/JS�
 GCC/Clang C++14 ASan/UBSanの実Codec相互運用、Python/JSバイト一致、Chromiumオフライン移行試験合格。実USB・実機は未検証。
 
 2026-12-08: M4の管理上の親を[0089](0089-expansion.md)へ統一する。旧親[0023 その他の追加モジュール](0023-additional-modules.md)は先行作業・履歴として参照する。技術上の依存・完了条件・状態・試験結果は変更しない。
+
+## 2026-12-08 複数スロット・定型文・繰り返し
+
+ab0cdd3/3e1f84f/eb3b802: US配列の印字可能ASCIIの定型文展開、KCIX v2の最大8スロット・合計64命令、Manager JSONの回数指定による保存前展開、SS44実行・読戻し、Vial CLI/HTML、履歴バックアップ検証を実装。旧KCIX v1は互換、新形式は旧FWで拒否。各マクロ最大8同時保持、総待機20秒、実行30秒、実行中の別マクロ起動は無視する。Unicode/日本語はOS・IME依存のため非対応、未対応設定は明示拒否。物理承認経路は変更しない。
+
+固定生成コミット8d018c3のソースアーカイブ（artifact 16136788935）をSHA256照合し、変更blobを確認。並行追加されたVial試験のキー割当競合はeb3b802で解消。GCC/Clang C++14厳格警告・ASan/UBSanのKCIX試験、JS/C++相互運用、Vial変換各11/11、Chromium 5/5、履歴バックアップ文書5/5、Manager KCHI v2ページ、Clang ASan/UBSan SS44追加入力統合6/6合格。生成物同期3種--check合格。
+
+新構成ARM生成は[47993431198](https://github.com/hatolife/KeyCore/actions/runs/47993431198)に要求済み、結果と容量・遅延評価は未確認。物理実機試験も未実施。生成成功と資源評価を確認してから実機受入を0113へ移管し完了とする。

@@ -151,7 +151,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0075](0075-keyboard-repository-policy.md) | M2/M3 | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
 | [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0032](0032-credential-inventory.md) |
 | [0077](0077-combo-module.md) | M4 | Comboモジュール（初期実装後） | 作業中 | SS44評価ARM・Manager/KCH v2・Vial物理キー一意変換のホスト合格。未対応Combo条件・実機残り。 | [0089](0089-expansion.md) |
-| [0078](0078-macro-module.md) | M4 | Macroモジュール（初期実装後） | 作業中 | SS44評価ARM・Manager/KCH v2・Vialキー操作Macro変換のホスト合格。複数スロット/定型文/繰返し・実機残り。 | [0089](0089-expansion.md) |
+| [0078](0078-macro-module.md) | M4 | Macroモジュール（初期実装後） | 作業中 | 複数スロット・ASCII定型文・上限付き繰返し実装とホスト検証合格。新構成UF2生成結果・資源評価・実機残り。 | [0089](0089-expansion.md) |
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCH v2・Vial限定変換・ホスト評価完了。ロックは非採用、実機受入は0113。 | [0089](0089-expansion.md) |
 | [0080](0080-key-override-module.md) | M4 | Key Overrideモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCHI v2・Vial限定移行・ホスト/評価ARM完了。追加互換0099、製品統合0101、実機0113へ。 | [0089](0089-expansion.md) |
 | [0081](0081-nkro-module.md) | M4 | NKROモジュール（初期実装後） | 完了 | 選択式NKRO/Boot実装・ホスト試験・固定依存ARM/UF2照合完了。実機0065/0066/0073、最終回帰0022。 | [0023](0023-additional-modules.md) |
