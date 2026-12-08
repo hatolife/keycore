@@ -15,6 +15,7 @@ public:
 	bool remoteReleased(std::uint32_t now) const{ return link_.remoteReleased(now); }
 	bool remoteRawReleased(std::uint32_t now) const{ return link_.remoteRawReleased(now); }
 	bool remoteRawActive(std::uint32_t now) const{ return link_.remoteRawActive(now); }
+	SplitReleaseState remoteRawState(std::uint32_t now) const{ return link_.remoteRawState(now); }
 	template<class Emit> void step(std::uint32_t now,Emit emit){
 		if(link_.tick(now,emit)){ port_.abort(); lastRx_=now; received_=true; return; }
 		if(link_.transmitting()){ transmit(); return; }

@@ -1,5 +1,6 @@
 #pragma once
 #include <split.hpp>
+#include <keycore/split_release_state.hpp>
 #include <array>
 namespace keycore {
 enum class SplitKind:std::uint8_t { Poll=1, State=2 };
@@ -46,11 +47,13 @@ template<std::size_t N> class SplitReader {
 	std::size_t used_=0;
 public:
 	void reset(){ used_=0; }
-	bool push(std::uint8_t byte,Frame& out){
-		if(!used_ && byte!='K'){ return false; }
+	bool push(std::uint8_t byte,Frame& out,bool* invalid=nullptr){
+		if(invalid){ *invalid=false; }
+		if(!used_ && byte!='K'){ if(invalid){ *invalid=true; } return false; }
 		bytes_[used_++]=byte;
 		if(used_<bytes_.size()){ return false; }
 		if(Frame::decode(bytes_,out)){ reset(); return true; }
+		if(invalid){ *invalid=true; }
 		std::size_t start=1; while(start<used_ && bytes_[start]!='K'){ ++start; }
 		for(std::size_t i=start;i<used_;++i){ bytes_[i-start]=bytes_[i]; } used_-=start; return false;
 	}
@@ -63,7 +66,9 @@ template<std::size_t N> class SplitMaster {
 	std::uint32_t sequence_, since_=0, replyTimeout_, linkTimeout_;
 	bool pending_=false, snapshotValid_=false, rawReleased_=false;
 	const bool requestRawRelease_;
-	std::uint32_t lastSnapshot_=0;
+	std::uint32_t lastSnapshot_=0,previousSince_=0;
+	bool pendingRelease_=false,faulted_=false;
+	void clearSnapshot(){ snapshotValid_=false; rawReleased_=false; }
 public:
 	SplitMaster(std::size_t offset,std::uint32_t replyTimeout,std::uint32_t linkTimeout,std::uint32_t initialSequence=0,bool requestRawRelease=false,bool cancelReleased=false):remote_(state_.data(),N,offset,cancelReleased),sequence_(initialSequence),replyTimeout_(replyTimeout),linkTimeout_(linkTimeout),requestRawRelease_(requestRawRelease){}
 	SplitMaster(const SplitMaster&)=delete;
@@ -71,6 +76,7 @@ public:
 	bool poll(std::uint32_t now,Frame& out){
 		if(pending_ && now-since_<replyTimeout_){ return false; }
 		if(pending_){ invalidateSnapshot(); }
+		pendingRelease_=remoteRawState(now)==SplitReleaseState::Released; previousSince_=since_; faulted_=false;
 		pending_=true; since_=now; out=Frame{}; out.sequence=++sequence_; if(requestRawRelease_){ out.version=2; } return true;
 	}
 	// 右側の全キー解放は有効な最新応答でのみ判断する。通信断による解放とは区別する。
@@ -83,12 +89,20 @@ public:
 	bool remoteRawReleased(std::uint32_t now) const{ return requestRawRelease_ && rawReleased_ && now-since_<linkTimeout_ && remoteReleased(now); }
 	// 鮮度内の明示的な非解放と、応答欠落・古い証拠を区別する。
 	bool remoteRawActive(std::uint32_t now) const{ return requestRawRelease_ && snapshotValid_ && !rawReleased_ && now-lastSnapshot_<linkTimeout_; }
-	void invalidateSnapshot(){ snapshotValid_=false; rawReleased_=false; }
+	// 既存の厳密な全解放判定とは別に、正常な応答待ちだけを区別する。
+	SplitReleaseState remoteRawState(std::uint32_t now) const{
+		if(faulted_){ return SplitReleaseState::Unavailable; }
+		if(remoteRawReleased(now)){ return SplitReleaseState::Released; }
+		if(pending_ && pendingRelease_ && now-since_<replyTimeout_ && now-previousSince_<linkTimeout_ && now-lastSnapshot_<linkTimeout_){ return SplitReleaseState::Waiting; }
+		return SplitReleaseState::Unavailable;
+	}
+	void receiveByte(){ clearSnapshot(); if(!pending_){ invalidateSnapshot(); } }
+	void invalidateSnapshot(){ clearSnapshot(); pendingRelease_=false; faulted_=true; }
 	void cancelPoll(){ pending_=false; invalidateSnapshot(); }
-	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ cancelPoll(); } if(now-lastSnapshot_>=linkTimeout_){ invalidateSnapshot(); } remote_.tick(now,linkTimeout_,emit); }
+	template<class Emit> void tick(std::uint32_t now,Emit emit){ if(pending_ && now-since_>=replyTimeout_){ cancelPoll(); } if(now-lastSnapshot_>=linkTimeout_){ clearSnapshot(); pendingRelease_=false; } remote_.tick(now,linkTimeout_,emit); }
 	template<class Emit> bool receive(const Frame& f,std::uint32_t now,Emit emit){
 		tick(now,emit); if(!pending_ || f.kind!=SplitKind::State || f.sequence!=sequence_ || (requestRawRelease_ && f.version!=2) || (!requestRawRelease_ && f.version!=1)){ invalidateSnapshot(); return false; }
-		pending_=false; snapshotValid_=remote_.snapshot(f.keys.data(),N,now,emit); lastSnapshot_=now; rawReleased_=snapshotValid_ && f.version==2 && f.rawReleased; return snapshotValid_;
+		pending_=false; pendingRelease_=false; snapshotValid_=remote_.snapshot(f.keys.data(),N,now,emit); lastSnapshot_=now; rawReleased_=snapshotValid_ && f.version==2 && f.rawReleased; return snapshotValid_;
 	}
 };
 }
