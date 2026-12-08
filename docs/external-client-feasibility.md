@@ -53,6 +53,10 @@ RP2040のSRAMは264KB。PC/OS側で認証器選択を行えばUSBホストやhyb
 - RP2040向け固定Mbed TLS設定は `MBEDTLS_HAVE_TIME_DATE` と `MBEDTLS_SSL_KEEP_PEER_CERTIFICATE` が未定義。変更後のヘッダーはこの設定でも構文検査合格、相互TLSは無効のまま。0050のSS44全入力拡張評価ではヒープ範囲約24KBの例があり、相互TLS追加構成のピークをここから推定して採用しない。ARM生成と実時間/RAM計測は未実施。
 - WebAuthn実ブラウザ試験は環境管理ポリシーで独立CA使用のHTTPSページ遷移を拒否され未完了。0098から独立アンカーの実装・採用判断は0092へ引継済み。Secure、時刻、乱数、保護Store、個別解除が成立するまで製品Pairedを有効化しない。
 
+### 製品HTTP・解除ライフサイクル接続の評価
+
+`ManagerHttpChannel::allowed` と `ManagerHttpRouter::allowed` はHttp/VerifiedHttpsとPublicInfo権限を要求するためPairedを拒否する。また `ManagerSecretLifecycle` のfeature鍵利用はSecureモードとaccess世代に拘束され、Paired移行時に失効する。Pairedの成立にこれらの拒否条件を緩和しない。専用の限定要求経路、接続/要求に拘束したCSRF・Origin検査、個別の用途別解除リースと保護鍵取得、応答消去・配送失効、HOTPの原子的確定を製品側で結合する必要がある。登録クライアントの証明書だけで秘密の解除や所有者権限を発行しない。現在のゲートはこれらを要求する内部契約まで実装した段階であり、ブラウザ拡張またはPCクライアントの製品APIを公開したわけではない。
+
 ## 参考
 
 - W3C WebAuthn Level 3: https://www.w3.org/TR/webauthn-3/
