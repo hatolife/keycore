@@ -248,6 +248,33 @@ void *cbor_thread(void *arg);''')
     replace(path, '        random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len));\n        if (layer_count == 1) {', '        if (random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len)) != 0) { error = CborErrorImproperValue; }\n        else if (layer_count == 1) {')
     replace(path, '        *blob_len = total_len;', '        if (error == CborNoError) { *blob_len = total_len; }')
     replace(path, '        random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge)));', '        if (random_fill_buffer(BYTE_ARRAY(vault_enroll_challenge, sizeof(vault_enroll_challenge))) != 0) { vault_enrollment_reset(); VAULT_CBOR_ERROR(CTAP2_ERR_PROCESSING); }')
+    # 保存庫鍵の保護と新規暗号化出力の前に主要源を再シードする。
+    replace(path, 'static int vault_store_key(const uint8_t key[VAULT_KEY_BYTES]) {\n    if (!key || !ef_vault_key) {\n        return PICOKEYS_ERR_NULL_PARAM;\n    }', '''static int vault_store_key(const uint8_t key[VAULT_KEY_BYTES]) {
+    if (!key || !ef_vault_key) {
+        return PICOKEYS_ERR_NULL_PARAM;
+    }
+    if (keycore_rng_reseed() != 0) return PICOKEYS_EXEC_ERROR;''')
+    replace(path, '        if (random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len)) != 0)', '        if (keycore_rng_reseed() != 0 || random_fill_buffer(BYTE_ARRAY(blob + VAULT_BLOB_HEADER_LEN, nonce_len)) != 0)')
+    # 登録応答が完成するまで秘密鍵を有効にしない。途中失敗時は登録状態全体を消去する。
+    replace(path, '    *ctap_error = 0;\n#define VAULT_CBOR_ERROR', '    bool enrollment_started = false;\n    *ctap_error = 0;\n#define VAULT_CBOR_ERROR')
+    replace(path, '        vault_enrollment_clear();\n        if (vault_x448_generate', '        enrollment_started = true;\n        vault_enrollment_clear();\n        if (vault_x448_generate')
+    replace(path, '        vault_enroll_active = true;\n#ifndef ENABLE_EMULATION\n        led_set_mode(MODE_BUTTON);\n#endif\n        CBOR_CHECK(cbor_encoder_create_map(&encoder, &mapEncoder, 2));', '        CBOR_CHECK(cbor_encoder_create_map(&encoder, &mapEncoder, 2));')
+    replace(path, 'err:\n#undef VAULT_CBOR_ERROR\n    if (*ctap_error != 0) {', 'err:\n#undef VAULT_CBOR_ERROR\n    if (enrollment_started && (*ctap_error != 0 || error != CborNoError)) vault_enrollment_reset();\n    if (*ctap_error != 0) {')
+    replace(path, '        error = cbor_encoder_close_container(&encoder, &mapEncoder);\n        if (error != CborNoError) {\n            return error;\n        }', '        error = cbor_encoder_close_container(&encoder, &mapEncoder);\n        if (error != CborNoError) {\n            if (enrollment_started) vault_enrollment_reset();\n            return error;\n        }')
+    replace(path, '    *response_handled = true;\n    return CborNoError;', '''    if (enrollment_started) {
+        if (keycore_rng_available() != 0) {
+            vault_enrollment_reset();
+            *resp_size = 0;
+            *ctap_error = CTAP2_ERR_PROCESSING;
+            return CborNoError;
+        }
+        vault_enroll_active = true;
+#ifndef ENABLE_EMULATION
+        led_set_mode(MODE_BUTTON);
+#endif
+    }
+    *response_handled = true;
+    return CborNoError;''')
     stage_pin_pair(fido, replace)
     stage_pin_migration(fido, replace)
     stage_pin_reject(fido, replace)
