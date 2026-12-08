@@ -69,12 +69,16 @@ void testCycle(){
 	CHECK(access.select(ManagerMode::Secure,true)); const auto login=owner.beginLogin(1,ManagerTransport::VerifiedHttps,now()); CHECK(login && owner.complete(1,login,true,now()));
 	CHECK(lifecycle.configureFeature(true,false,{100000,200000})); unlock();
 	steps(0,8); CHECK(service.physicalHidAvailable()); const auto loads=store.loads; steps(0,10); CHECK(store.loads==loads);
+	std::uint8_t report[29]{}; unsigned reads=0;
+	const auto readNormal=[&](std::uint8_t* out,std::uint16_t cap)->std::uint16_t{ CHECK(cap>=8); ++reads; out[2]=5; return 8; };
+	CHECK(cycle.getReport(report,sizeof(report),readNormal)==8 && reads==1 && report[2]==5);
 	const auto bit=1u<<3;
 	// 生押下から安定押下に至る前の解除世代変更は、新規選択にならない。
 	step(bit,true); steps(bit,4); steps(0,8); CHECK(!queued && store.generation==3 && backend.sent.empty());
 	// 正常な押下・全解放と左右応答待ちから取得・配送へ進む。
 	steps(bit,4); remote=SplitReleaseState::Waiting; steps(0,6); CHECK(!queued && store.generation==3);
 	remote=SplitReleaseState::Released; steps(0,2); CHECK(queued==1 && store.generation==4 && cycle.blocked() && !backend.sent.empty());
+	CHECK(!cycle.getReport(report,sizeof(report),readNormal) && reads==1);
 	const auto sent=backend.sent.size(); remote=SplitReleaseState::Waiting; steps(0,8); CHECK(cycle.blocked() && backend.sent.size()<=sent+1);
 	remote=SplitReleaseState::Released; steps(0,30); CHECK(!cycle.blocked() && backend.sent.size()==12 && queued==1 && store.generation==4);
 	// 出力中に通常入力があれば新規数字を中止し、全解放後に通常キューを配送する。
@@ -83,6 +87,10 @@ void testCycle(){
 	backend.complete=true; steps(1u<<4,6); CHECK(!cycle.blocked() && normal>normalBefore); steps(0,6);
 	// 解除失効時とUSB切断時は通常キーへ戻る。旧選択を再使用しない。
 	lifecycle.lockFeature(); cycle.reset(); steps(0,4); const auto old=normal; steps(bit,4); steps(0,4); CHECK(normal>=old+2 && queued==2);
-	backend.usb=0; cycle.reset(); steps(0,4); CHECK(!cycle.blocked());
+	// 再接続後もOTPの押下が残り得る場合は、全解放の完了まで通常送信とGET_REPORTを拒否する。
+	ms+=5000; unlock(); steps(0,8); steps(bit,4); steps(0,4); CHECK(queued==3 && cycle.blocked());
+	const auto before=backend.sent.size(); backend.usb=0; backend.pending=false; cycle.reset(); steps(0,4); CHECK(cycle.blocked() && backend.sent.size()==before && !cycle.getReport(report,sizeof(report),readNormal));
+	backend.usb=2; backend.complete=false; steps(1u<<4,4); CHECK(cycle.blocked() && backend.sent.size()==before+1); for(auto v:backend.sent.back()){ CHECK(!v); }
+	backend.complete=true; steps(1u<<4,4); CHECK(!cycle.blocked() && cycle.getReport(report,sizeof(report),readNormal)==8 && reads==2 && queued==3);
 }
 int main(){ testCycle(); std::cout<<"SS44 OATH cycle PASS\n"; }

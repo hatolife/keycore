@@ -46,7 +46,11 @@ void testBackend(){
 	transfer(true,28); CHECK(sender.tick(32,permit)==OathHidResult::Aborted && port.blocked()); port.pollDrain(); CHECK(zero(reports.back()) && reports.back().size()==29);
 	transfer(true,29); port.pollDrain(); CHECK(!port.blocked());
 	CHECK(sender.start(generation,40,digits,6,permit)); sender.tick(41,permit); const auto stale=keycore_usb_oath_stamp(Endpoint); CHECK(stale); reset();
-	CHECK(sender.tick(42,permit)==OathHidResult::Aborted && !port.blocked()); CHECK(sender.start(generation,43,digits,6,permit)); sender.tick(44,permit);
+	suspended=true; CHECK(sender.tick(42,permit)==OathHidResult::Aborted && port.blocked()); const auto count=reports.size(); port.pollDrain(); CHECK(port.blocked() && reports.size()==count);
+	suspended=false; mode=0; port.pollDrain(); CHECK(port.blocked() && reports.size()==count+1 && zero(reports.back()) && reports.back().size()==8);
+	keycore_usb_oath_transfer(stale,Endpoint,true,29); port.pollDrain(); CHECK(port.blocked() && !endpointReady);
+	transfer(true,8); port.pollDrain(); CHECK(!port.blocked()); mode=1;
+	CHECK(sender.start(generation,43,digits,6,permit)); sender.tick(44,permit);
 	keycore_usb_oath_transfer(stale,Endpoint,true,29); CHECK(sender.tick(45,permit)==OathHidResult::Pending && !endpointReady);
 	transfer(false,0); CHECK(sender.tick(46,permit)==OathHidResult::Aborted && port.blocked()); port.pollDrain(); CHECK(zero(reports.back())); transfer(true,29); port.pollDrain(); CHECK(!port.blocked());
 	accepted=false; CHECK(sender.start(generation,50,digits,6,permit)); CHECK(sender.tick(51,permit)==OathHidResult::Aborted && keycore_usb_oath_idle()); port.pollDrain(); CHECK(!port.blocked());

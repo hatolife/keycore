@@ -11,6 +11,11 @@ template<bool Nkro,class Backend> class OathKeyboardPort {
 	bool active_=false,draining_=false,neutral_=true,sentNeutral_=false;
 	bool sameSession() const{ return session_ && backend_.session()==session_; }
 	void clear(){ session_=ticket_=0; protocol_=sentProtocol_=0; active_=draining_=false; neutral_=true; sentNeutral_=false; }
+	// USB世代の変更後も、未確認の押下を残した可能性があれば全解放だけを要求する。
+	void connectionLost(){
+		if(!ticket_ && neutral_){ clear(); return; }
+		session_=ticket_=0; active_=false; draining_=true; neutral_=sentNeutral_=false;
+	}
 	static bool validProtocol(std::uint8_t p){ return p<=1; }
 	std::uint64_t send(std::uint8_t usage){
 		const auto protocol=backend_.protocol();
@@ -47,12 +52,16 @@ public:
 	void finish(std::uint64_t session,bool success){
 		if(!active_ || session!=session_){ return; }
 		active_=false;
-		if(!sameSession() || (success && !ticket_ && neutral_ && protocol_==backend_.protocol())){ clear(); return; }
+		if(!sameSession()){ connectionLost(); return; }
+		if(success && !ticket_ && neutral_ && protocol_==backend_.protocol()){ clear(); return; }
 		draining_=true;
 	}
 	void pollDrain(){
 		if(!draining_){ return; }
-		if(!sameSession()){ clear(); return; }
+		if(!sameSession()){
+			connectionLost(); if(!draining_){ return; }
+			session_=backend_.session(); if(!session_){ return; }
+		}
 		if(ticket_ && pollTransfer()==OathHidCompletion::Pending){ return; }
 		if(neutral_ && sentProtocol_==backend_.protocol() && backend_.ready()){ clear(); return; }
 		// 解放レポート以外は再送しない。入力状態や許可が失効していても同じ接続を解放する。

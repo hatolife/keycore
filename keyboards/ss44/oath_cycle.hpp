@@ -19,6 +19,11 @@ public:
 	// USB世代変更・本体停止時は選択と配送を取り消す。全解放の配送が済むまで通常出力を再開しない。
 	void reset(){ cancelCapture(); session_.cancel(); service_.cancel(); bindings_.clear(); }
 	bool blocked() const{ return session_.blocked(); }
+	// GET_REPORTは配送や全解放を代替しない。排他中は要求を拒否し、通常画像だけを公開する。
+	template<class ReadNormal> std::uint16_t getReport(std::uint8_t* out,std::uint16_t capacity,ReadNormal readNormal) const{
+		if(blocked() || !out || !capacity){ return 0; }
+		return readNormal(out,capacity);
+	}
 	// 同期は全入力解放時だけ行う。既存の有効割当の確認では保存庫を再読込しない。
 	template<class Clock,class UsbNow,class Eligible,class Remote> void beforeScan(std::uint32_t now,std::uint32_t reserved,Clock clock,UsbNow usbNow,Eligible eligible,Remote remote){
 		if(prepared_){ cancelCapture(); }
