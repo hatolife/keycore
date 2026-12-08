@@ -43,13 +43,17 @@ def logical(value, plain=False):
 
 def macro_steps(rows, tap_delay):
 	steps, held, total = [], set(), 0
+	def append(step):
+		if len(steps) == 64:
+			raise ValueError('macro must balance press/release and fit 64 steps')
+		steps.append(step)
 	def wait(ms):
 		nonlocal total
 		integer(ms, 1, 5000, 'macro delay')
 		total += ms
 		if total > 20000:
 			raise ValueError('macro delay budget exceeded')
-		steps.append((2, 0, 0, ms))
+		append((2, 0, 0, ms))
 	def event(op, key):
 		if op == 0:
 			if key in held or len(held) == 8:
@@ -59,26 +63,50 @@ def macro_steps(rows, tap_delay):
 			if key not in held:
 				raise ValueError('unbalanced macro release')
 			held.remove(key)
-		steps.append((op, *key, 0))
+		append((op, *key, 0))
+	def tap(key):
+		event(0, key)
+		if tap_delay:
+			wait(tap_delay)
+		event(1, key)
+	def text_keys(value):
+		# US配列の印字可能ASCIIのみを変換し、文字列そのものは診断に出さない。
+		if held or not isinstance(value, str):
+			raise ValueError('unsupported macro action (text requires released keys)')
+		for ch in value:
+			if 'a' <= ch <= 'z':
+				key = (4 + ord(ch) - ord('a'), 0)
+			elif 'A' <= ch <= 'Z':
+				key = (4 + ord(ch) - ord('A'), 2)
+			elif ch in '1234567890':
+				key = (30 + '1234567890'.index(ch), 0)
+			elif ch in '!@#$%^&*()':
+				key = (30 + '!@#$%^&*()'.index(ch), 2)
+			elif ch in " -=[]\\;'`,./":
+				key = ((44,45,46,47,48,49,51,52,53,54,55,56)[" -=[]\\;'`,./".index(ch)], 0)
+			elif ch in '_+{}|:"~<>?':
+				key = ((45,46,47,48,49,51,52,53,54,55,56)['_+{}|:"~<>?'.index(ch)], 2)
+			else:
+				raise ValueError('unsupported macro action (non-ASCII text)')
+			tap(key)
 	for row in rows:
 		if not isinstance(row, list) or len(row) < 2:
 			raise ValueError('invalid macro action')
 		if row[0] == 'delay' and len(row) == 2:
 			wait(row[1])
+		elif row[0] == 'text' and len(row) == 2:
+			text_keys(row[1])
 		elif row[0] in ('tap', 'down', 'up'):
 			for value in row[1:]:
 				key = logical(value)
 				if key[0] and key[1]:
 					raise ValueError('modified macro key unsupported; use explicit modifiers')
 				if row[0] == 'tap':
-					event(0, key)
-					if tap_delay:
-						wait(tap_delay)
-					event(1, key)
+					tap(key)
 				else:
 					event(0 if row[0] == 'down' else 1, key)
 		else:
-			raise ValueError('unsupported macro action (including text)')
+			raise ValueError('unsupported macro action')
 	if held or not 1 <= len(steps) <= 64:
 		raise ValueError('macro must balance press/release and fit 64 steps')
 	return steps
