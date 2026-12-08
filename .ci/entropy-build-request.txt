@@ -1,2 +1,2 @@
-0030 MSE and rescue failure handling, isolated evaluation only
+0030 final Vault and rescue reseed regression, isolated evaluation only
 variant=runtime-stack
