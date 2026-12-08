@@ -1,4 +1,6 @@
 #include "manager_tls_mbedtls.hpp"
+#include "manager_client_gate.hpp"
+#include <string>
 #include "manager_tls_identity.hpp"
 #include "manager_tls_identity_candidate.hpp"
 #include "manager_tls_identity_store.hpp"
@@ -44,11 +46,12 @@ struct Wire {
 struct Client {
 	mbedtls_ssl_context ssl;
 	mbedtls_ssl_config conf;
-	Client(Random& random,Wire::End& end,mbedtls_x509_crt& anchor,const char* hostname){
+	Client(Random& random,Wire::End& end,mbedtls_x509_crt& anchor,const char* hostname,Identity* identity=nullptr){
 		mbedtls_ssl_init(&ssl); mbedtls_ssl_config_init(&conf);
 		CHECK(mbedtls_ssl_config_defaults(&conf,MBEDTLS_SSL_IS_CLIENT,MBEDTLS_SSL_TRANSPORT_STREAM,MBEDTLS_SSL_PRESET_DEFAULT)==0);
 		mbedtls_ssl_conf_min_tls_version(&conf,MBEDTLS_SSL_VERSION_TLS1_2); mbedtls_ssl_conf_max_tls_version(&conf,MBEDTLS_SSL_VERSION_TLS1_2);
 		mbedtls_ssl_conf_authmode(&conf,MBEDTLS_SSL_VERIFY_REQUIRED); mbedtls_ssl_conf_ca_chain(&conf,&anchor,nullptr); mbedtls_ssl_conf_rng(&conf,mbedtls_ctr_drbg_random,&random.rng);
+		if(identity){ CHECK(mbedtls_ssl_conf_own_cert(&conf,&identity->cert,&identity->key)==0); }
 		CHECK(mbedtls_ssl_setup(&ssl,&conf)==0); CHECK(mbedtls_ssl_set_hostname(&ssl,hostname)==0); mbedtls_ssl_set_bio(&ssl,&end,Wire::send,Wire::recv,nullptr);
 	}
 	~Client(){ mbedtls_ssl_free(&ssl); mbedtls_ssl_config_free(&conf); }
@@ -225,6 +228,37 @@ void testIdentityStore(Random& rng,Identity& authority){
 		Store::Log badLog(corrupted,auth,anchor); Store badStore(badLog,aead,42); ManagerTlsIdentityCandidate rejected(42); CHECK(!badStore.restore(rejected,record,protection,confirm,guard,random,&rng.rng) && !rejected.publicCertificate());
 	}
 }
+// 実相互TLSの証明書検証を登録・対象・解除の認可へ結合する。秘密取得は模擬する。
+void testPaired(Random& rng,const std::string& root){
+	using Registry=ManagerClientRegistry<2>; using K=ManagerClientResource; using O=ManagerOperation;
+	auto path=[&](const char* name,const char* ext){ return root+"/"+name+ext; };
+	Identity serverId(path("server",".crt").c_str(),path("server",".key").c_str(),rng),registered(path("registered",".crt").c_str(),path("registered",".key").c_str(),rng),unknown(path("unknown",".crt").c_str(),path("unknown",".key").c_str(),rng),foreign(path("foreign",".crt").c_str(),path("foreign",".key").c_str(),rng);
+	mbedtls_x509_crt ca; mbedtls_x509_crt_init(&ca); CHECK(mbedtls_x509_crt_parse_file(&ca,path("ca",".crt").c_str())==0);
+	ManagerClientFingerprint fingerprint{}; CHECK(mbedtls_sha256(registered.cert.raw.p,registered.cert.raw.len,fingerprint.data(),0)==0);
+	auto image=Registry::initial(); Registry::Image next{}; CHECK(Registry::add(image,fingerprint,K::OtpCode,7,next)); image=next;
+	for(auto* identity:{&registered,&unknown,&foreign,static_cast<Identity*>(nullptr)}){
+		Wire wire; ManagerTlsMbedTls server; Client client(rng,wire.client,ca,"keycore.test",identity);
+		auto begin=[&](bool trustedTime){ return server.startPaired(serverId.cert,serverId.key,ca,trustedTime,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv); };
+		ManagerClientFingerprint peer{}; CHECK(!begin(false)); CHECK(!server.clientFingerprint(peer)); CHECK(begin(true)); CHECK(!server.clientFingerprint(peer));
+		bool failed=false;
+		for(unsigned i=0;i<20000 && !failed && (!server.established() || !mbedtls_ssl_is_handshake_over(&client.ssl));++i){ if(!server.established()){ failed=server.handshake()==R::Failed; } if(!failed){ failed=!client.step(); } }
+		if(!identity || identity==&foreign){ CHECK(failed && !server.clientFingerprint(peer)); continue; }
+		CHECK(!failed && server.established() && mbedtls_ssl_is_handshake_over(&client.ssl) && server.clientFingerprint(peer));
+		ManagerAccess access({true,true,true}); CHECK(access.select(ManagerMode::Paired,true)); ManagerClientGate<2> gate(access);
+		ManagerClientPeer p{peer,1,access.generation(),ManagerTransport::PairedEncrypted};
+		auto live=[&](const ManagerClientPeer& candidate){ ManagerClientFingerprint actual{}; return server.clientFingerprint(actual) && actual==candidate.fingerprint; };
+		auto load=[&](Registry::Image& out){ out=image; return true; };
+		auto lease=[](const ManagerClientPeer&,K kind,std::uint64_t id){ return kind==K::OtpCode && id==7?std::uint64_t(1):std::uint64_t(0); };
+		CHECK(gate.begin(p,0,live,load)==(identity==&registered));
+		if(identity==&registered){
+			CHECK(!gate.admit(1,1,O::ReadPassword,7,1,live,load,lease)); CHECK(gate.admit(1,2,O::ReadOtpCode,7,2,live,load,lease)); CHECK(gate.permit(1,2,2,live,load,lease));
+			auto saved=image; CHECK(Registry::revoke(image,1,next)); image=next; CHECK(!gate.permit(1,2,3,live,load,lease)); image=saved;
+		}
+		server.close(); CHECK(!server.clientFingerprint(peer));
+	}
+	Wire wire; ManagerTlsMbedTls server; Client client(rng,wire.client,ca,"keycore.test"); start(server,serverId,rng,wire); handshake(server,client); CHECK(!server.clientFingerprint(fingerprint));
+	mbedtls_x509_crt_free(&ca);
+}
 void testInvalidRetry(Random& rng,Identity& identity){
 	Wire wire; ManagerTlsMbedTls server; Client client(rng,wire.client,identity.cert,"keycore.test"); start(server,identity,rng,wire); handshake(server,client);
 	std::uint8_t a[]={1,2},b[]={1,2}; std::size_t n=0; wire.server.stall=true;
@@ -232,11 +266,12 @@ void testInvalidRetry(Random& rng,Identity& identity){
 }
 }
 int main(int argc,char** argv){
-	CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); Wire wire; ManagerTlsMbedTls server;
+	CHECK(argc==5 || argc==6); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); Wire wire; ManagerTlsMbedTls server;
 	CHECK(!server.start(good.cert,other.key,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv));
 	testRegistrationProof(rng,good,other); testIdentityStore(rng,good); testGeneratedIdentity(rng); testIdentityGate(rng,good,other); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);
 	start(server,good,rng,wire); wire.server.eof=true; bool failed=false; for(unsigned i=0;i<100 && !failed;++i){ failed=server.handshake()==R::Failed; } CHECK(failed && !server.established());
 	Wire plain; start(server,good,rng,plain); const unsigned char http[]="GET / HTTP/1.1\r\n\r\n"; plain.a.insert(plain.a.end(),http,http+sizeof(http)); failed=false;
 	for(unsigned i=0;i<100 && !failed;++i){ failed=server.handshake()==R::Failed; } CHECK(failed && !server.established());
+	if(argc==6){ testPaired(rng,argv[5]); }
 	std::cout<<"manager Mbed TLS server tests PASS\n";
 }

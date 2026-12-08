@@ -72,7 +72,14 @@ def vendor_mse(dev,peer):
     response=cbor.decode(result[1:])[1]
     assert response[1]==2 and response[3]==-25 and response[-1]==1
     remote=ec.EllipticCurvePublicNumbers(int.from_bytes(response[-2],'big'),int.from_bytes(response[-3],'big'),ec.SECP256R1()).public_key()
-    assert len(peer.exchange(ec.ECDH(),remote))==32
+    shared=peer.exchange(ec.ECDH(),remote)
+    assert len(shared)==32
+    return shared
+
+def vendor_unlock(dev,payload):
+    result=dev.call(0x41,b'\x03'+cbor.encode({1:1,2:{1:payload}}))
+    assert result
+    if result[0]: raise CtapError(result[0])
 
 def vendor_vault(dev,subcommand,params=None,authorization=None):
     arguments={1:subcommand}
@@ -277,6 +284,12 @@ def run(emulator,swtpm,preload):
                 with connect(p,root/'mse-normal.log') as dev:
                     vendor_mse(dev,mse_peer)
                     print('vendor MSE key agreement PASS')
+                    expect_error(CtapError.ERR.INVALID_PARAMETER,lambda:vendor_unlock(dev,b'\x00'))
+                    expect_error(CtapError.ERR.NOT_ALLOWED,lambda:vendor_unlock(dev,b'\x00'*48))
+                    vendor_mse(dev,mse_peer)
+                    expect_error(CtapError.ERR.INVALID_PARAMETER,lambda:vendor_unlock(dev,b'\x00'*48))
+                    expect_error(CtapError.ERR.NOT_ALLOWED,lambda:vendor_unlock(dev,b'\x00'*48))
+                    print('vendor UNLOCK malformed length and invalid tag consume MSE session PASS')
             if preload:
                 with process(['stdbuf','-oL','-eL',str(emulator)],root,emulator_env,'mse-fault.log') as p:
                     with connect(p,root/'mse-fault.log') as dev:
