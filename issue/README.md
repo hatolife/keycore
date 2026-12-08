@@ -33,7 +33,6 @@
 ├─ 0030 [M4 / 作業中] RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C)
 ├─ 0050 [M4 / 作業中] 実行時RAMの予算管理・割当制限（将来拡張）
 ├─ 0077 [M4 / 作業中] Comboモジュール（初期実装後）
-├─ 0078 [M4 / 作業中] Macroモジュール（初期実装後）
 ├─ 0082 [M4 / 作業中] 本体設定履歴・プロファイルの容量算定と保存設計 (D)
 ├─ 0095 [M4 / 作業中] 外部認証器・限定クライアント連携
 ├─ 0099 [M4 / 作業中] Vial追加設定・未対応割当の移行
@@ -150,7 +149,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0075](0075-keyboard-repository-policy.md) | M2/M3 | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
 | [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 未着手 | 初期実装対象外・将来拡張 | [0032](0032-credential-inventory.md) |
 | [0077](0077-combo-module.md) | M4 | Comboモジュール（初期実装後） | 作業中 | SS44評価ARM・Manager/KCH v2・Vial物理キー一意変換のホスト合格。未対応Combo条件・実機残り。 | [0089](0089-expansion.md) |
-| [0078](0078-macro-module.md) | M4 | Macroモジュール（初期実装後） | 作業中 | 複数スロット・ASCII定型文・上限付き繰返し実装とホスト検証合格。新構成UF2生成結果・資源評価・実機残り。 | [0089](0089-expansion.md) |
+| [0078](0078-macro-module.md) | M4 | Macroモジュール（初期実装後） | 完了 | 複数マクロ・定型文・繰返し実装、ホスト検証・ARM生成・資源評価完了。実機受入は0113。 | [0089](0089-expansion.md) |
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCH v2・Vial限定変換・ホスト評価完了。ロックは非採用、実機受入は0113。 | [0089](0089-expansion.md) |
 | [0080](0080-key-override-module.md) | M4 | Key Overrideモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCHI v2・Vial限定移行・ホスト/評価ARM完了。追加互換0099、製品統合0101、実機0113へ。 | [0089](0089-expansion.md) |
 | [0081](0081-nkro-module.md) | M4 | NKROモジュール（初期実装後） | 完了 | 選択式NKRO/Boot実装・ホスト試験・固定依存ARM/UF2照合完了。実機0065/0066/0073、最終回帰0022。 | [0023](0023-additional-modules.md) |
@@ -185,4 +184,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0110](0110-manager-acceptance.md) | M3 | Manager実機連携受入（M1〜M3引継ぎ） | 作業中 | Pico NCM基本動作成功を継承。SS44 Basic RAM編集/Vial・追加Manager実機確認残り。 | [0104](0104-hardware-acceptance.md) |
 | [0111](0111-open-issue-tree.md) | M4 | 未完了チケットの親子ツリー表示 | 完了 | 未完了ツリーの生成・完了親の省略・全件一覧維持・回帰8件合格。 | [0089](0089-expansion.md) |
 | [0112](0112-m3-remaining.md) | M3 | M3 初期実装（M1〜M3）の残作業 | 作業中 | 0102〜0110の残作業を集約。最終回帰・実WSL・初期実機受入待ち。 | — |
-| [0113](0113-m4-hardware-acceptance.md) | M4 | M4 追加機能の実機検証 | 作業中 | M4実機検証の子5件と0079 One Shot・0080 Key Override・0085単色LED・0094周辺機器の実機受入を集約。評価構成の成立後に検証する。 | [0089](0089-expansion.md) |
+| [0113](0113-m4-hardware-acceptance.md) | M4 | M4 追加機能の実機検証 | 作業中 | M4実機検証の子5件と0078 Macro・0079 One Shot・0080 Key Override・0085単色LED・0094周辺機器の実機受入を集約。評価構成の成立後に検証する。 | [0089](0089-expansion.md) |
