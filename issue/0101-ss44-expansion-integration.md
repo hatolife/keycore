@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: USB世代失効・暗号化画像の一時配列削減を局所検証。実Secure通信/保護Store/資源/ボード配線残り。
+進捗: 固定依存OATH22件・保護保存8件・SS44ホスト84件合格。NCM世代・Secure承認捕捉を接続。実通信/資源/製品配線残り。
 
 目的: 0019の初期共通UF2完了後に残るボード側の製品配線を担当する。既存初期構成の回帰を維持する。
 
@@ -60,3 +60,15 @@
 - VaultSnapshot::encodeDisjointを追加。全レコードの許可リスト・長さ・非重複を検査してから出力を消去・直接構築する。失敗時は既存出力を維持する。出力内参照を利用する既存encodeは従来どおり別候補を使用する。AnchoredStoreの初回・更新およびOATH複合保存庫の初回暗号文生成で独立した出力へ直接構築する。暗号形式、許可、アンカーCASは変更しない。
 - 実VaultSnapshot/SecretBufferヘッダー（元blob一致、既設Mbed TLS 3.6.5共有ライブラリのzeroizeを使用、宣言ヘッダーのみ補完）でGCC/Clang C++14 ASan/UBSan 2/2 PASS。形式一致、出力内参照、重複拒否、異常ID/長さ/NULL、空レコード、未使用領域消去、失敗時出力維持を検証。vault_snapshot_disjoint.cppをtest-manager-credential-host.shに登録。GCC -Os -fstack-usageで1536B構成のencode 1616B、encodeDisjoint 48B（関数単体、呼出し先を除く）。実保存庫統合試験、固定依存回帰、ARMは未実施。
 - 状態・進捗・親・所属のメタデータ変更なし。局所2チケットの一覧生成/--checkと0101行照合を実施。全件の正式--checkは未実施。Secure通信・実保護Store・master.cpp配線・全体資源評価・ARM・実機は未完了。
+
+### 2026-12-08 固定依存回帰・復号一時領域削減
+
+- 64dca22: vault_data_detail::openScratchを追加。非公開の独立一時領域に直接AEAD復号し、認証失敗時には途中平文を消去する。公開openVaultDataは認証完了後のみ出力へコピーする契約を維持。AnchoredStoreの内部候補・OATH複合保存庫の鍵交換平文に適用し、Nバイトの追加復号候補を省略。
+- 固定ソース8953b26（生成物16138520354）と固定Mbed TLS 068ff080（生成物16040513334）のSHA256を確認。test-oath-host.shのGCC/Clang計22/22 PASS（USB世代失効を含む）。固定版libmbedcrypto.aと差分を使用したmanager_vault_data/vault_snapshot_disjoint/manager_vault_anchored_snapshot/oath_anchored_registryの8/8 PASS、並行のペアLog変更反映後のoath_anchored_registry 2/2 PASS。全資格情報回帰は時間上限で中断したため全件合格とはしない。
+
+### 2026-12-08 NCM世代と物理承認の製品統合準備
+
+- efa91a0: ManagerNcmSyncedEpochをSS44のManagerNcm::Portへ接続。外側pollで同期したリンク世代に走査・承認・保存ガードを拘束し、resetとalternate再開がpoll間に完了しても旧許可を拒否する。同期時に共有Coordinator・所有者セッション・管理モードを失効させる。実TinyUSBリンク層と共有Coordinatorの回帰GCC/Clang C++14 ASan/UBSan 2/2 PASS（USB・ネットワークポートは模擬）。実NCMボード構成のARMは未実施。
+- 0cf303e: ManagerPhysicalScopeを追加。従来のSettingsOnlyを既定として維持し、明示した評価構成のみ共通Coordinatorが物理承認を要求した対象を捕捉する。実Master走査/Coordinatorで所有者初回登録・復旧、削除、OTP機能解除/割当/出力、バックアップ取込みの承認を検証。再認証不足・承認不足・FIDO割込み・再利用・Basic/既定構成を拒否。GCC/Clang C++14 ASan/UBSan 2/2 PASS。製品のSecure有効化や保護Store接続は未実施。
+- ソースfa21218（生成物16138573789、SHA256一致）のSS44追加機能構成で厳格警告・ASan/UBSanを用いたGCC/ClangのCTest各42件、計84/84 PASS。NKRO・Combo/Macro・One Shot/Key Override・履歴/プロファイル・一般Tap/Hold時間・FIDO物理承認・旧初期版の保存/復元を含む。最新main全体と変更後の実NCM/ARMの合格ではない。物理承認追加試験は並行変更されたAccess/Coordinator/Fenceの実blobを照合して実行。
+- 0098は成立性評価完了、実独立アンカーの採用・実装は0092へ移管済み。0092に依存しない通常設定統合・Secure/共有認証の条件付き評価配線・資源削減・ホスト/ARM回帰を継続し、機密機能を有効化しない。0092依存の実保護Store/製品有効化と0113の実機は別途追跡する。0101は実通信・追加製品統合・資源/ARM回帰が残るため作業中を維持する。
