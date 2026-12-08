@@ -36,6 +36,18 @@ class StageRuntimeOomTest(unittest.TestCase):
 			with self.assertRaises(ValueError):
 				MODULE.stage(root)
 
+	def test_host_keeps_usb(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			files = self.fixture(root)
+			MODULE.stage(root, static_usb=False)
+			for name in (MODULE.USB, MODULE.HID):
+				self.assertEqual((root / name).read_text(encoding='utf-8'), files[name])
+			for name, replacements in MODULE.PATCHES.items():
+				text = (root / name).read_text(encoding='utf-8')
+				for _, new in replacements:
+					self.assertEqual(text.count(new), 1)
+
 	def test_static_usb_counts(self):
 		for mask, hid, total, config in ((list(MODULE.USB_MASKS)[0], 1, 1, False), (list(MODULE.USB_MASKS)[1], 3, 3, True), (list(MODULE.USB_MASKS)[2], 2, 3, False)):
 			with self.subTest(mask=mask), tempfile.TemporaryDirectory() as tmp:
