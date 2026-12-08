@@ -64,6 +64,16 @@ class IndexTest(unittest.TestCase):
 		for issue_id in ('0002', '0004', '0005', '0006', '0007'):
 			self.assertEqual(tree.count(issue_id+' ['), 1)
 
+	def test_open_tree_milestone_root_order(self):
+		self.parent.write_text('# 0001 M4親\n状態: 作業中\n進捗: 検証中\n', encoding='utf-8')
+		self.child.write_text('# 0002 M3親\n状態: 作業中\n進捗: 検証中\n', encoding='utf-8')
+		self.milestones['tickets'] = {'0001': ['M4'], '0002': ['M3'], '0003': ['M4'], '0004': ['M4']}
+		for issue_id in ('0003', '0004'):
+			(self.directory / f'{issue_id}-child.md').write_text(f'# {issue_id} 子\n親: [0001](0001-parent.md)\n状態: 未着手\n進捗: 検証\n', encoding='utf-8')
+		self.write_manifest()
+		tree = self.tree()
+		self.assertIn('0002 [M3 / 作業中] M3親\n0001 [M4 / 作業中] M4親\n├─ 0003 [M4 / 未着手] 子\n└─ 0004 [M4 / 未着手] 子\n', tree)
+
 	def test_invalid(self):
 		self.parent.unlink()
 		with self.assertRaises(ValueError):

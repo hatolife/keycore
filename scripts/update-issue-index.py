@@ -45,7 +45,7 @@ def milestone_label(values):
 	return '/'.join(values)
 
 
-def render_open_tree(rows, assignments):
+def render_open_tree(rows, assignments, milestone_order):
 	# 完了済みの親を飛ばし、最も近い未完了の祖先の下に表示する。
 	children = {None: []}
 	for issue_id, (_, _, state, _, parent) in sorted(rows.items()):
@@ -54,7 +54,7 @@ def render_open_tree(rows, assignments):
 		while parent and rows[parent[0]][2] == '完了':
 			parent = rows[parent[0]][4]
 		children.setdefault(parent[0] if parent else None, []).append(issue_id)
-	output = ['## 未完了チケットの親子関係', '', '未着手・作業中のみを表示する。完了済みの親は省略し、最も近い未完了の祖先の下（いなければルート）に表示する。正確な直接の親とリンクは下の一覧表を参照。', '']
+	output = ['## 未完了チケットの親子関係', '', '未着手・作業中のみを表示する。ルートは所属マイルストーン順、同じ親の子はID順。M3残作業の管理親は0112、M4は0089、M5は0090、M6は0091。完了済みの親は省略し、最も近い未完了の祖先の下（いなければルート）に表示する。正確な直接の親とリンクは下の一覧表を参照。', '']
 	if not children[None]:
 		return output + ['未完了チケットはありません。', '']
 	output.append('```text')
@@ -65,7 +65,7 @@ def render_open_tree(rows, assignments):
 		siblings = children.get(issue_id, [])
 		for index, child in enumerate(siblings):
 			emit(child, indent, '└─ ' if index == len(siblings) - 1 else '├─ ')
-	for issue_id in children[None]:
+	for issue_id in sorted(children[None], key=lambda i: (milestone_order.index(assignments[i][0]), i)):
 		emit(issue_id, '', '')
 	return output + ['```', '']
 
@@ -108,8 +108,8 @@ def render(directory):
 			parent = rows[pid][4]
 	definitions, assignments = load_milestones(directory, rows)
 	# Markdownの表を毎回同じ順序・書式で出力する。
-	output = ['# 作業チケット一覧', '', '状態は未着手・作業中・完了の3種類。進捗・残作業は別列に記載する。ホスト試験完了と実機試験完了は区別する。詳細は各チケットを参照。', '', '## マイルストーン', '', 'M1〜M3は初期実装、M4はRP2040、M5はRP2350の追加能力、M6は両MCU単体で実現困難な範囲。旧A〜Gは各チケットの履歴に保持する。所属は複数指定可能であり、完了状態とは別。実機試験は0104に集約する（旧0064から移管）。移管完了と実際の受入合格は区別する。詳細は[ロードマップ](../docs/roadmap.md)。', '', '| ID | マイルストーン | 目標 |', '|---|---|---|']
-	output[4:4] = render_open_tree(rows, assignments)
+	output = ['# 作業チケット一覧', '', '状態は未着手・作業中・完了の3種類。進捗・残作業は別列に記載する。ホスト試験完了と実機試験完了は区別する。詳細は各チケットを参照。', '', '## マイルストーン', '', 'M1〜M3は初期実装、M4はRP2040、M5はRP2350の追加能力、M6は両MCU単体で実現困難な範囲。旧A〜Gは各チケットの履歴に保持する。所属は複数指定可能であり、完了状態とは別。M3残作業は0112、初期実機受入は0104、M4追加実機評価は0113に集約する（旧0064から移管）。移管完了と実際の受入合格は区別する。詳細は[ロードマップ](../docs/roadmap.md)。', '', '| ID | マイルストーン | 目標 |', '|---|---|---|']
+	output[4:4] = render_open_tree(rows, assignments, [item['id'] for item in definitions])
 	for item in definitions:
 		title = item['title'].replace('|', r'\|')
 		description = item['description'].replace('|', r'\|')

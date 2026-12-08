@@ -1,6 +1,6 @@
 # 0080 Key Overrideモジュール（初期実装後）
 
-親: [0023 その他の追加モジュール](0023-additional-modules.md)
+親: [0089](0089-expansion.md)
 状態: 作業中
 進捗: SS44評価ARM・Manager/KCH v2・Vial Key Override限定変換のホスト合格。未対応オプション・実機残り。
 
@@ -47,3 +47,5 @@ cc23388/dacb960/344364d: KCIXの検証・SS44一括RAM適用/読戻し・C++/JS�
 753313b/ef9354a: 有効・押下時のみ・再登録なし・別キーで解除なし（options=0xb1）に限定して変換。左右いずれかの修飾条件等は拒否。完全なQMK挙動互換ではない。
 
 GCC/Clang C++14 ASan/UBSanの実Codec相互運用、Python/JSバイト一致、Chromiumオフライン移行試験合格。実USB・実機は未検証。
+
+2026-12-08: M4の管理上の親を[0089](0089-expansion.md)へ統一する。旧親[0023 その他の追加モジュール](0023-additional-modules.md)は先行作業・履歴として参照する。技術上の依存・完了条件・状態・試験結果は変更しない。
