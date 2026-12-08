@@ -22,6 +22,18 @@ struct Store {
 		if(result==OwnerLogWrite::Uncertain){ fault=true; } if(revoke){ permit=false; } return result;
 	}
 };
+// 完了通知は模擬USBとし、通常入力排他・実TinyUSB接続は別途試験する。
+struct HidPort {
+	std::uint64_t& usb; bool held=false; unsigned count=0; std::uint64_t ticket=0; std::array<std::uint8_t,32> reports{};
+	explicit HidPort(std::uint64_t& s):usb(s){}
+	bool blocked() const{ return held; }
+	bool acquire(std::uint64_t s){ if(held || !s || s!=usb){ return false; } held=true; return true; }
+	bool live(std::uint64_t s){ return held && s==usb; }
+	std::uint64_t submit(std::uint64_t s,std::uint8_t usage){ CHECK(live(s) && count<reports.size()); reports[count++]=usage; return ++ticket; }
+	OathHidCompletion completion(std::uint64_t s,std::uint64_t t){ CHECK(live(s) && t==ticket); return OathHidCompletion::Delivered; }
+	void finish(std::uint64_t,bool){ held=false; }
+	void pollDrain(){}
+};
 void make(SecretBuffer<OathRecordBytes>& b,char name,OathKind kind){ auto* p=b.data(); p[0]='K'; p[1]='C'; p[2]='O'; p[3]='A'; p[4]=1; p[5]=static_cast<std::uint8_t>(kind); p[7]=6; if(kind==OathKind::Totp){ p[8]=30; } p[10]=20; p[14]=1; p[288]=name; p[544]=1; }
 int main(){
 	bool permit=true; Store store(permit); Dummy aead,rng; SecretBuffer<32> dek; const auto guard=[&](){ return permit; };
@@ -46,11 +58,29 @@ int main(){
 	ms+=5000; CHECK(run({ManagerWriteKind::ReadOtpCodeFresh,0,1,0,0,true})==OwnerLogWrite::Saved && std::equal(reply.code.data(),reply.code.data()+6,"000001") && store.generation==5);
 	ms+=5000; const auto sync=service.prepare(p,{ManagerWriteKind::SynchronizeOtpTime,0,0,61000,10}); CHECK(sync); ms+=2000; auth(sync); CHECK(service.commit(p,sync,reply)==OwnerLogWrite::Saved);
 	CHECK(run({ManagerWriteKind::ReadOtpCodeFresh,0,2})==OwnerLogWrite::Saved && std::equal(reply.code.data(),reply.code.data()+6,"000002") && store.generation==5);
-	CHECK(run({ManagerWriteKind::DeleteOtp,4,1})==OwnerLogWrite::Conflict && store.generation==5);
-	CHECK(run({ManagerWriteKind::DeleteOtp,5,1})==OwnerLogWrite::Saved && store.generation==6);
-	CHECK(service.list(p,list,gen) && gen==6 && !list[0].id && list[1].id==2);
+	std::uint64_t usb=1; HidPort port(usb); OathHidSession<HidPort,ManagerWriteCoordinator> hid(port,coordinator); const auto usbNow=[&](){ return usb; };
+	auto prepareHid=[&](std::uint64_t selected){ const auto id=service.prepareHid(p,selected,usb); CHECK(id); auth(id); return id; };
+	CHECK(!service.prepare(p,{ManagerWriteKind::RequestOtpHidFresh,0,1}));
+	ms+=5000; auto hidId=prepareHid(1); CHECK(!service.commitHid(p,hidId,hid,usbNow) && store.generation==5 && !port.count);
+	hidId=prepareHid(1); CHECK(coordinator.physical(1,now())); ++usb; CHECK(!service.commitHid(p,hidId,hid,usbNow) && store.generation==5 && !port.count);
+	hidId=prepareHid(1); CHECK(coordinator.physical(2,now())); CHECK(service.commit(p,hidId,reply)==OwnerLogWrite::Denied);
+	CHECK(service.commitHid(p,hidId,hid,usbNow) && store.generation==6 && !port.count && hid.blocked()); CHECK(!coordinator.beginFido() && !coordinator.beginRead(now()));
+	CHECK(!service.commitHid(p,hidId,hid,usbNow));
+	for(unsigned i=0;i<12;++i){ CHECK(service.tickHid(hid,usbNow)==OathHidResult::Pending); }
+	CHECK(service.tickHid(hid,usbNow)==OathHidResult::Sent && !hid.blocked() && port.count==12);
+	for(unsigned i=0;i<10;i+=2){ CHECK(port.reports[i]==0x27 && !port.reports[i+1]); } CHECK(port.reports[10]==0x1f && !port.reports[11]);
+	CHECK(run({ManagerWriteKind::ReadOtpCodeFresh,0,1})==OwnerLogWrite::Failed && store.generation==6 && !reply.digits);
+	hidId=prepareHid(1); CHECK(coordinator.physical(3,now())); CHECK(!service.commitHid(p,hidId,hid,usbNow) && store.generation==6 && !hid.blocked());
+	CHECK(lifecycle.managerLease(p.channel,now()));
+	ms+=5000; hidId=prepareHid(2); CHECK(coordinator.physical(4,now())); CHECK(service.commitHid(p,hidId,hid,usbNow) && store.generation==6);
+	CHECK(service.tickHid(hid,usbNow)==OathHidResult::Pending && port.count==13); ++usb;
+	CHECK(service.tickHid(hid,usbNow)==OathHidResult::Aborted && port.count==13 && !hid.blocked());
+	const auto fido=coordinator.beginFido(); CHECK(fido && coordinator.finishFido(fido));
+	CHECK(run({ManagerWriteKind::DeleteOtp,4,1})==OwnerLogWrite::Conflict && store.generation==6);
+	CHECK(run({ManagerWriteKind::DeleteOtp,6,1})==OwnerLogWrite::Saved && store.generation==7);
+	CHECK(service.list(p,list,gen) && gen==7 && !list[0].id && list[1].id==2);
 	ms+=5000; CHECK(run({ManagerWriteKind::ReadOtpCodeFresh,0,1})==OwnerLogWrite::Failed && !reply.digits && !reply.id);
-	const auto pending=service.prepare(p,{ManagerWriteKind::DeleteOtp,6,2}); CHECK(pending); auth(pending); lifecycle.lockManager(); CHECK(service.commit(p,pending,reply)==OwnerLogWrite::Denied && store.generation==6);
+	const auto pending=service.prepare(p,{ManagerWriteKind::DeleteOtp,7,2}); CHECK(pending); auth(pending); lifecycle.lockManager(); CHECK(service.commit(p,pending,reply)==OwnerLogWrite::Denied && store.generation==7);
 	CHECK(!service.list(p,list,gen) && !gen && !list[1].id);
 	std::cout<<"OATH manager service PASS\n";
 }
