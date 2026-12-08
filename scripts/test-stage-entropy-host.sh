@@ -24,6 +24,19 @@ for mode in minimal integrated; do
 done
 KEYCORE_ENTROPY_STAGE="$work/minimal" sh "$root/scripts/test-vault-entropy-host.sh"
 KEYCORE_ENTROPY_STAGE="$work/minimal" sh "$root/scripts/test-mse-entropy-host.sh"
+# 自己署名証明書の生成で失敗を握り潰さず、所有鍵と途中出力を解放・消去する。
+python3 - "$work/minimal/src/fido/fido.c" "$work/cert_entropy_under_test.inc" <<'PYCODE'
+import sys
+from pathlib import Path
+text = Path(sys.argv[1]).read_text()
+start = text.index('static int x509_create_cert(')
+end = text.index('\n}\n', start) + 2
+Path(sys.argv[2]).write_text(text[start:end] + '\n')
+PYCODE
+for compiler in gcc clang; do
+	"$compiler" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie -I"$work" "$root/tests/cert_entropy_fault.c" -o "$work/cert-entropy-$compiler"
+	"$work/cert-entropy-$compiler"
+done
 # 上流設定ファイルを変更していないことを確認する。
 cmp "$work/original.h" "$PICO_FIDO_DIR/$config"
 printf 'NOT RUN: ARM link, CTAP end-to-end, hardware entropy evaluation\n'
