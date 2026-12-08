@@ -17,6 +17,7 @@ class BuildWslTest(unittest.TestCase):
 		(self.root/'scripts').mkdir()
 		(self.root/'fake-bin').mkdir()
 		shutil.copy(ROOT/'scripts/build-wsl.sh', self.root/'scripts/build-wsl.sh')
+		shutil.copy(ROOT/'scripts/build-ss44-m4.sh', self.root/'scripts/build-ss44-m4.sh')
 		self.write('scripts/upstream-lock.sh', '')
 		self.write('scripts/fetch-upstream.sh', '#!/bin/sh\nexit 0\n')
 		self.write('scripts/reserve-keymap-flash.py', 'import sys\nassert len(sys.argv) == 4\n')
@@ -58,9 +59,19 @@ printf '%s' "$name" > "build/$name/pico_fido.uf2"
 		self.write('scripts/build-ss44-initial.sh', '''#!/bin/sh
 set -eu
 [ "${KEYCORE_PICO_FIDO_LOCAL_PRESENCE:-0}" = 0 ]
-name=external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
-mkdir -p "build/$name"
-printf initial > "build/$name/pico_fido.uf2"
+[ "${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}" = 0 ]
+if [ "${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}" = 1 ]; then
+	[ "$KEYCORE_SS44_NKRO_PREVIEW" = 1 ] && [ "$KEYCORE_SS44_COMBO_MACRO_PREVIEW" = 1 ] && [ "$KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW" = 1 ] && [ "$KEYCORE_RUNTIME_STACK_EVALUATION" = 1 ] && [ "$KEYCORE_STACK_USAGE_REPORT" = 1 ] || exit 1
+	[ "${MOCK_FAIL:-0}" = 0 ] || exit 7
+	name=external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
+	mkdir -p "build/$name"
+	printf m4 > "build/$name/pico_fido.uf2"
+	printf '{}' > "build/$name/history48-manifest.json"
+else
+	name=external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
+	mkdir -p "build/$name"
+	printf initial > "build/$name/pico_fido.uf2"
+fi
 ''')
 		subprocess.run(['git','init','-q',str(self.root)], check=True)
 		subprocess.run(['git','-C',str(self.root),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','fixture'], check=True)
@@ -101,6 +112,19 @@ printf initial > "build/$name/pico_fido.uf2"
 		latest = self.verify(13)
 		self.assertEqual((latest/'keycore-pico-local-presence-evaluation.uf2').read_text(),'pico-integrated-local-presence')
 		self.assertTrue((latest/'keycore-ss44-initial-unified-evaluation.uf2').is_file())
+
+	def test_m4(self):
+		result = self.run_build('m4')
+		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+		latest = self.verify(1)
+		self.assertEqual((latest/'keycore-ss44-m4-unified-evaluation.uf2').read_text(),'m4')
+		self.assertEqual((latest/'history48-manifest.json').read_text(),'{}')
+		subprocess.run(['sha256sum','-c','SHA256SUMS'],cwd=latest,check=True,capture_output=True)
+		self.assertFalse((self.root/'build/pico-minimal').exists())
+		before = latest.resolve()
+		self.env['MOCK_FAIL']='1'
+		self.assertEqual(self.run_build('m4').returncode,7)
+		self.assertEqual(latest.resolve(),before)
 
 
 if __name__ == '__main__':
