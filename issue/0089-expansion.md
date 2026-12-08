@@ -1,7 +1,7 @@
 # 0089 M4 RP2040で実現可能な機能拡張
 
 状態: 作業中
-進捗: RP2040共通機能・限定製品構成を継続。OATH Manager/HID共通接続・局所結合試験合格。Secure製品条件未成立、製品接続残り。
+進捗: OATH Manager/HID共通接続・用途限定解除世代の局所試験合格。物理キー・製品USB・保護保存接続残り。
 
 ## 方針
 
@@ -265,3 +265,8 @@ cc23388/dacb960/344364d: KCIX v1（24〜1112B）の共通C++/JS形式、全件�
 - Managerサービス結合試験も同条件で両方PASS。模擬Store/USB/計算処理を使用し、HOTP保存確定後の送信、表示・コピー・HID共通取得間隔、認証・物理承認、USB世代変更拒否、TOTP配送中止、再実行拒否を確認。試験ソースblob f9fb60da133b78653b5a23b0f498936efd5e4ea5を照合。Mbed TLSの消去関数はホスト既設3.6.5を使用し、固定依存ソース試験とは区別する。
 - 未完了: 全体CMake/固定依存ホスト回帰、製品USB・物理キー・保護Store接続、ARM生成、実機受入。共通接続の局所検証完了と製品有効化を区別する。
 
+## 2026-12-08 物理OTP出力の用途限定解除世代
+
+[b341a4f](https://github.com/hatolife/keycore/commit/b341a4f045f423d92dd0074a251c1981f9d66c89) でManagerSecretLifecycleに用途限定解除ごとの64bit識別番号を追加。ロック・期限切れ・設定変更・接続失効では解除番号を無効化し、再解除で旧番号を復活させない。旧番号指定での鍵借用は現在の解除を破棄せず拒否。番号の確認だけでは無操作期限を延長しない。既存の別用途鍵分離・切断時ロック設定を維持する。新規manager_feature_lease試験を固定依存用スクリプトに登録。
+
+GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic のASan/UBSanおよびRelease各PASS、既存OATH Managerサービス結合試験も両コンパイラASan/UBSan PASS。ホスト既設libmbedcrypto.so.16の消去関数と宣言用ヘッダーを使用。変更ヘッダーと新規試験のblobをローカル試験対象と照合済み。固定依存スクリプト全体・ARM・実機は未実施。物理選択から共有Flash排他・同一解除世代・HID配送への製品接続は残る。製品Secure/OATHは有効化しない。
