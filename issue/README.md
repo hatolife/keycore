@@ -143,7 +143,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0070](0070-oath-hardware.md) | M4 | TOTP/HOTPの実機検証 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0113](0113-m4-hardware-acceptance.md) |
 | [0071](0071-entropy-hardware.md) | M4 | 乱数源・補助エントロピーの実機評価 | 未着手 | 拡張スタック隔離ROSC ARM3構成生成・境界照合済み。実機測定待ち。 | [0113](0113-m4-hardware-acceptance.md) |
 | [0072](0072-manager-hardware.md) | M1/M2/M3 | Managerと実認証器の連携検証 | 完了 | 残作業を0110（M3残作業）へ移管し管理上完了。未実施・未合格の受入条件は移管先で継続。 | [0064](0064-hardware-validation.md) |
-| [0073](0073-runtime-memory-hardware.md) | M4 | 初期構成の実行時RAM・安定性評価 | 作業中 | 新version 3評価UF2/ELF再生成・境界検査・WSL診断資料集約済み。実機高水位・割当故障/並行負荷・長時間試験未実施。 | [0113](0113-m4-hardware-acceptance.md) |
+| [0073](0073-runtime-memory-hardware.md) | M4 | 初期構成の実行時RAM・安定性評価 | 作業中 | Tap優先/Manager UI更新のversion 3評価UF2/ELF生成・境界検査済み。実機高水位・割当故障/並行負荷・長時間試験未実施。 | [0113](0113-m4-hardware-acceptance.md) |
 | [0074](0074-secret-memory-hardware.md) | M4 | 秘密情報寿命・消去の実機評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0113](0113-m4-hardware-acceptance.md) |
 | [0075](0075-keyboard-repository-policy.md) | M2/M3 | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
 | [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | オフライン対応一覧・暗号化進捗・限定公式リンク・台帳ID別候補絞込み合格。安定個体ID連携・実ブラウザ暗号受入残り。 | [0032](0032-credential-inventory.md) |
@@ -171,7 +171,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0098](0098-rp2040-anchor-feasibility.md) | M4 | RP2040用保護保存・外部アンカー成立性評価 | 完了 | RP2040の資源・脅威・候補・寿命/費用評価完了。製品採用なし、独立アンカー実装・採用判断は0092へ移管。 | [0089](0089-expansion.md) |
 | [0099](0099-vial-extended-import.md) | M4 | Vial追加設定・未対応割当の移行 | 完了 | KCIX v3/v4・Split v3・対応可能割当の移行、ホスト回帰・ARM生成合格。未対応の挙動は明示、実機受入は0113へ移管。 | [0089](0089-expansion.md) |
 | [0100](0100-presence-expansion.md) | M4 | 追加物理承認方式と保護設定の製品統合 | 作業中 | 0007の追加物理承認・保護設定・動的方針・追加製品回帰を継承。 | [0089](0089-expansion.md) |
-| [0101](0101-ss44-expansion-integration.md) | M4 | SS44追加機能の製品統合 | 作業中 | SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。Tap優先KCIX/Manager/履歴ホスト合格。通常製品配線/資源・最新ARM残り。実保護Storeは0114。 | [0089](0089-expansion.md) |
+| [0101](0101-ss44-expansion-integration.md) | M4 | SS44追加機能の製品統合 | 作業中 | SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。Tap優先・Manager UI更新の関連GCC/Clang回帰・M4計測ARM合格。通常製品配線/資源・実機残り。実保護Storeは0114。 | [0089](0089-expansion.md) |
 | [0102](0102-final-regression.md) | M3 | 最終回帰・実ブラウザHTTP受入（M1〜M3引継ぎ） | 作業中 | b32fe6bのhost完走・GCC/Clang ASan/UBSan各187件・ブラウザ模擬回帰合格。実Origin・固定上流・実機受入残り。 | [0112](0112-m3-remaining.md) |
 | [0103](0103-wsl-acceptance.md) | M3 | WSL実環境一括ビルド受入（M1〜M3引継ぎ） | 作業中 | Linux all 13 UF2照合済み。実WSL basic/allの実行・結果記録待ち。 | [0112](0112-m3-remaining.md) |
 | [0104](0104-hardware-acceptance.md) | M3 | 初期実機受入の集約（M1〜M3引継ぎ） | 作業中 | 旧0064の初期実機受入を継承。子6件の結果・未採用理由・不具合対応の集約待ち。 | [0112](0112-m3-remaining.md) |
