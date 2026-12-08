@@ -2,6 +2,7 @@
 #include <keycore/manager_http_secure_owner_page.hpp>
 #include <bound_registry_records.hpp>
 #include <manager_vault_snapshot.hpp>
+#include <vault_key.hpp>
 #include <cstdlib>
 #include <iostream>
 using namespace keycore;
@@ -13,12 +14,14 @@ struct Store {
 	using Format=VaultSnapshot<N,4>; using Records=Format::Records;
 	Format format{{{{1,32},{2,OathRecordBytes},{3,OathRecordBytes},{4,OathBindingImage<4>::Bytes}}}};
 	SecretBuffer<N> image;
-	std::uint32_t generation=0; OwnerLogWrite result=OwnerLogWrite::Saved; bool fault=false, revoke=false; unsigned loads=0; bool& permit;
+	std::uint32_t generation=0; OwnerLogWrite result=OwnerLogWrite::Saved; bool fault=false, revoke=false; unsigned loads=0; bool& permit; const SecretBuffer<32>* expectedKey=nullptr;
 	explicit Store(bool& p):permit(p){}
-	template<class A,class G> bool load(SecretBuffer<N>& out,std::uint32_t& gen,const SecretBuffer<32>&,A&,G guard){ ++loads; if(fault || !generation || !guard()){ return false; } std::copy_n(image.data(),N,out.data()); gen=generation; return true; }
+	template<class A,class G> bool load(SecretBuffer<N>& out,std::uint32_t& gen,const SecretBuffer<32>& dek,A&,G guard){ ++loads; if(!keyMatches(dek) || fault || !generation || !guard()){ return false; } std::copy_n(image.data(),N,out.data()); gen=generation; return true; }
+	bool keyMatches(const SecretBuffer<32>& dek) const{ return !expectedKey || std::equal(dek.data(),dek.data()+dek.size(),expectedKey->data()); }
 	bool decode(Records& records,const SecretBuffer<N>& snapshot){ return format.decode(records,snapshot); }
-	template<class A,class R,class G> OwnerLogWrite provision(const SecretBuffer<32>&,const Records& records,A&,R&,G guard){ if(generation){ return OwnerLogWrite::Conflict; } if(!guard() || !format.encode(image,records)){ return OwnerLogWrite::Failed; } generation=1; return OwnerLogWrite::Saved; }
-	template<class A,class R,class G> OwnerLogWrite replace(std::uint32_t expected,const SecretBuffer<32>&,const Records& records,A&,R&,G guard){
+	template<class A,class R,class G> OwnerLogWrite provision(const SecretBuffer<32>& dek,const Records& records,A&,R&,G guard){ if(!keyMatches(dek)){ return OwnerLogWrite::Failed; } if(generation){ return OwnerLogWrite::Conflict; } if(!guard() || !format.encode(image,records)){ return OwnerLogWrite::Failed; } generation=1; return OwnerLogWrite::Saved; }
+	template<class A,class R,class G> OwnerLogWrite replace(std::uint32_t expected,const SecretBuffer<32>& dek,const Records& records,A&,R&,G guard){
+		if(!keyMatches(dek)){ return OwnerLogWrite::Failed; }
 		if(fault){ return OwnerLogWrite::Uncertain; } if(expected!=generation){ return OwnerLogWrite::Conflict; } if(!guard()){ return OwnerLogWrite::Denied; }
 		if(result==OwnerLogWrite::Saved || result==OwnerLogWrite::Uncertain){ CHECK(format.encode(image,records)); ++generation; }
 		if(result==OwnerLogWrite::Uncertain){ fault=true; } if(revoke){ permit=false; } return result;
@@ -138,4 +141,39 @@ void testHttp(){
 	put(body.data()+1,3,4); put(body.data()+5,0,8); prepare(); auth(); CHECK(coordinator.physical(3,now())); CHECK(commit()==S::Ok && complete() && store.generation==4);
 	CHECK(list()==S::Ok && get(0,4)==4 && !out[24]); lifecycle.lockManager(); CHECK(!page.permit(p) && !complete()); CHECK(list()==S::Denied && !written); complete();
 }
-int main(){ testBindings(); testHttp(); std::cout<<"OATH bound Manager PASS\n"; }
+void testDerivedKey(){
+	SecretBuffer<32> root,dek,other,zero; for(unsigned i=0;i<32;++i){ root.data()[i]=static_cast<std::uint8_t>(i+1); }
+	const std::array<std::uint8_t,16> vaultId{{0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x1f}};
+	const OathVaultKey key(vaultId,0x10203040u);
+	const std::array<std::uint8_t,32> expected{{0x58,0x78,0x42,0x9c,0x37,0x4d,0x82,0x20,0x1c,0xf4,0xe2,0xe8,0x36,0x70,0xbd,0x02,0xd8,0xc4,0x62,0x7d,0xb0,0x4d,0x4f,0xa5,0xd8,0x83,0xc0,0xe0,0x6e,0x55,0x44,0xa4}};
+	CHECK(key.derive(dek,root) && std::equal(expected.begin(),expected.end(),dek.data()));
+	CHECK(!key.derive(root,root) && root.data()[0]==1);
+	CHECK(OathVaultKey(vaultId,0x10203041u).derive(other,root) && !std::equal(expected.begin(),expected.end(),other.data()));
+	auto different=vaultId; different[0]^=1; CHECK(OathVaultKey(different,0x10203040u).derive(other,root) && !std::equal(expected.begin(),expected.end(),other.data()));
+	CHECK(!key.derive(other,zero) && std::equal(other.data(),other.data()+other.size(),zero.data()));
+	CHECK(!OathVaultKey({},1).derive(other,root) && !OathVaultKey(vaultId,0).derive(other,root));
+	// 初回登録・Manager・用途限定解除から同じOATH鍵だけを保存庫へ渡す。
+	bool permit=true; Store store(permit); store.expectedKey=&dek; Dummy aead,rng; const auto guard=[&](){ return permit; };
+	using Registry=OathBoundRegistryRecords<2,4>; using Vault=OathRegistryVault<N,2,Store,Dummy,Dummy,decltype(guard),Registry>;
+	const Registry registry({0x53533434u,5,44,0x3fffffu&~((1u<<18)|(1u<<20)|(1u<<21))});
+	Vault wrong(store,root,aead,rng,guard,registry); CHECK(wrong.provisionEmpty({{1,2,3,4}})==OwnerLogWrite::Failed);
+	Vault vault(store,dek,aead,rng,guard,registry); CHECK(vault.provisionEmpty({{1,2,3,4}})==OwnerLogWrite::Saved);
+	SecretBuffer<OathRecordBytes> a; make(a,'a',OathKind::Hotp); std::uint64_t id=0; CHECK(vault.insert(1,a,id)==OwnerLogWrite::Saved && id==1 && vault.setBinding(2,0,3,id)==OwnerLogWrite::Saved);
+	ManagerAccess access({true,true,true}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner);
+	std::uint64_t ms=100; const auto clock=[&](){ return ms; }; const auto now=[&](){ return static_cast<std::uint32_t>(ms); };
+	const auto calculate=[](std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t counter,unsigned,std::uint32_t& code){ code=static_cast<std::uint32_t>(counter); return true; };
+	using Service=OathManagerService<N,2,Store,Dummy,Dummy,decltype(clock),decltype(calculate),Registry,OathVaultKey>;
+	Service service(access,owner,coordinator,lifecycle,store,aead,rng,clock,calculate,registry,key);
+	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer p{1,access.generation(),ManagerTransport::VerifiedHttps,true,1}; const auto login=owner.beginLogin(1,p.transport,now()); CHECK(login && owner.complete(1,login,true,now()));
+	const auto loadRoot=[&](SecretBuffer<32>& out){ std::copy_n(root.data(),root.size(),out.data()); return true; };
+	CHECK(lifecycle.unlockManager(1,now,guard,loadRoot)); CHECK(lifecycle.configureFeature(true,false,{100000,200000}));
+	Service::Entries entries{}; std::uint32_t generation=0; CHECK(service.list(p,entries,generation) && generation==3 && entries[0].id==1);
+	CHECK(!lifecycle.featureLease(now())); OathKeyBindings<4> bindings;
+	CHECK(lifecycle.unlockFeature(1,now,guard,loadRoot)); CHECK(!service.syncPhysicalBindings(bindings,guard) && !lifecycle.featureLease(now()));
+	CHECK(lifecycle.unlockFeature(1,now,guard,[&](auto& out){ return key.derive(out,root); })); CHECK(service.syncPhysicalBindings(bindings,guard) && bindings.lookup(0,3)==1);
+	std::uint64_t usb=1; HidPort port(usb); OathHidSession<HidPort,ManagerWriteCoordinator> hid(port,coordinator);
+	const auto sample=[&](std::uint64_t pressed){ ++ms; return service.samplePhysicalHid(bindings,pressed,hid,[&](){ return usb; },[](){ return 0u; },guard); };
+	CHECK(!sample(0) && !sample(1u<<3) && sample(0) && hid.blocked() && store.generation==4); hid.cancel();
+	CHECK(service.list(p,entries,generation) && generation==4 && entries[0].id==1);
+}
+int main(){ testBindings(); testHttp(); testDerivedKey(); std::cout<<"OATH bound Manager PASS\n"; }
