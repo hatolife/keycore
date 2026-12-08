@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 初期統合ホスト108+30件、修正後SS44 Clang ASan/UBSan 30件、Vial実ブラウザ4件、共通UF2生成・照合成功。未実施試験は継続追跡。
+進捗: 12/8固定ソース共通127・SS44標準30/拡張5、Configurator/Vial/WebHID実ブラウザ35件合格。Manager Origin・固定上流・ARM残り。
 
 - [x] scripts/test-local.sh all: GCC/Clang C++14警告エラー化・ASan/UBSan各7/7、ステージング1/1、Vial変換2/2、PCクライアント2/2、GUI1/1。計20実行成功。
 - [x] SS44外部CMakeプロジェクトのホストCTest 1/1成功 (0019)。
@@ -167,3 +167,11 @@ ARM生成要求: [run 46979534393](https://github.com/hatolife/keycore/actions/r
 ## 2026-12-08 完了範囲・残作業の整理
 
 0014の初期対応範囲の先行管理完了に伴い、本チケットの親を0089へ変更する。既存の未実装・未検証項目と進捗を維持し、初期構成に残る受入条件も引き続き追跡する。
+
+## 2026-12-08 M1〜M3のホスト回帰
+
+生成専用ソースrun [47959535716](https://github.com/hatolife/keycore/actions/runs/47959535716)、artifact 16121893739、生成コミット d5d2f44d4b1d483ded0305768d4004112f279ce5（main 9cbfa6b25e493232a30ab2e4ac64ea8d78f71fdf）のアーカイブSHA256 `12e14ba3d3dc214bd26c03997eef915fb4d5be4ce02c2c63eb325abf395f780b` を照合。通常GCC 14.2 C++14厳格警告で共通127/127、SS44標準30/30、SS44拡張5/5、KCH/KCE compact相互運用PASS。時間制限で一括shを分割実行し、一括の終了コード0とはしていない。チケット一覧--check、一覧生成6/6、合成ステージ1/1、WSL/build-auth構文検査成功。
+
+Chromium/Playwright: オフライン3/3、Vial5/5、汎用配置4/4、オンラインWebHID模擬23/23 PASS。Manager実ブラウザ試験は模擬fetchの7ケースを通過した後、ブラウザ生成Originの検査でERR_BLOCKED_BY_ADMINISTRATORにより停止。管理者制限は回避せず、当該試験全体は未完了。Node.js Manager設定等の局所試験は合格。固定上流・OpenPGP.jsは依存不足、未完のPython試験・全体sanitized・新ARM生成・実機は別途追跡する。
+
+並行main更新に伴い、Pico実ボード結合試験対象4ファイルのblob一致を確認し試験を追加した。全体試験は上記固定ソースの結果であり並行更新後のmain全体を保証しない。

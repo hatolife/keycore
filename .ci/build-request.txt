@@ -1,0 +1,3 @@
+M1-M3 ARM generation only
+main 6a173bc7f103386b4103c9eca19d2c7a146ee1b8
+variant=initial

@@ -36,7 +36,7 @@ def stage(source, destination, with_ncm=False):
 		if blob(raw) != expected:
 			raise ValueError('unexpected TinyUSB blob: '+name)
 		files[name] = raw.decode('utf-8')
-	dcd = replace_once(files['src/device/dcd.h'], '  uint8_t event_id;\n', '  uint8_t event_id;\n  uint32_t keycore_generation, keycore_setup;\n')
+	dcd = replace_once(files['src/device/dcd.h'], '  uint8_t event_id;\n', '  uint8_t event_id;\n  uint32_t keycore_generation, keycore_setup;\n#if defined(KEYCORE_OATH_HID) && KEYCORE_OATH_HID\n  uint64_t keycore_oath_ticket;\n#endif\n')
 	usbd = replace_once(files['src/device/usbd.c'], '#include "device/dcd.h"\n', '#include "device/dcd.h"\n#include "usb_save_hooks.h"\n')
 	usbd = replace_once(usbd, '  TU_ASSERT(osal_queue_send(_usbd_q, event, in_isr));', '''  dcd_event_t stamped = *event;
   if (event->event_id == DCD_EVENT_XFER_COMPLETE) {
@@ -46,13 +46,23 @@ def stage(source, destination, with_ncm=False):
     event->event_id == DCD_EVENT_BUS_RESET || event->event_id == DCD_EVENT_UNPLUGGED ||
     event->event_id == DCD_EVENT_SUSPEND || event->event_id == DCD_EVENT_RESUME,
     &stamped.keycore_generation, &stamped.keycore_setup);
+#if defined(KEYCORE_OATH_HID) && KEYCORE_OATH_HID
+  stamped.keycore_oath_ticket = 0;
+  if (event->event_id == DCD_EVENT_XFER_COMPLETE) {
+    stamped.keycore_oath_ticket = keycore_usb_oath_stamp(event->xfer_complete.ep_addr);
+  }
+#endif
   TU_ASSERT(osal_queue_send(_usbd_q, &stamped, in_isr));''')
 	usbd = replace_once(usbd, '        // Process control request\n', '''        keycore_usb_setup_event(event.keycore_generation, event.keycore_setup,
           event.setup_received.bmRequestType, event.setup_received.bRequest,
           event.setup_received.wValue, event.setup_received.wIndex, event.setup_received.wLength);
         // Process control request
 ''')
-	usbd = replace_once(usbd, '        if (0 == epnum) {\n          usbd_control_xfer_cb(', '''        if (0 == epnum) {
+	usbd = replace_once(usbd, '        if (0 == epnum) {\n          usbd_control_xfer_cb(', '''#if defined(KEYCORE_OATH_HID) && KEYCORE_OATH_HID
+        keycore_usb_oath_transfer(event.keycore_oath_ticket, ep_addr,
+          event.xfer_complete.result == XFER_RESULT_SUCCESS, event.xfer_complete.len);
+#endif
+        if (0 == epnum) {
           keycore_usb_transfer_event(event.keycore_generation, event.keycore_setup, ep_addr,
             event.xfer_complete.result == XFER_RESULT_SUCCESS, event.xfer_complete.len);
           usbd_control_xfer_cb(''')
