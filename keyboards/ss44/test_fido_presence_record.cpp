@@ -65,4 +65,15 @@ void testSettingsValidation(){
 	assert(!board.accepts({}) && board.accepts({{PresenceMode::Key,1,0}}));
 	assert(!unavailable.accepts({}) && !unvalidated.accepts({}));
 }
-int main(){ testRoundTrip(); testInvalid(); testSettingsValidation(); }
+void testReservedKeys(){
+	const FidoPresenceConfig initial{};
+	assert(initial.withinReservedKeys(FidoCaptureMask));
+	assert(!initial.withinReservedKeys(0));
+	const FidoPresenceConfig key{{PresenceMode::Key,1,0}};
+	const FidoPresenceConfig chord{{PresenceMode::Chord,3,0}};
+	const FidoPresenceConfig any{{PresenceMode::Any,0,0}};
+	assert(key.valid(ConfigApprovalKeys) && !key.withinReservedKeys(FidoCaptureMask));
+	assert(key.withinReservedKeys(3) && chord.withinReservedKeys(3) && !chord.withinReservedKeys(1));
+	assert(any.valid(ConfigApprovalKeys) && !any.withinReservedKeys(FidoCaptureMask) && any.withinReservedKeys(ConfigAllowedKeys));
+}
+int main(){ testRoundTrip(); testInvalid(); testSettingsValidation(); testReservedKeys(); }
