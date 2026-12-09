@@ -69,4 +69,40 @@ function createHistoryRestoreClient(request,reauthenticate){
 	async function cancel(){begin('reserved','authorized','cancelOnly');stage='uncertain';let r;try{r=await post('cancel',target());if(r.length){throw Error('Invalid cancellation');}clear('idle');}finally{if(r)r.fill(0);busy=false;}}
 	return {prepare,authenticate,commit,status,cancel,state:()=>stage,invalidate(){active=false;clear('retired');if(typeof request.abort==='function')request.abort();}};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={decodeHistoryRestorePreview,createHistoryRestoreHttpRequest,createHistoryRestoreClient};}
+// 信頼済みSecure画面から受け取った確定一覧と暗号化転送を使用する。ファイルの復号・個体確認・事前バックアップは呼出し側が担当する。
+function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
+	if(!Number.isInteger(revision)||revision<=0||revision>0xffffffff||!Array.isArray(entries)||!entries.length||entries.length>10||typeof prepareTransfer!=='function'||client.state()!=='idle'){throw Error('Invalid restore context');}
+	const rows=entries.map(x=>Object.freeze({id:x.id,flags:x.flags,name:x.name}));
+	if(rows.some(x=>!Number.isInteger(x.id)||x.id<=0||x.id>0xffffffff||!Number.isInteger(x.flags)||x.flags<0||x.flags>15||typeof x.name!=='string')||new Set(rows.map(x=>x.id)).size!==rows.length){throw Error('Invalid restore entries');}
+	const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
+	const destination=el('select'),label=el('label','復元先 '),prepare=el('button','復元候補を取得'),status=el('p','復元先を明示的に選択してください。'),diff=el('ul'),confirm=el('input'),confirmation=el('label',' 上記の変更を確認しました'),auth=el('button','再認証'),commit=el('button','物理承認後に確定'),cancel=el('button','予約を取消'),check=el('button','結果確認');
+	const describe=x=>((x.flags&1)?'プロファイル':'履歴')+' #'+x.id+' '+(x.name||'（名称なし）')+((x.flags&2)?' [現用]':'')+((x.flags&4)?' [保護]':'')+((x.flags&8)?' [復帰必須]':'');
+	function option(value,text){const o=el('option',text);o.value=String(value);destination.append(o);}
+	option('','選択してください');option(0,'空き枠に追加');for(const x of rows){if(!(x.flags&14))option(x.id,'上書き：'+describe(x));}destination.value='';label.append(destination);confirm.type='checkbox';confirmation.append(confirm);
+	for(const b of [prepare,auth,commit,cancel,check])b.type='button';status.setAttribute('role','status');
+	root.replaceChildren(el('h2','単一履歴の復元'),el('p','改訂 '+revision+'。現用・保護・復帰必須の項目は上書きできません。事前バックアップと個体確認が必要です。'),label,prepare,status,diff,confirmation,auth,commit,cancel,check);
+	let active=true,busy=false,done=false,view=null,matched=false;
+	function target(){if(destination.value==='')return null;const id=Number(destination.value);return String(id)===destination.value&&(id===0||rows.some(x=>x.id===id&&!(x.flags&14)))?id:null;}
+	function sync(){const s=client.state(),locked=!active||busy||done;destination.disabled=locked||s!=='idle';prepare.disabled=destination.disabled||target()===null;confirm.disabled=locked||!matched||s!=='reserved';auth.disabled=confirm.disabled||!confirm.checked;commit.disabled=locked||!matched||!confirm.checked||s!=='authorized';cancel.disabled=locked||!['reserved','authorized','cancelOnly'].includes(s);check.disabled=locked||!['pending','uncertain'].includes(s);}
+	function finish(message){done=true;view=null;matched=false;confirm.checked=false;diff.replaceChildren();destination.replaceChildren();status.textContent=message;}
+	function clear(){if(!active)return;active=false;view=null;matched=false;client.invalidate();root.replaceChildren();}
+	async function run(task,failure){if(!active||busy||done)return;busy=true;sync();try{await task();}catch(e){if(active)failure();}finally{busy=false;if(active)sync();}}
+	function show(v){
+		matched=v.before.length===rows.length&&v.before.every(x=>rows.some(y=>x.id===y.id&&x.flags===y.flags&&x.name===y.name));
+		if(!matched){status.textContent='取得済みの一覧と差分が一致しません。予約を取消し、一覧を再取得してください。';return;}
+		diff.append(el('li','有効データ '+v.beforeBytes+' → '+v.afterBytes+' B / 履歴 '+v.history+'枠 / プロファイル '+v.profiles+'枠'));
+		for(const x of v.before){const y=v.after.find(z=>z.id===x.id);diff.append(el('li',x.id===v.destination?'上書き：'+describe(x)+' → '+describe(y):'維持：'+describe(x)));}
+		for(const x of v.after){if(!v.before.some(y=>y.id===x.id))diff.append(el('li','追加：'+describe(x)));}
+		status.textContent='差分を確認し、再認証してください。予約には期限があります。';
+	}
+	function result(code){if(code===1){status.textContent='保存中。確定を再送せず結果を確認してください。';return;}finish(code===2?'保存完了。確定一覧を再取得してください。':code===3?'変更なし。確定一覧を再取得してください。':'未完了・結果不明 ('+code+')。再送せず本体を確認してください。');}
+	function unknown(){status.textContent='通信失敗。確定を再送せず結果を確認してください。';}
+	destination.onchange=confirm.onchange=sync;
+	prepare.onclick=()=>{if(prepare.disabled)return;const id=target();if(id===null)return;return run(async()=>{let cipher;try{status.textContent='暗号化転送を準備中。';cipher=await prepareTransfer(revision,id);if(!active)return;view=await client.prepare(revision,id,cipher);if(active)show(view);}finally{if(cipher instanceof Uint8Array)cipher.fill(0);}},()=>finish('準備失敗。再送せず確定一覧と接続を確認してください。'));};
+	auth.onclick=()=>{if(auth.disabled)return;return run(async()=>{const ok=await client.authenticate(view);if(active)status.textContent=ok?'再認証済み。新しい物理承認を行ってから確定してください。':'再認証失敗。予約を取消してください。';},()=>{status.textContent='再認証失敗。予約を取消してください。';});};
+	commit.onclick=()=>{if(commit.disabled)return;return run(async()=>{const code=await client.commit(view,true);if(active)result(code);},unknown);};
+	check.onclick=()=>{if(check.disabled)return;return run(async()=>{const code=await client.status();if(active)result(code);},unknown);};
+	cancel.onclick=()=>{if(cancel.disabled)return;return run(async()=>{await client.cancel();if(active)finish('予約を取消しました。確定一覧を再取得してください。');},unknown);};
+	sync();return {clear};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={decodeHistoryRestorePreview,createHistoryRestoreHttpRequest,createHistoryRestoreClient,mountHistoryRestore};}
