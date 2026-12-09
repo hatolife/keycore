@@ -101,7 +101,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0028](0028-manager-authentication.md) | M4 | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録/復旧HTTP/UI・予約付き再認証のホスト合格。個体鍵保存参照実装を追加。製品アンカー/操作発行残り。 | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | M1/M2/M3 | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | M4 | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | Vault試験CA往復9・CSR/外部鍵5・CTAP40・ARM3構成・収集UI合格。本番CA/旧形式・製品通信・実機残り。 | [0089](0089-expansion.md) |
-| [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | KCH/KCE v2と入力拡張の暗号化バックアップ往復合格。製品アンカー/入出力・復元GUI残り。 | [0024](0024-local-management.md) |
+| [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP合格。保護鍵混合復号・実file://・製品暗号転送/配線残り。 | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP/TLS鍵失効・乱数失敗時消去・用途限定解除世代を局所検証。製品統合・実機残り。 | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | M3/M4 | キーボード設定の世代管理・試験適用・復元 (D) | 完了 | 基本履歴管理・差分表示・RAM試験適用/復帰・ホスト/ARM完了。v2拡張0082、実ブラウザ0022、実機0067/0072/0073。 | [0024](0024-local-management.md) |
