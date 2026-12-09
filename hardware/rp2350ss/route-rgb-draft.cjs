@@ -103,7 +103,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		}
 		if(end<0)return null;let p=[];for(let k=end;k!==-1;k=P[k])p.push([k%X,Math.floor(k%N/X),Math.floor(k/N)]);p.reverse();return p.filter((v,i)=>i===0||i===p.length-1||v.some((x,j)=>x-p[i-1][j]!==p[i+1][j]-x))
 	}
-	function route(a,b,w,critical,onlyTop=false){
+	function route(a,b,w,critical,onlyTop=false,layerMask=7){
 		const wide=!!options.wideEndpoints&&(!options.wideLocalOnly||localPhase);
 		if(onlyTop&&a.mask===1&&b.mask===1&&!escape.has(a.tag)&&!escape.has(b.tag)){
 			const outward=(p)=>{let x=p.p.x,y=p.p.y;if(p.f.ref==="U1"){let dir=Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];return [p.c,...[.35,.5,.65,.8,1].map(t=>world(p.f,x+dir[0]*t,y+dir[1]*t))]}return [p.c,...[[.35,0],[-.35,0],[0,.35],[0,-.35],[.6,0],[-.6,0],[0,.6],[0,-.6]].map(([u,v])=>[round(p.c[0]+u),round(p.c[1]+v)])]};
@@ -119,7 +119,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			if(options.exactLocalOnly)return false;
 		}
 		const net=a.net,ea=escape.get(a.tag)||a,eb=escape.get(b.tag)||b,core=a.c[1]<CUT&&b.c[1]<CUT,[B,V]=masks(net,w,core);
-		if(onlyTop){B.fill(1,N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);const reach=wide?.65:.15,steps=wide?7:1;for(let x=x0-steps;x<=x0+steps;x++)for(let y=y0-steps;y<=y0+steps;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>reach)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
+		if(onlyTop){B.fill(1,N);V.fill(1)}if(layerMask!==7){for(let z=0;z<3;z++)if(!(layerMask&(1<<z)))B.fill(1,z*N,(z+1)*N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);const reach=wide?.65:.15,steps=wide?7:1;for(let x=x0-steps;x<=x0+steps;x++)for(let y=y0-steps;y<=y0+steps;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>reach)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
 		let ca=choices(ea),cb=choices(eb);if(!ca.length||!cb.length)return false;
 		const attempts=[];if(wide)attempts.push([ca,cb]);for(const s of ca.slice(0,2))for(const g of cb.slice(0,2))attempts.push([s,g]);
 		for(const [s,g] of attempts){
@@ -215,11 +215,35 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const clockOrder=options.clockLocalOrder||[0,1,2,3,4,5];
 	if(clockOrder.length!==6||new Set(clockOrder).size!==6||clockOrder.some(i=>!Number.isInteger(i)||i<0||i>=6))throw Error("invalid clock local order");
 	for(const i of clockOrder)local(...clockLocal[i],true);
+	// 両端のビアとc層枝線を一括試行し、失敗時は全銅箔を戻す。
+	function innerPowerLink(p,q,w){
+		const saved=[objects.length,tracks.length,vias.length],old=new Map(escape);
+		const rollback=()=>{objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];escape.clear();for(const [k,v] of old)escape.set(k,v)};
+		function sites(p){
+			const out=[];
+			for(const r of [.55,.7,.85,1,1.2,1.4,1.6,1.8])for(let a=0;a<360;a+=30){
+				const z=[round(p.c[0]+r*Math.cos(a*Math.PI/180)),round(p.c[1]+r*Math.sin(a*Math.PI/180))];
+				if(allowed(cap(p.c,z,w/2,p.net,1,"track","inner-power"))&&allowed(cap(z,z,vr,p.net,7,"via","inner-power")))out.push(z);
+			}return out;
+		}
+		const aa=sites(p),bb=sites(q),pairs=[];
+		for(const a of aa)for(const b of bb)if(dist(a,b)>=.55)pairs.push({a,b,cost:dist(p.c,a)+dist(q.c,b)+dist(a,b)});
+		pairs.sort((a,b)=>a.cost-b.cost);
+		for(const {a,b} of pairs.slice(0,12)){
+			rollback();
+			addTrack(p.net,0,p.c,a,w,"power-inner-escape");addVia(p.net,a,"power-inner-escape");
+			if(!allowed(cap(q.c,b,w/2,q.net,1,"track","inner-power"))||!allowed(cap(b,b,vr,q.net,7,"via","inner-power")))continue;
+			addTrack(q.net,0,q.c,b,w,"power-inner-escape");addVia(q.net,b,"power-inner-escape");
+			escape.set(p.tag,{c:a,mask:2});escape.set(q.tag,{c:b,mask:2});
+			if(route(p,q,w,true,false,2)){escape.set(p.tag,{c:a,mask:7});escape.set(q.tag,{c:b,mask:7});return true}
+		}
+		rollback();return false;
+	}
 	// 端子直近の短い電源枝線を幹線より先に配線する。幅は試験値であり電流容量は未評価。
 	for(const [a,b,w] of options.earlyPowerLinks||[]){
 		const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["3V3","1V1","USB_VBUS","5V_SYS"].includes(p.net)||![.1,.15,.2].includes(w))throw Error("invalid power link "+a+" "+b);
 		const start=tracks.length,vstart=vias.length,inner=(options.earlyPowerInnerTags||[]).includes(a);
-		const ok=route(p,q,w,true,!inner);if(ok)preConnected.push([p.net,a,b]);
+		const ok=(options.forcePowerInnerTags||[]).includes(a)?innerPowerLink(p,q,w):route(p,q,w,true,!inner);if(ok)preConnected.push([p.net,a,b]);
 		powerLinks.push({a,b,w,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0),vias:vias.length-vstart,layers:[...new Set(tracks.slice(start).map(t=>t.layer))].sort()});
 	}
 	// 差動ペアの2本を一組として予約し、片方でも失敗したら両方を巻き戻す。
