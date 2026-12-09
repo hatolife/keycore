@@ -1,0 +1,155 @@
+// 0115: exact local surface routing and LX keepout candidate.
+function routeModel(M){
+	const G=.1,W=M.width,L=M.length,CUT=M.cut,X=Math.round(W/G)+1,Y=Math.round(L/G)+1,N=X*Y, Z=3,clear=.1,vr=.225;
+	const layers=["F.Cu","In2.Cu","B.Cu"],round=x=>Math.round(x*1e6)/1e6,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+	const tr=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
+	const world=(f,x,y)=>{const p=tr(x,y,f.a);return [round(f.x+p[0]),round(f.y+p[1])]};
+	const objects=[],pads=[],tracks=[],vias=[],escape=new Map(),stitch=new Set(),keepouts=[],topKeepouts=[],preConnected=[],localResults=[];
+	const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+	function ptseg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+	function segdist(a,b,c,d){if(Math.max(a[0],b[0])+1e-9>=Math.min(c[0],d[0])&&Math.max(c[0],d[0])+1e-9>=Math.min(a[0],b[0])&&Math.max(a[1],b[1])+1e-9>=Math.min(c[1],d[1])&&Math.max(c[1],d[1])+1e-9>=Math.min(a[1],b[1])&&cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0)return 0;return Math.min(ptseg(a,c,d),ptseg(b,c,d),ptseg(c,a,b),ptseg(d,a,b))}
+	function inside(p,poly){let pos=false,neg=false;for(let i=0;i<poly.length;i++){const c=cross(poly[i],poly[(i+1)%poly.length],p);if(c>1e-9)pos=true;if(c< -1e-9)neg=true}return !(pos&&neg)}
+	function ppoly(p,poly){if(inside(p,poly))return 0;let d=Infinity;for(let i=0;i<poly.length;i++)d=Math.min(d,ptseg(p,poly[i],poly[(i+1)%poly.length]));return d}
+	function baseDist(a,b){
+		if(!a.poly&&!b.poly)return segdist(a.a,a.b,b.a,b.b);
+		if(a.poly&&b.poly){if(inside(a.poly[0],b.poly)||inside(b.poly[0],a.poly))return 0;let d=Infinity;for(let i=0;i<4;i++)for(let j=0;j<4;j++)d=Math.min(d,segdist(a.poly[i],a.poly[(i+1)%4],b.poly[j],b.poly[(j+1)%4]));return d}
+		if(a.poly)[a,b]=[b,a];if(inside(a.a,b.poly)||inside(a.b,b.poly))return 0;let d=Infinity;for(let i=0;i<4;i++)d=Math.min(d,segdist(a.a,a.b,b.poly[i],b.poly[(i+1)%4]));return d
+	}
+	function geom(o){let p=o.poly||[o.a,o.b],r=o.r||0;o.bb=[Math.min(...p.map(q=>q[0]))-r,Math.min(...p.map(q=>q[1]))-r,Math.max(...p.map(q=>q[0]))+r,Math.max(...p.map(q=>q[1]))+r];return o}
+	function cap(a,b,r,net,mask,kind,tag){return geom({a,b,r,net,mask,kind,tag})}
+	function padGeom(f,p){const c=world(f,p.x,p.y),mask=p.drill?7:1,net=p.net==="NC"?`NC:${f.ref}.${p.n||p.x}`:p.net,tag=f.ref+"."+p.n;let o;
+		if(p.shape==="circle"||p.type==="np_thru_hole")o=cap(c,c,p.w/2,net,mask,"pad",tag);
+		else if(p.shape==="oval"){let a=p.w>p.h?(p.w-p.h)/2:0,b=p.h>p.w?(p.h-p.w)/2:0;o=cap(world(f,p.x-a,p.y-b),world(f,p.x+a,p.y+b),Math.min(p.w,p.h)/2,net,mask,"pad",tag)}
+		else o=geom({poly:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>world(f,p.x+x*p.w/2,p.y+y*p.h/2)),r:0,net,mask,kind:"pad",tag});
+		return {...o,c,f,p}
+	}
+	for(const f of M.components)for(const p of f.pads){const o=padGeom(f,p);objects.push(o);pads.push(o)}
+	function boxGap(a,b){return Math.hypot(Math.max(a.bb[0]-b.bb[2],b.bb[0]-a.bb[2],0),Math.max(a.bb[1]-b.bb[3],b.bb[1]-a.bb[3],0))}
+	const gap=(a,b)=>baseDist(a,b)-a.r-b.r;
+	function allowed(o){for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
+		for(const t of objects){if(!(o.mask&t.mask))continue;let c=o.net!==t.net?clear:o.kind==="via"&&t.kind==="via"?clear:o.kind==="via"&&t.kind==="pad"?.06:0;if(!c)continue;if(boxGap(o,t)>=c)continue;if(gap(o,t)<c-1e-6)return false}return true}
+	function addTrack(net,z,a,b,w,kind){if(dist(a,b)<1e-7)return;tracks.push({net,layer:layers[z],a,b,width:w,kind});objects.push(cap(a,b,w/2,net,1<<z,"track",`${kind}:${tracks.length}`))}
+	function addVia(net,c,kind){vias.push({net,c,size:.45,drill:.2,kind});objects.push(cap(c,c,vr,net,7,"via",`${kind}:${vias.length}`))}
+	function addEscape(p,c,kind){let t=cap(p.c,c,.05,p.net,1,"track","test"),v=cap(c,c,vr,p.net,7,"via","test");if(!allowed(t)||!allowed(v))return false;addTrack(p.net,0,p.c,c,.1,kind);addVia(p.net,c,kind);escape.set(p.tag,{c,mask:7});return true}
+	// 銅箔を保守的に膨張させたグリッドを障害物とする。最終採否は連続座標の距離で判定する。
+	const caches=new WeakMap();
+	function raster(o,margin){
+		let c=caches.get(o);if(!c){c=new Map();caches.set(o,c)}let k=margin.toFixed(4);if(c.has(k))return c.get(k);
+		let out=[],x0=Math.max(0,Math.floor((o.bb[0]-margin)/G)),x1=Math.min(X-1,Math.ceil((o.bb[2]+margin)/G)),y0=Math.max(0,Math.floor((o.bb[1]-margin)/G)),y1=Math.min(Y-1,Math.ceil((o.bb[3]+margin)/G));
+		for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const p=[x*G,y*G],d=o.poly?ppoly(p,o.poly):ptseg(p,o.a,o.b)-o.r;if(d<margin)out.push(y*X+x)}
+		let ret=Int32Array.from(out);c.set(k,ret);return ret
+	}
+	function masks(net,w,core){
+		const B=new Uint8Array(N*3),V=new Uint8Array(N);
+		let edge=Math.ceil((.25+w/2)/G),ve=5;
+		for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const i=y*X+x;if(x<edge||x>=X-edge||y<edge||y>=Y-edge||core&&y*G>CUT-.35){B[i]=B[N+i]=B[2*N+i]=1}if(x<ve||x>=X-ve||y<ve||y>=Y-ve||core&&y*G>CUT-.5)V[i]=1}
+		for(const o of objects){if(o.net!==net){const a=raster(o,clear+w/2+.025);for(let z=0;z<3;z++)if(o.mask&(1<<z))for(const i of a)B[z*N+i]=1}
+			if(o.net!==net||o.kind==="pad"||o.kind==="via"){const a=raster(o,vr+(o.net!==net||o.kind==="via"?clear:.06)+.015);for(const i of a)V[i]=1}}
+		for(const k of keepouts){for(const i of raster(k,w/2+.07)){B[N+i]=1;B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}for(const k of topKeepouts){if(net!=="VREG_LX"&&net!=="1V1")for(const i of raster(k,w/2+.07))B[i]=1;for(const i of raster(k,vr+.07))V[i]=1}return[B,V]
+	}
+	const dx=[1,-1,0,0,1,1,-1,-1],dy=[0,0,1,-1,1,-1,1,-1];
+	function astar(B,V,s,g,critical){
+		const D=new Float32Array(3*N);D.fill(1e9);const P=new Int32Array(3*N);P.fill(-1);const heap=[],cost=[];
+		function push(k,f){let i=heap.length;heap.push(k);cost.push(f);while(i){let p=(i-1)>>1;if(cost[p]<=f)break;heap[i]=heap[p];cost[i]=cost[p];i=p}heap[i]=k;cost[i]=f}
+		function pop(){const r=[heap[0],cost[0]],k=heap.pop(),f=cost.pop();if(heap.length){let i=0;while(2*i+1<heap.length){let j=2*i+1;if(j+1<heap.length&&cost[j+1]<cost[j])j++;if(cost[j]>=f)break;heap[i]=heap[j];cost[i]=cost[j];i=j}heap[i]=k;cost[i]=f}return r}
+		const h=(x,y)=>{let a=Math.abs(x-g.x),b=Math.abs(y-g.y);return Math.max(a,b)+.41421356*Math.min(a,b)};
+		for(let z=0;z<3;z++)if(s.mask&(1<<z)){const k=z*N+s.y*X+s.x;D[k]=0;push(k,h(s.x,s.y))}
+		let end=-1,visits=0;while(heap.length&&visits++<250000){const[k,f]=pop(),z=Math.floor(k/N),i=k%N,x=i%X,y=Math.floor(i/X);if(f>D[k]+h(x,y)+.003)continue;if(x===g.x&&y===g.y&&(g.mask&(1<<z))){end=k;break}
+			for(let j=0;j<8;j++){let xx=x+dx[j],yy=y+dy[j];if(xx<0||xx>=X||yy<0||yy>=Y)continue;let m=z*N+yy*X+xx;if(B[m]||j>=4&&(B[z*N+y*X+xx]||B[z*N+yy*X+x]))continue;let v=D[k]+(j<4?1:1.41421356)*(critical?(z===0?1:1.22):(z===0?1.20:z===1&&dy[j]===0||z===2&&dx[j]===0?1.07:1));if(v+1e-5<D[m]){D[m]=v;P[m]=k;push(m,v+h(xx,yy))}}
+			if(!V[i])for(let zz=0;zz<3;zz++)if(zz!==z){let m=zz*N+i,v=D[k]+22;if(!B[m]&&v<D[m]){D[m]=v;P[m]=k;push(m,v+h(x,y))}}
+		}
+		if(end<0)return null;let p=[];for(let k=end;k!==-1;k=P[k])p.push([k%X,Math.floor(k%N/X),Math.floor(k/N)]);p.reverse();return p.filter((v,i)=>i===0||i===p.length-1||v.some((x,j)=>x-p[i-1][j]!==p[i+1][j]-x))
+	}
+	function route(a,b,w,critical,onlyTop=false){
+		if(onlyTop&&a.mask===1&&b.mask===1&&!escape.has(a.tag)&&!escape.has(b.tag)){
+			const outward=(p)=>{let x=p.p.x,y=p.p.y;if(p.f.ref==="U1"){let dir=Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];return [p.c,...[.35,.5,.65,.8,1].map(t=>world(p.f,x+dir[0]*t,y+dir[1]*t))]}return [p.c,...[[.35,0],[-.35,0],[0,.35],[0,-.35],[.6,0],[-.6,0],[0,.6],[0,-.6]].map(([u,v])=>[round(p.c[0]+u),round(p.c[1]+v)])]};
+			const pointsA=outward(a),pointsB=outward(b);let best=null;
+			for(const u of pointsA)for(const v of pointsB){
+				const opts=[[u,v],[u,[u[0],v[1]],v],[u,[v[0],u[1]],v]];
+				const dx=v[0]-u[0],dy=v[1]-u[1],m=Math.min(Math.abs(dx),Math.abs(dy));
+				opts.push([u,[u[0]+Math.sign(dx)*m,u[1]+Math.sign(dy)*m],v],[u,[v[0]-Math.sign(dx)*m,v[1]-Math.sign(dy)*m],v]);
+				for(const path of opts){const p=[a.c,...path,b.c],parts=p.slice(1).map((b,i)=>[p[i],b]).filter(([x,y])=>dist(x,y)>1e-7);const len=parts.reduce((s,[x,y])=>s+dist(x,y),0);
+					if(best&&len>=best.len-1e-8)continue;if(parts.every(([x,y])=>allowed(cap(x,y,w/2,a.net,1,"track","exact"))))best={parts,len}}
+			}
+			if(best){for(const [u,v] of best.parts)addTrack(a.net,0,u,v,w,"local-exact");return true}
+		}
+		const net=a.net,ea=escape.get(a.tag)||a,eb=escape.get(b.tag)||b,core=a.c[1]<CUT&&b.c[1]<CUT,[B,V]=masks(net,w,core);
+		if(onlyTop){B.fill(1,N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);for(let x=x0-1;x<=x0+1;x++)for(let y=y0-1;y<=y0+1;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>.15)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
+		let ca=choices(ea),cb=choices(eb);if(!ca.length||!cb.length)return false;
+		for(const s of ca.slice(0,2))for(const g of cb.slice(0,2)){
+			const p=astar(B,V,s,g,critical);if(!p)continue;let seg=[],vv=[];const pt=v=>[round(v[0]*G),round(v[1]*G)];
+			seg.push([p[0][2],ea.c,pt(p[0])]);for(let i=1;i<p.length;i++){let a=p[i-1],b=p[i];if(a[2]!==b[2])vv.push(pt(a));else seg.push([a[2],pt(a),pt(b)])}seg.push([p.at(-1)[2],pt(p.at(-1)),eb.c]);
+			if(seg.some(([z,a,b])=>dist(a,b)>1e-7&&!allowed(cap(a,b,w/2,net,1<<z,"track","route")))||vv.some(c=>!allowed(cap(c,c,vr,net,7,"via","route")))||vv.some((a,i)=>vv.slice(0,i).some(b=>dist(a,b)<.55-1e-6)))continue;
+			for(const [z,a,b] of seg)addTrack(net,z,a,b,w,critical?"critical-draft":"route");for(const c of vv)addVia(net,c,"route");return true
+		}return false
+	}
+	const groups=new Map();for(const p of pads){if(p.net.startsWith("NC:"))continue;if(!groups.has(p.net))groups.set(p.net,[]);groups.get(p.net).push(p)}
+	// LXと重要な局所配線は一般配線より先に処理する。
+	const getPad=t=>pads.find(p=>p.tag===t);
+	function local(a,b,w,onlyTop){const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net)throw Error("local mismatch "+a+" "+b);const start=tracks.length;const ok=route(p,q,w,true,onlyTop);if(ok)preConnected.push([p.net,a,b]);localResults.push({net:p.net,a,b,ok,onlyTop,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0)});return ok}
+	function keepRect(b,tag){return geom({poly:[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]],r:0,net:"KEEP",mask:6,kind:"keepout",tag})}
+	const ind=M.components.find(c=>c.ref==="L1"),bb=ind.body,poly=[[bb[0],bb[1]],[bb[2],bb[1]],[bb[2],bb[3]],[bb[0],bb[3]]].map(p=>world(ind,...p)),bounds=[Math.min(...poly.map(p=>p[0]))-.1,Math.min(...poly.map(p=>p[1]))-.1,Math.max(...poly.map(p=>p[0]))+.1,Math.max(...poly.map(p=>p[1]))+.1];
+	topKeepouts.push(keepRect(bounds,"L1-top-copper-exclusion"));
+	const lx=getPad("L1.2").net==="VREG_LX"?"L1.2":"L1.1",out=lx==="L1.2"?"L1.1":"L1.2";
+	const lxOk=local("U1.48",lx,.15,true);
+	// L1本体とLXの全ての表層配線直下を保守的な矩形に分割して禁止領域にする。
+	keepouts.push(keepRect(bounds,"L1-body"));
+	for(const t of tracks.filter(t=>t.net==="VREG_LX")){const r=t.width/2+.15;keepouts.push(keepRect([Math.min(t.a[0],t.b[0])-r,Math.min(t.a[1],t.b[1])-r,Math.max(t.a[0],t.b[0])+r,Math.max(t.a[1],t.b[1])+r],"LX-trace"))}
+	// LXが未配線でも、端子直下に暫定keepoutを設ける。
+	if(!lxOk){for(const p of [getPad("U1.48"),getPad(lx)])keepouts.push(keepRect([p.bb[0]-.15,p.bb[1]-.15,p.bb[2]+.15,p.bb[3]+.15],"LX-pad"))}
+	local("U1.50","C5.1",.1,true);
+	local(out,"C5.1",.2,true);
+	local("U1.49","C4.1",.15,true);
+	local("U1.47","C4.2",.15,true);
+	local("U1.47","C5.2",.15,true);
+	local("U1.46","C6.1",.1,true);
+	local("R5.2","C6.1",.1,true);
+	local("U1.23","C18.1",.15,true);
+	local("U1.21","X1.1",.1,true);
+	local("X1.1","C22.1",.1,true);
+	local("U1.22","R14.1",.1,true);
+	local("R14.2","X1.3",.1,true);
+	local("X1.3","C23.1",.1,true);
+
+	// QFNの内側に交互の半径で通常ビアを配置する。
+	for(const p of pads.filter(p=>p.f.ref==="U1"&&/^(GP\d+|SE_SDA|SE_SCL|LED_CTL|VBUS_SENSE|SWCLK|SWDIO|RUN)$/.test(p.net)).sort((a,b)=>+a.p.n-+b.p.n)){
+		const u=p.p.x,v=p.p.y,rad=+p.p.n%2?[2.62,2.12,2.35,2.5]:[2.12,2.62,2.35,2.5];let ok=false;
+		for(const rr of [...rad,4.22,4.6,4.95,5.25]){for(const s of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+s]:[u+s,Math.sign(v)*rr];if(addEscape(p,world(p.f,...xy),rr<3?"fan-in":"fan-out")){ok=true;break}}if(ok)break}
+	}
+	// GND端子をゾーンに接続する候補ビア。ゾーン自体は未充填。
+	for(const p of pads.filter(p=>p.net==="GND")){
+		if(p.mask===7){stitch.add(p.tag);continue}let ok=false;
+		for(let rr=.4;rr<=3.05&&!ok;rr+=.1)for(let a=0;a<360;a+=15){const q=[round(p.c[0]+rr*Math.cos(a*Math.PI/180)),round(p.c[1]+rr*Math.sin(a*Math.PI/180))];if((p.c[1]<CUT)!==(q[1]<CUT))continue;if(addEscape(p,q,"ground-stitch")){stitch.add(p.tag);ok=true;break}}
+	}
+	const critical=["USB_D_P","USB_D_N","USB_DP","USB_DM","CC1","CC2","XIN","XOUT","XTAL_OUT","QSPI_SCLK","QSPI_SD0","QSPI_SD1","QSPI_SD2","QSPI_SD3","QSPI_SS","FLASH_CS","VREG_LX","VREG_AVDD","1V1","USB_VBUS","5V_SYS","SE_SDA","SE_SCL","LED_DIN","LED_CTL"];
+	const order=[...critical,...[...groups.keys()].filter(n=>n!=="GND"&&n!=="3V3"&&!critical.includes(n)),"3V3"];
+	const routeConnections=[],failed=[];
+	for(const net of order){
+		let sets=(groups.get(net)||[]).map(p=>[p]),bad=new Set(),attempt=0;for(const [n,a,b] of preConnected.filter(p=>p[0]===net)){const i=sets.findIndex(s=>s.some(p=>p.tag===a)),j=sets.findIndex(s=>s.some(p=>p.tag===b));if(i>=0&&j>=0&&i!==j){sets[i].push(...sets[j]);sets.splice(j,1)}}
+		while(sets.length>1&&attempt++<Math.max(10,(groups.get(net)||[]).length*3)){
+			let best=null;for(let i=0;i<sets.length;i++)for(let j=i+1;j<sets.length;j++)for(const a of sets[i])for(const b of sets[j]){const key=[a.tag,b.tag].sort().join("|");if(bad.has(key))continue;let cost=dist(a.c,b.c)+((a.c[1]<CUT)!==(b.c[1]<CUT)?100:0);if(!best||cost<best.cost)best={a,b,i,j,cost,key}}
+			if(!best)break;const{a,b,i,j,key}=best,w=["USB_VBUS","5V_SYS"].includes(net)?.2:["3V3","1V1","VREG_LX"].includes(net)?.15:.1;
+			if(route(a,b,w,critical.includes(net),["VREG_LX","XIN","XOUT","XTAL_OUT"].includes(net))){sets[i].push(...sets[j]);sets.splice(j,1);routeConnections.push([net,a.tag,b.tag])}else bad.add(key)
+		}
+		if(sets.length>1)failed.push({net,groups:sets.map(g=>g.map(p=>p.tag))})
+	}
+	// GNDの直接接続・ゾーンへの接続候補を増やす。
+	for(const p of groups.get("GND").filter(p=>!stitch.has(p.tag))){for(const b of groups.get("GND").filter(p=>stitch.has(p.tag)).sort((a,b)=>dist(p.c,a.c)-dist(p.c,b.c)).slice(0,4)){if(route(p,b,.1,false)){stitch.add(p.tag);break}}}
+	const ga=groups.get("GND").find(p=>p.tag==="J2.1"),gb=groups.get("GND").find(p=>p.tag==="J3.15");const bridge=route(ga,gb,.2,false);
+	// 独立の全銅箔ペア検査と接続グループ集計。GNDゾーンは充填前なので接続を仮定しない。
+	const parent=objects.map((_,i)=>i);function find(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
+	let violation=[],short=[],viaGap=[],viaInPad=[],outside=[];
+	for(let i=0;i<objects.length;i++){
+		let a=objects[i];if(a.bb[0]<-1e-6||a.bb[1]<-1e-6||a.bb[2]>W+1e-6||a.bb[3]>L+1e-6)outside.push(a.tag);
+		for(let j=0;j<i;j++){let b=objects[j];if(!(a.mask&b.mask)||boxGap(a,b)>.100001)continue;let g=gap(a,b);
+			if(a.net===b.net&&g<=1e-5)parent[find(i)]=find(j);
+			if(a.net!==b.net&&g<.1-1e-5){let v=[a.tag,b.tag,a.net,b.net,round(g)];violation.push(v);if(g<=1e-6)short.push(v)}
+			if(a.kind==="via"&&b.kind==="via"&&g<.1-1e-5)viaGap.push([a.tag,b.tag,round(g)]);
+			if((a.kind==="via"&&b.kind==="pad"||a.kind==="pad"&&b.kind==="via")&&g<=1e-6)viaInPad.push([a.tag,b.tag])
+		}
+	}
+	const con={};for(let i=0;i<pads.length;i++){let p=pads[i];if(p.net.startsWith("NC:"))continue;con[p.net]??={};let k=find(i);(con[p.net][k]??=[]).push(p.tag)}
+	const incomplete=Object.fromEntries(Object.entries(con).filter(([n,g])=>n!=="GND"&&Object.keys(g).length>1).map(([n,g])=>[n,Object.values(g)]));
+	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind==="fan-in").length,fanOut:vias.filter(v=>v.kind==="fan-out").length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
+}
+const fs=require("node:fs"),path=require("node:path");const p=__dirname;const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));fs.writeFileSync(path.join(p,"pcb-14.8-rgb-routes.json"),JSON.stringify(routeModel(M))+"\n");
