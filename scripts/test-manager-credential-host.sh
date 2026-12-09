@@ -13,9 +13,12 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 for cxx in g++ clang++; do
-	for test in manager_credential manager_credential_auth manager_vault_wrap manager_vault_data vault_snapshot_disjoint manager_vault_anchored_snapshot manager_paired_log manager_vault_transition manager_paired_enrollment manager_vault_inventory manager_inventory_document manager_inventory_binding manager_inventory_cm_lookup manager_cm_backend manager_enrollment manager_http_enrollment manager_owner_log manager_owner_anchored_log manager_owner_store secret_lease manager_secret_lifecycle; do
+	for test in manager_credential manager_credential_auth manager_vault_wrap manager_vault_data manager_history_transfer vault_snapshot_disjoint manager_vault_anchored_snapshot manager_paired_log manager_vault_transition manager_paired_enrollment manager_vault_inventory manager_inventory_document manager_inventory_binding manager_inventory_cm_lookup manager_cm_backend manager_enrollment manager_http_enrollment manager_owner_log manager_owner_anchored_log manager_owner_store secret_lease manager_secret_lifecycle; do
 		"$cxx" -DKEYCORE_VAULT_TEST_MBEDTLS=1 -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/include" -I"$root/keycore/auth" -I"$root/keycore/auth/secret" -I"$root/keycore/modules/storage_journal" -I"$root/keycore/modules/configuration" -I"$root/keycore/modules/dynamic_keymap" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -o "$work/test"
 		"$work/test"
+		if [ "$test" = manager_history_transfer ] && command -v node >/dev/null 2>&1; then
+			node "$root/tests/manager_history_transfer.js" --native "$work/test"
+		fi
 	done
 	for test in oath_vault_record oath_anchored_registry; do
 		"$cxx" -DKEYCORE_VAULT_TEST_MBEDTLS=1 -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/include" -I"$root/keycore/auth/secret" -I"$root/keycore/auth/oath" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -o "$work/oath-vault"
