@@ -1,0 +1,2 @@
+OpenPGP.js 6.3.3 pinned public distribution for local M4 tests
+source=305d3b630bc6e4df25123d96179c93dc824985f9
