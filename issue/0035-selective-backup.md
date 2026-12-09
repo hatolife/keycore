@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: KCH/KCE復元・差分UI・OpenPGP転送準備・Secure選択Routerを検証。実暗号転送・製品画面/配線・実機残り。
+進捗: KCH/KCE復元・差分UI・OpenPGP転送準備・Secure選択Routerを検証。ファイル選択・実OpenPGP復号・復元予約GUI結合を検証。実暗号転送・製品画面/配線・実機残り。
 
 ## 目的
 
@@ -118,3 +118,7 @@ RecoveryCrypto.prepareHistoryRestoreTransferを追加。バックアップ全体
 ManagerHttpSecureOwnerPageにHistoryRestoreEnabledを明示したUI型と全5経路の揃ったサービスを渡す場合だけ単一履歴復元を登録する。従来UIは未選択のままとし、追加経路を渡しても無効。選択時に不足する経路はページを有効化しない。既存の個体信頼・管理USB・VerifiedHttps・接続世代・Routerによる配送許可と復元サービス側の所有者認証/再認証/物理承認を維持。許可リスト外のルートを登録しない。ルート表は1枠増える（RP2040の32bitポインタ6個で24B相当、ARM実測は未実施）。製品用UI型には有効化フラグを追加していない。
 
 GCC/Clang C++14 ASan/UBSan・厳格警告で共通manager_http_owner_ui/manager_http_oath_ui各2/2、SS44全入力拡張ss44_compact_history_port各1/1 PASS。未選択・不足経路・未知経路・Basic/非管理USB/HTTPの拒否、5経路の限定配送、信頼喪失後の応答再許可禁止を共通試験で確認。実復元サービス・SS44履歴Store・Coordinatorを評価用Secureページへ接続し、個体信頼未成立時の復号呼出し拒否、予約中の信頼喪失とチャネル終了による取消・Flash未変更も確認。暗号化転送Port・TLS信頼証拠・Flashは模擬。関連コードの基準blob照合・issue一覧再生成/--check合格。実暗号転送・製品画面/CSP・製品配線・ARM/実機は未完了。通常版の有効化条件は維持する。
+
+## 2026-12-09 PC側の復元元選択と限定転送準備
+
+b2acbc7: 復元HTTP応答を宣言長を上限に逐次受信し、過大・短縮・中断・不正ヘッダーを拒否する。c95e9c3/8336bad/59e6120: 選択式所有者画面とファイル復元パネルを結合。暗号文3MiB・鍵1MiBの上限、明示世代ID、復号方法、復元先を検査し、非同期処理前後の接続/改訂/復元先確認を要求する。予約前の入力不正・復号失敗のみ再試行可能とし、予約結果不明時は再送や通常復帰を禁止。入力欄を消去し所有バイト配列を消去するが、JS文字列やGC領域の完全消去は保証しない。Node回帰、実OpenPGP復号8ケース、Chromium実DOM 3/3、共通Secure所有者/OATH HTTP C++ ASan/UBSan 2/2、生成HTML同期に合格。転送PortとHTTPは模擬、事前バックアップの実確認・実暗号転送・製品画面への登録・実HTTPS/ARM/実機は未実施。Basic公開や保護条件緩和は行わない。
