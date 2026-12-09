@@ -9,7 +9,7 @@ function searchUsbResistors(base,routeModel,limit=12){
 	const fixed=M.components.filter(p=>p.area&&!["R3","R4"].includes(p.ref)).map(poly),pth=M.components.filter(c=>["J2","J3"].includes(c.ref)).flatMap(c=>c.pads.map(p=>({q:pt(c,p.x,p.y),r:p.w/2+.05})));
 	const set=(c,p)=>Object.assign(c,{x:p.x,y:p.y,a:p.a});
 	function sites(ref){
-		const c=by[ref],out=[];for(let x=7;x<=13.75;x+=.25)for(let y=16;y<=25.5;y+=.25)for(const a of [0,45,90,135,180,225,270,315]){
+		const c=by[ref],out=[];for(let x=7;x<=13.75;x+=.125)for(let y=16;y<=25.5;y+=.125)for(const a of [0,45,90,135,180,225,270,315]){
 			set(c,{x,y,a});const pp=poly(c);
 			if(pp.some(q=>q[0]<.25||q[0]>M.width-.25||q[1]>M.cut-.5)||fixed.some(q=>overlap(pp,q))||pth.some(({q,r})=>{const [u,v]=rot(q[0]-x,q[1]-y,-a),b=c.area;return Math.hypot(Math.max(b[0]-u,u-b[2],0),Math.max(b[1]-v,v-b[3],0))<r}))continue;
 			const to=dist(pad(c,"2"),pad(by.U1,ref==="R3"?"52":"51")),from=dist(pad(c,"1"),pad(by.U5,ref==="R3"?"6":"4"));
