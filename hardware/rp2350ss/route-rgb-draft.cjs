@@ -275,5 +275,5 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 }
 module.exports={routeModel,priorityOrder,normalizeTracks};
 if(require.main===module){
-const fs=require("node:fs"),path=require("node:path");const p=__dirname;const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));const prior=JSON.parse(fs.readFileSync(path.join(p,"0115-baseline-routes.json"),"utf8"));const r=routeModel(M,prior,0);r.selection={"name":"preserve-local-all-expanded-keepout-short-ground-bridge","baseline":"0115-baseline-routes.json","expandedKeepout":true};fs.writeFileSync(path.join(p,"pcb-14.8-rgb-routes.json"),JSON.stringify(r)+"\n");
+const fs=require("node:fs"),path=require("node:path");const p=__dirname;const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));const prior=JSON.parse(fs.readFileSync(path.join(p,"0115-baseline-routes.json"),"utf8"));const r=routeModel(M,prior,0);r.selection={"name":"preserve-local-all-expanded-keepout-short-ground-bridge","baseline":"0115-baseline-routes.json","expandedKeepout":true};fs.writeFileSync(path.join(p,"0116-legacy-draft-trial.json"),JSON.stringify(r)+"\n");
 }
