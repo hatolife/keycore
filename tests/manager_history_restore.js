@@ -88,4 +88,28 @@ async function testRestoreUi(){
 	f=fixture();let release;const cipher=Uint8Array.of(0xc3,1,42);u=mount(f,rows,()=>new Promise(r=>release=r));u.destination.value='0';u.destination.onchange();const work=u.prepare.onclick();u.ui.clear();release(cipher);await work;assert(cipher.every(x=>!x));assert.equal(f.calls.length,0);assert.equal(u.root.children.length,0);assert.equal(u.diff.children.length,0);assert.equal(u.destination.children.length,0);assert(f.aborted);
 	f=fixture();u=mount(f);u.destination.value='0';u.destination.onchange();f.mode='delay';const pending=u.prepare.onclick();await Promise.resolve();u.ui.clear();f.resolve();await pending;assert(u.buffers.every(b=>b.every(x=>!x)));assert.equal(u.root.children.length,0);
 }
-(async()=>{testPreview();await testClient();await testHttp();await testHttpStream();await testRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+async function testOwnerRestore(){
+	const fs=require('node:fs'),vm=require('node:vm');
+	const {mountHistoryRestore}=require('../configurator/manager-history-restore.js');
+	const node=tag=>({tag,textContent:'',value:'',children:[],checked:false,disabled:false,append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this[k]=v;}});
+	const root=node('main'),restoreRoot=node('section');root.ownerDocument=restoreRoot.ownerDocument={createElement:node};
+	const calls=[],beforeOperations=[],panels=[];const context={window:{isSecureContext:true},location:{protocol:'https:'},Uint8Array,TextEncoder,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{calls.push(path);const reply=path.endsWith('owner-login-begin')?Uint8Array.of(1,0,0,0):new Uint8Array(0);return new Response(reply,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(reply.length)}});}};
+	const mountOwner=vm.runInNewContext(fs.readFileSync('configurator/manager-owner.js','utf8')+'\nmountOwner;',context);
+	const options={beforeOperation:i=>beforeOperations.push(i),openHistoryRestore:close=>{
+		const f=fixture(),ui=mountHistoryRestore(restoreRoot,f.client,7,[{id:1,flags:3,name:'現用'},{id:2,flags:4,name:'保護'},{id:3,flags:0,name:'旧履歴'}],()=>Uint8Array.of(0xc3,1,42),close);
+		const panel={f,ui,close,button:restoreRoot.children.at(-1)};panels.push(panel);return ui;
+	}};
+	const csrf='0123456789abcdef0123456789abcdef';
+	const owner=mountOwner(root,csrf,options),password=root.children[2],buttons=root.children.slice(6,-1),open=buttons.at(-1);
+	assert.equal(open.textContent,'履歴の復元へ');assert(open.disabled);await open.onclick();assert.equal(panels.length,0);
+	password.value='test passphrase';await buttons[6].onclick();assert(!open.disabled);await open.onclick();assert(buttons.every(b=>b.disabled));
+	const first=panels[0];assert.equal(first.button.textContent,'復元画面を終了');assert(!first.button.disabled);first.button.onclick();assert.equal(restoreRoot.children.length,0);assert(first.f.aborted);assert(!open.disabled);
+	await open.onclick();first.close();assert(buttons.every(b=>b.disabled));const second=panels[1];
+	const [,,label,prepare,,,,,,cancel]=restoreRoot.children;const destination=label.children[0];destination.value='0';destination.onchange();await prepare.onclick();assert(second.button.disabled);second.button.onclick();assert(buttons.every(b=>b.disabled));assert.equal(second.f.client.state(),'reserved');await cancel.onclick();assert(!second.button.disabled);second.button.onclick();assert(!open.disabled);assert.equal(restoreRoot.children.length,0);
+	await open.onclick();const third=panels[2];third.f.mode='bad-preview';const [,,label3,prepare3]=restoreRoot.children;label3.children[0].value='0';label3.children[0].onchange();await prepare3.onclick();assert(third.button.disabled);third.button.onclick();assert(buttons.every(b=>b.disabled));
+	owner.clear();assert(third.f.aborted);assert.equal(restoreRoot.children.length,0);assert(buttons.every(b=>b.disabled));assert.equal(password.value,'');third.close();assert(buttons.every(b=>b.disabled));
+	const disabledRoot=node('main');disabledRoot.ownerDocument=root.ownerDocument;mountOwner(disabledRoot,csrf);assert(!disabledRoot.children.some(e=>e.textContent==='履歴の復元へ'));
+	context.location.protocol='http:';const insecure=node('main');insecure.ownerDocument=root.ownerDocument;mountOwner(insecure,csrf,options);const insecureOpen=insecure.children.at(-2);assert(insecureOpen.disabled);await insecureOpen.onclick();assert.equal(panels.length,3);
+	assert.deepEqual(calls,['/api/v1/owner-login-begin','/api/v1/owner-authenticate']);assert(beforeOperations.includes(-1));
+}
+(async()=>{testPreview();await testClient();await testHttp();await testHttpStream();await testRestoreUi();await testOwnerRestore();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});

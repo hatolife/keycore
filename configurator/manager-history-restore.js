@@ -90,7 +90,7 @@ function createHistoryRestoreClient(request,reauthenticate){
 	return {prepare,authenticate,commit,status,cancel,state:()=>stage,invalidate(){active=false;clear('retired');if(typeof request.abort==='function')request.abort();}};
 }
 // 信頼済みSecure画面から受け取った確定一覧と暗号化転送を使用する。ファイルの復号・個体確認・事前バックアップは呼出し側が担当する。
-function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
+function mountHistoryRestore(root,client,revision,entries,prepareTransfer,onClose=null){
 	if(!Number.isInteger(revision)||revision<=0||revision>0xffffffff||!Array.isArray(entries)||!entries.length||entries.length>10||typeof prepareTransfer!=='function'||client.state()!=='idle'){throw Error('Invalid restore context');}
 	const rows=entries.map(x=>Object.freeze({id:x.id,flags:x.flags,name:x.name}));entries=null;
 	if(rows.some(x=>!Number.isInteger(x.id)||x.id<=0||x.id>0xffffffff||!Number.isInteger(x.flags)||x.flags<0||x.flags>15||typeof x.name!=='string')||new Set(rows.map(x=>x.id)).size!==rows.length){throw Error('Invalid restore entries');}
@@ -99,17 +99,19 @@ function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
 	const describe=x=>((x.flags&1)?'プロファイル':'履歴')+' #'+x.id+' '+(x.name||'（名称なし）')+((x.flags&2)?' [現用]':'')+((x.flags&4)?' [保護]':'')+((x.flags&8)?' [復帰必須]':'');
 	function option(value,text){const o=el('option',text);o.value=String(value);destination.append(o);}
 	option('','選択してください');option(0,'空き枠に追加');for(const x of rows){if(!(x.flags&14))option(x.id,'上書き：'+describe(x));}destination.value='';label.append(destination);confirm.type='checkbox';confirmation.append(confirm);
-	for(const b of [prepare,auth,commit,cancel,check])b.type='button';status.setAttribute('role','status');
+	const close=typeof onClose==='function'?el('button','復元画面を終了'):null;const controls=[prepare,auth,commit,cancel,check];if(close)controls.push(close);
+	for(const b of controls)b.type='button';status.setAttribute('role','status');
 	root.replaceChildren(el('h2','単一履歴の復元'),el('p','改訂 '+revision+'。現用・保護・復帰必須の項目は上書きできません。事前バックアップと個体確認が必要です。'),label,prepare,status,diff,confirmation,auth,commit,cancel,check);
+	if(close)root.append(close);
 	let active=true,busy=false,done=false,view=null,matched=false;
 	function target(){if(destination.value==='')return null;const id=Number(destination.value);return String(id)===destination.value&&(id===0||rows.some(x=>x.id===id&&!(x.flags&14)))?id:null;}
-	function sync(){const s=client.state(),locked=!active||busy||done;destination.disabled=locked||s!=='idle';prepare.disabled=destination.disabled||target()===null;confirm.disabled=locked||!matched||s!=='reserved';auth.disabled=confirm.disabled||!confirm.checked;commit.disabled=locked||!matched||!confirm.checked||s!=='authorized';cancel.disabled=locked||!['reserved','authorized','cancelOnly'].includes(s);check.disabled=locked||!['pending','uncertain'].includes(s);}
+	function sync(){const s=client.state(),locked=!active||busy||done;destination.disabled=locked||s!=='idle';prepare.disabled=destination.disabled||target()===null;confirm.disabled=locked||!matched||s!=='reserved';auth.disabled=confirm.disabled||!confirm.checked;commit.disabled=locked||!matched||!confirm.checked||s!=='authorized';cancel.disabled=locked||!['reserved','authorized','cancelOnly'].includes(s);check.disabled=locked||!['pending','uncertain'].includes(s);if(close)close.disabled=!active||busy||s!=='idle';}
 	// 画面の終了時は取得済み名称・差分・転送処理への参照を手放す。GC内部の完全消去は保証しない。
 	function release(){view=null;matched=false;rows.length=0;prepareTransfer=null;confirm.checked=false;diff.replaceChildren();destination.replaceChildren();destination.value='';}
 	function finish(message){done=true;release();status.textContent=message;}
 	function clear(){
 		if(!active)return;active=false;release();status.textContent='';destination.onchange=confirm.onchange=null;destination.disabled=confirm.disabled=true;
-		for(const b of [prepare,auth,commit,cancel,check]){b.disabled=true;b.onclick=null;}
+		for(const b of controls){b.disabled=true;b.onclick=null;}
 		try{client.invalidate();}finally{root.replaceChildren();}
 	}
 	async function run(task,failure){if(!active||busy||done)return;busy=true;sync();try{await task();}catch(e){if(active)failure();}finally{busy=false;if(active)sync();}}
@@ -129,6 +131,8 @@ function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
 	commit.onclick=()=>{if(commit.disabled)return;return run(async()=>{const code=await client.commit(view,true);if(active)result(code);},unknown);};
 	check.onclick=()=>{if(check.disabled)return;return run(async()=>{const code=await client.status();if(active)result(code);},unknown);};
 	cancel.onclick=()=>{if(cancel.disabled)return;return run(async()=>{await client.cancel();if(active)finish('予約を取消しました。確定一覧を再取得してください。');},unknown);};
+	// 未確定の予約や保存結果が残る場合は所有者画面への通常復帰を許さない。
+	if(close)close.onclick=()=>{if(close.disabled||!active||busy||client.state()!=='idle')return;clear();onClose();};
 	sync();return {clear};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={decodeHistoryRestorePreview,createHistoryRestoreHttpRequest,createHistoryRestoreClient,mountHistoryRestore};}
