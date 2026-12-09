@@ -2,7 +2,7 @@
 
 親: [0031 暗号化バックアップ・インポートと保存データ保護](0031-encrypted-backup.md)
 状態: 作業中
-進捗: KCH/KCE復元・差分UI・OpenPGP転送準備・Secure選択Routerを検証。ファイル選択・実OpenPGP復号・復元予約GUI結合を検証。復元対象拘束・上書き先の事前バックアップ照合を検証。実暗号転送・全履歴/追加時の確認・製品画面/配線・実機残り。
+進捗: KCH/KCE復元・差分UI・OpenPGP転送準備・Secure選択Routerを検証。ファイル選択・実OpenPGP復号・復元予約GUI結合を検証。復元対象拘束・上書き/追加/全履歴復元の事前バックアップ照合を検証。実暗号転送・製品画面/配線・実機残り。
 
 ## 目的
 
@@ -130,3 +130,9 @@ a618d68: ManagerHistoryRestoreContext（個体ID、論理チャネル、管理�
 626e9c8: ManagerHistoryRestoreBackupGuardを追加。単一世代上書き時に既存ManagerHistoryBackupSourceのExportBackup専用再認証と共有読取り排他を使用し、完全性確認済みの旧KCEを確定Flashの同じ改訂・IDの全バイトと照合する。復号は信頼済み内部Portで行う。重複コールバック、失敗、作業領域の自己参照、異なる画像、期限（確認後30秒）、信頼喪失、FIDO世代変更、認証失効、改訂更新、チャネル終了を検査。固定作業領域は成功/失敗で消去する。実HTTPルートではなく内部部品として追加した。上書き結合では未確認・異なる画像を拒否し、照合済みの旧KCEで予約・ImportBackup再認証・新規物理承認・確定配送後の保存を許可、改訂更新後に旧確認を失効、現用設定と他項目の不変を確認。
 
 source artifact 16271028406（7be6968、ZIP SHA256 269b05efddcfa49f389604a72344173ec282d02245a3b4955f4fe3c3ec305fc2、内部SHA256合格）の関係コードに今回の変更を反映し、並行変更されたmanager-owner.jsから生成Owner HTMLを再生成してblob c42a895009fdfd7b41a70a4935f42b0aadd82278を照合。GCC 14.2/Clang 17の明示C++14・厳格警告・ASan/UBSanでSS44全入力拡張のss44_compact_history_port各1/1 PASS。全体回帰ではなく、実ストア・Routerと模擬Flash・復号Port・信頼証拠による試験。確認は復号した旧画像の一致に限定され、PCファイルの永続保存を証明しない。全履歴復元/空き枠追加の事前確認、製品個体拘束暗号転送・鍵確立・製品画面接続・実HTTPS/ARM/実機は未完了。Basicや独立アンカー依存機能の有効化条件は変更しない。
+
+## 2026-12-09 全履歴・空き枠追加の事前確認
+
+e8ad813: ManagerHistoryRestoreContextにwholeを追加し、全体置換と空き枠追加（destination=0）を区別する。既存ExportBackup再認証・共有読取り排他を使い、復号器が借用する現行KCH v2画像と確定履歴全体を照合する。SS44の既存current_を再利用し、照合用の追加20KiB固定バッファは設けない。借用する復号済み画像自体の領域は上位Portの責務。呼出し元の画像は変更しない。既存内部単一/全体復元へ別々の許可を渡し、確認後30秒・接続/認証/改訂/FIDO世代等の既存失効を維持する。現行KCH v2の正規画像のみを確認対象とし、旧形式の変換による同値判定はしない。
+
+試験: source artifact 16271028406由来のローカルソースに前回の復元対象拘束と事前確認の差分を反映。今回変更前後の5ファイルのblobをGitHubと照合。GCC/ClangのC++14・厳格警告・ASan/UBSanでss44_compact_history_port各1/1、GCCで旧ss44_history_approval_store 1/1 PASS。Basic/未ログイン/再認証不足、異なる画像、重複復号通知、復号失敗、信頼喪失、Flash読取り失敗、期限・チャネル失効、単一/全体の確認混用を拒否し、確認中のFlash不変を検証。事前確認後の空き枠追加、全履歴置換、改訂更新後の失効、現用KCE不変を確認。模擬Flash/復号Portによる内部結合試験であり、PCファイル保存、実暗号転送、全履歴HTTP、製品接続、RAM高水位、ARM/実機は未確認。状態は作業中。
