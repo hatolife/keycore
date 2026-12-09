@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"status": "planning-only-not-router-enforced",
+	"status": "partial-experimental-order-and-crystal-protection-only",
 	"model": "pcb-14.8-rgb-model.json",
 	"reviewedModelBlob": "9a59df42e7ae08b9183d93280887e61c3a92be12",
 	"priorityOrder": "ascending; groups are ordered within priority; reserve phases are not copper routing",
@@ -295,5 +295,15 @@
 		"preserve": "重要度の低い旧配線を先にseedしない。新規配置から探索し、再利用は同じグループの品質を再検証した場合だけ。",
 		"routing": "グループ単位で予約、候補探索、品質評価、採用またはロールバック。低優先度のため高優先度の品質条件を緩和しない。",
 		"failClosed": "新規/未分類・重複ネット、未成立の上位グループをエラー/未完了として扱う。仮配線や部分結果を製造可としない。"
+	},
+	"implementation": {
+		"script": "route-rgb-draft.cjs",
+		"experimental": true,
+		"groupConnectionGate": true,
+		"groupQualityGate": false,
+		"pairedRouting": false,
+		"powerPlaneReservation": false,
+		"crystalProtection": true,
+		"formalDRC": false
 	}
 }

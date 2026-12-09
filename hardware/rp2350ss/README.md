@@ -159,3 +159,11 @@ SW1・D2・SW2を幅方向に同じ高さで並べ、R16をD2の直下（TRRS側
 旧単色LED版の原本は最新版ZIP内の trials/14.8-usb/。現行設計には上記の再構築RGB PCBを使用する。ZIPのメインディレクトリは15.4 mm主案であり混同しない。製造用データではない。
 
 0116: 現行PCBの完全重複45セグメントを除去し、銅箔形状の集合が不変であることを確認して同一モデルからPCB/SVGを再生成した。部分重複・正式DRCは未検証。
+
+## 0116 試験・診断の再現
+
+- `node placement-0116.cjs --baseline`: 現行配置の上位接続ゲート試験。診断のみ全段階へ進む場合は `--diagnostic`。
+- `node placement-0116.cjs --route`: U1移動量とL1回転の15候補を別ファイルに保存し、暫定配置成立案を実配線試験。
+- `node audit-routing-0116.cjs pcb-14.8-rgb-model.json pcb-14.8-rgb-routes.json 0116-routing-audit.json`: 全ネット品質診断。
+
+[配線診断結果](0116-routing-audit.json) / [配置候補](0116-placement-trials.json) / [全段階診断](0116-priority-diagnostic-trial.json)。いずれも正式ランド、GND充填、電気品質、KiCad ERC/DRC未検証。採用PCBの全61ネット配線は未成立。配線試験は現行PCBを上書きしない。
