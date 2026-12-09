@@ -215,16 +215,25 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	// 逐次探索の試験であり、等長・インピーダンス・帰還経路の成立は別判定。
 	for(const pair of options.reserveUsbPairs||[]){
 		if(!Array.isArray(pair)||pair.length!==2)throw Error("invalid USB reservation");
-		const saved=[objects.length,tracks.length,vias.length,preConnected.length],results=[];
+		const saved=[objects.length,tracks.length,vias.length,preConnected.length],savedEscape=new Map(escape),results=[];
 		for(const [a,b] of pair){
 			const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["USB_D_P","USB_D_N","USB_DP","USB_DM"].includes(p.net))throw Error("invalid USB link "+a+" "+b);
-			const start=tracks.length,ok=route(p,q,.1,true,true);if(ok)preConnected.push([p.net,a,b]);
-			results.push({a,b,net:p.net,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0)});
+			const inner=!!options.reserveUsbInner&&["USB_DP","USB_DM"].includes(p.net),start=tracks.length,vstart=vias.length;
+			let escaped=true;
+			if(inner&&options.reserveUsbQfnEscape){
+				const z=[p,q].find(p=>p.f.ref==="U1");escaped=false;
+				if(z){const u=z.p.x,v=z.p.y;for(const rr of (+z.p.n%2?[2.62,2.12,2.35,2.5,4.22,4.6,4.95]:[2.12,2.62,2.35,2.5,4.22,4.6,4.95])){
+					for(const sh of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+sh]:[u+sh,Math.sign(v)*rr];if(addEscape(z,world(z.f,...xy),"usb-pair-escape")){escaped=true;break}}
+					if(escaped)break;
+				}}
+			}
+			const ok=escaped&&route(p,q,.1,true,!inner);if(ok)preConnected.push([p.net,a,b]);
+			results.push({a,b,net:p.net,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0),vias:vias.length-vstart,layers:[...new Set(tracks.slice(start).map(t=>t.layer))].sort()});
 		}
 		const nets=results.map(x=>x.net).sort().join("|"),valid=nets==="USB_D_N|USB_D_P"||nets==="USB_DM|USB_DP";
 		if(!valid)throw Error("invalid USB pair nets");
-		const ok=results.every(r=>r.ok);
-		if(!ok){objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];preConnected.length=saved[3]}
+		const ok=results.every(r=>r.ok)&&results[0].vias===results[1].vias&&results[0].layers.join()===results[1].layers.join();
+		if(!ok){objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];preConnected.length=saved[3];escape.clear();for(const [k,v] of savedEscape)escape.set(k,v)}
 		reservedPairs.push({pair,ok,results,lengthDelta:ok?Math.abs(results[0].length-results[1].length):null,qualityAccepted:false});
 	}
 	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localOnly:true};
