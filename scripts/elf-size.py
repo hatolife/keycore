@@ -25,7 +25,7 @@ def union_size(ranges):
 LINKER_SYMBOLS = ('__end__', '__HeapLimit', '__StackBottom', '__StackTop', '__StackOneBottom', '__StackOneTop')
 
 
-def linker_symbols(data, sections):
+def linker_symbols(data, sections, pools=None):
 	result = {}
 	for _, typ, _, _, offset, size, link, _, _, entsize in sections:
 		if typ != 2:
@@ -37,7 +37,7 @@ def linker_symbols(data, sections):
 			raise ValueError('Invalid ELF symbol strings')
 		strings = data[start:start+length]
 		for pos in range(offset, offset+size, entsize):
-			name, value, _, _, _, section = struct.unpack_from('<IIIBBH', data, pos)
+			name, value, length_bytes, info, _, section = struct.unpack_from('<IIIBBH', data, pos)
 			if not section:
 				continue
 			if name >= length:
@@ -50,7 +50,39 @@ def linker_symbols(data, sections):
 				if key in result and result[key] != value:
 					raise ValueError('Conflicting ELF linker symbol')
 				result[key] = value
+			if pools is not None and (key == 'ram_heap' or key == 'lwip_stats' or (key.startswith('memp_memory_') and key.endswith('_base'))):
+				record = (value, length_bytes, info & 15, section)
+				if key in pools and pools[key] != record:
+					raise ValueError('Conflicting lwIP object symbol: '+key)
+				pools[key] = record
 	return result
+
+
+def lwip_pool_report(symbols, sections):
+	# 独立した固定プールとヒープの実リンク済み領域のみを集計する。
+	pool_names = sorted(name for name in symbols if name.startswith('memp_memory_') and name.endswith('_base'))
+	names = list(pool_names)
+	if 'ram_heap' in symbols and (names or 'lwip_stats' in symbols):
+		names.append('ram_heap')
+	objects, ranges = [], []
+	for name in names:
+		address, size, kind, section = symbols[name]
+		if kind != 1 or not size or not 0 < section < len(sections):
+			raise ValueError('Invalid lwIP backing object: '+name)
+		_, typ, flags, start, _, length, *_ = sections[section]
+		end = address+size
+		if typ not in (1,8) or flags & 3 != 3 or not (RAM_BASE <= start <= address < end <= start+length <= RAM_END):
+			raise ValueError('lwIP backing object outside allocated RAM: '+name)
+		objects.append({'name':name,'bytes':size})
+		ranges.append((address,end))
+	pool_bytes = sum(symbols[name][1] for name in pool_names)
+	heap_bytes = symbols['ram_heap'][1] if 'ram_heap' in names else None
+	total = pool_bytes+(heap_bytes or 0)
+	if union_size(ranges) != total:
+		raise ValueError('Overlapping lwIP backing objects')
+	return {'status':'available' if names else 'not_found','static_pool_bytes':pool_bytes if pool_names else None,
+		'static_heap_bytes':heap_bytes,'known_backing_bytes':total,'objects':objects,
+		'note':'Recognized lwIP backing symbols only. Already included in RAM section allocation. Missing symbols do not prove absence. Sizes include backing storage overhead; not usable capacity, runtime usage or high-water.'}
 
 
 def linker_ram(symbols, ram):
@@ -84,7 +116,7 @@ def linker_ram(symbols, ram):
 		'note': 'Linker bounds only. Stack symbols also describe non-ALLOC dummy reservations. Contiguous span is not a safe runtime budget.'}
 
 
-def measure(data):
+def measure(data, include_lwip_pools=False):
 	# RP2040用の32bit little-endian ARM実行ファイルだけを扱う。
 	if len(data) < 52:
 		raise ValueError('Truncated ELF header')
@@ -118,13 +150,18 @@ def measure(data):
 	if not flash:
 		raise ValueError('No mapped RP2040 Flash sections')
 	used = union_size((a,b) for a,b,_ in ram)
-	return {'ram_capacity_bytes': RAM_END-RAM_BASE, 'ram_allocated_section_bytes': used,
+	pools = {} if include_lwip_pools else None
+	symbols = linker_symbols(data, sections, pools)
+	report = {'ram_capacity_bytes': RAM_END-RAM_BASE, 'ram_allocated_section_bytes': used,
 		'ram_unallocated_section_bytes': RAM_END-RAM_BASE-used,
 		'ram_sections': [e for _,_,e in ram],
 		'flash_mapped_section_bytes': union_size((a,b) for a,b,_ in flash),
 		'other_allocated_sections': other,
-		'linker_ram': linker_ram(linker_symbols(data, sections), ram),
+		'linker_ram': linker_ram(symbols, ram),
 		'note': 'Section VMA only; includes represented stack/heap reservations, not runtime high-water usage. UF2 measures Flash load image.'}
+	if pools is not None:
+		report['lwip_pools'] = lwip_pool_report(pools, sections)
+	return report
 
 
 def require_runtime_stacks(report):
@@ -145,9 +182,10 @@ def main():
 	p.add_argument('elf', type=Path)
 	p.add_argument('--output', type=Path)
 	p.add_argument('--require-runtime-stacks', action='store_true', help='Reject ELF layouts other than the 8/16KiB stack evaluation layout')
+	p.add_argument('--lwip-pools', action='store_true', help='Report recognized static lwIP backing objects separately')
 	a = p.parse_args()
 	try:
-		report = measure(a.elf.read_bytes())
+		report = measure(a.elf.read_bytes(), a.lwip_pools)
 		if a.require_runtime_stacks:
 			require_runtime_stacks(report)
 		result = json.dumps(report, indent=2) + '\n'
