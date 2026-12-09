@@ -142,3 +142,7 @@ Chromium/PlaywrightのConfigurator、キー配置、Vial、オンライン設定
 main ec21b25001cd91b0019071b25f54d3c7dabb4313 相当（生成専用commit d4283a8adf9f134a918a7684f5d5d75a967d62db、[run 48242474622](https://github.com/hatolife/keycore/actions/runs/48242474622)）のsource artifact 16254806835を取得し、内側SHA256を検査。試験に使用したkeycore/・keyboards/は展開した最新ソースとdiff -qrで一致した。GCC/Clang C++14厳格警告・ASan/UBSan付きSS44全入力拡張構成CTest各49/49合格（98/98）。最新ソースでスタック予約4/4、WSL模擬5/5、Node設定画面2件、生成HTML・チケット一覧同期も再確認した。
 
 同runはM4全入力拡張・KCH v2・独立16/8KiBスタック・実行時RAM計測版の生成のみを要求。他の.ci要求ファイルを維持し、差分を確認してpush。記録時点でソース生成成功、ARM生成進行中。通常版の既定化、実機RAM高水位、実通信、独立アンカー依存の保護要件は未変更・未受入。
+
+## 2026-12-09 M4計測版の生成成果物確認
+
+run 48242474622はソース・ARM生成とも成功。artifact 16255886105のUF2 SHA256 d2a3654b9842cce388edf1bad38b617f1635dbd8b05eaf132cd22e1c32b1f1e0 を照合。履歴48KiB予約領域検査3018ブロック合格。ELF・UF2資源集計は生成時JSONと一致。Flash 772608/999424B、ALLOC RAM 244440/270336B、ヒープアドレス範囲17700B、core0/core1スタック8192/16384B。独立スタック境界検査合格。実機高水位・通常製品有効化・実通信は未受入。この成果物はf4dd550のManager変更前。

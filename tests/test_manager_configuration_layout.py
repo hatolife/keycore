@@ -106,6 +106,17 @@ def main():
 					nav.get_by_role('button',name=section,exact=True).click()
 					assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (scheme,width,section,page.evaluate('document.documentElement.scrollWidth'))
 					assert page.evaluate('''()=>Array.from(document.querySelectorAll('#editor button,#editor input,#editor textarea,#editor select')).filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})'''), (scheme,width,section)
+		# 明示破棄だけが編集候補を元に戻し、読込みを再度可能にする。
+		read = page.get_by_role('button',name='現用設定を読み込む')
+		discard = page.get_by_role('button',name='未適用の編集候補を破棄')
+		assert read.is_disabled() and discard.is_visible() and discard.is_enabled()
+		discard.click()
+		assert '本体設定は変更していません' in page.get_by_role('status').inner_text()
+		assert read.is_enabled() and not discard.is_visible()
+		nav.get_by_role('button',name='キーマップ').click()
+		assert 'B' in key5.inner_text()
+		nav.get_by_role('button',name='Tap Dance',exact=True).click()
+		assert page.get_by_label('判定時間 (ms)',exact=True).input_value() == '180'
 		page.keyboard.press('Tab')
 		assert page.evaluate('document.activeElement.matches(":focus-visible")')
 		browser.close()
