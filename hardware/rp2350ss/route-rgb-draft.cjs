@@ -132,6 +132,14 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		for(const t of prior.tracks)if(!repair.has(t.net))addTrack(t.net,layers.indexOf(t.layer),t.a,t.b,t.width,t.kind);
 		for(const v of prior.vias)if(!repair.has(v.net))addVia(v.net,v.c,v.kind);
 		for(const tag of prior.groundStitch||[])stitch.add(tag);
+		for(const tag of options.repairGroundTags||[]){
+			const p=getPad(tag);if(!p||p.net!=="GND"||p.mask!==1)throw Error("invalid repair ground "+tag);
+			stitch.delete(tag);let ok=false;
+			for(let rr=.4;rr<=2.5&&!ok;rr+=.1)for(let a=0;a<360;a+=15){
+				const q=[round(p.c[0]+rr*Math.cos(a*Math.PI/180)),round(p.c[1]+rr*Math.sin(a*Math.PI/180))];
+				if(addEscape(p,q,"ground-stitch")){stitch.add(tag);ok=true;break}
+			}
+		}
 		// CC等の低速信号では、必要な端子だけに表層スタブ＋通常ビアを追加できる。
 		for(const [tag,strategy] of Object.entries(options.repairEscapes||{})){
 			const p=getPad(tag);if(!p||!repair.has(p.net)||p.mask!==1)throw Error("invalid repair escape "+tag);
