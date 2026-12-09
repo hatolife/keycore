@@ -194,12 +194,10 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	local("U1.47","C5.2",.15,true);
 	local("U1.46","C6.1",.1,true);
 	local("R5.2","C6.1",.1,true);
-	local("U1.23","C18.1",.15,true);
-	local("U1.21","X1.1",.1,true);
-	local("X1.1","C22.1",.1,true);
-	local("U1.22","R14.1",.1,true);
-	local("R14.2","X1.3",.1,true);
-	local("X1.3","C23.1",.1,true);
+	const clockLocal=[["U1.23","C18.1",.15],["U1.21","X1.1",.1],["X1.1","C22.1",.1],["U1.22","R14.1",.1],["R14.2","X1.3",.1],["X1.3","C23.1",.1]];
+	const clockOrder=options.clockLocalOrder||[0,1,2,3,4,5];
+	if(clockOrder.length!==6||new Set(clockOrder).size!==6||clockOrder.some(i=>!Number.isInteger(i)||i<0||i>=6))throw Error("invalid clock local order");
+	for(const i of clockOrder)local(...clockLocal[i],true);
 	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localOnly:true};
 
 	// 既存の成立済みネットを、変更後の障害物・禁止領域に適合する場合だけ保持する。
