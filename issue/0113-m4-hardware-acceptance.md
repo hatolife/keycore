@@ -88,3 +88,5 @@
 0101のrun 48258746895について、UF2・ELF・Flash予約境界・資源報告をローカルで再検査済み。詳細は[0101](0101-ss44-expansion-integration.md)および[実機受入手順](../docs/m4-hardware-acceptance.md)を参照。計測版とは別成果物であり、0073の高水位・電断・実通信・実機操作は未実施。完了条件と状態は変更しない。
 
 修正後の非計測評価候補をrun 48279543251に更新。UF2・ELF・予約境界の検査済み。実機検証は未実施。[0101](0101-ss44-expansion-integration.md)および手順書参照。
+
+2026-12-09: 非計測評価候補を[run 48312552727](https://github.com/hatolife/keycore/actions/runs/48312552727) に更新。UF2 SHA256 69f2b14e20d2c9b9c6ae2cf941da76d7c025eaf6de15621cab2165ef0a2024de。基準予約復旧修正後の共通139/139・SS44全入力拡張49/49、ARM生成および予約境界検査合格。詳細は[0101](0101-ss44-expansion-integration.md)。実機受入・高水位は未実施。

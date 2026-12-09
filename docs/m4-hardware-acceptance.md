@@ -149,3 +149,9 @@ ELF SHA256（使用時）:
 [run 48279543251](https://github.com/hatolife/keycore/actions/runs/48279543251) 成功。main 53578bb1a4183168c1684011bbe4a4542f5ab0af、生成commit 7be6968f08f5e2f34964cc525aea1dc9c9d98022、artifact 16270228771、ZIP SHA256 22f0117f967df9154ed151baa439a6ccc3126e6da3ecd0b550f1eb3035908f43、UF2 SHA256 a549f37802d658f57a0ef2c45581e45e3695cea60ac0afa37b41674decf41bab、ELF SHA256 bfbacaa5b48ad99c552bed5d1631835b38b8757ce447a50e42469757d81bbf8a。48KiB更新境界3089ブロック合格。UF2/ELF資源JSONを再生成して一致。Flash 790784/999424B、ALLOC RAM 237636/270336B、ヒープアドレス範囲24504B、core0/core1予約8192/16384B。実行時高水位ではない。
 
 全入力拡張SS44 GCC ASan/UBSan・厳格警告CTestを分割実行し32+17=49/49 PASS。source artifact 16271028406の外側/内側SHA256を照合し、試験時のkeycore/・keyboards/ss44/・configurator/と生成元が一致。tests/の差はtest_build_ss44_initial.pyの追加のみ。生成UI・issue一覧同期検査合格。通常版への既定化、実機高水位・実通信・電断等は未受入。計測版は別生成物を使用する。
+
+## 2026-12-09 基準予約復旧修正後のM4非計測版
+
+[run 48312552727](https://github.com/hatolife/keycore/actions/runs/48312552727) 成功。main 305d3b630bc6e4df25123d96179c93dc824985f9、生成commit 1f848b5dbb048c5dc295318f58f22705f525943e、artifact 16288862727。ZIP SHA256 f1961b2dbc74db662c443e73bfea3aa48311536937daf993366b10251b2dd300、UF2 SHA256 69f2b14e20d2c9b9c6ae2cf941da76d7c025eaf6de15621cab2165ef0a2024de、ELF SHA256 bd1ad2e43dc0de986c527650960e8e00eaa665739fcef8332b34e454dac3a46d。48KiB更新境界3088ブロック、UF2/ELF資源JSON再生成・照合、独立スタック必須検査合格。Flash 790528/999424B、ALLOC RAM 237636/270336B、ヒープアドレス範囲24504B、core0/core1予約8192/16384B。スタック報告2750件、非有界動的0件、最大単独フレーム6792B。実行時高水位ではない。
+
+source artifact 16289371739、ZIP SHA256 0704f78c47b77bca0a9b59c26580913e8fba3a171058525b6d513f0781cb222c、内部SHA256および収録ルート16件のGit blob/treeをmainと照合。GCC C++14 ASan/UBSan・厳格警告で共通139/139、SS44全入力拡張49/49 PASS。Node設定画面・履歴3スクリプト、KCH/KCE・KCIX相互運用、直接生成12ケース、WSL模擬7件、Paired PC試験、生成UIとissue一覧同期検査合格。通常製品の既定化・Secure実配線・実機受入は未完了。0073高水位測定は別の計測版を使う。

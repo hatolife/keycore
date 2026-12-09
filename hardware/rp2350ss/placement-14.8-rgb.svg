@@ -168,7 +168,7 @@
 <rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
 </g>
 <text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C21</text></g>
-<g id="R1" transform="translate(5 9)"><title>R1 5.1k; 5, 9 mm; 270 deg</title><g transform="rotate(-270)">
+<g id="R1" transform="translate(13 6.75)"><title>R1 5.1k; 13, 6.75 mm; 90 deg</title><g transform="rotate(-90)">
 <rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
 <rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
 </g>

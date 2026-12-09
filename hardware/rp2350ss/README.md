@@ -14,19 +14,19 @@
 |---|---:|
 | 幅 × 長さ | 14.8 × 62.5 mm |
 | 切断位置 | 38.21 mm |
-| 完全接続（GND除外） | 37 / 60 ネット |
-| 未完了ネット / 最低残接続 | 23 / 41 |
-| 配線セグメント / ビア | 969 / 136 |
+| 完全接続（GND除外） | 38 / 60 ネット |
+| 未完了ネット / 最低残接続 | 22 / 40 |
+| 配線セグメント / ビア | 967 / 136 |
 | Fan-in / Fan-out | 27 / 4 |
 | GND接続候補 | 54 / 54（ゾーン未充填） |
-| a層セグメント / 長さ | 589 / 336.53 mm |
+| a層セグメント / 長さ | 587 / 332.85 mm |
 | b層 | GNDゾーン2領域、未充填・LX Keepoutあり |
 | c層セグメント / 長さ | 214 / 199.82 mm |
 | d層セグメント / 長さ | 166 / 181.41 mm |
 
-モデルに対する独自の全銅箔ペア検査では異ネット短絡・0.1 mm離隔違反・ビア間隔違反・via-in-pad・基板外銅箔は各0件。USBデータ4ネット、RGB信号2ネットは幾何学上接続済み。3V3、USB_VBUS、CC2、QSPI_SD0/SD3、GPIO等は未完了。b層のSVGのハッチは未充填ゾーン領域を表し、実際の銅箔充填結果ではない。差動ペア品質、電源品質、GND連続性、切断後の機能、KiCad読込・ERC/DRCは未検証。製造不可。
+モデルに対する独自の全銅箔ペア検査では異ネット短絡・0.1 mm離隔違反・ビア間隔違反・via-in-pad・基板外銅箔は各0件。USBデータ4ネット、CC1/CC2、RGB信号2ネットは幾何学上接続済み。3V3、USB_VBUS、QSPI_SD0/SD3、GPIO等は未完了。b層のSVGのハッチは未充填ゾーン領域を表し、実際の銅箔充填結果ではない。差動ペア品質、電源品質、GND連続性、切断後の機能、KiCad読込・ERC/DRCは未検証。製造不可。
 
-再現: [ランドモデル](pcb-14.8-rgb-model.json)、[配線・検証結果](pcb-14.8-rgb-routes.json)、[配線探索](route-rgb-draft.cjs)、[PCB/SVG生成](export-rgb-draft.cjs)。同ディレクトリで `node route-rgb-draft.cjs`、`node export-rgb-draft.cjs` を実行する。SVGとPCBは同一の配線座標を使う。今回の実行はJavaScript環境で行い、Node.jsでの再実行およびKiCad正式検証は未実施。
+再現: [ランドモデル](pcb-14.8-rgb-model.json)、[配線・検証結果](pcb-14.8-rgb-routes.json)、[配線探索](route-rgb-draft.cjs)、[PCB/SVG生成](export-rgb-draft.cjs)。同ディレクトリで `node repair-cc-0116.cjs`、`node export-rgb-draft.cjs` を実行する。SVGとPCBは同一の配線座標を使う。今回の実行はJavaScript環境で行い、Node.jsでの再実行およびKiCad正式検証は未実施。
 
 ## 0116 配線重要度・探索順
 
@@ -169,3 +169,11 @@ SW1・D2・SW2を幅方向に同じ高さで並べ、R16をD2の直下（TRRS側
 [配線診断結果](0116-routing-audit.json) / [配置候補](0116-placement-trials.json) / [全段階診断](0116-priority-diagnostic-trial.json)。いずれも正式ランド、GND充填、電気品質、KiCad ERC/DRC未検証。採用PCBの全61ネット配線は未成立。配線試験は現行PCBを上書きしない。
 
 局所配線の失敗も停止対象に追加したため、現在の `--baseline` 試験ではC18局所配線失敗によりbuck段階で停止する。[局所ゲート試験](0116-priority-local-gate-trial.json)。水晶保護の既存配線修復2候補は侵入0件となったが既存接続を失ったため不採用。[mode 0](0116-crystal-repair-mode0.json) / [mode 1](0116-crystal-repair-mode1.json)。
+
+## 0116 CC1/CC2局所修復（現行PCBに採用）
+
+R1を(5,9,270°)から(13,6.75,90°)へ移動。CC1 12.879→6.674 mm、CC2 2.477 mmで新規接続、両線表層・ビアなし・他部品下通過0。R1のGND引出し1本とビア1個のみを更新し、非対象ネットの銅箔・USB区間長差は不変。38/60ネット接続、残接続40、GND候補54/54。独自検査は短絡・離隔・ビア間隔・via-in-pad・LX Keepout・基板外各0。正式コネクタ実装領域とERC/DRCは未確認、製造不可。
+
+再現: [修復コード](repair-cc-0116.cjs) / [修復前モデル](0116-before-cc-model.json) / [修復前ルート](0116-before-cc-routes.json) / [現行品質診断](0116-routing-audit-after-cc.json)。旧ルータの直接起動は比較用の出力だけを生成する。
+
+DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-group-study.json)。メーカー推奨ランドのL1を試験モデルに使用。8候補の局所試験ではC18表層1.117 mmが成立したがLX・PGND・水晶の一部未成立、全体配置も未成立。不採用。
