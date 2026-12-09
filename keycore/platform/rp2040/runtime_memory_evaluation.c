@@ -23,11 +23,7 @@ extern void* __real_calloc(size_t count,size_t size);
 void* keycore_runtime_try_calloc(size_t count,size_t size){
 	if(__get_current_exception()){ return NULL; }
 	__wrap___malloc_lock(NULL);
-	volatile keycore_heap_metrics_t* m=&keycore_runtime_memory.heap;
-	keycore_memory_increment(&m->try_requests);
-	void* result=NULL;
-	if(!size || count<=SIZE_MAX/size){ result=__real_calloc(count,size); }
-	if(!result){ keycore_memory_increment(&m->try_failed); errno=ENOMEM; }
+	void* result=keycore_heap_try_calloc(&keycore_runtime_memory.heap,count,size,__real_calloc);
 	__wrap___malloc_unlock(NULL);
 	return result;
 }
