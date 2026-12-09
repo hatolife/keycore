@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),library=fs.readFileSync(process.env.KEYCORE_OPENPGP_JS);
 assert.equal(crypto.createHash('sha256').update(library).digest('hex'),'5c2c44a97f16aee9ff1b7bfdc483b63a3139ad830d81ec5f61c1c0c0e5618ba5');
-const adapter=vm.runInThisContext([library.toString('utf8'),...['kckm.js','backup_document.js','recovery_revocation.js','recovery_crypto.js'].map(p=>fs.readFileSync(path.join(root,'configurator',p),'utf8'))].join('\n')+'\n;RecoveryCrypto;');
+const adapter=vm.runInThisContext([library.toString('utf8'),...['kckm.js','kcix.js','backup_document.js','recovery_revocation.js','recovery_crypto.js'].map(p=>fs.readFileSync(path.join(root,'configurator',p),'utf8'))].join('\n')+'\n;RecoveryCrypto;');
 const encoder=new TextEncoder(),password='試験専用の十分に長いパスフレーズ',keyPassword='試験専用の別の長い鍵パスフレーズ';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'keycore-browser-crypto-'));
 const home=name=>{const dir=path.join(temp,name);fs.mkdirSync(dir,{mode:0o700});return dir;};
@@ -30,6 +30,22 @@ async function main(){
 		const corrupt=cipher.slice();corrupt[corrupt.length-12]^=1;
 		const method=recipients.length?'key':'passphrase',pass=recipients.length?keyPassword:password;
 		for(const invalid of [corrupt,cipher.subarray(0,-1),Uint8Array.from([...cipher,0]),Uint8Array.from([...cipher,...cipher])]){await assert.rejects(adapter.decrypt(invalid,method,pass,privateData));}
+	}
+	// 実OpenPGP暗号文の全分類を検査し、明示選択したKCEだけを転送Portに渡す。
+	const historyFixture=spawnSync('python3',['-c',"from test_history_backup_document import fixture,compact_fixture; from selective_backup import export_device_history; import json,base64; _,whole,single=fixture(); cases=[(whole,single),compact_fixture(True)]; print(json.dumps([[base64.b64encode(export_device_history(kind,raw,dict(version=1,items=[]))).decode(),base64.b64encode(one).decode()] for full,one in cases for kind,raw in [('keyboard',full),('revision',one)]]))"],{env:{...process.env,PYTHONPATH:[path.join(root,'tools'),path.join(root,'tests')].join(path.delimiter)}});
+	assert.equal(historyFixture.status,0,'Device history fixture failed');
+	for(const [encoded,expected] of JSON.parse(historyFixture.stdout)){
+		const source=Uint8Array.from(Buffer.from(encoded,'base64')),one=Uint8Array.from(Buffer.from(expected,'base64'));
+		const cipher=await adapter.encrypt(source,[recipient],null);let borrowed=null,calls=0,valid=true,output=null;
+		const opts={cipher,method:'key',passphrase:keyPassword,keyData:privateData,entryId:20,revision:22,destination:0,isCurrent:(r,d)=>valid&&r===22&&d===0,encryptEntry:async(entry,r,d)=>{assert.equal(r,22);assert.equal(d,0);assert.deepEqual(entry,one);borrowed=entry;calls++;output=Uint8Array.of(0xc3,1,42);return output;}};
+		assert.deepEqual(await adapter.prepareHistoryRestoreTransfer(opts),Uint8Array.of(0xc3,1,42));assert(borrowed.every(b=>!b));assert.equal(calls,1);
+		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,entryId:99}));assert.equal(calls,1);
+		const corrupt=cipher.slice();corrupt[corrupt.length-12]^=1;await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,cipher:corrupt}));assert.equal(calls,1);
+		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;throw Error('Transfer failed');}}));assert(borrowed.every(b=>!b));
+		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;return entry;}}));assert(borrowed.every(b=>!b));
+		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;output=Uint8Array.of(0xc3,1,42);valid=false;return output;}}));assert(borrowed.every(b=>!b));assert(output.every(b=>!b));
+		await assert.rejects(adapter.prepareHistoryRestoreTransfer(opts));assert.equal(calls,1);
+		assert.deepEqual(await adapter.decrypt(cipher,'key',keyPassword,privateData),source);
 	}
 	// 独立したGnuPG鍵・暗号文をブラウザ向け配布物で復号する。
 	gpg(homes[1],['--passphrase','test-only-gpg-key-passphrase','--quick-generate-key','KeyCore GnuPG test <gpg@example.invalid>','rsa2048','encr','1d']);
