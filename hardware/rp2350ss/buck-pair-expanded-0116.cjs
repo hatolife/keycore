@@ -6,7 +6,7 @@ function searchBuckPair(base,routeModel,limit=12){
 	const pt=(c,x,y)=>{const p=rot(x,y,c.a);return [c.x+p[0],c.y+p[1]]};
 	const poly=c=>[[c.area[0],c.area[1]],[c.area[2],c.area[1]],[c.area[2],c.area[3]],[c.area[0],c.area[3]]].map(p=>pt(c,...p));
 	const overlap=(a,b)=>{for(const p of [a,b])for(let i=0;i<2;i++){const dx=p[i+1][0]-p[i][0],dy=p[i+1][1]-p[i][1],l=Math.hypot(dx,dy),pr=q=>q.map(v=>(v[0]*dy-v[1]*dx)/l),x=pr(a),y=pr(b);if(Math.max(...x)+.05<=Math.min(...y)||Math.max(...y)+.05<=Math.min(...x))return false}return true};
-	const movable=["C4","C12","C14","C15","R3","R4","R6"];const original=Object.fromEntries(movable.map(ref=>[ref,{x:by[ref].x,y:by[ref].y,a:by[ref].a}]));const fixed=M.components.filter(c=>c.area&&!["L1","C5",...movable].includes(c.ref)).map(c=>poly(c));
+	const movable=["C4","R6","R3","R4","C12","C14","C15"];const original=Object.fromEntries(movable.map(ref=>[ref,{x:by[ref].x,y:by[ref].y,a:by[ref].a}]));const fixed=M.components.filter(c=>c.area&&!["L1","C5",...movable].includes(c.ref)).map(c=>poly(c));
 	const pth=M.components.filter(c=>["J2","J3"].includes(c.ref)).flatMap(c=>c.pads.map(p=>({q:pt(c,p.x,p.y),r:p.w/2+.05})));
 	const pad=(c,n)=>{const p=c.pads.find(p=>p.n===n);return pt(c,p.x,p.y)},dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 	const assign=(c,p)=>Object.assign(c,{x:p.x,y:p.y,a:p.a});
@@ -28,7 +28,7 @@ function searchBuckPair(base,routeModel,limit=12){
 		for(const ref of movable){
 			const c=by[ref],o=original[ref];
 			if(!occ.some(q=>overlap(poly(c),q))){occ.push(poly(c));continue}
-			const choices=sites(c,[Math.max(2.25,o.x-3),Math.max(8.25,o.y-3),Math.min(M.width-2.25,o.x+3),o.y+3],[o.a,0,45,90,135,180,225,270,315],occ);
+			const choices=sites(c,[Math.max(.75,o.x-5),Math.max(8.25,o.y-5),Math.min(M.width-.75,o.x+5),o.y+5],[o.a,0,45,90,135,180,225,270,315],occ);
 			const cost=v=>dist([v.x,v.y],[o.x,o.y])+(v.a===o.a?0:.15)+(ref==="C4"?2*dist(v.p1,pad(u,"49"))+2*dist(v.p2,pg):0);
 			choices.sort((a,b)=>cost(a)-cost(b));
 			if(!choices.length){failed=ref;break}
