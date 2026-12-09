@@ -11,6 +11,7 @@ def _scan_envelope(data, public, symmetric):
 	pos = 0
 	counts = {1: 0, 3: 0}
 	password = None
+	public_packets = []
 	def invalid():
 		raise ValueError('invalid OpenPGP backup envelope')
 	def take(n):
@@ -55,6 +56,8 @@ def _scan_envelope(data, public, symmetric):
 				invalid()
 			if tag == 3:
 				password = (packet_start, pos)
+			else:
+				public_packets.append((packet_start, start, pos))
 			continue
 		# 現行形式はSEIPD v1のみ。部分長は終端の確定長まで走査する。
 		if data[start] != 1:
@@ -68,7 +71,7 @@ def _scan_envelope(data, public, symmetric):
 			take(size)
 		if pos != end or bool(counts[1]) != public or bool(counts[3]) != symmetric:
 			invalid()
-		return password, packet_start
+		return password, packet_start, public_packets
 	invalid()
 
 
@@ -78,11 +81,23 @@ def validate_envelope(data, public, symmetric):
 
 def public_key_envelope(data):
 	# 混合メッセージ全体を検査し、対称鍵パケットだけを除いた復号用画像を得る。
-	(start, end), _ = _scan_envelope(data, True, True)
+	(start, end), _, _ = _scan_envelope(data, True, True)
 	return data[:start] + data[end:]
 
 
 def symmetric_key_envelope(data):
 	# 混合メッセージ全体を検査し、対称鍵パケットと暗号化本文だけを選択する。
-	(start, end), body = _scan_envelope(data, True, True)
+	(start, end), body, _ = _scan_envelope(data, True, True)
 	return data[start:end] + data[body:]
+
+
+def public_key_candidates(data):
+	# 明示鍵パスフレーズ経路はv3 PKESKの非匿名受信者を一件ずつ選択する。
+	_, body, packets = _scan_envelope(data, True, True)
+	result = []
+	for start, payload, end in packets:
+		if end-payload <= 10 or data[payload] != 3 or not any(data[payload+1:payload+9]):
+			raise ValueError('unsupported explicit recovery recipient')
+		key_id = data[payload+1:payload+9].hex().upper()
+		result.append((key_id, data[start:end]+data[body:]))
+	return result

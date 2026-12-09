@@ -7,6 +7,10 @@ from selective_backup import decode, MAX_BYTES
 
 class PassphraseBackup(OpenPGP):
 	def _symmetric(self, options, data, passphrase):
+		result, records = self._symmetric_details(options, data, passphrase)
+		return result, {record[0] for record in records}
+
+	def _symmetric_details(self, options, data, passphrase):
 		# パスフレーズは引数・環境変数・ファイルに置かず専用の匿名パイプで渡す。
 		if not isinstance(passphrase, bytes) or not 1 <= len(passphrase) <= 256 or any(c in passphrase for c in (b'\n', b'\r', b'\0')):
 			raise ValueError('invalid passphrase')
@@ -25,10 +29,10 @@ class PassphraseBackup(OpenPGP):
 			raise BackupCryptoError('OpenPGP operation failed') from None
 		finally:
 			os.close(read_fd)
-		status = {line.split(b' ', 2)[1] for line in result.stderr.splitlines() if line.startswith(b'[GNUPG:] ')}
+		records = [line[len(b'[GNUPG:] '):].split() for line in result.stderr.splitlines() if line.startswith(b'[GNUPG:] ')]
 		if result.returncode:
 			raise BackupCryptoError('OpenPGP operation failed')
-		return result.stdout, status
+		return result.stdout, [record for record in records if record]
 
 	def encrypt(self, data, passphrase):
 		decode(data)
