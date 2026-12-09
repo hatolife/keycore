@@ -184,15 +184,21 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const priority=["USB_D_P","USB_D_N","USB_DP","USB_DM","CC1","CC2","XIN","XOUT","XTAL_OUT","QSPI_SCLK","QSPI_SD0","QSPI_SD1","QSPI_SD2","QSPI_SD3","QSPI_SS","FLASH_CS","VREG_LX","VREG_AVDD","1V1","USB_VBUS","5V_SYS","SE_SDA","SE_SCL","LED_CTL","LED_DIN",...(mode===1?["3V3"]:[])];const legacyOrder=[...priority,...[...groups.keys()].filter(n=>n!=="GND"&&n!=="3V3"&&!priority.includes(n)),...(mode===1?[]:["3V3"])];
 	const order=plannedOrder||legacyOrder,routeConnections=[],failed=[];
 	let active=null,blocked=false;
+	// P0の局所配線に失敗した場合、他層で接続できても局所品質条件は満たさない。
+	function finishGroup(g){
+		const incomplete=failed.filter(f=>g.nets.includes(f.net)).map(f=>f.net);
+		const localFailures=localResults.filter((q,i)=>!q.ok&&(g.id==="buck"&&i<9||g.id==="crystal"&&i>=9)).map(q=>({a:q.a,b:q.b,net:q.net}));
+		const pass=!incomplete.length&&!localFailures.length;
+		phaseLog.push({id:g.id,priority:g.priority,incomplete,localFailures,connectionGatePassed:pass,accepted:false});
+		return pass;
+	}
 	for(const net of order){
 		if(plan){
 			const g=plan.groups.find(g=>g.nets.includes(net));
 			if(active!==g){
 				if(active){
-					const incomplete=failed.filter(f=>active.nets.includes(f.net)).map(f=>f.net);
-					phaseLog.push({id:active.id,priority:active.priority,incomplete,accepted:false});
-					// 接続失敗がある場合は下位へ進めない。品質未評価のため合格とは扱わない。
-					if(strict&&incomplete.length){blocked=true;break}
+					const pass=finishGroup(active);
+					if(strict&&!pass){blocked=true;break}
 				}
 				active=g;
 			}
@@ -206,7 +212,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		}
 		if(sets.length>1)failed.push({net,groups:sets.map(g=>g.map(p=>p.tag))})
 	}
-	if(plan&&!blocked&&active)phaseLog.push({id:active.id,priority:active.priority,incomplete:failed.filter(f=>active.nets.includes(f.net)).map(f=>f.net),accepted:false});
+	if(plan&&!blocked&&active&&!finishGroup(active)&&strict)blocked=true;
 	if(plan&&!blocked)groundStitches();
 	// GNDの直接接続・ゾーンへの接続候補を増やす。
 	for(const p of groups.get("GND").filter(p=>!blocked&&!stitch.has(p.tag))){for(const b of groups.get("GND").filter(p=>stitch.has(p.tag)).sort((a,b)=>dist(p.c,a.c)-dist(p.c,b.c)).slice(0,4)){if(route(p,b,.1,false)){stitch.add(p.tag);break}}}
