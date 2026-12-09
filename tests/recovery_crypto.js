@@ -43,6 +43,15 @@ async function main(){
 		const corrupt=cipher.slice();corrupt[corrupt.length-12]^=1;await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,cipher:corrupt}));assert.equal(calls,1);
 		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;throw Error('Transfer failed');}}));assert(borrowed.every(b=>!b));
 		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;return entry;}}));assert(borrowed.every(b=>!b));
+		// 転送出力が呼出し元の暗号文や秘密鍵のビューと重ならないことを確認する。
+		const originalCipher=cipher.slice(),originalKey=privateData.slice();
+		for(const alias of [cipher.subarray(0,3),privateData.subarray(0,3)]){
+			await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;return alias;}}));
+			assert(borrowed.every(b=>!b));assert.deepEqual(cipher,originalCipher);assert.deepEqual(privateData,originalKey);
+		}
+		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;valid=false;return privateData.subarray(0,3);}}));
+		assert(borrowed.every(b=>!b));assert.deepEqual(privateData,originalKey);valid=true;
+		originalCipher.fill(0);originalKey.fill(0);
 		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;output=Uint8Array.of(0xc3,1,42);valid=false;return output;}}));assert(borrowed.every(b=>!b));assert(output.every(b=>!b));
 		await assert.rejects(adapter.prepareHistoryRestoreTransfer(opts));assert.equal(calls,1);
 		assert.deepEqual(await adapter.decrypt(cipher,'key',keyPassword,privateData),source);
