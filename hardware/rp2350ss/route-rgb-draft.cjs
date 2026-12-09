@@ -1,10 +1,27 @@
 // 0115 partial reliability routing; preserve legal earlier copper. Node.js.
-function routeModel(M,prior=null,mode=0){
+// 優先度実験では旧配線を保持せず、分類の不整合を探索開始前に拒否する。
+function priorityOrder(M,plan){
+	if(plan.schemaVersion!==1||!Array.isArray(plan.groups))throw Error("invalid routing priority schema");
+	const actual=new Set(M.components.flatMap(c=>c.pads.map(p=>p.net)).filter(n=>n!=="NC")),seen=new Set(),ids=new Set();
+	let last=-1;
+	for(const g of plan.groups){
+		if(ids.has(g.id)||!Number.isInteger(g.priority)||g.priority<last||g.priority<0||g.priority>5||!Array.isArray(g.nets)||!g.nets.length)throw Error("invalid group "+g.id);
+		ids.add(g.id);last=g.priority;
+		for(const n of g.nets){if(!actual.has(n)||seen.has(n))throw Error("unknown or duplicate net "+n);seen.add(n)}
+	}
+	for(const n of actual)if(!seen.has(n))throw Error("unclassified net "+n);
+	if(plan.groups[0]?.id!=="ground"||plan.groups[0].nets.join()!=="GND")throw Error("ground group required");
+	return plan.groups.flatMap(g=>g.nets).filter(n=>n!=="GND");
+}
+function routeModel(M,prior=null,mode=0,plan=null,strict=true){
+	const plannedOrder=plan?priorityOrder(M,plan):null;
+	if(plan&&prior)throw Error("priority trial must start without seed");
 	const G=.1,W=M.width,L=M.length,CUT=M.cut,X=Math.round(W/G)+1,Y=Math.round(L/G)+1,N=X*Y, Z=3,clear=.1,vr=.225;
 	const layers=["F.Cu","In2.Cu","B.Cu"],round=x=>Math.round(x*1e6)/1e6,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 	const tr=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const world=(f,x,y)=>{const p=tr(x,y,f.a);return [round(f.x+p[0]),round(f.y+p[1])]};
 	const objects=[],pads=[],tracks=[],vias=[],escape=new Map(),stitch=new Set(),keepouts=[],topKeepouts=[],preConnected=[],localResults=[],seeded=new Set(),seedResults=[];
+	const crystalKeepouts=[],phaseLog=[];
 	const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 	function ptseg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
 	function segdist(a,b,c,d){if(Math.max(a[0],b[0])+1e-9>=Math.min(c[0],d[0])&&Math.max(c[0],d[0])+1e-9>=Math.min(a[0],b[0])&&Math.max(a[1],b[1])+1e-9>=Math.min(c[1],d[1])&&Math.max(c[1],d[1])+1e-9>=Math.min(a[1],b[1])&&cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0)return 0;return Math.min(ptseg(a,c,d),ptseg(b,c,d),ptseg(c,a,b),ptseg(d,a,b))}
@@ -26,7 +43,9 @@ function routeModel(M,prior=null,mode=0){
 	for(const f of M.components)for(const p of f.pads){const o=padGeom(f,p);objects.push(o);pads.push(o)}
 	function boxGap(a,b){return Math.hypot(Math.max(a.bb[0]-b.bb[2],b.bb[0]-a.bb[2],0),Math.max(a.bb[1]-b.bb[3],b.bb[1]-a.bb[3],0))}
 	const gap=(a,b)=>baseDist(a,b)-a.r-b.r;
-	function allowed(o){for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
+	const crystalNets=new Set(["XIN","XOUT","XTAL_OUT","GND"]);
+	function crystalBlocked(o){return !crystalNets.has(o.net)&&crystalKeepouts.some(k=>boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)}
+	function allowed(o){if(crystalBlocked(o))return false;for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
 		for(const t of objects){if(!(o.mask&t.mask))continue;let c=o.net!==t.net?clear:o.kind==="via"&&t.kind==="via"?clear:o.kind==="via"&&t.kind==="pad"?.06:0;if(!c)continue;if(boxGap(o,t)>=c)continue;if(gap(o,t)<c-1e-6)return false}return true}
 	function addTrack(net,z,a,b,w,kind){if(dist(a,b)<1e-7)return;tracks.push({net,layer:layers[z],a,b,width:w,kind});objects.push(cap(a,b,w/2,net,1<<z,"track",`${kind}:${tracks.length}`))}
 	function addVia(net,c,kind){vias.push({net,c,size:.45,drill:.2,kind});objects.push(cap(c,c,vr,net,7,"via",`${kind}:${vias.length}`))}
@@ -45,6 +64,7 @@ function routeModel(M,prior=null,mode=0){
 		for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const i=y*X+x;if(x<edge||x>=X-edge||y<edge||y>=Y-edge||core&&y*G>CUT-.35){B[i]=B[N+i]=B[2*N+i]=1}if(x<ve||x>=X-ve||y<ve||y>=Y-ve||core&&y*G>CUT-.5)V[i]=1}
 		for(const o of objects){if(o.net!==net){const a=raster(o,clear+w/2+.025);for(let z=0;z<3;z++)if(o.mask&(1<<z))for(const i of a)B[z*N+i]=1}
 			if(o.net!==net||o.kind==="pad"||o.kind==="via"){const a=raster(o,vr+(o.net!==net||o.kind==="via"?clear:.06)+.015);for(const i of a)V[i]=1}}
+		if(!crystalNets.has(net))for(const k of crystalKeepouts){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
 		for(const k of keepouts){for(const i of raster(k,w/2+.07)){B[N+i]=1;B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}for(const k of topKeepouts){if(net!=="VREG_LX"&&net!=="1V1")for(const i of raster(k,w/2+.07))B[i]=1;for(const i of raster(k,vr+.07))V[i]=1}return[B,V]
 	}
 	const dx=[1,-1,0,0,1,1,-1,-1],dy=[0,0,1,-1,1,-1,1,-1];
@@ -88,6 +108,11 @@ function routeModel(M,prior=null,mode=0){
 	const getPad=t=>pads.find(p=>p.tag===t);
 	function local(a,b,w,onlyTop){const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net)throw Error("local mismatch "+a+" "+b);const start=tracks.length;const ok=route(p,q,w,true,onlyTop);if(ok)preConnected.push([p.net,a,b]);localResults.push({net:p.net,a,b,ok,onlyTop,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0)});return ok}
 	function keepRect(b,tag){return geom({poly:[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]],r:0,net:"KEEP",mask:6,kind:"keepout",tag})}
+	// 水晶本体・ランドの外周を回転後の多角形で保護する。GND面は維持する。
+	if(plan)for(const f of M.components.filter(c=>["X1","C22","C23","R14"].includes(c.ref))){
+		const b=f.body.slice();for(const p of f.pads){b[0]=Math.min(b[0],p.x-p.w/2);b[1]=Math.min(b[1],p.y-p.h/2);b[2]=Math.max(b[2],p.x+p.w/2);b[3]=Math.max(b[3],p.y+p.h/2)}
+		const m=.5;crystalKeepouts.push(geom({poly:[[b[0]-m,b[1]-m],[b[2]+m,b[1]-m],[b[2]+m,b[3]+m],[b[0]-m,b[3]+m]].map(p=>world(f,...p)),r:0,net:"KEEP",mask:7,kind:"keepout",tag:"crystal-"+f.ref}));
+	}
 	const ind=M.components.find(c=>c.ref==="L1"),bb=ind.body,poly=[[bb[0],bb[1]],[bb[2],bb[1]],[bb[2],bb[3]],[bb[0],bb[3]]].map(p=>world(ind,...p)),bounds=[Math.min(...poly.map(p=>p[0]))-.1,Math.min(...poly.map(p=>p[1]))-.1,Math.max(...poly.map(p=>p[0]))+.1,Math.max(...poly.map(p=>p[1]))+.1];
 	// 本体だけでなくL1ランド全体の直下を内層禁止領域に含める。
 	const l1Bounds=pads.filter(p=>p.f.ref==="L1").map(p=>p.bb);for(const bb of l1Bounds){bounds[0]=Math.min(bounds[0],bb[0]-.1);bounds[1]=Math.min(bounds[1],bb[1]-.1);bounds[2]=Math.max(bounds[2],bb[2]+.1);bounds[3]=Math.max(bounds[3],bb[3]+.1)}
@@ -134,19 +159,37 @@ function routeModel(M,prior=null,mode=0){
 	}
 
 	// QFNの内側に交互の半径で通常ビアを配置する。
-	for(const p of pads .filter(p=>!seeded.has(p.net)&&p.f.ref==="U1"&&/^(GP\d+|SE_SDA|SE_SCL|LED_CTL|VBUS_SENSE|SWCLK|SWDIO|RUN)$/.test(p.net)).sort((a,b)=>+a.p.n-+b.p.n)){
+	function fanOut(net=null){for(const p of pads .filter(p=>(net===null||p.net===net)&&!seeded.has(p.net)&&p.f.ref==="U1"&&/^(GP\d+|SE_SDA|SE_SCL|LED_CTL|VBUS_SENSE|SWCLK|SWDIO|RUN)$/.test(p.net)).sort((a,b)=>+a.p.n-+b.p.n)){
 		const u=p.p.x,v=p.p.y,rad=+p.p.n%2?[2.62,2.12,2.35,2.5]:[2.12,2.62,2.35,2.5];let ok=false;
 		for(const rr of [...rad,4.22,4.6,4.95,5.25]){for(const s of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+s]:[u+s,Math.sign(v)*rr];if(addEscape(p,world(p.f,...xy),rr<3?"fan-in":"fan-out")){ok=true;break}}if(ok)break}
 	}
+	}
+	if(!plan)fanOut();
 	// GND端子をゾーンに接続する候補ビア。ゾーン自体は未充填。
-	for(const p of pads.filter(p=>p.net==="GND")){
+	function groundStitches(localOnly=false){for(const p of pads.filter(p=>p.net==="GND"&&!stitch.has(p.tag)&&(!localOnly||["U1","U4","U5","X1","C1","C2","C3","C4","C5","C6","C18","C22","C23","J1"].includes(p.f.ref)))){
 		if(p.mask===7){stitch.add(p.tag);continue}let ok=false;
 		for(let rr=.4;rr<=3.05&&!ok;rr+=.1)for(let a=0;a<360;a+=15){const q=[round(p.c[0]+rr*Math.cos(a*Math.PI/180)),round(p.c[1]+rr*Math.sin(a*Math.PI/180))];if((p.c[1]<CUT)!==(q[1]<CUT))continue;if(addEscape(p,q,"ground-stitch")){stitch.add(p.tag);ok=true;break}}
 	}
+	}
+	groundStitches(!!plan);
 	const critical=["USB_D_P","USB_D_N","USB_DP","USB_DM","CC1","CC2","XIN","XOUT","XTAL_OUT","QSPI_SCLK","QSPI_SD0","QSPI_SD1","QSPI_SD2","QSPI_SD3","QSPI_SS","FLASH_CS","VREG_LX","VREG_AVDD","1V1","USB_VBUS","5V_SYS","SE_SDA","SE_SCL","LED_DIN","LED_CTL"];
-	const priority=["USB_D_P","USB_D_N","USB_DP","USB_DM","CC1","CC2","XIN","XOUT","XTAL_OUT","QSPI_SCLK","QSPI_SD0","QSPI_SD1","QSPI_SD2","QSPI_SD3","QSPI_SS","FLASH_CS","VREG_LX","VREG_AVDD","1V1","USB_VBUS","5V_SYS","SE_SDA","SE_SCL","LED_CTL","LED_DIN",...(mode===1?["3V3"]:[])];const order=[...priority,...[...groups.keys()].filter(n=>n!=="GND"&&n!=="3V3"&&!priority.includes(n)),...(mode===1?[]:["3V3"])];
-	const routeConnections=[],failed=[];
+	const priority=["USB_D_P","USB_D_N","USB_DP","USB_DM","CC1","CC2","XIN","XOUT","XTAL_OUT","QSPI_SCLK","QSPI_SD0","QSPI_SD1","QSPI_SD2","QSPI_SD3","QSPI_SS","FLASH_CS","VREG_LX","VREG_AVDD","1V1","USB_VBUS","5V_SYS","SE_SDA","SE_SCL","LED_CTL","LED_DIN",...(mode===1?["3V3"]:[])];const legacyOrder=[...priority,...[...groups.keys()].filter(n=>n!=="GND"&&n!=="3V3"&&!priority.includes(n)),...(mode===1?[]:["3V3"])];
+	const order=plannedOrder||legacyOrder,routeConnections=[],failed=[];
+	let active=null,blocked=false;
 	for(const net of order){
+		if(plan){
+			const g=plan.groups.find(g=>g.nets.includes(net));
+			if(active!==g){
+				if(active){
+					const incomplete=failed.filter(f=>active.nets.includes(f.net)).map(f=>f.net);
+					phaseLog.push({id:active.id,priority:active.priority,incomplete,accepted:false});
+					// 接続失敗がある場合は下位へ進めない。品質未評価のため合格とは扱わない。
+					if(strict&&incomplete.length){blocked=true;break}
+				}
+				active=g;
+			}
+			fanOut(net);
+		}
 		let sets=(groups.get(net)||[]).map(p=>[p]),bad=new Set(),attempt=0;for(const [n,a,b] of preConnected.filter(p=>p[0]===net)){const i=sets.findIndex(s=>s.some(p=>p.tag===a)),j=sets.findIndex(s=>s.some(p=>p.tag===b));if(i>=0&&j>=0&&i!==j){sets[i].push(...sets[j]);sets.splice(j,1)}}
 		while(sets.length>1&&attempt++<Math.max(10,(groups.get(net)||[]).length*3)){
 			let best=null;for(let i=0;i<sets.length;i++)for(let j=i+1;j<sets.length;j++)for(const a of sets[i])for(const b of sets[j]){const key=[a.tag,b.tag].sort().join("|");if(bad.has(key))continue;let cost=dist(a.c,b.c)+((a.c[1]<CUT)!==(b.c[1]<CUT)?100:0);if(!best||cost<best.cost)best={a,b,i,j,cost,key}}
@@ -155,14 +198,16 @@ function routeModel(M,prior=null,mode=0){
 		}
 		if(sets.length>1)failed.push({net,groups:sets.map(g=>g.map(p=>p.tag))})
 	}
+	if(plan&&!blocked&&active)phaseLog.push({id:active.id,priority:active.priority,incomplete:failed.filter(f=>active.nets.includes(f.net)).map(f=>f.net),accepted:false});
+	if(plan&&!blocked)groundStitches();
 	// GNDの直接接続・ゾーンへの接続候補を増やす。
-	for(const p of groups.get("GND").filter(p=>!stitch.has(p.tag))){for(const b of groups.get("GND").filter(p=>stitch.has(p.tag)).sort((a,b)=>dist(p.c,a.c)-dist(p.c,b.c)).slice(0,4)){if(route(p,b,.1,false)){stitch.add(p.tag);break}}}
+	for(const p of groups.get("GND").filter(p=>!blocked&&!stitch.has(p.tag))){for(const b of groups.get("GND").filter(p=>stitch.has(p.tag)).sort((a,b)=>dist(p.c,a.c)-dist(p.c,b.c)).slice(0,4)){if(route(p,b,.1,false)){stitch.add(p.tag);break}}}
 	// 切断線の近くで、各側のGNDゾーンに直接接続予定のPTHまたはビアを結ぶ。
 	const grounded=groups.get("GND").filter(p=>p.mask===7||escape.has(p.tag));
 	const nearCore=grounded.filter(p=>p.c[1]<CUT),nearTail=grounded.filter(p=>p.c[1]>CUT);
 	const bridgePairs=nearCore.flatMap(a=>nearTail.map(b=>({a,b,cost:dist((escape.get(a.tag)||a).c,(escape.get(b.tag)||b).c)}))).sort((a,b)=>a.cost-b.cost);
 	let bridge=false,bridgeTerminals=null,bridgeLength=0;
-	for(const {a,b} of bridgePairs.slice(0,24)){const start=tracks.length;if(route(a,b,.2,false)){bridge=true;bridgeTerminals=[a.tag,b.tag];bridgeLength=tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0);break}}
+	for(const {a,b} of bridgePairs.slice(0,blocked?0:24)){const start=tracks.length;if(route(a,b,.2,false)){bridge=true;bridgeTerminals=[a.tag,b.tag];bridgeLength=tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0);break}}
 
 	// 独立の全銅箔ペア検査と接続グループ集計。GNDゾーンは充填前なので接続を仮定しない。
 	const parent=objects.map((_,i)=>i);function find(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
@@ -178,6 +223,9 @@ function routeModel(M,prior=null,mode=0){
 	}
 	const con={};for(let i=0;i<pads.length;i++){let p=pads[i];if(p.net.startsWith("NC:"))continue;con[p.net]??={};let k=find(i);(con[p.net][k]??=[]).push(p.tag)}
 	const incomplete=Object.fromEntries(Object.entries(con).filter(([n,g])=>n!=="GND"&&Object.keys(g).length>1).map(([n,g])=>[n,Object.values(g)]));
-	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
+	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,priorityTrial:plan?{strict,blocked,order,phaseLog,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
 }
+module.exports={routeModel,priorityOrder};
+if(require.main===module){
 const fs=require("node:fs"),path=require("node:path");const p=__dirname;const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));const prior=JSON.parse(fs.readFileSync(path.join(p,"0115-baseline-routes.json"),"utf8"));const r=routeModel(M,prior,0);r.selection={"name":"preserve-local-all-expanded-keepout-short-ground-bridge","baseline":"0115-baseline-routes.json","expandedKeepout":true};fs.writeFileSync(path.join(p,"pcb-14.8-rgb-routes.json"),JSON.stringify(r)+"\n");
+}
