@@ -381,14 +381,17 @@ out="$root/build/$name"
 mkdir -p "$out"
 cp "$run/elf-size.json" "$out/elf-size.json"
 cp "$run/size.json" "$out/size.json"
-if [ "$memory_eval" = 1 ]; then
-	# 評価版のELFはデバッガーから数値を確認するために保存する。
-	arm-none-eabi-objdump -d --disassemble=_sbrk_r "$build/pico_fido.elf" > "$out/runtime-memory-sbrk.txt"
-	grep -q '<__wrap__sbrk>' "$out/runtime-memory-sbrk.txt" || { printf 'Runtime memory sbrk wrapper not linked\n' >&2; exit 1; }
+# 非計測版でも独立スタック構成のNewlib内部排他を必須とする。
+if [ "$stack_eval" = 1 ]; then
 	arm-none-eabi-objdump -d --disassemble=_malloc_r "$build/pico_fido.elf" > "$run/runtime-memory-malloc.txt"
 	for hook in __wrap___malloc_lock __wrap___malloc_unlock; do
 		grep -q "<$hook>" "$run/runtime-memory-malloc.txt" || { printf 'Runtime memory malloc hook not linked: %s\n' "$hook" >&2; exit 1; }
 	done
+fi
+if [ "$memory_eval" = 1 ]; then
+	# 評価版のELFはデバッガーから数値を確認するために保存する。
+	arm-none-eabi-objdump -d --disassemble=_sbrk_r "$build/pico_fido.elf" > "$out/runtime-memory-sbrk.txt"
+	grep -q '<__wrap__sbrk>' "$out/runtime-memory-sbrk.txt" || { printf 'Runtime memory sbrk wrapper not linked\n' >&2; exit 1; }
 	cat "$run/runtime-memory-malloc.txt" >> "$out/runtime-memory-sbrk.txt"
 	for fn in cbor_make_credential cbor_get_assertion credential_load cmd_authenticate cbor_config cbor_client_pin; do
 		arm-none-eabi-objdump -d --disassemble="$fn" "$build/pico_fido.elf" > "$run/runtime-memory-call.txt"

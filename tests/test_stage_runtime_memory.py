@@ -11,7 +11,7 @@ SOURCES = {
 	'pico-keys-sdk/src/usb/usb.c': 'void card_init_core1(void) {\n    low_flash_init_core1();\n}\n',
 	'src/fido/cbor.c': 'void *cbor_thread(void *arg);\n        flag = EV_EXEC_FINISHED;\n',
 	'pico-keys-sdk/src/apdu.c': 'void *apdu_thread(void *arg) {\n        finished_data_size = apdu_next();\n',
-	'CMakeLists.txt': 'if(KEYCORE_RUNTIME_LINKER)\nendif()\n',
+	'CMakeLists.txt': 'if(KEYCORE_RUNTIME_LINKER)\n    target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/platform/rp2040/runtime_newlib_lock.c")\n    target_link_options(pico_fido PRIVATE -Wl,--wrap=__malloc_lock,--wrap=__malloc_unlock)\nendif()\n',
 }
 
 for name, allocations in MODULE.RECOVERABLE_CALLOC.items():
@@ -38,7 +38,8 @@ class StageRuntimeMemoryTest(unittest.TestCase):
 			self.assertIn('keycore_runtime_memory_begin();\n    low_flash_init_core1();',(root/'pico-keys-sdk/src/usb/usb.c').read_text())
 			self.assertIn('keycore_runtime_memory_sample();\n        flag = EV_EXEC_FINISHED;',(root/'src/fido/cbor.c').read_text())
 			self.assertIn('finished_data_size = apdu_next();\n        keycore_runtime_memory_sample();',(root/'pico-keys-sdk/src/apdu.c').read_text())
-			self.assertIn('-Wl,--wrap=_sbrk,--wrap=__malloc_lock,--wrap=__malloc_unlock',(root/'CMakeLists.txt').read_text())
+			self.assertIn('target_link_options(pico_fido PRIVATE -Wl,--wrap=_sbrk)',(root/'CMakeLists.txt').read_text())
+			self.assertEqual((root/'CMakeLists.txt').read_text().count('--wrap=__malloc_lock'),1)
 			for name, allocations in MODULE.RECOVERABLE_CALLOC.items():
 				text = (root/name).read_text()
 				for old in allocations:
@@ -50,7 +51,7 @@ class StageRuntimeMemoryTest(unittest.TestCase):
 				MODULE.stage(root)
 
 	def test_invalid_no_partial_changes(self):
-		for changes in ({'src/fido/cbor.c':'unexpected'}, {'src/fido/credential.c':'unexpected'}, {'CMakeLists.txt':'unexpected'}, {'pico-keys-sdk/src/main.c':SOURCES['pico-keys-sdk/src/main.c']+'    serial_init();'}):
+		for changes in ({'src/fido/cbor.c':'unexpected'}, {'src/fido/credential.c':'unexpected'}, {'CMakeLists.txt':'unexpected'}, {'CMakeLists.txt':'if(KEYCORE_RUNTIME_LINKER)\nendif()\n'}, {'pico-keys-sdk/src/main.c':SOURCES['pico-keys-sdk/src/main.c']+'    serial_init();'}):
 			with tempfile.TemporaryDirectory() as tmp:
 				root = Path(tmp)
 				files = self.fixture(root,changes)

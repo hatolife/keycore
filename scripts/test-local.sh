@@ -49,6 +49,7 @@ else
 fi
 python3 tests/test_module_selection.py
 if command -v node >/dev/null 2>&1; then
+	node tests/password_generator_page.js
 	node tests/oath_import.js
 	node tests/oath_qr.js
 	node tests/oath_manager_client.js
@@ -151,7 +152,10 @@ python3 tests/test_elf_size.py
 python3 tests/test_stack_usage.py
 python3 tests/test_runtime_stack_reservation.py
 python3 tests/test_runtime_memory_report.py
+python3 tests/test_lwip_memory.py
+python3 tests/test_allocator_calls.py
 python3 tests/test_stage_runtime_memory.py
+python3 tests/test_runtime_newlib_lock.py
 python3 tests/test_stage_runtime_oom.py
 python3 scripts/sync_configurator_codec.py --check
 python3 scripts/sync_manager_history_ui.py --check

@@ -3,7 +3,7 @@
 親: [0115 RP2350ss 製造前の回路・基板信頼性改善](0115-rp2350ss-preproduction-reliability.md)
 
 状態: 作業中
-進捗: CC1/CC2両線接続・R1再配置・現行PCB反映。L1推奨ランドでDC-DC局所試験、C18近接候補を確認。電源/USB/QSPI・正式配置/DRCは未成立。
+進捗: CC1/CC2修復を現行PCBへ反映済み。14.8mmの発振/C18再配置候補で局所14/14、3V3残2端子。正式L1ランド、電源/USB/QSPI、DRCは未成立。
 
 ## 目的・対象
 
@@ -380,3 +380,17 @@ C18やR3/R4の近接化の余地を確認できるが、BではR3/R4が離れて
 - Abracon Rev A p.4のL1推奨ランド1.0×1.6 mm、中心間隔2.0 mm、RP2350 Hardware design Release 3 Fig.4を確認。ドット側VOUT、CIN/COUT/PGND/FBを考慮したグループ変形探索を[実装](../hardware/rp2350ss/buck-group-0116.cjs)。14.8 mmで200局所配置候補、上位8候補の局所試験は9/14接続。C18 1.117 mmが成立したがLX・PGND・発振の一部未成立、上位4候補の全体配置はU2で失敗。正式L1ランドは試験モデルのみ、現行PCBには未反映。[試験結果](../hardware/rp2350ss/0116-buck-group-study.json)。
 - CC1/CC2のみ固定銅箔修復6候補、ビア引出し12候補では両線同時成立せず。R1移動候補17件中最上位(13,6.75,90°)で両線成立。CC1 12.879→6.674 mm、迂回3.357→1.534、CC2 2.477 mm（迂回1.285）、両線表層・層移動0・他部品下通過0。R1のGND接続候補も再生成。他の既存完成ネットの喪失0、非対象信号銅箔・USB長差不変、水晶侵入39のまま。38/60接続、最低残接続40、GND54/54、独自短絡・離隔・ビア間隔・via-in-pad・LX Keepout・基板外各0。現行PCB/CSV/SVG/モデル/配線を同期更新。[再現コード](../hardware/rp2350ss/repair-cc-0116.cjs)、[診断](../hardware/rp2350ss/0116-routing-audit-after-cc.json)。R1位置の正式機械的干渉・正式ERC/DRC未検証。
 - 再開: 推奨DC-DCの形状を保つ候補を15.4 mm以内で比較し、電源局所ループと高速信号通路の同時確保を進める。CC修復は独立した現行部分配線改善であり、0116全体は未完了。
+
+- [電源修復5候補](../hardware/rp2350ss/0116-power-repair-trials.json): USB_VBUSのJ1両端子を接続できたがU5.5は未接続、総配線長14.566→20.551 mm、ビア2→4。3V3は19グループのまま。不採用。[電源候補](../hardware/rp2350ss/0116-power-repair-candidate.json)。
+- [QSPIバス試験](../hardware/rp2350ss/0116-qspi-bus-trials.json)、[部分バス試験](../hardware/rp2350ss/0116-qspi-subset-trials.json)、[部品下禁止試験](../hardware/rp2350ss/0116-qspi-keepout-trials.json): 指定ネットの回転済み部品本体下を探索時に禁止する機能を追加。SD0を3.616 mm・表層ビアなしで接続し、SCLKの無関係部品下通過0を維持する候補を確認。SCLKが6.281→7.774 mmへ長くなりSD3も未接続、タイミング・基準面未検証のため不採用。[候補](../hardware/rp2350ss/0116-qspi-clean-candidate.json)。
+- 14.8 mm/U1+2.54、15.4 mm/U1現行・+2.54の一括試験は実行時間上限に到達し結果未取得。次回は条件ごとに分けて実行する。現行PCBはR1移動済みの38/60接続、製造不可を維持。
+
+### 2026-12-09 継続作業（幅・発振・電源探索）
+
+- 前回時間上限に達した幅比較を3条件に分割し実行。[14.8mm +2.54mm](../hardware/rp2350ss/0116-width-14.8-shift-2.54.json) は局所10/14、C13/C24配置未成立。[15.4mm +0mm](../hardware/rp2350ss/0116-width-15.4-shift-0.json) は12/14、R11配置未成立。[15.4mm +2.54mm](../hardware/rp2350ss/0116-width-15.4-shift-2.54.json) は11/14、C24配置未成立。各条件上位3候補、L1推奨ランド使用。幅拡大による優位性・全体成立は未確定。14.8mmを維持。
+- [C18単体探索](../hardware/rp2350ss/0116-c18-local-study.json) は54暫定配置候補中12試験、全てC18表層未接続。[L1/C5探索](../hardware/rp2350ss/0116-buck-pair-study.json) はL1推奨ランドで他部品固定時0候補。周囲の小部品を可動とした[拡張探索](../hardware/rp2350ss/0116-buck-pair-expanded-study.json) でL1候補96、C5候補1312、組26860、局所DC-DC最大7/8。採用不可。
+- ルータに最大0.65mmの合法端点を複数同時探索するオプションを追加。[複数端点試験](../hardware/rp2350ss/0116-wide-endpoint-trials.json) でGP8/GP9/GP22新規接続。上位経路の予約が未成立のため現行PCBに追加しない。局所限定モードで全体探索時間を抑制。
+- [発振/C18共同配置](../hardware/rp2350ss/0116-clock-cluster-study.json) は6候補中3候補が局所13/14。微調整18試験では全成立せず。[局所順序比較](../hardware/rp2350ss/0116-clock-order-trials.json) の候補4、順序0,3,4,5,1,2で14/14成立。C18表層1.263mm、LX3.451mm、XIN4.216mm、XOUT5.794mm。L1は旧暫定ランド。電気品質は未検証。
+- [優先度付き全体候補](../hardware/rp2350ss/0116-clock-priority-candidate.json) はbuck/crystal接続ゲート通過、input-powerの3V3で停止。3V3 38端子中36端子が同一接続グループ、U1.38/U3.14は孤立。全体8/60接続、残接続68、短絡・離隔・LX禁止・水晶保護侵入0。旧配線未使用の上位段階のみで、現行38/60とは用途が異なる。[3V3追加接続試験](../hardware/rp2350ss/0116-clock-3v3-extension.json) は2端子の通常ビア引出し不成立。3V3面の計画・充填は未実施。
+- 比較用[PCB](../hardware/rp2350ss/0116-clock-priority-candidate.kicad_pcb)・[各層SVG](../hardware/rp2350ss/0116-clock-priority-candidate-layers.svg)・[表面SVG](../hardware/rp2350ss/0116-clock-priority-candidate-front.svg) を保存。水晶保護領域は独自ルータのネット別制約であり、KiCad Rule Areaへの等価な反映は未実装。現行PCBは上書きしない。CC修復再現試験で現行配線/ビアの完全一致を確認。
+- 再開: 14/14候補を起点にL1正式ランドとDC-DC周辺を再探索し、3V3残2端子・電源面・USB/QSPI通路を同時設計する。KiCad実行環境なし・Git直接取得不可、正式DRC/充填/実装検証は未実施。

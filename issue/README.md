@@ -108,7 +108,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0033](0033-secret-memory-lifecycle.md) | M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP/TLS鍵失効・用途限定解除世代・履歴復元画面の終了時参照破棄を局所検証。製品統合・実機残り。 | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | M3/M4 | キーボード設定の世代管理・試験適用・復元 (D) | 完了 | 基本履歴管理・差分表示・RAM試験適用/復帰・ホスト/ARM完了。v2拡張0082、実ブラウザ0022、実機0067/0072/0073。 | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | M4 | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | KCH/KCE復元・差分UI・OpenPGP転送準備・Secure選択Routerを検証。ファイル選択・実OpenPGP復号・復元予約GUI結合を検証。復元対象拘束・上書き/追加/全履歴復元の事前バックアップ照合を検証。単回AES-GCM評価転送の実暗号相互運用合格。製品鍵配信/全履歴転送・製品画面/配線・実機残り。 | [0031](0031-encrypted-backup.md) |
-| [0036](0036-password-manager.md) | M4/M5 | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 作業中 | PC側CSPRNGパスワード生成の共通処理・ホスト試験合格。保管庫方式・UI・認証/寿命連携残り。 | [0024](0024-local-management.md) |
+| [0036](0036-password-manager.md) | M4/M5 | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 作業中 | PC側CSPRNG生成と独立オフライン評価UIのホスト試験合格。実file://・保管庫方式・製品認証/寿命連携残り。 | [0024](0024-local-management.md) |
 | [0037](0037-issue-status.md) | M1/M2/M3 | 作業チケット一覧の状態・進捗分離 | 完了 | 状態と進捗の分離・自動生成・ローカル試験完了 | [0022](0022-pre-hardware-validation.md) |
 | [0038](0038-save-feature.md) | M3 | 設定保存要求・結果確認のHID拡張 (D) | 完了 | 保存HID・PCクライアント・模擬試験完了 | [0015](0015-keymap-journal.md) |
 | [0039](0039-reserved-layout.md) | M3 | RP2040予約領域のリンク時・実行時境界検査 (D) | 完了 | 予約シンボル・実容量検査の共通処理とホスト試験完了 | [0015](0015-keymap-journal.md) |
@@ -122,7 +122,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0047](0047-save-workflow.md) | M3 | PC側の明示保存操作と結果照会 (D) | 完了 | 一回限りの保存操作層・既存Client統合試験完了 | [0015](0015-keymap-journal.md) |
 | [0048](0048-ss44-configuration-session.md) | M2/M3 | SS44設定HIDの接続世代管理と永続化準備 (D/E) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0019](0019-ss44-consumer.md) |
 | [0049](0049-usb-set-completion.md) | M2/M3 | 設定HID SET_REPORTの実転送完了検査 (D) | 完了 | ホスト検証・修正版ARM生成成功、実機は0069 | [0048](0048-ss44-configuration-session.md) |
-| [0050](0050-runtime-memory.md) | M4 | 実行時RAMの予算管理・割当制限（将来拡張） | 作業中 | 内部排他・限定割当回復・CTAP/U2F故障注入13回・新M4計測ARM/ELF必須検査・計測値の整合性検査合格。経路監査・実測予算残り。 | [0089](0089-expansion.md) |
+| [0050](0050-runtime-memory.md) | M4 | 実行時RAMの予算管理・割当制限（将来拡張） | 作業中 | 内部排他・限定割当回復・CTAP/U2F故障注入13回・計測ARM/ELF・lwIPカウンタ検査合格。直接割当経路の再現可能な静的監査を追加。全経路監査・実測予算残り。 | [0089](0089-expansion.md) |
 | [0051](0051-repository-layout.md) | M2/M3 | リポジトリ構成整理とSS44の移管 | 完了 | 移管・外部CMake・ホスト試験・ARM生成確認完了、旧ブランチ保持 | — |
 | [0052](0052-spec-decisions.md) | M1/M2/M3 | 仕様検討事項（利用者判断） | 完了 | 全12件の利用者判断を記録、実装・検証は関連チケット | — |
 | [0053](0053-manager-platform.md) | M3 | Managerの実装方式 | 完了 | 本体Web UI・複数モード・FIDO独立を決定、実装は0024/0025等 | [0052](0052-spec-decisions.md) |
@@ -188,4 +188,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0113](0113-m4-hardware-acceptance.md) | M4 | M4 追加機能の実機検証 | 作業中 | M4実機検証の子5件と0077 Combo・0078 Macro・0079 One Shot・0080 Key Override・0085単色LED・0094周辺機器・0099 Vial移行の実機受入を集約。評価構成の成立後に検証する。 | [0089](0089-expansion.md) |
 | [0114](0114-anchored-product-activation.md) | M6 | 独立アンカー依存機能の製品有効化・受入 | 未着手 | M4から独立アンカー依存の製品配線・有効化・実機受入のみ移管。0092の成立・採用待ち。 | [0092](0092-independent-anchor.md) |
 | [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | LX表面化・内層禁止領域・C18容量・GND接続候補を反映。正式ランド・電源帰還・全配線・DPD採否・ERC/DRCは未完了。 | [0083](0083-rp2350-board.md) |
-| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | CC1/CC2両線接続・R1再配置・現行PCB反映。L1推奨ランドでDC-DC局所試験、C18近接候補を確認。電源/USB/QSPI・正式配置/DRCは未成立。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
+| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | CC1/CC2修復を現行PCBへ反映済み。14.8mmの発振/C18再配置候補で局所14/14、3V3残2端子。正式L1ランド、電源/USB/QSPI、DRCは未成立。 | [0115](0115-rp2350ss-preproduction-reliability.md) |

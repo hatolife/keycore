@@ -26,7 +26,7 @@ def image():
 	return bytearray(h+payload+names+b''.join(struct.pack('<10I',*e) for e in entries))
 
 
-def image_with_symbols(values=None):
+def image_with_symbols(values=None, objects=()):
 	# 実SDKのシンボル配置と同じ絶対値・ダミーセクションを模擬する。
 	b = image()
 	old_shoff, = struct.unpack_from('<I',b,32)
@@ -42,6 +42,9 @@ def image_with_symbols(values=None):
 	strings, symbols = bytearray(b'\0'), bytearray(16)
 	for name,value in values.items():
 		symbols += struct.pack('<IIIBBH',len(strings),value,0,16,0,0xfff1)
+		strings += name.encode('ascii')+b'\0'
+	for name,address,size,kind,section in objects:
+		symbols += struct.pack('<IIIBBH',len(strings),address,size,kind,0,section)
 		strings += name.encode('ascii')+b'\0'
 	entries.append([names.index(b'.strtab'),3,0,0,len(data),len(strings),0,0,1,0]); data += strings
 	entries.append([names.index(b'.symtab'),2,0,0,len(data),len(symbols),7,1,4,16]); data += symbols
@@ -130,6 +133,34 @@ class ElfSizeTest(unittest.TestCase):
 			bad = b[:]; struct.pack_into('<I',bad,shoff+8*40+field*4,value)
 			with self.assertRaises(ValueError):
 				MODULE.measure(bad)
+
+	def test_lwip_pools(self):
+		pool=('memp_memory_PBUF_POOL_base',0x20000010,16,1,3)
+		heap=('ram_heap',0x20000020,20,1,3)
+		stats=('lwip_stats',0x20000034,4,1,3)
+		b=image_with_symbols(objects=(pool,heap,stats,pool))
+		r=MODULE.measure(b,True)
+		self.assertEqual(r['lwip_pools']['status'],'available')
+		self.assertEqual(r['lwip_pools']['static_pool_bytes'],16)
+		self.assertEqual(r['lwip_pools']['static_heap_bytes'],20)
+		self.assertEqual(r['lwip_pools']['known_backing_bytes'],36)
+		self.assertEqual(r['ram_allocated_section_bytes'],MODULE.measure(b)['ram_allocated_section_bytes'])
+		self.assertNotIn('lwip_pools',MODULE.measure(b))
+		self.assertEqual(MODULE.measure(image(),True)['lwip_pools']['status'],'not_found')
+		self.assertIsNone(MODULE.measure(image_with_symbols(objects=(heap,)),True)['lwip_pools']['static_heap_bytes'])
+		self.assertIsNone(MODULE.measure(image_with_symbols(objects=(pool,)),True)['lwip_pools']['static_heap_bytes'])
+		self.assertEqual(MODULE.measure(image_with_symbols(objects=(heap,stats)),True)['lwip_pools']['static_heap_bytes'],20)
+		with tempfile.TemporaryDirectory() as d:
+			elf=Path(d)/'test.elf'; elf.write_bytes(b)
+			r=subprocess.run([sys.executable,str(SPEC.origin),str(elf),'--lwip-pools'],capture_output=True,text=True)
+			self.assertEqual(r.returncode,0,r.stderr)
+			self.assertIn('"known_backing_bytes": 36',r.stdout)
+
+	def test_lwip_pools_invalid(self):
+		pool=('memp_memory_TCP_SEG_base',0x20000010,16,1,3)
+		for bad in (('ram_heap',0x2000001c,8,1,3),('ram_heap',0x2000003c,8,1,3),('ram_heap',0x10000000,8,1,1),('ram_heap',0x20000020,0,1,3),('ram_heap',0x20000020,8,2,3),('ram_heap',0x20000020,8,1,0xfff1),('memp_memory_TCP_SEG_base',0x20000020,16,1,3)):
+			with self.subTest(bad=bad), self.assertRaises(ValueError):
+				MODULE.measure(image_with_symbols(objects=(pool,bad)),True)
 
 	def test_invalid(self):
 		b = image()
