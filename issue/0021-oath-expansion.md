@@ -307,3 +307,7 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanのoath_binding_im
 ## 2026-12-08 M4/M6の完了境界
 
 [0089の担当区分](0089-expansion.md)に従い、0092に直接依存する製品有効化・実保護Store接続・当該製品実機受入のみ[0114](0114-anchored-product-activation.md)へ移管する。本票の非依存実装・評価・必要ARM/実機試験は継続する。既存保護条件を緩和せず、評価構成を製品合格と扱わない。移管は本票の完了を意味しない。
+
+## 2026-12-09 基準予約修正後の固定依存回帰
+
+main 305d3b6相当のsource artifact 16289371739と固定Mbed TLS 068ff080のlibmbedcryptoを使用し、test-oath-host.sh GCC/Clang C++14 ASan/UBSan 22/22 PASS。独立アンカー依存の製品有効化・HID実配線・0070実機は未受入。通常製品の機密機能有効化条件は変更しない。
