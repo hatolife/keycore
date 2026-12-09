@@ -112,3 +112,5 @@ python3 scripts/lwip-memory.py lwip-snapshot.json runtime-memory.elf
 ```
 
 終了0は観測時のエラーカウンタが0かつ境界整合、1はエラーまたは不整合、2は初期化不足、3は入力不正。16bitカウンタは周回可能で、0は失敗なしを証明しない。短い観測区間ごとに負荷・リセット・停止の影響を記録する。availは容量、used/maxは現用/最大で、ヒープはB、プールは要素数。既存静的RAMに再加算しない。最大連続空きや全割当経路を保証しない。GDB本体での取得と実機負荷試験は未実施。
+
+2026-12-10: 共通Newlib内部排他後の評価候補を非計測run [48341339149](https://github.com/hatolife/keycore/actions/runs/48341339149)（UF2 SHA256 7a34446d4597a26f5573633ce45a04be783c2072daa6f477c9f58e9cac4ef7b8）、計測run [48341393104](https://github.com/hatolife/keycore/actions/runs/48341393104)（UF2 SHA256 b47531c398f4de8bff141ca8426e0e7b98bf3404d21478b2e421cf9cfb445cf8）に更新。両ARM・実ELF内部排他リンク・Flash境界・資源照合合格。対象mainの共通139/139・SS44全入力拡張49/49合格。詳細は0050および0101の記録。実機受入・高水位・IRQ/両コア並行性は未実施。完了条件を変更しない。

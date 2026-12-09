@@ -185,3 +185,26 @@ source artifact 16289371739、ZIP SHA256 0704f78c47b77bca0a9b59c26580913e8fba3a1
 [run 48315756266](https://github.com/hatolife/keycore/actions/runs/48315756266) 成功。main 5c68a42687db31a45e3133cf226f4039b6b06893、生成commit 439fc015a10f2dcd79f122a0950db6f13c69dd03、artifact 16292281156。ZIP SHA256 9307ebb7901ad04f09a3fb0780361e37046b4d982f5119c5900eb44d4d2dd6ab、UF2 SHA256 d75e8360b8c7b6f0edcb6a277a6e64c205c5bb039f6502b8c8c8ceaf4c58501c、ELF SHA256 bb6f8c70f8bfbc79ac372e04da048b25240f799019e18883dcbfb8ea635ae676。48KiB更新境界3091ブロック、UF2/ELF資源JSON再生成一致、8/16KiB独立スタック必須検査合格。Flash 791296/999424B、ALLOC RAM 237636/270336B、ヒープアドレス範囲24504B。スタック報告2750件、無制限動的0、最大個別フレーム6792B。0050の新しいELF静的プール監査でlwIPの9プール8367B＋独立ヒープ1619Bを確認（ALLOCに含まれる）。実行時高水位ではない。
 
 source artifact 16291633694、ZIP SHA256 fdfb810d7818f1762d4ee6fe0a5c6259d71fd3d766d7324594c309fe626062fd、内部SHA256、収録16ルートのGit tree/blob一致を検査。試験作業コピーのkeycore/・keyboards/・configurator/は生成元と一致。GCC C++14 ASan/UBSan・厳格警告でSS44全入力拡張49/49、共通139/139 PASS。Node設定・履歴3スクリプト、Chromiumの実DOM/CSS/CSP、生成HTMLとissue索引の同期検査合格。実HTTP/USB・実機・高水位・通常版既定化は未受入。計測版は別成果物。今回は非計測版だけを生成し、保護条件を変更しない。
+
+## 2026-12-10 共通Newlib内部排他のARM生成・回帰
+
+対象main 826c3b543237aafb9404475a3c5516accc537448。両構成ともARM生成成功。生成ブランチの他の.ci要求は維持し、Actionsは生成だけに使用。
+
+| 構成 | 非計測（通常入力評価） | 計測（故障・高水位評価専用） |
+|---|---|---|
+| run | [48341339149](https://github.com/hatolife/keycore/actions/runs/48341339149) | [48341393104](https://github.com/hatolife/keycore/actions/runs/48341393104) |
+| artifact | 16303862896 | 16301589837 |
+| 生成commit | 170df45e27ef108b5e9a868c874b108db2e81362 | 681d4ee1298dca7647802509fb0d2956e26b332a |
+| ZIP SHA256 | 149748e6b347a3d0fd9fde719f2a1717c17a551bf0b07a2f0457db8c02671f63 | 832928fbaed2c9b4f2e82447ffcd88ba5d165568426738429586f73fbfc14367 |
+| UF2 SHA256 | 7a34446d4597a26f5573633ce45a04be783c2072daa6f477c9f58e9cac4ef7b8 | b47531c398f4de8bff141ca8426e0e7b98bf3404d21478b2e421cf9cfb445cf8 |
+| ELF SHA256 | 60c870e5fcaba57c6731d6b463c85ca1edc4130c211ddb279b51bece30854c98 | 7fcbab9f7161930531be8cf066826a220c679aa26a73cc1cdfcd93be365ca89e |
+| Flash予約境界 | 3092ブロック合格 | 3027ブロック合格 |
+| Flash / 999424B | 791552B | 774912B |
+| ALLOC RAM / 270336B | 237788B | 244440B |
+| ヒープアドレス範囲 | 24352B | 17700B |
+| core0/core1予約 | 8192/16384B | 8192/16384B |
+| スタック報告（無制限dynamic/最大個別フレーム） | 2752（0/6792B） | 2758（0/6792B） |
+
+両UF2 SHA256SUMS・48KiB更新境界・ELF独立スタック必須検査・資源JSON再生成照合合格。allocator-calls.pyにより両ELFで_malloc_rから__wrap___malloc_lock（2箇所）とunlock（6箇所）を確認。非計測版のlock/unlock計5/14箇所、計測版10/23箇所。計測版のみ__wrap__sbrk 1箇所・keycore_runtime_try_calloc 10箇所/6元を確認。非計測版には計測構造体・限定calloc・sbrk計測ラッパーをリンクしない。前回非計測版との静的差はFlash +256B、ALLOC RAM +152B（ソース差を含み、mutex単体の大きさではない）。
+
+source artifact 16303931998、ZIP SHA256 21e04d4a436123f51eafd009eb2db579f6d7c4113bfb16d28eb06aa7f9097ec1、内部SHA256および対象mainの収録16ルートのGit tree/blob一致を確認。GCC C++14 -Wall -Wextra -Werror ASan/UBSan 共通139/139、SS44全入力拡張49/49合格。同ソースで内部排他模擬1/1、静的割当監査2/2、lwIPカウンタ4/4、計測ステージ2/2、prepare1/1、Node生成画面・issue一覧同期合格。実RP2040両コア/IRQのロック順序・割当失敗回復・高水位・通常製品既定化は未受入。空の試験個体で、対象構成を分けて評価する。
