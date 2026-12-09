@@ -44,6 +44,8 @@ main(){
 	cd "$repo" || fail "Cannot enter $repo"
 	root=$(pwd -P)
 	is_repo "$root" || fail 'Not a KeyCore checkout'
+	# 親リポジトリのHEADをKeyCoreの生成元として記録しない。
+	[ "$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" = "$root" ] || fail 'Not a KeyCore Git worktree root'
 	cd "$root"
 	# aptの実行は明示指定された場合に限定する。
 	if [ "$install_deps" = 1 ]; then
