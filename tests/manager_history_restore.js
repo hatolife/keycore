@@ -13,10 +13,10 @@ function testPreview(){
 	}
 	assert.throws(()=>decodeHistoryRestorePreview(preview().subarray(0,-1),7,0));assert.throws(()=>decodeHistoryRestorePreview(preview(),8,0));assert.throws(()=>decodeHistoryRestorePreview(preview(3),7,2));assert.throws(()=>decodeHistoryRestorePreview(preview(),7,3));
 }
-function fixture(){
+function fixture(destination=0){
 	let mode='',auth=true,resolve;const calls=[],buffers=[];
 	const request=async(op,body)=>{calls.push(op);buffers.push(body);const v=new DataView(body.buffer,body.byteOffset,body.byteLength);
-		if(op==='prepare'){assert.equal(v.getUint32(0,true),7);assert.equal(v.getUint32(4,true),0);assert.deepEqual([...body.slice(8)],[0xc3,1,42]);if(mode==='delay')await new Promise(r=>resolve=r);if(mode==='bad-preview'){const b=preview();b[7]=1;return b;}return preview();}
+		if(op==='prepare'){assert.equal(v.getUint32(0,true),7);assert.equal(v.getUint32(4,true),destination);assert.deepEqual([...body.slice(8)],[0xc3,1,42]);if(mode==='delay')await new Promise(r=>resolve=r);if(mode==='bad-preview'){const b=preview();b[7]=1;return b;}return preview(destination);}
 		assert.equal(v.getBigUint64(0,true),19n);if(op===mode)throw Error('Lost response');
 		if(op==='auth-begin')return Uint8Array.of(5,0,0,0);if(op==='cancel')return new Uint8Array(0);return Uint8Array.of(op==='commit'?1:mode==='uncertain'?10:2);
 	};
@@ -38,4 +38,25 @@ async function testHttp(){
 	const request=createHistoryRestoreHttpRequest(csrf);let mode='',calls=0;globalThis.fetch=async(path,o)=>{++calls;assert.equal(path,'/api/v1/history-restore-status');assert.equal(o.method,'POST');assert.equal(o.mode,'same-origin');assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.referrerPolicy,'same-origin');assert.equal(o.headers['X-KeyCore-CSRF'],csrf);return new Response(Uint8Array.of(2),{status:mode==='denied'?403:200,headers:{'Content-Type':'application/octet-stream','Content-Length':mode==='length'?'2':'1'}});};
 	let body=new Uint8Array(8).fill(1);assert.deepEqual(await request('status',body),Uint8Array.of(2));assert(body.every(x=>!x));for(const m of ['denied','length']){mode=m;body=new Uint8Array(8).fill(1);await assert.rejects(request('status',body));assert(body.every(x=>!x));}await assert.rejects(request('other',new Uint8Array(8)));assert.equal(calls,3);
 }
-(async()=>{testPreview();await testClient();await testHttp();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+async function testRestoreUi(){
+	const {mountHistoryRestore}=require('../configurator/manager-history-restore.js');
+	const rows=[{id:1,flags:3,name:'現用'},{id:2,flags:4,name:'保護'},{id:3,flags:0,name:'旧履歴'}];
+	function mount(f,entries=rows,transfer){
+		const node=tag=>({tag,textContent:'',value:'',children:[],checked:false,disabled:false,append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this[k]=v;}});
+		const root=node('main');root.ownerDocument={createElement:node};const buffers=[];
+		const ui=mountHistoryRestore(root,f.client,7,entries,transfer||((revision,id)=>{assert.equal(revision,7);assert.equal(id,0);const b=Uint8Array.of(0xc3,1,42);buffers.push(b);return b;}));
+		const [,,label,prepare,status,diff,confirmation,auth,commit,cancel,check]=root.children;
+		const destination=label.children[0],confirm=confirmation.children[0];
+		return {root,ui,destination,prepare,status,diff,confirm,auth,commit,cancel,check,buffers};
+	}
+	let f=fixture(),u=mount(f);
+	assert.deepEqual(u.destination.children.map(x=>x.value),['','0','3']);assert(u.prepare.disabled);assert(u.auth.disabled);assert(u.commit.disabled);u.destination.value='2';u.destination.onchange();assert(u.prepare.disabled);await u.prepare.onclick();assert.equal(f.calls.length,0);
+	u.destination.value='0';u.destination.onchange();await u.prepare.onclick();assert(u.destination.disabled);assert(u.auth.disabled);assert(u.cancel.disabled===false);assert(u.buffers.every(b=>b.every(x=>!x)));assert.match(u.diff.children[0].textContent,/3000 → 4000 B/);assert.match(u.diff.children.at(-1).textContent,/追加：.*#8 復元/);
+	u.confirm.checked=true;u.confirm.onchange();assert(!u.auth.disabled);await u.auth.onclick();assert.match(u.status.textContent,/新しい物理承認/);assert(!u.commit.disabled);f.mode='commit';await u.commit.onclick();assert(u.commit.disabled);assert(!u.check.disabled);await u.commit.onclick();assert.equal(f.calls.filter(x=>x==='commit').length,1);f.mode='';await u.check.onclick();assert.match(u.status.textContent,/保存完了/);assert(u.prepare.disabled);assert(u.check.disabled);assert.equal(u.diff.children.length,0);
+	f=fixture(3);u=mount(f,rows,(revision,id)=>{assert.equal(revision,7);assert.equal(id,3);return Uint8Array.of(0xc3,1,42);});u.destination.value='3';u.destination.onchange();await u.prepare.onclick();assert.match(u.diff.children.at(-1).textContent,/上書き：.*旧履歴.*復元/);u.confirm.checked=true;u.confirm.onchange();await u.auth.onclick();await u.commit.onclick();assert.match(u.status.textContent,/保存中/);assert(u.commit.disabled);assert(!u.check.disabled);await u.check.onclick();assert.match(u.status.textContent,/保存完了/);
+	f=fixture();u=mount(f,rows.map(x=>x.id===3?{...x,name:'古い一覧'}:x));u.destination.value='0';u.destination.onchange();await u.prepare.onclick();assert.match(u.status.textContent,/一致しません/);assert(u.auth.disabled);assert(u.commit.disabled);assert(!u.cancel.disabled);await u.cancel.onclick();assert.match(u.status.textContent,/取消/);
+	f=fixture();u=mount(f);u.destination.value='0';u.destination.onchange();await u.prepare.onclick();f.auth=false;u.confirm.checked=true;u.confirm.onchange();await u.auth.onclick();assert(u.commit.disabled);assert(!u.cancel.disabled);await u.cancel.onclick();assert(u.prepare.disabled);
+	f=fixture();let release;const cipher=Uint8Array.of(0xc3,1,42);u=mount(f,rows,()=>new Promise(r=>release=r));u.destination.value='0';u.destination.onchange();const work=u.prepare.onclick();u.ui.clear();release(cipher);await work;assert(cipher.every(x=>!x));assert.equal(f.calls.length,0);assert.equal(u.root.children.length,0);assert(f.aborted);
+	f=fixture();u=mount(f);u.destination.value='0';u.destination.onchange();f.mode='delay';const pending=u.prepare.onclick();await Promise.resolve();u.ui.clear();f.resolve();await pending;assert(u.buffers.every(b=>b.every(x=>!x)));assert.equal(u.root.children.length,0);
+}
+(async()=>{testPreview();await testClient();await testHttp();await testRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});

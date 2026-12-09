@@ -51,7 +51,7 @@ def report(snapshot, elf):
 	for i, record in enumerate(layout):
 		if not isinstance(record, dict) or type(record.get('core')) is not int or record['core'] != i or type(record.get('linker_reserved_bytes')) is not int or record['linker_reserved_bytes'] != (8192, 16384)[i]:
 			raise ValueError('expected RP2040 8/16KiB evaluation stacks')
-	if span > 270336 - 8192 - 16384:
+	if not 0 < span <= 270336 - 8192 - 16384:
 		raise ValueError('invalid heap span')
 	errors, missing, stack_results = [], [], []
 	for i, stack in enumerate(stacks):
@@ -59,18 +59,27 @@ def report(snapshot, elf):
 		capacity = layout[i]['linker_reserved_bytes']
 		if stack['invalid'] or stack['bottom_touched']:
 			errors.append(f'{name}: invalid or bottom touched')
-		if stack['capacity'] not in (0, capacity) or stack['peak'] > stack['capacity'] or stack['peak'] % 4 or stack['painted_words'] > stack['capacity']//4:
+		# beginは64Bの未塗布領域を残し、その領域もpeakへ計上する。
+		consistent = (stack['capacity'] in (0, capacity) and stack['peak'] <= stack['capacity'] and not stack['peak'] % 4
+			and stack['painted_words'] <= max(0, stack['capacity']//4-16)
+			and (not stack['painted_words'] or stack['peak'] >= stack['capacity']-4*stack['painted_words'])
+			and (not stack['samples'] or stack['launches'])
+			and (not stack['capacity'] or stack['peak'] < stack['capacity'] or stack['bottom_touched']))
+		if not consistent:
 			errors.append(f'{name}: inconsistent bounds')
 		if not stack['capacity'] or not stack['samples'] or not stack['launches'] or not stack['painted_words']:
 			missing.append(f'{name}: stack samples unavailable')
 		stack_results.append({'core': i, 'reserved_bytes': capacity, 'observed_peak_bytes': stack['peak'],
-			'observed_remaining_bytes': capacity-stack['peak'] if stack['capacity'] == capacity and stack['samples'] and stack['launches'] and stack['painted_words'] and not stack['invalid'] and not stack['bottom_touched'] and stack['peak'] <= capacity else None})
+			'observed_remaining_bytes': capacity-stack['peak'] if consistent and stack['capacity'] == capacity and stack['samples'] and stack['launches'] and stack['painted_words'] and not stack['invalid'] and not stack['bottom_touched'] and stack['peak'] <= capacity else None})
 	if heap['invalid'] or heap['allocation_invalid']:
 		errors.append('heap: invalid metrics')
 	if heap['failed'] or heap['budget_rejected'] or heap['try_failed']:
 		errors.append('heap: allocation or budget failure observed')
 	if (heap['capacity'] not in (0, span) or heap['current'] > heap['peak'] or heap['peak'] > heap['capacity'] or heap['peak'] > heap['budget'] or heap['budget'] > heap['capacity'] or heap['failed'] > heap['requests'] or heap['budget_rejected'] > heap['failed'] or heap['try_failed'] > heap['try_requests'] or heap['allocated'] > heap['allocated_peak'] or heap['allocated_peak'] > span or heap['arena'] > span or heap['allocated'] > heap['arena'] or heap['free_bytes'] > heap['arena']-heap['allocated']):
 		errors.append('heap: inconsistent bounds or counters')
+	# 割当器の観測値が観測済みヒープ拡張の最大値を越えれば、計測経路や取得状態を再確認する。
+	if heap['requests'] and heap['allocation_samples'] and max(heap['arena'], heap['allocated_peak']) > heap['peak']:
+		errors.append('heap: allocator exceeds observed extension peak')
 	if not heap['capacity'] or not heap['requests'] or not heap['allocation_samples']:
 		missing.append('heap: extension or allocation samples unavailable')
 	status = 'observed_no_error'

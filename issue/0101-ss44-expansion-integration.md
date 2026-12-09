@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: SS44追加86件・資格情報46件・実lwIP/TLS6件・M4 ARM合格。Tap優先・Manager UI更新の関連GCC/Clang回帰・M4計測ARM合格。通常製品配線/資源・実機残り。実保護Storeは0114。
+進捗: 既存M4回帰・計測ARM合格、可変長履歴の独立スタック必須化を検証。通常製品配線/最新ARM/実機残り。実保護Storeは0114。
 
 目的: 0019の初期共通UF2完了後に残るボード側の製品配線を担当する。既存初期構成の回帰を維持する。
 
@@ -110,3 +110,28 @@ GCC/Clang C++14 ASan/UBSanでSS44複合入力・可変長履歴各2/2、KCIXの�
 main 221e36e35d0cfa7df3d7b0bde5e474ce3e59dcd8 の公開ソース1034ファイル（artifact 16227800977に今回の3コミットを適用）をGit blobパス集約値FNV-1a 64bit 788613b61f16b212でGit treeと照合し一致。GCC/Clang C++14 -Wall -Wextra -Werror ASan/UBSan各12/12（共通keyboard/tap_dance/HTTP応答/Basic・History・Owner・OATH UI 7件、SS44全拡張のKCIX・複合入力・compact履歴・設定/履歴HTTPページ5件）。KCIX C++/JS、KCH/KCE Python/C++相互運用も両コンパイラ合格。0024のNode画面、実DOM・CSS/CSP試験も参照。全体回帰ではなく変更関連の回帰である。
 
 生成専用[run 48184610603](https://github.com/hatolife/keycore/actions/runs/48184610603) のsource/buildジョブ成功。生成コミット3f278ea6a25080a5b2fe762ea360b541b09c69b9、main 221e36e相当。無関係な生成要求を維持し、対象ワークフロー1件のみ起動。artifact 16229465482、ZIP SHA256 257978f4b622a164cc80cceabdbb2097eaf149bbf4aec42b26d4894d0bed67e1、UF2 SHA256 d36ff5dceb7665e41715b4cf4e8f89fbc7d3578d7e730ba258a0a5287d46b002、ELF SHA256 28339954129569262703a8ad87033d2c2675f47a34096068d8dd509e0952870e。ローカルでZIP/UF2ハッシュ、KCH v2更新境界2973ブロック、ELF再解析/添付レポート一致・8/16KiB予約を確認。Flash 761088/999424B（76.153%）、ALLOC RAM 244440/270336B、ヒープアドレス範囲17700B。個別フレーム2758件、無制限動的0、最大6792B。前回計測版よりFlash13056B増加、静的RAM配置・ヒープ範囲は同じ。ランタイム安全予算・実機操作感は未確認。通常版の既定・独立アンカー依存機能の保護条件は変更しない。0073に評価候補を記録し、通常製品統合は作業中。
+
+## 2026-12-09 選択式編集・区分切替を含むM4計測版
+
+main 2bf4ac3ea86f437ab4278ecfccfe0ea300ed42c8 のソースartifact 16229958363（生成37e4e18599c8933d1b17cfbdf82c9db48f207d26、ZIP SHA256 4d8077b99da54dc443fca2fe564bbc7bea61a5aeddbd489e1a7b624d53ed6144、内部SHA256合格）を取得し、1034ファイルのGit blobパス集約値FNV-1a 64bit ef6ad18e9ea9c65eでGit treeと一致。GCC/Clang C++14 ASan/UBSanのSS44設定/履歴HTTPページ各2/2合格。Node関連画面/Codec 9スクリプト、Chromium実DOM・32表示条件、生成同期2件・issue索引検査合格。全体回帰・実HTTP/実機受入ではない。
+
+生成専用[run 48190268677](https://github.com/hatolife/keycore/actions/runs/48190268677) 成功。artifact 16230627539、ZIP SHA256 b0ef1534e5c3bb024b654821c27b2c105354451206136c49f18a41dacc2be562、UF2 SHA256 9c34f3cd64727bef72dcabcd436222a1e592d5344e65219357188be23056af42、ELF SHA256 433771b85ccdef2b6f7faa518efd23eaf0dfbeeed3d1e548a694e8bd4bb8c846。ローカルでZIP/UF2ハッシュ、KCH v2更新境界3016ブロック、ELF再解析と添付レポート一致、8/16KiB予約を確認。Flash 772096/999424B（77.254%、前回比11008B増）、ALLOC RAM 244440/270336B、ヒープアドレス範囲17700B（両者変化なし）。個別フレーム2758件、最大6792B、無制限動的0。実機RAM予算・操作感・通常製品受入は未確定。0073の隔離評価候補を更新し、独立アンカー依存機能を有効化せず、状態は作業中。
+
+## 2026-12-09 全入力拡張の回帰範囲拡大
+
+- 7e7721e: test-local.shの全入力拡張構成を7件の限定実行から全CTestへ変更。履歴HTTP応答・OATHレコードの相互運用試験は一時ファイル経由とし、POSIX shで前段/後段の失敗を個別に検出する。正常系と各段の失敗・一時領域の削除を5ケースで確認。sh構文検査合格。変更済みスクリプトのローカルとmainのblob一致を確認。
+- source artifact 16229958363（main 2bf4ac3相当、外側・内側SHA256一致）でGCC 14.2、厳格警告の共通139/139・既定SS44 42/42・全入力拡張49/49 PASS。KCH/KCE、KCIXの相互運用、履歴HTTP/OATHレコード相互運用およびChromium設定画面試験も合格。一括host実行は実行枠上限で既定SS44のCTest途中までだったため、既定SS44全件を別途再実行した。固定ソースの一覧生成・--checkと現行README blob一致を確認。独立アンカー依存機能・通常製品既定値の変更なし。全体完走、Clang/サニタイザ全件、ARM再生成、実機は未実施。
+
+- 追加検証: Clang ASan/UBSan・厳格警告の全入力拡張49/49 PASS。一括host実行ログを再確認し、全3 CTest構成と相互運用、Node 21スクリプト完了を確認。残りの独立59コマンドを個別実行し58件合格。GnuPG 2.4.7のtest_history_backup_crypto.pyで混合方式の秘密鍵復号が一度失敗し、単独再実行6/6合格。原因未確定のため初回失敗を残し、全体完走とは扱わない。ブラウザ全件の追加試行は実行枠上限で結果未取得。固定上流、OpenPGP.js、全サニタイザ構成、ARM・実機の受入は未完了。
+
+## 2026-12-09 サニタイザ全構成・ブラウザ回帰の補完
+
+source artifact 16229958363（main 2bf4ac3相当）のC++ソースでGCC 14.2/Clang 17の厳格警告・ASan/UBSan付きCTestを全3構成で実施。共通139/139、既定SS44 42/42、全入力拡張49/49が両コンパイラで合格（計460/460、Clang全入力拡張は前回結果）。Vial履歴変換7/7、旧/可変長KCH/KCE、生成Manager履歴画面、OATHレコード、KCIX JS/C++相互運用も両コンパイラで合格。個別実行の集計でありtest-local.sh allの一括完走とは区別する。
+
+Chromium/PlaywrightのConfigurator、キー配置、Vial、オンライン設定、台帳・設定・履歴・パスキー・復旧関連13スクリプトが合格。HTTP画面は模擬fetch 7/7合格、実Origin試験はhttp://keycore.test/へのナビゲーションがERR_BLOCKED_BY_ADMINISTRATORで停止し未完了。管理者ポリシーは変更しない。固定OpenPGP.jsが必要な独立復旧HTML・暗号相互運用、固定上流依存試験、ARM・実機は未実施。0031の混合暗号化間欠障害は鍵パスフレーズ未指定経路を修正し履歴往復60/60合格、明示鍵パスフレーズ経路は残課題。通常製品の保護条件・有効化状態は変更しない。状態は作業中。
+
+## 2026-12-09 M4構成の独立スタック必須化
+
+0050で既知のCTAPスタック不足リスク（個別6792Bに対して旧core1予約2048B）を踏まえ、可変長履歴を選択する直接ビルドで独立16/8KiBスタック指定を必須とした。CMakeでも生成リンカーの存在とヒープ・両コアの境界ASSERTを要求し、既定リンカーの誤選択を防ぐ。これは構成時の誤指定防止であり、実ELFの境界検査・実機高水位評価を代替しない。既存M4専用入口、旧初期版の既定、Flash予約・承認条件は維持する。READMEの旧生成例をM4専用入口に更新。
+
+固定source artifact 16229958363の関連4ファイルの基準blobをmain d8f1b2fと照合。POSIX sh構文、test_runtime_stack_reservation.py 4/4、test_build_wsl.py 5/5、issue一覧再生成/--check PASS。未指定/無効スタック指定、CMakeのリンカー未指定・不存在・既定リンカー拒否、生成器の出力および旧構成を検査した。依存確認前の拒否と模擬ビルドの試験であり、新規ARM生成・実機試験は未実施。状態は作業中。

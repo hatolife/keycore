@@ -7,7 +7,7 @@ async function main(){
 	const node=tag=>({tag,textContent:'',children:[],value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);},append(...items){if(tag==='select'&&!this.children.length)this.value=items[0].value;this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(){}});
 	const root=node('main'),token='0123456789abcdef0123456789abcdef',calls=[];
 	const document={hidden:false,createElement:node,getElementById:()=>root,querySelector:()=>({content:token}),addEventListener(){}};root.ownerDocument=document;
-	let current,base=null,pending=null,approved=false,lost=false;
+	let current,base=null,pending=null,approved=false,lost=false,saveCode=2;
 	const baseId=Uint8Array.of(1,0,0,0,0,0,0,0),id=Uint8Array.of(2,0,0,0,0,0,0,0);
 	const ctx=vm.createContext({document,window:{addEventListener(){}},location:{protocol:'http:'},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
 		const op=path.split('/').pop();calls.push(op);assert.equal(o.headers['X-KeyCore-CSRF'],token);let result=new Uint8Array(0),status=200;
@@ -17,7 +17,7 @@ async function main(){
 		else if(op==='configuration-commit'){assert.deepEqual(o.body,id);if(!approved)status=403;else current=pending;approved=false;pending=null;if(lost)throw Error('lost');}
 		else if(op==='configuration-cancel'){assert.deepEqual(o.body,id);pending=null;}
 		else if(op==='history-save-prepare-edit'){assert.deepEqual(o.body,current);result=id;}
-		else if(op==='history-commit'){assert(approved);approved=false;result=Uint8Array.of(2);}
+		else if(op==='history-commit'){assert(approved);approved=false;result=Uint8Array.of(saveCode);}
 		else assert.fail(path);
 		return new Response(result,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(result.length)}});
 	}});
@@ -84,6 +84,7 @@ async function main(){
 	// 旧Vial画像を読み込んでも現用拡張設定は失わない。
 	importFile.files=[{size:legacy.length,arrayBuffer:async()=>legacy.buffer}];await importButton.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),16);assert.deepEqual(pending.slice(24+896+16,24+896+16+32),ext);approved=true;await commit.onclick();
 	await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/Flash保存完了/);
+	assert.match(root.children[1].children[0].textContent,/編集前に履歴/);saveCode=9;await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/保存競合.*未保存のRAM変更を失う.*明示削除/);assert.equal(commit.disabled,true);assert.equal(save.disabled,true);await read.onclick();saveCode=2;
 	field.value='5';edit.onclick();await prepare.onclick();approved=true;lost=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(commit.disabled,true);await read.onclick();assert.equal(field.value,'5');
 	current=legacy;await read.onclick();nav[1].onclick();assert.equal(row.children[3].hidden,false);assert.match(row.children[3].children[0].textContent,/対応していません/);assert.equal(extPanel.hidden,true);assert.equal(timingEdit.disabled,true);assert.equal(term.disabled,true);assert.equal(term.value,'');const legacyCalls=calls.length;term.value='500';timingEdit.onclick();assert.equal(calls.length,legacyCalls);assert.equal(prepare.disabled,true);
 	console.log('Manager KCHI v2 configuration page PASS');

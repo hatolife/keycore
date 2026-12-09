@@ -272,10 +272,10 @@ One Shot/Key Overrideは1c8e0a8で選択式SS44ホスト入力経路まで接続
 
 検証: Clang C++14 ASan/UBSan 共通112/112・SS44 35/35、モジュール選択8/8、生成UI整合性と新旧Node模擬画面試験PASS。最初の統合ARM生成 [47814878543](https://github.com/hatolife/keycore/actions/runs/47814878543) 成功、Flash 724736/999424B、静的RAM 222892/270336B、予約領域境界2831ブロックPASS。画面・移行追加後のARM生成は要求済み（artifact-build c3ca9d2）。実際のUSB通信・Flash電断・実行時RAMピークは未検証。通常版への既定化、Vial拡張直接変換、バックアップ、機密経路は残る。
 
-評価構成の生成例（実機未検証）:
+現行の評価構成の生成例（実機未検証。独立スタックは必須）:
 
 ```sh
-KEYCORE_SS44_NKRO_PREVIEW=1 KEYCORE_SS44_COMBO_MACRO_PREVIEW=1 KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=1 KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1 sh scripts/build-ss44-initial.sh
+sh scripts/build-ss44-m4.sh
 ```
 
 ## 2026-12-08 スタック予約不足のリスク・隔離評価構成

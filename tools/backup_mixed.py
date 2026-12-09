@@ -1,8 +1,8 @@
 """公開鍵またはパスフレーズのいずれかで復号する標準OpenPGPのホスト用試作。"""
 import re
-import secrets
 from backup_passphrase import PassphraseBackup
-from backup_openpgp import BackupCryptoError, MAX_CIPHERTEXT
+from backup_openpgp import BackupCryptoError, MAX_CIPHERTEXT, OpenPGP
+from backup_packets import public_key_envelope
 from selective_backup import decode, MAX_BYTES
 
 
@@ -41,8 +41,9 @@ class MixedBackup(PassphraseBackup):
 		if not isinstance(data, bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:
 			raise ValueError('invalid encrypted backup size')
 		self._check_envelope(data, True, True)
-		# GnuPGは対称鍵試行を先に行うため、非空の入力を渡し、秘密鍵による復号をstatusで確認する。
+		# 鍵パスフレーズ未指定時は対称鍵試行を行わず、秘密鍵方式だけを検証する。
 		if key_passphrase is None:
-			key_passphrase = secrets.token_hex(32).encode('ascii')
+			return OpenPGP.decrypt(self, public_key_envelope(data))
+		# 明示した鍵パスフレーズの従来の復号方式確認は維持する。
 		result, status = self._symmetric(['--max-output', str(MAX_BYTES), '--decrypt'], data, key_passphrase)
 		return self._verified(result, status, False)

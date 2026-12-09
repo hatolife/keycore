@@ -40,12 +40,18 @@ template<class Port,class Ui=ManagerHttpOwnerUi> class ManagerHttpSecureOwnerPag
 	template<class U> static constexpr auto inventoryEnabled(int)->decltype(U::InventoryEnabled){ return U::InventoryEnabled; }
 	template<class U> static constexpr bool inventoryEnabled(long){ return false; }
 	static constexpr bool InventoryEnabled=inventoryEnabled<Ui>(0);
-	const ManagerHttpRoute routes_[7];
-	ManagerHttpRouter<7> router_;
-	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
+	// 復元は暗号化転送Portを明示接続した選択構成だけに限定する。
+	static bool historyRestore(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/history-restore-prepare") || r.path.equals("/api/v1/history-restore-auth-begin") || r.path.equals("/api/v1/history-restore-commit") || r.path.equals("/api/v1/history-restore-status") || r.path.equals("/api/v1/history-restore-cancel")); }
+	static ManagerHttpRoute historyRestoreRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/history-restore-prepare","/api/v1/history-restore-auth-begin","/api/v1/history-restore-commit","/api/v1/history-restore-status","/api/v1/history-restore-cancel"}; return restrictRoute(r,historyRestore,paths,5); }
+	template<class U> static constexpr auto historyRestoreEnabled(int)->decltype(U::HistoryRestoreEnabled){ return U::HistoryRestoreEnabled; }
+	template<class U> static constexpr bool historyRestoreEnabled(long){ return false; }
+	static constexpr bool HistoryRestoreEnabled=historyRestoreEnabled<Ui>(0);
+	const ManagerHttpRoute routes_[8];
+	ManagerHttpRouter<8> router_;
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && (!HistoryRestoreEnabled || routes_[7].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
 	bool allowed(const ManagerHttpPeer& p){ return ready() && p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}); }
 public:
-	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={},ManagerHttpRoute records={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{},InventoryEnabled?inventoryRoute(records):ManagerHttpRoute{}},router_(access,routes_){}
+	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={},ManagerHttpRoute records={},ManagerHttpRoute restore={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{},InventoryEnabled?inventoryRoute(records):ManagerHttpRoute{},HistoryRestoreEnabled?historyRestoreRoute(restore):ManagerHttpRoute{}},router_(access,routes_){}
 	ManagerHttpSecureOwnerPage(const ManagerHttpSecureOwnerPage&)=delete;
 	ManagerHttpSecureOwnerPage& operator=(const ManagerHttpSecureOwnerPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }

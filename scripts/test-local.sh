@@ -18,16 +18,23 @@ run_cpp(){
 	KEYCORE_VIAL_HISTORY_DECODER="$root/build/test-$name/keycore_vial_history_decode_tests" python3 tests/test_import_vial_history.py
 	python3 tests/test_history_backup_native.py "$root/build/test-$name/keycore_history_backup_codec_tests"
 	if command -v node >/dev/null 2>&1; then
-		"$root/build/test-$name/keycore_manager_http_history_ui_tests" --response | node tests/manager_history_page.js
-		node tests/oath_import.js --record | "$root/build/test-$name/keycore_oath_record_tests" --stdin
+		# パイプの前段が失敗しても後段の成功で隠れないようにする。
+		(
+			exchange=$(mktemp -d)
+			trap 'rm -rf "$exchange"' 0
+			"$root/build/test-$name/keycore_manager_http_history_ui_tests" --response > "$exchange/response"
+			node tests/manager_history_page.js < "$exchange/response"
+			node tests/oath_import.js --record > "$exchange/record"
+			"$root/build/test-$name/keycore_oath_record_tests" --stdin < "$exchange/record"
+		)
 	fi
 	cmake -S keyboards/ss44 -B "build/test-ss44-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -UKEYCORE_MODULES -DKEYCORE_ROOT="$root/keycore" "$@"
 	cmake --build "build/test-ss44-$name"
 	ctest --test-dir "build/test-ss44-$name" --output-on-failure --no-tests=error
 	# 既定構成とは別に追加入力モジュールのボード結合を検査する。
 	cmake -S keyboards/ss44 -B "build/test-ss44-extensions-$name" -G Ninja -DCMAKE_CXX_COMPILER="$compiler" -DKEYCORE_ROOT="$root/keycore" '-DKEYCORE_MODULES=debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal;tap_dance;nkro;combo;macro;one_shot;key_override' "$@"
-	cmake --build "build/test-ss44-extensions-$name" --target ss44_combo_macro_test ss44_nkro_test ss44_interpret_extensions_test ss44_interpret_extensions_combined_test ss44_compact_history_port_test ss44_oath_nkro_capture_test ss44_input_extensions_image_test
-	ctest --test-dir "build/test-ss44-extensions-$name" --output-on-failure --no-tests=error -R '^ss44_(combo_macro|nkro|interpret_extensions|interpret_extensions_combined|compact_history_port|oath_nkro_capture|input_extensions_image)$'
+	cmake --build "build/test-ss44-extensions-$name"
+	ctest --test-dir "build/test-ss44-extensions-$name" --output-on-failure --no-tests=error
 	python3 tests/test_history_backup_native.py "$root/build/test-ss44-extensions-$name/ss44_compact_history_port_test" --compact
 	if command -v node >/dev/null 2>&1; then
 		node tests/input_extensions_image.js --native "$root/build/test-ss44-extensions-$name/ss44_input_extensions_image_test"

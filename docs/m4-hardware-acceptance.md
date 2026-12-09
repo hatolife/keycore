@@ -25,7 +25,7 @@ M3の受入日程と調整し、まず0073/0071の非製品評価、次に0067�
 
 ### 既知の評価生成物（最終製品ではない）
 
-- 0073: [run 48184610603](https://github.com/hatolife/keycore/actions/runs/48184610603)、artifact 16229465482、生成コミット `3f278ea6a25080a5b2fe762ea360b541b09c69b9`、main 221e36e相当。version 3の全入力拡張・KCH v2計測版（Tap優先・Manager UI更新含む）。ZIP SHA256 `257978f4b622a164cc80cceabdbb2097eaf149bbf4aec42b26d4894d0bed67e1`、UF2 SHA256 `d36ff5dceb7665e41715b4cf4e8f89fbc7d3578d7e730ba258a0a5287d46b002`、ELF SHA256 `28339954129569262703a8ad87033d2c2675f47a34096068d8dd509e0952870e`。ELF予約・KCH v2境界をローカル照合済み。ヒープアドレス範囲17700B、core0 8192B、core1 16384B。
+- 0073: [run 48190268677](https://github.com/hatolife/keycore/actions/runs/48190268677)、artifact 16230627539、生成コミット `37e4e18599c8933d1b17cfbdf82c9db48f207d26`、main 2bf4ac3相当。version 3の全入力拡張・KCH v2計測版（Tap優先・Manager選択式編集/区分切替含む）。ZIP SHA256 `b0ef1534e5c3bb024b654821c27b2c105354451206136c49f18a41dacc2be562`、UF2 SHA256 `9c34f3cd64727bef72dcabcd436222a1e592d5344e65219357188be23056af42`、ELF SHA256 `433771b85ccdef2b6f7faa518efd23eaf0dfbeeed3d1e548a694e8bd4bb8c846`。ELF予約・KCH v2境界をローカル照合済み。ヒープアドレス範囲17700B、core0 8192B、core1 16384B。
 - 0071: [run 47872436185](https://github.com/hatolife/keycore/actions/runs/47872436185)、artifact 16084720328、生成コミット `41e9e8f490de66d558d5ec3812deea2f44d7d665`、main 367a931相当。ZIP SHA256 `0da5d3a9951721726f5d0d30b6d0e078270bbd69553ab43a4b2fe4b8c58c4064`。Pico minimal、Pico integrated、SS44 split v2の各UF2の個別SHA256を展開後に記録する。
 - 0067: [run 47073338812](https://github.com/hatolife/keycore/actions/runs/47073338812) は参考生成物のみ。最終試験は最新の対応実装を含む固定コミット・manifest付き生成物を使用する。
 

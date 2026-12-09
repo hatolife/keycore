@@ -4,11 +4,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
 from backup_mixed import MixedBackup, BackupCryptoError
 from backup_openpgp import OpenPGP
 from backup_passphrase import PassphraseBackup
+from backup_packets import public_key_envelope
 from selective_backup import export
 
 
@@ -41,13 +43,22 @@ class MixedTest(unittest.TestCase):
 		# 公開鍵のみの環境で作った同じ暗号文を、独立した環境でそれぞれ復号する。
 		self.assertEqual(MixedBackup(self.empty).decrypt(self.cipher, self.password), self.data)
 		self.assertEqual(MixedBackup(self.key).decrypt_with_key(self.cipher), self.data)
-		self.assertEqual(self.run_gpg(self.key, ['--pinentry-mode', 'loopback', '--no-symkey-cache', '--passphrase', 'test-only-placeholder', '--decrypt'], self.cipher), self.data)
+		# GnuPG単体の混合形式互換は正しい試験用パスフレーズで確認する。
+		self.assertEqual(self.run_gpg(self.empty, ['--pinentry-mode', 'loopback', '--no-symkey-cache', '--passphrase', self.password.decode(), '--decrypt'], self.cipher), self.data)
+		self.assertEqual(self.run_gpg(self.key, ['--pinentry-mode', 'error', '--decrypt'], public_key_envelope(self.cipher)), self.data)
 		self.assertNotEqual(self.crypto.encrypt(self.data, [self.fpr], self.password), self.cipher)
 		with self.assertRaises(BackupCryptoError):
 			MixedBackup(self.empty).decrypt_with_key(self.cipher)
 		# 秘密鍵がある環境でも誤パスフレーズを成功とみなさない。
 		with self.assertRaises(BackupCryptoError):
 			MixedBackup(self.key).decrypt(self.cipher, b'wrong')
+
+	def test_key_without_passphrase(self):
+		# 仮パスフレーズを使用する対称鍵試行に依存しないことを確認する。
+		with patch.object(MixedBackup, "_symmetric", side_effect=AssertionError("unexpected symmetric attempt")):
+			self.assertEqual(MixedBackup(self.key).decrypt_with_key(self.cipher), self.data)
+			with self.assertRaises(BackupCryptoError):
+				MixedBackup(self.empty).decrypt_with_key(self.cipher)
 
 	def test_reject(self):
 		with self.assertRaises(BackupCryptoError):

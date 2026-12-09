@@ -3,13 +3,14 @@
 MAX_CIPHERTEXT = 3 * 1024 * 1024
 
 
-def validate_envelope(data, public, symmetric):
+def _scan_envelope(data, public, symmetric):
 	# RFC4880互換の単一メッセージに限定する。暗号学的な完全性はGnuPGが検証する。
 	if not isinstance(data, bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:
 		raise ValueError('invalid encrypted backup size')
 	end = len(data)
 	pos = 0
 	counts = {1: 0, 3: 0}
+	password = None
 	def invalid():
 		raise ValueError('invalid OpenPGP backup envelope')
 	def take(n):
@@ -32,6 +33,7 @@ def validate_envelope(data, public, symmetric):
 			return number(4), False
 		return 1 << (v & 31), True
 	while pos < end:
+		packet_start = pos
 		header = number(1)
 		if not header & 128:
 			invalid()
@@ -51,6 +53,8 @@ def validate_envelope(data, public, symmetric):
 			counts[tag] += 1
 			if counts[tag] > (8 if tag == 1 else 1):
 				invalid()
+			if tag == 3:
+				password = (packet_start, pos)
 			continue
 		# 現行形式はSEIPD v1のみ。部分長は終端の確定長まで走査する。
 		if data[start] != 1:
@@ -64,5 +68,15 @@ def validate_envelope(data, public, symmetric):
 			take(size)
 		if pos != end or bool(counts[1]) != public or bool(counts[3]) != symmetric:
 			invalid()
-		return
+		return password
 	invalid()
+
+
+def validate_envelope(data, public, symmetric):
+	_scan_envelope(data, public, symmetric)
+
+
+def public_key_envelope(data):
+	# 混合メッセージ全体を検査し、対称鍵パケットだけを除いた復号用画像を得る。
+	start, end = _scan_envelope(data, True, True)
+	return data[:start] + data[end:]

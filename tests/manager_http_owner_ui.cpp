@@ -83,4 +83,26 @@ template<bool Full> void testInventoryPage(){
 	CHECK(call("/api/v1/oath-list")== (Full?H::Ok:H::NotFound)); page.responseComplete(peer.connection,true);
 	page.channelClosed(1); CHECK(inventory.closed==1); CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call(read)==H::Denied);
 }
-int main(int argc,char** argv){ const bool emit=argc==2 && std::string(argv[1])=="--response"; testPage(emit); if(!emit){ testPasskeyPage<false>(); testPasskeyPage<true>(); testInventoryPage<false>(); testInventoryPage<true>(); std::cout<<"secure owner page PASS\n"; } }
+// 評価用UI型でのみ単一履歴復元を選択する。製品画面や実復号Portの完成を意味しない。
+struct HistoryRestoreEvalUi:ManagerHttpOwnerUi { static constexpr bool HistoryRestoreEnabled=true; };
+void testHistoryRestorePage(){
+	ManagerAccess access({true,true,false}); Port port; Route enroll,auth,vault,recover,restore;
+	using Page=ManagerHttpSecureOwnerPage<Port,HistoryRestoreEvalUi>;
+	CHECK(access.select(M::Secure,true)); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,1}; std::size_t n=0;
+	const char* paths[]={"/api/v1/history-restore-prepare","/api/v1/history-restore-auth-begin","/api/v1/history-restore-commit","/api/v1/history-restore-status","/api/v1/history-restore-cancel"};
+	auto call=[&](auto& page,const char* path,bool post=true){ ++peer.connection; return page.api({post,{path,std::strlen(path)},{}},peer,5,nullptr,0,n); };
+	Page missing(access,port,enroll.route(),auth.route(),vault.route(),recover.route()); CHECK(call(missing,paths[0])==H::Denied);
+	auto partial=restore.route(); partial.matches=[](const ManagerHttpRequest& r){ return !r.path.equals("/api/v1/history-restore-status"); };
+	Page incomplete(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},partial); CHECK(call(incomplete,paths[0])==H::Denied);
+	ManagerHttpSecureOwnerPage<Port> normal(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},restore.route()); CHECK(call(normal,paths[0])==H::NotFound); normal.responseComplete(peer.connection,true); CHECK(!restore.calls);
+	Page page(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},restore.route());
+	for(const auto* path:paths){ CHECK(call(page,path)==H::Ok && page.permit(peer)); page.responseComplete(peer.connection,true); }
+	CHECK(restore.calls==5 && !enroll.calls && !auth.calls && !vault.calls && !recover.calls);
+	CHECK(call(page,"/api/v1/history-restore-raw")==H::NotFound); page.responseComplete(peer.connection,true); CHECK(call(page,paths[0],false)==H::Denied);
+	CHECK(call(page,paths[0])==H::Ok); port.trusted=false; CHECK(!page.permit(peer)); port.trusted=true; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true); CHECK(restore.failed==1);
+	page.channelClosed(1); CHECK(restore.closed==1);
+	peer.usbManagement=false; CHECK(call(page,paths[0])==H::Denied); peer.usbManagement=true;
+	peer.transport=T::Http; CHECK(call(page,paths[0])==H::Denied); peer.transport=T::VerifiedHttps;
+	CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call(page,paths[0])==H::Denied && restore.calls==6);
+}
+int main(int argc,char** argv){ const bool emit=argc==2 && std::string(argv[1])=="--response"; testPage(emit); if(!emit){ testPasskeyPage<false>(); testPasskeyPage<true>(); testInventoryPage<false>(); testInventoryPage<true>(); testHistoryRestorePage(); std::cout<<"secure owner page PASS\n"; } }

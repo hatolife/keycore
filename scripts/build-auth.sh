@@ -66,6 +66,7 @@ ss44_compact=${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}
 case "$ss44_compact" in
 	0) ;;
 	1) [ "$ss44_combo_macro" = 1 ] && [ "$ss44_interpret" = 1 ] && [ "${KEYCORE_SS44_MANAGER_NCM_PREVIEW:-0}" = 1 ] && [ "${KEYCORE_SS44_HISTORY48_PREVIEW:-0}" = 1 ] || { printf 'Compact history requires SS44 NCM/history48/all extensions\n' >&2; exit 2; }
+		[ "${KEYCORE_RUNTIME_STACK_EVALUATION:-0}" = 1 ] || { printf 'Compact history requires extended runtime stacks (use scripts/build-ss44-m4.sh)\n' >&2; exit 2; }
 		set -- "$@" -DKEYCORE_SS44_COMPACT_HISTORY_PREVIEW=ON
 		name="$name-compact-history" ;;
 	*) printf 'Invalid KEYCORE_SS44_COMPACT_HISTORY_PREVIEW\n' >&2; exit 2 ;;

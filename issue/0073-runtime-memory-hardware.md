@@ -2,7 +2,7 @@
 
 親: [0113](0113-m4-hardware-acceptance.md)
 状態: 作業中
-進捗: Tap優先/Manager UI更新のversion 3評価UF2/ELF生成・境界検査済み。実機高水位・割当故障/並行負荷・長時間試験未実施。
+進捗: Manager選択式編集/区分切替を含むversion 3評価UF2/ELF生成・境界検査済み。実機高水位・割当故障/並行負荷・長時間試験未実施。
 
 関連: [0029](0029-firmware-size.md)、[0022](0022-pre-hardware-validation.md)、[0050](0050-runtime-memory.md)
 
@@ -87,3 +87,7 @@ WSL模擬試験5/5（両M4モードの資料とSHA256/元パス、欠落ELF、�
 ## 2026-12-09 最新UI・Tap優先を含む隔離評価候補
 
 0101の[run 48184610603](https://github.com/hatolife/keycore/actions/runs/48184610603)、artifact 16229465482（生成3f278ea、main 221e36e相当）を追加。UF2 SHA256 d36ff5dceb7665e41715b4cf4e8f89fbc7d3578d7e730ba258a0a5287d46b002、ELF SHA256 28339954129569262703a8ad87033d2c2675f47a34096068d8dd509e0952870e。Flash 761088B、ALLOC RAM 244440B、ヒープ範囲17700B、core0/core1予約8192/16384B。実ELF再解析・KCH v2更新境界2973ブロック・UF2ハッシュ合格。[実機受入手順](../docs/m4-hardware-acceptance.md)の候補を更新。実機書込み・高水位・故障復帰・長時間評価は未実施。実行時予算を確定せず、通常利用向けとは扱わない。状態は作業中。
+
+## 2026-12-09 選択式編集を含む隔離評価候補
+
+0101の[run 48190268677](https://github.com/hatolife/keycore/actions/runs/48190268677)、artifact 16230627539（生成37e4e18、main 2bf4ac3相当）を追加。UF2 SHA256 9c34f3cd64727bef72dcabcd436222a1e592d5344e65219357188be23056af42、ELF SHA256 433771b85ccdef2b6f7faa518efd23eaf0dfbeeed3d1e548a694e8bd4bb8c846。Flash 772096B、ALLOC RAM 244440B、ヒープ範囲17700B、core0/core1予約8192/16384B。ローカルでELF再解析・KCH v2更新境界3016ブロック・UF2ハッシュ合格。実機受入手順の識別値を更新した。実機書込み・高水位・割当故障復帰・長時間負荷は未実施であり通常利用向けとは扱わない。状態は作業中。

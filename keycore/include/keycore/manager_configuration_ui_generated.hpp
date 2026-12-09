@@ -345,7 +345,7 @@ catch(e){if(active){status.textContent='KCHIが不正です。';}}
 finally{busy=false;importFile.value='';sync();}
 };
 prepare.onclick=()=>{if(!draft||!dirty||reservation){return;}return run(async()=>{const id=await configurationPrepare(post,baseline,draft);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;status.textContent='予約済み。30秒以内に新規物理承認しRAM適用。';},'予約失敗。再読込み。');};
-function saveResult(code){if(code===1){confirmed=true;status.textContent='保存処理中。結果を確認してください。';return;}reservation=null;saving=confirmed=false;if(code===2||code===3){status.textContent=code===2?'Flash保存完了。':'保存済み（変更なし）。';}else{clear();status.textContent='保存未完了・不明 ('+code+')。再送せず本体を確認。';}}
+function saveResult(code){if(code===1){confirmed=true;status.textContent='保存処理中。結果を確認してください。';return;}reservation=null;saving=confirmed=false;if(code===2||code===3){status.textContent=code===2?'Flash保存完了。':'保存済み（変更なし）。';}else{clear();status.textContent=code===9?'保存競合。確定履歴・保護・容量を確認してください。容量不足の場合、未保存のRAM変更を失うことに注意し、確定済みRAM設定に戻してから不要な未保護履歴を明示削除してください。':'保存未完了・不明 ('+code+')。再送せず本体を確認。';}}
 save.onclick=()=>{if(save.disabled){return;}return run(async()=>{const id=await post('history-save-prepare-edit',baseline,8);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;saving=true;status.textContent='保存予約済み。30秒以内に新規物理承認。';},'保存予約失敗。現用設定を読み直してください。');};
 function saveUnknown(){confirmed=true;status.textContent='保存結果不明。確定・取消を再送せず、結果を確認してください。確認できない場合は再入場してください。';}
 check.onclick=()=>{if(check.disabled){return;}return run(async()=>saveResult((await post('history-status',reservation,1))[0]),saveUnknown);};
@@ -357,7 +357,7 @@ const danceHeading=el('h3','Tap Dance'),importHeading=el('h3','Vial移行済みK
 const intro=el('div'),navigation=el('nav'),summary=el('p'),sections=new Map();navigation.setAttribute('class','manager-navigation');navigation.setAttribute('aria-label','設定区分');summary.setAttribute('class','manager-state');let selectedSection='keymap';
 for(const [id,label] of [['keymap','キーマップ'],['input','入力時間・拡張'],['dance','Tap Dance'],['import','インポート']]){const b=el('button',label);b.type='button';b.onclick=()=>{if(!active){return;}selectedSection=id;syncNavigation();};sections.set(id,b);navigation.append(b);}
 function syncNavigation(){const showKey=selectedSection==='keymap',showInput=selectedSection==='input';row.hidden=!showKey&&!showInput;for(const e of [layerLabel,keyLabel,keyLayout,values,edit]){e.hidden=!showKey;}inputPage.hidden=!showInput;inputUnavailable.hidden=!extPanel.hidden;inputUnavailable.textContent=draft?'この設定形式は入力拡張に対応していません。':'現用設定を読み込んでください。';for(const e of [danceHeading,danceTiming,dance,danceEdit]){e.hidden=selectedSection!=='dance';}for(const e of [importHeading,importDescription,importFile,importButton]){e.hidden=selectedSection!=='import';}for(const [id,b] of sections){b.disabled=!active;b.setAttribute('aria-pressed',String(id===selectedSection));}summary.textContent=!active?'操作終了':busy?'通信中':reservation?(saving?(confirmed?'Flash保存結果の確認が必要':'Flash保存予約中'):'RAM適用予約中'):!draft?'現用設定未取得':dirty?'RAM未適用の編集候補あり':'取得したRAM設定と候補が一致（Flash保存状態は別）';}
-intro.append(el('p','RAM適用・明示保存。編集区分を切り替えても候補と予約は保持します。'),navigation,summary);
+intro.append(el('p','RAM適用・明示保存。編集区分を切り替えても候補と予約は保持します。履歴枠や容量が不足する場合は、編集前に履歴・プロファイル画面で確認し、不要な未保護履歴を明示削除してください。'),navigation,summary);
 root.replaceChildren(el('h2','SS44 キーマップ編集'),intro,read,row,values,edit,danceHeading,danceTiming,dance,danceEdit,el('h3','変更一覧 (Usage, Modifier, Layer, Flags)'),changes,prepare,commit,cancel,status,save,check,importHeading,importDescription,importFile,importButton,history);setNamed([0,0,0,0]);showDanceFull();displayLayout(null);sync();
 return {clear(){active=false;if(controller){controller.abort();}clear();root.replaceChildren();sync();}};
 }
@@ -365,6 +365,6 @@ const editor=mountConfigurationEditor(document.getElementById('editor'),document
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="806hxufTobnwW3UMkXPJrfp/5tbyvg2eOXHNpBO5re8=";
+static constexpr char hash[]="9DK1FDFzhhVtbm/87YOAT9VRdFzX1/y0GXbVmLJgAcc=";
 static constexpr char styleHash[]="nCjQhTbUPLzxx9omSJsw2VNiTwUeRgFWfOPBiDwvvsU=";
 }}
