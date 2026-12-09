@@ -73,3 +73,7 @@ KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_fil
 ```
 
 固定版のブラウザー用JSとGnuPGの相互運用をNode.jsで確認済み。Chromiumの画面/CSP試験は模擬暗号アダプターで確認済み。実ファイル起動の試験は現行の試験環境の管理者ポリシーにより未完了。正式配布前に実ブラウザー/Windowsでの動作・通信なしの検証、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
+
+## PCパスワード生成（評価版）
+
+`password-generator.html` は単体のオフライン画面。信頼済みのローカルブラウザーで開き、8〜256文字・文字種・紛らわしい文字除外を選択する。Web Cryptoの利用を必須とし、外部通信・本体接続・永続保存・自動コピーは行わない。生成値は明示表示のみ、60秒経過・条件変更・フォーカス喪失・画面非表示・終了で参照とDOMを破棄する。ブラウザー/OS内部の完全消去、手動コピー、画面キャプチャの消去は保証しない。保管庫機能ではない。試験は `node tests/password_generator_page.js`。実file://起動の受入は未実施。
