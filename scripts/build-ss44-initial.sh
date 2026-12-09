@@ -14,7 +14,8 @@ case "$stack_eval" in 0) ;; 1) suffix="$suffix-stack16-8" ;; *) exit 2 ;; esac
 memory_eval=${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}
 case "$memory_eval" in 0) ;; 1) [ "$stack_eval" = 1 ] || exit 2; suffix="$suffix-memory-evaluation" ;; *) exit 2 ;; esac
 out="$root/build/external-waveshare_rp2040_zero-integrated-unified$suffix-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
-revision=$(git -C "$root" rev-parse HEAD)
+# ソースアーカイブでも子ビルドの事前検査を実行する。
+revision=$(git -C "$root" rev-parse --verify HEAD 2>/dev/null) || revision=
 # 失敗した生成物に前回の成功記録を残さない。
 rm -f "$out/keycore-commit.txt" "$out/SHA256SUMS"
 # 初期統合版の既存48KiB配置と物理承認を維持し、左右共通UF2を生成する。
@@ -33,6 +34,7 @@ if [ "$compact" = 1 ]; then
 else
 	python3 "$root/scripts/reserve-keymap-flash.py" verify-history48-update "$out/pico_fido.uf2" "$out/history48-manifest.json"
 fi
+[ -n "$revision" ] || { printf 'Missing KeyCore build revision\n' >&2; exit 1; }
 [ "$(git -C "$root" rev-parse HEAD)" = "$revision" ] || { printf 'KeyCore revision changed during build\n' >&2; exit 1; }
 (cd "$out" && sha256sum pico_fido.uf2 > SHA256SUMS && cat SHA256SUMS)
 printf '%s\n' "$revision" > "$out/keycore-commit.txt"
