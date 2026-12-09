@@ -193,12 +193,10 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	for(const t of tracks.filter(t=>t.net==="VREG_LX")){const r=t.width/2+.15;keepouts.push(keepRect([Math.min(t.a[0],t.b[0])-r,Math.min(t.a[1],t.b[1])-r,Math.max(t.a[0],t.b[0])+r,Math.max(t.a[1],t.b[1])+r],"LX-trace"))}
 	// LXが未配線でも、端子直下に暫定keepoutを設ける。
 	if(!lxOk){for(const p of [getPad("U1.48"),getPad(lx)])keepouts.push(keepRect([p.bb[0]-.15,p.bb[1]-.15,p.bb[2]+.15,p.bb[3]+.15],"LX-pad"))}
-	if(options.outputFirst){local(out,"C5.1",.2,true);local("U1.50","C5.1",.1,true)}else{local("U1.50","C5.1",.1,true);local(out,"C5.1",.2,true)}
-	local("U1.49","C4.1",.15,true);
-	local("U1.47","C4.2",.15,true);
-	local("U1.47","C5.2",.15,true);
-	local("U1.46","C6.1",.1,true);
-	local("R5.2","C6.1",.1,true);
+	const buckLocal=[["U1.50","C5.1",.1],[out,"C5.1",.2],["U1.49","C4.1",.15],["U1.47","C4.2",.15],["U1.47","C5.2",.15],["U1.46","C6.1",.1],["R5.2","C6.1",.1]];
+	const buckOrder=options.buckLocalOrder||(options.outputFirst?[1,0,2,3,4,5,6]:[0,1,2,3,4,5,6]);
+	if(buckOrder.length!==7||new Set(buckOrder).size!==7||buckOrder.some(i=>!Number.isInteger(i)||i<0||i>=7))throw Error("invalid buck local order");
+	for(const i of buckOrder)local(...buckLocal[i],true);
 	const clockLocal=[["U1.23","C18.1",.15],["U1.21","X1.1",.1],["X1.1","C22.1",.1],["U1.22","R14.1",.1],["R14.2","X1.3",.1],["X1.3","C23.1",.1]];
 	const clockOrder=options.clockLocalOrder||[0,1,2,3,4,5];
 	if(clockOrder.length!==6||new Set(clockOrder).size!==6||clockOrder.some(i=>!Number.isInteger(i)||i<0||i>=6))throw Error("invalid clock local order");
