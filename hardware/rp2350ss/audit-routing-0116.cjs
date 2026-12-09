@@ -71,7 +71,8 @@ function auditRouting(M,R){
 		if(n!=="GND")for(let i=0;i<g.ps.length;i++)for(let j=0;j<i;j++){const p=g.path(g.ps[i],g.ps[j]);if(!p){unreachable++;continue}if(p.detour!==null&&(!worst||p.detour>worst.detour))worst={a:g.ps[i].tag,b:g.ps[j].tag,...p}}
 		reports[n]={pads:g.ps.length,segments:g.tracks.length,vias:g.vias.length,lengthMm:round(g.tracks.reduce((s,t)=>s+len(t.a,t.b),0)),partialOverlapPairs:g.partialOverlapPairs,geometryGroups:(R.copperConnectionGroups||R.connectionGroups)[n]?.length??null,effectiveGroups:R.connectionGroups[n]?.length??null,centerlineUnreachablePairs:n==="GND"?null:unreachable,worstDetour:worst};
 	}
-	const requested=[["J1.A6","U5.1"],["J1.A7","U5.3"],["J1.B6","U5.1"],["J1.B7","U5.3"],["U5.6","R3.1"],["U5.4","R4.1"],["R3.2","U1.52"],["R4.2","U1.51"],["J1.A5","R1.1"],["J1.B5","R2.1"],["D1.1","U4.1"],["U4.1","C1.1"],["U4.5","C2.1"],["U1.48","L1.2"],["U1.50","C5.1"],["U1.47","C5.2"],["U1.23","C18.1"]];
+	const input=R.usbPortReverse?["U5.6","U5.4"]:["U5.1","U5.3"],output=R.usbPortReverse?["U5.1","U5.3"]:["U5.6","U5.4"];
+	const requested=[["J1.A6",input[0]],["J1.A7",input[1]],["J1.B6",input[0]],["J1.B7",input[1]],[output[0],"R3.1"],[output[1],"R4.1"],["R3.2","U1.52"],["R4.2","U1.51"],["J1.A5","R1.1"],["J1.B5","R2.1"],["D1.1","U4.1"],["U4.1","C1.1"],["U4.5","C2.1"],["U1.48","L1.2"],["U1.50","C5.1"],["U1.47","C5.2"],["U1.23","C18.1"]];
 	for(const [a,b] of requested){const x=pads.find(p=>p.tag===a),y=pads.find(p=>p.tag===b);if(!x||!y||x.net!==y.net)throw Error(a+" "+b);paths[a+"→"+b]=graphs.get(x.net).path(x,y)}
 	// 同方向・同層・中心線間隔0.2〜0.6mmの区間を投影し、重複を統合して並走長を算出する。
 	// これは暫定の幾何学指標であり、差動インピーダンスや電気的結合を測定した値ではない。
