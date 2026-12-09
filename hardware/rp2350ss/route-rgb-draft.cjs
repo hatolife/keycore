@@ -1,5 +1,13 @@
 // 0115 partial reliability routing; preserve legal earlier copper. Node.js.
 // 優先度実験では旧配線を保持せず、分類の不整合を探索開始前に拒否する。
+// 同一ネット・層・幅・中心線の完全重複のみ削除する。部分重複は変更しない。
+function normalizeTracks(tracks){
+	const seen=new Set();
+	return tracks.filter(t=>{
+		const k=JSON.stringify([t.net,t.layer,t.width,[t.a,t.b].sort((a,b)=>a[0]-b[0]||a[1]-b[1])]);
+		if(seen.has(k))return false;seen.add(k);return true;
+	});
+}
 function priorityOrder(M,plan){
 	if(plan.schemaVersion!==1||!Array.isArray(plan.groups))throw Error("invalid routing priority schema");
 	const actual=new Set(M.components.flatMap(c=>c.pads.map(p=>p.net)).filter(n=>n!=="NC")),seen=new Set(),ids=new Set();
@@ -209,6 +217,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true){
 	let bridge=false,bridgeTerminals=null,bridgeLength=0;
 	for(const {a,b} of bridgePairs.slice(0,blocked?0:24)){const start=tracks.length;if(route(a,b,.2,false)){bridge=true;bridgeTerminals=[a.tag,b.tag];bridgeLength=tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0);break}}
 
+	const duplicateSegments=tracks.length;tracks.splice(0,tracks.length,...normalizeTracks(tracks));
 	// 独立の全銅箔ペア検査と接続グループ集計。GNDゾーンは充填前なので接続を仮定しない。
 	const parent=objects.map((_,i)=>i);function find(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
 	let violation=[],short=[],viaGap=[],viaInPad=[],outside=[];
@@ -223,9 +232,9 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true){
 	}
 	const con={};for(let i=0;i<pads.length;i++){let p=pads[i];if(p.net.startsWith("NC:"))continue;con[p.net]??={};let k=find(i);(con[p.net][k]??=[]).push(p.tag)}
 	const incomplete=Object.fromEntries(Object.entries(con).filter(([n,g])=>n!=="GND"&&Object.keys(g).length>1).map(([n,g])=>[n,Object.values(g)]));
-	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,priorityTrial:plan?{strict,blocked,order,phaseLog,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
+	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan?{strict,blocked,order,phaseLog,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
 }
-module.exports={routeModel,priorityOrder};
+module.exports={routeModel,priorityOrder,normalizeTracks};
 if(require.main===module){
 const fs=require("node:fs"),path=require("node:path");const p=__dirname;const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));const prior=JSON.parse(fs.readFileSync(path.join(p,"0115-baseline-routes.json"),"utf8"));const r=routeModel(M,prior,0);r.selection={"name":"preserve-local-all-expanded-keepout-short-ground-bridge","baseline":"0115-baseline-routes.json","expandedKeepout":true};fs.writeFileSync(path.join(p,"pcb-14.8-rgb-routes.json"),JSON.stringify(r)+"\n");
 }
