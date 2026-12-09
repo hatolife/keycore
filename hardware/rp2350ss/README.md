@@ -167,3 +167,5 @@ SW1・D2・SW2を幅方向に同じ高さで並べ、R16をD2の直下（TRRS側
 - `node audit-routing-0116.cjs pcb-14.8-rgb-model.json pcb-14.8-rgb-routes.json 0116-routing-audit.json`: 全ネット品質診断。
 
 [配線診断結果](0116-routing-audit.json) / [配置候補](0116-placement-trials.json) / [全段階診断](0116-priority-diagnostic-trial.json)。いずれも正式ランド、GND充填、電気品質、KiCad ERC/DRC未検証。採用PCBの全61ネット配線は未成立。配線試験は現行PCBを上書きしない。
+
+局所配線の失敗も停止対象に追加したため、現在の `--baseline` 試験ではC18局所配線失敗によりbuck段階で停止する。[局所ゲート試験](0116-priority-local-gate-trial.json)。水晶保護の既存配線修復2候補は侵入0件となったが既存接続を失ったため不採用。[mode 0](0116-crystal-repair-mode0.json) / [mode 1](0116-crystal-repair-mode1.json)。

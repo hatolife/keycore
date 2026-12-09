@@ -187,7 +187,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	// P0の局所配線に失敗した場合、他層で接続できても局所品質条件は満たさない。
 	function finishGroup(g){
 		const incomplete=failed.filter(f=>g.nets.includes(f.net)).map(f=>f.net);
-		const localFailures=localResults.filter((q,i)=>!q.ok&&(g.id==="buck"&&i<9||g.id==="crystal"&&i>=9)).map(q=>({a:q.a,b:q.b,net:q.net}));
+		const localFailures=localResults.filter(q=>!q.ok&&g.id===(["XIN","XOUT","XTAL_OUT"].includes(q.net)?"crystal":"buck")).map(q=>({a:q.a,b:q.b,net:q.net}));
 		const pass=!incomplete.length&&!localFailures.length;
 		phaseLog.push({id:g.id,priority:g.priority,incomplete,localFailures,connectionGatePassed:pass,accepted:false});
 		return pass;

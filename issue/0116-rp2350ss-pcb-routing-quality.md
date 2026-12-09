@@ -371,3 +371,6 @@ C18やR3/R4の近接化の余地を確認できるが、BではR3/R4が離れて
 次の作業はRP2350公式推奨のDC-DC部品配置を回転済みU1座標へ移す局所グループ探索、C18局所経路の確保、USB/QSPI通路と電源面の同時予約、正式フットプリント・KiCad検証。既存部分配線の品質改善は独立した安全な差分のみ採用し、試験候補は比較用として保存する。
 
 参考: [RP2350 Hardware design Release 3 Figure 4](https://pip-assets.raspberrypi.com/categories/1214-rp2350/documents/RP-008280-DS-2-hardware-design-with-rp2350.pdf)、[USBLC6-2 Rev 7 Figure 6](https://www.st.com/resource/en/datasheet/usblc6-2.pdf)。
+
+- [局所配線ゲート追加試験](../hardware/rp2350ss/0116-priority-local-gate-trial.json): P0局所配線失敗も停止条件に追加。C18への表層接続失敗によりbuck段階で停止。既存の3V3未接続試験は変更前の比較履歴。電気品質の合格を意味しない。
+- [水晶保護修復試験 mode 0](../hardware/rp2350ss/0116-crystal-repair-mode0.json) / [mode 1](../hardware/rp2350ss/0116-crystal-repair-mode1.json): 既存合法配線の再利用による局所修復を独立試行。2候補とも水晶保護侵入39→0、短絡・離隔違反0だが、完成ネット37→33、GP7/GP10/GP11/SWDIO/LED_CTLの既存接続を失い、USB差動品質も改善なし。不採用。現行採用PCBを上書きしない。
