@@ -212,3 +212,11 @@ GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanで既存runtime_h
 固定公開source artifact 16346437510のPico Fido/Pico Keys/Mbed TLS/framework/TinyCBORの5 treeを全て既存固定SHAと照合。依存生成専用commit 3d80efaae7a196eed9e63791e9d74adf18113a80、[run 48430743209](https://github.com/hatolife/keycore/actions/runs/48430743209)、artifact 16346882116、ZIP SHA256 d8982eac299af7983338ae358af3d9de64f8eb74061a050ac6efa02e2ae3fdcc、内部SHA256合格。Debian 13の公開パッケージとfido2 2.2.1を隔離展開し、システムパッケージは変更しない。
 
 GCC ASan/UBSanで scripts/test-runtime-oom-host.sh がexit 0。CTAP/U2F故障注入13回（新しい1:try_calloc:_cbor_value_dup_string を含む）全PASS、通信回復・登録件数/署名・PINポリシー/旧PIN維持、通常スモーク22/22 PASS。試験スクリプト既存設定どおりエミュレーター強制終了に伴いLeakSanitizerは無効。TinyCBOR全体ステージ/ホスト限定CLI・固定実パーサーの回帰GCC/Clang各5/5、sh構文合格。ソースはa07f81f相当のartifactに8825ee4と今回の試験変更を適用し、並行0116のメタデータを補完してissue索引再生成/--check、現行README blob 8a23194一致。模擬限定callocの成功/失敗でありRP2040上の実ヒープ枯渇を再現したものではない。Mbed TLS等の残存経路、実機の高水位・IRQ・並行負荷・製品既定化は未完了。状態と完了条件は維持する。
+
+## 2026-12-10 固定Mbed TLSの限定calloc故障伝播評価
+
+公開source artifact 16346437510のPico Keys SDK tree a543412d、Mbed TLS tree 3a13c7bc、framework tree 50e13842を照合し、SDK config/mbedtls_config.hを指定してMbed TLSのlibmbedcryptoをGCC/ClangでそれぞれASan/UBSan付きホストビルド。計測版の実装と同じkeycore_heap_try_callocをホスト専用--wrap=callocで使用し、合成入力に限定して確保器の指定回数目を失敗させる。Mbed TLSの設定や製品割当器には変更を加えない。
+
+HOTP SHA1/SHA256/SHA512各2回（計6）、台帳照合鍵導出・key_check・tag各2回（計6）、MPI grow 1回、各コンパイラ13回（計26回）を全て確認。OTP出力未更新、台帳出力のゼロ化、MPI旧値保持、失敗回数記録、全ケースの正常再実行を確認。ASan/UBSan/LeakSanitizer合格。CMake初回のPIE指定不整合は修正。上流原本のPythonキャッシュ生成による再照合失敗を避けるため、固定treeの検査後コンパイラごとの複製を作り、原本を変更しない再現スクリプトを追加した。再現: `PICO_FIDO_DIR=/path/to/pinned/pico-fido sh scripts/test-runtime-mbedtls-host.sh`。通常ホスト試験とは別に起動する。sh構文・issue索引再生成/--check合格。直前の並行CTAP結合13回・スモーク22件の記録は保持する。
+
+前回計測ELFで__wrap_calloc 120箇所、__wrap_malloc 2箇所（C++例外/初期化）、回復限定calloc 11箇所を確認。今回試験は選択APIと呼出し元に限定され、Mbed TLS全体の失敗伝播やARMの実割当回復・並行性を保証しない。SDKのpanicを一律無効化せず、製品既定・認可条件は維持する。全経路監査と実機は残る。
