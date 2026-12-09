@@ -329,8 +329,10 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const incomplete=failed.filter(f=>g.nets.includes(f.net)).map(f=>f.net);
 		const localFailures=localResults.filter(q=>!q.ok&&g.id===(["XIN","XOUT","XTAL_OUT"].includes(q.net)?"crystal":"buck")).map(q=>({a:q.a,b:q.b,net:q.net}));
 		const pass=!incomplete.length&&!localFailures.length;
-		phaseLog.push({id:g.id,priority:g.priority,incomplete,localFailures,connectionGatePassed:pass,accepted:false});
-		return pass;
+		// 呼出側が供給する独立中心線監査を品質ゲートに使用する。未評価の場合は合格にしない。
+		const review=g.id==="usb-data"&&options.usbGeometryReview?options.usbGeometryReview(M,{tracks,vias,connectionGroups:{},copperConnectionGroups:{}}):null;
+		phaseLog.push({id:g.id,priority:g.priority,incomplete,localFailures,connectionGatePassed:pass,...(review?{usbGeometryReview:review,geometryGatePassed:review.geometryPassed}:{}),accepted:false});
+		return pass&&(!review||review.geometryPassed);
 	}
 	for(const net of order){
 		if(plan){
