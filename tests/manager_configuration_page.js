@@ -18,13 +18,13 @@ async function main(){
 			let crc=0xffffffff;for(const x of b.subarray(offset,offset+size-4)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}v.setUint32(offset+size-4,(~crc)>>>0,true);
 		}return b;
 	}
-	let current=image(),pending=null,approved=false,lose=false,loseStatus=false,loseCancel=false,delayed=false,resume,saveState=0,navigated=null;
+	let current=image(),pending=null,approved=false,lose=false,loseStatus=false,loseCancel=false,delayed=false,failPrepare=false,failRead=false,resume,saveState=0,navigated=null;
 	const id=new Uint8Array([1,0,0,0,0,0,0,0]);
 	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:',assign:path=>navigated=path},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
 		assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.method,'POST');assert.equal(o.referrerPolicy,'same-origin');
 		const op=path.split('/').pop();calls.push(op);let status=200,out=new Uint8Array(0);
-		if(op==='configuration'){assert.equal(o.body.length,0);out=current.slice();if(delayed){await new Promise(r=>resume=r);}}
-		else if(op==='configuration-prepare-edit'){assert.equal(o.body.length,3904);if(o.body.subarray(0,1952).some((b,i)=>b!==current[i])){status=409;}else{pending=o.body.slice(1952);out=id;}}
+		if(op==='configuration'){assert.equal(o.body.length,0);if(failRead)throw Error('read failure');out=current.slice();if(delayed){await new Promise(r=>resume=r);}}
+		else if(op==='configuration-prepare-edit'){assert.equal(o.body.length,3904);if(failPrepare||o.body.subarray(0,1952).some((b,i)=>b!==current[i])){status=409;}else{pending=o.body.slice(1952);out=id;}}
 		else if(op==='configuration-commit'){assert.deepEqual(o.body,id);if(!approved){status=403;}else{current=pending;}approved=false;pending=null;if(lose){throw Error('lost response');}}
 		else if(op==='configuration-cancel'){assert.deepEqual(o.body,id);pending=null;}
 		else if(op==='history-save-prepare-edit'){assert.equal(o.body.length,1952);if(o.body.some((b,i)=>b!==current[i])){status=403;}else{saveState=1;out=id;}}
@@ -48,7 +48,7 @@ async function main(){
 	await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],0);assert.equal(commit.disabled,true);
 	await load();change(4);await reserve();approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(current[28],4);assert.equal(changes.children.length,0);
 	change(5);await reserve();await cancel.onclick();assert.match(status.textContent,/取消しました/);assert.equal(pending,null);assert.equal(current[28],4);
-	current=image();await prepare.onclick();assert.match(status.textContent,/予約失敗/);assert.equal(commit.disabled,true);
+	failPrepare=true;await prepare.onclick();assert.match(status.textContent,/予約失敗/);assert.equal(commit.disabled,true);assert.equal(prepare.disabled,true);assert.equal(read.disabled,false);assert.equal(discard.disabled,false);assert.equal(field.value,'5');const failureCalls=calls.length;await prepare.onclick();assert.equal(calls.length,failureCalls);failRead=true;await read.onclick();assert.match(status.textContent,/再読込み失敗/);assert.equal(field.value,'5');assert.equal(prepare.disabled,true);failRead=false;failPrepare=false;await read.onclick();assert.match(status.textContent,/候補を保持/);assert.equal(prepare.disabled,false);assert.equal(field.value,'5');current=image();await prepare.onclick();assert.match(status.textContent,/予約失敗/);await read.onclick();assert.match(status.textContent,/現用RAM設定が変更/);assert.equal(field.value,'5');assert.equal(prepare.disabled,true);discard.onclick();assert.equal(save.disabled,true);assert.equal(prepare.disabled,true);
 	await load();change(6);await reserve();approved=true;lose=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],6);assert.equal(calls.filter(x=>x==='configuration-commit').length,3);
 	await load();assert.equal(field.value,'6');
 	lose=false;
