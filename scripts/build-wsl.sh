@@ -179,6 +179,10 @@ collect_uf2(){ (
 			reports='history48-manifest.json size.json elf-size.json stack-usage.json source-revisions.txt'
 			if [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
 				reports="$reports runtime-memory.elf runtime-memory-sbrk.txt"
+				elf=runtime-memory.elf
+			else
+				reports="$reports firmware.elf"
+				elf=firmware.elf
 			fi
 			for report in $reports; do
 				source="${uf2%/*}/$report"
@@ -192,11 +196,9 @@ collect_uf2(){ (
 			python3 scripts/firmware-size.py "$stage/$name" --profile history48 --output "$stage/.size-check.json" > /dev/null
 			cmp -s "$stage/.size-check.json" "$stage/size.json" || fail 'M4 UF2 size report mismatch'
 			rm "$stage/.size-check.json"
-			if [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
-				python3 scripts/elf-size.py "$stage/runtime-memory.elf" --require-runtime-stacks --output "$stage/.elf-size-check.json" > /dev/null
-				cmp -s "$stage/.elf-size-check.json" "$stage/elf-size.json" || fail 'M4 ELF report mismatch'
-				rm "$stage/.elf-size-check.json"
-			fi
+			python3 scripts/elf-size.py "$stage/$elf" --require-runtime-stacks --output "$stage/.elf-size-check.json" > /dev/null
+			cmp -s "$stage/.elf-size-check.json" "$stage/elf-size.json" || fail 'M4 ELF report mismatch'
+			rm "$stage/.elf-size-check.json"
 		fi
 		printf '%s\t%s\n' "$name" "$uf2" >> "$stage/source-paths.tsv"
 	done
@@ -204,7 +206,7 @@ collect_uf2(){ (
 		cd "$stage"
 		if [ -f history48-manifest.json ]; then
 			set -- ./*.uf2 ./history48-manifest.json ./size.json ./elf-size.json ./stack-usage.json ./source-revisions.txt
-			if [ -f runtime-memory.elf ]; then set -- "$@" ./runtime-memory.elf ./runtime-memory-sbrk.txt; fi
+			if [ -f runtime-memory.elf ]; then set -- "$@" ./runtime-memory.elf ./runtime-memory-sbrk.txt; else set -- "$@" ./firmware.elf; fi
 			sha256sum "$@" > SHA256SUMS
 		else
 			sha256sum ./*.uf2 > SHA256SUMS

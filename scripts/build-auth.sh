@@ -399,6 +399,12 @@ if [ "$memory_eval" = 1 ]; then
 else
 	rm -f "$out/runtime-memory.elf" "$out/runtime-memory-sbrk.txt"
 fi
+# 非計測版も独立スタック境界を生成後に再検査できるようELFを保持する。
+if [ "$stack_eval" = 1 ] && [ "$memory_eval" = 0 ]; then
+	cp "$build/pico_fido.elf" "$out/firmware.elf"
+else
+	rm -f "$out/firmware.elf"
+fi
 if [ "$stack_report" = 1 ]; then
 	python3 "$root/scripts/stack-usage.py" "$build" --output "$out/stack-usage.json"
 else
