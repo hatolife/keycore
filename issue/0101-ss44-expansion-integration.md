@@ -123,3 +123,9 @@ main 2bf4ac3ea86f437ab4278ecfccfe0ea300ed42c8 のソースartifact 16229958363�
 - source artifact 16229958363（main 2bf4ac3相当、外側・内側SHA256一致）でGCC 14.2、厳格警告の共通139/139・既定SS44 42/42・全入力拡張49/49 PASS。KCH/KCE、KCIXの相互運用、履歴HTTP/OATHレコード相互運用およびChromium設定画面試験も合格。一括host実行は実行枠上限で既定SS44のCTest途中までだったため、既定SS44全件を別途再実行した。固定ソースの一覧生成・--checkと現行README blob一致を確認。独立アンカー依存機能・通常製品既定値の変更なし。全体完走、Clang/サニタイザ全件、ARM再生成、実機は未実施。
 
 - 追加検証: Clang ASan/UBSan・厳格警告の全入力拡張49/49 PASS。一括host実行ログを再確認し、全3 CTest構成と相互運用、Node 21スクリプト完了を確認。残りの独立59コマンドを個別実行し58件合格。GnuPG 2.4.7のtest_history_backup_crypto.pyで混合方式の秘密鍵復号が一度失敗し、単独再実行6/6合格。原因未確定のため初回失敗を残し、全体完走とは扱わない。ブラウザ全件の追加試行は実行枠上限で結果未取得。固定上流、OpenPGP.js、全サニタイザ構成、ARM・実機の受入は未完了。
+
+## 2026-12-09 サニタイザ全構成・ブラウザ回帰の補完
+
+source artifact 16229958363（main 2bf4ac3相当）のC++ソースでGCC 14.2/Clang 17の厳格警告・ASan/UBSan付きCTestを全3構成で実施。共通139/139、既定SS44 42/42、全入力拡張49/49が両コンパイラで合格（計460/460、Clang全入力拡張は前回結果）。Vial履歴変換7/7、旧/可変長KCH/KCE、生成Manager履歴画面、OATHレコード、KCIX JS/C++相互運用も両コンパイラで合格。個別実行の集計でありtest-local.sh allの一括完走とは区別する。
+
+Chromium/PlaywrightのConfigurator、キー配置、Vial、オンライン設定、台帳・設定・履歴・パスキー・復旧関連13スクリプトが合格。HTTP画面は模擬fetch 7/7合格、実Origin試験はhttp://keycore.test/へのナビゲーションがERR_BLOCKED_BY_ADMINISTRATORで停止し未完了。管理者ポリシーは変更しない。固定OpenPGP.jsが必要な独立復旧HTML・暗号相互運用、固定上流依存試験、ARM・実機は未実施。0031の混合暗号化間欠障害は鍵パスフレーズ未指定経路を修正し履歴往復60/60合格、明示鍵パスフレーズ経路は残課題。通常製品の保護条件・有効化状態は変更しない。状態は作業中。
