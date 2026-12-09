@@ -207,7 +207,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	for(const i of clockOrder)local(...clockLocal[i],true);
 	// 端子直近の短い電源枝線を幹線より先に配線する。幅は試験値であり電流容量は未評価。
 	for(const [a,b,w] of options.earlyPowerLinks||[]){
-		const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["3V3","1V1"].includes(p.net)||![.1,.15,.2].includes(w))throw Error("invalid power link "+a+" "+b);
+		const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["3V3","1V1","USB_VBUS","5V_SYS"].includes(p.net)||![.1,.15,.2].includes(w))throw Error("invalid power link "+a+" "+b);
 		const start=tracks.length,ok=route(p,q,w,true,true);if(ok)preConnected.push([p.net,a,b]);
 		powerLinks.push({a,b,w,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0)});
 	}
