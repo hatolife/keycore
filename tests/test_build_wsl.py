@@ -29,6 +29,12 @@ if sys.argv[2] == '--compact-history':
 else:
     assert len(sys.argv) == 4
 ''')
+		self.write('scripts/firmware-size.py', '''import sys
+from pathlib import Path
+assert len(sys.argv) == 6 and sys.argv[2:5] == ['--profile', 'history48', '--output']
+assert Path(sys.argv[1]).read_text() in ('m4', 'm4-memory')
+Path(sys.argv[5]).write_text('mock size')
+''')
 		self.write('scripts/elf-size.py', '''import sys
 from pathlib import Path
 assert len(sys.argv) == 5 and sys.argv[2:4] == ['--require-runtime-stacks', '--output']
@@ -88,6 +94,11 @@ if [ "${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}" = 1 ]; then
 		printf '{}' > "build/$name/history48-manifest.json"
 	fi
 	printf 'mock size' > "build/$name/size.json"
+	git rev-parse HEAD > "build/$name/keycore-commit.txt"
+	if [ "${MOCK_BAD_REVISION:-0}" = 1 ]; then printf stale > "build/$name/keycore-commit.txt"; fi
+	if [ "${MOCK_MISSING_REVISION:-0}" = 1 ]; then rm "build/$name/keycore-commit.txt"; fi
+	if [ "${MOCK_BAD_SIZE:-0}" = 1 ]; then printf bad > "build/$name/size.json"; fi
+	if [ "${MOCK_CHANGED_HEAD:-0}" = 1 ]; then git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm concurrent; fi
 	printf 'mock elf report' > "build/$name/elf-size.json"
 	printf 'mock stack usage' > "build/$name/stack-usage.json"
 	printf 'mock revisions' > "build/$name/source-revisions.txt"
@@ -204,6 +215,22 @@ fi
 				self.assertEqual(latest.resolve(),before)
 				self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
 
+	def test_m4_rejects_stale_or_inconsistent_output(self):
+		result = self.run_build('m4')
+		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+		latest = self.verify(1)
+		before = latest.resolve()
+		self.write('fake-bin/date', '#!/bin/sh\necho 20990101-000000\n', executable=True)
+		for mode in ('m4','m4-memory'):
+			for option, message in [('MOCK_BAD_REVISION','M4 build revision mismatch'),('MOCK_MISSING_REVISION','Missing M4 build revision'),('MOCK_BAD_SIZE','M4 UF2 size report mismatch'),('MOCK_CHANGED_HEAD','KeyCore revision changed during build')]:
+				with self.subTest(mode=mode,option=option):
+					self.env[option]='1'
+					result = self.run_build(mode)
+					del self.env[option]
+					self.assertNotEqual(result.returncode,0)
+					self.assertIn(message,result.stderr)
+					self.assertEqual(latest.resolve(),before)
+					self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
 
 
 if __name__ == '__main__':
