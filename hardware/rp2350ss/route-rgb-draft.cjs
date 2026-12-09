@@ -350,16 +350,16 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const saved=[objects.length,tracks.length,vias.length,preConnected.length],savedEscape=new Map(escape),results=[];
 		for(const [a,b] of pair){
 			const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["USB_D_P","USB_D_N","USB_DP","USB_DM"].includes(p.net))throw Error("invalid USB link "+a+" "+b);
-			const inner=!!options.reserveUsbInner&&["USB_DP","USB_DM"].includes(p.net),start=tracks.length,vstart=vias.length;
+			const mcuInner=!!options.reserveUsbInner&&["USB_DP","USB_DM"].includes(p.net),inner=mcuInner||(options.reserveUsbPreInnerTags||[]).includes(a),start=tracks.length,vstart=vias.length;
 			let escaped=true;
-			if(inner&&options.reserveUsbQfnEscape){
+			if(mcuInner&&options.reserveUsbQfnEscape){
 				const z=[p,q].find(p=>p.f.ref==="U1");escaped=false;
 				if(z){const u=z.p.x,v=z.p.y;for(const rr of (options.usbQfnRadii?.[z.tag]||(+z.p.n%2?[2.62,2.12,2.35,2.5,4.22,4.6,4.95]:[2.12,2.62,2.35,2.5,4.22,4.6,4.95]))){
 					for(const sh of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+sh]:[u+sh,Math.sign(v)*rr];if(addEscape(z,world(z.f,...xy),"usb-pair-escape")){escaped=true;break}}
 					if(escaped)break;
 				}}
 			}
-			const coupledInner=inner&&!!options.reserveUsbResistorEscape;
+			const coupledInner=mcuInner&&!!options.reserveUsbResistorEscape;
 			if(coupledInner&&escaped){
 				const z=[p,q].find(p=>["R3","R4"].includes(p.f.ref));escaped=false;
 				if(z)for(const rr of [.55,.7,.85,1,1.2,1.4,1.6]){
