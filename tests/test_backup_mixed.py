@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
 from backup_mixed import MixedBackup, BackupCryptoError
@@ -48,6 +49,13 @@ class MixedTest(unittest.TestCase):
 		# 秘密鍵がある環境でも誤パスフレーズを成功とみなさない。
 		with self.assertRaises(BackupCryptoError):
 			MixedBackup(self.key).decrypt(self.cipher, b'wrong')
+
+	def test_key_without_passphrase(self):
+		# 仮パスフレーズを使用する対称鍵試行に依存しないことを確認する。
+		with patch.object(MixedBackup, "_symmetric", side_effect=AssertionError("unexpected symmetric attempt")):
+			self.assertEqual(MixedBackup(self.key).decrypt_with_key(self.cipher), self.data)
+			with self.assertRaises(BackupCryptoError):
+				MixedBackup(self.empty).decrypt_with_key(self.cipher)
 
 	def test_reject(self):
 		with self.assertRaises(BackupCryptoError):
