@@ -643,12 +643,13 @@ struct RestoreCryptoPort {
 	std::uint32_t now=5;
 	unsigned calls=0,mode=0;
 	bool allowed=true,trusted=true;
+	ManagerHistoryRestoreContext expected{},received{};
 	std::uint32_t clock(){ return now; }
 	bool secureReady(){ return trusted; }
-	bool restoreAllowed(const ManagerHttpPeer& p,std::uint32_t revision){ return allowed && p.channel==1 && revision; }
-	template<class Visit> bool decryptSingle(const std::uint8_t* data,std::size_t n,Visit visit){
-		++calls; if(n!=3 || data[0]!=0xc3 || data[1]!=1 || data[2]!=42 || mode==1){ return false; }
-		const bool ok=visit(entry); if(mode==2){ visit(entry); } if(mode==3){ return false; } if(mode==4){ allowed=false; }
+	bool restoreAllowed(const ManagerHistoryRestoreContext& context){ return allowed && trusted && context.valid() && context==expected; }
+	template<class Visit> bool decryptSingle(const ManagerHistoryRestoreContext& context,const std::uint8_t* data,std::size_t n,Visit visit){
+		received=context; ++calls; if(!(context==expected)){ return false; } if(n!=3 || data[0]!=0xc3 || data[1]!=1 || data[2]!=42 || mode==1){ return false; }
+		const bool ok=visit(entry); if(mode==2){ visit(entry); } if(mode==3){ return false; } if(mode==4){ allowed=false; } if(mode==5){ ++expected.destination; }
 		return ok;
 	}
 };
@@ -672,11 +673,22 @@ void testRestoreHttp(){
 	const auto ops=p.operations;
 	CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation(); CHECK(prepare()==H::Denied && done() && !crypto.calls);
 	CHECK(access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); peer.transport=ManagerTransport::VerifiedHttps; CHECK(prepare()==H::Denied && done() && !crypto.calls); login();
+	crypto.expected={device,peer.channel,peer.generation,owner.sessionId(peer.channel,crypto.now),f.store.revision(),0};
+	const auto expected=crypto.expected;
 	crypto.allowed=false; CHECK(prepare()==H::Denied && done() && !crypto.calls); crypto.allowed=true;
+	// 事前バックアップの確認対象を別個体・チャネル・世代・認証・改訂・復元先へ流用しない。
+	for(unsigned field=0;field<6;++field){
+		crypto.expected=expected;
+		switch(field){case 0: { ++crypto.expected.device; break; } case 1: { ++crypto.expected.channel; break; } case 2: { ++crypto.expected.generation; break; } case 3: { ++crypto.expected.session; break; } case 4: { ++crypto.expected.revision; break; } case 5: { ++crypto.expected.destination; break; }}
+		CHECK(prepare()==H::Denied && done() && !crypto.calls && !restore.pending() && p.operations==ops);
+	}
+	crypto.expected=expected;
+	imageWrite32(body.data()+4,1); CHECK(prepare()==H::Denied && done() && !crypto.calls); imageWrite32(body.data()+4,0);
 	body[8]='K'; body[9]='C'; body[10]='E'; CHECK(call("/api/v1/history-restore-prepare",body.data(),body.size())==H::Denied && done() && !crypto.calls);
-	for(unsigned mode=1;mode<=4;++mode){ crypto.mode=mode; CHECK(prepare()==H::Denied && done() && !restore.pending() && !n && p.operations==ops); crypto.allowed=true; } crypto.mode=0;
+	for(unsigned mode=1;mode<=5;++mode){ crypto.mode=mode; CHECK(prepare()==H::Denied && done() && !restore.pending() && !n && p.operations==ops); crypto.allowed=true; crypto.expected=expected; CHECK(crypto.received==expected); } crypto.mode=0;
 	CHECK(prepare()==H::Ok); readId(); CHECK(!done(false) && !restore.pending());
 	reserve(); CHECK(op("/api/v1/history-restore-auth-begin")==H::Ok); CHECK(!done(false) && !restore.pending());
+	reserve(); crypto.expected.destination=1; CHECK(op("/api/v1/history-restore-commit")==H::Conflict && done() && !restore.pending() && p.operations==ops); crypto.expected=expected;
 	reserve(); authorize(); CHECK(op("/api/v1/history-restore-commit")==H::Ok && n==1 && out[0]==1 && restore.writing()); route.advance(yes); CHECK(p.operations==ops);
 	CHECK(!router.responseComplete(peer.connection-1,true,crypto.now)); route.advance(yes); CHECK(p.operations==ops); CHECK(!done(false) && !restore.pending()); route.advance(yes); CHECK(p.operations==ops);
 	reserve(); authorize(); CHECK(op("/api/v1/history-restore-commit")==H::Ok && out[0]==1 && done()); route.advance(yes); CHECK(p.operations==ops+1); crypto.allowed=false; route.advance(yes); CHECK(!restore.pending() && f.store.revision()==1); crypto.allowed=true;
@@ -688,7 +700,7 @@ void testRestoreHttp(){
 	// 実復元サービスをSecureページの選択式Routerに接続し、個体信頼喪失による予約取消を検証する。
 	const ManagerHttpRoute inert{&crypto,[](const ManagerHttpRequest&){return true;},[](void*,const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t& n){ n=0; return H::Denied; },[](void*,const ManagerHttpPeer&,std::uint32_t){return false;},[](void*,std::uint64_t,bool,std::uint32_t){},[](void*,std::uint64_t){}};
 	ManagerHttpSecureOwnerPage<RestoreCryptoPort,RestoreEvalUi> page(access,crypto,inert,inert,inert,inert,{},{},{},route.route());
-	const char* path="/api/v1/history-restore-prepare"; imageWrite32(body.data(),f.store.revision());
+	const char* path="/api/v1/history-restore-prepare"; imageWrite32(body.data(),f.store.revision()); crypto.expected.revision=f.store.revision();
 	auto pagePrepare=[&](){ ++peer.connection; return page.api({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(body.data()),body.size()}},peer,crypto.now,out.data(),out.size(),n); };
 	const auto savedOps=p.operations,cryptoCalls=crypto.calls;
 	crypto.trusted=false; CHECK(pagePrepare()==H::Denied && crypto.calls==cryptoCalls && !restore.pending()); crypto.trusted=true;
