@@ -393,7 +393,7 @@ if [ "$memory_eval" = 1 ]; then
 	arm-none-eabi-objdump -d --disassemble=_sbrk_r "$build/pico_fido.elf" > "$out/runtime-memory-sbrk.txt"
 	grep -q '<__wrap__sbrk>' "$out/runtime-memory-sbrk.txt" || { printf 'Runtime memory sbrk wrapper not linked\n' >&2; exit 1; }
 	cat "$run/runtime-memory-malloc.txt" >> "$out/runtime-memory-sbrk.txt"
-	for fn in cbor_make_credential cbor_get_assertion credential_load cmd_authenticate cbor_config cbor_client_pin; do
+	for fn in cbor_make_credential cbor_get_assertion credential_load cmd_authenticate cbor_config cbor_client_pin _cbor_value_dup_string; do
 		arm-none-eabi-objdump -d --disassemble="$fn" "$build/pico_fido.elf" > "$run/runtime-memory-call.txt"
 		grep -q '<keycore_runtime_try_calloc>' "$run/runtime-memory-call.txt" || { printf 'Recoverable allocation not linked: %s\n' "$fn" >&2; exit 1; }
 		cat "$run/runtime-memory-call.txt" >> "$out/runtime-memory-sbrk.txt"

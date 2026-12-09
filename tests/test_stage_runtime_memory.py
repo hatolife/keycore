@@ -14,6 +14,8 @@ SOURCES = {
 	'CMakeLists.txt': 'if(KEYCORE_RUNTIME_LINKER)\n    target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/platform/rp2040/runtime_newlib_lock.c")\n    target_link_options(pico_fido PRIVATE -Wl,--wrap=__malloc_lock,--wrap=__malloc_unlock)\nendif()\n',
 }
 
+SOURCES[MODULE.TINYCBOR_DUP] = '\n'.join(old for old,_ in MODULE.TINYCBOR_PATCHES)+'\n'
+
 for name, allocations in MODULE.RECOVERABLE_CALLOC.items():
 	SOURCES[name] = SOURCES.get(name, '')+'#include "picokeys.h"\n'+'\n'.join(allocations)+'\n'
 
@@ -46,9 +48,24 @@ class StageRuntimeMemoryTest(unittest.TestCase):
 					self.assertIn(old.replace('calloc(', 'keycore_runtime_try_calloc('), text)
 					self.assertNotIn(old, text)
 				self.assertEqual(text.count('keycore_runtime_try_calloc('), len(allocations)+1)
+			dup = (root/MODULE.TINYCBOR_DUP).read_text()
+			for _,new in MODULE.TINYCBOR_PATCHES:
+				self.assertIn(new, dup)
+			self.assertNotIn('tmpbuf = cbor_malloc(', dup)
 			self.assertIn('KEYCORE_RUNTIME_HEAP_BUDGET_BYTES=${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES}',(root/'CMakeLists.txt').read_text())
 			with self.assertRaises(ValueError):
 				MODULE.stage(root)
+
+	def test_tinycbor_mismatch_no_partial_changes(self):
+		for old,_ in MODULE.TINYCBOR_PATCHES:
+			for replacement in ('unexpected', old+'\n'+old):
+				with self.subTest(old=old,replacement=replacement), tempfile.TemporaryDirectory() as tmp:
+					root = Path(tmp)
+					files = self.fixture(root,{MODULE.TINYCBOR_DUP:SOURCES[MODULE.TINYCBOR_DUP].replace(old,replacement,1)})
+					with self.assertRaises(ValueError):
+						MODULE.stage(root)
+					for name,text in files.items():
+						self.assertEqual((root/name).read_text(),text)
 
 	def test_invalid_no_partial_changes(self):
 		for changes in ({'src/fido/cbor.c':'unexpected'}, {'src/fido/credential.c':'unexpected'}, {'CMakeLists.txt':'unexpected'}, {'CMakeLists.txt':'if(KEYCORE_RUNTIME_LINKER)\nendif()\n'}, {'pico-keys-sdk/src/main.c':SOURCES['pico-keys-sdk/src/main.c']+'    serial_init();'}):

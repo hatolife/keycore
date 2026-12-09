@@ -16,6 +16,14 @@ RECOVERABLE_CALLOC = {
 }
 
 
+# 固定TinyCBORの文字列複製はNULLを既存のCborErrorOutOfMemoryとして返す。
+TINYCBOR_DUP = 'pico-keys-sdk/third-party/tinycbor/src/cborparser_dup_string.c'
+TINYCBOR_PATCHES = (
+	('#include "memory.h"', '#include "memory.h"\n#if defined(CBOR_CUSTOM_ALLOC_INCLUDE)\n#error KeyCore runtime evaluation requires the default TinyCBOR allocator\n#endif\n#include <stddef.h>\nextern void* keycore_runtime_try_calloc(size_t count,size_t size);'),
+	('    tmpbuf = cbor_malloc(*buflen);', '    tmpbuf = keycore_runtime_try_calloc(1, *buflen);'),
+)
+
+
 def stage(root):
 	# 既存の製品ソースは変更せず、評価用の複製にだけ接続する。
 	changes = {
@@ -61,6 +69,15 @@ def stage(root):
 				raise ValueError('Unexpected recoverable allocation site: '+name)
 			text = text.replace(old, old.replace('calloc(', 'keycore_runtime_try_calloc('), 1)
 		outputs[path] = text
+	path = root / TINYCBOR_DUP
+	text = path.read_text(encoding='utf-8')
+	if 'keycore_runtime_try_calloc' in text:
+		raise ValueError('TinyCBOR allocation hook already present')
+	for old,new in TINYCBOR_PATCHES:
+		if text.count(old)!=1:
+			raise ValueError('Unexpected TinyCBOR allocation site')
+		text = text.replace(old,new,1)
+	outputs[path] = text
 	cmake = root / 'CMakeLists.txt'
 	text = cmake.read_text(encoding='utf-8')
 	if 'runtime_memory_evaluation.c' in text or 'if(KEYCORE_RUNTIME_LINKER)' not in text or 'runtime_newlib_lock.c' not in text or '-Wl,--wrap=__malloc_lock,--wrap=__malloc_unlock' not in text:
