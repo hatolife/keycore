@@ -262,7 +262,20 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 					if(escaped)break;
 				}}
 			}
-			const ok=escaped&&route(p,q,.1,true,!inner);if(ok)preConnected.push([p.net,a,b]);
+			const coupledInner=inner&&!!options.reserveUsbResistorEscape;
+			if(coupledInner&&escaped){
+				const z=[p,q].find(p=>["R3","R4"].includes(p.f.ref));escaped=false;
+				if(z)for(const rr of [.55,.7,.85,1,1.2,1.4,1.6]){
+					for(const a of options.usbResistorEscapeAngles?.[z.tag]||[0,45,315,90,270,135,225,180]){
+						const t=a*Math.PI/180,xy=world(z.f,z.p.x+rr*Math.cos(t),z.p.y+rr*Math.sin(t));
+						if(addEscape(z,xy,"usb-resistor-escape")){escaped=true;break}
+					}if(escaped)break;
+				}
+				if(escaped){for(const z of [p,q]){if(!escape.has(z.tag)){escaped=false;break}escape.get(z.tag).mask=2}}
+			}
+			const ok=escaped&&route(p,q,.1,true,!inner,coupledInner?2:7);
+			if(coupledInner)for(const z of [p,q])if(escape.has(z.tag))escape.get(z.tag).mask=7;
+			if(ok)preConnected.push([p.net,a,b]);
 			results.push({a,b,net:p.net,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0),vias:vias.length-vstart,layers:[...new Set(tracks.slice(start).map(t=>t.layer))].sort()});
 		}
 		const nets=results.map(x=>x.net).sort().join("|"),valid=nets==="USB_D_N|USB_D_P"||nets==="USB_DM|USB_DP";
