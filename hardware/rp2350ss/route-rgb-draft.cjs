@@ -93,9 +93,11 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const D=new Float32Array(3*N);D.fill(1e9);const P=new Int32Array(3*N);P.fill(-1);const heap=[],cost=[];
 		function push(k,f){let i=heap.length;heap.push(k);cost.push(f);while(i){let p=(i-1)>>1;if(cost[p]<=f)break;heap[i]=heap[p];cost[i]=cost[p];i=p}heap[i]=k;cost[i]=f}
 		function pop(){const r=[heap[0],cost[0]],k=heap.pop(),f=cost.pop();if(heap.length){let i=0;while(2*i+1<heap.length){let j=2*i+1;if(j+1<heap.length&&cost[j+1]<cost[j])j++;if(cost[j]>=f)break;heap[i]=heap[j];cost[i]=cost[j];i=j}heap[i]=k;cost[i]=f}return r}
-		const h=(x,y)=>{let a=Math.abs(x-g.x),b=Math.abs(y-g.y);return Math.max(a,b)+.41421356*Math.min(a,b)};
-		for(let z=0;z<3;z++)if(s.mask&(1<<z)){const k=z*N+s.y*X+s.x;D[k]=0;push(k,h(s.x,s.y))}
-		let end=-1,visits=0;while(heap.length&&visits++<250000){const[k,f]=pop(),z=Math.floor(k/N),i=k%N,x=i%X,y=Math.floor(i/X);if(f>D[k]+h(x,y)+.003)continue;if(x===g.x&&y===g.y&&(g.mask&(1<<z))){end=k;break}
+		const multi=Array.isArray(s),starts=multi?s:[s],goals=multi?g:[g],goalMask=new Map();
+		for(const q of goals){const k=q.y*X+q.x;goalMask.set(k,(goalMask.get(k)||0)|q.mask)}
+		const h=(x,y)=>{let best=Infinity;for(const q of goals){const a=Math.abs(x-q.x),b=Math.abs(y-q.y);best=Math.min(best,Math.max(a,b)+.41421356*Math.min(a,b))}return best};
+		for(const q of starts)for(let z=0;z<3;z++)if(q.mask&(1<<z)){const k=z*N+q.y*X+q.x,v=multi?q.d/G:0;if(v<D[k]){D[k]=v;push(k,v+h(q.x,q.y))}}
+		let end=-1,visits=0;while(heap.length&&visits++<250000){const[k,f]=pop(),z=Math.floor(k/N),i=k%N,x=i%X,y=Math.floor(i/X);if(f>D[k]+h(x,y)+.003)continue;if((goalMask.get(i)||0)&(1<<z)){end=k;break}
 			for(let j=0;j<8;j++){let xx=x+dx[j],yy=y+dy[j];if(xx<0||xx>=X||yy<0||yy>=Y)continue;let m=z*N+yy*X+xx;if(B[m]||j>=4&&(B[z*N+y*X+xx]||B[z*N+yy*X+x]))continue;let v=D[k]+(j<4?1:1.41421356)*(critical?(z===0?1:1.22):(z===0?1.20:z===1&&dy[j]===0||z===2&&dx[j]===0?1.07:1));if(v+1e-5<D[m]){D[m]=v;P[m]=k;push(m,v+h(xx,yy))}}
 			if(!V[i])for(let zz=0;zz<3;zz++)if(zz!==z){let m=zz*N+i,v=D[k]+22;if(!B[m]&&v<D[m]){D[m]=v;P[m]=k;push(m,v+h(x,y))}}
 		}
@@ -116,9 +118,10 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			if(options.exactLocalOnly)return false;
 		}
 		const net=a.net,ea=escape.get(a.tag)||a,eb=escape.get(b.tag)||b,core=a.c[1]<CUT&&b.c[1]<CUT,[B,V]=masks(net,w,core);
-		if(onlyTop){B.fill(1,N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);for(let x=x0-1;x<=x0+1;x++)for(let y=y0-1;y<=y0+1;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>.15)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
+		if(onlyTop){B.fill(1,N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);const reach=options.wideEndpoints?.65:.15,steps=options.wideEndpoints?7:1;for(let x=x0-steps;x<=x0+steps;x++)for(let y=y0-steps;y<=y0+steps;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>reach)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
 		let ca=choices(ea),cb=choices(eb);if(!ca.length||!cb.length)return false;
-		for(const s of ca.slice(0,2))for(const g of cb.slice(0,2)){
+		const attempts=[];if(options.wideEndpoints)attempts.push([ca,cb]);for(const s of ca.slice(0,2))for(const g of cb.slice(0,2))attempts.push([s,g]);
+		for(const [s,g] of attempts){
 			const p=astar(B,V,s,g,critical);if(!p)continue;let seg=[],vv=[];const pt=v=>[round(v[0]*G),round(v[1]*G)];
 			seg.push([p[0][2],ea.c,pt(p[0])]);for(let i=1;i<p.length;i++){let a=p[i-1],b=p[i];if(a[2]!==b[2])vv.push(pt(a));else seg.push([a[2],pt(a),pt(b)])}seg.push([p.at(-1)[2],pt(p.at(-1)),eb.c]);
 			if(seg.some(([z,a,b])=>dist(a,b)>1e-7&&!allowed(cap(a,b,w/2,net,1<<z,"track","route")))||vv.some(c=>!allowed(cap(c,c,vr,net,7,"via","route")))||vv.some((a,i)=>vv.slice(0,i).some(b=>dist(a,b)<.55-1e-6)))continue;
