@@ -1,6 +1,8 @@
 // 0116: USB並走成立配置を固定し、L1推奨ランドとC4/C5の組配置を比較する。
-function studyL1(base,routeModel,limit=12){
-	const M=JSON.parse(JSON.stringify(base.model)),by=Object.fromEntries(M.components.map(c=>[c.ref,c])),moving=["L1","C4","C5","C12","C14","C15"];
+function studyL1(base,routeModel,limit=12,width=base.model.width){
+	const M=JSON.parse(JSON.stringify(base.model)),dx=width-M.width;M.width=width;
+	for(const c of M.components){if(c.ref==="J3")c.x+=dx;else if(c.ref!=="J2")c.x+=dx/2}
+	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),moving=["L1","C4","C5","C12","C14","C15"];
 	const orig=Object.fromEntries(moving.map(r=>[r,[by[r].x,by[r].y,by[r].a]]));
 	const L=by.L1;for(const p of L.pads){p.x=p.n==="1"?-1:1;p.w=1;p.h=1.6}L.area=[-1.75,-1.1,1.75,1.1];L.marking.note="Abracon Rev A p.4 recommended land; trial only.";
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
@@ -13,14 +15,14 @@ function studyL1(base,routeModel,limit=12){
 	function sites(ref,occ,rect,angles,cost,step=.25){const c=by[ref],out=[];for(let x=rect[0];x<=rect[2];x+=step)for(let y=rect[1];y<=rect[3];y+=step)for(const a of angles){
 		const v=[x,y,a];set(c,v);if(fits(c,occ))out.push({v,cost:cost(c),poly:poly(c)});
 	}out.sort((a,b)=>a.cost-b.cost);return out}
-	const u=by.U1,ls=sites("L1",fixed,[9.5,19.5,12.25,22.5],[225,270,315,0,90,180],c=>3*dist(pad(c,"2"),pad(u,"48"))+.15*dist([c.x,c.y],orig.L1));
+	const u=by.U1,ls=sites("L1",fixed,[9.25,18.5,width-2.25,23],[225,270,315,0,90,180],c=>3*dist(pad(c,"2"),pad(u,"48"))+.15*dist([c.x,c.y],orig.L1));
 	const cand=[];
 	for(const l of ls.slice(0,40)){
 		set(L,l.v);
-		const c4=sites("C4",[...fixed,l.poly],[9.25,19,13,25.5],[0,45,90,135,180,225,270,315],c=>dist(pad(c,"1"),pad(u,"49"))+dist(pad(c,"2"),pad(u,"47")));
+		const c4=sites("C4",[...fixed,l.poly],[9.25,19,width-1.5,25.5],[0,45,90,135,180,225,270,315],c=>dist(pad(c,"1"),pad(u,"49"))+dist(pad(c,"2"),pad(u,"47")));
 		for(const a of c4.slice(0,4)){
 			set(by.C4,a.v);
-			const c5=sites("C5",[...fixed,l.poly,a.poly],[9.25,18,13,25],[0,45,90,135,180,225,270,315],c=>dist(pad(c,"1"),pad(L,"1"))+dist(pad(c,"1"),pad(u,"50"))+dist(pad(c,"2"),pad(u,"47")));
+			const c5=sites("C5",[...fixed,l.poly,a.poly],[9.25,18,width-1.5,25],[0,45,90,135,180,225,270,315],c=>dist(pad(c,"1"),pad(L,"1"))+dist(pad(c,"1"),pad(u,"50"))+dist(pad(c,"2"),pad(u,"47")));
 			for(const b of c5.slice(0,3))cand.push({l:l.v,c4:a.v,c5:b.v,cost:l.cost+a.cost+b.cost});
 		}
 	}
@@ -38,11 +40,12 @@ function studyL1(base,routeModel,limit=12){
 		const q={p,local,localFailures:R.localResults.filter(x=>!x.ok).map(x=>x.a+"-"+x.b),power,usb,positions:Object.fromEntries(moving.map(r=>[r,[by[r].x,by[r].y,by[r].a]]))};tried.push(q);
 		if(local===14&&power&&usb.every(x=>x.ok))best.push({...q,model:JSON.parse(JSON.stringify(M)),options,route:R});
 	}
-	return {lSites:ls.length,candidates:cand.length,tried,best:best.slice(0,2)};
+	return {width,lSites:ls.length,candidates:cand.length,tried,best:best.slice(0,2)};
 }
 module.exports={studyL1};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),d=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
 	const C=JSON.parse(fs.readFileSync(path.join(d,"0116-usb-branch-priority-trial.json"),"utf8"));
-	fs.writeFileSync(path.join(d,"0116-usb-l1-cluster-study.json"),JSON.stringify(studyL1(C,routeModel,8))+"\n");
+	const width=Number(process.argv[2]||C.model.width);
+	fs.writeFileSync(path.join(d,"0116-usb-l1-cluster-"+width+".json"),JSON.stringify(studyL1(C,routeModel,8,width))+"\n");
 }
