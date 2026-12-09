@@ -129,3 +129,9 @@ run 48242474622のartifact 16255886105からELFを取得しSHA256 33196b7c246c1c
 既存 `scripts/elf-size.py` に任意の `--lwip-pools` を追加した。固定lwIPのリンク済みELFのmemp_memory_*_baseとram_heapを実シンボルから集計する。既存のセクション合計に含まれる領域であり、合計へ再加算しない。通常の資源JSON形式は変更しない。未検出を未使用とみなさず、範囲外・非OBJECT・サイズ0・重複/矛盾を拒否する。アドレスや実メモリ内容を出力しない。
 
 実M4非計測版artifact 16288862727のELF（SHA256 bd1ad2e43dc0de986c527650960e8e00eaa665739fcef8332b34e454dac3a46d）で9プール8367B（PBUF_POOL 6131B、FRAG_PBUF 363B、PBUF 259B、REASSDATA 163B、SYS_TIMEOUT 51B、TCP_PCB_LISTEN 227B、TCP_PCB 783B、TCP_SEG 259B、UDP_PCB 131B）、独立ヒープ1619B、計9986Bを確認。Newlibのヒープ24504Bとは別の静的領域である。readelfの実シンボルサイズと一致し、追加項目を除く既存JSONも生成時の添付資料と完全一致。合成ELF単体9/9 PASS（CLI、未検出、重複、範囲外等を含む）。既存ホスト回帰入口を共用する。索引の生成対象メタデータは維持する。プールの使用ピーク・割当失敗・全経路の監査・実機計測は未完了。製品既定・メモリ配置は変更しない。
+
+## 2026-12-09 lwIP実行時カウンタ取得補助
+
+固定lwIP 0a0452bの既存stats_memを両コア停止時に読み、ヒープのavail/used/max（B）と各固定プールの同値（要素数）、err/illegal、記述子の要素数/サイズだけを取得する。9プールの順序・記述子と統計参照の一致を検査し、ELF SHA256を数値記録に添える。実装側で新規RAM領域や通信APIを追加しない。スクリプトは停止・再開・書込み・対象関数呼出しをしない。両コア停止・書込済みUF2と読込ELFの一致は操作者が確認する。
+
+実M4非計測版artifact 16292281156のELF（SHA256 bb6f8c70f8bfbc79ac372e04da048b25240f799019e18883dcbfb8ea635ae676）のDWARF、memp_poolsテーブル、記述子と静的領域を照合。UDP_PCB 4×32、TCP_PCB 5×156、TCP_PCB_LISTEN 8×28、TCP_SEG 16×16、REASSDATA 5×32、FRAG_PBUF 15×24、SYS_TIMEOUT 3×16、PBUF 16×16、PBUF_POOL 4×1532（個数×要素サイズB、配置余裕等は別）。err/illegalは16bitで周回可能。合成取得/検査4/4、実ELF＋合成カウンタのCLI終了0/1/2/3、sh構文、索引再生成/--check合格。GDB実行環境と実機がないため実GDB取得・ピーク・割当失敗・全経路監査は未受入。通常版・計測版のRAM配置は変更しない。

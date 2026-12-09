@@ -161,3 +161,20 @@ source artifact 16289371739、ZIP SHA256 0704f78c47b77bca0a9b59c26580913e8fba3a1
 [run 48315756266](https://github.com/hatolife/keycore/actions/runs/48315756266) 成功。main 5c68a42687db31a45e3133cf226f4039b6b06893、生成commit 439fc015a10f2dcd79f122a0950db6f13c69dd03、artifact 16292281156。ZIP SHA256 9307ebb7901ad04f09a3fb0780361e37046b4d982f5119c5900eb44d4d2dd6ab、UF2 SHA256 d75e8360b8c7b6f0edcb6a277a6e64c205c5bb039f6502b8c8c8ceaf4c58501c、ELF SHA256 bb6f8c70f8bfbc79ac372e04da048b25240f799019e18883dcbfb8ea635ae676。48KiB更新境界3091ブロック、UF2/ELF資源JSON再生成一致、8/16KiB独立スタック必須検査合格。Flash 791296/999424B、ALLOC RAM 237636/270336B、ヒープアドレス範囲24504B。スタック報告2750件、無制限動的0、最大個別フレーム6792B。0050の新しいELF静的プール監査でlwIPの9プール8367B＋独立ヒープ1619Bを確認（ALLOCに含まれる）。実行時高水位ではない。
 
 source artifact 16291633694、ZIP SHA256 fdfb810d7818f1762d4ee6fe0a5c6259d71fd3d766d7324594c309fe626062fd、内部SHA256、収録16ルートのGit tree/blob一致を検査。試験作業コピーのkeycore/・keyboards/・configurator/は生成元と一致。GCC C++14 ASan/UBSan・厳格警告でSS44全入力拡張49/49、共通139/139 PASS。Node設定・履歴3スクリプト、Chromiumの実DOM/CSS/CSP、生成HTMLとissue索引の同期検査合格。実HTTP/USB・実機・高水位・通常版既定化は未受入。計測版は別成果物。今回は非計測版だけを生成し、保護条件を変更しない。
+
+### lwIP独立ヒープ・固定プールの追加観測（2026-12-09）
+
+同じ停止状態・同じ対象ELFを使用し、GDBのPython機能で以下を実行する。試験用個体のみを対象にする。両コア停止・書込UF2との一致を事前に確認する。未停止・初期化前・未対応構成の結果を合格扱いしない。
+
+```text
+source scripts/lwip-memory.py
+keycore-lwip-memory-json
+```
+
+表示されたJSONをlwip-snapshot.jsonへ保存し、同じ生成元のELFで検査する。
+
+```sh
+python3 scripts/lwip-memory.py lwip-snapshot.json runtime-memory.elf
+```
+
+終了0は観測時のエラーカウンタが0かつ境界整合、1はエラーまたは不整合、2は初期化不足、3は入力不正。16bitカウンタは周回可能で、0は失敗なしを証明しない。短い観測区間ごとに負荷・リセット・停止の影響を記録する。availは容量、used/maxは現用/最大で、ヒープはB、プールは要素数。既存静的RAMに再加算しない。最大連続空きや全割当経路を保証しない。GDB本体での取得と実機負荷試験は未実施。

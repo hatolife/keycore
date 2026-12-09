@@ -95,3 +95,20 @@ WSL模擬試験5/5（両M4モードの資料とSHA256/元パス、欠落ELF、�
 ## 2026-12-09 独立スタック必須化・Manager修正後の隔離評価候補
 
 0101の[run 48249448119](https://github.com/hatolife/keycore/actions/runs/48249448119)、artifact 16259890094（生成a49449ac8a7c45050bd3b2e271134e2c12ac3b1d、main 59644a1相当）を取得。ZIP SHA256 f261391abab8e60bcf0fafb79c1dc8e28d9ab65b90aab1e42323915d468f1e68、UF2 SHA256 5d0a11342be77ffc5d254a257a63d4f39d3be6f7dbbcfacbf42cea9538bf12d4、ELF SHA256 3c9e3762628b1e171449ab2a4dd3291dd5fab5dffb859c55fce0ef6add1da362。UF2の添付ハッシュ・3020ブロックの更新境界、ELFおよびUF2資源報告の再生成一致を確認。Flash 773120/999424B、ALLOC RAM 244440/270336B、ヒープ範囲17700B、core0/core1予約8192/16384B。個別フレーム2758件・最大6792B・無制限動的0。実機受入手順の候補を更新する。実機書込み・高水位・故障復帰・長時間試験は未実施。通常製品への既定化や安全予算の確定とは区別する。
+
+### lwIP独立ヒープ・固定プールの追加観測（2026-12-09）
+
+同じ停止状態・同じ対象ELFを使用し、GDBのPython機能で以下を実行する。試験用個体のみを対象にする。両コア停止・書込UF2との一致を事前に確認する。未停止・初期化前・未対応構成の結果を合格扱いしない。
+
+```text
+source scripts/lwip-memory.py
+keycore-lwip-memory-json
+```
+
+表示されたJSONをlwip-snapshot.jsonへ保存し、同じ生成元のELFで検査する。
+
+```sh
+python3 scripts/lwip-memory.py lwip-snapshot.json runtime-memory.elf
+```
+
+終了0は観測時のエラーカウンタが0かつ境界整合、1はエラーまたは不整合、2は初期化不足、3は入力不正。16bitカウンタは周回可能で、0は失敗なしを証明しない。短い観測区間ごとに負荷・リセット・停止の影響を記録する。availは容量、used/maxは現用/最大で、ヒープはB、プールは要素数。既存静的RAMに再加算しない。最大連続空きや全割当経路を保証しない。GDB本体での取得と実機負荷試験は未実施。

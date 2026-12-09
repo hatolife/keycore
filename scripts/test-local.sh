@@ -151,6 +151,7 @@ python3 tests/test_elf_size.py
 python3 tests/test_stack_usage.py
 python3 tests/test_runtime_stack_reservation.py
 python3 tests/test_runtime_memory_report.py
+python3 tests/test_lwip_memory.py
 python3 tests/test_stage_runtime_memory.py
 python3 tests/test_stage_runtime_oom.py
 python3 scripts/sync_configurator_codec.py --check
