@@ -323,3 +323,5 @@ e819c84: ManagerHistoryTransferとcreateHistoryTransferEncryptorを追加。既�
 ## 2026-12-09 固定OpenPGP.js再取得と基準予約修正後の回帰
 
 旧artifact 16169000741の404に対し、公開固定OpenPGP.js 6.3.3のみの生成要求 a6f4033cfb72939aa973bb9fb226c31a85065b53 を追加。[run 48313006503](https://github.com/hatolife/keycore/actions/runs/48313006503) 成功、artifact 16291536368、ZIP SHA256 017752677b366d0b9aac22eceefc1b22cd34f039cf1b1ae47ce6df1c997cf4ea、内部SHA256合格、固定dist JS SHA256 5c2c44a97f16aee9ff1b7bfdc483b63a3139ad830d81ec5f61c1c0c0e5618ba5 一致。main 305d3b6相当のsource artifact 16289371739でNode OpenPGP.js/GnuPG実相互運用、復旧HTML/CSP/模擬暗号UI、Python OpenPGP 7/7、履歴暗号化1/1、KCH/KCE相互運用合格。実file://試験はPage.gotoでERR_BLOCKED_BY_ADMINISTRATOR、ポリシーを回避せず未受入とする。製品鍵配信・全履歴転送・実HTTPS・実機は未完了。
+
+固定Mbed TLS 068ff080の公開ソースと同一版のlibmbedcryptoを用いたtest-manager-credential-host.shも、main 305d3b6相当のsource artifact 16289371739で完走（exit 0）。GCC/Clang C++14 ASan/UBSan・厳格警告、各24 C++試験（計48）とHistory transferのNode Web Crypto相互運用各1件合格。初回は展開アーカイブのGit所有者検査でリビジョン確認前に停止したため、固定ソースのHEAD・状態・SHA256を照合し、そのプロセスに限定したsafe.directory指定で再実行した。恒久設定は変更していない。製品実配線・実HTTPS/file://・実機は引き続き未受入。
