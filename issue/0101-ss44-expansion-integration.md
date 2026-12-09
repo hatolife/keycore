@@ -156,3 +156,10 @@ run 48242474622はソース・ARM生成とも成功。artifact 16255886105のUF2
 [run 48256487490](https://github.com/hatolife/keycore/actions/runs/48256487490) は生成成功。main 2ae27cf相当の生成コミット0b54046aa15545255a60b01aa6afc586217ff087、artifact 16260774941、UF2 SHA256 7e3f4d25b28c5e507c4de0cfc09d80b0bea0f6690065eaf6c8c4abee5cf1591a。48KiB更新境界3083ブロック合格、UF2から再生成したsize.json一致。生成ELF報告はFlash 789248/999424B、ALLOC RAM 237636/270336B、ヒープ範囲24504B、core0/core1予約8192/16384B。非計測版のELF自体はartifactに未収録のためローカル再解析は未実施。
 
 計測版/非計測版のsource artifact 16256964391/16260004291の内部SHA256を照合し、keycore/・keyboards/・configurator/が一致。Clang C++14 ASan/UBSan・厳格警告でSS44全入力拡張CTest 49/49、KCH/KCE・KCIX相互運用合格。今回のManager予約失敗時保護の変更前の全拡張結果であり、変更後は関連2試験のみ実施した。実機高水位・製品既定化・実通信は未受入。
+
+
+## 2026-12-09 非計測版ELF再検査とホスト回帰
+
+[run 48258746895](https://github.com/hatolife/keycore/actions/runs/48258746895) 成功。生成コミット333e070c6150981f60455e2e9840ba30e0ebad50、artifact 16261527874。外側ZIP SHA256 8cc3a443fd4ac7aac5adcd878e1cb6ea4df9e9a5c6ced89776ccc3810e22e0c4、UF2 SHA256 9475110872c42bb05a5af1d38a26669005b8ab2a65f98db431ba6557e16a8057、ELF SHA256 17d303ec285d7f7eb43519aa8023923c2f4768f640c1963fccbb0379670f0e97 を照合。履歴48KiB更新境界3087ブロック合格。UF2・ELF資源JSONを独立再生成し一致。Flash 790272/999424B、ALLOC RAM 237636/270336B、ヒープアドレス範囲24504B、core0/core1予約8192/16384B。非計測版の実行時高水位を示す値ではない。
+
+同runのsource artifact 16261318748（外側・内側SHA256合格）へ直接生成修正・回帰登録を反映してGCC C++14厳格警告ホスト回帰を実行。共通139/139、SS44既定42/42、全入力拡張49/49合格。スタック予約事前検査の退行を修正後、直接生成10ケースと残りのホスト試験を再実行して合格。分割実行結果であり、最新main全体の一括回帰ではない。OpenPGP.js固定依存・上流FIDO製品試験・実通信・実機・修正後ARM生成は未実施。通常版既定化および保護要件は変更せず、作業中を維持する。
