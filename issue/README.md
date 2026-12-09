@@ -188,4 +188,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0113](0113-m4-hardware-acceptance.md) | M4 | M4 追加機能の実機検証 | 作業中 | M4実機検証の子5件と0077 Combo・0078 Macro・0079 One Shot・0080 Key Override・0085単色LED・0094周辺機器・0099 Vial移行の実機受入を集約。評価構成の成立後に検証する。 | [0089](0089-expansion.md) |
 | [0114](0114-anchored-product-activation.md) | M6 | 独立アンカー依存機能の製品有効化・受入 | 未着手 | M4から独立アンカー依存の製品配線・有効化・実機受入のみ移管。0092の成立・採用待ち。 | [0092](0092-independent-anchor.md) |
 | [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | LX表面化・内層禁止領域・C18容量・GND接続候補を反映。正式ランド・電源帰還・全配線・DPD採否・ERC/DRCは未完了。 | [0083](0083-rp2350-board.md) |
-| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 未着手 | 現行14.8 mm RGB版の全ネット座標レビュー済み。X1直下、電源・USB/QSPI、過剰迂回、部品下通過、重複配線、GND面・切断線を改善する。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
+| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 未着手 | 全61ネットの重要度分類・配線順を定義済み。電源/発振・USB/QSPI優先、過剰迂回・部品下通過・重複を改善。ルータ実装・再配線・検証は未着手。 | [0115](0115-rp2350ss-preproduction-reliability.md) |

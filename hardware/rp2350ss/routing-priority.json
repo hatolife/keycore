@@ -1,0 +1,299 @@
+{
+	"schemaVersion": 1,
+	"status": "planning-only-not-router-enforced",
+	"model": "pcb-14.8-rgb-model.json",
+	"reviewedModelBlob": "9a59df42e7ae08b9183d93280887e61c3a92be12",
+	"priorityOrder": "ascending; groups are ordered within priority; reserve phases are not copper routing",
+	"groups": [
+		{
+			"id": "ground",
+			"priority": 0,
+			"nets": [
+				"GND"
+			],
+			"method": "plane-and-local-return",
+			"constraints": [
+				"b層連続GNDを先に予約。LX/L1直下のみ根拠のある局所例外。",
+				"ESD・電源・水晶の局所帰還と信号層遷移のGNDビアを優先。ゾーン充填後に接続と帰還を検査。"
+			]
+		},
+		{
+			"id": "buck",
+			"priority": 0,
+			"nets": [
+				"VREG_LX",
+				"1V1",
+				"VREG_AVDD"
+			],
+			"method": "local-loop-and-power-plane",
+			"constraints": [
+				"U1.48→L1を短い表層ビアなし、LX面積最小、直下Keepout。",
+				"C4/C5/C6/R5/L1・U1.47 PGND・U1.50 FBを一体配置。1V1と3V3の局所供給・帰還も同時に確保。",
+				"FBをC5出力から検出。LXから離隔。1V1の幹線は電源面・低インピーダンスを優先。"
+			]
+		},
+		{
+			"id": "crystal",
+			"priority": 0,
+			"nets": [
+				"XIN",
+				"XOUT",
+				"XTAL_OUT"
+			],
+			"method": "local-top",
+			"constraints": [
+				"X1/C22/C23/R14とGNDを一体で近接配置。",
+				"a層・ビアなし、短く寄生容量を抑え、無関係な配線・ビアを保護領域から排除。等長目的の蛇行はしない。"
+			]
+		},
+		{
+			"id": "input-power",
+			"priority": 0,
+			"nets": [
+				"USB_VBUS",
+				"5V_SYS",
+				"3V3"
+			],
+			"method": "power-tree-and-plane",
+			"constraints": [
+				"J1左右VBUS→D1→C1/U4入力→C2/U4出力→負荷の幹線を確保。U5/C3・C4・各デカップリングとGNDを近接。",
+				"電流・銅箔厚・電圧降下・温度上昇で幅とビアを決定。0.5mmはVBUS/5V幹線の暫定目標。c層の電源面を優先、USB/QSPI専用経路は残す。",
+				"TRRS_5V/外部端子への給電領域も早期予約し、逆給電・切断前後を評価。"
+			]
+		},
+		{
+			"id": "usb-data",
+			"priority": 1,
+			"nets": [
+				"USB_D_P",
+				"USB_D_N",
+				"USB_DP",
+				"USB_DM"
+			],
+			"method": "differential-pair",
+			"pairs": [
+				[
+					"USB_D_P",
+					"USB_D_N"
+				],
+				[
+					"USB_DP",
+					"USB_DM"
+				]
+			],
+			"constraints": [
+				"RP2350はUSB Full Speed 12Mbps。90Ω差動を目標とし実際の4層積層で幅・間隔を決定。",
+				"J1 A/B端子の分岐を短くしU5を近接、R3/R4はU1近傍。D+/D−を同じ層・同じ方向でペアとして探索。層遷移は対称、必要GND帰還ビアを近接。",
+				"両端子方向、ESD前後、抵抗前後、端から端の経路長と差、ビア・スタブ・基準面を測定。長差0.5mm以下は暫定レビュー目標で規格上限ではない。不要な蛇行より短く連続したペアを優先。"
+			]
+		},
+		{
+			"id": "qspi",
+			"priority": 1,
+			"nets": [
+				"QSPI_SCLK",
+				"QSPI_SD0",
+				"QSPI_SD1",
+				"QSPI_SD2",
+				"QSPI_SD3",
+				"QSPI_SS",
+				"FLASH_CS"
+			],
+			"method": "timing-bus",
+			"constraints": [
+				"SCLKを基準としてU1/U2間を短く、同一基準面でバスを一体配線。使用周波数・エッジ・タイミング余裕で長さ差を決定。",
+				"QSPI_SS–R6–FLASH_CSを機能上の一経路とし、R7・R11・TP8の分岐を短縮。TP8は近接と切断後復旧を比較。",
+				"全線の機械的等長より短さとタイミングを優先。"
+			]
+		},
+		{
+			"id": "usb-attach",
+			"priority": 2,
+			"nets": [
+				"CC1",
+				"CC2",
+				"VBUS_SENSE"
+			],
+			"method": "short-control",
+			"constraints": [
+				"R1/R2を対応CC端子近傍に配置。VBUS検出の分圧回路を短く、漏れ・逆給電・入力閾値を評価。"
+			]
+		},
+		{
+			"id": "boot-reset",
+			"priority": 2,
+			"nets": [
+				"RUN",
+				"USB_BOOT",
+				"RESET_SW"
+			],
+			"method": "boot-control",
+			"constraints": [
+				"RUNの短い引出しとプルアップ・ノイズ分離、BOOTSEL/RUNの切断後復旧。高速CSの分岐はP1で先に確保。"
+			]
+		},
+		{
+			"id": "secure-element",
+			"priority": 3,
+			"nets": [
+				"SE_SCL",
+				"SE_SDA"
+			],
+			"method": "i2c",
+			"constraints": [
+				"U1/U3/R12/R13を一体評価。バス容量、プルアップ、クロストーク、GND、採用I2C速度を確認。SEの局所電源はP0。"
+			]
+		},
+		{
+			"id": "split",
+			"priority": 3,
+			"nets": [
+				"TRRS_5V",
+				"GP29",
+				"TRRS_DATA"
+			],
+			"method": "external-link",
+			"constraints": [
+				"JP1/J4の給電経路はP0で予約。GP29–R8–TRRS_DATAを連続経路として評価。外部配線ESD・挿抜・電源競合・切断後スタブを確認。"
+			]
+		},
+		{
+			"id": "debug",
+			"priority": 3,
+			"nets": [
+				"SWCLK",
+				"SWDIO"
+			],
+			"method": "debug",
+			"constraints": [
+				"SWCLKを優先し短い経路とGND帰還。SWD端子を切断後も利用可能にする。"
+			]
+		},
+		{
+			"id": "led",
+			"priority": 4,
+			"nets": [
+				"LED_CTL",
+				"LED_DIN"
+			],
+			"method": "low-speed-control",
+			"constraints": [
+				"R16とD2の近接、LED_DINの不要ビア削減、X1/LX回避。5V/GNDとC25はP0の電源計画に含める。3.3V出力→5V LED入力閾値を別途確認。"
+			]
+		},
+		{
+			"id": "gpio",
+			"priority": 5,
+			"nets": [
+				"GP0",
+				"GP1",
+				"GP2",
+				"GP3",
+				"GP4",
+				"GP5",
+				"GP6",
+				"GP7",
+				"GP8",
+				"GP9",
+				"GP10",
+				"GP11",
+				"GP12",
+				"GP13",
+				"GP14",
+				"GP15",
+				"GP16",
+				"GP18",
+				"GP19",
+				"GP22",
+				"GP23",
+				"GP25",
+				"GP26",
+				"GP27",
+				"GP28"
+			],
+			"method": "general",
+			"constraints": [
+				"端子順・切断線・ファンイン混雑・迂回率・層・ビアを最適化。外部用途が高速または大電流なら該当ネットを再分類。"
+			]
+		}
+	],
+	"phases": [
+		{
+			"id": "reserve",
+			"description": "全ての重要回路の配置、GND面、電源面、差動ペア、QSPI経路、X1/LX保護領域を同時に予約。優先順の単純な貪欲配置で相互妨害させない。",
+			"groups": [
+				"ground",
+				"buck",
+				"crystal",
+				"input-power",
+				"usb-data",
+				"qspi"
+			]
+		},
+		{
+			"id": "local-power-clock",
+			"description": "DC-DC局所ループ、発振、LDO/ESD/各デカップリングの局所配線と帰還。電源幹線と面を確保、残りの重要信号用の通路を保持。",
+			"groups": [
+				"ground",
+				"buck",
+				"crystal",
+				"input-power"
+			]
+		},
+		{
+			"id": "high-speed",
+			"description": "USB差動ペアとQSPIバスをグループ単位で配線し品質検査。失敗時は重要度の低い経路で代替せず配置・予約へ戻る。",
+			"groups": [
+				"usb-data",
+				"qspi"
+			]
+		},
+		{
+			"id": "boot",
+			"description": "USB接続、起動、リセット・復旧。",
+			"groups": [
+				"usb-attach",
+				"boot-reset"
+			]
+		},
+		{
+			"id": "interfaces",
+			"description": "SE、左右通信・外部給電、デバッグ。",
+			"groups": [
+				"secure-element",
+				"split",
+				"debug"
+			]
+		},
+		{
+			"id": "controls",
+			"description": "操作・RGB。",
+			"groups": [
+				"led"
+			]
+		},
+		{
+			"id": "gpio",
+			"description": "一般GPIO。重要経路確定後に低優先度ファンイン/ファンアウトを追加。",
+			"groups": [
+				"gpio"
+			]
+		},
+		{
+			"id": "verify",
+			"description": "銅箔充填後の全接続・品質・切断・ERC/DRC・製造性検査。未成立なら該当段階へ戻る。",
+			"groups": []
+		}
+	],
+	"globalConstraints": {
+		"layers": {
+			"a": "F.Cu: 重要回路・部品近傍",
+			"b": "In1.Cu: 連続GND、局所Keepoutのみ",
+			"c": "In2.Cu: 電源面と必要信号",
+			"d": "B.Cu: 一般信号、基準面を検証"
+		},
+		"preserve": "重要度の低い旧配線を先にseedしない。新規配置から探索し、再利用は同じグループの品質を再検証した場合だけ。",
+		"routing": "グループ単位で予約、候補探索、品質評価、採用またはロールバック。低優先度のため高優先度の品質条件を緩和しない。",
+		"failClosed": "新規/未分類・重複ネット、未成立の上位グループをエラー/未完了として扱う。仮配線や部分結果を製造可としない。"
+	}
+}

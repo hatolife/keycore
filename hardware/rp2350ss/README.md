@@ -28,6 +28,10 @@
 
 再現: [ランドモデル](pcb-14.8-rgb-model.json)、[配線・検証結果](pcb-14.8-rgb-routes.json)、[配線探索](route-rgb-draft.cjs)、[PCB/SVG生成](export-rgb-draft.cjs)。同ディレクトリで `node route-rgb-draft.cjs`、`node export-rgb-draft.cjs` を実行する。SVGとPCBは同一の配線座標を使う。今回の実行はJavaScript環境で行い、Node.jsでの再実行およびKiCad正式検証は未実施。
 
+## 0116 配線重要度・探索順
+
+[配線重要度定義](routing-priority.json) / [改善チケット](../../issue/0116-rp2350ss-pcb-routing-quality.md)。GNDを含む全61ネットをP0〜P5に分類し、電源・発振・USB差動・QSPIを優先する。重要回路の領域予約、グループ配線と品質ゲートを先に設計する。現行の部分配線を置き換えたものではなく、ルータへの組込み・PCB再生成は未実施。製造不可。
+
 ## 0115 製造前信頼性改善
 
 [レビュー結果](0115-review.md) / [暫定BOM](bom-14.8-rgb-draft.csv) / [SE DPD選択案](0115-se-dpd.md) / [初回実機検証](0115-bringup.md)。LX表層化、L1ドット側VOUT、C18公称4.7 µF、内層15・表層1 Rule Area、切断線近傍GND接続候補を反映。赤破線はKeepout。旧版より1V1配線長および最低残接続数が悪化しており、正式ランド、電源帰還と全配線を優先して再改善する。L1正式ランドとC18近接は未成立。GP25割当は未変更。製造不可。
