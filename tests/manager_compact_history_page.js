@@ -28,8 +28,9 @@ async function main(){
 	assert.match(estimate(data,7,3,0),/容量不足の可能性/);
 	await read.onclick();assert.equal(action.value,'7');assert.equal(action.children.length,1);await reserve.onclick();await commit.onclick();assert.match(status.textContent,/未完了/);assert.equal(source,6);
 	await read.onclick();await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,5);assert.match(status.textContent,/1008 \/ 20192 B/);assert.match(status.textContent,/空き 19184 B/);assert.ok(action.children.some(x=>x.value==='8'));
-	action.value='8';hasExtensions=true;await reserve.onclick();assert.match(status.textContent,/予約失敗/);assert.equal(source,5);
-	await read.onclick();action.value='8';hasExtensions=false;await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,4);assert.equal(action.value,'7');assert.equal(action.children.length,1);
+	action.value='8';hasExtensions=false;await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,4);assert.equal(action.value,'7');assert.equal(action.children.length,1);
+	await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,5);
+	action.value='8';hasExtensions=true;await reserve.onclick();assert.match(status.textContent,/予約結果不明/);assert.equal(source,5);assert.equal(read.disabled,true);assert.equal(reserve.disabled,true);assert.equal(commit.disabled,true);assert.equal(check.disabled,true);
 	console.log('Manager compact history page PASS');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

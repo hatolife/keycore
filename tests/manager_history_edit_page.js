@@ -11,7 +11,7 @@ async function main(){
   for(const [offset,size,magic] of [[16,896,'KCKM'],[912,16,'KCTD']]){b.set(Array.from(magic,c=>c.charCodeAt(0)),offset);b[offset+4]=1;b[offset+5]=5;v.setUint16(offset+6,44,true);v.setUint32(offset+8,0x53533434,true);let crc=0xffffffff;for(const x of b.subarray(offset,offset+size-4)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}v.setUint32(offset+size-4,(~crc)>>>0,true);}return b;
  }
  let current=image(4),candidate=image(5),ramPending=null,approved=false,lostRam=false;
- const rows=[{id:1,flags:3,name:'main'},{id:2,flags:0,name:'old'},{id:3,flags:4,name:'protected'}];let commitLost=false,navigation=null,result=2;
+ const rows=[{id:1,flags:3,name:'main'},{id:2,flags:0,name:'old'},{id:3,flags:4,name:'protected'}];let commitLost=false,navigation=null,result=2,prepareLost=false,closeLost=false;
  const reply=b=>new Response(b,{status:200,headers:{'Content-Type':'application/octet-stream','Content-Length':String(b.length)}});
  vm.runInNewContext(script,{document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:',assign:p=>navigation=p},TextDecoder,TextEncoder,AbortController,setTimeout,clearTimeout,Uint8Array,DataView,fetch:async(path,o)=>{
   assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.referrerPolicy,'same-origin');assert.equal(o.redirect,'error');requests.push([path,o.body.slice()]);
@@ -21,9 +21,10 @@ async function main(){
   if(path.endsWith('/configuration-prepare-edit')){assert.deepEqual(o.body.slice(0,1952),current);ramPending=o.body.slice(1952);return reply(Uint8Array.of(1,2,3,4,5,6,7,8));}
   if(path.endsWith('/configuration-commit')){assert(approved);approved=false;current=ramPending;ramPending=null;if(lostRam)throw Error('lost RAM');return reply(new Uint8Array(0));}
   if(path.endsWith('/configuration-cancel')){ramPending=null;return reply(new Uint8Array(0));}
-  if(path.endsWith('/history-prepare')){assert.equal(o.body.length,48);assert.equal(new DataView(o.body.buffer).getUint32(0,true),7);return reply(Uint8Array.of(1,2,3,4,5,6,7,8));}
+  if(path.endsWith('/history-prepare')){if(prepareLost)throw Error('lost reservation');assert.equal(o.body.length,48);assert.equal(new DataView(o.body.buffer).getUint32(0,true),7);return reply(Uint8Array.of(1,2,3,4,5,6,7,8));}
   if(path.endsWith('/history-commit')){if(commitLost)throw Error('lost');return reply(Uint8Array.of(1));}
   if(path.endsWith('/history-status'))return reply(Uint8Array.of(result));
+  if(path.endsWith('/ui-close')&&closeLost)throw Error('lost close');
   if(path.endsWith('/history-cancel')||path.endsWith('/ui-close'))return reply(new Uint8Array(0));
   throw Error(path);
  }});
@@ -35,6 +36,7 @@ async function main(){
  await read.onclick();action.value='0';item.value='1';name.value='新名称';await reserve.onclick();packet=requests.at(-1)[1];assert.equal(packet[4],0);assert.equal(packet[5],9);commitLost=true;await commit.onclick();assert.equal(commit.disabled,true);assert.equal(check.disabled,false);assert.equal(back.disabled,true);n=requests.length;await commit.onclick();assert.equal(requests.length,n);await check.onclick();assert.match(status.textContent,/保存完了/);assert.equal(list.children.length,0);
  await read.onclick();action.value='2';item.value='2';name.value='copy';await reserve.onclick();commitLost=false;await commit.onclick();assert.equal(check.disabled,false);result=1;await check.onclick();assert.equal(check.disabled,false);result=2;await check.onclick();assert.match(status.textContent,/保存完了/);await read.onclick();item.value='2';const [, ,trialRead,trialDiff,trialReserve,trialCommit,trialCancel,trialCheck,trialRestore,trialDiscard,trialKeep]=root.children.slice(17);
  assert.equal(trialRead.disabled,false);await trialRead.onclick();assert.equal(trialDiff.children.length,1);assert.match(trialDiff.children[0].textContent,/4\/0\/0\/0 → 5/);assert.equal(reserve.disabled,true);assert.equal(back.disabled,true);assert.equal(trialKeep.disabled,true);await trialReserve.onclick();assert.equal(trialDiscard.disabled,true);await trialCancel.onclick();assert.equal(ramPending,null);await trialReserve.onclick();approved=true;lostRam=true;await trialCommit.onclick();assert.equal(current[28],5);assert.equal(trialCommit.disabled,true);n=requests.length;await trialCommit.onclick();assert.equal(requests.length,n);await trialCheck.onclick();assert.match(status.textContent,/試験設定のRAM読戻し一致/);assert.equal(trialKeep.disabled,false);trialRestore.onclick();assert.equal(trialDiff.children.length,1);await trialReserve.onclick();approved=true;lostRam=false;await trialCommit.onclick();assert.equal(current[28],4);assert.match(status.textContent,/元のRAM設定/);trialDiscard.onclick();assert.equal(back.disabled,false);
+ await read.onclick();action.value='0';item.value='1';name.value='lost';prepareLost=true;await reserve.onclick();assert.match(status.textContent,/予約結果不明/);assert.equal(read.disabled,true);assert.equal(reserve.disabled,true);assert.equal(trialRead.disabled,true);assert.equal(check.disabled,true);assert.equal(back.disabled,false);n=requests.length;await read.onclick();await reserve.onclick();await trialRead.onclick();assert.equal(requests.length,n);closeLost=true;await back.onclick();assert.equal(navigation,null);assert.equal(reserve.disabled,true);assert.equal(read.disabled,true);closeLost=false;
  await back.onclick();assert.equal(navigation,'/');assert.equal(root.children.length,0);pageEvents.pagehide();assert.equal(root.children.length,0);
  console.log('Generated history editor PASS');
 }

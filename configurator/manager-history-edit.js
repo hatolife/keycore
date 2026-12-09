@@ -66,7 +66,7 @@ function mountHistoryEditor(root,csrf){
 	}
 	function update(){try{preview.textContent=packet().text;}catch(e){preview.textContent=e.message;}}
 	for(const x of [item,action,name,evict,hist,profiles,remove])x.oninput=x.onchange=update;
-	reserve.onclick=()=>{if(reserve.disabled)return;let p;try{p=packet();}catch(e){preview.textContent=e.message;return;}return run(async()=>{const target=await post('history-prepare',p.body,8);if(!target.some(Boolean))throw Error('Invalid target');id=target;preview.textContent=p.text;status.textContent='予約済み。30秒以内に新規物理承認し確定。';},()=>{clearList();status.textContent='予約失敗。未保存RAM・競合・容量を確認。';});};
+	reserve.onclick=()=>{if(reserve.disabled)return;let p;try{p=packet();}catch(e){preview.textContent=e.message;return;}return run(async()=>{const target=await post('history-prepare',p.body,8);if(!target.some(Boolean))throw Error('Invalid target');id=target;preview.textContent=p.text;status.textContent='予約済み。30秒以内に新規物理承認し確定。';},()=>{uncertain=true;clearList();status.textContent='予約結果不明。再予約せず、設定編集に戻ってセッションを終了してください。';});};
 	function result(code){if(code===1){pending=true;uncertain=false;status.textContent='保存中。結果を確認してください。';return;}id=null;pending=uncertain=false;clearList();status.textContent=code===2?'保存完了。再読込み。':code===3?'変更なし。再読込み。':'未完了・結果不明 ('+code+')。再送せず本体を確認。';}
 	function unknown(){uncertain=true;status.textContent='通信失敗。確定を再送せず結果を確認してください。';}
 	commit.onclick=()=>{if(commit.disabled)return;return run(async()=>result((await post('history-commit',id,1))[0]),unknown);};
