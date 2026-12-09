@@ -31,5 +31,14 @@ void testExchange(){
 	CHECK(R::add(image,a,K::OtpCode,7,next)); image=next; CHECK(begin() && append(valid)==H::Ok && execute()); t+=5000; CHECK(!exchange.permitDelivery(now,live,load,lease));
 	CHECK(begin() && append(valid)==H::Ok); CHECK(!exchange.execute(now,live,load,lease,[&](O,std::uint64_t,std::uint8_t*,std::size_t,std::size_t&,auto){ linked=false; return true; })); linked=true;
 	CHECK(begin() && append(valid)==H::Ok && execute()); CHECK(exchange.step(now,live,load,lease,[](const std::uint8_t*,std::size_t n,std::size_t& count){ count=n+1; return S::Written; })==S::Failed);
+	for(const auto& code:{std::string("12345"),std::string("1234567"),std::string("123456789"),std::string("12345x"),std::string("1234567\0",8)}){
+		CHECK(begin() && append(valid)==H::Ok);
+		CHECK(!exchange.execute(now,live,load,lease,[&](O,std::uint64_t,std::uint8_t* out,std::size_t capacity,std::size_t& n,auto guard){ CHECK(capacity>=code.size() && guard()); std::copy(code.begin(),code.end(),out); n=code.size(); return true; }));
+		CHECK(!exchange.permitDelivery(now,live,load,lease));
+	}
+	CHECK(begin() && append(valid)==H::Ok);
+	CHECK(exchange.execute(now,live,load,lease,[](O,std::uint64_t,std::uint8_t* out,std::size_t capacity,std::size_t& n,auto guard){ CHECK(capacity>=8 && guard()); std::memcpy(out,"01234567",8); n=8; return true; }));
+	output.clear(); while(!exchange.awaitingDelivery()){ CHECK(exchange.step(now,live,load,lease,send)==S::Written); }
+	CHECK(output.substr(output.size()-8)=="01234567" && exchange.complete(true,now,live,load,lease));
 }
 int main(){ testExchange(); std::cout<<"manager client exchange PASS\n"; }
