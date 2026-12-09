@@ -77,4 +77,4 @@ DATA・GND・5 V・3.3 Vの測定パッドを設ける。両USB接続時の電�
 - 部品選定・SDK検証・BOM・発注見積もりとS5/S6受入条件を別々に確認する。基板発注・不可逆設定は利用者判断を経る。
 - 実機で電源、USB、Flash、SE、左右通信、切断前後、既存機能、保護境界、更新と復旧を評価する。試験にはテスト専用の鍵・資格情報を使用する。
 
-関連: [ロードマップ](roadmap.md)、[セキュリティ耐性](security-levels.md)、[0083](../issue/0083-rp2350-port.md)（RP2350移植）、[0090](../issue/0090-rp2350-expansion.md)（M5）、[0091](../issue/0091-advanced-expansion.md)（M6）、[0092](../issue/0092-independent-anchor.md)（独立アンカー）。
+関連: [ロードマップ](roadmap.md)、[セキュリティ耐性](security-levels.md)、[0083](../issue/0083-rp2350-board.md)（RP2350移植）、[0090](../issue/0090-rp2350-expansion.md)（M5）、[0091](../issue/0091-advanced-expansion.md)（M6）、[0092](../issue/0092-independent-anchor.md)（独立アンカー）。
