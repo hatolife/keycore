@@ -1,0 +1,76 @@
+#include <manager_history_transfer.hpp>
+#include <manager_vault_mbedtls.hpp>
+#include <cstdlib>
+#include <iostream>
+#include <iterator>
+#include <vector>
+#include <cstring>
+#include <stdexcept>
+using namespace keycore;
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+using Purpose=HistoryTransferPurpose;
+struct Fixture {
+	ManagerAccess access{ManagerCapabilities{true,true,false}};
+	ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner};
+	static constexpr std::uint64_t Device=0x123456789abcdef0ull;
+	ManagerHistoryTransfer transfer{access,owner,coordinator,Device};
+	ManagerHttpPeer peer{1,0,ManagerTransport::VerifiedHttps,true,123};
+	ManagerHistoryRestoreContext context{};
+	std::uint32_t now=5; bool trusted=true; unsigned random=1,grants=0;
+	std::array<std::uint8_t,96> grant{};
+	Fixture(){ CHECK(access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); const auto a=owner.beginLogin(peer.channel,peer.transport,now); CHECK(a && owner.complete(peer.channel,a,true,now)); context={Device,peer.channel,peer.generation,owner.sessionId(peer.channel,now),7,2}; }
+	auto clock(){ return [this](){return now;}; }
+	auto permit(){ return [this](const ManagerHistoryRestoreContext& c){return trusted && c==context;}; }
+	auto rng(){ return [this](std::uint8_t* b,std::size_t n){for(std::size_t i=0;i<n;++i){b[i]=static_cast<std::uint8_t>(random++);}return true;}; }
+	auto deliver(){ return [this](const ManagerHistoryTransfer::Header& h,const SecretBuffer<32>& key){++grants; std::copy(h.begin(),h.end(),grant.begin()); std::copy_n(key.data(),32,grant.data()+64); return true;}; }
+	std::uint64_t issue(std::size_t n=2032,Purpose purpose=Purpose::Incoming){ return transfer.issue(peer,context,purpose,n,clock(),permit(),rng(),deliver()); }
+	bool ack(std::uint64_t id,bool ok=true){ return transfer.delivered(id,peer,ok,clock(),permit()); }
+	~Fixture(){ mbedtls_platform_zeroize(grant.data(),grant.size()); }
+};
+template<std::size_t N> std::array<std::uint8_t,N> plain(){std::array<std::uint8_t,N> b{}; for(std::size_t i=0;i<N;++i){b[i]=static_cast<std::uint8_t>(i%251);}return b;}
+template<std::size_t N> std::array<std::uint8_t,N+80> seal(Fixture& f){
+	VaultMbedTlsAead aead; const auto b=plain<N>(); std::array<std::uint8_t,N+80> image{}; std::copy_n(f.grant.begin(),64,image.begin());
+	CHECK(aead.seal(f.grant.data()+64,f.grant.data()+52,image.data(),64,b.data(),N,image.data()+64,image.data()+64+N)); return image;
+}
+template<std::size_t N> bool open(Fixture& f,const std::array<std::uint8_t,N+80>& image,unsigned& calls,Purpose purpose=Purpose::Incoming){
+	VaultMbedTlsAead aead; std::array<std::uint8_t,N> scratch{}; scratch.fill(0xff);
+	const bool ok=f.transfer.open(f.context,purpose,image.data(),image.size(),scratch,f.clock(),f.permit(),aead,[&](const auto& b){++calls; CHECK(b==plain<N>()); return true;});
+	CHECK(std::all_of(scratch.begin(),scratch.end(),[](std::uint8_t b){return !b;})); return ok;
+}
+void testLifecycle(){
+	Fixture f; unsigned calls=0;
+	f.peer.transport=ManagerTransport::Http; CHECK(!f.issue() && !f.grants); f.peer.transport=ManagerTransport::VerifiedHttps;
+	f.trusted=false; CHECK(!f.issue() && !f.grants); f.trusted=true;
+	CHECK(!f.issue(0) && !f.issue(20192));
+	CHECK(!f.transfer.issue(f.peer,f.context,Purpose::Incoming,2032,f.clock(),f.permit(),[](std::uint8_t*,std::size_t){return false;},f.deliver()) && !f.grants);
+	CHECK(!f.transfer.issue(f.peer,f.context,Purpose::Incoming,2032,f.clock(),f.permit(),[](std::uint8_t* p,std::size_t n){std::fill_n(p,n,0);return true;},f.deliver()) && !f.grants);
+	auto id=f.issue(); CHECK(id && !f.issue()); const auto first=seal<2032>(f); CHECK(!open<2032>(f,first,calls) && !calls);
+	++f.peer.connection; CHECK(!f.ack(id)); --f.peer.connection; CHECK(f.ack(id)); CHECK(!f.ack(id)); CHECK(open<2032>(f,first,calls) && calls==1); CHECK(!open<2032>(f,first,calls) && calls==1);
+	id=f.issue(); CHECK(id && !f.ack(id,false)); CHECK(!open<2032>(f,seal<2032>(f),calls));
+	id=f.issue(); CHECK(id && f.ack(id)); f.now+=30000; CHECK(!f.transfer.poll(f.now,f.permit()) && !open<2032>(f,seal<2032>(f),calls));
+	id=f.issue(); CHECK(id && f.ack(id)); const auto ft=f.coordinator.beginFido(); CHECK(ft && f.coordinator.finishFido(ft)); CHECK(!open<2032>(f,seal<2032>(f),calls));
+	id=f.issue(); CHECK(id && f.ack(id)); f.transfer.channelClosed(2); CHECK(f.transfer.poll(f.now,f.permit())); f.transfer.channelClosed(1); CHECK(!open<2032>(f,seal<2032>(f),calls));
+	id=f.issue(); CHECK(id && f.ack(id)); f.trusted=false; CHECK(!open<2032>(f,seal<2032>(f),calls)); f.trusted=true;
+	// 失効を通知する許可確認の途中で状態が変わっても鍵を残さない。
+	id=f.issue(); CHECK(id && f.ack(id)); CHECK(!f.transfer.poll(f.now,[&](const auto&){f.transfer.channelClosed(1); return true;})); CHECK(!open<2032>(f,seal<2032>(f),calls));
+	try{ f.transfer.issue(f.peer,f.context,Purpose::Incoming,2032,f.clock(),f.permit(),f.rng(),[](const auto&,const auto&)->bool{throw std::runtime_error("test delivery failure");}); CHECK(false); }catch(const std::runtime_error&){}
+	id=f.issue(); CHECK(id && f.ack(id)); f.owner.lock(); CHECK(!open<2032>(f,seal<2032>(f),calls) && !f.issue());
+}
+template<std::size_t N> void testBinding(){
+	Fixture f; unsigned calls=0;
+	// ヘッダー全64B・本文・タグの改変と再送は平文を公開しない。
+	for(std::size_t offset=0;offset<N+80;++offset){ auto id=f.issue(N); CHECK(id && f.ack(id)); auto image=seal<N>(f); image[offset]^=1; CHECK(!open<N>(f,image,calls) && !calls); image[offset]^=1; CHECK(!open<N>(f,image,calls) && !calls); }
+	auto id=f.issue(N,Purpose::PreviousEntry); CHECK(id && f.ack(id)); auto image=seal<N>(f); CHECK(!open<N>(f,image,calls) && !calls); CHECK(open<N>(f,image,calls,Purpose::PreviousEntry) && calls==1);
+	id=f.issue(N); CHECK(id && f.ack(id)); image=seal<N>(f); auto context=f.context; ++f.context.destination; CHECK(!open<N>(f,image,calls)); f.context=context; CHECK(open<N>(f,image,calls) && calls==2);
+	id=f.issue(N); CHECK(id && f.ack(id)); image=seal<N>(f); VaultMbedTlsAead aead; std::array<std::uint8_t,N> scratch{};
+	CHECK(!f.transfer.open(f.context,Purpose::Incoming,image.data(),image.size()-1,scratch,f.clock(),f.permit(),aead,[&](const auto&){++calls;return true;})); CHECK(!open<N>(f,image,calls) && calls==2);
+	id=f.issue(N); CHECK(id && f.ack(id)); image=seal<N>(f); CHECK(!f.transfer.open(f.context,Purpose::Incoming,image.data(),image.size(),scratch,f.clock(),f.permit(),aead,[&](const auto& b){CHECK(b==plain<N>()); ++calls; f.trusted=false; return true;})); CHECK(std::all_of(scratch.begin(),scratch.end(),[](auto b){return !b;})); f.trusted=true; CHECK(!open<N>(f,image,calls) && calls==3);
+}
+// 固定試験鍵のみでWeb Cryptoとの相互運用を確認する。製品鍵の出力経路ではない。
+int exchange(const char* mode){
+	Fixture f; const auto id=f.issue(3152); CHECK(id && f.ack(id));
+	if(!std::strcmp(mode,"--offer")){ std::cout.write(reinterpret_cast<const char*>(f.grant.data()),f.grant.size()); return 0; }
+	if(!std::strcmp(mode,"--open")){ std::array<std::uint8_t,3232> image{}; std::cin.read(reinterpret_cast<char*>(image.data()),image.size()); CHECK(std::cin.gcount()==static_cast<std::streamsize>(image.size()) && std::cin.peek()==EOF); unsigned calls=0; CHECK(open<3152>(f,image,calls) && calls==1); return 0; }
+	return 2;
+}
+int main(int argc,char** argv){ if(argc==2){return exchange(argv[1]);} if(argc!=1){return 2;} testLifecycle(); testBinding<2032>(); testBinding<3152>(); std::cout<<"History transfer PASS\n"; }

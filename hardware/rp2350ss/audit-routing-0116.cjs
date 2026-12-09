@@ -1,0 +1,74 @@
+// 0116: 中心線グラフによる配線品質の定量診断。正式DRC・電気解析の代替ではない。
+function auditRouting(M,R){
+	const layers=["F.Cu","In2.Cu","B.Cu"],eps=1e-6,round=x=>Math.round(x*1e6)/1e6;
+	const len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],cross=(a,b)=>a[0]*b[1]-a[1]*b[0],dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
+	const world=(c,x,y)=>{const v=rot(x,y,c.a);return [round(c.x+v[0]),round(c.y+v[1])]};
+	const local=(c,p)=>rot(p[0]-c.x,p[1]-c.y,-c.a);
+	const pads=M.components.flatMap(c=>c.pads.filter(p=>p.net!=="NC").map(p=>({tag:c.ref+"."+p.n,net:p.net,q:world(c,p.x,p.y),layers:p.drill?layers:["F.Cu"]})));
+	const nets=[...new Set(pads.map(p=>p.net))];
+	const at=(a,b,t)=>[round(a[0]+(b[0]-a[0])*t),round(a[1]+(b[1]-a[1])*t)];
+	const param=(p,a,b)=>{const v=sub(b,a);return dot(sub(p,a),v)/(dot(v,v)||1)};
+	const on=(p,a,b)=>{const t=param(p,a,b);return t>=-eps&&t<=1+eps&&len(p,at(a,b,t))<2*eps};
+	const key=t=>JSON.stringify([t.net,t.layer,t.width,[t.a,t.b].sort((a,b)=>a[0]-b[0]||a[1]-b[1])]);
+	const keys=new Set(),duplicates=R.tracks.filter(t=>{const k=key(t);if(keys.has(k))return true;keys.add(k);return false});
+	const reports={},paths={};
+	function graphFor(net){
+		const tracks=R.tracks.filter(t=>t.net===net),vias=R.vias.filter(v=>v.net===net),ps=pads.filter(p=>p.net===net),splits=tracks.map(t=>[0,1]);
+		let partialOverlapPairs=0;
+		for(let i=0;i<tracks.length;i++)for(let j=0;j<i;j++){
+			const a=tracks[i],b=tracks[j];if(a.layer!==b.layer)continue;
+			const u=sub(a.b,a.a),v=sub(b.b,b.a),w=sub(b.a,a.a),den=cross(u,v);
+			if(Math.abs(den)>eps*eps){
+				const t=cross(w,v)/den,s=cross(w,u)/den;
+				if(t>=-eps&&t<=1+eps&&s>=-eps&&s<=1+eps){splits[i].push(Math.min(1,Math.max(0,t)));splits[j].push(Math.min(1,Math.max(0,s)))}
+			}else if(Math.abs(cross(w,u))<=eps*Math.max(len(a.a,a.b),eps)){
+				const t0=param(b.a,a.a,a.b),t1=param(b.b,a.a,a.b),lo=Math.max(0,Math.min(t0,t1)),hi=Math.min(1,Math.max(t0,t1));
+				if(hi>=lo-eps){splits[i].push(lo,hi);for(const p of [a.a,a.b])if(on(p,b.a,b.b))splits[j].push(Math.min(1,Math.max(0,param(p,b.a,b.b))));if((hi-lo)*len(a.a,a.b)>eps&&key(a)!==key(b))partialOverlapPairs++}
+			}
+		}
+		const points=[...ps.map(p=>({q:p.q,layers:p.layers})),...vias.map(v=>({q:v.c,layers}))];
+		for(let i=0;i<tracks.length;i++)for(const p of points){const t=tracks[i];if(p.layers.includes(t.layer)&&on(p.q,t.a,t.b))splits[i].push(Math.min(1,Math.max(0,param(p.q,t.a,t.b))))}
+		const g=new Map(),node=(p,l)=>l+":"+round(p[0])+","+round(p[1]);
+		function edge(a,b,d,z){if(a===b)return;if(!g.has(a))g.set(a,[]);if(!g.has(b))g.set(b,[]);g.get(a).push([b,d,z]);g.get(b).push([a,d,z])}
+		for(let i=0;i<tracks.length;i++){const t=tracks[i],s=[...new Set(splits[i])].sort((a,b)=>a-b);for(let j=1;j<s.length;j++){const a=at(t.a,t.b,s[j-1]),b=at(t.a,t.b,s[j]);if(len(a,b)>eps)edge(node(a,t.layer),node(b,t.layer),len(a,b),0)}}
+		for(const p of points)for(let i=0;i<p.layers.length;i++)for(let j=0;j<i;j++)edge(node(p.q,p.layers[i]),node(p.q,p.layers[j]),0,1);
+		function path(a,b){
+			const start=a.layers.map(l=>node(a.q,l)),end=new Set(b.layers.map(l=>node(b.q,l))),best=new Map(),todo=[];
+			for(const s of start){best.set(s,[0,0]);todo.push([s,0,0])}
+			while(todo.length){todo.sort((a,b)=>b[1]-a[1]||b[2]-a[2]);const [u,d,z]=todo.pop(),old=best.get(u);if(d>old[0]+eps||Math.abs(d-old[0])<eps&&z>old[1])continue;if(end.has(u))return {mm:round(d),transitions:z,directMm:round(len(a.q,b.q)),detour:len(a.q,b.q)>eps?round(d/len(a.q,b.q)):null};
+				for(const [v,w,k] of g.get(u)||[]){const n=d+w,h=z+k,o=best.get(v);if(!o||n<o[0]-eps||Math.abs(n-o[0])<eps&&h<o[1]){best.set(v,[n,h]);todo.push([v,n,h])}}
+			}return null;
+		}
+		return {tracks,vias,ps,path,partialOverlapPairs};
+	}
+	// 長方形内の中心線長。部品下通過と保護領域の診断に用いる。
+	function clipped(a,b,r){let lo=0,hi=1;for(let i=0;i<2;i++){const d=b[i]-a[i];if(Math.abs(d)<eps){if(a[i]<r[i]||a[i]>r[i+2])return 0;continue}const t0=(r[i]-a[i])/d,t1=(r[i+2]-a[i])/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));if(lo>=hi)return 0}return (hi-lo)*len(a,b)}
+	const under=[],crystal=[];
+	for(const c of M.components.filter(c=>c.body)){
+		const own=new Set(c.pads.map(p=>p.net)),isCrystal=["X1","C22","C23","R14"].includes(c.ref);
+		const r=c.body.slice();if(isCrystal){for(const p of c.pads){r[0]=Math.min(r[0],p.x-p.w/2);r[1]=Math.min(r[1],p.y-p.h/2);r[2]=Math.max(r[2],p.x+p.w/2);r[3]=Math.max(r[3],p.y+p.h/2)}r[0]-=.5;r[1]-=.5;r[2]+=.5;r[3]+=.5}
+		for(const [i,t] of R.tracks.entries()){
+			if(t.net!=="GND"&&!own.has(t.net)){const mm=clipped(local(c,t.a),local(c,t.b),c.body);if(mm>eps)under.push({ref:c.ref,net:t.net,layer:t.layer,index:i,mm:round(mm)})}
+			if(isCrystal&&!["GND","XIN","XOUT","XTAL_OUT"].includes(t.net)){const w=t.width/2,bb=[r[0]-w,r[1]-w,r[2]+w,r[3]+w];if(clipped(local(c,t.a),local(c,t.b),bb)>eps)crystal.push({ref:c.ref,net:t.net,kind:"track",index:i})}
+		}
+		if(isCrystal)for(const [i,v] of R.vias.entries()){if(["GND","XIN","XOUT","XTAL_OUT"].includes(v.net))continue;const p=local(c,v.c),d=Math.hypot(Math.max(r[0]-p[0],p[0]-r[2],0),Math.max(r[1]-p[1],p[1]-r[3],0));if(d<v.size/2+eps)crystal.push({ref:c.ref,net:v.net,kind:"via",index:i})}
+	}
+	const graphs=new Map();
+	for(const n of nets){const g=graphFor(n);graphs.set(n,g);let worst=null,unreachable=0;
+		if(n!=="GND")for(let i=0;i<g.ps.length;i++)for(let j=0;j<i;j++){const p=g.path(g.ps[i],g.ps[j]);if(!p){unreachable++;continue}if(p.detour!==null&&(!worst||p.detour>worst.detour))worst={a:g.ps[i].tag,b:g.ps[j].tag,...p}}
+		reports[n]={pads:g.ps.length,segments:g.tracks.length,vias:g.vias.length,lengthMm:round(g.tracks.reduce((s,t)=>s+len(t.a,t.b),0)),partialOverlapPairs:g.partialOverlapPairs,geometryGroups:R.connectionGroups[n]?.length??null,centerlineUnreachablePairs:n==="GND"?null:unreachable,worstDetour:worst};
+	}
+	const requested=[["J1.A6","U5.1"],["J1.A7","U5.3"],["J1.B6","U5.1"],["J1.B7","U5.3"],["U5.6","R3.1"],["U5.4","R4.1"],["R3.2","U1.52"],["R4.2","U1.51"],["J1.A5","R1.1"],["J1.B5","R2.1"],["D1.1","U4.1"],["U4.1","C1.1"],["U4.5","C2.1"],["U1.48","L1.2"],["U1.50","C5.1"],["U1.47","C5.2"],["U1.23","C18.1"]];
+	for(const [a,b] of requested){const x=pads.find(p=>p.tag===a),y=pads.find(p=>p.tag===b);if(!x||!y||x.net!==y.net)throw Error(a+" "+b);paths[a+"→"+b]=graphs.get(x.net).path(x,y)}
+	const pairs=[];for(let i=0;i<8;i+=2){const a=requested[i].join("→"),b=requested[i+1].join("→"),p=paths[a],q=paths[b];pairs.push({a,b,deltaMm:p&&q?round(Math.abs(p.mm-q.mm)):null,transitions:p&&q?[p.transitions,q.transitions]:null,reviewTargetMm:.5,impedanceVerified:false})}
+	return {schemaVersion:1,method:"centerline graph; vertical via length excluded; copper-edge-only contacts may be missed; no plane/impedance/EMC analysis",netCount:nets.length,exactDuplicates:duplicates.length,netReports:reports,paths,usbPairs:pairs,underComponents:under,crystalSignalIntrusions:crystal,formalDRC:false};
+}
+module.exports={auditRouting};
+if(require.main===module){
+	const fs=require("node:fs"),path=require("node:path"),p=__dirname;
+	const read=n=>JSON.parse(fs.readFileSync(path.join(p,n),"utf8"));
+	const M=read(process.argv[2]||"pcb-14.8-rgb-model.json"),R=read(process.argv[3]||"pcb-14.8-rgb-routes.json");
+	const output=JSON.stringify(auditRouting(M,R),null,"\t")+"\n";
+	if(process.argv[4])fs.writeFileSync(path.join(p,process.argv[4]),output);else process.stdout.write(output);
+}

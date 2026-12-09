@@ -96,7 +96,10 @@ const RecoveryCrypto=(()=>{
 			if(info.items.length!==1||info.items[0].id!==entryId){fail();}
 			entry=Uint8Array.from(atob(section.image),c=>c.charCodeAt(0));
 			plain.fill(0);if(selected){selected.fill(0);}current();
-			transfer=await encryptEntry(entry,revision,destination);current();
+			transfer=await encryptEntry(entry,revision,destination);
+			// 呼出し元が所有する入力を転送結果として返さず、失敗時にも消去しない。
+			if(transfer instanceof Uint8Array&&(transfer.buffer===cipher.buffer||(keyData instanceof Uint8Array&&transfer.buffer===keyData.buffer))){transfer=null;fail();}
+			current();
 			// 転送形式の完全性は製品側復号器の責務。長さと借用元との重複のみをここで検査する。
 			if(!(transfer instanceof Uint8Array)||!transfer.length||transfer.length>8192||!(transfer[0]&128)||transfer.buffer===entry.buffer||transfer.buffer===plain.buffer||(selected&&transfer.buffer===selected.buffer)){fail();}
 			const out=transfer;transfer=null;return out;

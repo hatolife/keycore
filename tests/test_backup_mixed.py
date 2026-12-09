@@ -104,10 +104,46 @@ class MixedTest(unittest.TestCase):
 		with self.assertRaises(BackupCryptoError):
 			MixedBackup(key).decrypt_with_key(cipher, b'wrong')
 		self.assertEqual(MixedBackup(key).decrypt_with_key(cipher, password), self.data)
+		# 正しい鍵パスフレーズの直後もキャッシュを認証結果として受理しない。
+		for wrong in (b'wrong', self.password):
+			with self.assertRaises(BackupCryptoError):
+				MixedBackup(key).decrypt_with_key(cipher, wrong)
+		self.assertEqual(MixedBackup(key).decrypt_with_key(cipher, password), self.data)
 		self.assertEqual(MixedBackup(self.empty).decrypt(cipher, self.password), self.data)
 		# バックアップ用パスフレーズでの復号を秘密鍵方式の成功とみなさない。
 		with self.assertRaises(BackupCryptoError):
 			MixedBackup(key).decrypt_with_key(cipher, self.password)
+
+	def test_explicit_passphrase_requires_protected_local_key(self):
+		# 無保護の秘密鍵と空鍵リングでは明示パスフレーズによる成功を返さない。
+		for home in (self.key, self.empty):
+			with self.assertRaises(BackupCryptoError):
+				MixedBackup(home).decrypt_with_key(self.cipher, b'test-only-key-passphrase')
+		self.assertEqual(MixedBackup(self.key).decrypt_with_key(self.cipher), self.data)
+
+	def test_protected_subkey_and_multiple_recipients(self):
+		# 暗号化専用サブキーを持つ保護鍵と別の無保護受信者が同居しても方式を分離する。
+		password = b'test-only-subkey-passphrase'
+		self.run_gpg(self.key, ['--pinentry-mode', 'loopback', '--passphrase', password.decode(), '--quick-generate-key', 'KeyCore subkey test <subkey@example.invalid>', 'rsa2048', 'cert', '1d'])
+		fpr = next(line.split(':')[9] for line in self.run_gpg(self.key, ['--with-colons', '--list-keys', 'subkey@example.invalid']).decode().splitlines() if line.startswith('fpr:'))
+		self.run_gpg(self.key, ['--pinentry-mode', 'loopback', '--passphrase', password.decode(), '--quick-add-key', fpr, 'rsa2048', 'encr', '1d'])
+		self.run_gpg(self.public, ['--import'], self.run_gpg(self.key, ['--export', fpr]))
+		crypto = MixedBackup(self.key)
+		cipher = self.crypto.encrypt(self.data, [self.fpr, fpr], self.password)
+		self.assertEqual(crypto.decrypt_with_key(cipher, password), self.data)
+		with self.assertRaises(BackupCryptoError):
+			crypto.decrypt_with_key(cipher, b'wrong')
+		self.assertEqual(crypto.decrypt_with_key(cipher, password), self.data)
+		self.assertEqual(crypto.decrypt(cipher, self.password), self.data)
+
+	def test_external_key_not_queried_for_passphrase(self):
+		# agentが外部トークンまたは無保護鍵を報告した場合に検証コマンドを発行しない。
+		crypto = MixedBackup(self.key)
+		grip = 'A'*40
+		for kind, protection in [(b'T', b'P'), (b'D', b'-')]:
+			with patch.object(crypto, '_agent', return_value=[b'S KEYINFO '+grip.encode()+b' '+kind+b' - - 1 '+protection+b' - - -', b'OK']) as agent:
+				self.assertFalse(crypto._verify_key_passphrase(grip, b'test-only'))
+				agent.assert_called_once_with(['KEYINFO '+grip])
 
 	def test_single_method_rejected(self):
 		public = OpenPGP(self.public).encrypt(self.data, [self.fpr])

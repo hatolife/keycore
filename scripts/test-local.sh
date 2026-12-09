@@ -65,6 +65,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/manager_history.js
 	node tests/manager_history_edit_page.js
 	node tests/manager_history_restore.js
+	node tests/manager_history_transfer.js
 	node tests/manager_compact_history_page.js
 	node tests/manager_configuration_page.js
 	node tests/manager_complete_configuration_page.js
@@ -175,6 +176,7 @@ if [ "$mode" = all ]; then
 	fi
 	python3 tests/test_manager_passkey_ui.py
 	python3 tests/test_manager_history_ui.py
+	python3 tests/test_history_restore_ui.py
 	python3 tests/test_manager_compact_history_ui.py
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
 else

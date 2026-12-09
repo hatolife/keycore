@@ -31,7 +31,7 @@ class ClientTest(unittest.TestCase):
 			ctx.verify_mode = ssl.CERT_REQUIRED
 			token = '1234567890abcdef1234567890abcdef'
 			good = b'HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: 6\r\n\r\n123456'
-			for reply, pin, allowed in ((good, fingerprint, True), (good, b'\x11' * 32, False), (good[:-1], fingerprint, False), (good.replace(b'Content-Length: 6', b'Content-Length: 6\r\nContent-Length: 6'), fingerprint, False), (good.replace(b'200 OK', b'302 Found'), fingerprint, False), (good.replace(b'no-store', b'public'), fingerprint, False)):
+			for reply, pin, allowed in ((good, fingerprint, True), (good, b'\x11' * 32, False), (good[:-1], fingerprint, False), (good.replace(b'Content-Length: 6', b'Content-Length: 6\r\nContent-Length: 6'), fingerprint, False), (good.replace(b'200 OK', b'302 Found'), fingerprint, False), (good.replace(b'no-store', b'public'), fingerprint, False), (good.replace(b'123456', b'12345x'), fingerprint, False), (good.replace(b'123456', b'1234567\x00').replace(b'Length: 6', b'Length: 8'), fingerprint, False), (good.replace(b'123456', b'1234567').replace(b'Length: 6', b'Length: 7'), fingerprint, False), (good.replace(b'123456', b'01234567').replace(b'Length: 6', b'Length: 8'), fingerprint, True)):
 				with socket.socket() as listener:
 					listener.bind(('127.0.0.1', 0)); listener.listen(1); listener.settimeout(5)
 					port = listener.getsockname()[1]; errors = []; requests = []; seen = []
@@ -53,12 +53,12 @@ class ClientTest(unittest.TestCase):
 							errors.append(error)
 					worker = threading.Thread(target=serve); worker.start()
 					def consume(body):
-						self.assertEqual(body, b'123456'); seen.append(body)
+						self.assertEqual(body, reply.split(b'\r\n\r\n', 1)[1]); seen.append(body)
 					try:
 						args = ('127.0.0.1', port, root / 'ca.crt', pin, root / 'registered.crt', root / 'registered.key', token, 'otp', 7, consume)
 						if allowed:
 							read_one(*args)
-							self.assertEqual(seen, [bytearray(6)])
+							self.assertEqual(seen, [bytearray(len(reply.split(b'\r\n\r\n', 1)[1]))])
 						else:
 							with self.assertRaises(PairedError):
 								read_one(*args)

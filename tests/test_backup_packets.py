@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from backup_packets import validate_envelope, public_key_envelope, symmetric_key_envelope, MAX_CIPHERTEXT
+from backup_packets import validate_envelope, public_key_envelope, symmetric_key_envelope, public_key_candidates, MAX_CIPHERTEXT
 
 
 class PacketTest(unittest.TestCase):
@@ -56,6 +56,16 @@ class PacketTest(unittest.TestCase):
 			for bad in (key+body, password+body, key+password+body[:-1], key+password+password+body, key+password+body+b"\x00"):
 				with self.assertRaises(ValueError):
 					symmetric_key_envelope(bad)
+
+	def test_explicit_recipient_candidates(self):
+		password=b'\x8c\x01\x04'
+		body=b'\xd2\x02\x01x'
+		first=b'\x84\x0b\x03'+bytes.fromhex('0102030405060708')+b'\x01x'
+		second=b'\xc1\x0b\x03'+bytes.fromhex('AABBCCDDEEFF0011')+b'\x01y'
+		self.assertEqual(public_key_candidates(first+password+second+body), [('0102030405060708',first+body),('AABBCCDDEEFF0011',second+body)])
+		for bad in (b'\x84\x01\x03',b'\x84\x0b\x03'+bytes(8)+b'\x01x',first[:2]+b'\x06'+first[3:]):
+			with self.assertRaises(ValueError):
+				public_key_candidates(bad+password+body)
 
 	def test_gpg_messages(self):
 		# GnuPGの実出力で3方式・短い確定長・長い部分長を検査する。

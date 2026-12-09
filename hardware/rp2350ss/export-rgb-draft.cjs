@@ -21,6 +21,7 @@ ${names.map(n=>` (net ${id[n]} ${q(n)})`).join("\n")}
   (fp_text reference ${q(c.ref)} (at 0 0 ${c.a}) (layer "F.SilkS") hide (effects (font (size 0.65 0.65) (thickness 0.10))) ${stamp()})
   (fp_text value ${q(c.value)} (at 0 0 ${c.a}) (layer "F.Fab") hide (effects (font (size 0.65 0.65) (thickness 0.10))) ${stamp()})\n`;
 		for(const [g,layer,w] of [[c.body,"F.Fab",.1],[c.area,"F.CrtYd",.05]])if(g)board+=`  (fp_rect (start ${xy(g[0],g[1])}) (end ${xy(g[2],g[3])}) (stroke (width ${w}) (type solid)) (fill none) (layer "${layer}") ${stamp()})\n`;
+		if(c.marking&&c.ref==="L1")board+=`  (fp_circle (center -0.68 -0.35) (end -0.56 -0.35) (stroke (width 0.05) (type solid)) (fill solid) (layer "F.Fab") ${stamp()})\n`;
 		if(pth)for(const p of c.pads)board+=`  (fp_circle (center ${xy(p.x,p.y)}) (end ${xy(p.x+1,p.y)}) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd") ${stamp()})\n`;
 		for(const p of c.pads){
 			const ep=({U1:"61",U2:"9",U3:"21"})[c.ref]===p.n,maskOnly=ep||c.ref.startsWith("TP")||["JP1","J4"].includes(c.ref),layers=p.drill?'"*.Cu" "*.Mask"':maskOnly?'"F.Cu" "F.Mask"':'"F.Cu" "F.Paste" "F.Mask"';
@@ -37,6 +38,9 @@ ${names.map(n=>` (net ${id[n]} ${q(n)})`).join("\n")}
 	for(const t of R.tracks)board+=` (segment (start ${at(...t.a)}) (end ${at(...t.b)}) (width ${t.width}) (layer ${q(t.layer)}) (net ${id[t.net]}) ${stamp()})\n`;
 	for(const v of R.vias)board+=` (via (at ${at(...v.c)}) (size ${v.size}) (drill ${v.drill}) (layers "F.Cu" "B.Cu") (net ${id[v.net]}) ${stamp()})\n`;
 	for(const [y0,y1] of [[.3,CUT-.35],[CUT+.35,L-.3]])board+=` (zone (net ${id.GND}) (net_name "GND") (layer "In1.Cu") ${stamp()} (hatch edge 0.5) (connect_pads (clearance 0.15)) (min_thickness 0.15) (filled_areas_thickness no) (fill yes (thermal_gap 0.20) (thermal_bridge_width 0.25)) (polygon (pts ${[[.3,y0],[W-.3,y0],[W-.3,y1],[.3,y1]].map(p=>`(xy ${at(...p)})`).join(" ")})))\n`;
+	// 内層のL1/LX禁止領域をRule Areaにする。
+	for(const k of (R.keepouts||[]))for(const l of ["In1.Cu","In2.Cu","B.Cu"])board+=` (zone (net 0) (net_name "") (layer ${q(l)}) ${stamp()} (hatch edge 0.5) (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed) (copperpour not_allowed) (footprints allowed)) (polygon (pts ${k.polygon.map(p=>`(xy ${at(...p)})`).join(" ")})))\n`;
+	for(const k of (R.topKeepouts||[]))board+=` (zone (net 0) (net_name "") (layer "F.Cu") ${stamp()} (hatch edge 0.5) (keepout (tracks allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed)) (polygon (pts ${k.polygon.map(p=>`(xy ${at(...p)})`).join(" ")})))\n`;
 	board+=")\n";
 	const colors={"F.Cu":"#dfad56","In1.Cu":"#4cba9c","In2.Cu":"#63b0f2","B.Cu":"#e68a9e"};
 	const tr=(x,y,a)=>{let t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
@@ -46,6 +50,9 @@ ${names.map(n=>` (net ${id[n]} ${q(n)})`).join("\n")}
 		let s=`<rect width="${W}" height="${L}" rx=".12" fill="#183d37" stroke="#122d2b" stroke-width=".08"/>`;
 		if(cu==="In1.Cu"){
 			for(const [y0,y1] of [[.3,CUT-.35],[CUT+.35,L-.3]])s+=`<rect x=".3" y="${y0}" width="${W-.6}" height="${fmt(y1-y0)}" fill="url(#zoneHatch)" stroke="#58c1a2" stroke-width=".08" stroke-dasharray=".3 .15"/>`;
+		}
+		for(const k of (cu==="F.Cu"?(R.topKeepouts||[]):(R.keepouts||[]))){
+			s+=`<polygon points="${k.polygon.map(p=>p.map(fmt).join(",")).join(" ")}" fill="${cu==="F.Cu"?"none":"#183d37"}" stroke="#f17b62" stroke-width=".08" stroke-dasharray=".22 .13"><title>${esc(k.tag)} keepout</title></polygon>`;
 		}
 		for(const t of R.tracks.filter(t=>t.layer===cu))s+=`<path d="M${xy(...t.a)} L${xy(...t.b)}" fill="none" stroke="${colors[cu]}" stroke-width="${t.width}" stroke-linecap="round"><title>${esc(t.net)}</title></path>`;
 		for(const c of M.components){
@@ -66,6 +73,7 @@ ${names.map(n=>` (net ${id[n]} ${q(n)})`).join("\n")}
 		}
 		if(assembly)for(const c of M.components){
 			if(c.body){const [x0,y0,x1,y1]=c.body,fill=c.ref==="J1"||c.ref==="X1"||c.ref.startsWith("SW")?"#aeb6b9":c.ref==="D2"?"#dfdbd2":c.ref.startsWith("C")?"#c4ad8b":"#273335";s+=`<g transform="translate(${c.x} ${c.y}) rotate(${-c.a})"><rect x="${x0}" y="${y0}" width="${fmt(x1-x0)}" height="${fmt(y1-y0)}" rx=".07" fill="${c.dnp?"none":fill}" fill-opacity=".82" stroke="#a4b7ac" stroke-width=".05"${c.dnp?' stroke-dasharray=".2 .12"':""}/>`;
+			if(c.marking&&c.ref==="L1")s+=`<circle cx="-.68" cy="-.35" r=".13" fill="#f7f7e7"><title>VOUT marking side / provisional footprint</title></circle>`;
 			if(c.ref.startsWith("SW"))s+=`<circle r=".94" fill="#333e42" stroke="#839295" stroke-width=".07"/>`;
 			if(c.ref==="D2")s+=`<rect x="-.7" y="-.4" width=".42" height=".8" fill="#ee7d77"/><rect x="-.21" y="-.4" width=".42" height=".8" fill="#6bca88"/><rect x=".28" y="-.4" width=".42" height=".8" fill="#78b4f4"/>`;
 			s+="</g>"}
@@ -87,13 +95,13 @@ ${names.map(n=>` (net ${id[n]} ${q(n)})`).join("\n")}
 			const layer=plots[i],x=margin+i*pitch;
 			s+=`<text x="${x+W/2}" y="4.4" text-anchor="middle" font-size=".72" font-weight="bold">${layerTitle[layer]}</text><g transform="translate(${x} 5.1)">${plot(layer)}</g>`;
 		}
-		s+=`<text x="${viewW/2}" y="${L+6.65}" text-anchor="middle" font-size=".63">${R.validation.nonGroundComplete}/${R.validation.nonGroundTotal} non-GND nets · ${R.tracks.length} segments · ${R.vias.length} vias</text><text x="${viewW/2}" y="${L+7.8}" text-anchor="middle" font-size=".59">62.5 mm total · 38.21 mm cut · b zone unfilled</text><text x="${viewW/2}" y="${L+9}" text-anchor="middle" font-size=".58" fill="#a44231">Provisional land patterns; KiCad ERC/DRC not run.</text></g></svg>\n`;return s;
+		s+=`<text x="${viewW/2}" y="${L+6.65}" text-anchor="middle" font-size=".63">${R.validation.nonGroundComplete}/${R.validation.nonGroundTotal} non-GND nets · ${R.tracks.length} segments · ${R.vias.length} vias</text><text x="${viewW/2}" y="${L+7.8}" text-anchor="middle" font-size=".59">62.5 mm · cut 38.21 mm · b zone unfilled · dashed red = keepout</text><text x="${viewW/2}" y="${L+9}" text-anchor="middle" font-size=".58" fill="#a44231">Provisional land patterns; KiCad ERC/DRC not run.</text></g></svg>\n`;return s;
 	}
 	const files={"RP2350ss-14.8-rgb.kicad_pcb":board,"RP2350ss-14.8-rgb-layers.svg":svg(["assembly",...pcbLayers]),"RP2350ss-14.8-rgb-front.svg":svg(["assembly"])};
 	for(const [i,l] of pcbLayers.entries())files[`RP2350ss-14.8-rgb-layer-${"abcd"[i]}.svg`]=svg([l]);
 	// 生成した基板ファイル内の件数・ネットIDを照合する。
 	const assert=(cond,msg)=>{if(!cond)throw Error(msg)};
-	assert((board.match(/\(footprint /g)||[]).length===M.components.length,"footprints");assert((board.match(/\(segment /g)||[]).length===R.tracks.length,"segments");assert((board.match(/\(via /g)||[]).length===R.vias.length,"vias");assert((board.match(/\(zone /g)||[]).length===2,"zones");
+	assert((board.match(/\(footprint /g)||[]).length===M.components.length,"footprints");assert((board.match(/\(segment /g)||[]).length===R.tracks.length,"segments");assert((board.match(/\(via /g)||[]).length===R.vias.length,"vias");assert((board.match(/\(zone /g)||[]).length===2+3*(R.keepouts||[]).length+(R.topKeepouts||[]).length,"zones");
 	let depth=0;for(const t of board.match(/"(?:\\.|[^"\\])*"|[()]|[^\s()]+/g)){if(t==="(")depth++;if(t===")")depth--;assert(depth>=0,"unbalanced")}assert(depth===0,"unbalanced end");
 	return files;
 }

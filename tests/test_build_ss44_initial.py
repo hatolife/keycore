@@ -11,9 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 class BuildSs44InitialTest(unittest.TestCase):
 	def test_revision_provenance(self):
 		for compact in (False, True):
-			for failure in ('', 'build', 'verify', 'revision', 'no-revision'):
+			for failure in ('', 'build', 'verify', 'revision', 'no-revision', 'parent-revision'):
 				with self.subTest(compact=compact, failure=failure), tempfile.TemporaryDirectory() as directory:
 					root = Path(directory)
+					if failure == 'parent-revision':
+						root = root/'archive'
+						root.mkdir()
 					(root/'scripts').mkdir()
 					shutil.copy(ROOT/'scripts/build-ss44-initial.sh', root/'scripts')
 					revision = None
@@ -43,7 +46,7 @@ esac
 						self.assertNotEqual(result.returncode, 0)
 						self.assertFalse((out/'keycore-commit.txt').exists())
 						if failure == 'revision': self.assertIn('KeyCore revision changed during build', result.stderr)
-						if failure == 'no-revision': self.assertIn('Missing KeyCore build revision', result.stderr)
+						if failure in ('no-revision', 'parent-revision'): self.assertIn('Missing KeyCore build revision', result.stderr)
 					else:
 						self.assertEqual(result.returncode, 0, result.stderr)
 						self.assertEqual((out/'keycore-commit.txt').read_text(), revision)

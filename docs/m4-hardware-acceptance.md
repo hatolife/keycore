@@ -143,3 +143,9 @@ ELF SHA256（使用時）:
 - Flash予約境界3087ブロック、UF2/ELF資源報告再生成・照合合格。Flash 790272/999424B、ALLOC RAM 237636/270336B、ヒープアドレス範囲24504B、core0/core1予約8192/16384B。
 
 通常機能の非計測評価候補として扱う。0073の高水位測定には別の計測版を使用すること。この生成物は直接生成リビジョン照合修正前のものであり、修正後ARM生成・実機受入は未実施。
+
+## 2026-12-09 履歴通信断復旧のM4非計測版再生成
+
+[run 48279543251](https://github.com/hatolife/keycore/actions/runs/48279543251) 成功。main 53578bb1a4183168c1684011bbe4a4542f5ab0af、生成commit 7be6968f08f5e2f34964cc525aea1dc9c9d98022、artifact 16270228771、ZIP SHA256 22f0117f967df9154ed151baa439a6ccc3126e6da3ecd0b550f1eb3035908f43、UF2 SHA256 a549f37802d658f57a0ef2c45581e45e3695cea60ac0afa37b41674decf41bab、ELF SHA256 bfbacaa5b48ad99c552bed5d1631835b38b8757ce447a50e42469757d81bbf8a。48KiB更新境界3089ブロック合格。UF2/ELF資源JSONを再生成して一致。Flash 790784/999424B、ALLOC RAM 237636/270336B、ヒープアドレス範囲24504B、core0/core1予約8192/16384B。実行時高水位ではない。
+
+全入力拡張SS44 GCC ASan/UBSan・厳格警告CTestを分割実行し32+17=49/49 PASS。source artifact 16271028406の外側/内側SHA256を照合し、試験時のkeycore/・keyboards/ss44/・configurator/と生成元が一致。tests/の差はtest_build_ss44_initial.pyの追加のみ。生成UI・issue一覧同期検査合格。通常版への既定化、実機高水位・実通信・電断等は未受入。計測版は別生成物を使用する。

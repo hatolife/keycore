@@ -31,11 +31,31 @@ function createHistoryRestoreHttpRequest(csrf){
 		const prepare=op==='prepare',auth=op==='auth-begin',cancel=op==='cancel',result=op==='commit'||op==='status';
 		if(pending||!(body instanceof Uint8Array)||!(prepare&&body.length>8&&body.length<=8200||((auth||cancel||result)&&body.length===8))){throw Error('Invalid restore request');}
 		const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),120000);
+		let response=null,reader=null,data=null;
 		try{
-			const r=await fetch('/api/v1/history-restore-'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+			const r=response=await fetch('/api/v1/history-restore-'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 			const length=r.headers.get('Content-Length'),n=Number(length);if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||length!==String(n)||!(prepare&&n>=112&&n<=832&&(n-32)%40===0||auth&&n===4||cancel&&n===0||result&&n===1)){throw Error('Invalid restore response');}
-			const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||data.length!==n){data.fill(0);throw Error('Invalid restore length');}return data;
-		}finally{clearTimeout(timer);pending=null;body.fill(0);}
+			// 宣言長を上限に逐次受信し、余分な本文や途中切断を拒否する。
+			data=new Uint8Array(n);let offset=0;
+			if(r.body){
+				reader=r.body.getReader();
+				for(;;){
+					if(controller.signal.aborted){throw Error('Restore response aborted');}
+					const {done,value}=await reader.read();
+					if(controller.signal.aborted){throw Error('Restore response aborted');}
+					if(done){break;}
+					if(!(value instanceof Uint8Array)||value.length>n-offset){throw Error('Invalid restore length');}
+					data.set(value,offset);offset+=value.length;
+				}
+			}
+			if(controller.signal.aborted||offset!==n){throw Error('Invalid restore length');}
+			const out=data;data=null;return out;
+		}catch(e){
+			controller.abort();
+			// 不正応答の残りは読み込まない。取消失敗で元の例外を上書きしない。
+			if(reader){reader.cancel().catch(()=>{});}else if(response?.body){response.body.cancel().catch(()=>{});}
+			throw e;
+		}finally{if(data){data.fill(0);}if(reader){reader.releaseLock();}clearTimeout(timer);pending=null;body.fill(0);}
 	}
 	request.abort=()=>{if(pending)pending.abort();};return request;
 }
@@ -70,26 +90,28 @@ function createHistoryRestoreClient(request,reauthenticate){
 	return {prepare,authenticate,commit,status,cancel,state:()=>stage,invalidate(){active=false;clear('retired');if(typeof request.abort==='function')request.abort();}};
 }
 // 信頼済みSecure画面から受け取った確定一覧と暗号化転送を使用する。ファイルの復号・個体確認・事前バックアップは呼出し側が担当する。
-function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
-	if(!Number.isInteger(revision)||revision<=0||revision>0xffffffff||!Array.isArray(entries)||!entries.length||entries.length>10||typeof prepareTransfer!=='function'||client.state()!=='idle'){throw Error('Invalid restore context');}
+function mountHistoryRestore(root,client,revision,entries,prepareTransfer,onClose=null,canPrepare=()=>true){
+	if(!Number.isInteger(revision)||revision<=0||revision>0xffffffff||!Array.isArray(entries)||!entries.length||entries.length>10||typeof prepareTransfer!=='function'||typeof canPrepare!=='function'||client.state()!=='idle'){throw Error('Invalid restore context');}
 	const rows=entries.map(x=>Object.freeze({id:x.id,flags:x.flags,name:x.name}));entries=null;
 	if(rows.some(x=>!Number.isInteger(x.id)||x.id<=0||x.id>0xffffffff||!Number.isInteger(x.flags)||x.flags<0||x.flags>15||typeof x.name!=='string')||new Set(rows.map(x=>x.id)).size!==rows.length){throw Error('Invalid restore entries');}
 	const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
 	const destination=el('select'),label=el('label','復元先 '),prepare=el('button','復元候補を取得'),status=el('p','復元先を明示的に選択してください。'),diff=el('ul'),confirm=el('input'),confirmation=el('label',' 上記の変更を確認しました'),auth=el('button','再認証'),commit=el('button','物理承認後に確定'),cancel=el('button','予約を取消'),check=el('button','結果確認');
 	const describe=x=>((x.flags&1)?'プロファイル':'履歴')+' #'+x.id+' '+(x.name||'（名称なし）')+((x.flags&2)?' [現用]':'')+((x.flags&4)?' [保護]':'')+((x.flags&8)?' [復帰必須]':'');
 	function option(value,text){const o=el('option',text);o.value=String(value);destination.append(o);}
-	option('','選択してください');option(0,'空き枠に追加');for(const x of rows){if(!(x.flags&14))option(x.id,'上書き：'+describe(x));}destination.value='';label.append(destination);confirm.type='checkbox';confirmation.append(confirm);
-	for(const b of [prepare,auth,commit,cancel,check])b.type='button';status.setAttribute('role','status');
+	destination.setAttribute('aria-label','復元先');option('','選択してください');option(0,'空き枠に追加');for(const x of rows){if(!(x.flags&14))option(x.id,'上書き：'+describe(x));}destination.value='';label.append(destination);confirm.type='checkbox';confirmation.append(confirm);
+	const close=typeof onClose==='function'?el('button','復元画面を終了'):null;const controls=[prepare,auth,commit,cancel,check];if(close)controls.push(close);
+	for(const b of controls)b.type='button';status.setAttribute('role','status');
 	root.replaceChildren(el('h2','単一履歴の復元'),el('p','改訂 '+revision+'。現用・保護・復帰必須の項目は上書きできません。事前バックアップと個体確認が必要です。'),label,prepare,status,diff,confirmation,auth,commit,cancel,check);
+	if(close)root.append(close);
 	let active=true,busy=false,done=false,view=null,matched=false;
 	function target(){if(destination.value==='')return null;const id=Number(destination.value);return String(id)===destination.value&&(id===0||rows.some(x=>x.id===id&&!(x.flags&14)))?id:null;}
-	function sync(){const s=client.state(),locked=!active||busy||done;destination.disabled=locked||s!=='idle';prepare.disabled=destination.disabled||target()===null;confirm.disabled=locked||!matched||s!=='reserved';auth.disabled=confirm.disabled||!confirm.checked;commit.disabled=locked||!matched||!confirm.checked||s!=='authorized';cancel.disabled=locked||!['reserved','authorized','cancelOnly'].includes(s);check.disabled=locked||!['pending','uncertain'].includes(s);}
+	function sync(){const s=client.state(),locked=!active||busy||done;destination.disabled=locked||s!=='idle';prepare.disabled=destination.disabled||target()===null||!canPrepare();confirm.disabled=locked||!matched||s!=='reserved';auth.disabled=confirm.disabled||!confirm.checked;commit.disabled=locked||!matched||!confirm.checked||s!=='authorized';cancel.disabled=locked||!['reserved','authorized','cancelOnly'].includes(s);check.disabled=locked||!['pending','uncertain'].includes(s);if(close)close.disabled=!active||busy||s!=='idle';}
 	// 画面の終了時は取得済み名称・差分・転送処理への参照を手放す。GC内部の完全消去は保証しない。
 	function release(){view=null;matched=false;rows.length=0;prepareTransfer=null;confirm.checked=false;diff.replaceChildren();destination.replaceChildren();destination.value='';}
 	function finish(message){done=true;release();status.textContent=message;}
 	function clear(){
 		if(!active)return;active=false;release();status.textContent='';destination.onchange=confirm.onchange=null;destination.disabled=confirm.disabled=true;
-		for(const b of [prepare,auth,commit,cancel,check]){b.disabled=true;b.onclick=null;}
+		for(const b of controls){b.disabled=true;b.onclick=null;}
 		try{client.invalidate();}finally{root.replaceChildren();}
 	}
 	async function run(task,failure){if(!active||busy||done)return;busy=true;sync();try{await task();}catch(e){if(active)failure();}finally{busy=false;if(active)sync();}}
@@ -104,11 +126,50 @@ function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
 	function result(code){if(code===1){status.textContent='保存中。確定を再送せず結果を確認してください。';return;}finish(code===2?'保存完了。確定一覧を再取得してください。':code===3?'変更なし。確定一覧を再取得してください。':'未完了・結果不明 ('+code+')。再送せず本体を確認してください。');}
 	function unknown(){status.textContent='通信失敗。確定を再送せず結果を確認してください。';}
 	destination.onchange=confirm.onchange=sync;
-	prepare.onclick=()=>{if(prepare.disabled)return;const id=target();if(id===null)return;return run(async()=>{let cipher;try{status.textContent='暗号化転送を準備中。';cipher=await prepareTransfer(revision,id);if(!active)return;const prepared=await client.prepare(revision,id,cipher);if(active){view=prepared;show(view);}}finally{if(cipher instanceof Uint8Array)cipher.fill(0);}},()=>finish('準備失敗。再送せず確定一覧と接続を確認してください。'));};
+	prepare.onclick=()=>{if(prepare.disabled)return;const id=target();if(id===null)return;return run(async()=>{let cipher;try{status.textContent='暗号化転送を準備中。';cipher=await prepareTransfer(revision,id);if(!active)return;const prepared=await client.prepare(revision,id,cipher);if(active){view=prepared;show(view);}}finally{if(cipher instanceof Uint8Array)cipher.fill(0);}},()=>{if(client.state()==='idle'){status.textContent='復元元の準備に失敗しました。入力を確認してください。';}else{finish('予約結果不明。再送せず確定一覧と接続を確認してください。');}});};
 	auth.onclick=()=>{if(auth.disabled)return;return run(async()=>{const ok=await client.authenticate(view);if(active)status.textContent=ok?'再認証済み。新しい物理承認を行ってから確定してください。':'再認証失敗。予約を取消してください。';},()=>{status.textContent='再認証失敗。予約を取消してください。';});};
 	commit.onclick=()=>{if(commit.disabled)return;return run(async()=>{const code=await client.commit(view,true);if(active)result(code);},unknown);};
 	check.onclick=()=>{if(check.disabled)return;return run(async()=>{const code=await client.status();if(active)result(code);},unknown);};
 	cancel.onclick=()=>{if(cancel.disabled)return;return run(async()=>{await client.cancel();if(active)finish('予約を取消しました。確定一覧を再取得してください。');},unknown);};
-	sync();return {clear};
+	// 未確定の予約や保存結果が残る場合は所有者画面への通常復帰を許さない。
+	if(close)close.onclick=()=>{if(close.disabled||!active||busy||client.state()!=='idle')return;clear();onClose();};
+	sync();return {clear,refresh:sync};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={decodeHistoryRestorePreview,createHistoryRestoreHttpRequest,createHistoryRestoreClient,mountHistoryRestore};}
+// ファイルの復号はPC内だけで行い、信頼済み転送Portと個体・事前バックアップの確認を必須にする。
+function mountHistoryRestoreFromBackup(root,client,revision,entries,{cryptoAdapter,isCurrent,encryptEntry},onClose){
+	if(!cryptoAdapter||typeof cryptoAdapter.prepareHistoryRestoreTransfer!=='function'||typeof isCurrent!=='function'||typeof encryptEntry!=='function'||typeof onClose!=='function'||!Number.isInteger(cryptoAdapter.MAX_CIPHER)||cryptoAdapter.MAX_CIPHER<=0||cryptoAdapter.MAX_CIPHER>3*1024*1024||!Number.isInteger(cryptoAdapter.MAX_KEY)||cryptoAdapter.MAX_KEY<=0||cryptoAdapter.MAX_KEY>1024*1024){throw Error('Invalid restore backup context');}
+	const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
+	const fields=el('fieldset'),cipherFile=el('input'),method=el('select'),keyFile=el('input'),password=el('input'),source=el('input'),panel=el('section');
+	cipherFile.type=keyFile.type='file';password.type='password';password.autocomplete='off';source.type='number';source.min='1';source.max='4294967295';source.step='1';
+	for(const [value,text] of [['passphrase','バックアップ用パスフレーズ'],['key','秘密鍵ファイル']]){const option=el('option',text);option.value=value;method.append(option);}method.value='passphrase';keyFile.disabled=true;
+	function label(text,input){const l=el('label',text+' ');input.setAttribute('aria-label',text);l.append(input);return l;}
+	fields.append(el('legend','復元元の暗号化バックアップ'),label('バックアップファイル',cipherFile),label('復号方法',method),label('秘密鍵ファイル',keyFile),label('復号用パスフレーズ',password),label('復元元の世代ID',source),el('p','オフライン復旧画面で世代IDを確認してください。復号鍵やパスフレーズを本体に送信しません。'));
+	let active=true,inner=null;
+	function erase(){cipherFile.value=keyFile.value=password.value='';}
+	function clear(){if(!active)return;active=false;erase();source.value='';fields.disabled=true;for(const e of [cipherFile,method,keyFile,password,source])e.oninput=e.onchange=null;if(inner)inner.clear();root.replaceChildren();}
+	const validFile=(file,max)=>!!file&&Number.isInteger(file.size)&&file.size>0&&file.size<=max;
+	const validSource=()=>{const id=Number(source.value);return Number.isInteger(id)&&id>0&&id<=0xffffffff&&String(id)===source.value;};
+	function canPrepare(){return active&&!fields.disabled&&validSource()&&validFile(cipherFile.files?.[0],cryptoAdapter.MAX_CIPHER)&&(method.value==='passphrase'&&password.value.length>0||method.value==='key'&&validFile(keyFile.files?.[0],cryptoAdapter.MAX_KEY));}
+	const refresh=()=>{if(inner)inner.refresh();};
+	method.onchange=()=>{if(!active||fields.disabled)return;keyFile.value=password.value='';keyFile.disabled=method.value!=='key';refresh();};
+	for(const e of [cipherFile,keyFile,password,source])e.onchange=e.oninput=refresh;
+	async function read(file,max){if(!validFile(file,max))throw Error('Invalid backup file');const data=new Uint8Array(await file.arrayBuffer());if(data.length!==file.size){data.fill(0);throw Error('Invalid backup length');}return data;}
+	async function prepare(r,d){
+		if(!canPrepare())throw Error('Restore unavailable');fields.disabled=true;
+		const file=cipherFile.files?.[0],key=keyFile.files?.[0],mode=method.value,passphrase=password.value,entryId=Number(source.value);erase();
+		let cipher=null,keyData=null,transfer=null,prepared=false;
+		const current=(revision,destination)=>active&&revision===r&&destination===d&&isCurrent(revision,destination)===true;
+		try{
+			if(!Number.isInteger(entryId)||entryId<=0||entryId>0xffffffff||String(entryId)!==source.value||!['passphrase','key'].includes(mode)||!current(r,d))throw Error('Invalid backup selection');
+			cipher=await read(file,cryptoAdapter.MAX_CIPHER);if(!current(r,d))throw Error('Stale backup selection');
+			if(mode==='key'){keyData=await read(key,cryptoAdapter.MAX_KEY);if(!current(r,d))throw Error('Stale backup selection');}
+			transfer=await cryptoAdapter.prepareHistoryRestoreTransfer({cipher,method:mode,passphrase,keyData,entryId,revision:r,destination:d,isCurrent:current,encryptEntry});
+			if(!current(r,d)||!(transfer instanceof Uint8Array)||!transfer.length||transfer.length>8192||!(transfer[0]&128)||transfer.buffer===cipher.buffer||(keyData&&transfer.buffer===keyData.buffer))throw Error('Invalid restore transfer');
+			const result=transfer;transfer=null;prepared=true;return result;
+		}finally{for(const b of [cipher,keyData,transfer]){if(b instanceof Uint8Array)b.fill(0);}if(active&&!prepared)fields.disabled=false;}
+	}
+	root.replaceChildren(fields,panel);
+	try{inner=mountHistoryRestore(panel,client,revision,entries,prepare,()=>{clear();onClose();},canPrepare);}catch(e){clear();throw e;}
+	return {clear};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={decodeHistoryRestorePreview,createHistoryRestoreHttpRequest,createHistoryRestoreClient,mountHistoryRestore,mountHistoryRestoreFromBackup};}

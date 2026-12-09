@@ -35,6 +35,7 @@ public:
 	ManagerHistoryBackupRestore(Store& store,ManagerAccess& access,ManagerWriteCoordinator& coordinator,std::uint64_t device):store_(store),access_(access),coordinator_(coordinator),device_(device){}
 	ManagerHistoryBackupRestore(const ManagerHistoryBackupRestore&)=delete;
 	ManagerHistoryBackupRestore& operator=(const ManagerHistoryBackupRestore&)=delete;
+	std::uint64_t deviceId() const{ return device_; }
 	bool pending() const{ return target_.target!=0; }
 	bool writing() const{ return ticket_!=0; }
 	void cancel(){ if(pending()){ store_.cancelHistory(); release(); } }

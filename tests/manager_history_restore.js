@@ -38,6 +38,33 @@ async function testHttp(){
 	const request=createHistoryRestoreHttpRequest(csrf);let mode='',calls=0;globalThis.fetch=async(path,o)=>{++calls;assert.equal(path,'/api/v1/history-restore-status');assert.equal(o.method,'POST');assert.equal(o.mode,'same-origin');assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.referrerPolicy,'same-origin');assert.equal(o.headers['X-KeyCore-CSRF'],csrf);return new Response(Uint8Array.of(2),{status:mode==='denied'?403:200,headers:{'Content-Type':'application/octet-stream','Content-Length':mode==='length'?'2':'1'}});};
 	let body=new Uint8Array(8).fill(1);assert.deepEqual(await request('status',body),Uint8Array.of(2));assert(body.every(x=>!x));for(const m of ['denied','length']){mode=m;body=new Uint8Array(8).fill(1);await assert.rejects(request('status',body));assert(body.every(x=>!x));}await assert.rejects(request('other',new Uint8Array(8)));assert.equal(calls,3);
 }
+async function testHttpStream(){
+	const request=createHistoryRestoreHttpRequest('0123456789abcdef0123456789abcdef');
+	let mode='',cancelled=0,signal;
+	globalThis.fetch=async(path,o)=>{
+		signal=o.signal;let chunks=0;const headers={'Content-Type':'application/octet-stream','Content-Length':mode==='empty'?'0':'1'};
+		if(mode==='header')headers['Content-Type']='text/plain';
+		return new Response(new ReadableStream({
+			pull(c){
+				if(mode==='header'||mode==='overflow'){c.enqueue(Uint8Array.of(2,3));return;}
+				if(mode==='truncated'){c.close();return;}
+				if(mode==='abort'){if(!chunks++){c.enqueue(Uint8Array.of(2));}else{request.abort();c.close();}return;}
+				if(mode==='empty'){c.close();return;}
+				if(!chunks++){c.enqueue(Uint8Array.of(2));}else c.close();
+			},cancel(){++cancelled;}
+		}),{headers});
+	};
+	for(const m of ['header','overflow','truncated','abort']){
+		mode=m;const body=new Uint8Array(8).fill(1);const before=cancelled;
+		await assert.rejects(request('status',body));assert(body.every(x=>!x));assert(signal.aborted);
+		if(m==='header'||m==='overflow')assert.equal(cancelled,before+1);
+	}
+	mode='';assert.deepEqual(await request('status',new Uint8Array(8)),Uint8Array.of(2));assert(!signal.aborted);
+	mode='empty';assert.deepEqual(await request('cancel',new Uint8Array(8)),new Uint8Array(0));
+	// 予約応答も分割受信でき、宣言長と実長の一致を検査する。
+	const data=preview();globalThis.fetch=async()=>new Response(new ReadableStream({start(c){c.enqueue(data.slice(0,17));c.enqueue(data.slice(17));c.close();}}),{headers:{'Content-Type':'application/octet-stream','Content-Length':String(data.length)}});
+	assert.deepEqual(await request('prepare',new Uint8Array(9)),data);
+}
 async function testRestoreUi(){
 	const {mountHistoryRestore}=require('../configurator/manager-history-restore.js');
 	const rows=[{id:1,flags:3,name:'現用'},{id:2,flags:4,name:'保護'},{id:3,flags:0,name:'旧履歴'}];
@@ -61,4 +88,50 @@ async function testRestoreUi(){
 	f=fixture();let release;const cipher=Uint8Array.of(0xc3,1,42);u=mount(f,rows,()=>new Promise(r=>release=r));u.destination.value='0';u.destination.onchange();const work=u.prepare.onclick();u.ui.clear();release(cipher);await work;assert(cipher.every(x=>!x));assert.equal(f.calls.length,0);assert.equal(u.root.children.length,0);assert.equal(u.diff.children.length,0);assert.equal(u.destination.children.length,0);assert(f.aborted);
 	f=fixture();u=mount(f);u.destination.value='0';u.destination.onchange();f.mode='delay';const pending=u.prepare.onclick();await Promise.resolve();u.ui.clear();f.resolve();await pending;assert(u.buffers.every(b=>b.every(x=>!x)));assert.equal(u.root.children.length,0);
 }
-(async()=>{testPreview();await testClient();await testHttp();await testRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+async function testOwnerRestore(){
+	const fs=require('node:fs'),vm=require('node:vm');
+	const {mountHistoryRestore}=require('../configurator/manager-history-restore.js');
+	const node=tag=>({tag,textContent:'',value:'',children:[],checked:false,disabled:false,append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this[k]=v;}});
+	const root=node('main'),restoreRoot=node('section');root.ownerDocument=restoreRoot.ownerDocument={createElement:node};
+	const calls=[],beforeOperations=[],panels=[];const context={window:{isSecureContext:true},location:{protocol:'https:'},Uint8Array,TextEncoder,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{calls.push(path);const reply=path.endsWith('owner-login-begin')?Uint8Array.of(1,0,0,0):new Uint8Array(0);return new Response(reply,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(reply.length)}});}};
+	const mountOwner=vm.runInNewContext(fs.readFileSync('configurator/manager-owner.js','utf8')+'\nmountOwner;',context);
+	const options={beforeOperation:i=>beforeOperations.push(i),openHistoryRestore:close=>{
+		const f=fixture(),ui=mountHistoryRestore(restoreRoot,f.client,7,[{id:1,flags:3,name:'現用'},{id:2,flags:4,name:'保護'},{id:3,flags:0,name:'旧履歴'}],()=>Uint8Array.of(0xc3,1,42),close);
+		const panel={f,ui,close,button:restoreRoot.children.at(-1)};panels.push(panel);return ui;
+	}};
+	const csrf='0123456789abcdef0123456789abcdef';
+	const owner=mountOwner(root,csrf,options),password=root.children[2],buttons=root.children.slice(6,-1),open=buttons.at(-1);
+	assert.equal(open.textContent,'履歴の復元へ');assert(open.disabled);await open.onclick();assert.equal(panels.length,0);
+	password.value='test passphrase';await buttons[6].onclick();assert(!open.disabled);await open.onclick();assert(buttons.every(b=>b.disabled));
+	const first=panels[0];assert.equal(first.button.textContent,'復元画面を終了');assert(!first.button.disabled);first.button.onclick();assert.equal(restoreRoot.children.length,0);assert(first.f.aborted);assert(!open.disabled);
+	await open.onclick();first.close();assert(buttons.every(b=>b.disabled));const second=panels[1];
+	const [,,label,prepare,,,,,,cancel]=restoreRoot.children;const destination=label.children[0];destination.value='0';destination.onchange();await prepare.onclick();assert(second.button.disabled);second.button.onclick();assert(buttons.every(b=>b.disabled));assert.equal(second.f.client.state(),'reserved');await cancel.onclick();assert(!second.button.disabled);second.button.onclick();assert(!open.disabled);assert.equal(restoreRoot.children.length,0);
+	await open.onclick();const third=panels[2];third.f.mode='bad-preview';const [,,label3,prepare3]=restoreRoot.children;label3.children[0].value='0';label3.children[0].onchange();await prepare3.onclick();assert(third.button.disabled);third.button.onclick();assert(buttons.every(b=>b.disabled));
+	owner.clear();assert(third.f.aborted);assert.equal(restoreRoot.children.length,0);assert(buttons.every(b=>b.disabled));assert.equal(password.value,'');third.close();assert(buttons.every(b=>b.disabled));
+	const disabledRoot=node('main');disabledRoot.ownerDocument=root.ownerDocument;mountOwner(disabledRoot,csrf);assert(!disabledRoot.children.some(e=>e.textContent==='履歴の復元へ'));
+	context.location.protocol='http:';const insecure=node('main');insecure.ownerDocument=root.ownerDocument;mountOwner(insecure,csrf,options);const insecureOpen=insecure.children.at(-2);assert(insecureOpen.disabled);await insecureOpen.onclick();assert.equal(panels.length,3);
+	assert.deepEqual(calls,['/api/v1/owner-login-begin','/api/v1/owner-authenticate']);assert(beforeOperations.includes(-1));
+}
+async function testBackupRestoreUi(){
+	const {mountHistoryRestoreFromBackup}=require('../configurator/manager-history-restore.js');
+	const rows=[{id:1,flags:3,name:'現用'},{id:2,flags:4,name:'保護'},{id:3,flags:0,name:'旧履歴'}];
+	function node(tag){return {tag,textContent:'',_value:'',files:[],get value(){return this._value;},set value(v){this._value=v;if(!v&&this.type==='file')this.files=[];},children:[],checked:false,disabled:false,append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this[k]=v;}};}
+	function mount(){
+		const f=fixture(),root=node('main'),doc={createElement(tag){const e=node(tag);e.ownerDocument=doc;return e;}};root.ownerDocument=doc;let count=0,closed=0,valid=true,fail=false;const buffers=[];
+		const cryptoAdapter={MAX_CIPHER:10,MAX_KEY:10,async prepareHistoryRestoreTransfer(opts){++count;buffers.push(opts.cipher);if(opts.keyData)buffers.push(opts.keyData);assert.equal(opts.entryId,20);assert.equal(opts.revision,7);assert.equal(opts.destination,0);assert(opts.isCurrent(7,0));assert(!opts.isCurrent(8,0));assert.equal(opts.passphrase,'test only');assert.deepEqual([...opts.cipher],[0xc3,1,1]);if(opts.method==='key')assert.deepEqual([...opts.keyData],[0xc5,1]);else assert.equal(opts.keyData,null);if(fail)throw Error('mock decryption failure');return opts.encryptEntry(Uint8Array.of(1,2),7,0);}};
+		const ui=mountHistoryRestoreFromBackup(root,f.client,7,rows,{cryptoAdapter,isCurrent:()=>valid,encryptEntry:async(entry,r,d)=>{assert.deepEqual([...entry],[1,2]);assert.equal(r,7);assert.equal(d,0);const data=Uint8Array.of(0xc3,1,42);buffers.push(data);return data;}},()=>++closed);
+		const [fields,panel]=root.children,[,fileLabel,methodLabel,keyLabel,passwordLabel,sourceLabel]=fields.children;
+		const [file,method,key,password,source]=[fileLabel,methodLabel,keyLabel,passwordLabel,sourceLabel].map(x=>x.children[0]);
+		const [,,label,prepare,status,,,,,cancel]=panel.children,destination=label.children[0],close=panel.children.at(-1);
+		const select=(e,bytes)=>{const data=Uint8Array.from(bytes);e.value='fixture';e.files=[{size:data.length,arrayBuffer:async()=>data.buffer}];e.onchange();return data;};
+		function fill(mode='passphrase'){method.value=mode;method.onchange();const cipher=select(file,[0xc3,1,1]);if(mode==='key')select(key,[0xc5,1]);password.value='test only';password.oninput();source.value='20';source.oninput();destination.value='0';destination.onchange();return cipher;}
+		return {root,f,ui,file,method,key,password,source,fields,prepare,status,cancel,close,select,fill,buffers,get count(){return count;},get closed(){return closed;},set fail(v){fail=v;},set valid(v){valid=v;}};
+	}
+	for(const mode of ['passphrase','key']){
+		const u=mount();assert(u.prepare.disabled);const cipher=u.fill(mode);assert(!u.prepare.disabled);assert.equal(u.key.disabled,mode==='passphrase');await u.prepare.onclick();assert.equal(u.count,1);assert.deepEqual(u.f.calls,['prepare']);assert(u.fields.disabled);assert(u.close.disabled);assert.equal(u.file.value,'');assert.equal(u.key.value,'');assert.equal(u.password.value,'');assert(cipher.every(x=>!x));assert(u.buffers.every(b=>b.every(x=>!x)));await u.cancel.onclick();u.close.onclick();assert.equal(u.closed,1);assert.equal(u.root.children.length,0);
+	}
+	let u=mount();u.fill();u.source.value='0';u.source.oninput();assert(u.prepare.disabled);u.source.value='20';u.source.oninput();u.select(u.file,new Uint8Array(11));assert(u.prepare.disabled);u.fill();u.fail=true;await u.prepare.onclick();assert.equal(u.count,1);assert.equal(u.f.calls.length,0);assert(!u.fields.disabled);assert.match(u.status.textContent,/準備に失敗/);assert(u.prepare.disabled);u.fill();u.fail=false;await u.prepare.onclick();assert.equal(u.count,2);assert.deepEqual(u.f.calls,['prepare']);u.ui.clear();
+	u=mount();u.fill();let release;const late=Uint8Array.of(0xc3,1,1);u.file.files=[{size:3,arrayBuffer:()=>new Promise(r=>release=r)}];const task=u.prepare.onclick();u.ui.clear();release(late.buffer);await task;assert(late.every(x=>!x));assert.equal(u.count,0);assert.equal(u.f.calls.length,0);assert.equal(u.root.children.length,0);
+	u=mount();u.fill();u.valid=false;await u.prepare.onclick();assert.equal(u.count,0);assert.equal(u.f.calls.length,0);assert(!u.fields.disabled);u.ui.clear();
+}
+(async()=>{testPreview();await testClient();await testHttp();await testHttpStream();await testRestoreUi();await testOwnerRestore();await testBackupRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});

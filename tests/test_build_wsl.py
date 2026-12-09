@@ -139,6 +139,14 @@ fi
 		for f in files: self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(), sums['./'+f.name])
 		return latest
 
+	def test_archive_in_parent_repository(self):
+		archive = self.root/'archive'
+		shutil.copytree(self.root/'scripts', archive/'scripts')
+		result = subprocess.run(['sh', str(archive/'scripts/build-wsl.sh'), '--repo', str(archive), 'm4'], cwd=archive, env=self.env, text=True, capture_output=True)
+		self.assertNotEqual(result.returncode, 0)
+		self.assertIn('Not a KeyCore Git worktree root', result.stderr)
+		self.assertFalse((archive/'build').exists())
+
 	def test_basic_and_failure(self):
 		result = self.run_build('basic')
 		self.assertEqual(result.returncode, 0, result.stdout+result.stderr)

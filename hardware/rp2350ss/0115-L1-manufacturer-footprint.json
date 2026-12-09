@@ -1,0 +1,23 @@
+{
+  "status": "unplaced candidate; verify pin orientation and courtyard before use",
+  "source": "https://abracon.com/datasheets/AOTA-B201610S3R3-101-T.pdf",
+  "padSizeMm": [
+    1,
+    1.6
+  ],
+  "centerSpacingMm": 2,
+  "pads": [
+    {
+      "number": "1",
+      "x": -1,
+      "y": 0,
+      "net": "1V1"
+    },
+    {
+      "number": "2",
+      "x": 1,
+      "y": 0,
+      "net": "VREG_LX"
+    }
+  ]
+}

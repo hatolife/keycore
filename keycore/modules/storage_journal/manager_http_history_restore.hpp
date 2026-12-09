@@ -1,9 +1,11 @@
 #pragma once
 #include <manager_history_backup_restore.hpp>
+#include <manager_history_restore_context.hpp>
 #include <keycore/manager_http_router.hpp>
 #include <algorithm>
 namespace keycore {
 // 選択式の単一履歴復元境界。Portは個体信頼・事前バックアップを検査し、認証暗号の完全性検証後だけKCE v1/v2を借用させる。
+// Portは同じ復元対象に対する事前バックアップ確認と認証暗号の検証を行う。確認は再評価可能で副作用を持たない。
 // 平文HTTP復元経路を持たない。Portの復号器が成立しない構成ではルートを登録しない。
 template<class Store,class Port,std::size_t MaxCipher=8192> class ManagerHttpHistoryRestore {
 	using S=ManagerHttpStatus;
@@ -12,7 +14,8 @@ template<class Store,class Port,std::size_t MaxCipher=8192> class ManagerHttpHis
 	using Restore=ManagerHistoryBackupRestore<Store>;
 	Restore& restore_; ManagerAccess& access_; ManagerOwnerSession& owner_; Port& port_;
 	ManagerHttpPeer peer_{},response_{};
-	std::uint32_t session_=0,revision_=0,started_=0,attempt_=0;
+	ManagerHistoryRestoreContext context_{};
+	std::uint32_t started_=0,attempt_=0;
 	std::uint64_t target_=0;
 	R result_=R::Idle;
 	enum class Reply { None, Prepare, Auth, Commit, Status, Cancel };
@@ -26,11 +29,11 @@ template<class Store,class Port,std::size_t MaxCipher=8192> class ManagerHttpHis
 		return 10;
 	}
 	bool allowed(const ManagerHttpPeer& p,std::uint32_t now){ return p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.mode()==ManagerMode::Secure && p.generation==access_.generation() && owner_.sessionId(p.channel,now); }
-	bool same(const ManagerHttpPeer& p,std::uint32_t now){ return target_ && allowed(p,now) && peer_.channel==p.channel && peer_.generation==p.generation && owner_.sessionId(p.channel,now)==session_; }
-	bool guard(){ return same(peer_,port_.clock()) && port_.restoreAllowed(peer_,revision_); }
+	bool same(const ManagerHttpPeer& p,std::uint32_t now){ return target_ && allowed(p,now) && peer_.channel==p.channel && peer_.generation==p.generation && owner_.sessionId(p.channel,now)==context_.session; }
+	bool guard(){ return same(peer_,port_.clock()) && port_.restoreAllowed(context_); }
 	void clearReply(){ response_={}; reply_=Reply::None; attempt_=0; }
 	void abort(){ restore_.cancel(); result_=R::Aborted; delivered_=false; }
-	void clear(){ abort(); peer_={}; session_=revision_=started_=0; target_=0; result_=R::Idle; clearReply(); }
+	void clear(){ abort(); peer_={}; context_={}; started_=0; target_=0; result_=R::Idle; clearReply(); }
 	void reply(const ManagerHttpPeer& p,Reply r){ response_=p; reply_=r; }
 	// KCRP v1の差分は現在の改訂、容量、上限、各ID・属性・名称のみ。生の設定画像は含めない。
 	static bool preview(const typename Restore::Preview& v,std::uint64_t id,std::uint8_t* out,std::size_t cap,std::size_t& n){
@@ -65,13 +68,14 @@ public:
 			if(restore_.pending()){ return S::Busy; }
 			if(r.body.size<=8 || r.body.size>MaxCipher+8 || !out || cap<832){ return S::Invalid; }
 			const auto revision=static_cast<std::uint32_t>(read(r.body.data,4)),destination=static_cast<std::uint32_t>(read(r.body.data+4,4));
-			if(!revision || !(static_cast<unsigned char>(r.body.data[8])&0x80) || !port_.restoreAllowed(p,revision)){ return S::Denied; }
-			clear(); peer_=p; session_=owner_.sessionId(p.channel,now); revision_=revision; started_=now;
+			const ManagerHistoryRestoreContext context{restore_.deviceId(),p.channel,p.generation,owner_.sessionId(p.channel,now),revision,destination};
+			if(!context.valid() || !(static_cast<unsigned char>(r.body.data[8])&0x80) || !port_.restoreAllowed(context)){ return S::Denied; }
+			clear(); peer_=p; context_=context; started_=now;
 			// 復号器は完全性検証を済ませた画像だけを一度借用させ、借用終了時に秘密を消去する。
 			typename Restore::Preview view{}; std::uint64_t id=0; I status=I::Invalid; bool visited=false,duplicate=false;
 			auto clock=[&](){ return port_.clock(); };
-			auto permit=[&](){ return allowed(p,clock()) && owner_.sessionId(p.channel,clock())==session_ && clock()-started_<30000u && port_.restoreAllowed(p,revision); };
-			const bool decoded=port_.decryptSingle(reinterpret_cast<const std::uint8_t*>(r.body.data+8),r.body.size-8,[&](const auto& entry){
+			auto permit=[&](){ return allowed(p,clock()) && owner_.sessionId(p.channel,clock())==context_.session && clock()-started_<30000u && port_.restoreAllowed(context_); };
+			const bool decoded=port_.decryptSingle(context_,reinterpret_cast<const std::uint8_t*>(r.body.data+8),r.body.size-8,[&](const auto& entry){
 				if(visited){ duplicate=true; return false; } visited=true;
 				if(!permit()){ return false; }
 				status=restore_.prepareSingle(p,revision,entry,destination,view,id,clock,permit); return status==I::Ready;
