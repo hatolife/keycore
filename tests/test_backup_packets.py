@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from backup_packets import validate_envelope, public_key_envelope, MAX_CIPHERTEXT
+from backup_packets import validate_envelope, public_key_envelope, symmetric_key_envelope, MAX_CIPHERTEXT
 
 
 class PacketTest(unittest.TestCase):
@@ -43,6 +43,19 @@ class PacketTest(unittest.TestCase):
 		for bad in (key+body, password+body, key+password+body[:-1], key+password+password+body, key+password+body+b"\x00"):
 			with self.assertRaises(ValueError):
 				public_key_envelope(bad)
+
+	def test_symmetric_key_selection(self):
+		# 複数受信者・パケット順序・部分長の有無にかかわらず本文を変更しない。
+		key = b"\x84\x01\x03"
+		password = b"\x8c\x01\x04"
+		for body in (b"\xd2\x02\x01x", b"\xd2\xe9\x01" + b"x"*511 + b"\x00"):
+			for data in (key+password+body, password+key+body, key+password+key+body):
+				selected = symmetric_key_envelope(data)
+				self.assertEqual(selected, password+body)
+				validate_envelope(selected, False, True)
+			for bad in (key+body, password+body, key+password+body[:-1], key+password+password+body, key+password+body+b"\x00"):
+				with self.assertRaises(ValueError):
+					symmetric_key_envelope(bad)
 
 	def test_gpg_messages(self):
 		# GnuPGの実出力で3方式・短い確定長・長い部分長を検査する。
