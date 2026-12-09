@@ -103,7 +103,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0030](0030-entropy.md) | M4 | RP2040の乱数生成強化・物理キー入力による追加エントロピー (A/C) | 作業中 | Vault試験CA往復9・CSR/外部鍵5・CTAP40・ARM3構成・収集UI合格。本番CA/旧形式・製品通信・実機残り。 | [0089](0089-expansion.md) |
 | [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP・混合パスフレーズ経路分離合格。保護鍵キャッシュ・実file://・製品転送残り。 | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り | [0031](0031-encrypted-backup.md) |
-| [0033](0033-secret-memory-lifecycle.md) | M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP/TLS鍵失効・乱数失敗時消去・用途限定解除世代を局所検証。製品統合・実機残り。 | [0031](0031-encrypted-backup.md) |
+| [0033](0033-secret-memory-lifecycle.md) | M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP/TLS鍵失効・用途限定解除世代・履歴復元画面の終了時参照破棄を局所検証。製品統合・実機残り。 | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | M3/M4 | キーボード設定の世代管理・試験適用・復元 (D) | 完了 | 基本履歴管理・差分表示・RAM試験適用/復帰・ホスト/ARM完了。v2拡張0082、実ブラウザ0022、実機0067/0072/0073。 | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | M4 | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | KCH/KCE復元・差分UI・OpenPGP転送準備・Secure選択Routerを検証。実暗号転送・製品画面/配線・実機残り。 | [0031](0031-encrypted-backup.md) |
 | [0036](0036-password-manager.md) | M4/M5 | KeyCore Managerのパスワードマネージャー機能（将来拡張） | 作業中 | PC側CSPRNGパスワード生成の共通処理・ホスト試験合格。保管庫方式・UI・認証/寿命連携残り。 | [0024](0024-local-management.md) |

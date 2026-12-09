@@ -72,7 +72,7 @@ function createHistoryRestoreClient(request,reauthenticate){
 // 信頼済みSecure画面から受け取った確定一覧と暗号化転送を使用する。ファイルの復号・個体確認・事前バックアップは呼出し側が担当する。
 function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
 	if(!Number.isInteger(revision)||revision<=0||revision>0xffffffff||!Array.isArray(entries)||!entries.length||entries.length>10||typeof prepareTransfer!=='function'||client.state()!=='idle'){throw Error('Invalid restore context');}
-	const rows=entries.map(x=>Object.freeze({id:x.id,flags:x.flags,name:x.name}));
+	const rows=entries.map(x=>Object.freeze({id:x.id,flags:x.flags,name:x.name}));entries=null;
 	if(rows.some(x=>!Number.isInteger(x.id)||x.id<=0||x.id>0xffffffff||!Number.isInteger(x.flags)||x.flags<0||x.flags>15||typeof x.name!=='string')||new Set(rows.map(x=>x.id)).size!==rows.length){throw Error('Invalid restore entries');}
 	const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
 	const destination=el('select'),label=el('label','復元先 '),prepare=el('button','復元候補を取得'),status=el('p','復元先を明示的に選択してください。'),diff=el('ul'),confirm=el('input'),confirmation=el('label',' 上記の変更を確認しました'),auth=el('button','再認証'),commit=el('button','物理承認後に確定'),cancel=el('button','予約を取消'),check=el('button','結果確認');
@@ -84,8 +84,14 @@ function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
 	let active=true,busy=false,done=false,view=null,matched=false;
 	function target(){if(destination.value==='')return null;const id=Number(destination.value);return String(id)===destination.value&&(id===0||rows.some(x=>x.id===id&&!(x.flags&14)))?id:null;}
 	function sync(){const s=client.state(),locked=!active||busy||done;destination.disabled=locked||s!=='idle';prepare.disabled=destination.disabled||target()===null;confirm.disabled=locked||!matched||s!=='reserved';auth.disabled=confirm.disabled||!confirm.checked;commit.disabled=locked||!matched||!confirm.checked||s!=='authorized';cancel.disabled=locked||!['reserved','authorized','cancelOnly'].includes(s);check.disabled=locked||!['pending','uncertain'].includes(s);}
-	function finish(message){done=true;view=null;matched=false;confirm.checked=false;diff.replaceChildren();destination.replaceChildren();status.textContent=message;}
-	function clear(){if(!active)return;active=false;view=null;matched=false;client.invalidate();root.replaceChildren();}
+	// 画面の終了時は取得済み名称・差分・転送処理への参照を手放す。GC内部の完全消去は保証しない。
+	function release(){view=null;matched=false;rows.length=0;prepareTransfer=null;confirm.checked=false;diff.replaceChildren();destination.replaceChildren();destination.value='';}
+	function finish(message){done=true;release();status.textContent=message;}
+	function clear(){
+		if(!active)return;active=false;release();status.textContent='';destination.onchange=confirm.onchange=null;destination.disabled=confirm.disabled=true;
+		for(const b of [prepare,auth,commit,cancel,check]){b.disabled=true;b.onclick=null;}
+		try{client.invalidate();}finally{root.replaceChildren();}
+	}
 	async function run(task,failure){if(!active||busy||done)return;busy=true;sync();try{await task();}catch(e){if(active)failure();}finally{busy=false;if(active)sync();}}
 	function show(v){
 		matched=v.before.length===rows.length&&v.before.every(x=>rows.some(y=>x.id===y.id&&x.flags===y.flags&&x.name===y.name));
@@ -98,7 +104,7 @@ function mountHistoryRestore(root,client,revision,entries,prepareTransfer){
 	function result(code){if(code===1){status.textContent='保存中。確定を再送せず結果を確認してください。';return;}finish(code===2?'保存完了。確定一覧を再取得してください。':code===3?'変更なし。確定一覧を再取得してください。':'未完了・結果不明 ('+code+')。再送せず本体を確認してください。');}
 	function unknown(){status.textContent='通信失敗。確定を再送せず結果を確認してください。';}
 	destination.onchange=confirm.onchange=sync;
-	prepare.onclick=()=>{if(prepare.disabled)return;const id=target();if(id===null)return;return run(async()=>{let cipher;try{status.textContent='暗号化転送を準備中。';cipher=await prepareTransfer(revision,id);if(!active)return;view=await client.prepare(revision,id,cipher);if(active)show(view);}finally{if(cipher instanceof Uint8Array)cipher.fill(0);}},()=>finish('準備失敗。再送せず確定一覧と接続を確認してください。'));};
+	prepare.onclick=()=>{if(prepare.disabled)return;const id=target();if(id===null)return;return run(async()=>{let cipher;try{status.textContent='暗号化転送を準備中。';cipher=await prepareTransfer(revision,id);if(!active)return;const prepared=await client.prepare(revision,id,cipher);if(active){view=prepared;show(view);}}finally{if(cipher instanceof Uint8Array)cipher.fill(0);}},()=>finish('準備失敗。再送せず確定一覧と接続を確認してください。'));};
 	auth.onclick=()=>{if(auth.disabled)return;return run(async()=>{const ok=await client.authenticate(view);if(active)status.textContent=ok?'再認証済み。新しい物理承認を行ってから確定してください。':'再認証失敗。予約を取消してください。';},()=>{status.textContent='再認証失敗。予約を取消してください。';});};
 	commit.onclick=()=>{if(commit.disabled)return;return run(async()=>{const code=await client.commit(view,true);if(active)result(code);},unknown);};
 	check.onclick=()=>{if(check.disabled)return;return run(async()=>{const code=await client.status();if(active)result(code);},unknown);};
