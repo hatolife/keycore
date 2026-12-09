@@ -179,3 +179,11 @@ R1を(5,9,270°)から(13,6.75,90°)へ移動。CC1 12.879→6.674 mm、CC2 2.47
 DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-group-study.json)。メーカー推奨ランドのL1を試験モデルに使用。8候補の局所試験ではC18表層1.117 mmが成立したがLX・PGND・水晶の一部未成立、全体配置も未成立。不採用。
 
 電源・QSPI追加試験: [電源](0116-power-repair-trials.json) / [QSPI](0116-qspi-keepout-trials.json) / [SD0接続候補](0116-qspi-clean-candidate.json)。VBUSはU5未接続、QSPIはSD3未接続・SCLK長増加のため不採用。14.8/15.4 mmの一括幅比較は実行時間上限で未完了。現行PCBはCC修復版を維持する。
+
+## 0116 発振/C18の局所成立候補（不採用・比較用）
+
+[モデル・配線](0116-clock-priority-candidate.json) / [KiCad PCB](0116-clock-priority-candidate.kicad_pcb) / [各層SVG](0116-clock-priority-candidate-layers.svg) / [表面SVG](0116-clock-priority-candidate-front.svg)。14.8 mm、局所14/14、C18表層1.263 mm。3V3残U1.38/U3.14の2端子で上位ゲート停止。L1旧暫定ランド、全ネット・電源面・正式DRC未成立、製造不可。現行PCBを置換しない。水晶保護は独自ルータで適用し、KiCad側等価ルールは未実装。
+
+幅比較: [14.8/+2.54](0116-width-14.8-shift-2.54.json) / [15.4/0](0116-width-15.4-shift-0.json) / [15.4/+2.54](0116-width-15.4-shift-2.54.json)。一括試験ではなく各条件上位3候補を比較済み。全体配置は未成立。
+
+再現: `node reproduce-clock-0116.cjs`（比較用ファイルのみ生成）、`node reproduce-clock-0116.cjs 15.4 0`（指定幅・U1移動量の上位3候補を探索）。
