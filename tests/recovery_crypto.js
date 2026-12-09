@@ -15,6 +15,27 @@ const fingerprint=dir=>gpg(dir,['--with-colons','--list-keys']).toString().split
 function gpgDecrypt(dir,cipher,pwd){
 	const file=path.join(temp,'encrypted.pgp');fs.writeFileSync(file,cipher);return gpg(dir,['--passphrase-fd','0','--output','-','--decrypt',file],Buffer.from(pwd+'\n'));
 }
+// 実OpenPGP復号・ファイル選択・復元クライアントを接続し、個体拘束Portだけを模擬する。
+async function testRestoreFile(cipher,one,method,passphrase,keyData=null){
+	const {mountHistoryRestoreFromBackup,createHistoryRestoreClient}=require('../configurator/manager-history-restore.js');
+	const rows=[{id:1,flags:3,name:'current'}],calls=[],buffers=[];let closed=0,borrowed=null;
+	function node(tag){return {tag,ownerDocument:doc,textContent:'',value:'',files:[],children:[],checked:false,disabled:false,append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this[k]=v;}};}
+	const doc={createElement:node},uiRoot=node('main');
+	const request=async(op,body)=>{
+		calls.push(op);buffers.push(body);
+		if(op==='cancel')return new Uint8Array(0);
+		assert.equal(op,'prepare');const v=new DataView(body.buffer,body.byteOffset,body.byteLength);assert.equal(v.getUint32(0,true),22);assert.equal(v.getUint32(4,true),0);assert.deepEqual([...body.subarray(8)],[0xc3,1,42]);
+		const out=new Uint8Array(152),w=new DataView(out.buffer);out.set([75,67,82,80,1,1,2,0]);w.setBigUint64(8,19n,true);w.setUint32(16,22,true);w.setUint32(20,3000,true);w.setUint32(24,4000,true);out.set([3,3,3,3],28);
+		for(const [i,id,flags,name] of [[0,1,3,'current'],[1,1,3,'current'],[2,23,0,'restore']]){const off=32+40*i,b=encoder.encode(name);w.setUint32(off,id,true);out[off+4]=flags;out[off+5]=b.length;out.set(b,off+8);}return out;
+	};
+	const client=createHistoryRestoreClient(request,async()=>false);
+	const cryptoAdapter={MAX_CIPHER:adapter.MAX_CIPHER,MAX_KEY:adapter.MAX_KEY,async prepareHistoryRestoreTransfer(opts){buffers.push(opts.cipher);if(opts.keyData)buffers.push(opts.keyData);return adapter.prepareHistoryRestoreTransfer(opts);}};
+	const ui=mountHistoryRestoreFromBackup(uiRoot,client,22,rows,{cryptoAdapter,isCurrent:(r,d)=>r===22&&d===0,encryptEntry:async(entry,r,d)=>{assert.deepEqual(entry,one);assert.equal(r,22);assert.equal(d,0);borrowed=entry;return Uint8Array.of(0xc3,1,42);}},()=>++closed);
+	const [fields,panel]=uiRoot.children;const [file,mode,key,password,source]=fields.children.slice(1,6).map(x=>x.children[0]);const destination=panel.children[2].children[0];
+	mode.value=method;mode.onchange();file.files=[new Blob([cipher])];file.onchange();if(keyData){key.files=[new Blob([keyData])];key.onchange();}password.value=passphrase;password.oninput();source.value='20';source.oninput();destination.value='0';destination.onchange();
+	assert(!panel.children[3].disabled);await panel.children[3].onclick();assert.equal(client.state(),'reserved');assert.deepEqual(calls,['prepare']);assert.equal(password.value,'');assert(borrowed.every(x=>!x));assert(buffers.every(b=>b.every(x=>!x)));
+	await panel.children[9].onclick();panel.children.at(-1).onclick();assert.equal(closed,1);assert.equal(uiRoot.children.length,0);ui.clear();
+}
 async function main(){
 	// 既存Python版から実文書を生成して、暗号化の前後でバイト一致を検査する。
 	const fixture=spawnSync('python3',['-c',"from selective_backup import export; from test_keymap_history import History,image,DATE; from test_credential_inventory import record; import sys; sys.stdout.buffer.write(export(['keyboard','inventory'], History(image(4),'試験',saved_at=DATE),dict(version=1,items=[record()])))"],{env:{...process.env,PYTHONPATH:[path.join(root,'tools'),path.join(root,'tests')].join(path.delimiter)}});
@@ -55,6 +76,8 @@ async function main(){
 		await assert.rejects(adapter.prepareHistoryRestoreTransfer({...opts,encryptEntry:async entry=>{borrowed=entry;output=Uint8Array.of(0xc3,1,42);valid=false;return output;}}));assert(borrowed.every(b=>!b));assert(output.every(b=>!b));
 		await assert.rejects(adapter.prepareHistoryRestoreTransfer(opts));assert.equal(calls,1);
 		assert.deepEqual(await adapter.decrypt(cipher,'key',keyPassword,privateData),source);
+		await testRestoreFile(cipher,one,'key',keyPassword,privateData);
+		await testRestoreFile(await adapter.encrypt(source,[],password),one,'passphrase',password);
 	}
 	// 独立したGnuPG鍵・暗号文をブラウザ向け配布物で復号する。
 	gpg(homes[1],['--passphrase','test-only-gpg-key-passphrase','--quick-generate-key','KeyCore GnuPG test <gpg@example.invalid>','rsa2048','encr','1d']);
