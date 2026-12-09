@@ -116,3 +116,8 @@ main 221e36e35d0cfa7df3d7b0bde5e474ce3e59dcd8 の公開ソース1034ファイル
 main 2bf4ac3ea86f437ab4278ecfccfe0ea300ed42c8 のソースartifact 16229958363（生成37e4e18599c8933d1b17cfbdf82c9db48f207d26、ZIP SHA256 4d8077b99da54dc443fca2fe564bbc7bea61a5aeddbd489e1a7b624d53ed6144、内部SHA256合格）を取得し、1034ファイルのGit blobパス集約値FNV-1a 64bit ef6ad18e9ea9c65eでGit treeと一致。GCC/Clang C++14 ASan/UBSanのSS44設定/履歴HTTPページ各2/2合格。Node関連画面/Codec 9スクリプト、Chromium実DOM・32表示条件、生成同期2件・issue索引検査合格。全体回帰・実HTTP/実機受入ではない。
 
 生成専用[run 48190268677](https://github.com/hatolife/keycore/actions/runs/48190268677) 成功。artifact 16230627539、ZIP SHA256 b0ef1534e5c3bb024b654821c27b2c105354451206136c49f18a41dacc2be562、UF2 SHA256 9c34f3cd64727bef72dcabcd436222a1e592d5344e65219357188be23056af42、ELF SHA256 433771b85ccdef2b6f7faa518efd23eaf0dfbeeed3d1e548a694e8bd4bb8c846。ローカルでZIP/UF2ハッシュ、KCH v2更新境界3016ブロック、ELF再解析と添付レポート一致、8/16KiB予約を確認。Flash 772096/999424B（77.254%、前回比11008B増）、ALLOC RAM 244440/270336B、ヒープアドレス範囲17700B（両者変化なし）。個別フレーム2758件、最大6792B、無制限動的0。実機RAM予算・操作感・通常製品受入は未確定。0073の隔離評価候補を更新し、独立アンカー依存機能を有効化せず、状態は作業中。
+
+## 2026-12-09 全入力拡張の回帰範囲拡大
+
+- 7e7721e: test-local.shの全入力拡張構成を7件の限定実行から全CTestへ変更。履歴HTTP応答・OATHレコードの相互運用試験は一時ファイル経由とし、POSIX shで前段/後段の失敗を個別に検出する。正常系と各段の失敗・一時領域の削除を5ケースで確認。sh構文検査合格。変更済みスクリプトのローカルとmainのblob一致を確認。
+- source artifact 16229958363（main 2bf4ac3相当、外側・内側SHA256一致）でGCC 14.2、厳格警告の共通139/139・既定SS44 42/42・全入力拡張49/49 PASS。KCH/KCE、KCIXの相互運用、履歴HTTP/OATHレコード相互運用およびChromium設定画面試験も合格。一括host実行は実行枠上限で既定SS44のCTest途中までだったため、既定SS44全件を別途再実行した。固定ソースの一覧生成・--checkと現行README blob一致を確認。独立アンカー依存機能・通常製品既定値の変更なし。全体完走、Clang/サニタイザ全件、ARM再生成、実機は未実施。
