@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 既存M4回帰・計測ARM合格、可変長履歴の独立スタック必須化を検証。履歴/RAM予約のセッション終了を結合検証。通常製品配線/最新ARM/実機残り。実保護Storeは0114。
+進捗: 既存M4回帰・計測ARM合格、可変長履歴の独立スタック必須化を検証。履歴/RAM予約のセッション終了を結合検証。修正後ARM・全入力拡張49件合格。通常製品配線/実機残り。実保護Storeは0114。
 
 目的: 0019の初期共通UF2完了後に残るボード側の製品配線を担当する。既存初期構成の回帰を維持する。
 
@@ -167,3 +167,9 @@ run 48242474622はソース・ARM生成とも成功。artifact 16255886105のUF2
 ## 2026-12-09 履歴編集/RAM試験の通信断復旧
 
 28a3060/a01230a/bf7916bで予約応答不明時の再操作停止、RAM試験の予約/取消/確定不明の区別、終了配送時のみの旧予約失効を実装・回帰検証。詳細は[0082](0082-history-capacity.md)。生成UI同期、Node2スクリプト、Chromium DOM（模擬API）、GCC共通HTTP3/3、SS44既定ASan/UBSan 2/2合格。実HTTP/ARM/実機および製品既定化は未完了。機密経路・承認・Flash配置を変更しない。
+
+## 2026-12-09 履歴通信断復旧のM4非計測版再生成
+
+[run 48279543251](https://github.com/hatolife/keycore/actions/runs/48279543251) 成功。main 53578bb1a4183168c1684011bbe4a4542f5ab0af、生成commit 7be6968f08f5e2f34964cc525aea1dc9c9d98022、artifact 16270228771、ZIP SHA256 22f0117f967df9154ed151baa439a6ccc3126e6da3ecd0b550f1eb3035908f43、UF2 SHA256 a549f37802d658f57a0ef2c45581e45e3695cea60ac0afa37b41674decf41bab、ELF SHA256 bfbacaa5b48ad99c552bed5d1631835b38b8757ce447a50e42469757d81bbf8a。48KiB更新境界3089ブロック合格。UF2/ELF資源JSONを再生成して一致。Flash 790784/999424B、ALLOC RAM 237636/270336B、ヒープアドレス範囲24504B、core0/core1予約8192/16384B。実行時高水位ではない。
+
+全入力拡張SS44 GCC ASan/UBSan・厳格警告CTestを分割実行し32+17=49/49 PASS。source artifact 16271028406の外側/内側SHA256を照合し、試験時のkeycore/・keyboards/ss44/・configurator/と生成元が一致。tests/の差はtest_build_ss44_initial.pyの追加のみ。生成UI・issue一覧同期検査合格。通常版への既定化、実機高水位・実通信・電断等は未受入。計測版は別生成物を使用する。
