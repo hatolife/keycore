@@ -144,8 +144,12 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		for(const k of prior.keepouts||[])keepouts.push(geom({poly:k.polygon,r:0,net:"KEEP",mask:6,kind:"keepout",tag:k.tag}));
 		for(const k of prior.topKeepouts||[])topKeepouts.push(geom({poly:k.polygon,r:0,net:"KEEP",mask:1,kind:"keepout",tag:k.tag}));
 		// 既存の非対象銅箔は全て固定する。接続性は末尾の幾何学検査で再計算する。
-		for(const t of prior.tracks)if(!repair.has(t.net))addTrack(t.net,layers.indexOf(t.layer),t.a,t.b,t.width,t.kind);
-		for(const v of prior.vias)if(!repair.has(v.net))addVia(v.net,v.c,v.kind);
+		const extend=new Set(options.repairExtendNets||[]);
+		for(const n of extend)if(!repair.has(n))throw Error("invalid repair extension "+n);
+		for(const t of prior.tracks)if(!repair.has(t.net)||extend.has(t.net))addTrack(t.net,layers.indexOf(t.layer),t.a,t.b,t.width,t.kind);
+		for(const v of prior.vias)if(!repair.has(v.net)||extend.has(v.net))addVia(v.net,v.c,v.kind);
+		// 同一モデルの既存接続グループを引継ぎ、末尾の独立検査で実接続を再確認する。
+		for(const n of extend)for(const g of prior.connectionGroups[n]||[])for(const tag of g.slice(1))preConnected.push([n,g[0],tag]);
 		for(const tag of prior.groundStitch||[])stitch.add(tag);
 		for(const tag of options.repairGroundTags||[]){
 			const p=getPad(tag);if(!p||p.net!=="GND"||p.mask!==1)throw Error("invalid repair ground "+tag);
@@ -158,9 +162,9 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		// CC等の低速信号では、必要な端子だけに表層スタブ＋通常ビアを追加できる。
 		// 高速バスの試験ではU1のパッド座標系で引出しを試す。品質の合格は別途判定する。
 		for(const tag of options.repairQfnEscapes||[]){
-			const p=getPad(tag);if(!p||p.f.ref!=="U1"||!repair.has(p.net))throw Error("invalid QFN escape "+tag);
-			const u=p.p.x,v=p.p.y,rad=+p.p.n%2?[2.62,2.12,2.35,2.5]:[2.12,2.62,2.35,2.5];let ok=false;
-			for(const rr of [...rad,4.22,4.6,4.95,5.25]){
+			const p=getPad(tag);if(!p||!["U1","U3"].includes(p.f.ref)||!repair.has(p.net))throw Error("invalid QFN escape "+tag);
+			const u=p.p.x,v=p.p.y,rad=p.f.ref==="U3"?[2.15,2.4,2.65,2.9,3.15]:+p.p.n%2?[2.62,2.12,2.35,2.5,4.22,4.6,4.95,5.25]:[2.12,2.62,2.35,2.5,4.22,4.6,4.95,5.25];let ok=false;
+			for(const rr of rad){
 				for(const sh of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+sh]:[u+sh,Math.sign(v)*rr];if(addEscape(p,world(p.f,...xy),"repair-qfn-escape")){ok=true;break}}
 				if(ok)break;
 			}
