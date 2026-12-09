@@ -330,3 +330,8 @@ source artifact 16289371739の対象4ファイルの変更前blobを現行main�
 通常ManagerのFlash保存予約で応答を取得できない場合、RAMの取得済み画像を保持し、再予約・編集・確定を停止する。共有Coordinatorに予約が残る間はconfiguration読戻しがBusyとなるため復旧せず、正常な読戻し後に取得画像を新しい現用RAM画像として表示して明示再操作を許可する。Flash保存済みとはみなさない。既存の物理承認・予約期限・Flash操作・通常製品の既定構成を変更しない。
 
 source artifact 16345658199の内部SHA256を照合し、対象4ファイルの変更前blobがmainと一致することを確認。KCHI v1/v2の追加Node回帰が旧HTMLで各失敗、修正後各PASS。予約応答消失・残存予約中の再読込み失敗・再操作拒否・解除後読戻し・v1の外部RAM変更時の再取得を検証。Chromium DOM/CSS/CSP試験、正式HTML再生成/--check合格。索引は並行0116の進捗を補完して正式生成/--checkを実行し、対象mainのREADME blob 8a23194と一致。先頭メタデータは維持。実ARM・実HTTP/USB・実機は未実施。製品既定化等は残るため作業中を維持する。
+
+### 保存予約のC++結合回帰
+
+- KCHI v1の実HTTPページ/共有Coordinator結合試験で保存予約中の読戻し503、取消後の現用RAM全バイト一致、Flash非書込みを確認。KCHI v2の実履歴API・設定API・共有Coordinator結合試験で配送失敗直後の予約解除、配送済み応答消失相当の予約保持、29999/30000msの期限境界、Flash非書込みを確認。
+- source artifact 16345658199を使用し、対象2試験ファイルの変更前blobをmainと照合。GCC C++14、厳格警告、ASan/UBSan、SS44全入力拡張構成のss44_manager_configuration_page、ss44_compact_history_port、ss44_manager_history_page各1/1合格。索引は0116の並行更新分の先頭メタデータを補完して正式再生成・--checkを実行し、対象mainのREADME blob c3f6bacと一致。実ARM・実機・通常製品既定化は未完了。

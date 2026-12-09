@@ -139,6 +139,11 @@ void testPage(){
 	CHECK(f.flash.operations==operations && f.master.danceCount()==2 && f.actions[0].usage==10);
 	CHECK(Fixture::body(f.call("history-save-prepare-edit",candidate),403).empty());
 	CHECK(Fixture::body(f.call("history-save-prepare-edit",next.substr(1)),400).empty());
+	// 保存予約の応答を失った場合、取消まで現用RAMの再読込みを拒否する。
+	id=Fixture::body(f.call("history-save-prepare-edit",next),200); CHECK(id.size()==8);
+	CHECK(Fixture::body(f.call("configuration"),503).empty());
+	CHECK(Fixture::body(f.call("history-cancel",id),200).empty());
+	CHECK(Fixture::body(f.call("configuration"),200)==next && f.flash.operations==operations);
 	id=Fixture::body(f.call("history-save-prepare-edit",next),200); CHECK(id.size()==8);
 	CHECK(Fixture::body(f.call("history-commit",id),200)==std::string(1,4)); CHECK(f.flash.operations==operations);
 	id=Fixture::body(f.call("history-save-prepare-edit",next),200); CHECK(id.size()==8 && f.coordinator.physical(3,f.link.now));
