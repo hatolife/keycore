@@ -1,5 +1,9 @@
 import importlib.util
+import os
 from pathlib import Path
+import runpy
+import shlex
+import subprocess
 import tempfile
 import unittest
 
@@ -66,6 +70,23 @@ class StageRuntimeMemoryTest(unittest.TestCase):
 						MODULE.stage(root)
 					for name,text in files.items():
 						self.assertEqual((root/name).read_text(),text)
+
+	@unittest.skipUnless(os.environ.get('PICO_FIDO_DIR'), 'set PICO_FIDO_DIR to the pinned public upstream')
+	def test_pinned_tinycbor_allocation(self):
+		# 固定版の実パーサーとステージ済み文字列複製をローカルで結合する。
+		repo = Path(__file__).resolve().parents[1]
+		tinycbor = Path(os.environ['PICO_FIDO_DIR']).resolve()/'pico-keys-sdk/third-party/tinycbor'
+		tree_hash = runpy.run_path(str(repo/'scripts/verify-upstream-archive.py'))['tree_hash']
+		self.assertEqual(tree_hash(tinycbor,excluded=('.picokeys_dep_source',)), 'a4720202b3cf8769b4d7cfaaacdcced89f19e2d4')
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			source = tinycbor/'src'
+			self.fixture(root,{MODULE.TINYCBOR_DUP:(source/'cborparser_dup_string.c').read_text(encoding='utf-8')})
+			MODULE.stage(root)
+			exe = root/'tinycbor-test'
+			cc = shlex.split(os.environ.get('CC','cc'))
+			subprocess.run(cc+['-std=c99','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer','-fno-pie','-no-pie','-I'+str(source),str(source/'cborparser.c'),str(root/MODULE.TINYCBOR_DUP),str(repo/'tests/tinycbor_runtime_oom.c'),'-o',str(exe)],check=True)
+			subprocess.run([str(exe)],check=True,timeout=10)
 
 	def test_invalid_no_partial_changes(self):
 		for changes in ({'src/fido/cbor.c':'unexpected'}, {'src/fido/credential.c':'unexpected'}, {'CMakeLists.txt':'unexpected'}, {'CMakeLists.txt':'if(KEYCORE_RUNTIME_LINKER)\nendif()\n'}, {'pico-keys-sdk/src/main.c':SOURCES['pico-keys-sdk/src/main.c']+'    serial_init();'}):

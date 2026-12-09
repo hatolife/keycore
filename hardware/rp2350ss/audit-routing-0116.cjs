@@ -57,14 +57,31 @@ function auditRouting(M,R){
 	const graphs=new Map();
 	for(const n of nets){const g=graphFor(n);graphs.set(n,g);let worst=null,unreachable=0;
 		if(n!=="GND")for(let i=0;i<g.ps.length;i++)for(let j=0;j<i;j++){const p=g.path(g.ps[i],g.ps[j]);if(!p){unreachable++;continue}if(p.detour!==null&&(!worst||p.detour>worst.detour))worst={a:g.ps[i].tag,b:g.ps[j].tag,...p}}
-		reports[n]={pads:g.ps.length,segments:g.tracks.length,vias:g.vias.length,lengthMm:round(g.tracks.reduce((s,t)=>s+len(t.a,t.b),0)),partialOverlapPairs:g.partialOverlapPairs,geometryGroups:R.connectionGroups[n]?.length??null,centerlineUnreachablePairs:n==="GND"?null:unreachable,worstDetour:worst};
+		reports[n]={pads:g.ps.length,segments:g.tracks.length,vias:g.vias.length,lengthMm:round(g.tracks.reduce((s,t)=>s+len(t.a,t.b),0)),partialOverlapPairs:g.partialOverlapPairs,geometryGroups:(R.copperConnectionGroups||R.connectionGroups)[n]?.length??null,effectiveGroups:R.connectionGroups[n]?.length??null,centerlineUnreachablePairs:n==="GND"?null:unreachable,worstDetour:worst};
 	}
 	const requested=[["J1.A6","U5.1"],["J1.A7","U5.3"],["J1.B6","U5.1"],["J1.B7","U5.3"],["U5.6","R3.1"],["U5.4","R4.1"],["R3.2","U1.52"],["R4.2","U1.51"],["J1.A5","R1.1"],["J1.B5","R2.1"],["D1.1","U4.1"],["U4.1","C1.1"],["U4.5","C2.1"],["U1.48","L1.2"],["U1.50","C5.1"],["U1.47","C5.2"],["U1.23","C18.1"]];
 	for(const [a,b] of requested){const x=pads.find(p=>p.tag===a),y=pads.find(p=>p.tag===b);if(!x||!y||x.net!==y.net)throw Error(a+" "+b);paths[a+"→"+b]=graphs.get(x.net).path(x,y)}
 	const pairs=[];for(let i=0;i<8;i+=2){const a=requested[i].join("→"),b=requested[i+1].join("→"),p=paths[a],q=paths[b];pairs.push({a,b,deltaMm:p&&q?round(Math.abs(p.mm-q.mm)):null,transitions:p&&q?[p.transitions,q.transitions]:null,reviewTargetMm:.5,impedanceVerified:false})}
 	return {schemaVersion:1,method:"centerline graph; vertical via length excluded; copper-edge-only contacts may be missed; no plane/impedance/EMC analysis",netCount:nets.length,exactDuplicates:duplicates.length,netReports:reports,paths,usbPairs:pairs,underComponents:under,crystalSignalIntrusions:crystal,formalDRC:false};
 }
-module.exports={auditRouting};
+// 独立中心線監査に基づく暫定品質ゲート。規格適合や製造可否を保証しない。
+function reviewUsbGeometry(M,R,limits={}){
+	const maxDelta=limits.maxDeltaMm??.5,maxDetour=limits.maxDetour??2.5,maxTransitions=limits.maxTransitions??2;
+	if(![maxDelta,maxDetour,maxTransitions].every(Number.isFinite)||maxDelta<0||maxDetour<1||maxTransitions<0)throw Error("invalid USB review limits");
+	const audit=auditRouting(M,R),pairs=audit.usbPairs.map(p=>{
+		const a=audit.paths[p.a],b=audit.paths[p.b],reasons=[];
+		if(!a||!b)reasons.push("missing-centerline-path");
+		else{
+			if(p.deltaMm>maxDelta)reasons.push("length-delta");
+			if(a.detour>maxDetour||b.detour>maxDetour)reasons.push("detour");
+			if(a.transitions!==b.transitions||a.transitions>maxTransitions||b.transitions>maxTransitions)reasons.push("layer-transitions");
+		}
+		return {...p,paths:[a,b],reasons,passed:reasons.length===0};
+	});
+	const unrelatedBodyHits=audit.underComponents.filter(x=>["USB_D_N","USB_D_P","USB_DP","USB_DM"].includes(x.net));
+	return {limits:{maxDeltaMm:maxDelta,maxDetour,maxTransitions},pairs,geometryPassed:pairs.every(p=>p.passed),unrelatedBodyHits,impedanceVerified:false,returnPathVerified:false,accepted:false};
+}
+module.exports={auditRouting,reviewUsbGeometry};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),p=__dirname;
 	const read=n=>JSON.parse(fs.readFileSync(path.join(p,n),"utf8"));

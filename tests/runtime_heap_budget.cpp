@@ -79,4 +79,52 @@ void testConcurrentExtend(){
 	for(auto id:owners){ CHECK(id==1 || id==2); }
 	CHECK(offset==64 && changes==64 && m.requests==128 && m.failed==64 && m.budget_rejected==64 && m.peak==64);
 }
-int main(){ testBudget(); testExtend(); testConcurrentExtend(); std::cout<<"runtime heap budget PASS\n"; }
+// 拡張結果と位置の矛盾は診断異常とし、既に実行した拡張の結果は変更しない。
+int mismatch=0;
+void* inconsistentSbrk(int increment){
+	if(!increment){ return arena.data()+offset; }
+	if(mismatch==1){ offset+=increment; return reinterpret_cast<void*>(intptr_t(-1)); }
+	if(mismatch==2){ return arena.data()+offset; }
+	const auto old=offset;
+	offset+=increment;
+	return arena.data()+old+1;
+}
+void testInconsistentExtend(){
+	const auto start=reinterpret_cast<uintptr_t>(arena.data()),end=start+arena.size();
+	for(mismatch=1;mismatch<=3;++mismatch){
+		offset=16;
+		keycore_heap_metrics_t m{};
+		const auto p=keycore_heap_extend(&m,start,end,64,4,inconsistentSbrk);
+		CHECK(m.invalid && m.requests==1 && m.current==offset && m.peak==offset);
+		if(mismatch==1){ CHECK(p==reinterpret_cast<void*>(intptr_t(-1)) && m.failed==1); }
+		else{ CHECK(p==arena.data()+16+(mismatch==3) && !m.failed); }
+	}
+}
+// 実ファームウェアと同じ限定callocの処理を、確保器だけ差し替えて検査する。
+size_t allocationCalls=0,lastCount=0,lastSize=0;
+bool allocationFails=false;
+void* mockCalloc(size_t count,size_t size){
+	++allocationCalls;
+	lastCount=count;
+	lastSize=size;
+	if(allocationFails){ return nullptr; }
+	return arena.data();
+}
+void testTryCalloc(){
+	keycore_heap_metrics_t m{};
+	errno=0;
+	CHECK(keycore_heap_try_calloc(&m,3,4,mockCalloc)==arena.data() && allocationCalls==1 && lastCount==3 && lastSize==4 && m.try_requests==1 && m.try_failed==0);
+	// 積が表現可能な最大値と0サイズは既存の確保器の仕様に委ねる。
+	CHECK(keycore_heap_try_calloc(&m,SIZE_MAX,1,mockCalloc)==arena.data() && lastCount==SIZE_MAX && lastSize==1);
+	CHECK(keycore_heap_try_calloc(&m,SIZE_MAX,0,mockCalloc)==arena.data() && lastSize==0 && allocationCalls==3);
+	CHECK(keycore_heap_try_calloc(&m,0,SIZE_MAX,mockCalloc)==arena.data() && lastCount==0 && allocationCalls==4);
+	CHECK(!keycore_heap_try_calloc(&m,SIZE_MAX,2,mockCalloc) && allocationCalls==4 && errno==ENOMEM && m.try_requests==5 && m.try_failed==1);
+	allocationFails=true;
+	errno=0;
+	CHECK(!keycore_heap_try_calloc(&m,1,4,mockCalloc) && allocationCalls==5 && errno==ENOMEM && m.try_requests==6 && m.try_failed==2);
+	m.try_requests=m.try_failed=UINT32_MAX;
+	CHECK(!keycore_heap_try_calloc(&m,1,4,mockCalloc) && m.try_requests==UINT32_MAX && m.try_failed==UINT32_MAX);
+	allocationFails=false;
+	CHECK(keycore_heap_try_calloc(&m,1,4,mockCalloc)==arena.data() && m.try_requests==UINT32_MAX && m.try_failed==UINT32_MAX);
+}
+int main(){ testBudget(); testExtend(); testConcurrentExtend(); testInconsistentExtend(); testTryCalloc(); std::cout<<"runtime heap budget PASS\n"; }

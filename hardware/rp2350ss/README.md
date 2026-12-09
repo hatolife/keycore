@@ -199,3 +199,9 @@ DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-grou
 各候補の同名 .json、.kicad_pcb、-audit.json を保存。最後の候補はP0/USB接続ゲートのみ通過、USB独立監査長差13.229/11.228/11.174/2.057mm、品質不合格。L1旧暫定ランド、GND未充填、正式DRC未実施。現行CC修復PCBを置換しない。
 
 再現: `node reproduce-power-usb-0116.cjs power`、`node reproduce-power-usb-0116.cjs usb`、`node reproduce-power-usb-0116.cjs bridge`。比較用JSONを別名で出力し、現行PCBを上書きしない。
+
+## 0116 USB内部結線・独立品質ゲート（不採用）
+
+U5 USBLC6-2SC6は[ST DS4260 Rev7 p.1](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) により1–6、3–4内部接続。試験では銅箔接続と部品装着時接続を別集計。KiCad側のjumper pad表現は未実装。U5.5→C3.1をc層へ分離して電源/USBの接続と長さ差を改善。[接続試験](0116-usb-inner-power-priority-trial.json) は装着時16/60、銅箔15/60、QSPIで停止。R3/R4微調整後の[品質ゲート候補JSON](0116-usb-geometry-gate-trial.json) / [PCB](0116-usb-geometry-gate-trial.kicad_pcb) / [各層SVG](0116-usb-geometry-gate-trial-layers.svg) は独立監査長差0.508/1.397/1.425/1.820mm、全4区間暫定目標0.5mm未達によりUSBで停止。装着時13/60、銅箔12/60。正式電気品質、L1正式ランド、GND充填、KiCad ERC/DRC未成立。現行PCBを上書きしない。
+
+再現: `node reproduce-usb-quality-0116.cjs`。試験JSONを別名に出力する。

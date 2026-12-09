@@ -3,7 +3,7 @@
 親: [0115 RP2350ss 製造前の回路・基板信頼性改善](0115-rp2350ss-preproduction-reliability.md)
 
 状態: 作業中
-進捗: CC修復済み。14.8mm候補でP0全ネット・USB4ネット接続ゲート通過、QSPI段階へ到達。USB品質・正式L1ランド・全体配線/DRCは未成立。
+進捗: CC修復済み。14.8mm候補でP0/USB接続成立、USB独立監査最大長差13.229→1.820mm。品質ゲート不合格、L1正式ランド・全配線/DRC未成立。
 
 ## 目的・対象
 
@@ -403,3 +403,11 @@ C18やR3/R4の近接化の余地を確認できるが、BではR3/R4が離れて
 - [USB全4区間予約候補](../hardware/rp2350ss/0116-usb-inner-priority-trial.json) はUSB_VBUSのU5.5、3V3のC17.1、U5の同一ネット端子間が未接続。独立中心線監査による4区間長差0.508/1.397/0.485/2.057mm。C17.1→U2.8、U5.5→C3.1の枝線を先行する[比較](../hardware/rp2350ss/0116-usb-power-local-trials.json) は接続改善と引換えにUSB迂回悪化。
 - [P0・USB接続ゲート通過候補](../hardware/rp2350ss/0116-usb-power-bridge-trial.json) は上記2枝線および現行ネットリストのU5同一ネット端子間を事前予約。buck/crystal/input-power/usb-dataの接続ゲートを通過しQSPIで停止。USB4ネットとP0非GNDネット全て接続、全体16/60、残接続50、610セグメント61ビア、独自短絡・離隔・水晶保護侵入・LX禁止違反0。QSPI_SCLK/SD0/SD3/FLASH_CS未接続。独立中心線監査のUSB区間長差13.229/11.228/11.174/2.057mmで暫定品質目標を大幅超過。接続のみの候補で品質不合格・不採用。U5同一ネット端子間の外部銅箔の要否はメーカー正式推奨レイアウトと回路図を照合すること。GNDゾーン未充填、L1旧暫定ランド、正式DRC未実施。
 - 3候補の比較PCB・各層SVG・独立監査JSONを保存。現行CC修復PCBを置換しない。現行38/60、配線・ビアの再現一致を確認。次の再開はUSBの接続だけでなく長差・基準面・迂回を評価する探索、P0/USB/QSPI通路の同時配置、L1/C4正式ランド対応。現行・試験候補とも製造不可。
+
+### 2026-12-10 継続作業（USB内部接続・電源通路分離・品質ゲート）
+
+- ST USBLC6-2 [DS4260 Rev7 (2021-12) p.1, p.6 Fig.6/7](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) を確認。1–6、3–4は内部接続される。前回の外部銅箔による強制橋渡しを必須とする探索は不適切。U5型番・ネット一致を検証したうえで明示的に内部結線を使用する `usbInternalLinks` 試験オプションを追加。銅箔接続グループと部品装着時接続グループの両方を保持。現行モデル・採用PCBは変更しない。KiCad 10の[Pad Connections / Jumper pads](https://docs.kicad.org/10.0/en/pcbnew/pcbnew.html) による内部結線表現は正式回路図・ランド整備時に検証する。現時点の比較PCB出力には未反映、KiCadの未接続報告を免除しない。
+- [内部接続試験](../hardware/rp2350ss/0116-usb-internal-link-trial.json) はP0/USB接続通過、QSPI段階到達。装着時16/60、銅箔のみ14/60。U5→抵抗の長差11.176mmで未採用。電源枝線の内層許容だけでは表層を選択して改善なし。[c層限定試験](../hardware/rp2350ss/0116-usb-forced-power-layer-trials.json) のU5.5→C3.1を幅0.15mm、3.002mm、ビア2個でc層へ移すとU5→抵抗の長差1.541mm。C17.1のc層化ではUSB区間が未成立。[全体試験](../hardware/rp2350ss/0116-usb-inner-power-priority-trial.json) は装着時16/60、銅箔15/60、残接続50、P0/USB接続通過、QSPI未接続4ネット、独自短絡/離隔/ビア間隔/via-in-pad/LX禁止/水晶侵入0。独立監査のUSB区間長差0.508/1.397/1.541/2.057mm。電源帰還・ESD効果は未検証。
+- [抵抗・予約順8条件](../hardware/rp2350ss/0116-usb-power-resistor-order-trials.json) でR3/R4をUSB側へ0.25mm移動（R3 y18.5、R4 y16.625）。最大長差1.820mmへ改善。[品質ゲート試験](../hardware/rp2350ss/0116-usb-geometry-gate-trial.json) はP0全接続、USB4ネット装着時接続、局所14/14。独立監査長差0.508/1.397/1.425/1.820mm。暫定目標0.5mm、最大迂回率2.5、最大層遷移2・両線一致で評価し、全4区間が長差条件不合格のため厳格探索をUSB段階で停止。装着時13/60、銅箔12/60、残接続56。独自幾何違反0。0.5mmは規格上限ではなく暫定設計レビュー値。インピーダンス、帰還面、近接並走、実際の層遷移順、実装部品内部の伝搬は未評価。
+- [ESD素子/C3配置8案](../hardware/rp2350ss/0116-usb-esd-placement-study.json) ではU5 x7.25（+0.125mm）でA側長差0.155mmまで縮小したが全体最大値は1.820mm。全体電源探索未実施。[QFN半径8条件](../hardware/rp2350ss/0116-usb-qfn-radius-trials.json) は従来半径2.12/2.62mmが最良。[両端c層限定8条件](../hardware/rp2350ss/0116-usb-both-end-escape-trials.json) は全て不成立。採用なし。ペア全体を同時探索する専用ルータではなく、逐次経路予約・巻戻し・比較である。
+- 比較用[PCB](../hardware/rp2350ss/0116-usb-geometry-gate-trial.kicad_pcb)・[SVG](../hardware/rp2350ss/0116-usb-geometry-gate-trial-layers.svg)・[再現コード](../hardware/rp2350ss/reproduce-usb-quality-0116.cjs) を保存。JavaScript実行で現行CC修復版および品質ゲート候補の配線/ビア完全一致を再確認。Node.js CLI、KiCad正式読込・ERC/DRC・GND充填は未実施。現行38/60のPCBは不変。次の再開はL1/C4・R3/R4・周辺コンデンサの一体配置とペアの並走/帰還評価、USBコネクタB分岐、QSPIの予約。必要なら15.4mmも再比較する。
