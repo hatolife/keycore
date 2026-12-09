@@ -54,8 +54,18 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	function boxGap(a,b){return Math.hypot(Math.max(a.bb[0]-b.bb[2],b.bb[0]-a.bb[2],0),Math.max(a.bb[1]-b.bb[3],b.bb[1]-a.bb[3],0))}
 	const gap=(a,b)=>baseDist(a,b)-a.r-b.r;
 	const crystalNets=new Set(["XIN","XOUT","XTAL_OUT","GND"]);
+	const repairBodyKeepouts=new Map();
+	for(const [net,refs] of Object.entries(options.repairAvoidBodies||{})){
+		if(!repair||!repair.has(net))throw Error("invalid repair body keepout net "+net);
+		repairBodyKeepouts.set(net,refs.map(ref=>{
+			const c=M.components.find(c=>c.ref===ref);if(!c?.body)throw Error("invalid repair body "+ref);
+			const b=c.body;return geom({poly:[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]].map(p=>world(c,...p)),r:0,net:"KEEP",mask:7,kind:"keepout",tag:"repair-body-"+ref});
+		}));
+	}
+	function repairBodyBlocked(o){return (repairBodyKeepouts.get(o.net)||[]).some(k=>boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)}
+
 	function crystalBlocked(o){return !crystalNets.has(o.net)&&crystalKeepouts.some(k=>boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)}
-	function allowed(o){if(crystalBlocked(o))return false;for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
+	function allowed(o){if(crystalBlocked(o)||repairBodyBlocked(o))return false;for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
 		for(const t of objects){if(!(o.mask&t.mask))continue;let c=o.net!==t.net?clear:o.kind==="via"&&t.kind==="via"?clear:o.kind==="via"&&t.kind==="pad"?.06:0;if(!c)continue;if(boxGap(o,t)>=c)continue;if(gap(o,t)<c-1e-6)return false}return true}
 	function addTrack(net,z,a,b,w,kind){if(dist(a,b)<1e-7)return;tracks.push({net,layer:layers[z],a,b,width:w,kind});objects.push(cap(a,b,w/2,net,1<<z,"track",`${kind}:${tracks.length}`))}
 	function addVia(net,c,kind){vias.push({net,c,size:.45,drill:.2,kind});objects.push(cap(c,c,vr,net,7,"via",`${kind}:${vias.length}`))}
@@ -74,6 +84,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const i=y*X+x;if(x<edge||x>=X-edge||y<edge||y>=Y-edge||core&&y*G>CUT-.35){B[i]=B[N+i]=B[2*N+i]=1}if(x<ve||x>=X-ve||y<ve||y>=Y-ve||core&&y*G>CUT-.5)V[i]=1}
 		for(const o of objects){if(o.net!==net){const a=raster(o,clear+w/2+.025);for(let z=0;z<3;z++)if(o.mask&(1<<z))for(const i of a)B[z*N+i]=1}
 			if(o.net!==net||o.kind==="pad"||o.kind==="via"){const a=raster(o,vr+(o.net!==net||o.kind==="via"?clear:.06)+.015);for(const i of a)V[i]=1}}
+		for(const k of repairBodyKeepouts.get(net)||[]){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
 		if(!crystalNets.has(net))for(const k of crystalKeepouts){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
 		for(const k of keepouts){for(const i of raster(k,w/2+.07)){B[N+i]=1;B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}for(const k of topKeepouts){if(net!=="VREG_LX"&&net!=="1V1")for(const i of raster(k,w/2+.07))B[i]=1;for(const i of raster(k,vr+.07))V[i]=1}return[B,V]
 	}
