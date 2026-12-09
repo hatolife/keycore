@@ -1,0 +1,2 @@
+Package pinned public upstream for local TinyCBOR allocation recovery verification
+source=a07f81fc6a2bc1a140b6b13694ea8d04cb579d01
