@@ -110,7 +110,19 @@ function auditRouting(M,R){
 		return {parallelMm:parallel,parallelFraction:parallel.map((v,i)=>pp[i].mm>eps?round(Math.min(1,v/pp[i].mm)):0),sameTransitionOrder,transitionDistancesMm:sameTransitionOrder?a.viaTransitions.map((v,i)=>round(len(v.q,b.viaTransitions[i].q))):null,transitionPoints:pp.map(p=>p.viaTransitions),centerlineSpacingBandMm:[.2,.6],maxAngleDifferenceDeg:10};
 	}
 	const pairs=[];for(let i=0;i<8;i+=2){const a=requested[i].join("→"),b=requested[i+1].join("→"),p=paths[a],q=paths[b];pairs.push({a,b,deltaMm:p&&q?round(Math.abs(p.mm-q.mm)):null,transitions:p&&q?[p.transitions,q.transitions]:null,reviewTargetMm:.5,impedanceVerified:false,geometry:pairDetail(i)})}
-	return {schemaVersion:1,method:"centerline graph; vertical via length excluded; copper-edge-only contacts may be missed; no plane/impedance/EMC analysis",netCount:nets.length,exactDuplicates:duplicates.length,netReports:reports,paths,usbPairs:pairs,underComponents:under,crystalSignalIntrusions:crystal,formalDRC:false};
+	// コネクタ同一ネット端子間の距離と、部品内部を除いた端から端までの中心線長を別に測る。
+	const connectorBranches=[["J1.A6","J1.B6"],["J1.A7","J1.B7"]].map(([a,b])=>{
+		const x=pads.find(p=>p.tag===a),y=pads.find(p=>p.tag===b);
+		return {a,b,path:x&&y&&x.net===y.net?graphs.get(x.net).path(x,y):null};
+	});
+	const usbEndToEnd=[0,2].map((start,i)=>{
+		const lengths=[0,1].map(j=>{
+			const keys=[start+j,4+j,6+j].map(k=>requested[k].join("→")),p=keys.map(k=>paths[k]);
+			return p.every(Boolean)?{mm:round(p.reduce((s,q)=>s+q.mm,0)),transitions:p.reduce((s,q)=>s+q.transitions,0)}:null;
+		});
+		return {port:i===0?"A":"B",lengths,deltaMm:lengths.every(Boolean)?round(Math.abs(lengths[0].mm-lengths[1].mm)):null,internalComponentLengthExcluded:true};
+	});
+	return {schemaVersion:1,method:"centerline graph; vertical via length excluded; copper-edge-only contacts may be missed; no plane/impedance/EMC analysis",netCount:nets.length,exactDuplicates:duplicates.length,netReports:reports,paths,usbPairs:pairs,connectorBranches,usbEndToEnd,underComponents:under,crystalSignalIntrusions:crystal,formalDRC:false};
 }
 // 独立中心線監査に基づく暫定品質ゲート。規格適合や製造可否を保証しない。
 function reviewUsbGeometry(M,R,limits={}){
