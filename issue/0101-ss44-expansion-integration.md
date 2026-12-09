@@ -135,3 +135,10 @@ Chromium/PlaywrightのConfigurator、キー配置、Vial、オンライン設定
 0050で既知のCTAPスタック不足リスク（個別6792Bに対して旧core1予約2048B）を踏まえ、可変長履歴を選択する直接ビルドで独立16/8KiBスタック指定を必須とした。CMakeでも生成リンカーの存在とヒープ・両コアの境界ASSERTを要求し、既定リンカーの誤選択を防ぐ。これは構成時の誤指定防止であり、実ELFの境界検査・実機高水位評価を代替しない。既存M4専用入口、旧初期版の既定、Flash予約・承認条件は維持する。READMEの旧生成例をM4専用入口に更新。
 
 固定source artifact 16229958363の関連4ファイルの基準blobをmain d8f1b2fと照合。POSIX sh構文、test_runtime_stack_reservation.py 4/4、test_build_wsl.py 5/5、issue一覧再生成/--check PASS。未指定/無効スタック指定、CMakeのリンカー未指定・不存在・既定リンカー拒否、生成器の出力および旧構成を検査した。依存確認前の拒否と模擬ビルドの試験であり、新規ARM生成・実機試験は未実施。状態は作業中。
+
+
+## 2026-12-09 最新M4入力拡張構成の回帰・再生成
+
+main ec21b25001cd91b0019071b25f54d3c7dabb4313 相当（生成専用commit d4283a8adf9f134a918a7684f5d5d75a967d62db、[run 48242474622](https://github.com/hatolife/keycore/actions/runs/48242474622)）のsource artifact 16254806835を取得し、内側SHA256を検査。試験に使用したkeycore/・keyboards/は展開した最新ソースとdiff -qrで一致した。GCC/Clang C++14厳格警告・ASan/UBSan付きSS44全入力拡張構成CTest各49/49合格（98/98）。最新ソースでスタック予約4/4、WSL模擬5/5、Node設定画面2件、生成HTML・チケット一覧同期も再確認した。
+
+同runはM4全入力拡張・KCH v2・独立16/8KiBスタック・実行時RAM計測版の生成のみを要求。他の.ci要求ファイルを維持し、差分を確認してpush。記録時点でソース生成成功、ARM生成進行中。通常版の既定化、実機RAM高水位、実通信、独立アンカー依存の保護要件は未変更・未受入。
