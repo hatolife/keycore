@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""ARM ELFの割当関連シンボルへの直接呼出し・分岐を集計する。"""
+import argparse
+from collections import Counter, defaultdict
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+TARGETS = re.compile(r'(?:__wrap_(?:malloc|calloc|free|realloc|_sbrk|__malloc_lock|__malloc_unlock)|_?(?:malloc|calloc|free|realloc)(?:_r)?|_sbrk(?:_r)?|__malloc_(?:lock|unlock)|mem_(?:malloc|free|trim)|memp_(?:malloc|free)|pbuf_(?:alloc|free|realloc)|_Z(?:n[wa]|d[la]).*|keycore_runtime_(?:try_calloc|calloc|malloc|free|realloc))')
+HEADER = re.compile(r'^[0-9a-fA-F]+ <(.+)>:$')
+BRANCH = re.compile(r'^\s*[0-9a-fA-F]+:\s+(?:bl|blx|b|b\.w|b\.n)\s+0x[0-9a-fA-F]+ <([^>]+)>')
+
+
+def measure(lines):
+	# 呼出し先ラベル内のオフセット分岐や間接呼出しは集計対象外とする。
+	calls = defaultdict(Counter)
+	caller = None
+	headers = 0
+	for line in lines:
+		if line.startswith('Disassembly of section '):
+			caller = None
+		match = HEADER.fullmatch(line.rstrip())
+		if match:
+			caller = match[1]
+			headers += 1
+			continue
+		match = BRANCH.match(line)
+		if match and TARGETS.fullmatch(match[1]):
+			if caller is None:
+				raise ValueError('Branch without symbol header')
+			calls[match[1]][caller] += 1
+	if not headers:
+		raise ValueError('No disassembly symbol headers found')
+	return {'targets':{name:{'sites':sum(counts.values()),'callers':dict(sorted(counts.items()))} for name,counts in sorted(calls.items())},
+		'note':'Direct BL/BLX/B targets only; not a complete call graph. Aliases, veneers, indirect calls, inlining and conditional branches can be missed. Counts are static sites, not runtime counts. No addresses or memory contents.'}
+
+
+def main():
+	p = argparse.ArgumentParser(description=__doc__)
+	p.add_argument('elf',type=Path)
+	p.add_argument('--objdump',default='llvm-objdump')
+	a = p.parse_args()
+	try:
+		digest = hashlib.sha256(a.elf.read_bytes()).hexdigest()
+		result = subprocess.run([a.objdump,'-d','--no-show-raw-insn',str(a.elf)],check=True,capture_output=True,text=True)
+		if 'file format elf32-littlearm' not in result.stdout:
+			raise ValueError('Unsupported disassembly format')
+		report = measure(result.stdout.splitlines())
+		if hashlib.sha256(a.elf.read_bytes()).hexdigest() != digest:
+			raise ValueError('ELF changed during audit')
+		report['elf_sha256'] = digest
+	except (OSError,ValueError,subprocess.CalledProcessError) as e:
+		print(e,file=sys.stderr)
+		return 1
+	print(json.dumps(report,indent=2))
+	return 0
+
+
+if __name__ == '__main__':
+	sys.exit(main())

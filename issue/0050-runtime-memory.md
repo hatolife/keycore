@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: 内部排他・限定割当回復・CTAP/U2F故障注入13回・新M4計測ARM/ELF必須検査・計測値の整合性検査合格。経路監査・実測予算残り。
+進捗: 内部排他・限定割当回復・CTAP/U2F故障注入13回・計測ARM/ELF・lwIPカウンタ検査合格。直接割当経路の再現可能な静的監査を追加。全経路監査・実測予算残り。
 
 目的: RP2040/RP2350の限られたRAM内で認証・入力・設定処理を共存させ、実行時のメモリ不足・断片化・スタック破壊を予防する。0029の静的サイズ監視を補完する。初期実装および0014の完了条件には追加しない。現在必要な安全性確認や既存の容量監視は維持する。
 
@@ -135,3 +135,23 @@ run 48242474622のartifact 16255886105からELFを取得しSHA256 33196b7c246c1c
 固定lwIP 0a0452bの既存stats_memを両コア停止時に読み、ヒープのavail/used/max（B）と各固定プールの同値（要素数）、err/illegal、記述子の要素数/サイズだけを取得する。9プールの順序・記述子と統計参照の一致を検査し、ELF SHA256を数値記録に添える。実装側で新規RAM領域や通信APIを追加しない。スクリプトは停止・再開・書込み・対象関数呼出しをしない。両コア停止・書込済みUF2と読込ELFの一致は操作者が確認する。
 
 実M4非計測版artifact 16292281156のELF（SHA256 bb6f8c70f8bfbc79ac372e04da048b25240f799019e18883dcbfb8ea635ae676）のDWARF、memp_poolsテーブル、記述子と静的領域を照合。UDP_PCB 4×32、TCP_PCB 5×156、TCP_PCB_LISTEN 8×28、TCP_SEG 16×16、REASSDATA 5×32、FRAG_PBUF 15×24、SYS_TIMEOUT 3×16、PBUF 16×16、PBUF_POOL 4×1532（個数×要素サイズB、配置余裕等は別）。err/illegalは16bitで周回可能。合成取得/検査4/4、実ELF＋合成カウンタのCLI終了0/1/2/3、sh構文、索引再生成/--check合格。GDB実行環境と実機がないため実GDB取得・ピーク・割当失敗・全経路監査は未受入。通常版・計測版のRAM配置は変更しない。
+
+## 2026-12-10 割当関連の直接呼出しを再現可能にする
+
+`python3 scripts/allocator-calls.py firmware.elf` を追加。LLVM objdumpのARM逆アセンブルからmalloc/calloc/realloc/free・Newlib内部・SDKラッパー・限定calloc・lwIP・C++ new/delete等への直接BL/BLX/Bをシンボル単位で集計し、ELF SHA256を付加する。静的命令箇所数であり、実行回数・全経路・動的間接呼出し・別名/veneer・インライン化・条件分岐・IRQを網羅しない。アドレスやメモリ内容を出力しない。監査の補助であり、自動的に安全と判定しない。
+
+LLVM 17.0.0、実ELF2件のSHA256と添付UF2チェックサムを確認。非計測版16292281156（ELF bb6f8c70f8bfbc79ac372e04da048b25240f799019e18883dcbfb8ea635ae676）、旧計測版16255886105（ELF 33196b7c246c1c0701e6e931b65eba1b20d9d92c7b8ae179be5175cd6ebf16e8）の比較（命令箇所/呼出し元シンボル数）:
+
+| 対象 | 非計測 | 旧計測 |
+|---|---:|---:|
+| __wrap_calloc | 134/84 | 120/77 |
+| __wrap_malloc | 3/3 | 3/3 |
+| _malloc_r | 14/12 | 17/14 |
+| _realloc_r | 1/1 | 2/2 |
+| keycore_runtime_try_calloc | 未検出 | 10/6 |
+| __malloc_lock | 5/4 | 未検出 |
+| __wrap___malloc_lock | 未検出 | 8/7 |
+| memp_malloc | 21/13 | 14/8 |
+| pbuf_alloc | 21/17 | 13/9 |
+
+非計測版のSDK malloc/callocラッパーは失敗時panicへ分岐し、Newlib内部のmalloc_lock/unlockは空実装であることを逆アセンブルで再確認した。旧計測版の限定callocと内部排他のリンクを確認。異なるソース時点の生成物であり、差を計測機能だけの効果と解釈しない。合成単体2/2、両実ELFのCLI集計、sh構文、issue索引再生成/--check合格。通常版のpanic・既定構成・保護条件は変更しない。実機での失敗回復、高水位、間接経路の監査は残る。
