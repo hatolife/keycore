@@ -208,3 +208,5 @@ source artifact 16291633694、ZIP SHA256 fdfb810d7818f1762d4ee6fe0a5c6259d71fd3d
 両UF2 SHA256SUMS・48KiB更新境界・ELF独立スタック必須検査・資源JSON再生成照合合格。allocator-calls.pyにより両ELFで_malloc_rから__wrap___malloc_lock（2箇所）とunlock（6箇所）を確認。非計測版のlock/unlock計5/14箇所、計測版10/23箇所。計測版のみ__wrap__sbrk 1箇所・keycore_runtime_try_calloc 10箇所/6元を確認。非計測版には計測構造体・限定calloc・sbrk計測ラッパーをリンクしない。前回非計測版との静的差はFlash +256B、ALLOC RAM +152B（ソース差を含み、mutex単体の大きさではない）。
 
 source artifact 16303931998、ZIP SHA256 21e04d4a436123f51eafd009eb2db579f6d7c4113bfb16d28eb06aa7f9097ec1、内部SHA256および対象mainの収録16ルートのGit tree/blob一致を確認。GCC C++14 -Wall -Wextra -Werror ASan/UBSan 共通139/139、SS44全入力拡張49/49合格。同ソースで内部排他模擬1/1、静的割当監査2/2、lwIPカウンタ4/4、計測ステージ2/2、prepare1/1、Node生成画面・issue一覧同期合格。実RP2040両コア/IRQのロック順序・割当失敗回復・高水位・通常製品既定化は未受入。空の試験個体で、対象構成を分けて評価する。
+
+2026-12-10: TinyCBOR文字列複製の割当回復を追加した計測候補を[run 48429279069](https://github.com/hatolife/keycore/actions/runs/48429279069) に更新。UF2 SHA256 ede9521d4491f0b59d4918e7e4f33d0f4fa530d00c8838e681f72498c98376fd。ARM・Flash予約境界・ELFリンク検査合格。固定TinyCBORの正常/異常11ケースをGCC/Clang ASan/UBSanで合格。詳細は0050と実機受入手順を参照。非計測版は前回候補を維持し、実機高水位・割当故障回復は未実施。

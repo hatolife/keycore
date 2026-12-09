@@ -94,3 +94,5 @@
 2026-12-09: 非計測評価候補を[run 48315756266](https://github.com/hatolife/keycore/actions/runs/48315756266) に更新。UF2 SHA256 d75e8360b8c7b6f0edcb6a277a6e64c205c5bb039f6502b8c8c8ceaf4c58501c。RAM適用・取消の通信断復旧修正後のホスト共通139/139・SS44全入力拡張49/49、ARM・予約境界/資源照合合格。詳細は[0101](0101-ss44-expansion-integration.md)。実機受入・高水位は未実施。
 
 2026-12-10: 共通Newlib内部排他後の評価候補を非計測run [48341339149](https://github.com/hatolife/keycore/actions/runs/48341339149)（UF2 SHA256 7a34446d4597a26f5573633ce45a04be783c2072daa6f477c9f58e9cac4ef7b8）、計測run [48341393104](https://github.com/hatolife/keycore/actions/runs/48341393104)（UF2 SHA256 b47531c398f4de8bff141ca8426e0e7b98bf3404d21478b2e421cf9cfb445cf8）に更新。両ARM・実ELF内部排他リンク・Flash境界・資源照合合格。対象mainの共通139/139・SS44全入力拡張49/49合格。詳細は0050および0101の記録。実機受入・高水位・IRQ/両コア並行性は未実施。完了条件を変更しない。
+
+2026-12-10: TinyCBOR文字列複製の割当回復を追加した計測候補を[run 48429279069](https://github.com/hatolife/keycore/actions/runs/48429279069) に更新。UF2 SHA256 ede9521d4491f0b59d4918e7e4f33d0f4fa530d00c8838e681f72498c98376fd。ARM・Flash予約境界・ELFリンク検査合格。固定TinyCBORの正常/異常11ケースをGCC/Clang ASan/UBSanで合格。詳細は0050と実機受入手順を参照。非計測版は前回候補を維持し、実機高水位・割当故障回復は未実施。
