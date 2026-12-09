@@ -7,16 +7,16 @@ async function main(){
 	const node=tag=>({tag,textContent:'',children:[],value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);},append(...items){if(tag==='select'&&!this.children.length)this.value=items[0].value;this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(){}});
 	const root=node('main'),token='0123456789abcdef0123456789abcdef',calls=[];
 	const document={hidden:false,createElement:node,getElementById:()=>root,querySelector:()=>({content:token}),addEventListener(){}};root.ownerDocument=document;
-	let current,base=null,pending=null,approved=false,lost=false,loseBeforeCommit=false,loseCancel=false,failCandidate=false,saveCode=2;
+	let current,base=null,pending=null,approved=false,lost=false,loseBeforeCommit=false,loseCancel=false,failCandidate=false,loseSavePrepare=false,saveReserved=false,saveCode=2;
 	const baseId=Uint8Array.of(1,0,0,0,0,0,0,0),id=Uint8Array.of(2,0,0,0,0,0,0,0);
 	const ctx=vm.createContext({document,window:{addEventListener(){}},location:{protocol:'http:'},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
 		const op=path.split('/').pop();calls.push(op);assert.equal(o.headers['X-KeyCore-CSRF'],token);let result=new Uint8Array(0),status=200;
-		if(op==='configuration'){if(base||pending){status=503;}else{result=current.slice();}}
+		if(op==='configuration'){if(base||pending||saveReserved){status=503;}else{result=current.slice();}}
 		else if(op==='configuration-prepare-base'){assert.equal(o.body.length,3072);assert.deepEqual(o.body,current);base=o.body.slice();result=baseId;}
 		else if(op==='configuration-prepare-candidate'){assert.deepEqual(o.body.slice(0,8),baseId);assert.equal(o.body.length,3080);assert.deepEqual(base,current);pending=o.body.slice(8);base=null;if(failCandidate){throw Error('lost candidate reservation');}result=id;}
 		else if(op==='configuration-commit'){assert.deepEqual(o.body,id);if(loseBeforeCommit){throw Error('lost before commit');}if(!approved)status=403;else current=pending;approved=false;pending=null;if(lost)throw Error('lost');}
 		else if(op==='configuration-cancel'){assert.deepEqual(o.body,id);if(loseCancel){throw Error('lost before cancel');}pending=null;}
-		else if(op==='history-save-prepare-edit'){assert.deepEqual(o.body,current);result=id;}
+		else if(op==='history-save-prepare-edit'){assert.deepEqual(o.body,current);result=id;if(loseSavePrepare){saveReserved=true;throw Error('lost save reservation');}}
 		else if(op==='history-commit'){assert(approved);approved=false;result=Uint8Array.of(saveCode);}
 		else assert.fail(path);
 		return new Response(result,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(result.length)}});
@@ -85,6 +85,7 @@ async function main(){
 	const field=values.children[2].children[0];field.value='4';edit.onclick();await prepare.onclick();assert.equal(pending[36],4);assert.deepEqual(pending.slice(24+896+48,24+896+48+32),ext);await cancel.onclick();
 	// 旧Vial画像を読み込んでも現用拡張設定は失わない。
 	importFile.files=[{size:legacy.length,arrayBuffer:async()=>legacy.buffer}];await importButton.onclick();await prepare.onclick();assert.equal(new DataView(pending.buffer).getUint32(12,true),16);assert.deepEqual(pending.slice(24+896+16,24+896+16+32),ext);approved=true;await commit.onclick();
+	loseSavePrepare=true;await save.onclick();assert.match(status.textContent,/保存予約失敗/);assert.equal(save.disabled,true);assert.equal(commit.disabled,true);assert.equal(JSON.parse(extensions.value).tappingTerm,450);const saveCalls=calls.length;await save.onclick();assert.equal(calls.length,saveCalls);await read.onclick();assert.match(status.textContent,/再読込み失敗/);assert.equal(save.disabled,true);saveReserved=false;loseSavePrepare=false;await read.onclick();assert.match(status.textContent,/現用RAM設定を取得/);assert.equal(save.disabled,false);
 	await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/Flash保存完了/);
 	assert.match(root.children[1].children[0].textContent,/編集前に履歴/);saveCode=9;await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/保存競合.*未保存のRAM変更を失う.*明示削除/);assert.equal(commit.disabled,true);assert.equal(save.disabled,true);await read.onclick();saveCode=2;
 	field.value='5';edit.onclick();await prepare.onclick();loseBeforeCommit=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(field.value,'5');assert.equal(prepare.disabled,true);await read.onclick();assert.match(status.textContent,/再読込み失敗/);assert.equal(prepare.disabled,true);pending=null;loseBeforeCommit=false;await read.onclick();assert.match(status.textContent,/候補を保持/);assert.equal(prepare.disabled,false);await prepare.onclick();loseCancel=true;await cancel.onclick();assert.match(status.textContent,/取消結果未確認/);await read.onclick();assert.match(status.textContent,/再読込み失敗/);assert.equal(prepare.disabled,true);pending=null;loseCancel=false;await read.onclick();assert.match(status.textContent,/候補を保持/);await prepare.onclick();approved=true;lost=true;await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(commit.disabled,true);assert.equal(field.value,'5');assert.equal(save.disabled,true);await read.onclick();assert.match(status.textContent,/適用候補と読戻しが一致/);assert.equal(field.value,'5');assert.equal(save.disabled,false);
