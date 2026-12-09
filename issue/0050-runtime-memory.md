@@ -155,3 +155,9 @@ LLVM 17.0.0、実ELF2件のSHA256と添付UF2チェックサムを確認。非�
 | pbuf_alloc | 21/17 | 13/9 |
 
 非計測版のSDK malloc/callocラッパーは失敗時panicへ分岐し、Newlib内部のmalloc_lock/unlockは空実装であることを逆アセンブルで再確認した。旧計測版の限定callocと内部排他のリンクを確認。異なるソース時点の生成物であり、差を計測機能だけの効果と解釈しない。合成単体2/2、両実ELFのCLI集計、sh構文、issue索引再生成/--check合格。通常版のpanic・既定構成・保護条件は変更しない。実機での失敗回復、高水位、間接経路の監査は残る。
+
+## 2026-12-10 非計測・計測の独立スタック構成でNewlib内部排他を共通化
+
+既存の計測版のNewlib再帰mutexとラッパーをruntime_newlib_lock.cへ分離。計測フック/限定calloc/ヒープ観測は同一ラッパーを共有する。KEYCORE_RUNTIME_LINKER指定時だけ共通ラッパーをリンクし、非計測版でも_malloc_rからのlock/unlockリンクを生成時に必須検査する。実行時計測・限定calloc・_sbrk制限の選択は従来どおり。通常初期版、SDKの公開mallocラッパー、panic、保護条件は変更しない。計測ステージで共通フックが欠落する場合は部分変更せず拒否する。
+
+GCC/Clang C11 -O2 -Wall -Wextra -Werrorのpthread代替SDKテスト各1/1（2スレッド各10000回の再帰取得/解放、割込み文脈拒否）、prepare1/1、計測ステージ2/2、スタック予約4/4、故障ステージ6/6、sh構文・issue一覧再生成/--check合格。実Pico SDK・Newlibとのリンク、IRQ/両コアの実機並行性、残存のpanic経路・高水位は未検証。独立スタック評価構成のみ変更し、製品既定化は行わない。

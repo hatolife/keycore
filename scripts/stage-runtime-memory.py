@@ -63,7 +63,7 @@ def stage(root):
 		outputs[path] = text
 	cmake = root / 'CMakeLists.txt'
 	text = cmake.read_text(encoding='utf-8')
-	if 'runtime_memory_evaluation.c' in text or 'if(KEYCORE_RUNTIME_LINKER)' not in text:
+	if 'runtime_memory_evaluation.c' in text or 'if(KEYCORE_RUNTIME_LINKER)' not in text or 'runtime_newlib_lock.c' not in text or '-Wl,--wrap=__malloc_lock,--wrap=__malloc_unlock' not in text:
 		raise ValueError('Runtime memory evaluation requires staged runtime linker integration')
 	outputs[cmake] = text+'''
 # KeyCore runtime memory evaluation (not for distribution)
@@ -79,7 +79,7 @@ if(_keycore_budget_length GREATER 6 OR NOT KEYCORE_RUNTIME_HEAP_BUDGET_BYTES MAT
 endif()
 target_compile_definitions(pico_fido PRIVATE KEYCORE_RUNTIME_HEAP_BUDGET_BYTES=${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES})
 target_compile_options(pico_fido PRIVATE -g)
-target_link_options(pico_fido PRIVATE -Wl,--wrap=_sbrk,--wrap=__malloc_lock,--wrap=__malloc_unlock)
+target_link_options(pico_fido PRIVATE -Wl,--wrap=_sbrk)
 '''
 	for path, text in outputs.items():
 		path.write_text(text,encoding='utf-8')
