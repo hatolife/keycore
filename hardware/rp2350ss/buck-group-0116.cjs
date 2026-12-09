@@ -39,22 +39,42 @@ function groupStudy(base,routeModel,limit=16){
 		cand.push({positions:snap(["L1","C4","C5"]),cost,template:{x,y,cs,cx,lx,la}});
 	}
 	cand.sort((a,b)=>a.cost-b.cost);
-	const tried=[],success=[];
+	const tried=[],success=[],localCandidates=[];
+	// 局所回路の試験と全体配置を分離する。未配置部品を除いた局所モデルは採用不可。
 	for(const item of cand.slice(0,limit)){
 		restore(original);restore(item.positions);const occupied=[...fixed,...["L1","C4","C5"].map(r=>by[r])],placed=new Set(occupied.map(c=>c.ref).concat(["J2","J3"]));
 		let failure=null;
-		for(const ref of ["C6","R5","C18","X1","R14","C22","C23","U2","U5","D1","U4","R1","R2","C1","C2","C3","R3","R4","U3","R12","R13","R6","R7",...M.components.filter(c=>c.area&&c.y<M.cut).map(c=>c.ref)]){
-			if(placed.has(ref))continue;
-			if(!site(ref,occupied,placed,ref==="C18"||ref==="X1"?6:5,.25)){failure=ref;break}
+		for(const ref of ["C6","R5","C18","X1","R14","C22","C23"]){
+			const filter=ref==="X1"||ref==="R14"||ref==="C22"||ref==="C23"?c=>{
+				const b=c.body.slice();for(const p of c.pads){b[0]=Math.min(b[0],p.x-p.w/2);b[1]=Math.min(b[1],p.y-p.h/2);b[2]=Math.max(b[2],p.x+p.w/2);b[3]=Math.max(b[3],p.y+p.h/2)}
+				const r=[b[0]-.65,b[1]-.65,b[2]+.65,b[3]+.65],p=poly(c,r);
+				const a=pad(by.U1,"23"),z=pad(by.C18,"1");
+				return !Array.from({length:21},(_,i)=>[a[0]+(z[0]-a[0])*i/20,a[1]+(z[1]-a[1])*i/20]).some(q=>{const [x,y]=local(c,q);return x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]});
+			}:()=>true;
+			if(!site(ref,occupied,placed,6,.25,filter)){failure=ref;break}
 		}
 		if(failure){tried.push({template:item.template,cost:item.cost,failure});continue}
-		const model=clone(M),q=routeModel(model,null,0,null,false,{protectCrystal:true,localOnly:true,exactLocalOnly:true,outputFirst:true});
-		const passed=q.localResults.filter(x=>x.ok).length,localLength=q.localResults.reduce((s,x)=>s+x.length,0);
-		const rec={template:item.template,cost:item.cost,passed,total:q.localResults.length,localLength,localResults:q.localResults,positions:snap([...buck,...clock]),model};
-		tried.push({...rec,model:undefined});success.push(rec);
+		const partial=clone(M);partial.components=partial.components.filter(c=>placed.has(c.ref));
+		const q=routeModel(partial,null,0,null,false,{protectCrystal:true,localOnly:true,exactLocalOnly:false,outputFirst:true});
+		const passed=q.localResults.filter(x=>x.ok).length,localLength=q.localResults.reduce((s,x)=>s+x.length,0),positions=snap([...buck,...clock]);
+		const record={template:item.template,cost:item.cost,passed,total:q.localResults.length,localLength,localResults:q.localResults,positions};
+		tried.push(record);localCandidates.push(record);
+	}
+	localCandidates.sort((a,b)=>b.passed-a.passed||a.localLength-b.localLength);
+	for(const item of localCandidates.slice(0,4)){
+		restore(original);restore(item.positions);const occupied=[...fixed,...buck.concat(clock).map(r=>by[r])],placed=new Set(occupied.map(c=>c.ref).concat(["J2","J3"]));
+		let failure=null;
+		for(const ref of ["U5","D1","U4","U2","C1","C2","C3","R1","R2","R3","R4","U3","R12","R13","R6","R7",...M.components.filter(c=>c.area&&c.y<M.cut).map(c=>c.ref)]){
+			if(placed.has(ref))continue;
+			if(!site(ref,occupied,placed,8,.25)){failure=ref;break}
+		}
+		item.fullPlacementFailure=failure;
+		if(failure)continue;
+		const model=clone(M),q=routeModel(model,null,0,null,false,{protectCrystal:true,localOnly:true,outputFirst:true});
+		success.push({...item,passed:q.localResults.filter(x=>x.ok).length,localResults:q.localResults,localLength:q.localResults.reduce((s,x)=>s+x.length,0),model});
 	}
 	success.sort((a,b)=>b.passed-a.passed||a.localLength-b.localLength);
-	return {templateCandidates:cand.length,tried,best:success.slice(0,3)};
+	return {templateCandidates:cand.length,tried,localBest:localCandidates.slice(0,3),best:success.slice(0,3)};
 }
 module.exports={groupStudy};
 if(require.main===module){
