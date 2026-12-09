@@ -220,3 +220,9 @@ GCC ASan/UBSanで scripts/test-runtime-oom-host.sh がexit 0。CTAP/U2F故障注
 HOTP SHA1/SHA256/SHA512各2回（計6）、台帳照合鍵導出・key_check・tag各2回（計6）、MPI grow 1回、各コンパイラ13回（計26回）を全て確認。OTP出力未更新、台帳出力のゼロ化、MPI旧値保持、失敗回数記録、全ケースの正常再実行を確認。ASan/UBSan/LeakSanitizer合格。CMake初回のPIE指定不整合は修正。上流原本のPythonキャッシュ生成による再照合失敗を避けるため、固定treeの検査後コンパイラごとの複製を作り、原本を変更しない再現スクリプトを追加した。再現: `PICO_FIDO_DIR=/path/to/pinned/pico-fido sh scripts/test-runtime-mbedtls-host.sh`。通常ホスト試験とは別に起動する。sh構文・issue索引再生成/--check合格。直前の並行CTAP結合13回・スモーク22件の記録は保持する。
 
 前回計測ELFで__wrap_calloc 120箇所、__wrap_malloc 2箇所（C++例外/初期化）、回復限定calloc 11箇所を確認。今回試験は選択APIと呼出し元に限定され、Mbed TLS全体の失敗伝播やARMの実割当回復・並行性を保証しない。SDKのpanicを一律無効化せず、製品既定・認可条件は維持する。全経路監査と実機は残る。
+
+## 2026-12-10 ヒープ拡張整合性修正後のM4計測版
+
+対象main 51a54a72efb2d71809f97323db0e407a85c41682、生成commit 038ff2d78094e463220ccee0dd3c071423387183、[run 48431231963](https://github.com/hatolife/keycore/actions/runs/48431231963) 成功。artifact 16345534208、ZIP SHA256 f25c9053886e2c8495d8a1a25541024c29ea6abe6c52e2b40d16bc74f750f9ca、UF2 SHA256 7c972defff8921ebfa66f3352cc3d88c0ff9a292bc636b4f1dd15a0cd2a71a4e、ELF SHA256 2b8824ae3d49498b514af6ae3937103c5c59f923ef7b50704d7b890f22454c11。UF2チェックサム・48KiB更新境界3028ブロック・独立スタック必須検査・UF2/ELF資源JSONの再生成照合合格。Flash 775168/999424B（前回計測版+256B）、ALLOC RAM 244440/270336B（変化なし）、ヒープアドレス範囲17700B、core0/core1予約8192/16384B、スタック報告2758件（無制限dynamic 0）。実ELFの限定calloc 11箇所・_sbrkラッパー1箇所を再確認。非計測版は前回候補を維持する。
+
+source artifact 16346019554（ZIP SHA256 bf05ec2f1205fd3f790cfd2f725d69b291909d5f0eee7f65e1e4ebdacea896c0）の内部SHA256と対象mainの16ルートGit tree/blobを未変更の展開コピーで照合。GCC C++14 ASan/UBSan・厳格警告で共通139/139、SS44全入力拡張49/49 PASS。生成元のheap budget GCC/Clang各1/1、実行時診断報告7/7、issue索引再生成/--check合格。SS44ビルドは実行時間制限で分割再開して完走。並行作業のCTAP結合と今回追加のMbed TLS故障注入はそれぞれ別記録とし、この生成元に混同しない。実RP2040両コア/IRQ・実割当失敗・高水位・電断・通常製品既定化は未受入。評価構成と保護条件を維持する。
