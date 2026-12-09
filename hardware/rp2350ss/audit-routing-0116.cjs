@@ -33,11 +33,23 @@ function auditRouting(M,R){
 		function edge(a,b,d,z){if(a===b)return;if(!g.has(a))g.set(a,[]);if(!g.has(b))g.set(b,[]);g.get(a).push([b,d,z]);g.get(b).push([a,d,z])}
 		for(let i=0;i<tracks.length;i++){const t=tracks[i],s=[...new Set(splits[i])].sort((a,b)=>a-b);for(let j=1;j<s.length;j++){const a=at(t.a,t.b,s[j-1]),b=at(t.a,t.b,s[j]);if(len(a,b)>eps)edge(node(a,t.layer),node(b,t.layer),len(a,b),0)}}
 		for(const p of points)for(let i=0;i<p.layers.length;i++)for(let j=0;j<i;j++)edge(node(p.q,p.layers[i]),node(p.q,p.layers[j]),0,1);
-		function path(a,b){
-			const start=a.layers.map(l=>node(a.q,l)),end=new Set(b.layers.map(l=>node(b.q,l))),best=new Map(),todo=[];
+		function path(a,b,details=false){
+			const start=a.layers.map(l=>node(a.q,l)),end=new Set(b.layers.map(l=>node(b.q,l))),best=new Map(),previous=new Map(),todo=[];
 			for(const s of start){best.set(s,[0,0]);todo.push([s,0,0])}
-			while(todo.length){todo.sort((a,b)=>b[1]-a[1]||b[2]-a[2]);const [u,d,z]=todo.pop(),old=best.get(u);if(d>old[0]+eps||Math.abs(d-old[0])<eps&&z>old[1])continue;if(end.has(u))return {mm:round(d),transitions:z,directMm:round(len(a.q,b.q)),detour:len(a.q,b.q)>eps?round(d/len(a.q,b.q)):null};
-				for(const [v,w,k] of g.get(u)||[]){const n=d+w,h=z+k,o=best.get(v);if(!o||n<o[0]-eps||Math.abs(n-o[0])<eps&&h<o[1]){best.set(v,[n,h]);todo.push([v,n,h])}}
+			const decode=k=>{const [layer,xy]=k.split(":");return {layer,q:xy.split(",").map(Number)}};
+			while(todo.length){todo.sort((a,b)=>b[1]-a[1]||b[2]-a[2]);const [u,d,z]=todo.pop(),old=best.get(u);if(d>old[0]+eps||Math.abs(d-old[0])<eps&&z>old[1])continue;
+				if(end.has(u)){
+					const result={mm:round(d),transitions:z,directMm:round(len(a.q,b.q)),detour:len(a.q,b.q)>eps?round(d/len(a.q,b.q)):null};
+					if(details){
+						const chain=[u];let k=u;while(previous.has(k)){k=previous.get(k);chain.push(k);if(chain.length>g.size+1)throw Error("path cycle")}
+						chain.reverse();const p=chain.map(decode);result.segments=[];result.viaTransitions=[];
+						for(let i=1;i<p.length;i++){
+							const a=p[i-1],b=p[i];if(a.layer!==b.layer){result.viaTransitions.push({from:a.layer,to:b.layer,q:a.q});continue}
+							if(len(a.q,b.q)>eps)result.segments.push({layer:a.layer,a:a.q,b:b.q});
+						}
+					}return result;
+				}
+				for(const [v,w,k] of g.get(u)||[]){const n=d+w,h=z+k,o=best.get(v);if(!o||n<o[0]-eps||Math.abs(n-o[0])<eps&&h<o[1]){best.set(v,[n,h]);if(details)previous.set(v,u);todo.push([v,n,h])}}
 			}return null;
 		}
 		return {tracks,vias,ps,path,partialOverlapPairs};
@@ -61,25 +73,63 @@ function auditRouting(M,R){
 	}
 	const requested=[["J1.A6","U5.1"],["J1.A7","U5.3"],["J1.B6","U5.1"],["J1.B7","U5.3"],["U5.6","R3.1"],["U5.4","R4.1"],["R3.2","U1.52"],["R4.2","U1.51"],["J1.A5","R1.1"],["J1.B5","R2.1"],["D1.1","U4.1"],["U4.1","C1.1"],["U4.5","C2.1"],["U1.48","L1.2"],["U1.50","C5.1"],["U1.47","C5.2"],["U1.23","C18.1"]];
 	for(const [a,b] of requested){const x=pads.find(p=>p.tag===a),y=pads.find(p=>p.tag===b);if(!x||!y||x.net!==y.net)throw Error(a+" "+b);paths[a+"→"+b]=graphs.get(x.net).path(x,y)}
-	const pairs=[];for(let i=0;i<8;i+=2){const a=requested[i].join("→"),b=requested[i+1].join("→"),p=paths[a],q=paths[b];pairs.push({a,b,deltaMm:p&&q?round(Math.abs(p.mm-q.mm)):null,transitions:p&&q?[p.transitions,q.transitions]:null,reviewTargetMm:.5,impedanceVerified:false})}
+	// 同方向・同層・中心線間隔0.2〜0.6mmの区間を投影し、重複を統合して並走長を算出する。
+	// これは暫定の幾何学指標であり、差動インピーダンスや電気的結合を測定した値ではない。
+	function parallelLength(a,b){
+		let total=0;
+		for(const x of a){
+			const u=sub(x.b,x.a),l=len(x.a,x.b),e=u.map(v=>v/l),ranges=[];
+			for(const y of b){
+				if(x.layer!==y.layer)continue;
+				const v=sub(y.b,y.a),m=len(y.a,y.b);
+				if(m<eps||dot(e,v)/m<Math.cos(10*Math.PI/180))continue;
+				const d0=sub(y.a,x.a),d1=sub(y.b,x.a),t0=dot(d0,e),t1=dot(d1,e),n0=cross(e,d0),n1=cross(e,d1);
+				if(t1-t0<eps)continue;
+				let lo=Math.max(0,t0),hi=Math.min(l,t1);if(hi<=lo)continue;
+				// 投影座標上で符号付き法線距離を線形補間し、間隔帯との共通区間を取る。
+				for(const [min,max] of [[.2,.6],[-.6,-.2]]){
+					const slope=(n1-n0)/(t1-t0);
+					let p=lo,q=hi;
+					if(Math.abs(slope)<eps){if(n0<min-eps||n0>max+eps)continue}
+					else{const t=t0+(min-n0)/slope,z=t0+(max-n0)/slope;p=Math.max(p,Math.min(t,z));q=Math.min(q,Math.max(t,z))}
+					if(q>p)ranges.push([p,q]);
+				}
+			}
+			ranges.sort((a,b)=>a[0]-b[0]);let lo=null,hi=null;
+			for(const [p,q] of ranges){if(lo===null){lo=p;hi=q}else if(p<=hi+eps)hi=Math.max(hi,q);else{total+=hi-lo;lo=p;hi=q}}
+			if(lo!==null)total+=hi-lo;
+		}
+		return round(total);
+	}
+	function pairDetail(i){
+		const pp=requested.slice(i,i+2).map(([a,b])=>{const x=pads.find(p=>p.tag===a),y=pads.find(p=>p.tag===b);return graphs.get(x.net).path(x,y,true)});
+		if(pp.some(p=>!p))return null;
+		const [a,b]=pp,parallel=[parallelLength(a.segments,b.segments),parallelLength(b.segments,a.segments)];
+		const sameTransitionOrder=a.viaTransitions.length===b.viaTransitions.length&&a.viaTransitions.every((v,i)=>v.from===b.viaTransitions[i].from&&v.to===b.viaTransitions[i].to);
+		return {parallelMm:parallel,parallelFraction:parallel.map((v,i)=>pp[i].mm>eps?round(Math.min(1,v/pp[i].mm)):0),sameTransitionOrder,transitionDistancesMm:sameTransitionOrder?a.viaTransitions.map((v,i)=>round(len(v.q,b.viaTransitions[i].q))):null,transitionPoints:pp.map(p=>p.viaTransitions),centerlineSpacingBandMm:[.2,.6],maxAngleDifferenceDeg:10};
+	}
+	const pairs=[];for(let i=0;i<8;i+=2){const a=requested[i].join("→"),b=requested[i+1].join("→"),p=paths[a],q=paths[b];pairs.push({a,b,deltaMm:p&&q?round(Math.abs(p.mm-q.mm)):null,transitions:p&&q?[p.transitions,q.transitions]:null,reviewTargetMm:.5,impedanceVerified:false,geometry:pairDetail(i)})}
 	return {schemaVersion:1,method:"centerline graph; vertical via length excluded; copper-edge-only contacts may be missed; no plane/impedance/EMC analysis",netCount:nets.length,exactDuplicates:duplicates.length,netReports:reports,paths,usbPairs:pairs,underComponents:under,crystalSignalIntrusions:crystal,formalDRC:false};
 }
 // 独立中心線監査に基づく暫定品質ゲート。規格適合や製造可否を保証しない。
 function reviewUsbGeometry(M,R,limits={}){
-	const maxDelta=limits.maxDeltaMm??.5,maxDetour=limits.maxDetour??2.5,maxTransitions=limits.maxTransitions??2;
+	const maxDelta=limits.maxDeltaMm??.5,maxDetour=limits.maxDetour??2.5,maxTransitions=limits.maxTransitions??2,minParallel=limits.minParallelFraction??null,maxTransitionDistance=limits.maxTransitionDistanceMm??null;
 	if(![maxDelta,maxDetour,maxTransitions].every(Number.isFinite)||maxDelta<0||maxDetour<1||maxTransitions<0)throw Error("invalid USB review limits");
+	if(minParallel!==null&&(!Number.isFinite(minParallel)||minParallel<0||minParallel>1)||maxTransitionDistance!==null&&(!Number.isFinite(maxTransitionDistance)||maxTransitionDistance<0))throw Error("invalid pair geometry limits");
 	const audit=auditRouting(M,R),pairs=audit.usbPairs.map(p=>{
 		const a=audit.paths[p.a],b=audit.paths[p.b],reasons=[];
 		if(!a||!b)reasons.push("missing-centerline-path");
 		else{
 			if(p.deltaMm>maxDelta)reasons.push("length-delta");
 			if(a.detour>maxDetour||b.detour>maxDetour)reasons.push("detour");
-			if(a.transitions!==b.transitions||a.transitions>maxTransitions||b.transitions>maxTransitions)reasons.push("layer-transitions");
+			if(a.transitions!==b.transitions||a.transitions>maxTransitions||b.transitions>maxTransitions||!p.geometry?.sameTransitionOrder)reasons.push("layer-transitions");
+			if(minParallel!==null&&p.geometry.parallelFraction.some(v=>v<minParallel))reasons.push("parallel-fraction");
+			if(maxTransitionDistance!==null&&p.geometry.transitionDistancesMm?.some(v=>v>maxTransitionDistance))reasons.push("transition-separation");
 		}
 		return {...p,paths:[a,b],reasons,passed:reasons.length===0};
 	});
 	const unrelatedBodyHits=audit.underComponents.filter(x=>["USB_D_N","USB_D_P","USB_DP","USB_DM"].includes(x.net));
-	return {limits:{maxDeltaMm:maxDelta,maxDetour,maxTransitions},pairs,geometryPassed:pairs.every(p=>p.passed),unrelatedBodyHits,impedanceVerified:false,returnPathVerified:false,accepted:false};
+	return {limits:{maxDeltaMm:maxDelta,maxDetour,maxTransitions,minParallelFraction:minParallel,maxTransitionDistanceMm:maxTransitionDistance},pairs,geometryPassed:pairs.every(p=>p.passed),unrelatedBodyHits,impedanceVerified:false,returnPathVerified:false,accepted:false};
 }
 module.exports={auditRouting,reviewUsbGeometry};
 if(require.main===module){
