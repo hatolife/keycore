@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
 from backup_mixed import MixedBackup, BackupCryptoError
 from backup_openpgp import OpenPGP
 from backup_passphrase import PassphraseBackup
-from backup_packets import public_key_envelope
+from backup_packets import public_key_envelope, symmetric_key_envelope, validate_envelope
 from selective_backup import export
 
 
@@ -52,6 +52,20 @@ class MixedTest(unittest.TestCase):
 		# 秘密鍵がある環境でも誤パスフレーズを成功とみなさない。
 		with self.assertRaises(BackupCryptoError):
 			MixedBackup(self.key).decrypt(self.cipher, b'wrong')
+
+	def test_password_with_secret_key(self):
+		# 秘密鍵が存在する環境でも、選択した方式だけをGnuPGに渡す。
+		crypto = MixedBackup(self.key)
+		original = crypto._symmetric
+		def check(options, data, passphrase):
+			validate_envelope(data, False, True)
+			self.assertEqual(data, symmetric_key_envelope(self.cipher))
+			return original(options, data, passphrase)
+		with patch.object(crypto, "_symmetric", side_effect=check) as decrypt:
+			self.assertEqual(crypto.decrypt(self.cipher, self.password), self.data)
+			with self.assertRaises(BackupCryptoError):
+				crypto.decrypt(self.cipher, b"wrong")
+			self.assertEqual(decrypt.call_count, 2)
 
 	def test_key_without_passphrase(self):
 		# 仮パスフレーズを使用する対称鍵試行に依存しないことを確認する。

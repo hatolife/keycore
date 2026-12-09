@@ -150,3 +150,9 @@ run 48242474622はソース・ARM生成とも成功。artifact 16255886105のUF2
 ## 2026-12-09 Manager修正後のM4計測版
 
 [run 48249448119](https://github.com/hatolife/keycore/actions/runs/48249448119) はソース・ARM生成とも成功。生成コミットa49449ac8a7c45050bd3b2e271134e2c12ac3b1d（main 59644a1相当）、artifact 16259890094、UF2 SHA256 5d0a11342be77ffc5d254a257a63d4f39d3be6f7dbbcfacbf42cea9538bf12d4。48KiB更新境界3020ブロック合格、Flash使用量・ELF資源報告を再生成し一致。Flash 773120/999424B、ALLOC RAM 244440/270336B、ヒープ範囲17700B、core0/core1スタック8192/16384B。実機高水位・通常製品有効化は未受入。
+
+## 2026-12-09 M4非計測版の再生成・全入力拡張回帰
+
+[run 48256487490](https://github.com/hatolife/keycore/actions/runs/48256487490) は生成成功。main 2ae27cf相当の生成コミット0b54046aa15545255a60b01aa6afc586217ff087、artifact 16260774941、UF2 SHA256 7e3f4d25b28c5e507c4de0cfc09d80b0bea0f6690065eaf6c8c4abee5cf1591a。48KiB更新境界3083ブロック合格、UF2から再生成したsize.json一致。生成ELF報告はFlash 789248/999424B、ALLOC RAM 237636/270336B、ヒープ範囲24504B、core0/core1予約8192/16384B。非計測版のELF自体はartifactに未収録のためローカル再解析は未実施。
+
+計測版/非計測版のsource artifact 16256964391/16260004291の内部SHA256を照合し、keycore/・keyboards/・configurator/が一致。Clang C++14 ASan/UBSan・厳格警告でSS44全入力拡張CTest 49/49、KCH/KCE・KCIX相互運用合格。今回のManager予約失敗時保護の変更前の全拡張結果であり、変更後は関連2試験のみ実施した。実機高水位・製品既定化・実通信は未受入。

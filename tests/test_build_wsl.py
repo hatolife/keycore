@@ -103,11 +103,14 @@ if [ "${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}" = 1 ]; then
 	printf 'mock stack usage' > "build/$name/stack-usage.json"
 	printf 'mock revisions' > "build/$name/source-revisions.txt"
 	if [ "$payload" = m4-memory ]; then
-		printf 'mock elf' > "build/$name/runtime-memory.elf"
+		elf=runtime-memory.elf
 		printf 'mock link hooks' > "build/$name/runtime-memory-sbrk.txt"
-		if [ "${MOCK_BAD_REPORT:-0}" = 1 ]; then printf bad > "build/$name/elf-size.json"; fi
-		if [ "${MOCK_MISSING_ELF:-0}" = 1 ]; then rm "build/$name/runtime-memory.elf"; fi
+	else
+		elf=firmware.elf
 	fi
+	printf 'mock elf' > "build/$name/$elf"
+	if [ "${MOCK_BAD_REPORT:-0}" = 1 ]; then printf bad > "build/$name/elf-size.json"; fi
+	if [ "${MOCK_MISSING_ELF:-0}" = 1 ]; then rm "build/$name/$elf"; fi
 else
 	[ "${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}" = 0 ]
 	name=external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm
@@ -158,6 +161,7 @@ fi
 	def verify_m4_reports(self, latest, memory=False):
 		expected = {'history48-manifest.json', 'size.json', 'elf-size.json', 'stack-usage.json', 'source-revisions.txt'}
 		if memory: expected |= {'runtime-memory.elf', 'runtime-memory-sbrk.txt'}
+		else: expected.add('firmware.elf')
 		files = {p.name for p in latest.iterdir() if p.is_file() and p.suffix != '.uf2'}
 		self.assertEqual(files, expected | {'SHA256SUMS', 'keycore-commit.txt', 'keycore-worktree-status.txt', 'source-paths.tsv'})
 		entries = dict(line.split('  ')[::-1] for line in (latest/'SHA256SUMS').read_text().splitlines())
@@ -199,21 +203,22 @@ fi
 		self.assertEqual(latest.resolve(),before)
 		self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
 
-	def test_m4_memory_missing_or_inconsistent_report(self):
+	def test_m4_missing_or_inconsistent_report(self):
 		result = self.run_build('m4-memory')
 		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 		latest = self.verify(1)
 		before = latest.resolve()
 		self.write('fake-bin/date', '#!/bin/sh\necho 20990101-000000\n', executable=True)
-		for option, message in [('MOCK_MISSING_ELF','Missing or empty M4 report'),('MOCK_BAD_REPORT','M4 ELF report mismatch')]:
-			with self.subTest(option=option):
-				self.env[option]='1'
-				result = self.run_build('m4-memory')
-				del self.env[option]
-				self.assertNotEqual(result.returncode,0)
-				self.assertIn(message,result.stderr)
-				self.assertEqual(latest.resolve(),before)
-				self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
+		for mode in ('m4','m4-memory'):
+			for option, message in [('MOCK_MISSING_ELF','Missing or empty M4 report'),('MOCK_BAD_REPORT','M4 ELF report mismatch')]:
+				with self.subTest(mode=mode,option=option):
+					self.env[option]='1'
+					result = self.run_build(mode)
+					del self.env[option]
+					self.assertNotEqual(result.returncode,0)
+					self.assertIn(message,result.stderr)
+					self.assertEqual(latest.resolve(),before)
+					self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
 
 	def test_m4_rejects_stale_or_inconsistent_output(self):
 		result = self.run_build('m4')

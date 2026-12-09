@@ -4,7 +4,7 @@ import base64
 import hashlib
 from pathlib import Path
 import re
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -110,6 +110,15 @@ def main():
 		read = page.get_by_role('button',name='現用設定を読み込む')
 		discard = page.get_by_role('button',name='未適用の編集候補を破棄')
 		assert read.is_disabled() and discard.is_visible() and discard.is_enabled()
+		# 予約失敗時は候補を保持し、明示再照合後にだけ再予約可能とする。
+		prepare = page.get_by_role('button',name='変更を予約')
+		prepare.click()
+		assert '予約失敗' in page.get_by_role('status').inner_text()
+		assert prepare.is_disabled() and read.is_enabled() and discard.is_enabled()
+		read.click()
+		assert '候補を保持' in page.get_by_role('status').inner_text()
+		expect(prepare).to_be_enabled()
+		expect(read).to_be_disabled()
 		discard.click()
 		assert '本体設定は変更していません' in page.get_by_role('status').inner_text()
 		assert read.is_enabled() and not discard.is_visible()

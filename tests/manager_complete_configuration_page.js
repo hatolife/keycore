@@ -7,13 +7,13 @@ async function main(){
 	const node=tag=>({tag,textContent:'',children:[],value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);},append(...items){if(tag==='select'&&!this.children.length)this.value=items[0].value;this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(){}});
 	const root=node('main'),token='0123456789abcdef0123456789abcdef',calls=[];
 	const document={hidden:false,createElement:node,getElementById:()=>root,querySelector:()=>({content:token}),addEventListener(){}};root.ownerDocument=document;
-	let current,base=null,pending=null,approved=false,lost=false,saveCode=2;
+	let current,base=null,pending=null,approved=false,lost=false,failCandidate=false,saveCode=2;
 	const baseId=Uint8Array.of(1,0,0,0,0,0,0,0),id=Uint8Array.of(2,0,0,0,0,0,0,0);
 	const ctx=vm.createContext({document,window:{addEventListener(){}},location:{protocol:'http:'},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
 		const op=path.split('/').pop();calls.push(op);assert.equal(o.headers['X-KeyCore-CSRF'],token);let result=new Uint8Array(0),status=200;
 		if(op==='configuration'){result=current.slice();}
 		else if(op==='configuration-prepare-base'){assert.equal(o.body.length,3072);assert.deepEqual(o.body,current);base=o.body.slice();result=baseId;}
-		else if(op==='configuration-prepare-candidate'){assert.deepEqual(o.body.slice(0,8),baseId);assert.equal(o.body.length,3080);assert.deepEqual(base,current);pending=o.body.slice(8);base=null;result=id;}
+		else if(op==='configuration-prepare-candidate'){assert.deepEqual(o.body.slice(0,8),baseId);assert.equal(o.body.length,3080);assert.deepEqual(base,current);pending=o.body.slice(8);base=null;if(failCandidate){throw Error('lost candidate reservation');}result=id;}
 		else if(op==='configuration-commit'){assert.deepEqual(o.body,id);if(!approved)status=403;else current=pending;approved=false;pending=null;if(lost)throw Error('lost');}
 		else if(op==='configuration-cancel'){assert.deepEqual(o.body,id);pending=null;}
 		else if(op==='history-save-prepare-edit'){assert.deepEqual(o.body,current);result=id;}
@@ -45,6 +45,7 @@ async function main(){
 	setNamed('modtap',4,1,4);namedEdit.onclick();await prepare.onclick();assert.equal(namedEdit.disabled,true);assert.equal(kind.disabled,true);assert.deepEqual(Array.from(pending.slice(36,40)),[4,4,0,1]);const namedPending=pending.slice();nav[3].onclick();assert.equal(importFile.hidden,false);assert.equal(commit.disabled,false);assert.match(summary.textContent,/RAM適用予約中/);nav[0].onclick();assert.deepEqual(pending,namedPending);setNamed('normal',5,1,0);namedEdit.onclick();assert.deepEqual(pending,namedPending);approved=true;await commit.onclick();assert.equal(kind.value,'modtap');assert.equal(usage.value,'4');assert.equal(mods[2].checked,true);
 	setNamed('normal',0,1,0);namedEdit.onclick();await prepare.onclick();approved=true;await commit.onclick();assert.equal(prepare.disabled,true);assert.equal(kind.value,'normal');assert.equal(usage.value,'0');
 	assert.deepEqual([term.value,debounce.value,combo.value],['0','0','30']);assert.equal(timingEdit.disabled,false);assert.equal(policy.value,'hold');
+	setNamed('normal',4,1,0);namedEdit.onclick();failCandidate=true;await prepare.onclick();assert.match(status.textContent,/予約失敗/);assert.equal(prepare.disabled,true);assert.equal(raw[0].value,'4');assert.equal(discard.disabled,false);assert.equal(read.disabled,false);const failedCalls=calls.length;await prepare.onclick();assert.equal(calls.length,failedCalls);failCandidate=false;await read.onclick();assert.match(status.textContent,/候補を保持/);assert.equal(prepare.disabled,false);assert.equal(raw[0].value,'4');discard.onclick();assert.equal(raw[0].value,'0');
 	const beforeCalls=calls.length;
 	for(const [f,invalid] of [[term,''],[term,'-1'],[term,'1.5'],[term,'10001'],[debounce,'101'],[combo,'0'],[combo,'101']]){const old=f.value;f.value=invalid;timingEdit.onclick();assert.match(status.textContent,/入力時間が不正/);assert.equal(prepare.disabled,true);f.value=old;}
 	timingEdit.onclick();assert.equal(prepare.disabled,true);assert.equal(calls.length,beforeCalls);

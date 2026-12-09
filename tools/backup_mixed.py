@@ -2,7 +2,7 @@
 import re
 from backup_passphrase import PassphraseBackup
 from backup_openpgp import BackupCryptoError, MAX_CIPHERTEXT, OpenPGP
-from backup_packets import public_key_envelope
+from backup_packets import public_key_envelope, symmetric_key_envelope
 from selective_backup import decode, MAX_BYTES
 
 
@@ -33,9 +33,8 @@ class MixedBackup(PassphraseBackup):
 		if not isinstance(data, bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:
 			raise ValueError('invalid encrypted backup size')
 		self._check_envelope(data, True, True)
-		# 秘密鍵による代替復号をパスフレーズ検証の成功とはみなさない。
-		result, status = self._symmetric(['--max-output', str(MAX_BYTES), '--decrypt'], data, passphrase)
-		return self._verified(result, status, True)
+		# 公開鍵パケットを除き、鍵リングの状態に依存せずパスフレーズ方式だけを検証する。
+		return PassphraseBackup.decrypt(self, symmetric_key_envelope(data), passphrase)
 
 	def decrypt_with_key(self, data, key_passphrase=None):
 		if not isinstance(data, bytes) or not 0 < len(data) <= MAX_CIPHERTEXT:

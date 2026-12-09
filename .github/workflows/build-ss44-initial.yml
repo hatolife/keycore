@@ -87,6 +87,8 @@ jobs:
           cp "$out/pico_fido.uf2" "$out/history48-manifest.json" "$out/size.json" "$out/elf-size.json" "$out/stack-usage.json" "$out/SHA256SUMS" "$out/keycore-commit.txt" "$out/source-revisions.txt" artifacts/
           if [ "$KEYCORE_RUNTIME_MEMORY_EVALUATION" = 1 ]; then
             cp "$out/runtime-memory.elf" "$out/runtime-memory-sbrk.txt" artifacts/
+          elif [ "$KEYCORE_RUNTIME_STACK_EVALUATION" = 1 ]; then
+            cp "$out/firmware.elf" artifacts/
           fi
           cat "$out/size.json" "$out/elf-size.json"
       - uses: actions/upload-artifact@v4

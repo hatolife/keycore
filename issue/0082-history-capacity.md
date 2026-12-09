@@ -280,3 +280,7 @@ POSIX sh構文検査、模擬WSL入口4/4 PASS（basic/all/m4/m4-memory、誤man
 ## 2026-12-09 M4生成成果物の整合性強化
 
 WSLのm4/m4-memory集約で生成元keycore-commit.txtとビルド開始時HEADを照合し、ビルド中・集約中のHEAD変更を拒否する。集約したUF2からFlash使用量JSONを再生成して既存size.jsonと比較する。欠落・旧リビジョン・異なる容量報告・HEAD変更は失敗とし、旧latestを保持する。既存manifest/ELF検査は維持。模擬WSL試験6/6 PASS（両構成の追加8異常系を含む）、sh構文検査PASS。未コミット変更の完全な同一性や実WSL/実機を保証するものではない。通常版の既定・保護条件は変更しない。
+
+## 2026-12-09 非計測版のELF保存と独立再検査
+
+M4非計測版でも独立スタック評価のリンク済みELFをfirmware.elfとして保存する。生成ワークフローのartifactとWSL集約に追加し、m4/m4-memory双方でコピー後のELF資源報告を再生成して照合、SHA256SUMSに含める。計測版の既存ファイル名・通常初期版の出力・保護条件は維持する。模擬WSL試験6/6 PASS（両構成の欠落ELF・報告不一致時の旧latest維持を含む）、sh構文検査PASS。実ARM生成による新出力の確認は別途実施する。

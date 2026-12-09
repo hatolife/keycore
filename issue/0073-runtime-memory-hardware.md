@@ -2,7 +2,7 @@
 
 親: [0113](0113-m4-hardware-acceptance.md)
 状態: 作業中
-進捗: Manager選択式編集/区分切替を含むversion 3評価UF2/ELF生成・境界検査済み。実機高水位・割当故障/並行負荷・長時間試験未実施。
+進捗: 独立スタック必須化・Manager修正後のversion 3評価UF2/ELF生成・境界検査済み。実機高水位・割当故障/並行負荷・長時間試験未実施。
 
 関連: [0029](0029-firmware-size.md)、[0022](0022-pre-hardware-validation.md)、[0050](0050-runtime-memory.md)
 
@@ -91,3 +91,7 @@ WSL模擬試験5/5（両M4モードの資料とSHA256/元パス、欠落ELF、�
 ## 2026-12-09 選択式編集を含む隔離評価候補
 
 0101の[run 48190268677](https://github.com/hatolife/keycore/actions/runs/48190268677)、artifact 16230627539（生成37e4e18、main 2bf4ac3相当）を追加。UF2 SHA256 9c34f3cd64727bef72dcabcd436222a1e592d5344e65219357188be23056af42、ELF SHA256 433771b85ccdef2b6f7faa518efd23eaf0dfbeeed3d1e548a694e8bd4bb8c846。Flash 772096B、ALLOC RAM 244440B、ヒープ範囲17700B、core0/core1予約8192/16384B。ローカルでELF再解析・KCH v2更新境界3016ブロック・UF2ハッシュ合格。実機受入手順の識別値を更新した。実機書込み・高水位・割当故障復帰・長時間負荷は未実施であり通常利用向けとは扱わない。状態は作業中。
+
+## 2026-12-09 独立スタック必須化・Manager修正後の隔離評価候補
+
+0101の[run 48249448119](https://github.com/hatolife/keycore/actions/runs/48249448119)、artifact 16259890094（生成a49449ac8a7c45050bd3b2e271134e2c12ac3b1d、main 59644a1相当）を取得。ZIP SHA256 f261391abab8e60bcf0fafb79c1dc8e28d9ab65b90aab1e42323915d468f1e68、UF2 SHA256 5d0a11342be77ffc5d254a257a63d4f39d3be6f7dbbcfacbf42cea9538bf12d4、ELF SHA256 3c9e3762628b1e171449ab2a4dd3291dd5fab5dffb859c55fce0ef6add1da362。UF2の添付ハッシュ・3020ブロックの更新境界、ELFおよびUF2資源報告の再生成一致を確認。Flash 773120/999424B、ALLOC RAM 244440/270336B、ヒープ範囲17700B、core0/core1予約8192/16384B。個別フレーム2758件・最大6792B・無制限動的0。実機受入手順の候補を更新する。実機書込み・高水位・故障復帰・長時間試験は未実施。通常製品への既定化や安全予算の確定とは区別する。

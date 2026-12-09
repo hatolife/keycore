@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP合格。保護鍵混合復号・実file://・製品暗号転送/配線残り。
+進捗: KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP・混合パスフレーズ経路分離合格。保護鍵キャッシュ・実file://・製品転送残り。
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -293,3 +293,9 @@ bcdacee/7e3f899: 鍵パスフレーズ未指定時だけ、混合形式全体の
 0035の実OpenPGP復号から選択世代への転送準備とSecure評価Routerを接続した。固定OpenPGP.js 6.3.3 artifact 16169000741のアーカイブ・実行JSの固定SHA256照合、Node.js OpenPGP.js/GnuPG相互運用（既存および追加KCH/KCE v1/v2の4文書）、Python文書検査6/6、オフライン復旧HTML生成に合格。Chromiumのtest_recovery_page.py（再現性・ライセンス・全スクリプトCSPハッシュ・外部通信禁止・模擬暗号UI）、test_recovery_preview.py、test_history_backup_preview.py、test_recovery_revocation_ui.py 7/7、test_recovery_inventory_ui.py 7/7も合格。source artifact 16229958363から関連ソースを取得し変更対象のblobを照合した。
 
 test_recovery_file.pyは起動時にfile://ナビゲーションがERR_BLOCKED_BY_ADMINISTRATORとなり、実ブラウザの復号・鍵生成・ダウンロード・通信監視の受入は未実施。管理者ポリシーは変更していない。Nodeの実暗号相互運用および模擬暗号UIの合格で実file://受入を代替しない。GnuPG保護鍵の明示パスフレーズ付き混合復号の間欠障害/キャッシュ問題、製品用の個体拘束暗号転送・画面/配線は引き続き未完了。独立アンカー依存の実保存・製品有効化は0114のままとし、保護条件は変更しない。
+
+## 2026-12-09 混合方式のパスフレーズ復号経路分離
+
+混合OpenPGP全体のパケット境界検査後にSKESKと暗号化本文だけを抽出し、既存PassphraseBackup.decryptへ接続する。本文とSKESKのバイト列を変更せず、公開鍵による代替復号や鍵リングの状態への依存を排除する。GnuPGのMDC検証・復号済み文書検証は維持する。公開鍵のみ・パスフレーズのみの入力を混合方式として受理しない。独自暗号の追加なし。
+
+GnuPG 2.4.7でローカル試験: パケット境界4/4・混合方式6/6・パスフレーズ3/3・公開鍵7/7・履歴暗号化往復1/1、計21/21合格。パケット順序・複数受信者・部分長・不正末尾と、秘密鍵が存在する鍵リングでもパスフレーズ方式だけを渡すこと、正常/誤パスフレーズを検証した。保護鍵付き混合復号の既存試験は今回合格したが、明示鍵パスフレーズのキャッシュ問題は未修正。実ブラウザfile://・製品暗号転送・ARM/実機は未検証。状態は作業中。

@@ -68,7 +68,7 @@ def _scan_envelope(data, public, symmetric):
 			take(size)
 		if pos != end or bool(counts[1]) != public or bool(counts[3]) != symmetric:
 			invalid()
-		return password
+		return password, packet_start
 	invalid()
 
 
@@ -78,5 +78,11 @@ def validate_envelope(data, public, symmetric):
 
 def public_key_envelope(data):
 	# 混合メッセージ全体を検査し、対称鍵パケットだけを除いた復号用画像を得る。
-	start, end = _scan_envelope(data, True, True)
+	(start, end), _ = _scan_envelope(data, True, True)
 	return data[:start] + data[end:]
+
+
+def symmetric_key_envelope(data):
+	# 混合メッセージ全体を検査し、対称鍵パケットと暗号化本文だけを選択する。
+	(start, end), body = _scan_envelope(data, True, True)
+	return data[start:end] + data[body:]
