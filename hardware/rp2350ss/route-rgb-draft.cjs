@@ -218,8 +218,9 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	// 端子直近の短い電源枝線を幹線より先に配線する。幅は試験値であり電流容量は未評価。
 	for(const [a,b,w] of options.earlyPowerLinks||[]){
 		const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["3V3","1V1","USB_VBUS","5V_SYS"].includes(p.net)||![.1,.15,.2].includes(w))throw Error("invalid power link "+a+" "+b);
-		const start=tracks.length,ok=route(p,q,w,true,true);if(ok)preConnected.push([p.net,a,b]);
-		powerLinks.push({a,b,w,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0)});
+		const start=tracks.length,vstart=vias.length,inner=(options.earlyPowerInnerTags||[]).includes(a);
+		const ok=route(p,q,w,true,!inner);if(ok)preConnected.push([p.net,a,b]);
+		powerLinks.push({a,b,w,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0),vias:vias.length-vstart,layers:[...new Set(tracks.slice(start).map(t=>t.layer))].sort()});
 	}
 	// 差動ペアの2本を一組として予約し、片方でも失敗したら両方を巻き戻す。
 	// 逐次探索の試験であり、等長・インピーダンス・帰還経路の成立は別判定。
