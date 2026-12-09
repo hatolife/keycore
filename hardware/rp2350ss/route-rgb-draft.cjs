@@ -260,12 +260,14 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const goodVia=(q,n)=>allowed(cap(q,q,vr,n,7,"via","coupled"));
 		const compatible=(a,b,c,d)=>segdist(a,b,c,d)>=w+clear-1e-6;
 		const grid=(x,y)=>[round(x*G),round(y*G)];
-		let best=null,attempts=0;
-		for(const off of options.coupledOffsets||(inner?[-6,6]:[-5,-4,-3,3,4,5])){
-			if(!Number.isInteger(off)||Math.abs(off)<(inner?6:3)||Math.abs(off)>8)throw Error("invalid pair pitch");
-			const lane=(x,y)=>[grid(x,y),grid(x+off,y)];
-			const insideGrid=(x,y)=>x>=0&&x<X&&x+off>=0&&x+off<X&&y>=0&&y<Y;
-			const free=(x,y)=>insideGrid(x,y)&&!masks2[0][0][z*N+y*X+x]&&!masks2[1][0][z*N+y*X+x+off];
+		let best=null,attempts=0;const offsetResults=[];
+		const offsets=options.coupledOffsets||(inner?[-6,6]:[-5,-4,-3,3,4,5]);
+		for(const offset of offsets){
+			const [off,oy]=Array.isArray(offset)?offset:[offset,0],pitch=Math.hypot(off,oy);
+			if(!Number.isInteger(off)||!Number.isInteger(oy)||Math.abs(off)<3||pitch<(inner?5.5:3)||pitch>8)throw Error("invalid pair pitch");
+			const lane=(x,y)=>[grid(x,y),grid(x+off,y+oy)];
+			const insideGrid=(x,y)=>x>=0&&x<X&&x+off>=0&&x+off<X&&y>=0&&y<Y&&y+oy>=0&&y+oy<Y;
+			const free=(x,y)=>insideGrid(x,y)&&!masks2[0][0][z*N+y*X+x]&&!masks2[1][0][z*N+(y+oy)*X+x+off];
 			function stubs(end){
 				const p=ends.map(e=>e[end].c),out=new Map(),r=Math.ceil(reach/G);
 				for(let y=Math.round(p[0][1]/G)-r;y<=Math.round(p[0][1]/G)+r;y++)for(let x=Math.round(p[0][0]/G)-r;x<=Math.round(p[0][0]/G)+r;x++){
@@ -276,7 +278,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 					out.set(y*X+x,{x,y,length,cost:length[0]+length[1]+Math.abs(length[0]-length[1])});
 				}return out;
 			}
-			const starts=stubs(0),goals=stubs(1);if(!starts.size||!goals.size)continue;
+			const starts=stubs(0),goals=stubs(1);const stats={offset:[off,oy],starts:starts.size,goals:goals.size,reachable:0,accepted:0};offsetResults.push(stats);if(!starts.size||!goals.size)continue;
 			const D=new Float64Array(N);D.fill(Infinity);const P=new Int32Array(N);P.fill(-1);
 			for(const [k,p] of starts)D[k]=p.cost;
 			const y0=ys>0?Math.min(...[...starts.values()].map(p=>p.y)):Math.max(...[...starts.values()].map(p=>p.y));
@@ -286,11 +288,13 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 				const k=y*X+x;if(!Number.isFinite(D[k]))continue;
 				for(const dx of [-1,0,1]){
 					const xx=x+dx,yy=y+ys;if(!free(xx,yy)||dx&&(!free(xx,y)||!free(x,yy)))continue;
+					if(oy!==0){const a=lane(x,y),b=lane(xx,yy);if(!compatible(a[0],b[0],a[1],b[1]))continue}
 					const v=D[k]+2*G*Math.hypot(dx,1),j=yy*X+xx;
 					if(v<D[j]-1e-9){D[j]=v;P[j]=k}
 				}
 			}
 			const sorted=[...goals].filter(([k])=>Number.isFinite(D[k])).sort((a,b)=>D[a[0]]+a[1].cost-D[b[0]]-b[1].cost);
+			stats.reachable=sorted.length;
 			for(const [k] of sorted.slice(0,20)){
 				attempts++;
 				let path=[];for(let j=k;j>=0;j=P[j])path.push([j%X,Math.floor(j/X)]);path.reverse();
@@ -303,21 +307,22 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 				const length=seg.map(ss=>ss.reduce((s,[a,b])=>s+dist(a,b),0)),parallel=path.slice(1).reduce((s,p,i)=>s+G*dist(p,path[i]),0),delta=Math.abs(length[0]-length[1]);
 				if(parallel<(options.coupledMinParallel??.3))continue;
 				const score=length[0]+length[1]+3*delta;
-				if(!best||score<best.score)best={seg,vv,length,parallel,delta,score,pitch:Math.abs(off)*G};
+				stats.accepted++;
+				if(!best||score<best.score)best={seg,vv,length,parallel,delta,score,pitch:pitch*G,offset:[off,oy]};
 			}
 		}
-		if(!best)return {ok:false,attempts};
+		if(!best)return {ok:false,attempts,offsetResults};
 		const results=pair.map(([a,b],i)=>({a,b,net:nets[i],ok:true,length:best.length[i],vias:inner?2:0,layers:inner?["F.Cu","In2.Cu"]:["F.Cu"]}));
 		for(let i=0;i<2;i++){for(const [a,b,z] of best.seg[i])addTrack(nets[i],z,a,b,w,inner?"usb-coupled-inner":"usb-coupled-top");for(const q of best.vv[i])addVia(nets[i],q,"usb-coupled-inner");preConnected.push([nets[i],...pair[i]])}
-		return {ok:true,attempts,results,lengthDelta:best.delta,parallelLength:best.parallel,pitch:best.pitch};
+		return {ok:true,attempts,offsetResults,results,lengthDelta:best.delta,parallelLength:best.parallel,pitch:best.pitch,offset:best.offset};
 	}
 	// 差動ペアの2本を一組として予約し、片方でも失敗したら両方を巻き戻す。
 	// 逐次探索の試験であり、等長・インピーダンス・帰還経路の成立は別判定。
 	for(const pair of options.reserveUsbPairs||[]){
 		if(!Array.isArray(pair)||pair.length!==2)throw Error("invalid USB reservation");
-		const coupledInnerTrial=(options.coupledInnerTags||[]).includes(pair[0][0]);
+		const coupledInnerTrial=(options.coupledInnerTags||[]).includes(pair[0][0]);let coupledDiagnostic=null;
 		if(coupledInnerTrial||(options.coupledTopTags||[]).includes(pair[0][0])){
-			const trial=coupledPair(pair,coupledInnerTrial);
+			const trial=coupledPair(pair,coupledInnerTrial);coupledDiagnostic=trial;
 			if(trial.ok||!options.coupledFallback){reservedPairs.push({pair,...trial,results:trial.results||[],lengthDelta:trial.lengthDelta??null,qualityAccepted:false,method:coupledInnerTrial?"coupled-inner":"coupled-top"});continue}
 		}
 		const saved=[objects.length,tracks.length,vias.length,preConnected.length],savedEscape=new Map(escape),results=[];
@@ -352,7 +357,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		if(!valid)throw Error("invalid USB pair nets");
 		const ok=results.every(r=>r.ok)&&results[0].vias===results[1].vias&&results[0].layers.join()===results[1].layers.join();
 		if(!ok){objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];preConnected.length=saved[3];escape.clear();for(const [k,v] of savedEscape)escape.set(k,v)}
-		reservedPairs.push({pair,ok,results,lengthDelta:ok?Math.abs(results[0].length-results[1].length):null,qualityAccepted:false});
+		reservedPairs.push({pair,ok,results,lengthDelta:ok?Math.abs(results[0].length-results[1].length):null,qualityAccepted:false,...(coupledDiagnostic?{coupledDiagnostic}: {})});
 	}
 	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localOnly:true};
 
