@@ -103,7 +103,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		}
 		if(end<0)return null;let p=[];for(let k=end;k!==-1;k=P[k])p.push([k%X,Math.floor(k%N/X),Math.floor(k/N)]);p.reverse();return p.filter((v,i)=>i===0||i===p.length-1||v.some((x,j)=>x-p[i-1][j]!==p[i+1][j]-x))
 	}
-	function route(a,b,w,critical,onlyTop=false){
+	function route(a,b,w,critical,onlyTop=false,layerMask=7){
 		const wide=!!options.wideEndpoints&&(!options.wideLocalOnly||localPhase);
 		if(onlyTop&&a.mask===1&&b.mask===1&&!escape.has(a.tag)&&!escape.has(b.tag)){
 			const outward=(p)=>{let x=p.p.x,y=p.p.y;if(p.f.ref==="U1"){let dir=Math.abs(x)>Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)];return [p.c,...[.35,.5,.65,.8,1].map(t=>world(p.f,x+dir[0]*t,y+dir[1]*t))]}return [p.c,...[[.35,0],[-.35,0],[0,.35],[0,-.35],[.6,0],[-.6,0],[0,.6],[0,-.6]].map(([u,v])=>[round(p.c[0]+u),round(p.c[1]+v)])]};
@@ -119,7 +119,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			if(options.exactLocalOnly)return false;
 		}
 		const net=a.net,ea=escape.get(a.tag)||a,eb=escape.get(b.tag)||b,core=a.c[1]<CUT&&b.c[1]<CUT,[B,V]=masks(net,w,core);
-		if(onlyTop){B.fill(1,N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);const reach=wide?.65:.15,steps=wide?7:1;for(let x=x0-steps;x<=x0+steps;x++)for(let y=y0-steps;y<=y0+steps;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>reach)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
+		if(onlyTop){B.fill(1,N);V.fill(1)}if(layerMask!==7){for(let z=0;z<3;z++)if(!(layerMask&(1<<z)))B.fill(1,z*N,(z+1)*N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);const reach=wide?.65:.15,steps=wide?7:1;for(let x=x0-steps;x<=x0+steps;x++)for(let y=y0-steps;y<=y0+steps;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>reach)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
 		let ca=choices(ea),cb=choices(eb);if(!ca.length||!cb.length)return false;
 		const attempts=[];if(wide)attempts.push([ca,cb]);for(const s of ca.slice(0,2))for(const g of cb.slice(0,2))attempts.push([s,g]);
 		for(const [s,g] of attempts){
@@ -132,6 +132,16 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const groups=new Map();for(const p of pads){if(p.net.startsWith("NC:"))continue;if(!groups.has(p.net))groups.set(p.net,[]);groups.get(p.net).push(p)}
 	// LXと重要な局所配線は一般配線より先に処理する。
 	const getPad=t=>pads.find(p=>p.tag===t);
+	// ST DS4260 Rev7 p.1の内部結線を明示的に使用する試験。銅箔だけの接続集計とは区別する。
+	const internalLinks=[];
+	if(options.usbInternalLinks){
+		const u=M.components.find(c=>c.ref==="U5");
+		if(u?.value!=="USBLC6-2SC6")throw Error("unverified U5 internal link");
+		for(const [a,b,n] of [["U5.1","U5.6","USB_D_P"],["U5.3","U5.4","USB_D_N"]]){
+			if(getPad(a)?.net!==n||getPad(b)?.net!==n)throw Error("invalid U5 internal link");
+			internalLinks.push({net:n,a,b,source:"ST DS4260 Rev7 p.1"});preConnected.push([n,a,b]);
+		}
+	}
 	function local(a,b,w,onlyTop){const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net)throw Error("local mismatch "+a+" "+b);const start=tracks.length;const ok=route(p,q,w,true,onlyTop);if(ok)preConnected.push([p.net,a,b]);localResults.push({net:p.net,a,b,ok,onlyTop,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0)});return ok}
 	function keepRect(b,tag){return geom({poly:[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]],r:0,net:"KEEP",mask:6,kind:"keepout",tag})}
 	// 水晶本体・ランドの外周を回転後の多角形で保護する。GND面は維持する。
@@ -184,11 +194,15 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const ind=M.components.find(c=>c.ref==="L1"),bb=ind.body,poly=[[bb[0],bb[1]],[bb[2],bb[1]],[bb[2],bb[3]],[bb[0],bb[3]]].map(p=>world(ind,...p)),bounds=[Math.min(...poly.map(p=>p[0]))-.1,Math.min(...poly.map(p=>p[1]))-.1,Math.max(...poly.map(p=>p[0]))+.1,Math.max(...poly.map(p=>p[1]))+.1];
 	// 本体だけでなくL1ランド全体の直下を内層禁止領域に含める。
 	const l1Bounds=pads.filter(p=>p.f.ref==="L1").map(p=>p.bb);for(const bb of l1Bounds){bounds[0]=Math.min(bounds[0],bb[0]-.1);bounds[1]=Math.min(bounds[1],bb[1]-.1);bounds[2]=Math.max(bounds[2],bb[2]+.1);bounds[3]=Math.max(bounds[3],bb[3]+.1)}
-	topKeepouts.push(keepRect(bounds,"L1-top-copper-exclusion"));
+	// 回転後の外接矩形ではなく、部品ローカル座標の本体・ランドを包む回転矩形を試す。
+	const localBounds=ind.body.slice();
+	for(const p of ind.pads){localBounds[0]=Math.min(localBounds[0],p.x-p.w/2);localBounds[1]=Math.min(localBounds[1],p.y-p.h/2);localBounds[2]=Math.max(localBounds[2],p.x+p.w/2);localBounds[3]=Math.max(localBounds[3],p.y+p.h/2)}
+	const l1Keep=(tag)=>options.rotatedL1Keepout?geom({poly:[[localBounds[0]-.1,localBounds[1]-.1],[localBounds[2]+.1,localBounds[1]-.1],[localBounds[2]+.1,localBounds[3]+.1],[localBounds[0]-.1,localBounds[3]+.1]].map(p=>world(ind,...p)),r:0,net:"KEEP",mask:6,kind:"keepout",tag}):keepRect(bounds,tag);
+	topKeepouts.push(l1Keep("L1-top-copper-exclusion"));
 	const lx=getPad("L1.2").net==="VREG_LX"?"L1.2":"L1.1",out=lx==="L1.2"?"L1.1":"L1.2";
 	const lxOk=local("U1.48",lx,.15,true);
 	// L1本体とLXの全ての表層配線直下を保守的な矩形に分割して禁止領域にする。
-	keepouts.push(keepRect(bounds,"L1-body-and-lands"));
+	keepouts.push(l1Keep("L1-body-and-lands"));
 	const lxPad=getPad("U1.48");keepouts.push(keepRect([lxPad.bb[0]-.10,lxPad.bb[1]-.10,lxPad.bb[2]+.10,lxPad.bb[3]+.10],"LX-MCU-pad"));
 	for(const t of tracks.filter(t=>t.net==="VREG_LX")){const r=t.width/2+.15;keepouts.push(keepRect([Math.min(t.a[0],t.b[0])-r,Math.min(t.a[1],t.b[1])-r,Math.max(t.a[0],t.b[0])+r,Math.max(t.a[1],t.b[1])+r],"LX-trace"))}
 	// LXが未配線でも、端子直下に暫定keepoutを設ける。
@@ -201,26 +215,60 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const clockOrder=options.clockLocalOrder||[0,1,2,3,4,5];
 	if(clockOrder.length!==6||new Set(clockOrder).size!==6||clockOrder.some(i=>!Number.isInteger(i)||i<0||i>=6))throw Error("invalid clock local order");
 	for(const i of clockOrder)local(...clockLocal[i],true);
+	// 両端のビアとc層枝線を一括試行し、失敗時は全銅箔を戻す。
+	function innerPowerLink(p,q,w){
+		const saved=[objects.length,tracks.length,vias.length],old=new Map(escape);
+		const rollback=()=>{objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];escape.clear();for(const [k,v] of old)escape.set(k,v)};
+		function sites(p){
+			const out=[];
+			for(const r of [.55,.7,.85,1,1.2,1.4,1.6,1.8])for(let a=0;a<360;a+=30){
+				const z=[round(p.c[0]+r*Math.cos(a*Math.PI/180)),round(p.c[1]+r*Math.sin(a*Math.PI/180))];
+				if(allowed(cap(p.c,z,w/2,p.net,1,"track","inner-power"))&&allowed(cap(z,z,vr,p.net,7,"via","inner-power")))out.push(z);
+			}return out;
+		}
+		const aa=sites(p),bb=sites(q),pairs=[];
+		for(const a of aa)for(const b of bb)if(dist(a,b)>=.55)pairs.push({a,b,cost:dist(p.c,a)+dist(q.c,b)+dist(a,b)});
+		pairs.sort((a,b)=>a.cost-b.cost);
+		for(const {a,b} of pairs.slice(0,12)){
+			rollback();
+			addTrack(p.net,0,p.c,a,w,"power-inner-escape");addVia(p.net,a,"power-inner-escape");
+			if(!allowed(cap(q.c,b,w/2,q.net,1,"track","inner-power"))||!allowed(cap(b,b,vr,q.net,7,"via","inner-power")))continue;
+			addTrack(q.net,0,q.c,b,w,"power-inner-escape");addVia(q.net,b,"power-inner-escape");
+			escape.set(p.tag,{c:a,mask:2});escape.set(q.tag,{c:b,mask:2});
+			if(route(p,q,w,true,false,2)){escape.set(p.tag,{c:a,mask:7});escape.set(q.tag,{c:b,mask:7});return true}
+		}
+		rollback();return false;
+	}
 	// 端子直近の短い電源枝線を幹線より先に配線する。幅は試験値であり電流容量は未評価。
 	for(const [a,b,w] of options.earlyPowerLinks||[]){
-		const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["3V3","1V1"].includes(p.net)||![.1,.15,.2].includes(w))throw Error("invalid power link "+a+" "+b);
-		const start=tracks.length,ok=route(p,q,w,true,true);if(ok)preConnected.push([p.net,a,b]);
-		powerLinks.push({a,b,w,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0)});
+		const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["3V3","1V1","USB_VBUS","5V_SYS"].includes(p.net)||![.1,.15,.2].includes(w))throw Error("invalid power link "+a+" "+b);
+		const start=tracks.length,vstart=vias.length,inner=(options.earlyPowerInnerTags||[]).includes(a);
+		const ok=(options.forcePowerInnerTags||[]).includes(a)?innerPowerLink(p,q,w):route(p,q,w,true,!inner);if(ok)preConnected.push([p.net,a,b]);
+		powerLinks.push({a,b,w,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0),vias:vias.length-vstart,layers:[...new Set(tracks.slice(start).map(t=>t.layer))].sort()});
 	}
 	// 差動ペアの2本を一組として予約し、片方でも失敗したら両方を巻き戻す。
 	// 逐次探索の試験であり、等長・インピーダンス・帰還経路の成立は別判定。
 	for(const pair of options.reserveUsbPairs||[]){
 		if(!Array.isArray(pair)||pair.length!==2)throw Error("invalid USB reservation");
-		const saved=[objects.length,tracks.length,vias.length,preConnected.length],results=[];
+		const saved=[objects.length,tracks.length,vias.length,preConnected.length],savedEscape=new Map(escape),results=[];
 		for(const [a,b] of pair){
 			const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["USB_D_P","USB_D_N","USB_DP","USB_DM"].includes(p.net))throw Error("invalid USB link "+a+" "+b);
-			const start=tracks.length,ok=route(p,q,.1,true,true);if(ok)preConnected.push([p.net,a,b]);
-			results.push({a,b,net:p.net,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0)});
+			const inner=!!options.reserveUsbInner&&["USB_DP","USB_DM"].includes(p.net),start=tracks.length,vstart=vias.length;
+			let escaped=true;
+			if(inner&&options.reserveUsbQfnEscape){
+				const z=[p,q].find(p=>p.f.ref==="U1");escaped=false;
+				if(z){const u=z.p.x,v=z.p.y;for(const rr of (+z.p.n%2?[2.62,2.12,2.35,2.5,4.22,4.6,4.95]:[2.12,2.62,2.35,2.5,4.22,4.6,4.95])){
+					for(const sh of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+sh]:[u+sh,Math.sign(v)*rr];if(addEscape(z,world(z.f,...xy),"usb-pair-escape")){escaped=true;break}}
+					if(escaped)break;
+				}}
+			}
+			const ok=escaped&&route(p,q,.1,true,!inner);if(ok)preConnected.push([p.net,a,b]);
+			results.push({a,b,net:p.net,ok,length:tracks.slice(start).reduce((s,t)=>s+dist(t.a,t.b),0),vias:vias.length-vstart,layers:[...new Set(tracks.slice(start).map(t=>t.layer))].sort()});
 		}
 		const nets=results.map(x=>x.net).sort().join("|"),valid=nets==="USB_D_N|USB_D_P"||nets==="USB_DM|USB_DP";
 		if(!valid)throw Error("invalid USB pair nets");
-		const ok=results.every(r=>r.ok);
-		if(!ok){objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];preConnected.length=saved[3]}
+		const ok=results.every(r=>r.ok)&&results[0].vias===results[1].vias&&results[0].layers.join()===results[1].layers.join();
+		if(!ok){objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];preConnected.length=saved[3];escape.clear();for(const [k,v] of savedEscape)escape.set(k,v)}
 		reservedPairs.push({pair,ok,results,lengthDelta:ok?Math.abs(results[0].length-results[1].length):null,qualityAccepted:false});
 	}
 	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localOnly:true};
@@ -328,9 +376,12 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			if((a.kind==="via"&&b.kind==="pad"||a.kind==="pad"&&b.kind==="via")&&g<=1e-6)viaInPad.push([a.tag,b.tag])
 		}
 	}
-	const con={};for(let i=0;i<pads.length;i++){let p=pads[i];if(p.net.startsWith("NC:"))continue;con[p.net]??={};let k=find(i);(con[p.net][k]??=[]).push(p.tag)}
+	function collectConnections(){const con={};for(let i=0;i<pads.length;i++){let p=pads[i];if(p.net.startsWith("NC:"))continue;con[p.net]??={};let k=find(i);(con[p.net][k]??=[]).push(p.tag)}return con}
+	const copperCon=collectConnections(),copperConnectionGroups=Object.fromEntries(Object.entries(copperCon).map(([n,g])=>[n,Object.values(g)]));
+	for(const {a,b} of internalLinks)parent[find(pads.findIndex(p=>p.tag===a))]=find(pads.findIndex(p=>p.tag===b));
+	const con=collectConnections();
 	const incomplete=Object.fromEntries(Object.entries(con).filter(([n,g])=>n!=="GND"&&Object.keys(g).length>1).map(([n,g])=>[n,Object.values(g)]));
-	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,earlyPowerEscapes,powerLinks,reservedPairs,repairTrial:repair?{targets:[...repair],topOnly:!!options.repairTopOnly}:null,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan||options.protectCrystal?{strict,blocked,order,phaseLog,repairOnly:!plan,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
+	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,earlyPowerEscapes,powerLinks,reservedPairs,internalLinks,copperConnectionGroups,repairTrial:repair?{targets:[...repair],topOnly:!!options.repairTopOnly}:null,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan||options.protectCrystal?{strict,blocked,order,phaseLog,repairOnly:!plan,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,internalLinksUsed:internalLinks.length,copperNonGroundComplete:Object.entries(copperConnectionGroups).filter(([n,g])=>n!=="GND"&&g.length===1).length,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
 }
 module.exports={routeModel,priorityOrder,normalizeTracks};
 if(require.main===module){

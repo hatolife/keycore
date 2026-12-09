@@ -161,3 +161,34 @@ LLVM 17.0.0、実ELF2件のSHA256と添付UF2チェックサムを確認。非�
 既存の計測版のNewlib再帰mutexとラッパーをruntime_newlib_lock.cへ分離。計測フック/限定calloc/ヒープ観測は同一ラッパーを共有する。KEYCORE_RUNTIME_LINKER指定時だけ共通ラッパーをリンクし、非計測版でも_malloc_rからのlock/unlockリンクを生成時に必須検査する。実行時計測・限定calloc・_sbrk制限の選択は従来どおり。通常初期版、SDKの公開mallocラッパー、panic、保護条件は変更しない。計測ステージで共通フックが欠落する場合は部分変更せず拒否する。
 
 GCC/Clang C11 -O2 -Wall -Wextra -Werrorのpthread代替SDKテスト各1/1（2スレッド各10000回の再帰取得/解放、割込み文脈拒否）、prepare1/1、計測ステージ2/2、スタック予約4/4、故障ステージ6/6、sh構文・issue一覧再生成/--check合格。実Pico SDK・Newlibとのリンク、IRQ/両コアの実機並行性、残存のpanic経路・高水位は未検証。独立スタック評価構成のみ変更し、製品既定化は行わない。
+
+## 2026-12-10 共通Newlib内部排他のARM生成・回帰
+
+対象main 826c3b543237aafb9404475a3c5516accc537448。両構成ともARM生成成功。生成ブランチの他の.ci要求は維持し、Actionsは生成だけに使用。
+
+| 構成 | 非計測（通常入力評価） | 計測（故障・高水位評価専用） |
+|---|---|---|
+| run | [48341339149](https://github.com/hatolife/keycore/actions/runs/48341339149) | [48341393104](https://github.com/hatolife/keycore/actions/runs/48341393104) |
+| artifact | 16303862896 | 16301589837 |
+| 生成commit | 170df45e27ef108b5e9a868c874b108db2e81362 | 681d4ee1298dca7647802509fb0d2956e26b332a |
+| ZIP SHA256 | 149748e6b347a3d0fd9fde719f2a1717c17a551bf0b07a2f0457db8c02671f63 | 832928fbaed2c9b4f2e82447ffcd88ba5d165568426738429586f73fbfc14367 |
+| UF2 SHA256 | 7a34446d4597a26f5573633ce45a04be783c2072daa6f477c9f58e9cac4ef7b8 | b47531c398f4de8bff141ca8426e0e7b98bf3404d21478b2e421cf9cfb445cf8 |
+| ELF SHA256 | 60c870e5fcaba57c6731d6b463c85ca1edc4130c211ddb279b51bece30854c98 | 7fcbab9f7161930531be8cf066826a220c679aa26a73cc1cdfcd93be365ca89e |
+| Flash予約境界 | 3092ブロック合格 | 3027ブロック合格 |
+| Flash / 999424B | 791552B | 774912B |
+| ALLOC RAM / 270336B | 237788B | 244440B |
+| ヒープアドレス範囲 | 24352B | 17700B |
+| core0/core1予約 | 8192/16384B | 8192/16384B |
+| スタック報告（無制限dynamic/最大個別フレーム） | 2752（0/6792B） | 2758（0/6792B） |
+
+両UF2 SHA256SUMS・48KiB更新境界・ELF独立スタック必須検査・資源JSON再生成照合合格。allocator-calls.pyにより両ELFで_malloc_rから__wrap___malloc_lock（2箇所）とunlock（6箇所）を確認。非計測版のlock/unlock計5/14箇所、計測版10/23箇所。計測版のみ__wrap__sbrk 1箇所・keycore_runtime_try_calloc 10箇所/6元を確認。非計測版には計測構造体・限定calloc・sbrk計測ラッパーをリンクしない。前回非計測版との静的差はFlash +256B、ALLOC RAM +152B（ソース差を含み、mutex単体の大きさではない）。
+
+source artifact 16303931998、ZIP SHA256 21e04d4a436123f51eafd009eb2db579f6d7c4113bfb16d28eb06aa7f9097ec1、内部SHA256および対象mainの収録16ルートのGit tree/blob一致を確認。GCC C++14 -Wall -Wextra -Werror ASan/UBSan 共通139/139、SS44全入力拡張49/49合格。同ソースで内部排他模擬1/1、静的割当監査2/2、lwIPカウンタ4/4、計測ステージ2/2、prepare1/1、Node生成画面・issue一覧同期合格。実RP2040両コア/IRQのロック順序・割当失敗回復・高水位・通常製品既定化は未受入。空の試験個体で、対象構成を分けて評価する。
+
+## 2026-12-10 TinyCBOR文字列複製の評価版割当回復
+
+共通Newlib内部排他後の計測版artifact 16301589837（ELF SHA256 7fcbab9f7161930531be8cf066826a220c679aa26a73cc1cdfcd93be365ca89e、UF2チェックサム合格）を静的監査し、__wrap_mallocへの3箇所のうち認証要求の文字列複製 _cbor_value_dup_string がSDKの失敗時panic経路を通ることを確認。固定TinyCBOR c0aad2fbのsrc/cborparser_dup_string.c（blob 30a241e）とmemory.hを確認。既存ホスト故障注入では文字列複製のNULLを拒否して通信回復することを検証済みだが、当該試験はRP2040のSDK経路を保証しない。
+
+RAM計測評価構成だけでステージ済みTinyCBORの複製用cbor_malloc 1箇所を既存keycore_runtime_try_calloc(1, size)へ置換する。既定malloc/freeの互換性に限定し、カスタムアロケータ指定はコンパイル時拒否。既存のCborErrorOutOfMemory・解放処理を維持し、try_requests/try_failedへ計上する（従来との計測対象差あり）。SDK全体のpanic、非計測版、認可条件、プロトコルを変更しない。固定ソースの想定箇所が欠落・重複・再適用の場合はステージ変更前に拒否する。ARM生成時に当該関数からの回復割当リンクを必須検査する。
+
+source artifact 16303931998の対象3ファイルの変更前blobをmainと照合。ステージ単体3/3（新規4異常ケース含む）、故障ステージ6/6、スタック予約4/4、sh構文合格。並行0116のメタデータを補完してissue一覧を正式再生成/--checkし、現行README blob 6144332と一致。実ARM再生成・実機での低メモリ復旧・全TinyCBOR呼出しの失敗伝播の網羅は未完了。状態・完了条件を維持する。

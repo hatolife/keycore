@@ -187,3 +187,15 @@ DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-grou
 幅比較: [14.8/+2.54](0116-width-14.8-shift-2.54.json) / [15.4/0](0116-width-15.4-shift-0.json) / [15.4/+2.54](0116-width-15.4-shift-2.54.json)。一括試験ではなく各条件上位3候補を比較済み。全体配置は未成立。
 
 再現: `node reproduce-clock-0116.cjs`（比較用ファイルのみ生成）、`node reproduce-clock-0116.cjs 15.4 0`（指定幅・U1移動量の上位3候補を探索）。
+
+## 0116 電源・USB接続ゲート比較（不採用）
+
+| 候補 | 接続済み/60 | 残接続 | 停止箇所 |
+|---|---:|---:|---|
+| [電源優先](0116-power-link-priority-trial-layers.svg) | 9 | 62 | USBデータ |
+| [USB全4区間予約](0116-usb-inner-priority-trial-layers.svg) | 9 | 60 | 入力電源 |
+| [P0/USB接続成立](0116-usb-power-bridge-trial-layers.svg) | 16 | 50 | QSPI |
+
+各候補の同名 .json、.kicad_pcb、-audit.json を保存。最後の候補はP0/USB接続ゲートのみ通過、USB独立監査長差13.229/11.228/11.174/2.057mm、品質不合格。L1旧暫定ランド、GND未充填、正式DRC未実施。現行CC修復PCBを置換しない。
+
+再現: `node reproduce-power-usb-0116.cjs power`、`node reproduce-power-usb-0116.cjs usb`、`node reproduce-power-usb-0116.cjs bridge`。比較用JSONを別名で出力し、現行PCBを上書きしない。
