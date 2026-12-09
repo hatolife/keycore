@@ -217,9 +217,9 @@ const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||d
 request.abort=()=>{if(pending)pending.abort();};return request;
 }
 function createClient(request,{wall=()=>Date.now(),monotonic=()=>performance.now()}={}){
-if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null,featureTarget=0n,featureUntil=0,preparedExpected=null;
+if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null,pendingPassword=null,featureTarget=0n,featureUntil=0,preparedExpected=null;
 function wipeCode(){if(lastCode)lastCode.fill(0);lastCode=null;}
-function invalidate(){++epoch;featureTarget=0n;featureUntil=0;preparedExpected=null;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
+function invalidate(){++epoch;if(pendingPassword)pendingPassword.fill(0);pendingPassword=null;featureTarget=0n;featureUntil=0;preparedExpected=null;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
 function current(e){if(e!==epoch)fail();}
 async function send(e,path,body,min,max=min){
 let data;try{current(e);data=await request(path,body);current(e);if(!(data instanceof Uint8Array)||data.length<min||data.length>max)fail();return data;}catch(error){if(data instanceof Uint8Array)data.fill(0);throw error;}finally{body.fill(0);}
@@ -244,7 +244,7 @@ if(id||digits)fail();return {status:expected.kind==='physical'?'physical-ready':
 async function operate(body,password,expected,{maxPrepareMs=null,prepareOnly=false}={}){
 let target=0n,dispatched=false;const e=epoch;
 if(busy||featureTarget||!validPassword(password)){body.fill(0);if(password instanceof Uint8Array)password.fill(0);return {status:'denied'};}
-busy=true;wipeCode();catalog=bindings=null;
+busy=true;pendingPassword=password;wipeCode();catalog=bindings=null;
 try{
 const start=monotonic(),prepared=await send(e,prefix+'prepare',body,8);try{target=view(prepared).getBigUint64(0,true);}finally{prepared.fill(0);}if(!validId(target))fail();
 const elapsed=monotonic()-start;if(maxPrepareMs!==null&&(!Number.isFinite(elapsed)||elapsed<0||elapsed>maxPrepareMs))fail();
@@ -255,7 +255,7 @@ try{return decodeReply(reply,expected);}finally{reply.fill(0);}
 }catch{
 if(!dispatched&&target&&e===epoch){try{await send(e,prefix+'cancel',idFrame(target),0);}catch{}}
 return {status:dispatched?'unknown':'denied'};
-}finally{password.fill(0);body.fill(0);busy=false;}
+}finally{password.fill(0);if(pendingPassword===password)pendingPassword=null;body.fill(0);busy=false;}
 }
 function reject(password,record){if(password instanceof Uint8Array)password.fill(0);if(record?.secret instanceof Uint8Array)record.secret.fill(0);return Promise.resolve({status:'denied'});}
 function register(record,password,confirmed){
@@ -441,5 +441,5 @@ const editor=mountOwner(document.getElementById('editor'),csrf,{oathControls:tru
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="WfHJeZcGwzZa3LteHHJ+O4b4/jv1iqx1GhszXVkiwrg=";
+static constexpr char hash[]="fkZ0A2e4dXPO1F09PoR/3mN3qZl97NM3ZYB7Sx9imBA=";
 }}

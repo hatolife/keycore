@@ -38,6 +38,21 @@ async function main(){
 	physicalFresh=true;catalog=await client.refresh();mode='physical';calls=[];pw=password();assert.equal((await client.authorizePhysical(catalog.rows[0],pw,false)).status,'denied');assert(pw.every(x=>!x)&&calls.length===0);
 	const row=catalog.rows[0];assert.equal((await client.authorizePhysical(row,password(),true)).status,'physical-ready');assert.equal((await client.authorizePhysical(row,password(),true)).status,'denied');assert.equal(calls.filter(x=>x===prefix+'commit').length,1);
 	const slow=clientModule.createClient(request,{wall:()=>1,monotonic:(()=>{let n=0;return()=>{n+=2000;return n;};})()});calls=[];result=await slow.synchronize(password(),true);assert.equal(result.status,'denied');assert(calls.includes(prefix+'cancel')&&!calls.includes(prefix+'auth-begin'));
+	// 通信の中断通知だけではPromiseが終了しない場合にも未送信パスフレーズを即時消去する。
+	for(const stop of [prefix+'prepare',prefix+'auth-begin','/api/v1/owner-authenticate']){
+		let release,delayedReply,aborts=0;const sequence=[],sent=[];
+		const delayed=async(path,body)=>{
+			sequence.push(path);sent.push(body);const reply=path===prefix+'list'?list():path===prefix+'prepare'?frame(8,9n):path===prefix+'auth-begin'?frame(4,2n):new Uint8Array(0);
+			if(path===stop){delayedReply=reply;await new Promise(resolve=>{release=resolve;});}return reply;
+		};delayed.abort=()=>++aborts;
+		const c=clientModule.createClient(delayed),cat=await c.refresh(),p=password(),op=c.read(cat.rows[0],'display',p,true);
+		for(let i=0;!release&&i<20;++i)await new Promise(resolve=>setImmediate(resolve));
+		assert.equal(typeof release,'function');
+		if(stop!=='/api/v1/owner-authenticate')assert(p.some(x=>x));
+		const before=sequence.slice();c.invalidate();assert(p.every(x=>!x));assert.equal(aborts,1);
+		release();assert.equal((await op).status,'denied');assert.deepEqual(sequence,before);assert(delayedReply.every(x=>!x));assert(sent.every(b=>b.every(x=>!x)));
+		assert(await c.refresh());
+	}
 	console.log('OATH manager client PASS');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
