@@ -1,0 +1,390 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 77" width="700" height="1540" role="img" aria-labelledby="title desc">
+<title id="title">RP2350ss — 14.8 mm RGB placement draft</title>
+<desc id="desc">All 65 component references from placement-14.8-rgb.csv; top view, USB at top. Approximate bodies, not a routed PCB or manufacturing plot.</desc>
+<defs><pattern id="tail" width="1.4" height="1.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V1.4" stroke="#c2d1b6" stroke-opacity=".16" stroke-width=".35"/></pattern></defs>
+<rect width="35" height="77" fill="#f7f9fb"/>
+<g font-family="DejaVu Sans,Arial,sans-serif" fill="#182f3d">
+<text x="17.5" y="2.4" text-anchor="middle" font-size="1.8" font-weight="bold">RP2350ss</text>
+<text x="17.5" y="4" text-anchor="middle" font-size=".76">14.8 × 62.5 mm · TOP · RGB placement draft</text>
+<text x="17.5" y="5.15" text-anchor="middle" font-size=".63" fill="#a34231">NOT FOR FABRICATION — no copper routing shown</text>
+<g transform="translate(10.1 8)">
+<rect x="0" y="0" width="14.8" height="62.5" rx=".18" fill="#194b3d" stroke="#16372f" stroke-width=".1"/>
+<rect x="0" y="38.21" width="14.8" height="24.29" fill="url(#tail)"/>
+<path d="M0 -1.3 H14.8 M0 -1.65 V-.95 M14.8 -1.65 V-.95" stroke="#556c77" stroke-width=".07"/>
+<text x="7.4" y="-1.55" text-anchor="middle" font-size=".67">14.8 mm</text>
+<g id="J1" transform="translate(7.4 3.65)"><title>J1 TYPE-C-31-M-12; 7.4, 3.65 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-4.47" y="-3.65" width="8.94" height="7.3" rx=".08" fill="#b4b9bc" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#223641" >USB-C</text></g>
+<g id="J2"><title>J2: 16 PTH, 2.54 mm pitch</title>
+<circle cx="1.25" cy="9" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="9" r=".5" fill="#142e2b"/><path d="M0.4 9 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="9.23" text-anchor="end" font-size=".68" fill="#234556">GND</text>
+<circle cx="1.25" cy="11.54" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="11.54" r=".5" fill="#142e2b"/><path d="M0.4 11.54 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="11.77" text-anchor="end" font-size=".68" fill="#234556">GP0</text>
+<circle cx="1.25" cy="14.08" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="14.08" r=".5" fill="#142e2b"/><path d="M0.4 14.08 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="14.31" text-anchor="end" font-size=".68" fill="#234556">GP1</text>
+<circle cx="1.25" cy="16.62" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="16.62" r=".5" fill="#142e2b"/><path d="M0.4 16.62 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="16.85" text-anchor="end" font-size=".68" fill="#234556">GP2</text>
+<circle cx="1.25" cy="19.16" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="19.16" r=".5" fill="#142e2b"/><path d="M0.4 19.16 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="19.39" text-anchor="end" font-size=".68" fill="#234556">GP3</text>
+<circle cx="1.25" cy="21.7" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="21.7" r=".5" fill="#142e2b"/><path d="M0.4 21.7 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="21.93" text-anchor="end" font-size=".68" fill="#234556">GP4</text>
+<circle cx="1.25" cy="24.240000000000002" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="24.240000000000002" r=".5" fill="#142e2b"/><path d="M0.4 24.240000000000002 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="24.470000000000002" text-anchor="end" font-size=".68" fill="#234556">GP5</text>
+<circle cx="1.25" cy="26.78" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="26.78" r=".5" fill="#142e2b"/><path d="M0.4 26.78 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="27.01" text-anchor="end" font-size=".68" fill="#234556">GP6</text>
+<circle cx="1.25" cy="29.32" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="29.32" r=".5" fill="#142e2b"/><path d="M0.4 29.32 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="29.55" text-anchor="end" font-size=".68" fill="#234556">GP7</text>
+<circle cx="1.25" cy="31.86" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="31.86" r=".5" fill="#142e2b"/><path d="M0.4 31.86 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="32.089999999999996" text-anchor="end" font-size=".68" fill="#234556">GP8</text>
+<circle cx="1.25" cy="34.4" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="34.4" r=".5" fill="#142e2b"/><path d="M0.4 34.4 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="34.629999999999995" text-anchor="end" font-size=".68" fill="#234556">GP9</text>
+<circle cx="1.25" cy="36.94" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="36.94" r=".5" fill="#142e2b"/><path d="M0.4 36.94 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="37.169999999999995" text-anchor="end" font-size=".68" fill="#234556">GP10</text>
+<circle cx="1.25" cy="39.480000000000004" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="39.480000000000004" r=".5" fill="#142e2b"/><path d="M0.4 39.480000000000004 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="39.71" text-anchor="end" font-size=".68" fill="#876a33">GP11</text>
+<circle cx="1.25" cy="42.02" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="42.02" r=".5" fill="#142e2b"/><path d="M0.4 42.02 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="42.25" text-anchor="end" font-size=".68" fill="#876a33">GP12</text>
+<circle cx="1.25" cy="44.56" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="44.56" r=".5" fill="#142e2b"/><path d="M0.4 44.56 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="44.79" text-anchor="end" font-size=".68" fill="#876a33">GP13</text>
+<circle cx="1.25" cy="47.1" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="1.25" cy="47.1" r=".5" fill="#142e2b"/><path d="M0.4 47.1 H-0.6" stroke="#849ca0" stroke-width=".045"/><text x="-0.85" y="47.33" text-anchor="end" font-size=".68" fill="#876a33">3V3</text>
+</g>
+<g id="J3"><title>J3: 16 PTH, 2.54 mm pitch</title>
+<circle cx="13.55" cy="9" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="9" r=".5" fill="#142e2b"/><path d="M14.4 9 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="9.23" text-anchor="start" font-size=".68" fill="#234556">5V_SYS</text>
+<circle cx="13.55" cy="11.54" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="11.54" r=".5" fill="#142e2b"/><path d="M14.4 11.54 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="11.77" text-anchor="start" font-size=".68" fill="#234556">GP29</text>
+<circle cx="13.55" cy="14.08" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="14.08" r=".5" fill="#142e2b"/><path d="M14.4 14.08 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="14.31" text-anchor="start" font-size=".68" fill="#234556">GP28</text>
+<circle cx="13.55" cy="16.62" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="16.62" r=".5" fill="#142e2b"/><path d="M14.4 16.62 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="16.85" text-anchor="start" font-size=".68" fill="#234556">GP27</text>
+<circle cx="13.55" cy="19.16" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="19.16" r=".5" fill="#142e2b"/><path d="M14.4 19.16 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="19.39" text-anchor="start" font-size=".68" fill="#234556">GP26</text>
+<circle cx="13.55" cy="21.7" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="21.7" r=".5" fill="#142e2b"/><path d="M14.4 21.7 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="21.93" text-anchor="start" font-size=".68" fill="#234556">GP15</text>
+<circle cx="13.55" cy="24.240000000000002" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="24.240000000000002" r=".5" fill="#142e2b"/><path d="M14.4 24.240000000000002 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="24.470000000000002" text-anchor="start" font-size=".68" fill="#234556">GP16</text>
+<circle cx="13.55" cy="26.78" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="26.78" r=".5" fill="#142e2b"/><path d="M14.4 26.78 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="27.01" text-anchor="start" font-size=".68" fill="#234556">GP14</text>
+<circle cx="13.55" cy="29.32" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="29.32" r=".5" fill="#142e2b"/><path d="M14.4 29.32 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="29.55" text-anchor="start" font-size=".68" fill="#234556">GP18</text>
+<circle cx="13.55" cy="31.86" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="31.86" r=".5" fill="#142e2b"/><path d="M14.4 31.86 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="32.089999999999996" text-anchor="start" font-size=".68" fill="#234556">GP19</text>
+<circle cx="13.55" cy="34.4" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="34.4" r=".5" fill="#142e2b"/><path d="M14.4 34.4 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="34.629999999999995" text-anchor="start" font-size=".68" fill="#234556">GP22</text>
+<circle cx="13.55" cy="36.94" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="36.94" r=".5" fill="#142e2b"/><path d="M14.4 36.94 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="37.169999999999995" text-anchor="start" font-size=".68" fill="#234556">GP23</text>
+<circle cx="13.55" cy="39.480000000000004" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="39.480000000000004" r=".5" fill="#142e2b"/><path d="M14.4 39.480000000000004 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="39.71" text-anchor="start" font-size=".68" fill="#876a33">GP25</text>
+<circle cx="13.55" cy="42.02" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="42.02" r=".5" fill="#142e2b"/><path d="M14.4 42.02 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="42.25" text-anchor="start" font-size=".68" fill="#876a33">GND</text>
+<circle cx="13.55" cy="44.56" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="44.56" r=".5" fill="#142e2b"/><path d="M14.4 44.56 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="44.79" text-anchor="start" font-size=".68" fill="#876a33">GND</text>
+<circle cx="13.55" cy="47.1" r=".8" fill="#d7b369" stroke="#e8ce8f" stroke-width=".045"/><circle cx="13.55" cy="47.1" r=".5" fill="#142e2b"/><path d="M14.4 47.1 H15.4" stroke="#849ca0" stroke-width=".045"/><text x="15.65" y="47.33" text-anchor="start" font-size=".68" fill="#876a33">3V3</text>
+</g>
+<g id="U1" transform="translate(7.4 25.51)"><title>U1 RP2350A-A4; 7.4, 25.51 mm; -45 deg</title><g transform="rotate(45)">
+<rect x="-3.93" y="-2.9000000000000004" width=".86" height=".2" fill="#d4b16b"/><rect x="-2.9000000000000004" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="-2.9000000000000004" width=".86" height=".2" fill="#d4b16b"/><rect x="-2.9000000000000004" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="-2.5000000000000004" width=".86" height=".2" fill="#d4b16b"/><rect x="-2.5000000000000004" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="-2.5000000000000004" width=".86" height=".2" fill="#d4b16b"/><rect x="-2.5000000000000004" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="-2.1" width=".86" height=".2" fill="#d4b16b"/><rect x="-2.1" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="-2.1" width=".86" height=".2" fill="#d4b16b"/><rect x="-2.1" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="-1.7000000000000002" width=".86" height=".2" fill="#d4b16b"/><rect x="-1.7000000000000002" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="-1.7000000000000002" width=".86" height=".2" fill="#d4b16b"/><rect x="-1.7000000000000002" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="-1.3000000000000003" width=".86" height=".2" fill="#d4b16b"/><rect x="-1.3000000000000003" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="-1.3000000000000003" width=".86" height=".2" fill="#d4b16b"/><rect x="-1.3000000000000003" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="-0.9" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.9" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="-0.9" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.9" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="-0.5" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.5" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="-0.5" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.5" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="-0.1" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.1" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="-0.1" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.1" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="0.30000000000000004" width=".86" height=".2" fill="#d4b16b"/><rect x="0.30000000000000004" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="0.30000000000000004" width=".86" height=".2" fill="#d4b16b"/><rect x="0.30000000000000004" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="0.7000000000000001" width=".86" height=".2" fill="#d4b16b"/><rect x="0.7000000000000001" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="0.7000000000000001" width=".86" height=".2" fill="#d4b16b"/><rect x="0.7000000000000001" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="1.1" width=".86" height=".2" fill="#d4b16b"/><rect x="1.1" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="1.1" width=".86" height=".2" fill="#d4b16b"/><rect x="1.1" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="1.5" width=".86" height=".2" fill="#d4b16b"/><rect x="1.5" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="1.5" width=".86" height=".2" fill="#d4b16b"/><rect x="1.5" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="1.9" width=".86" height=".2" fill="#d4b16b"/><rect x="1.9" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="1.9" width=".86" height=".2" fill="#d4b16b"/><rect x="1.9" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="2.3000000000000003" width=".86" height=".2" fill="#d4b16b"/><rect x="2.3000000000000003" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="2.3000000000000003" width=".86" height=".2" fill="#d4b16b"/><rect x="2.3000000000000003" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.93" y="2.7" width=".86" height=".2" fill="#d4b16b"/><rect x="2.7" y="-3.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="3.07" y="2.7" width=".86" height=".2" fill="#d4b16b"/><rect x="2.7" y="3.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-3.5" y="-3.5" width="7" height="7" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" >U1</text></g>
+<g id="J4" transform="translate(7.4 55.7)"><title>J4 MJ-4PP-9 DNP; 7.4, 55.7 mm; 0 deg; DNP</title><g transform="rotate(0)">
+<rect x="-3" y="-6" width="6" height="12" rx=".08" fill="none" stroke="#b6c5b9" stroke-width=".055" stroke-dasharray=".2 .13"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" >J4 / TRRS DNP</text></g>
+<g id="U4" transform="translate(10.75 10.125)"><title>U4 AP2112K-3.3; 10.75, 10.125 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-0.8" y="-1.45" width="1.6" height="2.9" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" >U4</text></g>
+<g id="U5" transform="translate(7.125 9.875)"><title>U5 USBLC6-2SC6; 7.125, 9.875 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.8" y="-1.45" width="1.6" height="2.9" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" >U5</text></g>
+<g id="D1" transform="translate(10.5 13)"><title>D1 PMEG2010ER; 10.5, 13 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-1.4" y="-0.9" width="2.8" height="1.8" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >D1</text></g>
+<g id="U2" transform="translate(6.25 16.875)"><title>U2 W25Q128JVPIQ; 6.25, 16.875 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-3" y="-2.5" width="6" height="5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" >U2</text></g>
+<g id="L1" transform="translate(11.375 21.125)"><title>L1 3.3uH / 2.1A; 11.375, 21.125 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-1" y="-0.8" width="2" height="1.6" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >L1</text></g>
+<g id="X1" transform="translate(4.375 30.5)"><title>X1 ABM8-272-T3 / 12MHz; 4.375, 30.5 mm; 315 deg</title><g transform="rotate(-315)">
+<rect x="-1.6" y="-1.25" width="3.2" height="2.5" rx=".08" fill="#b4b9bc" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#223641" >X1</text></g>
+<g id="U3" transform="translate(10.125 32.75)"><title>U3 SE051C2HQ1/Z01XDZ; 10.125, 32.75 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-1.93" y="-0.9" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.9" y="-1.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="1.07" y="-0.9" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.9" y="1.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-1.93" y="-0.5" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.5" y="-1.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="1.07" y="-0.5" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.5" y="1.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-1.93" y="-0.1" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.1" y="-1.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="1.07" y="-0.1" width=".86" height=".2" fill="#d4b16b"/><rect x="-0.1" y="1.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-1.93" y="0.30000000000000004" width=".86" height=".2" fill="#d4b16b"/><rect x="0.30000000000000004" y="-1.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="1.07" y="0.30000000000000004" width=".86" height=".2" fill="#d4b16b"/><rect x="0.30000000000000004" y="1.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-1.93" y="0.7000000000000001" width=".86" height=".2" fill="#d4b16b"/><rect x="0.7000000000000001" y="-1.93" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="1.07" y="0.7000000000000001" width=".86" height=".2" fill="#d4b16b"/><rect x="0.7000000000000001" y="1.07" width=".2" height=".86" fill="#d4b16b"/>
+<rect x="-1.5" y="-1.5" width="3" height="3" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" >U3</text></g>
+<g id="C22" transform="translate(2.625 28.125)"><title>C22 15p C0G; 2.625, 28.125 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C22</text></g>
+<g id="R14" transform="translate(6.875 32.125)"><title>R14 1k; 6.875, 32.125 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R14</text></g>
+<g id="C23" transform="translate(6 33)"><title>C23 15p C0G; 6, 33 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C23</text></g>
+<g id="R12" transform="translate(10.25 30.25)"><title>R12 3.3k; 10.25, 30.25 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R12</text></g>
+<g id="R13" transform="translate(10.625 29.375)"><title>R13 3.3k; 10.625, 29.375 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R13</text></g>
+<g id="C19" transform="translate(7.625 34)"><title>C19 100n; 7.625, 34 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C19</text></g>
+<g id="C20" transform="translate(10.125 35.75)"><title>C20 100n; 10.125, 35.75 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C20</text></g>
+<g id="C21" transform="translate(11 35.75)"><title>C21 1u; 11, 35.75 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C21</text></g>
+<g id="R1" transform="translate(5 9)"><title>R1 5.1k; 5, 9 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R1</text></g>
+<g id="R2" transform="translate(4.125 9)"><title>R2 5.1k; 4.125, 9 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R2</text></g>
+<g id="R3" transform="translate(10.125 16.875)"><title>R3 27R; 10.125, 16.875 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R3</text></g>
+<g id="R4" transform="translate(10.125 18.75)"><title>R4 27R; 10.125, 18.75 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R4</text></g>
+<g id="C1" transform="translate(7.125 12.25)"><title>C1 4.7u / 10V; 7.125, 12.25 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-1.36" y="-0.512" width="2.72" height="1.024" rx=".04" fill="#c9aa64"/>
+<rect x="-0.8" y="-0.4" width="1.6" height="0.8" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C1</text></g>
+<g id="C2" transform="translate(11.125 14.625)"><title>C2 10u / 6.3V; 11.125, 14.625 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-1.36" y="-0.512" width="2.72" height="1.024" rx=".04" fill="#c9aa64"/>
+<rect x="-0.8" y="-0.4" width="1.6" height="0.8" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C2</text></g>
+<g id="C3" transform="translate(5 11.375)"><title>C3 100n; 5, 11.375 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C3</text></g>
+<g id="R9" transform="translate(4.125 10.875)"><title>R9 100k; 4.125, 10.875 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R9</text></g>
+<g id="R10" transform="translate(3.25 11)"><title>R10 100k; 3.25, 11 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R10</text></g>
+<g id="C4" transform="translate(12 23)"><title>C4 4.7u; 12, 23 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C4</text></g>
+<g id="C5" transform="translate(11.625 19.25)"><title>C5 4.7u; 11.625, 19.25 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C5</text></g>
+<g id="C6" transform="translate(12.125 27.875)"><title>C6 4.7u; 12.125, 27.875 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C6</text></g>
+<g id="R5" transform="translate(12 29.75)"><title>R5 33R; 12, 29.75 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R5</text></g>
+<g id="C7" transform="translate(5.625 20.125)"><title>C7 100n; 5.625, 20.125 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C7</text></g>
+<g id="C8" transform="translate(2.75 23)"><title>C8 100n; 2.75, 23 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C8</text></g>
+<g id="C9" transform="translate(4.125 21.625)"><title>C9 100n; 4.125, 21.625 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C9</text></g>
+<g id="C10" transform="translate(5.125 33.875)"><title>C10 100n; 5.125, 33.875 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C10</text></g>
+<g id="C11" transform="translate(6.75 34.875)"><title>C11 100n; 6.75, 34.875 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C11</text></g>
+<g id="C12" transform="translate(9.75 20.75)"><title>C12 100n; 9.75, 20.75 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C12</text></g>
+<g id="C13" transform="translate(11.875 35.75)"><title>C13 100n; 11.875, 35.75 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C13</text></g>
+<g id="C14" transform="translate(11 17.875)"><title>C14 100n; 11, 17.875 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C14</text></g>
+<g id="C15" transform="translate(11.875 17.875)"><title>C15 100n; 11.875, 17.875 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C15</text></g>
+<g id="C16" transform="translate(3.25 21.625)"><title>C16 100n; 3.25, 21.625 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C16</text></g>
+<g id="C18" transform="translate(2.75 32.5)"><title>C18 100n; 2.75, 32.5 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C18</text></g>
+<g id="C24" transform="translate(9.25 35.75)"><title>C24 100n; 9.25, 35.75 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C24</text></g>
+<g id="C17" transform="translate(7.5 13.625)"><title>C17 100n; 7.5, 13.625 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C17</text></g>
+<g id="R6" transform="translate(11.5 16.5)"><title>R6 0R; 11.5, 16.5 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R6</text></g>
+<g id="R7" transform="translate(3.75 20.25)"><title>R7 1k; 3.75, 20.25 mm; 180 deg</title><g transform="rotate(-180)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R7</text></g>
+<g id="R11" transform="translate(3.25 13.125)"><title>R11 10k; 3.25, 13.125 mm; 90 deg; DNP</title><g transform="rotate(-90)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="none" stroke="#b6c5b9" stroke-width=".055" stroke-dasharray=".2 .13"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R11</text></g>
+<g id="R15" transform="translate(3.625 33.375)"><title>R15 1k; 3.625, 33.375 mm; 270 deg</title><g transform="rotate(-270)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R15</text></g>
+<g id="R16" transform="translate(7.4 44)"><title>R16 33R; 7.4, 44 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R16</text></g>
+<g id="D2" transform="translate(7.4 41.875)"><title>D2 WS2812B-2020-V6; 7.4, 41.875 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-1.45" y="-1.15" width="2.9" height="2.3" fill="none" stroke="#e3c88a" stroke-width=".045" stroke-dasharray=".16 .12"/>
+<rect x="-1.1" y="-1" width="2.2" height="2" rx=".08" fill="#ede7dc" stroke="#82908a" stroke-width=".055"/>
+<rect x="-.74" y="-.4" width=".42" height=".8" fill="#ef7d7b"/><rect x="-.21" y="-.4" width=".42" height=".8" fill="#72c98c"/><rect x=".32" y="-.4" width=".42" height=".8" fill="#72aef0"/>
+</g>
+<text x="0" y="-1.65" text-anchor="middle" font-size="0.52" font-weight="normal" fill="#ffffff" >RGB</text></g>
+<g id="SW1" transform="translate(4.25 41.875)"><title>SW1 TS-1088-AR02016; 4.25, 41.875 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-3" y="-1.85" width="6" height="3.7" rx=".08" fill="none" stroke="#e3c88a" stroke-width=".045" stroke-dasharray=".16 .12"/><rect x="-2.8" y="-.65" width=".9" height="1.3" fill="#c9aa64"/><rect x="1.9" y="-.65" width=".9" height="1.3" fill="#c9aa64"/>
+<rect x="-1.95" y="-1.5" width="3.9" height="3" rx=".08" fill="#b4b9bc" stroke="#82908a" stroke-width=".055"/>
+<circle r="1" fill="#3d464b" stroke="#e0e1df" stroke-width=".06"/>
+</g>
+<text x="0" y="0.2" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" paint-order="stroke" stroke="#30383b" stroke-width=".07">SW1</text></g>
+<g id="SW2" transform="translate(10.55 41.875)"><title>SW2 TS-1088-AR02016; 10.55, 41.875 mm; 90 deg</title><g transform="rotate(-90)">
+<rect x="-3" y="-1.85" width="6" height="3.7" rx=".08" fill="none" stroke="#e3c88a" stroke-width=".045" stroke-dasharray=".16 .12"/><rect x="-2.8" y="-.65" width=".9" height="1.3" fill="#c9aa64"/><rect x="1.9" y="-.65" width=".9" height="1.3" fill="#c9aa64"/>
+<rect x="-1.95" y="-1.5" width="3.9" height="3" rx=".08" fill="#b4b9bc" stroke="#82908a" stroke-width=".055"/>
+<circle r="1" fill="#3d464b" stroke="#e0e1df" stroke-width=".06"/>
+</g>
+<text x="0" y="0.2" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" paint-order="stroke" stroke="#30383b" stroke-width=".07">SW2</text></g>
+<g id="TP1" transform="translate(3.75 46.5)"><title>TP1 PAD; 3.75, 46.5 mm; 0 deg</title><g transform="rotate(0)">
+<circle r=".75" fill="#d8b774" stroke="#f0d399" stroke-width=".04"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#223641" >TP1</text></g>
+<g id="TP2" transform="translate(6.25 46.5)"><title>TP2 PAD; 6.25, 46.5 mm; 0 deg</title><g transform="rotate(0)">
+<circle r=".75" fill="#d8b774" stroke="#f0d399" stroke-width=".04"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#223641" >TP2</text></g>
+<g id="TP3" transform="translate(8.75 46.5)"><title>TP3 PAD; 8.75, 46.5 mm; 0 deg</title><g transform="rotate(0)">
+<circle r=".75" fill="#d8b774" stroke="#f0d399" stroke-width=".04"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#223641" >TP3</text></g>
+<g id="TP4" transform="translate(11.25 46.5)"><title>TP4 PAD; 11.25, 46.5 mm; 0 deg</title><g transform="rotate(0)">
+<circle r=".75" fill="#d8b774" stroke="#f0d399" stroke-width=".04"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#223641" >TP4</text></g>
+<g id="TP5" transform="translate(3.75 48.5)"><title>TP5 PAD; 3.75, 48.5 mm; 0 deg</title><g transform="rotate(0)">
+<circle r=".75" fill="#d8b774" stroke="#f0d399" stroke-width=".04"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#223641" >TP5</text></g>
+<g id="TP7" transform="translate(6.75 48.5)"><title>TP7 PAD; 6.75, 48.5 mm; 0 deg</title><g transform="rotate(0)">
+<circle r=".75" fill="#d8b774" stroke="#f0d399" stroke-width=".04"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#223641" >TP7</text></g>
+<g id="TP8" transform="translate(9.75 48.5)"><title>TP8 PAD; 9.75, 48.5 mm; 0 deg</title><g transform="rotate(0)">
+<circle r=".75" fill="#d8b774" stroke="#f0d399" stroke-width=".04"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#223641" >TP8</text></g>
+<g id="JP1" transform="translate(3 51)"><title>JP1 OPEN / DNP; 3, 51 mm; 90 deg; DNP</title><g transform="rotate(-90)">
+<rect x="-1.2" y="-0.75" width="2.4" height="1.5" rx=".08" fill="none" stroke="#b6c5b9" stroke-width=".055" stroke-dasharray=".2 .13"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.56" font-weight="bold" fill="#ffffff" >JP1</text></g>
+<g id="R8" transform="translate(11.75 50.75)"><title>R8 33R; 11.75, 50.75 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R8</text></g>
+<g id="TP6" transform="translate(12 54)"><title>TP6 PAD; 12, 54 mm; 0 deg</title><g transform="rotate(0)">
+<circle r=".75" fill="#d8b774" stroke="#f0d399" stroke-width=".04"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#223641" >TP6</text></g>
+<g id="C25" transform="translate(7.4 45.1)"><title>C25 100n / 10V; 7.4, 45.1 mm; 0 deg</title><g transform="rotate(0)">
+<rect x="-0.85" y="-0.32" width="1.7" height="0.64" rx=".04" fill="#c9aa64"/>
+<rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
+</g>
+<text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >C25</text></g>
+<path d="M-.45 38.21 H15.25" stroke="#efbd66" stroke-width=".12" stroke-dasharray=".45 .24"/><text x="7.4" y="37.85" font-size=".56" text-anchor="middle" fill="#fff1cc" paint-order="stroke" stroke="#194b3d" stroke-width=".12">CUT 38.21 mm</text><path d="M-5.1 0 V38.21 M-5.45 0 H-4.75 M-5.45 38.21 H-4.75" stroke="#71828a" stroke-width=".065"/><text transform="translate(-5.5 19.1) rotate(-90)" text-anchor="middle" font-size=".68">38.21 mm retained</text><path d="M20 0 V62.5 M19.65 0 H20.35 M19.65 62.5 H20.35" stroke="#71828a" stroke-width=".065"/><text transform="translate(20.45 31.25) rotate(90)" text-anchor="middle" font-size=".68">62.5 mm total</text></g><text x="17.5" y="72.2" text-anchor="middle" font-size=".72">32 PTH · 24 retained · 2.54 mm pitch</text><text x="17.5" y="73.45" text-anchor="middle" font-size=".65">SW1 / RGB / SW2 · 65 references · 4-layer design</text><text x="17.5" y="74.7" text-anchor="middle" font-size=".60" fill="#576c78">Source: placement-14.8-rgb.csv + pin-netlist-rgb-draft.txt</text><text x="17.5" y="75.8" text-anchor="middle" font-size=".60" fill="#576c78">Body and land shapes are illustrative; no DRC performed.</text></g></svg>

@@ -196,6 +196,18 @@ void testHistoryEdits(){
 	ram(trial,committed); CHECK(f.actions[0].usage==9 && f.master.danceCount()==1);
 	const auto old=f.flash.operations; auto rename=edit(0,active,"main"); const auto id=call("history-prepare",rename); CHECK(id.size()==8 && call("history-commit",id)==std::string(1,4));
 	CHECK(f.flash.operations==old && revision()==2);
+	// 終了応答を失った場合は旧セッションを維持し、配送完了した終了だけで予約を取り消す。
+	const auto abandoned=call("history-prepare",rename); CHECK(abandoned.size()==8 && f.coordinator.physical(++physical,f.link.now));
+	const auto previousToken=f.token; const auto previousClosed=f.closed;
+	CHECK(f.post("ui-close",{},f.token)==Result::Ok && f.prepare());
+	f.usb.disconnected(f.connection); f.page.responseComplete(f.connection,false);
+	CHECK(f.closed==previousClosed && f.flash.operations==old);
+	CHECK(call("history-status",abandoned)==std::string(1,1));
+	CHECK(call("ui-close",{}).empty() && f.closed==previousClosed+1);
+	f.open("/history"); CHECK(f.token!=previousToken);
+	CHECK(f.post("history-commit",abandoned,previousToken)==Result::Forbidden);
+	CHECK(call("history-commit",abandoned,403).empty());
+	f.settings.advance(); CHECK(f.flash.operations==old && revision()==2 && call("configuration",{})==committed);
 	const auto interrupted=call("history-prepare",rename); CHECK(f.coordinator.physical(++physical,f.link.now));
 	CHECK(f.post("history-commit",interrupted,f.token)==Result::Ok && f.prepare());
 	f.settings.advance(); CHECK(f.flash.operations==old); f.usb.disconnected(f.connection); f.page.responseComplete(f.connection,false);
