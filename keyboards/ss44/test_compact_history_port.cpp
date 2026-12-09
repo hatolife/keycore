@@ -301,10 +301,22 @@ void testSplitHttp(){
 	};
 	auto begin=[&](){ ++peer.connection; CHECK(call("/api/v1/configuration-prepare-base",base.data(),base.size())==H::Ok && written==8); std::copy_n(out.begin(),8,token.begin()); std::copy(token.begin(),token.end(),body.begin()); std::copy(candidate.begin(),candidate.end(),body.begin()+8); CHECK(!coordinator.physicalTarget(now).target); };
 	auto upload=[&](){ ++peer.connection; const auto status=call("/api/v1/configuration-prepare-candidate",body.data(),body.size()); if(status==H::Ok){ CHECK(written==8); std::copy_n(out.begin(),8,token.begin()); } return status; };
+	// 基準画像の応答消失後も旧候補の予約が消えるまで読戻しを許可しない。
+	begin(); CHECK(call("/api/v1/configuration",nullptr,0)==H::Busy && written==0);
+	api.responseComplete(peer.connection,true,now); ++peer.connection;
+	CHECK(call("/api/v1/configuration",nullptr,0)==H::Busy && written==0);
+	CHECK(!coordinator.physicalTarget(now).target);
+	api.channelClosed(peer.channel); CHECK(call("/api/v1/configuration",nullptr,0)==H::Ok && written==base.size() && out==base);
+	begin(); api.responseComplete(peer.connection,false,now); ++peer.connection;
+	CHECK(call("/api/v1/configuration",nullptr,0)==H::Ok && written==base.size() && out==base);
+	begin(); api.responseComplete(peer.connection,true,now); ++peer.connection;
+	const auto start=now; now=start+29999; CHECK(call("/api/v1/configuration",nullptr,0)==H::Busy && written==0);
+	now=start+30000; CHECK(call("/api/v1/configuration",nullptr,0)==H::Ok && written==base.size() && out==base);
+	f.scan(now-5); f.scan(now);
 	begin(); const auto first=peer.connection; CHECK(!coordinator.physical(1,now)); CHECK(upload()==H::Denied); api.responseComplete(first,true,now);
 	peer.channel=2; CHECK(upload()==H::Denied); peer.channel=1; CHECK(upload()==H::Ok && coordinator.physicalTarget(now).target);
 	api.responseComplete(peer.connection,true,now); CHECK(call("/api/v1/configuration-commit",token.data(),token.size())==H::Denied && runtime.matchesCaptured(base));
-	begin(); api.responseComplete(peer.connection,true,now); CHECK(f.map.set(0,22,key(9))); CHECK(upload()==H::Conflict && !coordinator.physicalTarget(now).target); CHECK(runtime.apply(base,5,true,true));
+	begin(); api.responseComplete(peer.connection,true,now); CHECK(f.map.set(0,22,key(9))); CHECK(upload()==H::Conflict && !coordinator.physicalTarget(now).target); CHECK(runtime.apply(base,now,true,true));
 	begin(); api.responseComplete(peer.connection,true,now); const auto ticket=coordinator.beginFido(); CHECK(ticket && coordinator.finishFido(ticket)); CHECK(upload()==H::Denied);
 	begin(); api.responseComplete(peer.connection,false,now); CHECK(upload()==H::Denied);
 	begin(); api.responseComplete(peer.connection,true,now); CHECK(call("/api/v1/configuration-cancel",token.data(),token.size())==H::Ok && upload()==H::Denied);

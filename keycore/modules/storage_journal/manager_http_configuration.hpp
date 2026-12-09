@@ -72,6 +72,8 @@ public:
 		if((req.body.size && !req.body.data) || !board_){ return S::Invalid; }
 		if(req.path.equals("/api/v1/configuration")){
 			if(req.body.size || !out || capacity<tx_.imageSize()){ return S::Invalid; }
+			// 二段階予約の基準画像が残る間は読戻しで予約解消を誤認させない。
+			if(baseId_){ return S::Busy; }
 			const auto ticket=coordinator_.beginRead(now); if(!ticket){ return S::Busy; }
 			const bool ok=tx_.read(scratch_,out,capacity);
 			coordinator_.finishRead(ticket);
