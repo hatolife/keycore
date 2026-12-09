@@ -301,6 +301,20 @@ void testSplitHttp(){
 	};
 	auto begin=[&](){ ++peer.connection; CHECK(call("/api/v1/configuration-prepare-base",base.data(),base.size())==H::Ok && written==8); std::copy_n(out.begin(),8,token.begin()); std::copy(token.begin(),token.end(),body.begin()); std::copy(candidate.begin(),candidate.end(),body.begin()+8); CHECK(!coordinator.physicalTarget(now).target); };
 	auto upload=[&](){ ++peer.connection; const auto status=call("/api/v1/configuration-prepare-candidate",body.data(),body.size()); if(status==H::Ok){ CHECK(written==8); std::copy_n(out.begin(),8,token.begin()); } return status; };
+	// 保存予約の配送状態に応じて、現用RAMの読戻しを許可する。
+	{
+		ManagerHistoryWrite<Approval> writer(f.store,access,coordinator,BoardId); ManagerHttpHistory<Approval> history(writer,access,owner);
+		Approval::SaveImage image{}; CHECK(f.store.captureManagerSave(image) && image==base);
+		auto reserveSave=[&](){ ++peer.connection; CHECK(history.dispatch({true,{"/api/v1/history-save-prepare-edit",sizeof("/api/v1/history-save-prepare-edit")-1},{reinterpret_cast<const char*>(image.data()),image.size()}},peer,[&](){return now;},[](){return true;},out.data(),out.size(),written)==H::Ok && written==8); };
+		reserveSave(); CHECK(call("/api/v1/configuration",nullptr,0)==H::Busy && written==0);
+		history.responseComplete(peer.connection,false,now); ++peer.connection;
+		CHECK(call("/api/v1/configuration",nullptr,0)==H::Ok && written==base.size() && out==base);
+		reserveSave(); history.responseComplete(peer.connection,true,now); ++peer.connection;
+		CHECK(call("/api/v1/configuration",nullptr,0)==H::Busy && written==0);
+		const auto reservedAt=now; now=reservedAt+29999; CHECK(call("/api/v1/configuration",nullptr,0)==H::Busy && written==0);
+		now=reservedAt+30000; history.poll(now); CHECK(call("/api/v1/configuration",nullptr,0)==H::Ok && written==base.size() && out==base && !p.operations);
+		f.scan(now-5); f.scan(now);
+	}
 	// 基準画像の応答消失後も旧候補の予約が消えるまで読戻しを許可しない。
 	begin(); CHECK(call("/api/v1/configuration",nullptr,0)==H::Busy && written==0);
 	api.responseComplete(peer.connection,true,now); ++peer.connection;

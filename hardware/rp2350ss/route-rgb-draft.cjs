@@ -248,32 +248,58 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	}
 	// 固定ピッチで同時移動する2本の表層配線を探索する。端部の引出しも両線同時に検査する。
 	// 単調な長手経路に限定した試験で、一般の差動ペアルータではない。
-	function coupledTop(pair){
+	function coupledPair(pair,inner=false){
 		const ends=pair.map(([a,b])=>[getPad(a),getPad(b)]),w=.1;
 		if(ends.some(([a,b])=>!a||!b||a.net!==b.net||a.mask!==1||b.mask!==1))throw Error("invalid coupled top endpoints");
-		const nets=ends.map(e=>e[0].net),valid=nets.slice().sort().join("|")==="USB_D_N|USB_D_P";
+		const nets=ends.map(e=>e[0].net),valid=["USB_D_N|USB_D_P","USB_DM|USB_DP"].includes(nets.slice().sort().join("|"));
 		if(!valid)throw Error("invalid coupled top nets");
 		const ys=ends[0][1].c[1]+ends[1][1].c[1]>ends[0][0].c[1]+ends[1][0].c[1]?1:-1;
-		const masks2=nets.map(n=>masks(n,w,true)[0]),reach=options.coupledFanoutReach??1.6;
-		const good=(a,b,n)=>allowed(cap(a,b,w/2,n,1,"track","coupled"));
+		const masks2=nets.map(n=>masks(n,w,true)),reach=options.coupledFanoutReachByTag?.[pair[0][0]]??options.coupledFanoutReach??1.6,z=inner?1:0;
+		const viaClear=vr+w/2+clear;
+		const good=(a,b,n,layer=z)=>allowed(cap(a,b,w/2,n,1<<layer,"track","coupled"));
+		const goodVia=(q,n)=>allowed(cap(q,q,vr,n,7,"via","coupled"));
 		const compatible=(a,b,c,d)=>segdist(a,b,c,d)>=w+clear-1e-6;
 		const grid=(x,y)=>[round(x*G),round(y*G)];
-		let best=null,attempts=0;
-		for(const off of options.coupledOffsets||[-5,-4,-3,3,4,5]){
-			if(!Number.isInteger(off)||Math.abs(off)<3||Math.abs(off)>8)throw Error("invalid pair pitch");
-			const lane=(x,y)=>[grid(x,y),grid(x+off,y)];
-			const insideGrid=(x,y)=>x>=0&&x<X&&x+off>=0&&x+off<X&&y>=0&&y<Y;
-			const free=(x,y)=>insideGrid(x,y)&&!masks2[0][y*X+x]&&!masks2[1][y*X+x+off];
+		let best=null,attempts=0;const offsetResults=[],stubCache=new Map();
+		// ランドからの直線だけでなく短い45度/直角引出しを候補にする。
+		function stubPaths(p,q,n){
+			const key=n+":"+p.join(",")+":"+q.join(",");if(stubCache.has(key))return stubCache.get(key);
+			const paths=[[p,q]];
+			if(options.coupledBentFanout){
+				const dx=q[0]-p[0],dy=q[1]-p[1],m=Math.min(Math.abs(dx),Math.abs(dy));
+				paths.push([p,[p[0],q[1]],q],[p,[q[0],p[1]],q],[p,[round(p[0]+Math.sign(dx)*m),round(p[1]+Math.sign(dy)*m)],q],[p,[round(q[0]-Math.sign(dx)*m),round(q[1]-Math.sign(dy)*m)],q]);
+			}
+			const out=[];
+			if(dist(p,q)<=reach&&(!inner||goodVia(q,n)))for(const path of paths){
+				const parts=path.slice(1).map((b,i)=>[path[i],b]).filter(([a,b])=>dist(a,b)>1e-7),length=parts.reduce((s,[a,b])=>s+dist(a,b),0);
+				if(length<=reach*1.4&&parts.every(([a,b])=>good(a,b,n,0)))out.push({parts,length});
+			}
+			out.sort((a,b)=>a.length-b.length);stubCache.set(key,out);return out;
+		}
+		const offsets=options.coupledOffsetsByTag?.[pair[0][0]]||options.coupledOffsets||(inner?[-6,6]:[-5,-4,-3,3,4,5]);
+		for(const offset of offsets){
+			const [off,oy]=Array.isArray(offset)?offset:[offset,0],pitch=Math.hypot(off,oy);
+			if(!Number.isInteger(off)||!Number.isInteger(oy)||Math.abs(off)<3||pitch<(inner?5.5:3)||pitch>8)throw Error("invalid pair pitch");
+			const lane=(x,y)=>[grid(x,y),grid(x+off,y+oy)];
+			const insideGrid=(x,y)=>x>=0&&x<X&&x+off>=0&&x+off<X&&y>=0&&y<Y&&y+oy>=0&&y+oy<Y;
+			const free=(x,y)=>insideGrid(x,y)&&!masks2[0][0][z*N+y*X+x]&&!masks2[1][0][z*N+(y+oy)*X+x+off];
 			function stubs(end){
 				const p=ends.map(e=>e[end].c),out=new Map(),r=Math.ceil(reach/G);
 				for(let y=Math.round(p[0][1]/G)-r;y<=Math.round(p[0][1]/G)+r;y++)for(let x=Math.round(p[0][0]/G)-r;x<=Math.round(p[0][0]/G)+r;x++){
 					if(!free(x,y))continue;
-					const q=lane(x,y),length=q.map((v,i)=>dist(v,p[i]));
-					if(length.some(v=>v>reach)||!compatible(p[0],q[0],p[1],q[1])||!q.every((v,i)=>good(p[i],v,nets[i])))continue;
-					out.set(y*X+x,{x,y,length,cost:length[0]+length[1]+Math.abs(length[0]-length[1])});
+					const q=lane(x,y);
+					if(q.some((v,i)=>dist(v,p[i])>reach))continue;
+					const aa=stubPaths(p[0],q[0],nets[0]),bb=stubPaths(p[1],q[1],nets[1]);let best=null;
+					for(const a of aa)for(const b of bb){
+						if(a.parts.some(([u,v])=>b.parts.some(([r,s])=>!compatible(u,v,r,s))))continue;
+						if(inner&&(a.parts.some(([u,v])=>ptseg(q[1],u,v)<viaClear-1e-6)||b.parts.some(([u,v])=>ptseg(q[0],u,v)<viaClear-1e-6)))continue;
+						const length=[a.length,b.length],cost=a.length+b.length+Math.abs(a.length-b.length);
+						if(!best||cost<best.cost)best={x,y,length,cost,parts:[a.parts,b.parts]};
+					}
+					if(best)out.set(y*X+x,best);
 				}return out;
 			}
-			const starts=stubs(0),goals=stubs(1);if(!starts.size||!goals.size)continue;
+			const starts=stubs(0),goals=stubs(1);const stats={offset:[off,oy],starts:starts.size,goals:goals.size,reachable:0,accepted:0};offsetResults.push(stats);if(!starts.size||!goals.size)continue;
 			const D=new Float64Array(N);D.fill(Infinity);const P=new Int32Array(N);P.fill(-1);
 			for(const [k,p] of starts)D[k]=p.cost;
 			const y0=ys>0?Math.min(...[...starts.values()].map(p=>p.y)):Math.max(...[...starts.values()].map(p=>p.y));
@@ -283,50 +309,57 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 				const k=y*X+x;if(!Number.isFinite(D[k]))continue;
 				for(const dx of [-1,0,1]){
 					const xx=x+dx,yy=y+ys;if(!free(xx,yy)||dx&&(!free(xx,y)||!free(x,yy)))continue;
+					if(oy!==0){const a=lane(x,y),b=lane(xx,yy);if(!compatible(a[0],b[0],a[1],b[1]))continue}
 					const v=D[k]+2*G*Math.hypot(dx,1),j=yy*X+xx;
 					if(v<D[j]-1e-9){D[j]=v;P[j]=k}
 				}
 			}
 			const sorted=[...goals].filter(([k])=>Number.isFinite(D[k])).sort((a,b)=>D[a[0]]+a[1].cost-D[b[0]]-b[1].cost);
+			stats.reachable=sorted.length;
 			for(const [k] of sorted.slice(0,20)){
 				attempts++;
 				let path=[];for(let j=k;j>=0;j=P[j])path.push([j%X,Math.floor(j/X)]);path.reverse();
 				path=path.filter((p,i)=>i===0||i===path.length-1||p.some((v,j)=>v-path[i-1][j]!==path[i+1][j]-v));
-				const points=nets.map((n,i)=>[ends[i][0].c,...path.map(([x,y])=>lane(x,y)[i]),ends[i][1].c]);
-				const seg=points.map(p=>p.slice(1).map((v,i)=>[p[i],v]).filter(([a,b])=>dist(a,b)>1e-7));
-				if(seg.some((ss,i)=>ss.some(([a,b])=>!good(a,b,nets[i])))||seg[0].some(([a,b])=>seg[1].some(([c,d])=>!compatible(a,b,c,d))))continue;
+				const first=path[0],last=path.at(-1),sp=starts.get(first[1]*X+first[0]),gp=goals.get(last[1]*X+last[0]);if(!sp||!gp)continue;
+				const points=nets.map((n,i)=>path.map(([x,y])=>lane(x,y)[i]));
+				const seg=points.map((p,i)=>[...sp.parts[i].map(([a,b])=>[a,b,0]),...p.slice(1).map((v,i)=>[p[i],v,z]),...gp.parts[i].slice().reverse().map(([a,b])=>[b,a,0])].filter(([a,b])=>dist(a,b)>1e-7));
+				if(seg.some((ss,i)=>ss.some(([a,b,z])=>!good(a,b,nets[i],z)))||seg[0].some(([a,b,z])=>seg[1].some(([c,d,t])=>z===t&&!compatible(a,b,c,d))))continue;
+				const vv=inner?points.map(p=>[p[0],p.at(-1)]):[[],[]];
+				if(inner&&(vv.some(a=>dist(a[0],a[1])<2*vr+clear-1e-6)||vv[0].some(a=>vv[1].some(b=>dist(a,b)<2*vr+clear-1e-6))||vv.some((a,i)=>a.some(q=>seg[1-i].some(([c,d])=>ptseg(q,c,d)<viaClear-1e-6)))))continue;
 				const length=seg.map(ss=>ss.reduce((s,[a,b])=>s+dist(a,b),0)),parallel=path.slice(1).reduce((s,p,i)=>s+G*dist(p,path[i]),0),delta=Math.abs(length[0]-length[1]);
 				if(parallel<(options.coupledMinParallel??.3))continue;
 				const score=length[0]+length[1]+3*delta;
-				if(!best||score<best.score)best={seg,length,parallel,delta,score,pitch:Math.abs(off)*G};
+				stats.accepted++;
+				if(!best||score<best.score)best={seg,vv,length,parallel,delta,score,pitch:pitch*G,offset:[off,oy]};
 			}
 		}
-		if(!best)return {ok:false,attempts};
-		const results=pair.map(([a,b],i)=>({a,b,net:nets[i],ok:true,length:best.length[i],vias:0,layers:["F.Cu"]}));
-		for(let i=0;i<2;i++){for(const [a,b] of best.seg[i])addTrack(nets[i],0,a,b,w,"usb-coupled-top");preConnected.push([nets[i],...pair[i]])}
-		return {ok:true,attempts,results,lengthDelta:best.delta,parallelLength:best.parallel,pitch:best.pitch};
+		if(!best)return {ok:false,attempts,offsetResults};
+		const results=pair.map(([a,b],i)=>({a,b,net:nets[i],ok:true,length:best.length[i],vias:inner?2:0,layers:inner?["F.Cu","In2.Cu"]:["F.Cu"]}));
+		for(let i=0;i<2;i++){for(const [a,b,z] of best.seg[i])addTrack(nets[i],z,a,b,w,inner?"usb-coupled-inner":"usb-coupled-top");for(const q of best.vv[i])addVia(nets[i],q,"usb-coupled-inner");preConnected.push([nets[i],...pair[i]])}
+		return {ok:true,attempts,offsetResults,results,lengthDelta:best.delta,parallelLength:best.parallel,pitch:best.pitch,offset:best.offset};
 	}
 	// 差動ペアの2本を一組として予約し、片方でも失敗したら両方を巻き戻す。
 	// 逐次探索の試験であり、等長・インピーダンス・帰還経路の成立は別判定。
 	for(const pair of options.reserveUsbPairs||[]){
 		if(!Array.isArray(pair)||pair.length!==2)throw Error("invalid USB reservation");
-		if((options.coupledTopTags||[]).includes(pair[0][0])){
-			const trial=coupledTop(pair);
-			if(trial.ok||!options.coupledFallback){reservedPairs.push({pair,...trial,results:trial.results||[],lengthDelta:trial.lengthDelta??null,qualityAccepted:false,method:"coupled-top"});continue}
+		const coupledInnerTrial=(options.coupledInnerTags||[]).includes(pair[0][0]);let coupledDiagnostic=null;
+		if(coupledInnerTrial||(options.coupledTopTags||[]).includes(pair[0][0])){
+			const trial=coupledPair(pair,coupledInnerTrial);coupledDiagnostic=trial;
+			if(trial.ok||!options.coupledFallback){reservedPairs.push({pair,...trial,results:trial.results||[],lengthDelta:trial.lengthDelta??null,qualityAccepted:false,method:coupledInnerTrial?"coupled-inner":"coupled-top"});continue}
 		}
 		const saved=[objects.length,tracks.length,vias.length,preConnected.length],savedEscape=new Map(escape),results=[];
 		for(const [a,b] of pair){
 			const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["USB_D_P","USB_D_N","USB_DP","USB_DM"].includes(p.net))throw Error("invalid USB link "+a+" "+b);
-			const inner=!!options.reserveUsbInner&&["USB_DP","USB_DM"].includes(p.net),start=tracks.length,vstart=vias.length;
+			const mcuInner=!!options.reserveUsbInner&&["USB_DP","USB_DM"].includes(p.net),inner=mcuInner||(options.reserveUsbPreInnerTags||[]).includes(a),start=tracks.length,vstart=vias.length;
 			let escaped=true;
-			if(inner&&options.reserveUsbQfnEscape){
+			if(mcuInner&&options.reserveUsbQfnEscape){
 				const z=[p,q].find(p=>p.f.ref==="U1");escaped=false;
 				if(z){const u=z.p.x,v=z.p.y;for(const rr of (options.usbQfnRadii?.[z.tag]||(+z.p.n%2?[2.62,2.12,2.35,2.5,4.22,4.6,4.95]:[2.12,2.62,2.35,2.5,4.22,4.6,4.95]))){
 					for(const sh of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+sh]:[u+sh,Math.sign(v)*rr];if(addEscape(z,world(z.f,...xy),"usb-pair-escape")){escaped=true;break}}
 					if(escaped)break;
 				}}
 			}
-			const coupledInner=inner&&!!options.reserveUsbResistorEscape;
+			const coupledInner=mcuInner&&!!options.reserveUsbResistorEscape;
 			if(coupledInner&&escaped){
 				const z=[p,q].find(p=>["R3","R4"].includes(p.f.ref));escaped=false;
 				if(z)for(const rr of [.55,.7,.85,1,1.2,1.4,1.6]){
@@ -346,9 +379,9 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		if(!valid)throw Error("invalid USB pair nets");
 		const ok=results.every(r=>r.ok)&&results[0].vias===results[1].vias&&results[0].layers.join()===results[1].layers.join();
 		if(!ok){objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];preConnected.length=saved[3];escape.clear();for(const [k,v] of savedEscape)escape.set(k,v)}
-		reservedPairs.push({pair,ok,results,lengthDelta:ok?Math.abs(results[0].length-results[1].length):null,qualityAccepted:false});
+		reservedPairs.push({pair,ok,results,lengthDelta:ok?Math.abs(results[0].length-results[1].length):null,qualityAccepted:false,...(coupledDiagnostic?{coupledDiagnostic}: {})});
 	}
-	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localOnly:true};
+	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),usbPortReverse:!!options.usbPortReverse,localOnly:true};
 
 	// 既存の成立済みネットを、変更後の障害物・禁止領域に適合する場合だけ保持する。
 	}
@@ -407,7 +440,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const localFailures=localResults.filter(q=>!q.ok&&g.id===(["XIN","XOUT","XTAL_OUT"].includes(q.net)?"crystal":"buck")).map(q=>({a:q.a,b:q.b,net:q.net}));
 		const pass=!incomplete.length&&!localFailures.length;
 		// 呼出側が供給する独立中心線監査を品質ゲートに使用する。未評価の場合は合格にしない。
-		const review=g.id==="usb-data"&&options.usbGeometryReview?options.usbGeometryReview(M,{tracks,vias,connectionGroups:{},copperConnectionGroups:{}}):null;
+		const review=g.id==="usb-data"&&options.usbGeometryReview?options.usbGeometryReview(M,{tracks,vias,connectionGroups:{},copperConnectionGroups:{},usbPortReverse:!!options.usbPortReverse}):null;
 		phaseLog.push({id:g.id,priority:g.priority,incomplete,localFailures,connectionGatePassed:pass,...(review?{usbGeometryReview:review,geometryGatePassed:review.geometryPassed}:{}),accepted:false});
 		return pass&&(!review||review.geometryPassed);
 	}
@@ -460,7 +493,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	for(const {a,b} of internalLinks)parent[find(pads.findIndex(p=>p.tag===a))]=find(pads.findIndex(p=>p.tag===b));
 	const con=collectConnections();
 	const incomplete=Object.fromEntries(Object.entries(con).filter(([n,g])=>n!=="GND"&&Object.keys(g).length>1).map(([n,g])=>[n,Object.values(g)]));
-	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,earlyPowerEscapes,powerLinks,reservedPairs,internalLinks,copperConnectionGroups,repairTrial:repair?{targets:[...repair],topOnly:!!options.repairTopOnly}:null,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan||options.protectCrystal?{strict,blocked,order,phaseLog,repairOnly:!plan,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,internalLinksUsed:internalLinks.length,copperNonGroundComplete:Object.entries(copperConnectionGroups).filter(([n,g])=>n!=="GND"&&g.length===1).length,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
+	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,earlyPowerEscapes,powerLinks,reservedPairs,internalLinks,copperConnectionGroups,usbPortReverse:!!options.usbPortReverse,repairTrial:repair?{targets:[...repair],topOnly:!!options.repairTopOnly}:null,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan||options.protectCrystal?{strict,blocked,order,phaseLog,repairOnly:!plan,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,internalLinksUsed:internalLinks.length,copperNonGroundComplete:Object.entries(copperConnectionGroups).filter(([n,g])=>n!=="GND"&&g.length===1).length,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
 }
 module.exports={routeModel,priorityOrder,normalizeTracks};
 if(require.main===module){

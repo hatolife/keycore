@@ -87,7 +87,7 @@ def check(dev, trigger, p):
 	assert first and second and portable and catalog_count() == 2
 	fault('1:calloc:cbor_make_credential', make_args(b'failure', True))
 	assert catalog_count() == 2
-	fault('1:malloc:_cbor_value_dup_string', make_args(b'parse-failure', True))
+	fault('1:try_calloc:_cbor_value_dup_string', make_args(b'parse-failure', True))
 	assert catalog_count() == 2
 	for n in (1, 2):
 		fault(f'{n}:calloc:credential_load', assertion_args(portable))

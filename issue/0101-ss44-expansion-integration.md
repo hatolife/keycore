@@ -210,3 +210,9 @@ source artifact 16291633694、ZIP SHA256 fdfb810d7818f1762d4ee6fe0a5c6259d71fd3d
 source artifact 16303931998、ZIP SHA256 21e04d4a436123f51eafd009eb2db579f6d7c4113bfb16d28eb06aa7f9097ec1、内部SHA256および対象mainの収録16ルートのGit tree/blob一致を確認。GCC C++14 -Wall -Wextra -Werror ASan/UBSan 共通139/139、SS44全入力拡張49/49合格。同ソースで内部排他模擬1/1、静的割当監査2/2、lwIPカウンタ4/4、計測ステージ2/2、prepare1/1、Node生成画面・issue一覧同期合格。実RP2040両コア/IRQのロック順序・割当失敗回復・高水位・通常製品既定化は未受入。空の試験個体で、対象構成を分けて評価する。
 
 2026-12-10: TinyCBOR文字列複製の割当回復を追加した計測候補を[run 48429279069](https://github.com/hatolife/keycore/actions/runs/48429279069) に更新。UF2 SHA256 ede9521d4491f0b59d4918e7e4f33d0f4fa530d00c8838e681f72498c98376fd。ARM・Flash予約境界・ELFリンク検査合格。固定TinyCBORの正常/異常11ケースをGCC/Clang ASan/UBSanで合格。詳細は0050と実機受入手順を参照。非計測版は前回候補を維持し、実機高水位・割当故障回復は未実施。
+
+## 2026-12-10 ヒープ拡張整合性修正後のM4計測版
+
+対象main 51a54a72efb2d71809f97323db0e407a85c41682、生成commit 038ff2d78094e463220ccee0dd3c071423387183、[run 48431231963](https://github.com/hatolife/keycore/actions/runs/48431231963) 成功。artifact 16345534208、ZIP SHA256 f25c9053886e2c8495d8a1a25541024c29ea6abe6c52e2b40d16bc74f750f9ca、UF2 SHA256 7c972defff8921ebfa66f3352cc3d88c0ff9a292bc636b4f1dd15a0cd2a71a4e、ELF SHA256 2b8824ae3d49498b514af6ae3937103c5c59f923ef7b50704d7b890f22454c11。UF2チェックサム・48KiB更新境界3028ブロック・独立スタック必須検査・UF2/ELF資源JSONの再生成照合合格。Flash 775168/999424B（前回計測版+256B）、ALLOC RAM 244440/270336B（変化なし）、ヒープアドレス範囲17700B、core0/core1予約8192/16384B、スタック報告2758件（無制限dynamic 0）。実ELFの限定calloc 11箇所・_sbrkラッパー1箇所を再確認。非計測版は前回候補を維持する。
+
+source artifact 16346019554（ZIP SHA256 bf05ec2f1205fd3f790cfd2f725d69b291909d5f0eee7f65e1e4ebdacea896c0）の内部SHA256と対象mainの16ルートGit tree/blobを未変更の展開コピーで照合。GCC C++14 ASan/UBSan・厳格警告で共通139/139、SS44全入力拡張49/49 PASS。生成元のheap budget GCC/Clang各1/1、実行時診断報告7/7、issue索引再生成/--check合格。SS44ビルドは実行時間制限で分割再開して完走。並行作業のCTAP結合と今回追加のMbed TLS故障注入はそれぞれ別記録とし、この生成元に混同しない。実RP2040両コア/IRQ・実割当失敗・高水位・電断・通常製品既定化は未受入。評価構成と保護条件を維持する。

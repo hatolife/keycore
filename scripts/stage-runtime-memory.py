@@ -24,6 +24,16 @@ TINYCBOR_PATCHES = (
 )
 
 
+def patch_tinycbor_dup(text):
+	if 'keycore_runtime_try_calloc' in text:
+		raise ValueError('TinyCBOR allocation hook already present')
+	for old,new in TINYCBOR_PATCHES:
+		if text.count(old)!=1:
+			raise ValueError('Unexpected TinyCBOR allocation site')
+		text = text.replace(old,new,1)
+	return text
+
+
 def stage(root):
 	# 既存の製品ソースは変更せず、評価用の複製にだけ接続する。
 	changes = {
@@ -70,14 +80,7 @@ def stage(root):
 			text = text.replace(old, old.replace('calloc(', 'keycore_runtime_try_calloc('), 1)
 		outputs[path] = text
 	path = root / TINYCBOR_DUP
-	text = path.read_text(encoding='utf-8')
-	if 'keycore_runtime_try_calloc' in text:
-		raise ValueError('TinyCBOR allocation hook already present')
-	for old,new in TINYCBOR_PATCHES:
-		if text.count(old)!=1:
-			raise ValueError('Unexpected TinyCBOR allocation site')
-		text = text.replace(old,new,1)
-	outputs[path] = text
+	outputs[path] = patch_tinycbor_dup(path.read_text(encoding='utf-8'))
 	cmake = root / 'CMakeLists.txt'
 	text = cmake.read_text(encoding='utf-8')
 	if 'runtime_memory_evaluation.c' in text or 'if(KEYCORE_RUNTIME_LINKER)' not in text or 'runtime_newlib_lock.c' not in text or '-Wl,--wrap=__malloc_lock,--wrap=__malloc_unlock' not in text:
@@ -105,9 +108,14 @@ target_link_options(pico_fido PRIVATE -Wl,--wrap=_sbrk)
 def main():
 	p = argparse.ArgumentParser(description=__doc__)
 	p.add_argument('stage',type=Path)
+	p.add_argument('--tinycbor-only',action='store_true',help='Apply the same TinyCBOR hook to a local host-test copy only')
 	a = p.parse_args()
 	try:
-		stage(a.stage)
+		if a.tinycbor_only:
+			path = a.stage / TINYCBOR_DUP
+			path.write_text(patch_tinycbor_dup(path.read_text(encoding='utf-8')),encoding='utf-8')
+		else:
+			stage(a.stage)
 	except (OSError,ValueError) as e:
 		print(e,file=sys.stderr)
 		return 1

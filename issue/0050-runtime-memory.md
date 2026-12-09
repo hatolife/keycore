@@ -204,3 +204,25 @@ source artifact 16345658199、ZIP SHA256 c41881029d575b32b956cffab655bdb615cfed0
 計測版の限定calloc本体をruntime_heap_control.hのinline関数へ抽出し、同じ処理を既存のホスト予算試験で検証する。呼出し元の再帰mutex・IRQ拒否・割当器選択・0サイズ時の扱いは維持する。正常、積の最大値、0、積の溢れで割当器を呼ばないこと、NULL/ENOMEM、回数の飽和を確認。固定Pico SDK bddd20f9のnewlib_interface.c（blob 8925e54）の_sbrkは旧breakを返し、失敗時は-1を返す。物理境界検査後の実breakと期待値、戻り値を照合し、不一致は既存のinvalidに記録する。既に行われた拡張を巻き戻さず、戻り値は変更しない。ホストで失敗なのに移動、成功なのに未移動、旧break不一致の3ケースを検証する。診断異常の検出であって異常SDKからの回復保証ではない。
 
 GCC/Clang C++14 -O2 -Wall -Wextra -Werror -pedantic ASan/UBSanで既存runtime_heap_budget各1/1合格、共通ヘッダーのC99厳格警告コンパイル各合格。前回の実TinyCBOR各4/4とARM資源/3027ブロックの再照合も合格。対象3ファイルの変更前blob一致、issue索引正式再生成/--checkで8a23194一致。フルCTAPホストはswtpm・python-fido2等の不足で未実施。修正後ARM・実機は未実施。評価版以外、既定構成、保護条件、完了条件は変更しない。
+
+## 2026-12-10 TinyCBOR回復入口の隔離CTAP/U2F結合
+
+同じTinyCBORステージ置換処理をホストコピーにも適用する --tinycbor-only を追加。全体ステージ時の変更内容は不変。ホスト試験専用の限定calloc模擬を追加し、従来のmalloc故障注入を try_calloc の実呼出し元へ移す。既存の他の故障注入・認証条件・ループバック限定・合成鍵/PIN・一時HOME/TPM/Flashを維持。製品版に故障注入はリンクしない。
+
+固定公開source artifact 16346437510のPico Fido/Pico Keys/Mbed TLS/framework/TinyCBORの5 treeを全て既存固定SHAと照合。依存生成専用commit 3d80efaae7a196eed9e63791e9d74adf18113a80、[run 48430743209](https://github.com/hatolife/keycore/actions/runs/48430743209)、artifact 16346882116、ZIP SHA256 d8982eac299af7983338ae358af3d9de64f8eb74061a050ac6efa02e2ae3fdcc、内部SHA256合格。Debian 13の公開パッケージとfido2 2.2.1を隔離展開し、システムパッケージは変更しない。
+
+GCC ASan/UBSanで scripts/test-runtime-oom-host.sh がexit 0。CTAP/U2F故障注入13回（新しい1:try_calloc:_cbor_value_dup_string を含む）全PASS、通信回復・登録件数/署名・PINポリシー/旧PIN維持、通常スモーク22/22 PASS。試験スクリプト既存設定どおりエミュレーター強制終了に伴いLeakSanitizerは無効。TinyCBOR全体ステージ/ホスト限定CLI・固定実パーサーの回帰GCC/Clang各5/5、sh構文合格。ソースはa07f81f相当のartifactに8825ee4と今回の試験変更を適用し、並行0116のメタデータを補完してissue索引再生成/--check、現行README blob 8a23194一致。模擬限定callocの成功/失敗でありRP2040上の実ヒープ枯渇を再現したものではない。Mbed TLS等の残存経路、実機の高水位・IRQ・並行負荷・製品既定化は未完了。状態と完了条件は維持する。
+
+## 2026-12-10 固定Mbed TLSの限定calloc故障伝播評価
+
+公開source artifact 16346437510のPico Keys SDK tree a543412d、Mbed TLS tree 3a13c7bc、framework tree 50e13842を照合し、SDK config/mbedtls_config.hを指定してMbed TLSのlibmbedcryptoをGCC/ClangでそれぞれASan/UBSan付きホストビルド。計測版の実装と同じkeycore_heap_try_callocをホスト専用--wrap=callocで使用し、合成入力に限定して確保器の指定回数目を失敗させる。Mbed TLSの設定や製品割当器には変更を加えない。
+
+HOTP SHA1/SHA256/SHA512各2回（計6）、台帳照合鍵導出・key_check・tag各2回（計6）、MPI grow 1回、各コンパイラ13回（計26回）を全て確認。OTP出力未更新、台帳出力のゼロ化、MPI旧値保持、失敗回数記録、全ケースの正常再実行を確認。ASan/UBSan/LeakSanitizer合格。CMake初回のPIE指定不整合は修正。上流原本のPythonキャッシュ生成による再照合失敗を避けるため、固定treeの検査後コンパイラごとの複製を作り、原本を変更しない再現スクリプトを追加した。再現: `PICO_FIDO_DIR=/path/to/pinned/pico-fido sh scripts/test-runtime-mbedtls-host.sh`。通常ホスト試験とは別に起動する。sh構文・issue索引再生成/--check合格。直前の並行CTAP結合13回・スモーク22件の記録は保持する。
+
+前回計測ELFで__wrap_calloc 120箇所、__wrap_malloc 2箇所（C++例外/初期化）、回復限定calloc 11箇所を確認。今回試験は選択APIと呼出し元に限定され、Mbed TLS全体の失敗伝播やARMの実割当回復・並行性を保証しない。SDKのpanicを一律無効化せず、製品既定・認可条件は維持する。全経路監査と実機は残る。
+
+## 2026-12-10 ヒープ拡張整合性修正後のM4計測版
+
+対象main 51a54a72efb2d71809f97323db0e407a85c41682、生成commit 038ff2d78094e463220ccee0dd3c071423387183、[run 48431231963](https://github.com/hatolife/keycore/actions/runs/48431231963) 成功。artifact 16345534208、ZIP SHA256 f25c9053886e2c8495d8a1a25541024c29ea6abe6c52e2b40d16bc74f750f9ca、UF2 SHA256 7c972defff8921ebfa66f3352cc3d88c0ff9a292bc636b4f1dd15a0cd2a71a4e、ELF SHA256 2b8824ae3d49498b514af6ae3937103c5c59f923ef7b50704d7b890f22454c11。UF2チェックサム・48KiB更新境界3028ブロック・独立スタック必須検査・UF2/ELF資源JSONの再生成照合合格。Flash 775168/999424B（前回計測版+256B）、ALLOC RAM 244440/270336B（変化なし）、ヒープアドレス範囲17700B、core0/core1予約8192/16384B、スタック報告2758件（無制限dynamic 0）。実ELFの限定calloc 11箇所・_sbrkラッパー1箇所を再確認。非計測版は前回候補を維持する。
+
+source artifact 16346019554（ZIP SHA256 bf05ec2f1205fd3f790cfd2f725d69b291909d5f0eee7f65e1e4ebdacea896c0）の内部SHA256と対象mainの16ルートGit tree/blobを未変更の展開コピーで照合。GCC C++14 ASan/UBSan・厳格警告で共通139/139、SS44全入力拡張49/49 PASS。生成元のheap budget GCC/Clang各1/1、実行時診断報告7/7、issue索引再生成/--check合格。SS44ビルドは実行時間制限で分割再開して完走。並行作業のCTAP結合と今回追加のMbed TLS故障注入はそれぞれ別記録とし、この生成元に混同しない。実RP2040両コア/IRQ・実割当失敗・高水位・電断・通常製品既定化は未受入。評価構成と保護条件を維持する。

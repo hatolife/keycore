@@ -47,3 +47,8 @@ void* __wrap_realloc(void* p,size_t size){
 	if(fail_allocation("realloc",__builtin_return_address(0))){ return NULL; }
 	return __real_realloc(p,size);
 }
+// 計測版と同じ限定割当入口を模擬し、失敗対象の呼出し元を維持する。
+void* keycore_runtime_try_calloc(size_t n,size_t size){
+	if(fail_allocation("try_calloc",__builtin_return_address(0))){ return NULL; }
+	return __real_calloc(n,size);
+}

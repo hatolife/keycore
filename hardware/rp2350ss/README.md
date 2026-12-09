@@ -205,3 +205,9 @@ DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-grou
 U5 USBLC6-2SC6は[ST DS4260 Rev7 p.1](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) により1–6、3–4内部接続。試験では銅箔接続と部品装着時接続を別集計。KiCad側のjumper pad表現は未実装。U5.5→C3.1をc層へ分離して電源/USBの接続と長さ差を改善。[接続試験](0116-usb-inner-power-priority-trial.json) は装着時16/60、銅箔15/60、QSPIで停止。R3/R4微調整後の[品質ゲート候補JSON](0116-usb-geometry-gate-trial.json) / [PCB](0116-usb-geometry-gate-trial.kicad_pcb) / [各層SVG](0116-usb-geometry-gate-trial-layers.svg) は独立監査長差0.508/1.397/1.425/1.820mm、全4区間暫定目標0.5mm未達によりUSBで停止。装着時13/60、銅箔12/60。正式電気品質、L1正式ランド、GND充填、KiCad ERC/DRC未成立。現行PCBを上書きしない。
 
 再現: `node reproduce-usb-quality-0116.cjs`。試験JSONを別名に出力する。
+
+## 0116 USB差動同時探索・端子近傍合流（比較用・不採用）
+
+[モデル・配線](0116-usb-branch-priority-trial.json) / [独立監査](0116-usb-branch-priority-audit.json) / [PCB](0116-usb-branch-priority-trial.kicad_pcb) / [各層SVG](0116-usb-branch-priority-trial-layers.svg) / [表面SVG](0116-usb-branch-priority-trial-front.svg)。14.8mm、U5角度90°・内部接続を利用した入出力反転、R3/R4を同じ高さに整列、U5→抵抗および抵抗→MCUはc層で同時探索、A/B端子はコネクタ近傍で合流。局所14/14・P0/USB全接続、4区間長差0.032/0.071/0.209/0.021mm、端間中心線長差0.220/0.259mm。長い2区間並走率67.5〜69.6%、対応ビア距離0.632mm。コネクタ2区間は暫定並走率未達のため厳格探索をUSBで停止。装着時13/60、銅箔11/60、残接続56。L1旧暫定ランド、GNDゾーン未充填、正式DRC未実施。現行38/60のCC修復版を上書きしない。
+
+再現: `node reproduce-usb-branch-0116.cjs`。配置比較: `node usb-cluster-0116.cjs 14.8 --mcu-order`、`node usb-l1-cluster-0116.cjs 15.4`。比較結果は製造不可。

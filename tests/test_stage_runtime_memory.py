@@ -88,6 +88,18 @@ class StageRuntimeMemoryTest(unittest.TestCase):
 			subprocess.run(cc+['-std=c99','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-omit-frame-pointer','-fno-pie','-no-pie','-I'+str(source),str(source/'cborparser.c'),str(root/MODULE.TINYCBOR_DUP),str(repo/'tests/tinycbor_runtime_oom.c'),'-o',str(exe)],check=True)
 			subprocess.run([str(exe)],check=True,timeout=10)
 
+	def test_tinycbor_host_only(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			files = self.fixture(root)
+			cmd = [os.sys.executable,str(SPEC.origin),str(root),'--tinycbor-only']
+			subprocess.run(cmd,check=True,capture_output=True)
+			for name,text in files.items():
+				expected = MODULE.patch_tinycbor_dup(text) if name==MODULE.TINYCBOR_DUP else text
+				self.assertEqual((root/name).read_text(),expected)
+			self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
+			self.assertEqual((root/MODULE.TINYCBOR_DUP).read_text(),MODULE.patch_tinycbor_dup(files[MODULE.TINYCBOR_DUP]))
+
 	def test_invalid_no_partial_changes(self):
 		for changes in ({'src/fido/cbor.c':'unexpected'}, {'src/fido/credential.c':'unexpected'}, {'CMakeLists.txt':'unexpected'}, {'CMakeLists.txt':'if(KEYCORE_RUNTIME_LINKER)\nendif()\n'}, {'pico-keys-sdk/src/main.c':SOURCES['pico-keys-sdk/src/main.c']+'    serial_init();'}):
 			with tempfile.TemporaryDirectory() as tmp:
