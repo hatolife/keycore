@@ -36,6 +36,13 @@ async function main(){
 	await buttons[10].onclick();lostOp='owner-recovery-cancel';await buttons[5].onclick();assert.match(status.textContent,/保存結果未確認/);assert(buttons[5].disabled&&!buttons[4].disabled);lostOp='';await buttons[4].onclick();assert.match(status.textContent,/復旧中断/);assert.equal(calls.filter(x=>x==='owner-recovery-cancel').length,1);
 	assert(bodies.every(b=>b.every(x=>x===0)));password.value='test passphrase';handlers.pagehide();assert.equal(password.value,'');assert(buttons.every(b=>b.disabled));
 	const count=calls.length;root.children=[];context.location.protocol='http:';vm.runInNewContext(script,{...context});const insecure=root.children.slice(6,19);assert(insecure.every(b=>b.disabled)&&root.children[2].disabled&&root.children[4].disabled);await insecure[0].onclick();assert.equal(calls.length,count);
+	// ログイン開始応答が保留中でも画面失効時に未送信パスフレーズを消去する。
+	root.children=[];context.location.protocol='https:';let captured,resume,signal;const delayedCalls=[];
+	class TrackingEncoder extends TextEncoder{encode(text){captured=super.encode(text);return captured;}}
+	vm.runInNewContext(script,{...context,TextEncoder:TrackingEncoder,fetch:async(path,o)=>{
+		delayedCalls.push(path);signal=o.signal;await new Promise(resolve=>{resume=resolve;});return new Response(Uint8Array.of(1,0,0,0),{headers:{'Content-Type':'application/octet-stream','Content-Length':'4'}});
+	}});
+	const login=root.children[12];root.children[2].value='test passphrase';const pending=login.onclick();assert(captured.some(x=>x));assert.equal(typeof resume,'function');handlers.pagehide();assert(signal.aborted);assert(captured.every(x=>!x));resume();await pending;assert.deepEqual(delayedCalls,['/api/v1/owner-login-begin']);assert(root.children.slice(6,19).every(b=>b.disabled));
 	console.log('secure owner browser page PASS');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
