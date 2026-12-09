@@ -254,7 +254,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const nets=ends.map(e=>e[0].net),valid=["USB_D_N|USB_D_P","USB_DM|USB_DP"].includes(nets.slice().sort().join("|"));
 		if(!valid)throw Error("invalid coupled top nets");
 		const ys=ends[0][1].c[1]+ends[1][1].c[1]>ends[0][0].c[1]+ends[1][0].c[1]?1:-1;
-		const masks2=nets.map(n=>masks(n,w,true)),reach=options.coupledFanoutReach??1.6,z=inner?1:0;
+		const masks2=nets.map(n=>masks(n,w,true)),reach=options.coupledFanoutReachByTag?.[pair[0][0]]??options.coupledFanoutReach??1.6,z=inner?1:0;
 		const viaClear=vr+w/2+clear;
 		const good=(a,b,n,layer=z)=>allowed(cap(a,b,w/2,n,1<<layer,"track","coupled"));
 		const goodVia=(q,n)=>allowed(cap(q,q,vr,n,7,"via","coupled"));
@@ -276,7 +276,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			}
 			out.sort((a,b)=>a.length-b.length);stubCache.set(key,out);return out;
 		}
-		const offsets=options.coupledOffsets||(inner?[-6,6]:[-5,-4,-3,3,4,5]);
+		const offsets=options.coupledOffsetsByTag?.[pair[0][0]]||options.coupledOffsets||(inner?[-6,6]:[-5,-4,-3,3,4,5]);
 		for(const offset of offsets){
 			const [off,oy]=Array.isArray(offset)?offset:[offset,0],pitch=Math.hypot(off,oy);
 			if(!Number.isInteger(off)||!Number.isInteger(oy)||Math.abs(off)<3||pitch<(inner?5.5:3)||pitch>8)throw Error("invalid pair pitch");
