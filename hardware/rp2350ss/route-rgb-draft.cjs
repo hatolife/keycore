@@ -184,11 +184,15 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const ind=M.components.find(c=>c.ref==="L1"),bb=ind.body,poly=[[bb[0],bb[1]],[bb[2],bb[1]],[bb[2],bb[3]],[bb[0],bb[3]]].map(p=>world(ind,...p)),bounds=[Math.min(...poly.map(p=>p[0]))-.1,Math.min(...poly.map(p=>p[1]))-.1,Math.max(...poly.map(p=>p[0]))+.1,Math.max(...poly.map(p=>p[1]))+.1];
 	// 本体だけでなくL1ランド全体の直下を内層禁止領域に含める。
 	const l1Bounds=pads.filter(p=>p.f.ref==="L1").map(p=>p.bb);for(const bb of l1Bounds){bounds[0]=Math.min(bounds[0],bb[0]-.1);bounds[1]=Math.min(bounds[1],bb[1]-.1);bounds[2]=Math.max(bounds[2],bb[2]+.1);bounds[3]=Math.max(bounds[3],bb[3]+.1)}
-	topKeepouts.push(keepRect(bounds,"L1-top-copper-exclusion"));
+	// 回転後の外接矩形ではなく、部品ローカル座標の本体・ランドを包む回転矩形を試す。
+	const localBounds=ind.body.slice();
+	for(const p of ind.pads){localBounds[0]=Math.min(localBounds[0],p.x-p.w/2);localBounds[1]=Math.min(localBounds[1],p.y-p.h/2);localBounds[2]=Math.max(localBounds[2],p.x+p.w/2);localBounds[3]=Math.max(localBounds[3],p.y+p.h/2)}
+	const l1Keep=(tag)=>options.rotatedL1Keepout?geom({poly:[[localBounds[0]-.1,localBounds[1]-.1],[localBounds[2]+.1,localBounds[1]-.1],[localBounds[2]+.1,localBounds[3]+.1],[localBounds[0]-.1,localBounds[3]+.1]].map(p=>world(ind,...p)),r:0,net:"KEEP",mask:6,kind:"keepout",tag}):keepRect(bounds,tag);
+	topKeepouts.push(l1Keep("L1-top-copper-exclusion"));
 	const lx=getPad("L1.2").net==="VREG_LX"?"L1.2":"L1.1",out=lx==="L1.2"?"L1.1":"L1.2";
 	const lxOk=local("U1.48",lx,.15,true);
 	// L1本体とLXの全ての表層配線直下を保守的な矩形に分割して禁止領域にする。
-	keepouts.push(keepRect(bounds,"L1-body-and-lands"));
+	keepouts.push(l1Keep("L1-body-and-lands"));
 	const lxPad=getPad("U1.48");keepouts.push(keepRect([lxPad.bb[0]-.10,lxPad.bb[1]-.10,lxPad.bb[2]+.10,lxPad.bb[3]+.10],"LX-MCU-pad"));
 	for(const t of tracks.filter(t=>t.net==="VREG_LX")){const r=t.width/2+.15;keepouts.push(keepRect([Math.min(t.a[0],t.b[0])-r,Math.min(t.a[1],t.b[1])-r,Math.max(t.a[0],t.b[0])+r,Math.max(t.a[1],t.b[1])+r],"LX-trace"))}
 	// LXが未配線でも、端子直下に暫定keepoutを設ける。
