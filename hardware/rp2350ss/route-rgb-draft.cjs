@@ -296,6 +296,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 				const seg=points.map(p=>p.slice(1).map((v,i)=>[p[i],v]).filter(([a,b])=>dist(a,b)>1e-7));
 				if(seg.some((ss,i)=>ss.some(([a,b])=>!good(a,b,nets[i])))||seg[0].some(([a,b])=>seg[1].some(([c,d])=>!compatible(a,b,c,d))))continue;
 				const length=seg.map(ss=>ss.reduce((s,[a,b])=>s+dist(a,b),0)),parallel=path.slice(1).reduce((s,p,i)=>s+G*dist(p,path[i]),0),delta=Math.abs(length[0]-length[1]);
+				if(parallel<(options.coupledMinParallel??.3))continue;
 				const score=length[0]+length[1]+3*delta;
 				if(!best||score<best.score)best={seg,length,parallel,delta,score,pitch:Math.abs(off)*G};
 			}
