@@ -257,7 +257,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			let escaped=true;
 			if(inner&&options.reserveUsbQfnEscape){
 				const z=[p,q].find(p=>p.f.ref==="U1");escaped=false;
-				if(z){const u=z.p.x,v=z.p.y;for(const rr of (+z.p.n%2?[2.62,2.12,2.35,2.5,4.22,4.6,4.95]:[2.12,2.62,2.35,2.5,4.22,4.6,4.95])){
+				if(z){const u=z.p.x,v=z.p.y;for(const rr of (options.usbQfnRadii?.[z.tag]||(+z.p.n%2?[2.62,2.12,2.35,2.5,4.22,4.6,4.95]:[2.12,2.62,2.35,2.5,4.22,4.6,4.95]))){
 					for(const sh of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+sh]:[u+sh,Math.sign(v)*rr];if(addEscape(z,world(z.f,...xy),"usb-pair-escape")){escaped=true;break}}
 					if(escaped)break;
 				}}
