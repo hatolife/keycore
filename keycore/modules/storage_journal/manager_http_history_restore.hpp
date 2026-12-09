@@ -1,15 +1,9 @@
 #pragma once
 #include <manager_history_backup_restore.hpp>
+#include <manager_history_restore_context.hpp>
 #include <keycore/manager_http_router.hpp>
 #include <algorithm>
 namespace keycore {
-// 信頼済み通信層と所有者セッションから構築する復元対象。単一TCP接続番号には拘束しない。
-struct ManagerHistoryRestoreContext {
-	std::uint64_t device=0,channel=0;
-	std::uint32_t generation=0,session=0,revision=0,destination=0;
-	bool valid() const{ return device && channel && generation && session && revision; }
-	bool operator==(const ManagerHistoryRestoreContext& o) const{ return device==o.device && channel==o.channel && generation==o.generation && session==o.session && revision==o.revision && destination==o.destination; }
-};
 // 選択式の単一履歴復元境界。Portは個体信頼・事前バックアップを検査し、認証暗号の完全性検証後だけKCE v1/v2を借用させる。
 // Portは同じ復元対象に対する事前バックアップ確認と認証暗号の検証を行う。確認は再評価可能で副作用を持たない。
 // 平文HTTP復元経路を持たない。Portの復号器が成立しない構成ではルートを登録しない。
