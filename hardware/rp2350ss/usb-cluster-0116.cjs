@@ -1,5 +1,5 @@
 // 0116: USB抵抗と周囲の小部品を一体で配置する。暫定ランドでの探索。
-function studyUsbCluster(base,routeModel,width,limit=8){
+function studyUsbCluster(base,routeModel,width,limit=8,mcOrder=false){
 	const M=JSON.parse(JSON.stringify(base.model)),dx=width-M.width;M.width=width;
 	for(const c of M.components){if(c.ref==="J3")c.x+=dx;else if(c.ref!=="J2")c.x+=dx/2}
 	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),movable=["R3","R4","C14","C15","C12","R6","C17","C5"],orig=Object.fromEntries(movable.map(r=>[r,[by[r].x,by[r].y,by[r].a]]));
@@ -13,6 +13,7 @@ function studyUsbCluster(base,routeModel,width,limit=8){
 	const candidates=[];
 	for(let x=9.5;x<=width-2.25;x+=.125)for(let y=14.5;y<=22.5;y+=.125)for(const a of [90,270,225,315])for(const gap of [.875,1,1.125,1.25,1.5,1.875])for(const sign of [-1,1]){
 		const delta=rot(0,sign*gap,a),p=[x,y,a],n=[x+delta[0],y+delta[1],a];
+		if(mcOrder&&n[0]<=p[0]+.5)continue;
 		set(by.R3,p);set(by.R4,n);if(!fits(by.R3,fixed)||!fits(by.R4,[...fixed,poly(by.R3)]))continue;
 		const ls=[dist(pad(by.R3,"1"),pad(by.U5,"6")),dist(pad(by.R4,"1"),pad(by.U5,"4")),dist(pad(by.R3,"2"),pad(by.U1,"52")),dist(pad(by.R4,"2"),pad(by.U1,"51"))];
 		const cost=ls[0]+ls[1]+2*(ls[2]+ls[3])+3*(Math.abs(ls[0]-ls[1])+Math.abs(ls[2]-ls[3]))+gap;
@@ -36,17 +37,17 @@ function studyUsbCluster(base,routeModel,width,limit=8){
 			if(!best){fail=ref;break}set(c,best.v);occ.push(poly(c));moved.push(ref);
 		}
 		if(fail){tried.push({item,fail,moved});if(tried.length>=limit)break;continue}
-		const options={...base.options,localOnly:true,coupledTopTags:["U5.6","J1.A6","J1.B6"],coupledFallback:true,coupledFanoutReach:2.5,coupledMinParallel:.3};
+		const options={...base.options,localOnly:true,coupledTopTags:["U5.6","J1.A6","J1.B6"],coupledFallback:true,coupledFanoutReach:2.5,coupledMinParallel:.3,...(mcOrder?{coupledTopTags:[],coupledInnerTags:["R3.2"],coupledBentFanout:true,coupledOffsets:[[6,0],[6,2],[6,-2]]}: {})};
 		const R=routeModel(M,null,0,null,false,options),local=R.localResults.filter(x=>x.ok).length,power=R.powerLinks.every(x=>x.ok),pairs=R.reservedPairs.map(x=>({ok:x.ok,delta:x.lengthDelta,method:x.method,parallel:x.parallelLength}));
 		const good=local===14&&power&&pairs.every(x=>x.ok),q={item,moved,local,power,pairs,positions:Object.fromEntries(movable.map(r=>[r,[by[r].x,by[r].y,by[r].a]])),good};tried.push(q);
 		if(good)best.push({...q,model:JSON.parse(JSON.stringify(M)),options,score:Math.max(...pairs.map(x=>x.delta))});
 		if(tried.length>=limit)break;
 	}
-	best.sort((a,b)=>a.score-b.score);return {width,candidates:candidates.length,tried,best:best.slice(0,2)};
+	best.sort((a,b)=>a.score-b.score);return {width,mcOrder,candidates:candidates.length,tried,best:best.slice(0,2)};
 }
 module.exports={studyUsbCluster};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),d=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
 	const width=Number(process.argv[2]||14.8),C=JSON.parse(fs.readFileSync(path.join(d,"0116-usb-geometry-gate-trial.json"),"utf8"));
-	fs.writeFileSync(path.join(d,"0116-usb-cluster-"+width+".json"),JSON.stringify(studyUsbCluster(C,routeModel,width,8))+"\n");
+	fs.writeFileSync(path.join(d,"0116-usb-cluster-"+width+(process.argv.includes("--mcu-order")?"-mcu-order":"")+".json"),JSON.stringify(studyUsbCluster(C,routeModel,width,8,process.argv.includes("--mcu-order")))+"\n");
 }
