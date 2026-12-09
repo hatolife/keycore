@@ -110,6 +110,52 @@ function auditRouting(M,R){
 		return {parallelMm:parallel,parallelFraction:parallel.map((v,i)=>pp[i].mm>eps?round(Math.min(1,v/pp[i].mm)):0),sameTransitionOrder,transitionDistancesMm:sameTransitionOrder?a.viaTransitions.map((v,i)=>round(len(v.q,b.viaTransitions[i].q))):null,transitionPoints:pp.map(p=>p.viaTransitions),centerlineSpacingBandMm:[.2,.6],maxAngleDifferenceDeg:10};
 	}
 	const pairs=[];for(let i=0;i<8;i+=2){const a=requested[i].join("→"),b=requested[i+1].join("→"),p=paths[a],q=paths[b];pairs.push({a,b,deltaMm:p&&q?round(Math.abs(p.mm-q.mm)):null,transitions:p&&q?[p.transitions,q.transitions]:null,reviewTargetMm:.5,impedanceVerified:false,geometry:pairDetail(i)})}
+	// 未充填のIn1.Cu計画面に対する投影診断。実際の面連続性・インピーダンスは判定しない。
+	function referencePlaneReview(){
+		if(!Array.isArray(R.keepouts))return {available:false,verified:false,reason:"missing planned keepouts"};
+		const clearance=.15,rect=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],zones=[rect(.3,.3,M.width-.3,M.cut-.35),rect(.3,M.cut+.35,M.width-.3,M.length-.3)];
+		const ground=R.vias.filter(v=>v.net==="GND"),pth=M.components.flatMap(c=>c.pads.filter(p=>p.drill&&p.net!=="GND").map(p=>({net:p.net,c:world(c,p.x,p.y),r:Math.hypot(p.w,p.h)/2+clearance,tag:c.ref+"."+p.n})));
+		const holes=[...R.vias.filter(v=>v.net!=="GND").map((v,i)=>({net:v.net,c:v.c,r:v.size/2+clearance,tag:"via:"+i})),...pth];
+		function polyInterval(a,b,poly){
+			const v=sub(b,a),area=poly.reduce((s,p,i)=>s+cross(p,poly[(i+1)%poly.length]),0),sign=Math.sign(area);if(!sign)return null;
+			let lo=0,hi=1;
+			for(let i=0;i<poly.length;i++){
+				const p=poly[i],e=sub(poly[(i+1)%poly.length],p),c=sign*cross(e,sub(a,p)),d=sign*cross(e,v);
+				if(Math.abs(d)<eps){if(c<0)return null;continue}
+				const t=-c/d;if(d>0)lo=Math.max(lo,t);else hi=Math.min(hi,t);
+				if(hi<=lo)return null;
+			}return [lo,hi];
+		}
+		function diskInterval(a,b,c,r){
+			const v=sub(b,a),p=sub(a,c),A=dot(v,v),B=2*dot(v,p),C=dot(p,p)-r*r,D=B*B-4*A*C;
+			if(A<eps*eps||D<=0)return null;
+			const lo=Math.max(0,(-B-Math.sqrt(D))/(2*A)),hi=Math.min(1,(-B+Math.sqrt(D))/(2*A));return hi>lo?[lo,hi]:null;
+		}
+		function union(intervals){
+			const ranges=intervals.filter(Boolean).sort((a,b)=>a[0]-b[0]),out=[];
+			for(const q of ranges){const p=out.at(-1);if(p&&q[0]<=p[1]+eps)p[1]=Math.max(p[1],q[1]);else out.push(q.slice())}return out;
+		}
+		const measure=xs=>union(xs).reduce((s,[a,b])=>s+b-a,0);
+		const nearest=q=>{let best=null;for(const v of ground){const d=len(q,v.c);if(!best||d<best.distanceMm)best={q:v.c,distanceMm:d}}return best?{q:best.q,distanceMm:round(best.distanceMm)}:null};
+		const reports=requested.slice(0,8).map(([a,b])=>{
+			const x=pads.find(p=>p.tag===a),y=pads.find(p=>p.tag===b),p=graphs.get(x.net).path(x,y,true);
+			if(!p)return {a,b,net:x.net,connected:false};
+			let outside=0,keepout=0,foreign=0,own=0;const keepoutTags=new Set(),foreignTags=new Set();
+			for(const t of p.segments){
+				const l=len(t.a,t.b),zi=zones.map(z=>polyInterval(t.a,t.b,z)),ki=R.keepouts.map(k=>({tag:k.tag,r:polyInterval(t.a,t.b,k.polygon)})),hi=holes.map(h=>({h,r:diskInterval(t.a,t.b,h.c,h.r)})).filter(h=>h.r);
+				outside+=l*(1-measure(zi));keepout+=l*measure(ki.map(k=>k.r));
+				// 対象ネット自身のアンチパッドと、他ネットのアンチパッドは別に記録する。
+				const other=hi.filter(h=>h.h.net!==x.net),self=hi.filter(h=>h.h.net===x.net);
+				foreign+=l*measure(other.map(h=>h.r));own+=l*measure(self.map(h=>h.r));
+				for(const k of ki)if(k.r)keepoutTags.add(k.tag);
+				for(const h of other)foreignTags.add(h.h.tag);
+			}
+			return {a,b,net:x.net,connected:true,lengthMm:p.mm,outsidePlannedZoneMm:round(outside),projectedKeepoutMm:round(keepout),foreignAntipadMm:round(foreign),ownAntipadMm:round(own),keepoutTags:[...keepoutTags],foreignAntipadCount:foreignTags.size,transitions:p.viaTransitions.map(v=>({...v,nearestGroundVia:nearest(v.q)}))};
+		});
+		const esdGround=pads.find(p=>p.tag==="U5.2");
+		return {available:true,verified:false,zoneFilled:false,referenceLayer:"In1.Cu",zoneClearanceMm:clearance,pthAntipadModel:"conservative circumscribed disk",reports,esdGroundNearestVia:esdGround?nearest(esdGround.q):null,limitations:["unfilled planned zone only","centerline projection only; no copper connectivity or return-current simulation","own and foreign antipad lengths can overlap","thermal relief and actual stackup not modeled"]};
+	}
+	const referencePlane=referencePlaneReview();
 	// コネクタ同一ネット端子間の距離と、部品内部を除いた端から端までの中心線長を別に測る。
 	const connectorBranches=[["J1.A6","J1.B6"],["J1.A7","J1.B7"]].map(([a,b])=>{
 		const x=pads.find(p=>p.tag===a),y=pads.find(p=>p.tag===b);
@@ -122,7 +168,7 @@ function auditRouting(M,R){
 		});
 		return {port:i===0?"A":"B",lengths,deltaMm:lengths.every(Boolean)?round(Math.abs(lengths[0].mm-lengths[1].mm)):null,internalComponentLengthExcluded:true};
 	});
-	return {schemaVersion:1,method:"centerline graph; vertical via length excluded; copper-edge-only contacts may be missed; no plane/impedance/EMC analysis",netCount:nets.length,exactDuplicates:duplicates.length,netReports:reports,paths,usbPairs:pairs,connectorBranches,usbEndToEnd,underComponents:under,crystalSignalIntrusions:crystal,formalDRC:false};
+	return {schemaVersion:1,method:"centerline graph; vertical via length excluded; copper-edge-only contacts may be missed; no plane/impedance/EMC analysis",netCount:nets.length,exactDuplicates:duplicates.length,netReports:reports,paths,usbPairs:pairs,connectorBranches,usbEndToEnd,referencePlane,underComponents:under,crystalSignalIntrusions:crystal,formalDRC:false};
 }
 // 独立中心線監査に基づく暫定品質ゲート。規格適合や製造可否を保証しない。
 function reviewUsbGeometry(M,R,limits={}){
