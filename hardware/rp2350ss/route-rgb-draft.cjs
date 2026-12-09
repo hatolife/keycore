@@ -260,7 +260,22 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const goodVia=(q,n)=>allowed(cap(q,q,vr,n,7,"via","coupled"));
 		const compatible=(a,b,c,d)=>segdist(a,b,c,d)>=w+clear-1e-6;
 		const grid=(x,y)=>[round(x*G),round(y*G)];
-		let best=null,attempts=0;const offsetResults=[];
+		let best=null,attempts=0;const offsetResults=[],stubCache=new Map();
+		// ランドからの直線だけでなく短い45度/直角引出しを候補にする。
+		function stubPaths(p,q,n){
+			const key=n+":"+p.join(",")+":"+q.join(",");if(stubCache.has(key))return stubCache.get(key);
+			const paths=[[p,q]];
+			if(options.coupledBentFanout){
+				const dx=q[0]-p[0],dy=q[1]-p[1],m=Math.min(Math.abs(dx),Math.abs(dy));
+				paths.push([p,[p[0],q[1]],q],[p,[q[0],p[1]],q],[p,[round(p[0]+Math.sign(dx)*m),round(p[1]+Math.sign(dy)*m)],q],[p,[round(q[0]-Math.sign(dx)*m),round(q[1]-Math.sign(dy)*m)],q]);
+			}
+			const out=[];
+			if(dist(p,q)<=reach&&(!inner||goodVia(q,n)))for(const path of paths){
+				const parts=path.slice(1).map((b,i)=>[path[i],b]).filter(([a,b])=>dist(a,b)>1e-7),length=parts.reduce((s,[a,b])=>s+dist(a,b),0);
+				if(length<=reach*1.4&&parts.every(([a,b])=>good(a,b,n,0)))out.push({parts,length});
+			}
+			out.sort((a,b)=>a.length-b.length);stubCache.set(key,out);return out;
+		}
 		const offsets=options.coupledOffsets||(inner?[-6,6]:[-5,-4,-3,3,4,5]);
 		for(const offset of offsets){
 			const [off,oy]=Array.isArray(offset)?offset:[offset,0],pitch=Math.hypot(off,oy);
@@ -272,10 +287,16 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 				const p=ends.map(e=>e[end].c),out=new Map(),r=Math.ceil(reach/G);
 				for(let y=Math.round(p[0][1]/G)-r;y<=Math.round(p[0][1]/G)+r;y++)for(let x=Math.round(p[0][0]/G)-r;x<=Math.round(p[0][0]/G)+r;x++){
 					if(!free(x,y))continue;
-					const q=lane(x,y),length=q.map((v,i)=>dist(v,p[i]));
-					if(length.some(v=>v>reach)||!compatible(p[0],q[0],p[1],q[1])||!q.every((v,i)=>good(p[i],v,nets[i],0)))continue;
-					if(inner&&(!q.every((v,i)=>goodVia(v,nets[i]))||ptseg(q[0],p[1],q[1])<viaClear-1e-6||ptseg(q[1],p[0],q[0])<viaClear-1e-6))continue;
-					out.set(y*X+x,{x,y,length,cost:length[0]+length[1]+Math.abs(length[0]-length[1])});
+					const q=lane(x,y);
+					if(q.some((v,i)=>dist(v,p[i])>reach))continue;
+					const aa=stubPaths(p[0],q[0],nets[0]),bb=stubPaths(p[1],q[1],nets[1]);let best=null;
+					for(const a of aa)for(const b of bb){
+						if(a.parts.some(([u,v])=>b.parts.some(([r,s])=>!compatible(u,v,r,s))))continue;
+						if(inner&&(a.parts.some(([u,v])=>ptseg(q[1],u,v)<viaClear-1e-6)||b.parts.some(([u,v])=>ptseg(q[0],u,v)<viaClear-1e-6)))continue;
+						const length=[a.length,b.length],cost=a.length+b.length+Math.abs(a.length-b.length);
+						if(!best||cost<best.cost)best={x,y,length,cost,parts:[a.parts,b.parts]};
+					}
+					if(best)out.set(y*X+x,best);
 				}return out;
 			}
 			const starts=stubs(0),goals=stubs(1);const stats={offset:[off,oy],starts:starts.size,goals:goals.size,reachable:0,accepted:0};offsetResults.push(stats);if(!starts.size||!goals.size)continue;
@@ -299,10 +320,11 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 				attempts++;
 				let path=[];for(let j=k;j>=0;j=P[j])path.push([j%X,Math.floor(j/X)]);path.reverse();
 				path=path.filter((p,i)=>i===0||i===path.length-1||p.some((v,j)=>v-path[i-1][j]!==path[i+1][j]-v));
-				const points=nets.map((n,i)=>[ends[i][0].c,...path.map(([x,y])=>lane(x,y)[i]),ends[i][1].c]);
-				const seg=points.map(p=>p.slice(1).map((v,i)=>[p[i],v,inner&&i>0&&i<p.length-2?1:0]).filter(([a,b])=>dist(a,b)>1e-7));
+				const first=path[0],last=path.at(-1),sp=starts.get(first[1]*X+first[0]),gp=goals.get(last[1]*X+last[0]);if(!sp||!gp)continue;
+				const points=nets.map((n,i)=>path.map(([x,y])=>lane(x,y)[i]));
+				const seg=points.map((p,i)=>[...sp.parts[i].map(([a,b])=>[a,b,0]),...p.slice(1).map((v,i)=>[p[i],v,z]),...gp.parts[i].slice().reverse().map(([a,b])=>[b,a,0])].filter(([a,b])=>dist(a,b)>1e-7));
 				if(seg.some((ss,i)=>ss.some(([a,b,z])=>!good(a,b,nets[i],z)))||seg[0].some(([a,b,z])=>seg[1].some(([c,d,t])=>z===t&&!compatible(a,b,c,d))))continue;
-				const vv=inner?points.map(p=>[p[1],p[p.length-2]]):[[],[]];
+				const vv=inner?points.map(p=>[p[0],p.at(-1)]):[[],[]];
 				if(inner&&(vv.some(a=>dist(a[0],a[1])<2*vr+clear-1e-6)||vv[0].some(a=>vv[1].some(b=>dist(a,b)<2*vr+clear-1e-6))||vv.some((a,i)=>a.some(q=>seg[1-i].some(([c,d])=>ptseg(q,c,d)<viaClear-1e-6)))))continue;
 				const length=seg.map(ss=>ss.reduce((s,[a,b])=>s+dist(a,b),0)),parallel=path.slice(1).reduce((s,p,i)=>s+G*dist(p,path[i]),0),delta=Math.abs(length[0]-length[1]);
 				if(parallel<(options.coupledMinParallel??.3))continue;
