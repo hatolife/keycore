@@ -82,7 +82,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const B=new Uint8Array(N*3),V=new Uint8Array(N);
 		let edge=Math.ceil((.25+w/2)/G),ve=5;
 		for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const i=y*X+x;if(x<edge||x>=X-edge||y<edge||y>=Y-edge||core&&y*G>CUT-.35){B[i]=B[N+i]=B[2*N+i]=1}if(x<ve||x>=X-ve||y<ve||y>=Y-ve||core&&y*G>CUT-.5)V[i]=1}
-		for(const o of objects){if(o.net!==net){const a=raster(o,clear+w/2+.025);for(let z=0;z<3;z++)if(o.mask&(1<<z))for(const i of a)B[z*N+i]=1}
+		for(const o of objects){if(o.net!==net){const extra=localPhase&&options.localRasterMargin!==undefined?options.localRasterMargin:.025;if(!Number.isFinite(extra)||extra<0||extra>.025)throw Error("invalid local raster margin");const a=raster(o,clear+w/2+extra);for(let z=0;z<3;z++)if(o.mask&(1<<z))for(const i of a)B[z*N+i]=1}
 			if(o.net!==net||o.kind==="pad"||o.kind==="via"){const a=raster(o,vr+(o.net!==net||o.kind==="via"?clear:.06)+.015);for(const i of a)V[i]=1}}
 		for(const k of repairBodyKeepouts.get(net)||[]){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
 		if(!crystalNets.has(net))for(const k of crystalKeepouts){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
