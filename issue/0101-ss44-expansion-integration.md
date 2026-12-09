@@ -146,3 +146,7 @@ main ec21b25001cd91b0019071b25f54d3c7dabb4313 相当（生成専用commit d4283a
 ## 2026-12-09 M4計測版の生成成果物確認
 
 run 48242474622はソース・ARM生成とも成功。artifact 16255886105のUF2 SHA256 d2a3654b9842cce388edf1bad38b617f1635dbd8b05eaf132cd22e1c32b1f1e0 を照合。履歴48KiB予約領域検査3018ブロック合格。ELF・UF2資源集計は生成時JSONと一致。Flash 772608/999424B、ALLOC RAM 244440/270336B、ヒープアドレス範囲17700B、core0/core1スタック8192/16384B。独立スタック境界検査合格。実機高水位・通常製品有効化・実通信は未受入。この成果物はf4dd550のManager変更前。
+
+## 2026-12-09 Manager修正後のM4計測版
+
+[run 48249448119](https://github.com/hatolife/keycore/actions/runs/48249448119) はソース・ARM生成とも成功。生成コミットa49449ac8a7c45050bd3b2e271134e2c12ac3b1d（main 59644a1相当）、artifact 16259890094、UF2 SHA256 5d0a11342be77ffc5d254a257a63d4f39d3be6f7dbbcfacbf42cea9538bf12d4。48KiB更新境界3020ブロック合格、Flash使用量・ELF資源報告を再生成し一致。Flash 773120/999424B、ALLOC RAM 244440/270336B、ヒープ範囲17700B、core0/core1スタック8192/16384B。実機高水位・通常製品有効化は未受入。

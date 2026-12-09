@@ -64,7 +64,8 @@ main(){
 	export CMAKE_PREFIX_PATH="$root/build/picotool-install:$root/build/pioasm-install"
 	export PATH="$root/build/picotool-install/bin:$root/build/pioasm-install/bin:$PATH"
 	step 'KeyCore revision / toolchain'
-	git rev-parse HEAD
+	build_revision=$(git rev-parse HEAD)
+	printf '%s\n' "$build_revision"
 	git status --short
 	cmake --version
 	c++ --version
@@ -129,7 +130,8 @@ main(){
 	sha256sum "$@" > build/wsl-SHA256SUMS
 	sha256sum -c build/wsl-SHA256SUMS
 	cat build/wsl-SHA256SUMS
-	git rev-parse HEAD > build/wsl-keycore-commit.txt
+	[ "$(git rev-parse HEAD)" = "$build_revision" ] || fail 'KeyCore revision changed during build'
+	printf '%s\n' "$build_revision" > build/wsl-keycore-commit.txt
 	step 'Collect UF2 files'
 	collect_uf2 "$@"
 	printf '\nBuild complete: %s (%s UF2 files)\n' "$mode" "$#"
@@ -139,8 +141,8 @@ main(){
 collect_uf2(){ (
 	# 今回の構成だけを集約し、前回の生成物と混在させない。
 	mkdir -p build/uf2
-	revision=$(git rev-parse HEAD)
-	short_revision=$(git rev-parse --short=7 HEAD)
+	revision=$build_revision
+	short_revision=$(git rev-parse --short=7 "$revision")
 	stamp=$(TZ=JST-9 date +%Y%m%d-%H%M%S)
 	out="build/uf2/$stamp.$short_revision"
 	[ ! -e "$out" ] || fail "UF2 output already exists: $out"
@@ -170,6 +172,9 @@ collect_uf2(){ (
 		cp "$uf2" "$stage/$name"
 		cmp -s "$uf2" "$stage/$name" || fail "UF2 copy verification failed: $name"
 		if [ "$name" = keycore-ss44-m4-unified-evaluation.uf2 ] || [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
+			# 生成元のコミットと今回のビルド対象を照合する。
+			[ -s "${uf2%/*}/keycore-commit.txt" ] || fail 'Missing M4 build revision'
+			[ "$(cat "${uf2%/*}/keycore-commit.txt")" = "$revision" ] || fail 'M4 build revision mismatch'
 			# 実機検証に必要な診断資料も同じ生成元から集約する。
 			reports='history48-manifest.json size.json elf-size.json stack-usage.json source-revisions.txt'
 			if [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
@@ -184,6 +189,9 @@ collect_uf2(){ (
 				printf '%s\t%s\n' "$report" "$source" >> "$stage/source-paths.tsv"
 			done
 			python3 scripts/reserve-keymap-flash.py verify-history48-update --compact-history "$stage/$name" "$stage/history48-manifest.json"
+			python3 scripts/firmware-size.py "$stage/$name" --profile history48 --output "$stage/.size-check.json" > /dev/null
+			cmp -s "$stage/.size-check.json" "$stage/size.json" || fail 'M4 UF2 size report mismatch'
+			rm "$stage/.size-check.json"
 			if [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
 				python3 scripts/elf-size.py "$stage/runtime-memory.elf" --require-runtime-stacks --output "$stage/.elf-size-check.json" > /dev/null
 				cmp -s "$stage/.elf-size-check.json" "$stage/elf-size.json" || fail 'M4 ELF report mismatch'
@@ -205,6 +213,7 @@ collect_uf2(){ (
 	)
 	printf '%s\n' "$revision" > "$stage/keycore-commit.txt"
 	git status --porcelain > "$stage/keycore-worktree-status.txt"
+	[ "$(git rev-parse HEAD)" = "$revision" ] || fail 'KeyCore revision changed during collection'
 	mv -T -- "$stage" "$out"
 	trap - 0
 	# 最後に成功した集約結果を固定パスから参照できるようにする。
