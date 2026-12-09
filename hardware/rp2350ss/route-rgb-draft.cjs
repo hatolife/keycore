@@ -100,6 +100,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 					if(best&&len>=best.len-1e-8)continue;if(parts.every(([x,y])=>allowed(cap(x,y,w/2,a.net,1,"track","exact"))))best={parts,len}}
 			}
 			if(best){for(const [u,v] of best.parts)addTrack(a.net,0,u,v,w,"local-exact");return true}
+			if(options.exactLocalOnly)return false;
 		}
 		const net=a.net,ea=escape.get(a.tag)||a,eb=escape.get(b.tag)||b,core=a.c[1]<CUT&&b.c[1]<CUT,[B,V]=masks(net,w,core);
 		if(onlyTop){B.fill(1,N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);for(let x=x0-1;x<=x0+1;x++)for(let y=y0-1;y<=y0+1;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>.15)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
@@ -133,8 +134,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	for(const t of tracks.filter(t=>t.net==="VREG_LX")){const r=t.width/2+.15;keepouts.push(keepRect([Math.min(t.a[0],t.b[0])-r,Math.min(t.a[1],t.b[1])-r,Math.max(t.a[0],t.b[0])+r,Math.max(t.a[1],t.b[1])+r],"LX-trace"))}
 	// LXが未配線でも、端子直下に暫定keepoutを設ける。
 	if(!lxOk){for(const p of [getPad("U1.48"),getPad(lx)])keepouts.push(keepRect([p.bb[0]-.15,p.bb[1]-.15,p.bb[2]+.15,p.bb[3]+.15],"LX-pad"))}
-	local("U1.50","C5.1",.1,true);
-	local(out,"C5.1",.2,true);
+	if(options.outputFirst){local(out,"C5.1",.2,true);local("U1.50","C5.1",.1,true)}else{local("U1.50","C5.1",.1,true);local(out,"C5.1",.2,true)}
 	local("U1.49","C4.1",.15,true);
 	local("U1.47","C4.2",.15,true);
 	local("U1.47","C5.2",.15,true);
@@ -146,6 +146,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	local("U1.22","R14.1",.1,true);
 	local("R14.2","X1.3",.1,true);
 	local("X1.3","C23.1",.1,true);
+	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localOnly:true};
 
 	// 既存の成立済みネットを、変更後の障害物・禁止領域に適合する場合だけ保持する。
 	if(prior){
