@@ -57,6 +57,8 @@ def read_one(host, port, ca, fingerprint, certificate, private_key, csrf, kind, 
 					if not n:
 						raise PairedError('incomplete paired response')
 					at += n
+		if kind == 'otp' and (len(body) not in (6, 8) or not body.isdigit()):
+			raise PairedError('invalid OTP response')
 		# consumeは応答を保存せず同期処理する。Python/TLS内部の完全なRAM消去は保証しない。
 		consume(body)
 	finally:
