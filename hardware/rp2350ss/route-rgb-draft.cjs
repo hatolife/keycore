@@ -248,28 +248,31 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	}
 	// 固定ピッチで同時移動する2本の表層配線を探索する。端部の引出しも両線同時に検査する。
 	// 単調な長手経路に限定した試験で、一般の差動ペアルータではない。
-	function coupledTop(pair){
+	function coupledPair(pair,inner=false){
 		const ends=pair.map(([a,b])=>[getPad(a),getPad(b)]),w=.1;
 		if(ends.some(([a,b])=>!a||!b||a.net!==b.net||a.mask!==1||b.mask!==1))throw Error("invalid coupled top endpoints");
-		const nets=ends.map(e=>e[0].net),valid=nets.slice().sort().join("|")==="USB_D_N|USB_D_P";
+		const nets=ends.map(e=>e[0].net),valid=["USB_D_N|USB_D_P","USB_DM|USB_DP"].includes(nets.slice().sort().join("|"));
 		if(!valid)throw Error("invalid coupled top nets");
 		const ys=ends[0][1].c[1]+ends[1][1].c[1]>ends[0][0].c[1]+ends[1][0].c[1]?1:-1;
-		const masks2=nets.map(n=>masks(n,w,true)[0]),reach=options.coupledFanoutReach??1.6;
-		const good=(a,b,n)=>allowed(cap(a,b,w/2,n,1,"track","coupled"));
+		const masks2=nets.map(n=>masks(n,w,true)),reach=options.coupledFanoutReach??1.6,z=inner?1:0;
+		const viaClear=vr+w/2+clear;
+		const good=(a,b,n,layer=z)=>allowed(cap(a,b,w/2,n,1<<layer,"track","coupled"));
+		const goodVia=(q,n)=>allowed(cap(q,q,vr,n,7,"via","coupled"));
 		const compatible=(a,b,c,d)=>segdist(a,b,c,d)>=w+clear-1e-6;
 		const grid=(x,y)=>[round(x*G),round(y*G)];
 		let best=null,attempts=0;
-		for(const off of options.coupledOffsets||[-5,-4,-3,3,4,5]){
-			if(!Number.isInteger(off)||Math.abs(off)<3||Math.abs(off)>8)throw Error("invalid pair pitch");
+		for(const off of options.coupledOffsets||(inner?[-6,6]:[-5,-4,-3,3,4,5])){
+			if(!Number.isInteger(off)||Math.abs(off)<(inner?6:3)||Math.abs(off)>8)throw Error("invalid pair pitch");
 			const lane=(x,y)=>[grid(x,y),grid(x+off,y)];
 			const insideGrid=(x,y)=>x>=0&&x<X&&x+off>=0&&x+off<X&&y>=0&&y<Y;
-			const free=(x,y)=>insideGrid(x,y)&&!masks2[0][y*X+x]&&!masks2[1][y*X+x+off];
+			const free=(x,y)=>insideGrid(x,y)&&!masks2[0][0][z*N+y*X+x]&&!masks2[1][0][z*N+y*X+x+off];
 			function stubs(end){
 				const p=ends.map(e=>e[end].c),out=new Map(),r=Math.ceil(reach/G);
 				for(let y=Math.round(p[0][1]/G)-r;y<=Math.round(p[0][1]/G)+r;y++)for(let x=Math.round(p[0][0]/G)-r;x<=Math.round(p[0][0]/G)+r;x++){
 					if(!free(x,y))continue;
 					const q=lane(x,y),length=q.map((v,i)=>dist(v,p[i]));
-					if(length.some(v=>v>reach)||!compatible(p[0],q[0],p[1],q[1])||!q.every((v,i)=>good(p[i],v,nets[i])))continue;
+					if(length.some(v=>v>reach)||!compatible(p[0],q[0],p[1],q[1])||!q.every((v,i)=>good(p[i],v,nets[i],0)))continue;
+					if(inner&&(!q.every((v,i)=>goodVia(v,nets[i]))||ptseg(q[0],p[1],q[1])<viaClear-1e-6||ptseg(q[1],p[0],q[0])<viaClear-1e-6))continue;
 					out.set(y*X+x,{x,y,length,cost:length[0]+length[1]+Math.abs(length[0]-length[1])});
 				}return out;
 			}
@@ -293,26 +296,29 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 				let path=[];for(let j=k;j>=0;j=P[j])path.push([j%X,Math.floor(j/X)]);path.reverse();
 				path=path.filter((p,i)=>i===0||i===path.length-1||p.some((v,j)=>v-path[i-1][j]!==path[i+1][j]-v));
 				const points=nets.map((n,i)=>[ends[i][0].c,...path.map(([x,y])=>lane(x,y)[i]),ends[i][1].c]);
-				const seg=points.map(p=>p.slice(1).map((v,i)=>[p[i],v]).filter(([a,b])=>dist(a,b)>1e-7));
-				if(seg.some((ss,i)=>ss.some(([a,b])=>!good(a,b,nets[i])))||seg[0].some(([a,b])=>seg[1].some(([c,d])=>!compatible(a,b,c,d))))continue;
+				const seg=points.map(p=>p.slice(1).map((v,i)=>[p[i],v,inner&&i>0&&i<p.length-2?1:0]).filter(([a,b])=>dist(a,b)>1e-7));
+				if(seg.some((ss,i)=>ss.some(([a,b,z])=>!good(a,b,nets[i],z)))||seg[0].some(([a,b,z])=>seg[1].some(([c,d,t])=>z===t&&!compatible(a,b,c,d))))continue;
+				const vv=inner?points.map(p=>[p[1],p[p.length-2]]):[[],[]];
+				if(inner&&(vv.some(a=>dist(a[0],a[1])<2*vr+clear-1e-6)||vv[0].some(a=>vv[1].some(b=>dist(a,b)<2*vr+clear-1e-6))||vv.some((a,i)=>a.some(q=>seg[1-i].some(([c,d])=>ptseg(q,c,d)<viaClear-1e-6)))))continue;
 				const length=seg.map(ss=>ss.reduce((s,[a,b])=>s+dist(a,b),0)),parallel=path.slice(1).reduce((s,p,i)=>s+G*dist(p,path[i]),0),delta=Math.abs(length[0]-length[1]);
 				if(parallel<(options.coupledMinParallel??.3))continue;
 				const score=length[0]+length[1]+3*delta;
-				if(!best||score<best.score)best={seg,length,parallel,delta,score,pitch:Math.abs(off)*G};
+				if(!best||score<best.score)best={seg,vv,length,parallel,delta,score,pitch:Math.abs(off)*G};
 			}
 		}
 		if(!best)return {ok:false,attempts};
-		const results=pair.map(([a,b],i)=>({a,b,net:nets[i],ok:true,length:best.length[i],vias:0,layers:["F.Cu"]}));
-		for(let i=0;i<2;i++){for(const [a,b] of best.seg[i])addTrack(nets[i],0,a,b,w,"usb-coupled-top");preConnected.push([nets[i],...pair[i]])}
+		const results=pair.map(([a,b],i)=>({a,b,net:nets[i],ok:true,length:best.length[i],vias:inner?2:0,layers:inner?["F.Cu","In2.Cu"]:["F.Cu"]}));
+		for(let i=0;i<2;i++){for(const [a,b,z] of best.seg[i])addTrack(nets[i],z,a,b,w,inner?"usb-coupled-inner":"usb-coupled-top");for(const q of best.vv[i])addVia(nets[i],q,"usb-coupled-inner");preConnected.push([nets[i],...pair[i]])}
 		return {ok:true,attempts,results,lengthDelta:best.delta,parallelLength:best.parallel,pitch:best.pitch};
 	}
 	// 差動ペアの2本を一組として予約し、片方でも失敗したら両方を巻き戻す。
 	// 逐次探索の試験であり、等長・インピーダンス・帰還経路の成立は別判定。
 	for(const pair of options.reserveUsbPairs||[]){
 		if(!Array.isArray(pair)||pair.length!==2)throw Error("invalid USB reservation");
-		if((options.coupledTopTags||[]).includes(pair[0][0])){
-			const trial=coupledTop(pair);
-			if(trial.ok||!options.coupledFallback){reservedPairs.push({pair,...trial,results:trial.results||[],lengthDelta:trial.lengthDelta??null,qualityAccepted:false,method:"coupled-top"});continue}
+		const coupledInnerTrial=(options.coupledInnerTags||[]).includes(pair[0][0]);
+		if(coupledInnerTrial||(options.coupledTopTags||[]).includes(pair[0][0])){
+			const trial=coupledPair(pair,coupledInnerTrial);
+			if(trial.ok||!options.coupledFallback){reservedPairs.push({pair,...trial,results:trial.results||[],lengthDelta:trial.lengthDelta??null,qualityAccepted:false,method:coupledInnerTrial?"coupled-inner":"coupled-top"});continue}
 		}
 		const saved=[objects.length,tracks.length,vias.length,preConnected.length],savedEscape=new Map(escape),results=[];
 		for(const [a,b] of pair){
