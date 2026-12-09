@@ -132,6 +132,18 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		for(const t of prior.tracks)if(!repair.has(t.net))addTrack(t.net,layers.indexOf(t.layer),t.a,t.b,t.width,t.kind);
 		for(const v of prior.vias)if(!repair.has(v.net))addVia(v.net,v.c,v.kind);
 		for(const tag of prior.groundStitch||[])stitch.add(tag);
+		// CC等の低速信号では、必要な端子だけに表層スタブ＋通常ビアを追加できる。
+		for(const [tag,strategy] of Object.entries(options.repairEscapes||{})){
+			const p=getPad(tag);if(!p||!repair.has(p.net)||p.mask!==1)throw Error("invalid repair escape "+tag);
+			let ok=false;
+			for(const radius of [.6,.75,.9,1.05,1.2,1.35,1.5,1.75,2,2.25,2.5]){
+				for(const a of strategy==="down"?[90,75,105,60,120,45,135]:strategy==="up"?[270,255,285,240,300,225,315]:strategy==="left"?[180,165,195,150,210]:strategy==="right"?[0,15,345,30,330]:[0,90,180,270,45,135,225,315]){
+					const q=[round(p.c[0]+radius*Math.cos(a*Math.PI/180)),round(p.c[1]+radius*Math.sin(a*Math.PI/180))];
+					if(addEscape(p,q,"repair-escape")){ok=true;break}
+				}
+				if(ok)break;
+			}
+		}
 	}else{
 	const ind=M.components.find(c=>c.ref==="L1"),bb=ind.body,poly=[[bb[0],bb[1]],[bb[2],bb[1]],[bb[2],bb[3]],[bb[0],bb[3]]].map(p=>world(ind,...p)),bounds=[Math.min(...poly.map(p=>p[0]))-.1,Math.min(...poly.map(p=>p[1]))-.1,Math.max(...poly.map(p=>p[0]))+.1,Math.max(...poly.map(p=>p[1]))+.1];
 	// 本体だけでなくL1ランド全体の直下を内層禁止領域に含める。
