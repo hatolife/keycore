@@ -177,3 +177,5 @@ R1を(5,9,270°)から(13,6.75,90°)へ移動。CC1 12.879→6.674 mm、CC2 2.47
 再現: [修復コード](repair-cc-0116.cjs) / [修復前モデル](0116-before-cc-model.json) / [修復前ルート](0116-before-cc-routes.json) / [現行品質診断](0116-routing-audit-after-cc.json)。旧ルータの直接起動は比較用の出力だけを生成する。
 
 DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-group-study.json)。メーカー推奨ランドのL1を試験モデルに使用。8候補の局所試験ではC18表層1.117 mmが成立したがLX・PGND・水晶の一部未成立、全体配置も未成立。不採用。
+
+電源・QSPI追加試験: [電源](0116-power-repair-trials.json) / [QSPI](0116-qspi-keepout-trials.json) / [SD0接続候補](0116-qspi-clean-candidate.json)。VBUSはU5未接続、QSPIはSD3未接続・SCLK長増加のため不採用。14.8/15.4 mmの一括幅比較は実行時間上限で未完了。現行PCBはCC修復版を維持する。
