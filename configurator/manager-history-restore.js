@@ -31,11 +31,31 @@ function createHistoryRestoreHttpRequest(csrf){
 		const prepare=op==='prepare',auth=op==='auth-begin',cancel=op==='cancel',result=op==='commit'||op==='status';
 		if(pending||!(body instanceof Uint8Array)||!(prepare&&body.length>8&&body.length<=8200||((auth||cancel||result)&&body.length===8))){throw Error('Invalid restore request');}
 		const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),120000);
+		let response=null,reader=null,data=null;
 		try{
-			const r=await fetch('/api/v1/history-restore-'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+			const r=response=await fetch('/api/v1/history-restore-'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 			const length=r.headers.get('Content-Length'),n=Number(length);if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||length!==String(n)||!(prepare&&n>=112&&n<=832&&(n-32)%40===0||auth&&n===4||cancel&&n===0||result&&n===1)){throw Error('Invalid restore response');}
-			const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||data.length!==n){data.fill(0);throw Error('Invalid restore length');}return data;
-		}finally{clearTimeout(timer);pending=null;body.fill(0);}
+			// 宣言長を上限に逐次受信し、余分な本文や途中切断を拒否する。
+			data=new Uint8Array(n);let offset=0;
+			if(r.body){
+				reader=r.body.getReader();
+				for(;;){
+					if(controller.signal.aborted){throw Error('Restore response aborted');}
+					const {done,value}=await reader.read();
+					if(controller.signal.aborted){throw Error('Restore response aborted');}
+					if(done){break;}
+					if(!(value instanceof Uint8Array)||value.length>n-offset){throw Error('Invalid restore length');}
+					data.set(value,offset);offset+=value.length;
+				}
+			}
+			if(controller.signal.aborted||offset!==n){throw Error('Invalid restore length');}
+			const out=data;data=null;return out;
+		}catch(e){
+			controller.abort();
+			// 不正応答の残りは読み込まない。取消失敗で元の例外を上書きしない。
+			if(reader){reader.cancel().catch(()=>{});}else if(response?.body){response.body.cancel().catch(()=>{});}
+			throw e;
+		}finally{if(data){data.fill(0);}if(reader){reader.releaseLock();}clearTimeout(timer);pending=null;body.fill(0);}
 	}
 	request.abort=()=>{if(pending)pending.abort();};return request;
 }

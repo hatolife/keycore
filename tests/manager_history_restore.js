@@ -38,6 +38,33 @@ async function testHttp(){
 	const request=createHistoryRestoreHttpRequest(csrf);let mode='',calls=0;globalThis.fetch=async(path,o)=>{++calls;assert.equal(path,'/api/v1/history-restore-status');assert.equal(o.method,'POST');assert.equal(o.mode,'same-origin');assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.referrerPolicy,'same-origin');assert.equal(o.headers['X-KeyCore-CSRF'],csrf);return new Response(Uint8Array.of(2),{status:mode==='denied'?403:200,headers:{'Content-Type':'application/octet-stream','Content-Length':mode==='length'?'2':'1'}});};
 	let body=new Uint8Array(8).fill(1);assert.deepEqual(await request('status',body),Uint8Array.of(2));assert(body.every(x=>!x));for(const m of ['denied','length']){mode=m;body=new Uint8Array(8).fill(1);await assert.rejects(request('status',body));assert(body.every(x=>!x));}await assert.rejects(request('other',new Uint8Array(8)));assert.equal(calls,3);
 }
+async function testHttpStream(){
+	const request=createHistoryRestoreHttpRequest('0123456789abcdef0123456789abcdef');
+	let mode='',cancelled=0,signal;
+	globalThis.fetch=async(path,o)=>{
+		signal=o.signal;let chunks=0;const headers={'Content-Type':'application/octet-stream','Content-Length':mode==='empty'?'0':'1'};
+		if(mode==='header')headers['Content-Type']='text/plain';
+		return new Response(new ReadableStream({
+			pull(c){
+				if(mode==='header'||mode==='overflow'){c.enqueue(Uint8Array.of(2,3));return;}
+				if(mode==='truncated'){c.close();return;}
+				if(mode==='abort'){if(!chunks++){c.enqueue(Uint8Array.of(2));}else{request.abort();c.close();}return;}
+				if(mode==='empty'){c.close();return;}
+				if(!chunks++){c.enqueue(Uint8Array.of(2));}else c.close();
+			},cancel(){++cancelled;}
+		}),{headers});
+	};
+	for(const m of ['header','overflow','truncated','abort']){
+		mode=m;const body=new Uint8Array(8).fill(1);const before=cancelled;
+		await assert.rejects(request('status',body));assert(body.every(x=>!x));assert(signal.aborted);
+		if(m==='header'||m==='overflow')assert.equal(cancelled,before+1);
+	}
+	mode='';assert.deepEqual(await request('status',new Uint8Array(8)),Uint8Array.of(2));assert(!signal.aborted);
+	mode='empty';assert.deepEqual(await request('cancel',new Uint8Array(8)),new Uint8Array(0));
+	// 予約応答も分割受信でき、宣言長と実長の一致を検査する。
+	const data=preview();globalThis.fetch=async()=>new Response(new ReadableStream({start(c){c.enqueue(data.slice(0,17));c.enqueue(data.slice(17));c.close();}}),{headers:{'Content-Type':'application/octet-stream','Content-Length':String(data.length)}});
+	assert.deepEqual(await request('prepare',new Uint8Array(9)),data);
+}
 async function testRestoreUi(){
 	const {mountHistoryRestore}=require('../configurator/manager-history-restore.js');
 	const rows=[{id:1,flags:3,name:'現用'},{id:2,flags:4,name:'保護'},{id:3,flags:0,name:'旧履歴'}];
@@ -61,4 +88,4 @@ async function testRestoreUi(){
 	f=fixture();let release;const cipher=Uint8Array.of(0xc3,1,42);u=mount(f,rows,()=>new Promise(r=>release=r));u.destination.value='0';u.destination.onchange();const work=u.prepare.onclick();u.ui.clear();release(cipher);await work;assert(cipher.every(x=>!x));assert.equal(f.calls.length,0);assert.equal(u.root.children.length,0);assert.equal(u.diff.children.length,0);assert.equal(u.destination.children.length,0);assert(f.aborted);
 	f=fixture();u=mount(f);u.destination.value='0';u.destination.onchange();f.mode='delay';const pending=u.prepare.onclick();await Promise.resolve();u.ui.clear();f.resolve();await pending;assert(u.buffers.every(b=>b.every(x=>!x)));assert.equal(u.root.children.length,0);
 }
-(async()=>{testPreview();await testClient();await testHttp();await testRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{testPreview();await testClient();await testHttp();await testHttpStream();await testRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
