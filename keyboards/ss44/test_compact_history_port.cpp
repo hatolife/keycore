@@ -411,6 +411,48 @@ void testRestoreBackupGuard(){
 	auth(); CHECK(verify()); guard.channelClosed(2); CHECK(guard.allowed(context(),now,trust)); guard.channelClosed(1); CHECK(!guard.allowed(context(),now,trust));
 	CHECK(p.operations==operations && p.data==before && p.entries==p.leaves && !coordinator.writeActive());
 }
+// 追加・全履歴復元の事前確認を現用KCH全画像へ拘束する。
+void testRestoreWholeBackupGuard(){
+	using I=HistoryImportStatus; using W=StagedStoreResult;
+	Port p; ApprovalFixture f(p); constexpr std::uint64_t device=0x88776655; CHECK(f.boot(p,device)); auto yes=[](){return true;};
+	f.scan(0); f.scan(5); CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
+	Fixture snapshot(p); CHECK(snapshot.boot(p)==S::CompactV2); const auto original=snapshot.current; auto backup=original;
+	Approval::CommittedEntry entry{},scratch{}; CHECK(f.store.readCommittedHistoryEntry({device,1,1},1,entry,yes));
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerHistoryRestoreBackupGuard<Approval> guard(f.store,access,owner,coordinator,device);
+	ManagerHistoryBackupRestore<Approval> restore(f.store,access,coordinator,device);
+	ManagerHttpPeer peer{1,0,ManagerTransport::Http,true,1}; std::uint32_t now=5; auto clock=[&](){return now;}; bool trusted=true; auto trust=[&](){return trusted;};
+	const auto ops=p.operations; const auto flash=p.data; unsigned physical=0;
+	auto begin=[&](bool whole){return guard.beginWhole(peer,f.store.revision(),whole,now);};
+	auto auth=[&](bool whole){const auto a=begin(whole); CHECK(a && owner.complete(peer.channel,a,true,now));};
+	auto verify=[&](){return guard.verifyWhole(peer,clock,trust,[&](auto visit){return visit(backup);});};
+	auto context=[&](bool whole){return ManagerHistoryRestoreContext{device,peer.channel,peer.generation,owner.sessionId(peer.channel,now),f.store.revision(),0,whole};};
+	CHECK(access.select(ManagerMode::Basic,true)); peer.generation=access.generation(); CHECK(!begin(false) && !verify());
+	CHECK(access.select(ManagerMode::Secure,true)); peer.generation=access.generation(); peer.transport=ManagerTransport::VerifiedHttps; CHECK(!begin(false) && !verify());
+	const auto login=owner.beginLogin(1,peer.transport,now); CHECK(login && owner.complete(1,login,true,now));
+	CHECK(begin(false) && !verify()); auth(false); backup.back()^=1; CHECK(!verify()); backup=original;
+	auth(false); CHECK(!guard.verifyWhole(peer,clock,trust,[&](auto visit){visit(backup); return visit(backup);}));
+	auth(false); CHECK(!guard.verifyWhole(peer,clock,trust,[&](auto visit){visit(backup); return false;}));
+	auth(false); CHECK(!guard.verifyWhole(peer,clock,trust,[&](auto visit){const auto ok=visit(backup); trusted=false; return ok;})); trusted=true;
+	auth(false); CHECK(!guard.verify(peer,scratch,clock,trust,[&](auto visit){return visit(entry);})); CHECK(!verify());
+	const auto single=guard.begin(peer,1,1,now); CHECK(single && owner.complete(1,single,true,now)); CHECK(!verify());
+	auth(false); p.failRead=0xf4000; CHECK(!verify()); p.failRead=0;
+	auth(false); CHECK(verify()); CHECK(guard.allowed(context(false),now,trust) && !guard.allowed(context(true),now,trust));
+	CHECK(!guard.allowed(context(false),now+30000,trust) && !guard.allowed(context(false),now,trust));
+	auth(false); CHECK(verify()); guard.channelClosed(1); CHECK(!guard.allowed(context(false),now,trust));
+	auth(false); CHECK(verify()); CHECK(backup==original && p.operations==ops && p.data==flash && !coordinator.writeActive());
+	ManagerHistoryBackupRestore<Approval>::Preview preview{}; std::uint64_t id=0;
+	auto addPermit=[&](){return guard.allowed(context(false),now,trust);}; auto wholePermit=[&](){return guard.allowed(context(true),now,trust);};
+	CHECK(restore.prepareWhole(peer,1,original,preview,id,clock,wholePermit)==I::Conflict && !id);
+	CHECK(restore.prepareSingle(peer,1,entry,0,preview,id,clock,addPermit)==I::Ready);
+	auto save=[&](auto permit){const auto a=restore.beginReauth(peer,id,now); CHECK(a && owner.complete(1,a,true,now)); CHECK(coordinator.physical(++physical,now)); CHECK(restore.confirm(peer,id,true,clock,permit)==W::Pending); auto result=W::Pending; for(unsigned i=0;i<110 && result==W::Pending;++i){ result=restore.advance(clock,permit); } CHECK(result==W::Saved && !restore.pending());};
+	save(addPermit); CHECK(f.store.revision()==2 && !addPermit());
+	CHECK(snapshot.service.read(snapshot.current,snapshot.scratch,snapshot.view,yes)==S::CompactV2); backup=snapshot.current;
+	auth(true); CHECK(verify() && wholePermit() && !addPermit());
+	CHECK(restore.prepareSingle(peer,2,entry,0,preview,id,clock,addPermit)==I::Conflict && !id);
+	CHECK(restore.prepareWhole(peer,2,original,preview,id,clock,wholePermit)==I::Ready && preview.beforeCount==2 && preview.afterCount==1);
+	save(wholePermit); CHECK(f.store.revision()==3 && !wholePermit() && !coordinator.writeActive() && p.entries==p.leaves);
+	CHECK(f.store.readCommittedHistoryEntry({device,1,3},1,scratch,yes)); CHECK(scratch==entry);
+}
 // 可変長の復元候補で現用・保護項目・KCIXを維持し、失敗時は候補を変更しない。
 void testCompactImport(){
 	using Import=HistoryCompactImport<Codec>; using I=HistoryImportStatus;
@@ -795,4 +837,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }

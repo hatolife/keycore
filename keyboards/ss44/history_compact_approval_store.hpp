@@ -241,6 +241,12 @@ public:
 		if(Backup::encode(codec_,BoardId,geometry(),view,id,scratch_,out) && guard()){ return true; }
 		out.fill(0); return false;
 	}
+	// 全履歴の事前確認は既存の確定画像領域を再利用し、呼出し元の画像を変更しない。
+	template<class Guard> bool matchesCommittedHistory(keycore::HistoryResizeContext c,const HistoryPayload& backup,Guard guard){
+		if(!validContext(c) || proposal_ || &backup==&current_ || &backup==&candidate_ || !guard()){ return false; }
+		View view{}; if(service_.read(current_,scratch_,view,guard)!=Source::CompactV2 || view.revision!=revision_){ return false; }
+		return current_==backup && guard();
+	}
 	// 確定履歴だけをKCHI v2として返す。全画像の追加バッファは確保しない。
 	template<class Guard> bool readCommittedHistoryImage(keycore::HistoryResizeContext c,std::uint32_t id,std::uint8_t* out,std::size_t capacity,std::size_t& written,Guard guard){
 		written=0;

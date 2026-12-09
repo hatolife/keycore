@@ -5,7 +5,8 @@ namespace keycore {
 struct ManagerHistoryRestoreContext {
 	std::uint64_t device=0,channel=0;
 	std::uint32_t generation=0,session=0,revision=0,destination=0;
-	bool valid() const{ return device && channel && generation && session && revision; }
-	bool operator==(const ManagerHistoryRestoreContext& o) const{ return device==o.device && channel==o.channel && generation==o.generation && session==o.session && revision==o.revision && destination==o.destination; }
+	bool whole=false;
+	bool valid() const{ return device && channel && generation && session && revision && (!whole || !destination); }
+	bool operator==(const ManagerHistoryRestoreContext& o) const{ return device==o.device && channel==o.channel && generation==o.generation && session==o.session && revision==o.revision && destination==o.destination && whole==o.whole; }
 };
 }
