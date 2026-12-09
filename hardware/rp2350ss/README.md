@@ -1,6 +1,6 @@
 # RP2350ss 設計記録
 
-2026-12-09。設計レビュー用・製造不可。設計方針の正本は [docs/sss44-hardware.md](../../docs/sss44-hardware.md)。
+2026-12-09。設計レビュー用・製造不可。設計方針の正本は [docs/rp2350ss-hardware.md](../../docs/rp2350ss-hardware.md)。
 
 ## 採用方針
 
