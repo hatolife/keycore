@@ -1,0 +1,66 @@
+Reference,Value,Status
+J1,"TYPE-C-31-M-12",provisional
+J2,"1x16 PTH / 2.54",provisional
+J3,"1x16 PTH / 2.54",provisional
+U1,"RP2350A-A4",provisional
+J4,"MJ-4PP-9 DNP",provisional
+U4,"AP2112K-3.3",provisional
+U5,"USBLC6-2SC6",provisional
+D1,"PMEG2010ER",provisional
+U2,"W25Q128JVPIQ",provisional
+L1,"AOTA-B201610S3R3-101-T / 3.3uH",land verification required
+X1,"ABM8-272-T3 / 12MHz",provisional
+U3,"SE051C2HQ1/Z01XDZ",provisional
+C22,"15p C0G",provisional
+R14,"1k",provisional
+C23,"15p C0G",provisional
+R12,"3.3k",provisional
+R13,"3.3k",provisional
+C19,"100n",provisional
+C20,"100n",provisional
+C21,"1u",provisional
+R1,"5.1k",provisional
+R2,"5.1k",provisional
+R3,"27R",provisional
+R4,"27R",provisional
+C1,"4.7u / 10V",provisional
+C2,"10u / 6.3V",provisional
+C3,"100n",provisional
+R9,"100k",provisional
+R10,"100k",provisional
+C4,"4.7u",provisional
+C5,"4.7u",provisional
+C6,"4.7u",provisional
+R5,"33R",provisional
+C7,"100n",provisional
+C8,"100n",provisional
+C9,"100n",provisional
+C10,"100n",provisional
+C11,"100n",provisional
+C12,"100n",provisional
+C13,"100n",provisional
+C14,"100n",provisional
+C15,"100n",provisional
+C16,"100n",provisional
+C18,"4.7u / DVDD23",effective capacitance unverified
+C24,"100n",provisional
+C17,"100n",provisional
+R6,"0R",provisional
+R7,"1k",provisional
+R11,"10k",provisional
+R15,"1k",provisional
+R16,"33R",provisional
+D2,"WS2812B-2020-V6",provisional
+SW1,"TS-1088-AR02016",provisional
+SW2,"TS-1088-AR02016",provisional
+TP1,"PAD",provisional
+TP2,"PAD",provisional
+TP3,"PAD",provisional
+TP4,"PAD",provisional
+TP5,"PAD",provisional
+TP7,"PAD",provisional
+TP8,"PAD",provisional
+JP1,"OPEN / DNP",provisional
+R8,"33R",provisional
+TP6,"PAD",provisional
+C25,"100n / 10V",provisional

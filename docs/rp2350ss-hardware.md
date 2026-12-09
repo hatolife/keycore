@@ -172,3 +172,7 @@ DATA・GND・5 V・3.3 Vの測定パッドを設ける。両USB接続時の電�
 - 実機で電源、USB、Flash、SE、左右通信、切断前後、既存機能、保護境界、更新と復旧を評価する。試験にはテスト専用の鍵・資格情報を使用する。
 
 関連: [SSS44](sss44-hardware.md)、[RP2350ss設計記録](../hardware/rp2350ss/README.md)、[ロードマップ](roadmap.md)、[セキュリティ耐性](security-levels.md)、[0083](../issue/0083-rp2350-board.md)（RP2350移植）、[0090](../issue/0090-rp2350-expansion.md)（M5）、[0091](../issue/0091-advanced-expansion.md)（M6）、[0092](../issue/0092-independent-anchor.md)（独立アンカー）。
+
+## 0115 製造前信頼性改善（2026-12-09）
+
+[実施記録](../hardware/rp2350ss/0115-review.md)。現行14.8 mm RGB PCBを更新し、LX表層化、L1/LX銅箔禁止、L1方向、C18公称4.7 µF、切断線近傍GND接続候補を反映。LDOとGPIO割当は維持。電源帰還・正式ランド・全配線・GND充填・ERC/DRCは未完了。SE DPDは外部GP25との排他選択案を別記し、採否待ちとする。製造不可。
