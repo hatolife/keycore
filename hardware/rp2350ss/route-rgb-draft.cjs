@@ -141,6 +141,15 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			}
 		}
 		// CC等の低速信号では、必要な端子だけに表層スタブ＋通常ビアを追加できる。
+		// 高速バスの試験ではU1のパッド座標系で引出しを試す。品質の合格は別途判定する。
+		for(const tag of options.repairQfnEscapes||[]){
+			const p=getPad(tag);if(!p||p.f.ref!=="U1"||!repair.has(p.net))throw Error("invalid QFN escape "+tag);
+			const u=p.p.x,v=p.p.y,rad=+p.p.n%2?[2.62,2.12,2.35,2.5]:[2.12,2.62,2.35,2.5];let ok=false;
+			for(const rr of [...rad,4.22,4.6,4.95,5.25]){
+				for(const sh of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+sh]:[u+sh,Math.sign(v)*rr];if(addEscape(p,world(p.f,...xy),"repair-qfn-escape")){ok=true;break}}
+				if(ok)break;
+			}
+		}
 		for(const [tag,strategy] of Object.entries(options.repairEscapes||{})){
 			const p=getPad(tag);if(!p||!repair.has(p.net)||p.mask!==1)throw Error("invalid repair escape "+tag);
 			let ok=false;
