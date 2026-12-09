@@ -32,11 +32,11 @@ function groupStudy(base,routeModel,limit=16){
 	}
 	// C18を水晶部品より先に置き、保護領域がDVDD局所通路を塞がないようにする。
 	const cand=[];
-	for(const x of [-.5,0,.5,1,1.5,2])for(const y of [-4.55,-4.8,-5.05])for(const cs of [.9,1.1])for(const lx of [-.5,0,.5])for(const la of [0,45,90,315]){
-		rel(by.C4,x,y,0);rel(by.C5,x,y-cs,0);rel(by.L1,x+lx,y-cs-1.75,la);const occ=[...fixed];
+	for(const x of [-1.5,-1,-.5,0,.5,1,1.5,2])for(const y of [-4.55,-4.8,-5.05])for(const cs of [.9,1.1,1.4])for(const cx of [-1,-.5,0,.5])for(const lx of [-2,-1.5,-1,-.5,0,.5,1])for(const la of [0,45,90,315]){
+		rel(by.C4,x,y,0);rel(by.C5,x+cx,y-cs,0);rel(by.L1,x+cx+lx,y-cs-1.45,la);const occ=[...fixed];
 		let ok=true;for(const ref of ["C4","C5","L1"]){if(!fits(by[ref],occ)){ok=false;break}occ.push(by[ref])}if(!ok)continue;
 		const placed=new Set(["U1","L1","C4","C5"]);let cost=["L1","C4","C5"].reduce((s,r)=>s+score(r,placed),0)+Math.abs(la===315?-45:la)*.025;
-		cand.push({positions:snap(["L1","C4","C5"]),cost,template:{x,y,cs,lx,la}});
+		cand.push({positions:snap(["L1","C4","C5"]),cost,template:{x,y,cs,cx,lx,la}});
 	}
 	cand.sort((a,b)=>a.cost-b.cost);
 	const tried=[],success=[];
