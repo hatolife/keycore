@@ -56,6 +56,29 @@ class RuntimeMemoryReportTest(unittest.TestCase):
 				snapshot['stack'][0][key] = value
 				self.assertEqual(MODULE.report(snapshot, elf)['status'], 'observed_error')
 
+	def test_inconsistent_capture(self):
+		for fields in ({'painted_words': 2048}, {'painted_words': 1024, 'peak': 64},
+			{'launches': 0}, {'peak': 8192}, {'peak': 4097}):
+			with self.subTest(fields=fields):
+				snapshot, elf = fixture()
+				snapshot['stack'][0].update(fields)
+				result = MODULE.report(snapshot, elf)
+				self.assertEqual(result['status'], 'observed_error')
+				self.assertIsNone(result['stacks'][0]['observed_remaining_bytes'])
+		# 再launchで塗布範囲が変わっても、それ以前の最大値を維持できる。
+		snapshot, elf = fixture()
+		snapshot['stack'][0].update(painted_words=2032, peak=6000, launches=2)
+		self.assertEqual(MODULE.report(snapshot, elf)['status'], 'observed_no_error')
+		for fields in ({'arena': 14000}, {'allocated_peak': 13000}):
+			with self.subTest(fields=fields):
+				snapshot, elf = fixture()
+				snapshot['heap'].update(fields)
+				self.assertEqual(MODULE.report(snapshot, elf)['status'], 'observed_error')
+		# 拡張未観測の状態は正常ではなく、計測不足とする。
+		snapshot, elf = fixture()
+		snapshot['heap'].update(capacity=0, current=0, peak=0, requests=0, budget=0)
+		self.assertEqual(MODULE.report(snapshot, elf)['status'], 'incomplete')
+
 	def test_schema(self):
 		snapshot, elf = fixture()
 		for value in (True, -1, 2**32, 1.0, '1'):
@@ -66,6 +89,10 @@ class RuntimeMemoryReportTest(unittest.TestCase):
 		for key, value in [('version', 2), ('stack', []), ('heap', {})]:
 			with self.assertRaises(ValueError):
 				MODULE.report(dict(snapshot, **{key: value}), elf)
+		bad = copy.deepcopy(elf)
+		bad['linker_ram']['heap_address_span_bytes'] = 0
+		with self.assertRaises(ValueError):
+			MODULE.report(snapshot, bad)
 		elf['linker_ram']['stacks'][0]['linker_reserved_bytes'] = 2048
 		with self.assertRaises(ValueError):
 			MODULE.report(snapshot, elf)
