@@ -10,6 +10,7 @@
 #include <manager_history_backup_source.hpp>
 #include <manager_history_backup_restore.hpp>
 #include <manager_http_history_restore.hpp>
+#include <keycore/manager_http_secure_owner_page.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_compact_import.hpp>
@@ -616,8 +617,9 @@ struct RestoreCryptoPort {
 	Approval::CommittedEntry entry{};
 	std::uint32_t now=5;
 	unsigned calls=0,mode=0;
-	bool allowed=true;
+	bool allowed=true,trusted=true;
 	std::uint32_t clock(){ return now; }
+	bool secureReady(){ return trusted; }
 	bool restoreAllowed(const ManagerHttpPeer& p,std::uint32_t revision){ return allowed && p.channel==1 && revision; }
 	template<class Visit> bool decryptSingle(const std::uint8_t* data,std::size_t n,Visit visit){
 		++calls; if(n!=3 || data[0]!=0xc3 || data[1]!=1 || data[2]!=42 || mode==1){ return false; }
@@ -625,6 +627,7 @@ struct RestoreCryptoPort {
 		return ok;
 	}
 };
+struct RestoreEvalUi:ManagerHttpOwnerUi { static constexpr bool HistoryRestoreEnabled=true; };
 void testRestoreHttp(){
 	using H=ManagerHttpStatus;
 	Port p; ApprovalFixture f(p); constexpr std::uint64_t device=0x99887766; CHECK(f.boot(p,device)); auto yes=[](){return true;};
@@ -657,6 +660,17 @@ void testRestoreHttp(){
 	CHECK(!restore.pending() && f.store.revision()==2 && f.actions[22].usage==4 && !coordinator.writeActive());
 	CHECK(op("/api/v1/history-restore-status")==H::Ok && n==1 && out[0]==2); CHECK(!done(false)); CHECK(op("/api/v1/history-restore-status")==H::Ok && out[0]==2 && done());
 	CHECK(op("/api/v1/history-restore-commit")==H::Conflict && done()); CHECK(p.entries==p.leaves);
+	// 実復元サービスをSecureページの選択式Routerに接続し、個体信頼喪失による予約取消を検証する。
+	const ManagerHttpRoute inert{&crypto,[](const ManagerHttpRequest&){return true;},[](void*,const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t& n){ n=0; return H::Denied; },[](void*,const ManagerHttpPeer&,std::uint32_t){return false;},[](void*,std::uint64_t,bool,std::uint32_t){},[](void*,std::uint64_t){}};
+	ManagerHttpSecureOwnerPage<RestoreCryptoPort,RestoreEvalUi> page(access,crypto,inert,inert,inert,inert,{},{},{},route.route());
+	const char* path="/api/v1/history-restore-prepare"; imageWrite32(body.data(),f.store.revision());
+	auto pagePrepare=[&](){ ++peer.connection; return page.api({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(body.data()),body.size()}},peer,crypto.now,out.data(),out.size(),n); };
+	const auto savedOps=p.operations,cryptoCalls=crypto.calls;
+	crypto.trusted=false; CHECK(pagePrepare()==H::Denied && crypto.calls==cryptoCalls && !restore.pending()); crypto.trusted=true;
+	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer) && crypto.calls==cryptoCalls+1);
+	crypto.trusted=false; CHECK(!page.permit(peer)); crypto.trusted=true; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true);
+	CHECK(!restore.pending() && p.operations==savedOps && f.store.revision()==2);
+	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer)); page.channelClosed(peer.channel); CHECK(!restore.pending() && p.operations==savedOps && !coordinator.writeActive());
 }
 void testManagerFormat(){
 	using H=ManagerHttpStatus; auto yes=[](){return true;}; auto clock=[](){return 5u;};
