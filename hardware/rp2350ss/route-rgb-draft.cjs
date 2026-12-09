@@ -31,7 +31,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const tr=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const world=(f,x,y)=>{const p=tr(x,y,f.a);return [round(f.x+p[0]),round(f.y+p[1])]};
 	const objects=[],pads=[],tracks=[],vias=[],escape=new Map(),stitch=new Set(),keepouts=[],topKeepouts=[],preConnected=[],localResults=[],seeded=new Set(),seedResults=[];
-	const crystalKeepouts=[],phaseLog=[],powerLinks=[],reservedPairs=[];let localPhase=true;
+	const crystalKeepouts=[],phaseLog=[],powerLinks=[],reservedPairs=[],earlyGroundLinks=[];let localPhase=true;
 	const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 	function ptseg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
 	function segdist(a,b,c,d){if(Math.max(a[0],b[0])+1e-9>=Math.min(c[0],d[0])&&Math.max(c[0],d[0])+1e-9>=Math.min(a[0],b[0])&&Math.max(a[1],b[1])+1e-9>=Math.min(c[1],d[1])&&Math.max(c[1],d[1])+1e-9>=Math.min(a[1],b[1])&&cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0)return 0;return Math.min(ptseg(a,c,d),ptseg(b,c,d),ptseg(c,a,b),ptseg(d,a,b))}
@@ -239,6 +239,19 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		}
 		rollback();return false;
 	}
+	// ESD保護素子等のGND端子直近に、信号より先に局所ビアを確保する。ゾーン接続は未検証。
+	for(const [tag,w,maxDistance] of options.earlyGroundLinks||[]){
+		const p=getPad(tag);
+		if(!p||p.net!=="GND"||p.mask!==1||![.15,.2,.25].includes(w)||!Number.isFinite(maxDistance)||maxDistance<.4||maxDistance>2)throw Error("invalid early ground link "+tag);
+		let best=null;
+		for(let rr=.4;rr<=maxDistance+1e-7;rr+=.05)for(let a=0;a<360;a+=15){
+			const q=[round(p.c[0]+rr*Math.cos(a*Math.PI/180)),round(p.c[1]+rr*Math.sin(a*Math.PI/180))];
+			if((p.c[1]<CUT)!==(q[1]<CUT)||!allowed(cap(p.c,q,w/2,"GND",1,"track","early-ground"))||!allowed(cap(q,q,vr,"GND",7,"via","early-ground")))continue;
+			if(!best||dist(p.c,q)<best.length-1e-7)best={q,length:dist(p.c,q)};
+		}
+		if(best){addTrack("GND",0,p.c,best.q,w,"early-ground");addVia("GND",best.q,"early-ground");stitch.add(tag)}
+		earlyGroundLinks.push({tag,w,maxDistance,ok:!!best,...best});
+	}
 	// 端子直近の短い電源枝線を幹線より先に配線する。幅は試験値であり電流容量は未評価。
 	for(const [a,b,w] of options.earlyPowerLinks||[]){
 		const p=getPad(a),q=getPad(b);if(!p||!q||p.net!==q.net||!["3V3","1V1","USB_VBUS","5V_SYS"].includes(p.net)||![.1,.15,.2].includes(w))throw Error("invalid power link "+a+" "+b);
@@ -381,7 +394,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		if(!ok){objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];preConnected.length=saved[3];escape.clear();for(const [k,v] of savedEscape)escape.set(k,v)}
 		reservedPairs.push({pair,ok,results,lengthDelta:ok?Math.abs(results[0].length-results[1].length):null,qualityAccepted:false,...(coupledDiagnostic?{coupledDiagnostic}: {})});
 	}
-	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),usbPortReverse:!!options.usbPortReverse,localOnly:true};
+	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,earlyGroundLinks,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),usbPortReverse:!!options.usbPortReverse,localOnly:true};
 
 	// 既存の成立済みネットを、変更後の障害物・禁止領域に適合する場合だけ保持する。
 	}
@@ -493,7 +506,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	for(const {a,b} of internalLinks)parent[find(pads.findIndex(p=>p.tag===a))]=find(pads.findIndex(p=>p.tag===b));
 	const con=collectConnections();
 	const incomplete=Object.fromEntries(Object.entries(con).filter(([n,g])=>n!=="GND"&&Object.keys(g).length>1).map(([n,g])=>[n,Object.values(g)]));
-	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,earlyPowerEscapes,powerLinks,reservedPairs,internalLinks,copperConnectionGroups,usbPortReverse:!!options.usbPortReverse,repairTrial:repair?{targets:[...repair],topOnly:!!options.repairTopOnly}:null,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan||options.protectCrystal?{strict,blocked,order,phaseLog,repairOnly:!plan,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,internalLinksUsed:internalLinks.length,copperNonGroundComplete:Object.entries(copperConnectionGroups).filter(([n,g])=>n!=="GND"&&g.length===1).length,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
+	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,earlyPowerEscapes,powerLinks,reservedPairs,internalLinks,copperConnectionGroups,usbPortReverse:!!options.usbPortReverse,repairTrial:repair?{targets:[...repair],topOnly:!!options.repairTopOnly}:null,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan||options.protectCrystal?{strict,blocked,order,phaseLog,repairOnly:!plan,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,earlyGroundLinks,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,internalLinksUsed:internalLinks.length,copperNonGroundComplete:Object.entries(copperConnectionGroups).filter(([n,g])=>n!=="GND"&&g.length===1).length,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
 }
 module.exports={routeModel,priorityOrder,normalizeTracks};
 if(require.main===module){
