@@ -98,7 +98,7 @@ function mountHistoryRestore(root,client,revision,entries,prepareTransfer,onClos
 	const destination=el('select'),label=el('label','復元先 '),prepare=el('button','復元候補を取得'),status=el('p','復元先を明示的に選択してください。'),diff=el('ul'),confirm=el('input'),confirmation=el('label',' 上記の変更を確認しました'),auth=el('button','再認証'),commit=el('button','物理承認後に確定'),cancel=el('button','予約を取消'),check=el('button','結果確認');
 	const describe=x=>((x.flags&1)?'プロファイル':'履歴')+' #'+x.id+' '+(x.name||'（名称なし）')+((x.flags&2)?' [現用]':'')+((x.flags&4)?' [保護]':'')+((x.flags&8)?' [復帰必須]':'');
 	function option(value,text){const o=el('option',text);o.value=String(value);destination.append(o);}
-	option('','選択してください');option(0,'空き枠に追加');for(const x of rows){if(!(x.flags&14))option(x.id,'上書き：'+describe(x));}destination.value='';label.append(destination);confirm.type='checkbox';confirmation.append(confirm);
+	destination.setAttribute('aria-label','復元先');option('','選択してください');option(0,'空き枠に追加');for(const x of rows){if(!(x.flags&14))option(x.id,'上書き：'+describe(x));}destination.value='';label.append(destination);confirm.type='checkbox';confirmation.append(confirm);
 	const close=typeof onClose==='function'?el('button','復元画面を終了'):null;const controls=[prepare,auth,commit,cancel,check];if(close)controls.push(close);
 	for(const b of controls)b.type='button';status.setAttribute('role','status');
 	root.replaceChildren(el('h2','単一履歴の復元'),el('p','改訂 '+revision+'。現用・保護・復帰必須の項目は上書きできません。事前バックアップと個体確認が必要です。'),label,prepare,status,diff,confirmation,auth,commit,cancel,check);
@@ -142,7 +142,7 @@ function mountHistoryRestoreFromBackup(root,client,revision,entries,{cryptoAdapt
 	const fields=el('fieldset'),cipherFile=el('input'),method=el('select'),keyFile=el('input'),password=el('input'),source=el('input'),panel=el('section');
 	cipherFile.type=keyFile.type='file';password.type='password';password.autocomplete='off';source.type='number';source.min='1';source.max='4294967295';source.step='1';
 	for(const [value,text] of [['passphrase','バックアップ用パスフレーズ'],['key','秘密鍵ファイル']]){const option=el('option',text);option.value=value;method.append(option);}method.value='passphrase';keyFile.disabled=true;
-	function label(text,input){const l=el('label',text+' ');l.append(input);return l;}
+	function label(text,input){const l=el('label',text+' ');input.setAttribute('aria-label',text);l.append(input);return l;}
 	fields.append(el('legend','復元元の暗号化バックアップ'),label('バックアップファイル',cipherFile),label('復号方法',method),label('秘密鍵ファイル',keyFile),label('復号用パスフレーズ',password),label('復元元の世代ID',source),el('p','オフライン復旧画面で世代IDを確認してください。復号鍵やパスフレーズを本体に送信しません。'));
 	let active=true,inner=null;
 	function erase(){cipherFile.value=keyFile.value=password.value='';}
