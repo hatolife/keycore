@@ -36,6 +36,7 @@ async function main(){
 	const named=values.children[0],kind=named.children[2].children[0],usage=named.children[3].children[0],target=named.children[4].children[0],mods=named.children[5].children.map(l=>l.children[0]),namedEdit=named.children[6],raw=values.children.slice(2).map(l=>l.children[0]);
 	const setNamed=(type,u,l,mask)=>{kind.value=type;usage.value=String(u);target.value=String(l);mods.forEach((m,i)=>m.checked=!!(mask&(1<<i)));kind.onchange();};
 	const namedCalls=calls.length;
+	const discard=root.children[1].children[3];assert.equal(discard.hidden,true);setNamed('normal',4,1,0);namedEdit.onclick();term.value='450';timingEdit.onclick();assert.equal(read.disabled,true);assert.equal(discard.disabled,false);await read.onclick();assert.equal(calls.length,namedCalls);assert.equal(raw[0].value,'4');assert.equal(term.value,'450');discard.onclick();assert.equal(calls.length,namedCalls);assert.equal(raw[0].value,'0');assert.equal(term.value,'0');assert.equal(changes.children.length,0);assert.equal(read.disabled,false);assert.equal(discard.hidden,true);
 	for(const [type,u,l,mask,expected] of [['normal',223,1,129,[223,129,0,0]],['normal',0,1,2,[0,2,0,0]],['modtap',4,1,4,[4,4,0,1]],['layertap',5,3,255,[5,0,3,1]],['layer',5,4,255,[0,0,4,0]],['transparent',5,4,255,[0,0,0,2]]]){
 		setNamed(type,u,l,mask);namedEdit.onclick();assert.deepEqual(raw.map(f=>Number(f.value)),expected);assert.equal(calls.length,namedCalls);assert.equal(prepare.disabled,false);
 	}

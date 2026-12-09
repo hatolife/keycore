@@ -43,7 +43,8 @@ async function main(){
 	function change(v){field.value=String(v);edit.onclick();}
 	async function reserve(){await prepare.onclick();assert.match(status.textContent,/予約済み/);assert.equal(field.disabled,true);}
 	await load();change(1);assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
-	change(4);assert.equal(history.disabled,true);assert.equal(changes.children.length,1);await reserve();assert.equal(history.disabled,true);assert.deepEqual(pending.slice(912),current.slice(912));assert.equal(pending[28],4);
+	const discard=root.children[1].children[3];assert.equal(discard.disabled,true);assert.equal(discard.hidden,true);const beforeDiscard=calls.length;change(4);assert.equal(read.disabled,true);assert.equal(discard.disabled,false);assert.equal(discard.hidden,false);await read.onclick();assert.equal(calls.length,beforeDiscard);assert.equal(field.value,'4');discard.onclick();assert.match(status.textContent,/編集候補を破棄/);assert.equal(calls.length,beforeDiscard);assert.equal(field.value,'0');assert.equal(changes.children.length,0);assert.equal(prepare.disabled,true);assert.equal(read.disabled,false);assert.equal(discard.hidden,true);
+	change(4);assert.equal(history.disabled,true);assert.equal(changes.children.length,1);await reserve();assert.equal(history.disabled,true);assert.equal(discard.disabled,true);discard.onclick();assert.deepEqual(pending.slice(912),current.slice(912));assert.equal(pending[28],4);
 	await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],0);assert.equal(commit.disabled,true);
 	await load();change(4);await reserve();approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(current[28],4);assert.equal(changes.children.length,0);
 	change(5);await reserve();await cancel.onclick();assert.match(status.textContent,/取消しました/);assert.equal(pending,null);assert.equal(current[28],4);
