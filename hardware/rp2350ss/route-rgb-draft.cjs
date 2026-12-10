@@ -26,7 +26,10 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	if(repair&&(!prior||plan||repair.has("GND")))throw Error("repair requires baseline and non-GND targets");
 	const plannedOrder=plan?priorityOrder(M,plan):null;
 	if(plan&&prior)throw Error("priority trial must start without seed");
-	const G=.1,W=M.width,L=M.length,CUT=M.cut,X=Math.round(W/G)+1,Y=Math.round(L/G)+1,N=X*Y, Z=3,clear=.1,vr=.225;
+	// 既存配線を固定した局所比較だけで、既定より厳しい探索離隔を選べる。
+	const clear=options.searchClearance??.1;
+	if(!Number.isFinite(clear)||clear<.1||clear>.5||(options.searchClearance!==undefined&&!repair))throw Error("invalid fixed-copper search clearance");
+	const G=.1,W=M.width,L=M.length,CUT=M.cut,X=Math.round(W/G)+1,Y=Math.round(L/G)+1,N=X*Y, Z=3,vr=.225;
 	const layers=["F.Cu","In2.Cu","B.Cu"],round=x=>Math.round(x*1e6)/1e6,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 	const tr=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const world=(f,x,y)=>{const p=tr(x,y,f.a);return [round(f.x+p[0]),round(f.y+p[1])]};
