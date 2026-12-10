@@ -1,0 +1,396 @@
+{
+	"schemaVersion": 1,
+	"note": "provisional courtyards; full reroute from empty with protectCrystal; not adopted; no formal DRC",
+	"rows": [
+		{
+			"dx": -1,
+			"dy": -1.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": -1,
+			"dy": -1,
+			"legal": true,
+			"nonGroundComplete": 31,
+			"minRemaining": 45,
+			"crystalIntrusions": 0,
+			"segments": 916,
+			"vias": 137
+		},
+		{
+			"dx": -1,
+			"dy": -0.5,
+			"legal": false,
+			"clash": [
+				"X1/C18",
+				"X1/R15",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -1,
+			"dy": 0,
+			"legal": false,
+			"clash": [
+				"X1/C18",
+				"X1/R15",
+				"R14/C10",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -1,
+			"dy": 0.5,
+			"legal": false,
+			"clash": [
+				"X1/C18",
+				"X1/R15",
+				"R14/C10",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -1,
+			"dy": 1,
+			"legal": false,
+			"clash": [
+				"X1/C18",
+				"X1/R15",
+				"R14/C10",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -1,
+			"dy": 1.5,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/C10",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -0.5,
+			"dy": -1.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": -0.5,
+			"dy": -1,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": -0.5,
+			"dy": -0.5,
+			"legal": false,
+			"clash": [
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -0.5,
+			"dy": 0,
+			"legal": false,
+			"clash": [
+				"X1/C18",
+				"X1/R15",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -0.5,
+			"dy": 0.5,
+			"legal": false,
+			"clash": [
+				"X1/C18",
+				"X1/R15",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -0.5,
+			"dy": 1,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/C11",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": -0.5,
+			"dy": 1.5,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/C11",
+				"C23/C10"
+			]
+		},
+		{
+			"dx": 0,
+			"dy": -1.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": 0,
+			"dy": -1,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": 0,
+			"dy": -0.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": 0,
+			"dy": 0,
+			"legal": true,
+			"nonGroundComplete": 33,
+			"minRemaining": 45,
+			"crystalIntrusions": 0,
+			"segments": 872,
+			"vias": 135
+		},
+		{
+			"dx": 0,
+			"dy": 0.5,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/C19",
+				"C23/C11"
+			]
+		},
+		{
+			"dx": 0,
+			"dy": 1,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/C19",
+				"R14/C11",
+				"C23/C11"
+			]
+		},
+		{
+			"dx": 0,
+			"dy": 1.5,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/C19",
+				"R14/C11",
+				"C23/C11"
+			]
+		},
+		{
+			"dx": 0.5,
+			"dy": -1.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1",
+				"C23/U1"
+			]
+		},
+		{
+			"dx": 0.5,
+			"dy": -1,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": 0.5,
+			"dy": -0.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": 0.5,
+			"dy": 0,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"X1/C10",
+				"C22/U1",
+				"R14/U1"
+			]
+		},
+		{
+			"dx": 0.5,
+			"dy": 0.5,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"R14/C19",
+				"C23/C11"
+			]
+		},
+		{
+			"dx": 0.5,
+			"dy": 1,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/C19",
+				"R14/C11",
+				"C23/C11"
+			]
+		},
+		{
+			"dx": 0.5,
+			"dy": 1.5,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/C19",
+				"R14/C11",
+				"C23/C11"
+			]
+		},
+		{
+			"dx": 1,
+			"dy": -1.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1",
+				"R14/U3",
+				"C23/U1"
+			]
+		},
+		{
+			"dx": 1,
+			"dy": -1,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1",
+				"R14/U3",
+				"C23/U1"
+			]
+		},
+		{
+			"dx": 1,
+			"dy": -0.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U1",
+				"R14/U3",
+				"C23/C19"
+			]
+		},
+		{
+			"dx": 1,
+			"dy": 0,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"C22/U1",
+				"R14/U3",
+				"C23/C19"
+			]
+		},
+		{
+			"dx": 1,
+			"dy": 0.5,
+			"legal": false,
+			"clash": [
+				"X1/U1",
+				"X1/C10",
+				"C22/U1",
+				"R14/U3",
+				"R14/C19",
+				"C23/C19",
+				"C23/C11"
+			]
+		},
+		{
+			"dx": 1,
+			"dy": 1,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"R14/U3",
+				"R14/C19",
+				"C23/C19",
+				"C23/C11"
+			]
+		},
+		{
+			"dx": 1,
+			"dy": 1.5,
+			"legal": false,
+			"clash": [
+				"X1/C10",
+				"X1/C18",
+				"X1/R15",
+				"R14/U3",
+				"R14/C19",
+				"C23/C19",
+				"C23/C11"
+			]
+		}
+	]
+}
