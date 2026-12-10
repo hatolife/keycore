@@ -123,7 +123,7 @@ async function testBackupRestoreUi(){
 		const [fields,panel]=root.children,[,fileLabel,methodLabel,keyLabel,passwordLabel,sourceLabel]=fields.children;
 		const [file,method,key,password,source]=[fileLabel,methodLabel,keyLabel,passwordLabel,sourceLabel].map(x=>x.children[0]);
 		const [,,label,prepare,status,,,,,cancel]=panel.children,destination=label.children[0],close=panel.children.at(-1);
-		const select=(e,bytes)=>{const data=Uint8Array.from(bytes);e.value='fixture';e.files=[{size:data.length,arrayBuffer:async()=>data.buffer}];e.onchange();return data;};
+		const select=(e,bytes)=>{const data=Uint8Array.from(bytes);e.value='fixture';e.files=[{size:data.length,stream:()=>new ReadableStream({start(c){c.enqueue(data);c.close();}})}];e.onchange();return data;};
 		function fill(mode='passphrase'){method.value=mode;method.onchange();const cipher=select(file,[0xc3,1,1]);if(mode==='key')select(key,[0xc5,1]);password.value='test only';password.oninput();source.value='20';source.oninput();destination.value='0';destination.onchange();return cipher;}
 		return {root,f,ui,file,method,key,password,source,fields,prepare,status,cancel,close,select,fill,buffers,get count(){return count;},get closed(){return closed;},set fail(v){fail=v;},set valid(v){valid=v;}};
 	}
@@ -131,7 +131,15 @@ async function testBackupRestoreUi(){
 		const u=mount();assert(u.prepare.disabled);const cipher=u.fill(mode);assert(!u.prepare.disabled);assert.equal(u.key.disabled,mode==='passphrase');await u.prepare.onclick();assert.equal(u.count,1);assert.deepEqual(u.f.calls,['prepare']);assert(u.fields.disabled);assert(u.close.disabled);assert.equal(u.file.value,'');assert.equal(u.key.value,'');assert.equal(u.password.value,'');assert(cipher.every(x=>!x));assert(u.buffers.every(b=>b.every(x=>!x)));await u.cancel.onclick();u.close.onclick();assert.equal(u.closed,1);assert.equal(u.root.children.length,0);
 	}
 	let u=mount();u.fill();u.source.value='0';u.source.oninput();assert(u.prepare.disabled);u.source.value='20';u.source.oninput();u.select(u.file,new Uint8Array(11));assert(u.prepare.disabled);u.fill();u.fail=true;await u.prepare.onclick();assert.equal(u.count,1);assert.equal(u.f.calls.length,0);assert(!u.fields.disabled);assert.match(u.status.textContent,/準備に失敗/);assert(u.prepare.disabled);u.fill();u.fail=false;await u.prepare.onclick();assert.equal(u.count,2);assert.deepEqual(u.f.calls,['prepare']);u.ui.clear();
-	u=mount();u.fill();let release;const late=Uint8Array.of(0xc3,1,1);u.file.files=[{size:3,arrayBuffer:()=>new Promise(r=>release=r)}];const task=u.prepare.onclick();u.ui.clear();release(late.buffer);await task;assert(late.every(x=>!x));assert.equal(u.count,0);assert.equal(u.f.calls.length,0);assert.equal(u.root.children.length,0);
+	u=mount();u.fill();let cancelled=0;const first=Uint8Array.of(0xc3);
+	u.file.files=[{size:3,stream:()=>new ReadableStream({start(c){c.enqueue(first);},cancel(){++cancelled;}})}];
+	const task=u.prepare.onclick();await Promise.resolve();assert(first.every(x=>!x));
+	u.ui.clear();await task;assert.equal(cancelled,1);assert.equal(u.count,0);assert.equal(u.f.calls.length,0);assert.equal(u.root.children.length,0);
+	for(const [part,close] of [[Uint8Array.of(0xc3,1,1,1),false],[Uint8Array.of(0xc3,1),true]]){
+		u=mount();u.fill('key');const bytes=u.select(u.file,[0xc3,1,1]);cancelled=0;
+		u.key.files=[{size:3,stream:()=>new ReadableStream({start(c){c.enqueue(part);if(close)c.close();},cancel(){++cancelled;}})}];
+		await u.prepare.onclick();assert.equal(u.count,0);assert.equal(u.f.calls.length,0);assert(part.every(x=>!x));assert(bytes.every(x=>!x));assert.equal(cancelled,close?0:1);
+	}
 	u=mount();u.fill();u.valid=false;await u.prepare.onclick();assert.equal(u.count,0);assert.equal(u.f.calls.length,0);assert(!u.fields.disabled);u.ui.clear();
 }
 (async()=>{testPreview();await testClient();await testHttp();await testHttpStream();await testRestoreUi();await testOwnerRestore();await testBackupRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
