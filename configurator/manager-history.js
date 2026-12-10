@@ -8,15 +8,28 @@ function createHistoryHttpRequest(csrf,mode){
 		if(packet[1]===23&&(!new DataView(packet.buffer,packet.byteOffset,packet.byteLength).getUint32(4,true)||packet.slice(8).some(Boolean))){throw Error('Invalid capacity request');}
 		const controller=new AbortController();pending=controller;
 		const timer=setTimeout(()=>controller.abort(),5000);
+		let response=null,reader=null;
 		try{
-			const response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+			response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 			if(controller.signal.aborted){throw Error('History unavailable');}
 			if(packet[1]!==20&&response.status===409){throw new HistoryRevisionChanged();}
 			if(response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'||response.headers.get('Content-Length')!=='16'){throw Error('History unavailable');}
-			const data=new Uint8Array(await response.arrayBuffer());
-			if(controller.signal.aborted||data.length!==16){throw Error('Invalid history response');}
+			if(!response.body){throw Error('Missing history body');}
+			// 診断応答は常に16B。宣言長だけを信頼せず、本文を固定長で受け取る。
+			const data=new Uint8Array(16);let offset=0;reader=response.body.getReader();
+			for(;;){
+				const {value,done}=await reader.read();
+				if(controller.signal.aborted){throw Error('History unavailable');}
+				if(done){break;}
+				if(!(value instanceof Uint8Array)||value.length>data.length-offset){throw Error('Invalid history response');}
+				data.set(value,offset);offset+=value.length;
+			}
+			if(offset!==data.length){throw Error('Invalid history response');}
 			return data;
-		}finally{clearTimeout(timer);pending=null;}
+		}catch(error){
+			if(reader){reader.cancel().catch(()=>{});}else if(response?.body){response.body.cancel().catch(()=>{});}
+			throw error;
+		}finally{if(reader){reader.releaseLock();}clearTimeout(timer);pending=null;}
 	}
 	request.abort=()=>{if(pending){pending.abort();}};
 	return request;

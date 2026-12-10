@@ -148,7 +148,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0073](0073-runtime-memory-hardware.md) | M4 | 初期構成の実行時RAM・安定性評価 | 作業中 | 独立スタック必須化・Manager修正後のversion 3評価UF2/ELF生成・境界検査済み。実機高水位・割当故障/並行負荷・長時間試験未実施。 | [0113](0113-m4-hardware-acceptance.md) |
 | [0074](0074-secret-memory-hardware.md) | M4 | 秘密情報寿命・消去の実機評価 | 未着手 | 最終実機検証待ち（前提実装・生成完了後） | [0113](0113-m4-hardware-acceptance.md) |
 | [0075](0075-keyboard-repository-policy.md) | M2/M3 | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
-| [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | オフライン対応一覧・暗号化進捗・限定公式リンク・台帳ID別候補絞込み合格。安定個体ID連携・実ブラウザ暗号受入残り。 | [0032](0032-credential-inventory.md) |
+| [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | オフライン対応一覧・限定公式リンク・台帳ID別候補絞込みとfile://の実ブラウザー暗号化進捗往復に合格。安定個体ID連携は残る。 | [0032](0032-credential-inventory.md) |
 | [0077](0077-combo-module.md) | M4 | Comboモジュール（初期実装後） | 完了 | 選択式Combo・設定/Vial限定移行・境界回帰・評価ARM完了。追加挙動は非採用、製品統合0101・実機0113へ。 | [0089](0089-expansion.md) |
 | [0078](0078-macro-module.md) | M4 | Macroモジュール（初期実装後） | 完了 | 複数マクロ・定型文・繰返し実装、ホスト検証・ARM生成・資源評価完了。実機受入は0113。 | [0089](0089-expansion.md) |
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCH v2・Vial限定変換・ホスト評価完了。ロックは非採用、実機受入は0113。 | [0089](0089-expansion.md) |
@@ -188,4 +188,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0113](0113-m4-hardware-acceptance.md) | M4 | M4 追加機能の実機検証 | 作業中 | M4実機検証の子5件と0077 Combo・0078 Macro・0079 One Shot・0080 Key Override・0085単色LED・0094周辺機器・0099 Vial移行の実機受入を集約。評価構成の成立後に検証する。 | [0089](0089-expansion.md) |
 | [0114](0114-anchored-product-activation.md) | M6 | 独立アンカー依存機能の製品有効化・受入 | 未着手 | M4から独立アンカー依存の製品配線・有効化・実機受入のみ移管。0092の成立・採用待ち。 | [0092](0092-independent-anchor.md) |
 | [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | LX表面化・内層禁止領域・C18容量・GND接続候補を反映。正式ランド・電源帰還・全配線・DPD採否・ERC/DRCは未完了。 | [0083](0083-rp2350-board.md) |
-| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | 現行CC1のJ1取付穴とコネクタ周辺の離隔違反を解消。J1のVBUS枝を接続しU5接地を幅広化、KiCad充填後は違反1087・未接続39。14.8mm比較候補のUSB長差最大0.209mm、L1正式ランド候補13/14。正式ランド・全配線/DRCは未成立。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
+| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | U5.5 VBUSとC1専用GNDを現行レビューPCBへ反映。KiCad再充填後は違反1078・未接続38。USB差動並走・L1正式ランド・全配線/DRCは未完了。 | [0115](0115-rp2350ss-preproduction-reliability.md) |

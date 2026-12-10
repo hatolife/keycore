@@ -315,3 +315,7 @@ main 305d3b6相当のsource artifact 16289371739と固定Mbed TLS 068ff080のlib
 ## 2026-12-10 秘密寿命改善後の固定依存OATH回帰
 
 7adbfaa/b1646ac/8e2cf53/7d6b81cの画面・クライアント変更後に、固定Mbed TLS tree 3a13c7bc778b6cb79a839bab2dfe5b01883f32caを照合し、scripts/test-oath-host.shをローカルで実行（GCC/Clang C++14厳格警告・ASan/UBSan）。各11/11、計22/22 PASS。OTP・レコードHMAC・Registry Vault・予約・Managerサービス・認証付きRegistry/Manager・HTTP・Paired codec・SS44 OATH周期6KRO/NKRO+FIDOを含む。source artifact 16346019554を基準とした作業コピーへ今回の変更を適用。現行mainとの差分に並行の通常設定JS/生成ヘッダーと履歴試験2ファイルがあるため、main全体の一致・全回帰とはしない。OATH関連ソースの差分と試験入力のblobを照合した。画面のNode6件・Chromium模擬通信2構成・C++配信2件の検証は0033参照。issue索引生成・--check（34f8cce）合格。実USB/HTTPS、ARM再生成、Secure有効化・実保護Store・実機の受入は未完了。状態・完了条件は維持する。
+
+## 2026-12-10 OATH HIDステージのホスト再試験
+
+Debian署名付きパッケージのClang 19.1.7を隔離展開し、GCCと合わせて `tests/test_stage_oath_keyboard_endpoint.py` 2/2合格。HID評価構成・既定無効構成のステージを比較した。実機HID、製品の保護Store、通常構成への有効化は未検証。状態と保護条件は維持する。

@@ -232,3 +232,7 @@ source artifact 16346019554（ZIP SHA256 bf05ec2f1205fd3f790cfd2f725d69b291909d5
 ARMの直接分岐監査に条件付き分岐とCBZ/CBNZを追加。GNU形式（`0x`なし）とLLVM形式の両方の表示に対応し、C++割当関数の途中を指す `+0x` / `-0x` 付きラベルは呼出し先として数えない。割当器、実行時制限、通常製品構成は変更しない。
 
 `python3 -B -m unittest discover -s tests -p test_allocator_calls.py -v` の合成逆アセンブル回帰2/2 PASS。実ARM ELFでの再集計、間接経路の網羅、実機高水位は未検証。チケット状態と完了条件は維持する。
+
+## 2026-12-10 実ARM評価ELFの直接分岐照合
+
+SS44評価版 run 48441068499（ソース172d0f4、ELF SHA-256 `10f5da2065563f6c9731731f677faec3d5e9e72ae746f2c2e42e7414f2b02e0b`）を `scripts/allocator-calls.py` で監査した。DebianのLLVM 19.1.7とGNU ARM objdump 2.44で独立に逆アセンブルし、23シンボル・直接分岐557箇所、呼出し元ごとの内訳を含むJSON出力が一致。非計測評価版での静的な結果であり、間接分岐・実行時呼出し回数・高水位や製品構成を保証しない。状態は維持する。

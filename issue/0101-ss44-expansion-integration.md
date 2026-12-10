@@ -232,3 +232,9 @@ source artifact 16346019554（ZIP SHA256 bf05ec2f1205fd3f790cfd2f725d69b291909d5
 [run 48434113300](https://github.com/hatolife/keycore/actions/runs/48434113300) のartifact 16349208261とソースartifact 16347632739を取得し、両ZIPのSHA-256・内部マニフェスト・ソースtarのSHA-256を照合。生成コミット `6ade097bb33b5bf47cb8cb416ebc469334ef4c2f` の要求はソース `250f134`。Manager・master・境界検査等の対象5ファイルを要求元、生成コミット、アーカイブで照合した。最新mainの再生成ではない。
 
 UF2 SHA-256 `5302b40bf9d5ea748957e782ea3c382ab92deecf434a9694b72453f06e4bcfc0`、ELF SHA-256 `fdbc7a0958cb48ef7a9bbd271d8b16ed7f4e5cd971fb393d730d6c359eabf839`。同梱ソースの検査で48KiB境界3,093ブロック、独立8/16KiBスタック必須条件、UF2/ELF資源JSONの同梱値との一致を確認。Flash 791,808/999,424 B、ALLOC RAM 237,788/270,336 B、ヒープ範囲24,352 B。計測版の高水位・通常製品の既定有効化や実機合格ではない。
+
+## 2026-12-10 Manager更新後の非計測SS44評価版
+
+対象main `172d0f4b6c575d257d667b99ce8fcbf3472dbc91`、生成 `2ede23e400798be78d3da365eebef439d5c2ff21`、[run 48441068499](https://github.com/hatolife/keycore/actions/runs/48441068499) の[評価ZIP](https://github.com/hatolife/keycore/actions/runs/48441068499/artifacts/16350904191) を生成・照合した。ZIP SHA-256 `84fb201e4d5d60bde1374961970f2d516608e2b047f287e0967ef420f8780c3f`、UF2 `cb24493b0ad391a101c922621e92a0ebeda21437fb51241867476e9251100307`、ELF `10f5da2065563f6c9731731f677faec3d5e9e72ae746f2c2e42e7414f2b02e0b`。
+
+UF2の48KiB境界3,095ブロック、独立8/16KiBスタック、UF2/ELF資源JSONの同梱値との一致を確認。Flash 792,320/999,424 B、ALLOC RAM 237,788/270,336 B。局所生成画面・SS44ホスト試験は別記録。通常製品の既定有効化、実ブラウザーや実機受入は未完了。

@@ -44,6 +44,17 @@ async function test(){
 	assert.deepEqual(await request(packet),packet);
 	for(const m of ['denied','length']){mode=m;await assert.rejects(request(packet));}
 	const bad=packet.slice();bad[1]=23;await assert.rejects(request(bad));assert.equal(count,3);
+	const headers={'Content-Type':'application/octet-stream','Content-Length':'16'};
+	let chunks=[],cancelled=0,pulled=0,status=200;
+	globalThis.fetch=async()=>new Response(new ReadableStream({pull(c){++pulled;if(chunks.length){c.enqueue(chunks.shift());}else{c.close();}},cancel(){++cancelled;}},{highWaterMark:0}),{status,headers});
+	chunks=[packet.slice(0,5),packet.slice(5)];assert.deepEqual(await request(packet),packet);assert.equal(pulled,3);
+	chunks=[packet.slice(0,15)];await assert.rejects(request(packet),/Invalid history response/);
+	pulled=cancelled=0;chunks=[packet,Uint8Array.of(1),Uint8Array.of(2)];await assert.rejects(request(packet),/Invalid history response/);assert.equal(pulled,2);assert.equal(cancelled,1);
+	status=409;cancelled=0;const entry=packet.slice();entry[1]=21;await assert.rejects(request(entry),error=>error.constructor.name==='HistoryRevisionChanged');assert.equal(cancelled,1);
+	status=200;chunks=[packet];assert.deepEqual(await request(packet),packet);
+	let resume;const blocked=new Promise(resolve=>{resume=resolve;});
+	globalThis.fetch=async()=>new Response(new ReadableStream({async pull(c){await blocked;c.enqueue(packet);c.close();}},{highWaterMark:0}),{status:200,headers});
+	const inFlight=request(packet);await assert.rejects(request(packet),/Invalid history request/);request.abort();resume();await assert.rejects(inFlight,/History unavailable/);
 	globalThis.location.protocol='https:';assert.throws(()=>createHistoryHttpRequest(csrf,'basic'));assert.throws(()=>createHistoryHttpRequest(csrf,'secure'));globalThis.isSecureContext=true;assert.equal(typeof createHistoryHttpRequest(csrf,'secure'),'function');
 	console.log('Manager HTTP history PASS');
 }

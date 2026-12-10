@@ -199,15 +199,27 @@ if(pending||!(packet instanceof Uint8Array)||packet.length!==16||packet[0]!==1||
 if(packet[1]===23&&(!new DataView(packet.buffer,packet.byteOffset,packet.byteLength).getUint32(4,true)||packet.slice(8).some(Boolean))){throw Error('Invalid capacity request');}
 const controller=new AbortController();pending=controller;
 const timer=setTimeout(()=>controller.abort(),5000);
+let response=null,reader=null;
 try{
-const response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 if(controller.signal.aborted){throw Error('History unavailable');}
 if(packet[1]!==20&&response.status===409){throw new HistoryRevisionChanged();}
 if(response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'||response.headers.get('Content-Length')!=='16'){throw Error('History unavailable');}
-const data=new Uint8Array(await response.arrayBuffer());
-if(controller.signal.aborted||data.length!==16){throw Error('Invalid history response');}
+if(!response.body){throw Error('Missing history body');}
+const data=new Uint8Array(16);let offset=0;reader=response.body.getReader();
+for(;;){
+const {value,done}=await reader.read();
+if(controller.signal.aborted){throw Error('History unavailable');}
+if(done){break;}
+if(!(value instanceof Uint8Array)||value.length>data.length-offset){throw Error('Invalid history response');}
+data.set(value,offset);offset+=value.length;
+}
+if(offset!==data.length){throw Error('Invalid history response');}
 return data;
-}finally{clearTimeout(timer);pending=null;}
+}catch(error){
+if(reader){reader.cancel().catch(()=>{});}else if(response?.body){response.body.cancel().catch(()=>{});}
+throw error;
+}finally{if(reader){reader.releaseLock();}clearTimeout(timer);pending=null;}
 }
 request.abort=()=>{if(pending){pending.abort();}};
 return request;
@@ -287,7 +299,7 @@ const describe=x=>((x.flags&1)?'プロファイル':'履歴')+' #'+x.id+' '+(x.n
 const removable=x=>!(x.flags&14);
 function clearList(){snapshot=null;list.replaceChildren();item.replaceChildren();evict.replaceChildren();remove.replaceChildren();preview.textContent='';}
 function sync(){const locked=!active||busy||!!id||uncertain||!!trial;read.disabled=locked;back.disabled=!active||busy||!!id||!!(trial&&!trial.unknown);reserve.disabled=locked||!snapshot;commit.disabled=!active||busy||!id||pending||uncertain;cancel.disabled=commit.disabled;check.disabled=!active||busy||!id||(!pending&&!uncertain);for(const x of [item,action,name,evict,hist,profiles,remove]){x.disabled=locked||!snapshot;}
-const idle=active&&!busy&&!id&&!uncertain;trialRead.disabled=!idle||!!trial||!snapshot||![3,5].includes(snapshot.diagnostic.source);trialReserve.disabled=!idle||!trial||!!trial.id||!!trial.unknown||!trial.target||equal(trial.current,trial.target);trialCommit.disabled=!idle||!trial||!trial.id||!!trial.unknown;trialCancel.disabled=trialCommit.disabled;trialCheck.disabled=!idle||!trial||trial.unknown!=='commit';trialDiscard.disabled=!idle||!trial||!!trial.id||!!trial.unknown||!equal(trial.current,trial.original);trialRestore.disabled=!idle||!trial||!!trial.id||!!trial.unknown||equal(trial.current,trial.original);trialKeep.disabled=!idle||!trial||!!trial.id||!!trial.unknown||!equal(trial.current,trial.candidate)||equal(trial.current,trial.original);
+const idle=active&&!busy&&!id&&!uncertain;trialRead.disabled=!idle||!!trial||!snapshot||![3,5].includes(snapshot.diagnostic.source);trialReserve.disabled=!idle||!trial||!!trial.id||!!trial.unknown||!trial.target||equal(trial.current,trial.target);trialCommit.disabled=!idle||!trial||!trial.id||!!trial.unknown;trialCancel.disabled=trialCommit.disabled;trialCheck.disabled=!idle||!trial||!trial.unknown;trialDiscard.disabled=!idle||!trial||!!trial.id||!!trial.unknown||!equal(trial.current,trial.original);trialRestore.disabled=!idle||!trial||!!trial.id||!!trial.unknown||equal(trial.current,trial.original);trialKeep.disabled=!idle||!trial||!!trial.id||!!trial.unknown||!equal(trial.current,trial.candidate)||equal(trial.current,trial.original);
 }
 async function post(path,body,size){
 const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
@@ -350,12 +362,12 @@ const body=new Uint8Array(8),v=new DataView(body.buffer);v.setUint32(0,rev,true)
 const original=await post('configuration',new Uint8Array(0),configurationSizes),candidate=await post('history-image',body,original.length);configurationMap(original);configurationMap(candidate);
 trial={original,candidate,current:original,target:candidate,id:null,unknown:false};diff();status.textContent=equal(original,candidate)?'現用RAMと同一です。':'差分を確認し、RAM操作を予約してください。Flashは変更しません。';
 },()=>{discardTrial();status.textContent='候補取得失敗。再読込みしてください。';});};
-trialReserve.onclick=()=>{if(trialReserve.disabled)return;return run(async()=>{const reservation=await configurationPrepare(post,trial.current,trial.target);if(!reservation.some(Boolean))throw Error('Invalid reservation');trial.id=reservation;status.textContent='RAM予約済み。30秒以内に新規物理承認。';},()=>{trial.unknown='prepare';status.textContent='RAM予約結果不明。設定編集に戻ってセッションを終了してください。元のRAM画像は失われます。';});};
+trialReserve.onclick=()=>{if(trialReserve.disabled)return;return run(async()=>{const reservation=await configurationPrepare(post,trial.current,trial.target);if(!reservation.some(Boolean))throw Error('Invalid reservation');trial.id=reservation;status.textContent='RAM予約済み。30秒以内に新規物理承認。';},()=>{trial.unknown='prepare';status.textContent='RAM予約結果不明。再送せずRAM状態を確認してください。';});};
 function verified(actual){configurationMap(actual);if(!equal(actual,trial.target))throw Error('Unexpected RAM');trial.current=actual;trial.id=null;trial.unknown=false;diff();status.textContent=equal(actual,trial.original)?'元のRAM設定を確認。Flashは変更していません。':'試験設定のRAM読戻し一致。Flashは変更していません。';}
 function trialUnknown(){trial.unknown='commit';status.textContent='結果未確認。再送せずRAM状態を確認してください。';}
 trialCommit.onclick=()=>{if(trialCommit.disabled)return;return run(async()=>{await post('configuration-commit',trial.id,0);const actual=await post('configuration',new Uint8Array(0),trial.current.length);verified(actual);},trialUnknown);};
-trialCancel.onclick=()=>{if(trialCancel.disabled)return;return run(async()=>{await post('configuration-cancel',trial.id,0);trial.id=null;status.textContent='RAM予約を取消しました。';},()=>{trial.unknown='cancel';status.textContent='RAM取消結果不明。設定編集に戻ってセッションを終了してください。元のRAM画像は失われます。';});};
-trialCheck.onclick=()=>{if(trialCheck.disabled)return;return run(async()=>{const actual=await post('configuration',new Uint8Array(0),trial.current.length);if(equal(actual,trial.current)){configurationMap(actual);trial.id=null;trial.unknown=false;diff();status.textContent='現用RAMは操作前と一致しました。試験候補を保持しています。再適用する場合は明示的に新たな予約を行ってください。';return;}verified(actual);},()=>{status.textContent='RAM適用を確認できません。再送せず、設定編集に戻ってセッションを終了するか再起動してください。元のRAM画像は失われます。';});};
+trialCancel.onclick=()=>{if(trialCancel.disabled)return;return run(async()=>{await post('configuration-cancel',trial.id,0);trial.id=null;status.textContent='RAM予約を取消しました。';},()=>{trial.unknown='cancel';status.textContent='RAM取消結果不明。再送せずRAM状態を確認してください。';});};
+trialCheck.onclick=()=>{if(trialCheck.disabled)return;return run(async()=>{const actual=await post('configuration',new Uint8Array(0),trial.current.length);if(equal(actual,trial.current)){configurationMap(actual);trial.id=null;trial.unknown=false;diff();status.textContent='現用RAMは操作前と一致しました。試験候補を保持しています。再適用する場合は明示的に新たな予約を行ってください。';return;}if(trial.unknown!=='commit'){throw Error('Unexpected RAM');}verified(actual);},()=>{status.textContent='RAM状態を確認できません。予約が残っている場合は期限後に再確認してください。再送は行いません。';});};
 trialRestore.onclick=()=>{if(trialRestore.disabled)return;trial.target=trial.original;diff();status.textContent='元の設定への差分を確認してRAM操作を予約してください。';sync();};
 trialDiscard.onclick=()=>{if(trialDiscard.disabled)return;discardTrial();status.textContent='試験候補を破棄しました。';sync();};
 trialKeep.onclick=()=>{if(trialKeep.disabled)return;return run(async()=>{await post('ui-close',new Uint8Array(0),0);clear();location.assign('/');},()=>{status.textContent='切替失敗。再入場してください。';});};
@@ -366,5 +378,5 @@ const editor=mountHistoryEditor(document.getElementById('history'),document.quer
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="Icly3iA/g9TnvJ3YorigKES1bEDBHk80HOP6IDWKvHo=";
+static constexpr char hash[]="KHr/wh6H6vgtfYTvXdsN3KtnWviuYChm6v/PHYaSE7s=";
 }}

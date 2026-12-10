@@ -1,0 +1,187 @@
+{
+  "accepted_for_fabrication": false,
+  "note": "Search constraint only; the model's .10 mm geometric audit, pad/via construction, filled KiCad DRC and electrical QA are separate.",
+  "baseline_remaining": 38,
+  "findings": [
+    {
+      "repair_order": [
+        "QSPI_SD0",
+        "QSPI_SCLK"
+      ],
+      "search_clearance_mm": 0.1,
+      "remaining": 37,
+      "nets": {
+        "QSPI_SD0": {
+          "groups": 1,
+          "length_mm": 3.4700253417340954,
+          "layer_count": 1,
+          "vias": 0
+        },
+        "QSPI_SCLK": {
+          "groups": 1,
+          "length_mm": 5.778888451828311,
+          "layer_count": 2,
+          "vias": 2
+        }
+      },
+      "model_violations": {
+        "shorts": 0,
+        "clearanceViolations": 0,
+        "viaSpacing": 0,
+        "viaInPad": 0,
+        "keepoutViolations": 0,
+        "outside": 0
+      }
+    },
+    {
+      "repair_order": [
+        "QSPI_SCLK",
+        "QSPI_SD0"
+      ],
+      "search_clearance_mm": 0.1,
+      "remaining": 38,
+      "nets": {
+        "QSPI_SCLK": {
+          "groups": 1,
+          "length_mm": 6.120810107736178,
+          "layer_count": 2,
+          "vias": 2
+        },
+        "QSPI_SD0": {
+          "groups": 2,
+          "length_mm": 0,
+          "layer_count": 0,
+          "vias": 0
+        }
+      },
+      "model_violations": {
+        "shorts": 0,
+        "clearanceViolations": 0,
+        "viaSpacing": 0,
+        "viaInPad": 0,
+        "keepoutViolations": 0,
+        "outside": 0
+      }
+    },
+    {
+      "repair_order": [
+        "QSPI_SD3",
+        "QSPI_SCLK"
+      ],
+      "search_clearance_mm": 0.1,
+      "remaining": 38,
+      "nets": {
+        "QSPI_SD3": {
+          "groups": 2,
+          "length_mm": 0,
+          "layer_count": 0,
+          "vias": 0
+        },
+        "QSPI_SCLK": {
+          "groups": 1,
+          "length_mm": 6.120810107736178,
+          "layer_count": 2,
+          "vias": 2
+        }
+      },
+      "model_violations": {
+        "shorts": 0,
+        "clearanceViolations": 0,
+        "viaSpacing": 0,
+        "viaInPad": 0,
+        "keepoutViolations": 0,
+        "outside": 0
+      }
+    },
+    {
+      "repair_order": [
+        "QSPI_SD0",
+        "QSPI_SCLK"
+      ],
+      "search_clearance_mm": 0.2,
+      "remaining": 39,
+      "nets": {
+        "QSPI_SD0": {
+          "groups": 2,
+          "length_mm": 0,
+          "layer_count": 0,
+          "vias": 0
+        },
+        "QSPI_SCLK": {
+          "groups": 2,
+          "length_mm": 0,
+          "layer_count": 0,
+          "vias": 0
+        }
+      },
+      "model_violations": {
+        "shorts": 0,
+        "clearanceViolations": 0,
+        "viaSpacing": 0,
+        "viaInPad": 0,
+        "keepoutViolations": 0,
+        "outside": 0
+      }
+    },
+    {
+      "repair_order": [
+        "QSPI_SCLK",
+        "QSPI_SD0"
+      ],
+      "search_clearance_mm": 0.2,
+      "remaining": 39,
+      "nets": {
+        "QSPI_SCLK": {
+          "groups": 2,
+          "length_mm": 0,
+          "layer_count": 0,
+          "vias": 0
+        },
+        "QSPI_SD0": {
+          "groups": 2,
+          "length_mm": 0,
+          "layer_count": 0,
+          "vias": 0
+        }
+      },
+      "model_violations": {
+        "shorts": 0,
+        "clearanceViolations": 0,
+        "viaSpacing": 0,
+        "viaInPad": 0,
+        "keepoutViolations": 0,
+        "outside": 0
+      }
+    },
+    {
+      "repair_order": [
+        "QSPI_SD3",
+        "QSPI_SCLK"
+      ],
+      "search_clearance_mm": 0.2,
+      "remaining": 39,
+      "nets": {
+        "QSPI_SD3": {
+          "groups": 2,
+          "length_mm": 0,
+          "layer_count": 0,
+          "vias": 0
+        },
+        "QSPI_SCLK": {
+          "groups": 2,
+          "length_mm": 0,
+          "layer_count": 0,
+          "vias": 0
+        }
+      },
+      "model_violations": {
+        "shorts": 0,
+        "clearanceViolations": 0,
+        "viaSpacing": 0,
+        "viaInPad": 0,
+        "keepoutViolations": 0,
+        "outside": 0
+      }
+    }
+  ]
+}
