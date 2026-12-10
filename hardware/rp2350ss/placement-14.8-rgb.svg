@@ -188,7 +188,7 @@
 <rect x="-0.5" y="-0.25" width="1" height="0.5" rx=".08" fill="#252f33" stroke="#82908a" stroke-width=".055"/>
 </g>
 <text x="0" y="0.15" text-anchor="middle" font-size="0.39" font-weight="normal" fill="#ffffff" >R4</text></g>
-<g id="C1" transform="translate(7.125 12.25)"><title>C1 4.7u / 10V; 7.125, 12.25 mm; 180 deg</title><g transform="rotate(-180)">
+<g id="C1" transform="translate(7.125 12.65)"><title>C1 4.7u / 10V; 7.125, 12.65 mm; 180 deg</title><g transform="rotate(-180)">
 <rect x="-1.36" y="-0.512" width="2.72" height="1.024" rx=".04" fill="#c9aa64"/>
 <rect x="-0.8" y="-0.4" width="1.6" height="0.8" rx=".08" fill="#c6ad89" stroke="#82908a" stroke-width=".055"/>
 </g>
