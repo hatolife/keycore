@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP・混合パスフレーズ経路分離合格。転送入力所有権・実OpenPGP復号GUI連携を検証。明示鍵パスフレーズのagentキャッシュ依存を修正・検証。単回AES-GCM評価転送の実暗号相互運用合格。実file://・製品鍵配信/転送残り。
+進捗: KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP・混合パスフレーズ経路分離合格。転送入力所有権・実OpenPGP復号GUI連携を検証。明示鍵パスフレーズのagentキャッシュ依存を修正・検証。単回AES-GCM評価転送の実暗号相互運用・Linux Chromium実file://合格。Windows・製品鍵配信/転送残り。
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -325,3 +325,9 @@ e819c84: ManagerHistoryTransferとcreateHistoryTransferEncryptorを追加。既�
 旧artifact 16169000741の404に対し、公開固定OpenPGP.js 6.3.3のみの生成要求 a6f4033cfb72939aa973bb9fb226c31a85065b53 を追加。[run 48313006503](https://github.com/hatolife/keycore/actions/runs/48313006503) 成功、artifact 16291536368、ZIP SHA256 017752677b366d0b9aac22eceefc1b22cd34f039cf1b1ae47ce6df1c997cf4ea、内部SHA256合格、固定dist JS SHA256 5c2c44a97f16aee9ff1b7bfdc483b63a3139ad830d81ec5f61c1c0c0e5618ba5 一致。main 305d3b6相当のsource artifact 16289371739でNode OpenPGP.js/GnuPG実相互運用、復旧HTML/CSP/模擬暗号UI、Python OpenPGP 7/7、履歴暗号化1/1、KCH/KCE相互運用合格。実file://試験はPage.gotoでERR_BLOCKED_BY_ADMINISTRATOR、ポリシーを回避せず未受入とする。製品鍵配信・全履歴転送・実HTTPS・実機は未完了。
 
 固定Mbed TLS 068ff080の公開ソースと同一版のlibmbedcryptoを用いたtest-manager-credential-host.shも、main 305d3b6相当のsource artifact 16289371739で完走（exit 0）。GCC/Clang C++14 ASan/UBSan・厳格警告、各24 C++試験（計48）とHistory transferのNode Web Crypto相互運用各1件合格。初回は展開アーカイブのGit所有者検査でリビジョン確認前に停止したため、固定ソースのHEAD・状態・SHA256を照合し、そのプロセスに限定したsafe.directory指定で再実行した。恒久設定は変更していない。製品実配線・実HTTPS/file://・実機は引き続き未受入。
+
+## 2026-12-10 オフライン復旧HTMLの読取り中止とLinux実ブラウザー受入
+
+バックアップ・秘密鍵・公開鍵を宣言サイズまで逐次読込みに変更。短い/長いファイルを拒否し、画面消去・終了や失効で読取りを止める。使用済みチャンクと処理中バイト列を消去し、失効後に復号や次の鍵の読取りを始めない。ブラウザー内部やパスフレーズ文字列の完全消去は保証しない。
+
+固定OpenPGP.js 6.3.3の生成HTMLをLinux Chromium 156のfile://で検証。暗号化バックアップを開く、誤パスフレーズを拒否、保護付き鍵をダウンロード、公開鍵とパスフレーズで台帳だけを暗号化して書き出す、復号して元データと照合、秘密鍵で開き直す、通信なしを確認した。失効進捗の暗号化保存・読み戻しも実暗号で合格。別のDOM/CSP試験で読取り中の消去、過長・途中終了、公開鍵一覧が更新されないこと、再試行を確認。`--browser-only` はGnuPGとの相互運用を含まない。無指定の相互運用試験は維持し、今回の環境ではgpg-agentのソケットを作成できず再確認できなかった。Windows実行・正式配布・実HTTPS、製品への鍵配信/転送は残る。通常版の保護条件は変更しない。

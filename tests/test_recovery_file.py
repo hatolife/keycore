@@ -1,4 +1,5 @@
 """生成された単体HTMLをfile://で開き、実暗号処理とダウンロードを検証する。"""
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -16,6 +17,9 @@ from test_credential_inventory import record
 
 
 def main():
+	parser = argparse.ArgumentParser(description=__doc__)
+	parser.add_argument('--browser-only', action='store_true', help='Exercise real Chromium/OpenPGP.js cryptography without GnuPG interoperability.')
+	browser_only = parser.parse_args().browser_only
 	password = 'KeyCore-test-only-backup-password'
 	key_password = 'KeyCore-test-only-private-password'
 	with tempfile.TemporaryDirectory() as tmp:
@@ -23,7 +27,8 @@ def main():
 		html = root / 'recovery.html'
 		html.write_bytes(build(Path(os.environ['KEYCORE_OPENPGP_PACKAGE'])))
 		home = root / 'gnupg'
-		home.mkdir(mode=0o700)
+		if not browser_only:
+			home.mkdir(mode=0o700)
 		def gpg(options, data):
 			# 固定の試験用パスフレーズと架空データのみを使用する。
 			return subprocess.run(['gpg', '--no-options', '--homedir', str(home), '--batch', '--no-tty', '--pinentry-mode', 'loopback', '--no-symkey-cache', '--disable-dirmngr', '--no-auto-key-retrieve', *options], input=data, capture_output=True, check=True, timeout=60).stdout
@@ -31,7 +36,7 @@ def main():
 			with sync_playwright() as pw:
 				options = {'executable_path': os.environ['KEYCORE_CHROMIUM']} if os.environ.get('KEYCORE_CHROMIUM') else {}
 				browser = pw.chromium.launch(**options)
-				page = browser.new_page(accept_downloads=True)
+				page = browser.new_page(accept_downloads=True, offline=True)
 				requests = []
 				page.on('request', lambda req: requests.append(req.url))
 				# file://の禁止や非Secure Contextを成功扱いしない。
@@ -40,7 +45,10 @@ def main():
 				expect(page.locator('#input')).to_be_enabled()
 				inventory = dict(version=1, items=[record()])
 				plain = export(['keyboard', 'inventory'], History(image(4), '試験', saved_at=DATE), inventory)
-				cipher = gpg(['--passphrase', password, '--rfc4880', '--cipher-algo', 'AES256', '--compress-algo', 'none', '--output', '-', '--symmetric'], plain)
+				if browser_only:
+					cipher = bytes(page.evaluate('async ([plain, pass])=>Array.from(await RecoveryCrypto.encrypt(Uint8Array.from(plain),[],pass))', [list(plain), password]))
+				else:
+					cipher = gpg(['--passphrase', password, '--rfc4880', '--cipher-algo', 'AES256', '--compress-algo', 'none', '--output', '-', '--symmetric'], plain)
 				def open_backup(data, method, pwd, key=None):
 					page.locator('#method').select_option(method)
 					page.locator('#backup').set_input_files(dict(name='test.pgp', mimeType='application/octet-stream', buffer=data))
@@ -74,7 +82,11 @@ def main():
 				page.get_by_role('button', name='選択範囲を暗号化して出力').click()
 				expect(page.locator('#download a')).to_have_count(1, timeout=60000)
 				partial = download('#download a')
-				assert gpg(['--passphrase', password, '--output', '-', '--decrypt'], partial) == export(['inventory'], inventory=inventory)
+				if browser_only:
+					recovered = bytes(page.evaluate('async ([cipher, pass])=>Array.from(await RecoveryCrypto.decrypt(Uint8Array.from(cipher),"passphrase",pass))', [list(partial), password]))
+				else:
+					recovered = gpg(['--passphrase', password, '--output', '-', '--decrypt'], partial)
+				assert recovered == export(['inventory'], inventory=inventory)
 				page.locator('#clear').click()
 				open_backup(partial, 'key', key_password, private)
 				expect(page.locator('#output')).to_be_enabled(timeout=60000)
@@ -84,8 +96,10 @@ def main():
 				assert not any(url.startswith(('http:', 'https:', 'ws:', 'wss:')) for url in requests)
 				browser.close()
 		finally:
-			subprocess.run(['gpgconf', '--homedir', str(home), '--kill', 'all'], capture_output=True)
-	print('Recovery file:// real cryptography PASS')
+			if not browser_only:
+				subprocess.run(['gpgconf', '--homedir', str(home), '--kill', 'all'], capture_output=True)
+	mode = 'OpenPGP.js only; no GnuPG interoperability' if browser_only else 'GnuPG interoperability'
+	print(f'Recovery file:// real cryptography PASS ({mode})')
 
 
 if __name__ == '__main__':
