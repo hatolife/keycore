@@ -5,6 +5,10 @@
 #include "manager_lwip_stored_identity.hpp"
 #include "manager_tls_identity_store_fixture.hpp"
 #include "manager_tls_registration_proof.hpp"
+#include "manager_http_route.hpp"
+#include "bound_registry_records.hpp"
+#include "vault_key.hpp"
+#include "manager_vault_snapshot.hpp"
 #include <keycore/manager_http_secure_owner_page.hpp>
 #include "manager_http_credential_provider.hpp"
 #include "manager_http_vault_unlock.hpp"
@@ -203,8 +207,8 @@ void testDeliveryRevoked(Random& rng,Identity& identity){
 	++f.trust; f.poll(); holdAck=false; CHECK(!connected && !listener && f.success==0 && f.failure==1 && f.retired==1 && f.access.mode()==ManagerMode::Restricted);
 }
 // 所有者機能はテスト専用のルートとし、ページ・ランタイム・TLSは製品実装を使用する。
-struct ProductUi {
-	static constexpr bool OathEnabled=false;
+template<bool Oath> struct ProductUi {
+	static constexpr bool OathEnabled=Oath;
 	static ManagerUiResult render(const ManagerHttpRequest&,ManagerAccess&,ManagerTransport,bool,std::uint64_t,std::uint32_t,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView*){
 		const auto size=std::strlen(csrf);
 		if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,size,nullptr,out,cap,n) || size>cap-n){ return ManagerUiResult::TooSmall; }
@@ -212,42 +216,104 @@ struct ProductUi {
 	}
 };
 struct ProductRouteProbe {
+	ManagerHttpPeer peer{};
 	unsigned calls=0,success=0,failure=0,closed=0;
 	ManagerHttpRoute route(){
 		return {this,[](const ManagerHttpRequest&){ return true; },
 			[](void* ctx,const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t,std::uint8_t* out,std::size_t cap,std::size_t& n){
-				CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); ++static_cast<ProductRouteProbe*>(ctx)->calls;
+				CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); auto& route=*static_cast<ProductRouteProbe*>(ctx); ++route.calls; route.peer=p;
 				std::memcpy(out,"abc",3); n=3; return ManagerHttpStatus::Ok;
 			}, [](void*,const ManagerHttpPeer&,std::uint32_t){ return true; },
 			[](void* ctx,std::uint64_t,bool ok,std::uint32_t){ auto& t=*static_cast<ProductRouteProbe*>(ctx); if(ok){ ++t.success; }else{ ++t.failure; } },
 			[](void* ctx,std::uint64_t id){ CHECK(id); ++static_cast<ProductRouteProbe*>(ctx)->closed; }};
 	}
 };
-template<class IdentityPort> struct ProductFixture {
+// OATHには実レジストリCodecと用途分離鍵を使用し、保存媒体だけをRAMで代用する。
+constexpr std::size_t OathImageBytes=1536;
+struct ProductOathStore {
+	using Format=VaultSnapshot<OathImageBytes,4>;
+	using Records=Format::Records;
+	Format format{{{{1,32},{2,OathRecordBytes},{3,OathRecordBytes},{4,OathBindingImage<4>::Bytes}}}};
+	SecretBuffer<OathImageBytes> image;
+	const SecretBuffer<32>& expected;
+	explicit ProductOathStore(const SecretBuffer<32>& key):expected(key){}
+	std::uint32_t generation=0;
+	unsigned loads=0;
+	bool keyMatches(const SecretBuffer<32>& key){ return std::equal(key.data(),key.data()+key.size(),expected.data()); }
+	bool decode(Records& out,const SecretBuffer<OathImageBytes>& snapshot){ return format.decode(out,snapshot); }
+	template<class A,class Guard> bool load(SecretBuffer<OathImageBytes>& out,std::uint32_t& g,const SecretBuffer<32>& key,A&,Guard guard){
+		if(!generation || !keyMatches(key) || !guard()){ return false; }
+		++loads; std::copy_n(image.data(),image.size(),out.data()); g=generation; return true;
+	}
+	template<class A,class R,class Guard> OwnerLogWrite replace(std::uint32_t old,const SecretBuffer<32>& key,const Records& records,A&,R&,Guard guard){
+		if(old!=generation){ return OwnerLogWrite::Conflict; }
+		if(!keyMatches(key) || !guard() || !format.encode(image,records)){ return OwnerLogWrite::Denied; }
+		++generation; return OwnerLogWrite::Saved;
+	}
+	template<class A,class R,class Guard> OwnerLogWrite provision(const SecretBuffer<32>& key,const Records& records,A& aead,R& rng,Guard guard){
+		return generation?OwnerLogWrite::Conflict:replace(0,key,records,aead,rng,guard);
+	}
+};
+struct ProductOathFixture {
+	struct Clock { std::uint64_t operator()() const{ return 1; } } clock;
+	struct Calculate {
+		bool operator()(std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t,unsigned,std::uint32_t&) const{ CHECK(false); return false; }
+	} calculate; // メタデータと予約だけを試験する。コード計算は許容しない。
+	struct StorePort {} aead,rng;
+	ManagerOwnerSession owner;
+	ManagerWriteCoordinator coordinator;
+	ManagerSecretLifecycle lifecycle;
+	SecretBuffer<32> root,dek;
+	OathVaultKey purpose{{{1,2,3,4}},1};
+	ProductOathStore store{dek};
+	using Registry=OathBoundRegistryRecords<2,4>;
+	Registry registry{{0x53533434u,5,44,0x3fffffu}};
+	using Service=OathManagerService<OathImageBytes,2,ProductOathStore,StorePort,StorePort,Clock,Calculate,Registry,OathVaultKey>;
+	Service service;
+	OathManagerHttpRoute<Service,Clock> route;
+	explicit ProductOathFixture(ManagerAccess& access):owner(access),coordinator(access,owner),lifecycle(access,owner),service(access,owner,coordinator,lifecycle,store,aead,rng,clock,calculate,registry,purpose),route(access,owner,lifecycle,coordinator,service,clock){}
+	void provision(){
+		for(std::size_t i=0;i<root.size();++i){ root.data()[i]=static_cast<std::uint8_t>(i+1); }
+		CHECK(purpose.derive(dek,root));
+		auto permit=[](){ return true; };
+		OathRegistryVault<OathImageBytes,2,ProductOathStore,StorePort,StorePort,decltype(permit),Registry> vault(store,dek,aead,rng,permit,registry);
+		CHECK(vault.provisionEmpty({{1,2,3,4}})==OwnerLogWrite::Saved);
+		SecretBuffer<OathRecordBytes> record;
+		auto* p=record.data(); std::memcpy(p,"KCOA",4); p[4]=1; p[5]=static_cast<std::uint8_t>(OathKind::Totp); p[7]=6; p[8]=30; p[10]=20; p[14]=1; p[288]='t'; p[544]=1;
+		std::uint64_t id=0; CHECK(vault.insert(1,record,id)==OwnerLogWrite::Saved && id==1 && store.generation==2);
+	}
+	void unlock(std::uint64_t channel){
+		CHECK(lifecycle.unlockManager(channel,[&](){ return static_cast<std::uint32_t>(clock()); },[](){ return true; },[&](SecretBuffer<32>& out){ std::copy_n(root.data(),root.size(),out.data()); return true; }));
+	}
+};
+
+template<class IdentityPort,bool Oath> struct ProductFixture {
 	Random& rng;
 	ManagerTlsMbedTls& tls;
 	netif management{};
 	ManagerAccess access{{false,true,false}};
 	ProductRouteProbe enroll,auth,vault,recover;
+	ProductOathFixture oath{access};
 	std::uint32_t clock(){ return 1; }
 	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
 	bool secureReady(){ return true; }
+	bool oathProductReady(){ return oath.store.generation!=0; }
 	// Basic経路はこの構成では選択できない。
 	bool render(const ManagerHttpRequest&,const ManagerHttpPeer&,const char*,char*,std::size_t,std::size_t&,ManagerHttpView*){ CHECK(false); return false; }
 	ManagerHttpStatus api(const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t&){ CHECK(false); return ManagerHttpStatus::Denied; }
 	bool permit(const ManagerHttpPeer&){ CHECK(false); return false; }
 	void responseComplete(std::uint64_t,bool){ CHECK(false); }
 	void channelClosed(std::uint64_t){ CHECK(false); }
-	using Page=ManagerHttpProductOwnerPage<ProductFixture,ProductUi>;
-	Page page{access,*this,enroll.route(),auth.route(),vault.route(),recover.route()};
+	using Page=ManagerHttpProductOwnerPage<ProductFixture,ProductUi<Oath>>;
+	Page page{access,*this,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route.route()};
 	ManagerLwipProductRuntime<ProductFixture,Page,IdentityPort,Bio,5120,5120,113,73> runtime;
 	ProductFixture(Random& r,IdentityPort& identity):rng(r),tls(identity.tls()),runtime(access,*this,page,identity,management,"keycore.test","http://keycore.test","https://keycore.test",1024){
-		management.ip_addr.addr=1; poll(); CHECK(access.select(ManagerMode::Secure,true)); poll(); CHECK(listener);
+		management.ip_addr.addr=1; if(Oath){ oath.provision(); } poll(); CHECK(access.select(ManagerMode::Secure,true)); poll(); CHECK(listener);
 	}
 	void poll(){ runtime.poll(1,true); }
 	void accept(){ CHECK(listener && !connected && wire.empty() && !inbound && !unacked); connected=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,connected,ERR_OK)==ERR_OK); ingress=nullptr; }
 };
-void testStoredProduct(Random& rng,Identity& authority){
+template<bool Oath> void testStoredProduct(Random& rng,Identity& authority){
 	using Store=ManagerTlsIdentityStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,VaultMbedTlsAead>;
 	const auto random=mbedtls_ctr_drbg_random; constexpr std::uint64_t device=42;
 	ManagerTlsIdentityCandidate generated(device);
@@ -271,27 +337,52 @@ void testStoredProduct(Random& rng,Identity& authority){
 	Store::Log reboot(flash,auth,anchor); Store restored(reboot,aead,device);
 	ManagerLwipStoredIdentity<Store,Provisioning> identity(restored,provisioning,device,random,&rng.rng);
 	CHECK(identity.restore(record,protection) && identity.trustGeneration()==1);
-	ProductFixture<decltype(identity)> f(rng,identity);
+	ProductFixture<decltype(identity),Oath> f(rng,identity);
 	std::string response;
 	f.accept(); { Client client(f,ca,"192.168.7.1"); handshake(f,client);
 		response=request(f,client,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n",[](){ return !connected; }); }
 	const auto split=response.find("\r\n\r\n");
 	CHECK(response.find("200 OK")!=std::string::npos && split!=std::string::npos && response.size()==split+4+32);
-	const auto post="POST /api/v1/owner-login-begin HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+response.substr(split+4)+"\r\n\r\n";
+	const auto messageFor=[&](const char* path,const std::string& body){
+		return std::string("POST /api/v1/")+path+" HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: "+std::to_string(body.size())+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+response.substr(split+4)+"\r\n\r\n"+body;
+	};
+	const auto postDelivered=[&](const char* path,const std::string& body){
+		f.accept(); Client client(f,ca,"192.168.7.1"); handshake(f,client); return request(f,client,messageFor(path,body),[](){ return !connected; });
+	};
+	std::string post=messageFor("owner-login-begin","");
+	ManagerWriteTarget target{};
+	if(Oath){
+		const auto forbidden=[&](){ const auto denied=postDelivered("oath-list",""); CHECK(denied.find("403 Forbidden")!=std::string::npos && denied.find("KCOL")==std::string::npos); };
+		const auto loads=f.oath.store.loads;
+		forbidden(); CHECK(f.oath.store.loads==loads);
+		CHECK(postDelivered("owner-login-begin","").find("200 OK")!=std::string::npos && f.auth.calls==1 && f.auth.success==1);
+		const auto channel=f.auth.peer.channel;
+		// 実オーナーセッションへ合成の認証結果を入れ、OATHルートの認可判定を通す。
+		const auto login=f.oath.owner.beginLogin(channel,ManagerTransport::VerifiedHttps,1);
+		CHECK(login && f.oath.owner.complete(channel,login,true,1)); forbidden(); CHECK(f.oath.store.loads==loads);
+		f.oath.unlock(channel);
+		const auto listed=postDelivered("oath-list",""); const auto body=listed.find("\r\n\r\n");
+		CHECK(listed.find("200 OK")!=std::string::npos && body!=std::string::npos && listed.compare(body+4,4,"KCOL")==0 && listed.size()>body+9 && listed[body+9]==1 && f.oath.store.loads==loads+1);
+		std::string binding(15,'\0'); binding[0]=6; binding[1]=2; binding[5]=1; binding[14]=3; post=messageFor("oath-prepare",binding);
+	}
+
 	f.accept(); { Client client(f,ca,"192.168.7.1"); handshake(f,client); bool written=false;
-		for(unsigned i=0;i<20000 && !f.auth.calls;++i){
+		for(unsigned i=0;i<20000 && !(Oath?target.target!=0:f.auth.calls!=0);++i){
 			if(!written){ const auto n=mbedtls_ssl_write(&client.ssl,reinterpret_cast<const unsigned char*>(post.data()),post.size()); CHECK(Client::pending(n) || n==static_cast<int>(post.size())); written=n>0; }
-			f.poll();
+			f.poll(); if(Oath){ target=f.oath.coordinator.physicalTarget(1); }
 		}
-		CHECK(written && connected && f.auth.calls==1 && !f.auth.success); holdAck=true;
-		unsigned char out[32]; CHECK(Client::pending(mbedtls_ssl_read(&client.ssl,out,sizeof(out))) && unacked && !f.auth.success);
+		CHECK(written && connected && (Oath?target.target!=0:(f.auth.calls==1 && !f.auth.success))); holdAck=true;
+		unsigned char out[32]; CHECK(Client::pending(mbedtls_ssl_read(&client.ssl,out,sizeof(out))) && unacked && (Oath || !f.auth.success));
 		trusted=false; f.poll(); holdAck=false;
 		CHECK(!connected && !listener && !identity.trustGeneration() && !identity.tls().established() && f.access.mode()==ManagerMode::Restricted);
-		CHECK(f.auth.failure==1 && !f.auth.success && f.auth.closed==1 && f.enroll.closed==1 && f.vault.closed==1 && f.recover.closed==1);
+		CHECK(f.auth.closed==1 && f.enroll.closed==1 && f.vault.closed==1 && f.recover.closed==1);
+		if(Oath){
+			CHECK(!f.oath.owner.sessionId(target.channel,1) && !f.oath.lifecycle.managerLease(target.channel,1) && !f.oath.coordinator.cancelReservation(target) && f.oath.store.generation==2);
+		}else{ CHECK(f.auth.failure==1 && !f.auth.success); }
 	}
-	trusted=true; f.poll(); CHECK(!listener && f.auth.failure==1 && f.auth.closed==1 && anchor.current.revision==1 && !identity.restore(record,protection));
+	trusted=true; f.poll(); CHECK(!listener && f.auth.failure==(Oath?0u:1u) && f.auth.closed==1 && anchor.current.revision==1 && !identity.restore(record,protection));
 	mbedtls_x509_crt_free(&ca);
 }
 
 }
-int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
+int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
