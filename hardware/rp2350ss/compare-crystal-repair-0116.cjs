@@ -4,7 +4,7 @@ const {routeModel}=require("./route-rgb-draft.cjs"),{auditRouting}=require("./au
 function main(){
 	const M=require("./pcb-14.8-rgb-model.json"),R=require("./pcb-14.8-rgb-routes.json");
 	const base=auditRouting(M,R).crystalSignalIntrusions.length,rows=[];
-	for(const nets of [["LED_CTL"],["GP10"],["GP11"],["GP7"],["SWDIO"],["1V1"],["3V3"],["LED_CTL","GP10"],["GP10","GP11","GP7","LED_CTL"]]){
+	for(const nets of [["LED_CTL"],["GP10"],["GP11"],["GP7"],["SWDIO"],["1V1"],["3V3"],["LED_CTL","GP10"],["GP10","GP11","GP7","LED_CTL"],["SWDIO","GP11","GP7","GP10","LED_CTL","1V1","3V3"]]){
 		const r=routeModel(M,R,0,null,false,{repairNets:nets,protectCrystal:true}),v=r.validation;
 		const bad=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"].filter(k=>v[k]?.length);
 		rows.push({nets,nonGroundComplete:v.nonGroundComplete,baselineComplete:R.validation.nonGroundComplete,validationErrors:bad,crystalIntrusions:auditRouting(M,r).crystalSignalIntrusions.length,baselineIntrusions:base,perNet:Object.fromEntries(nets.map(n=>[n,{before:stat(R,n),after:stat(r,n)}])),segments:r.tracks.length,vias:r.vias.length});
