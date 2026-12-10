@@ -105,11 +105,15 @@ function mountConfigurationEditor(root,csrf){
 	function display(){const map=configurationMap(draft);const a=map.actions[Number(layer.value)*44+Number(key.value)];fields.forEach((f,i)=>{f.value=String(a[i]);});setNamed(a);displayLayout(map);}
 	async function post(path,body,size){
 		const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
+		let response=null,reader=null;
 		try{
-			const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
+			const r=response=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
 			if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'){throw Error('HTTP operation failed');}
-			const n=configurationResponseSize(r,size),data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==n){throw Error('Invalid response');}return data;
-		}finally{clearTimeout(timer);controller=null;}
+			const n=configurationResponseSize(r,size),data=new Uint8Array(n);let offset=0;
+			if(r.body){reader=r.body.getReader();for(;;){const {value,done}=await reader.read();if(!active||c.signal.aborted){throw Error('Invalid response');}if(done){break;}if(!(value instanceof Uint8Array)||value.length>n-offset){throw Error('Invalid response');}data.set(value,offset);offset+=value.length;}}
+			if(offset!==n){throw Error('Invalid response');}return data;
+		}catch(error){if(reader){reader.cancel().catch(()=>{});}else if(response?.body){response.body.cancel().catch(()=>{});}throw error;}
+		finally{if(reader){reader.releaseLock();}clearTimeout(timer);controller=null;}
 	}
 	async function run(task,failure){if(!active||busy){return;}busy=true;sync();try{await task();}catch(e){if(active){if(typeof failure==='function'){failure();}else{clear();status.textContent=failure;}}}finally{busy=false;sync();}}
 	read.onclick=()=>{if(read.disabled){return;}if(recovering){return run(async()=>{const image=await post('configuration',new Uint8Array(0),configurationSizes);configurationMap(image);if(recovering==='save-prepare'){baseline=image;draft=image.slice();dirty=recovering=false;showChanges();display();displayDance();status.textContent='現用RAM設定を取得。保存予約を再操作できます。Flash保存状態は別です。';return;}if(recovering==='commit'&&image.length===draft.length&&image.every((b,i)=>b===draft[i])){baseline=image;draft=image.slice();dirty=recovering=false;showChanges();display();displayDance();status.textContent='現用RAM設定を取得。適用候補と読戻しが一致しました。Flash保存状態は別です。';return;}if(image.length!==baseline.length||image.some((b,i)=>b!==baseline[i])){status.textContent='現用RAM設定が変更されています。候補を明示破棄してから再読込みしてください。';return;}recovering=false;status.textContent='現用RAM設定を取得。変更前画像が一致したため編集候補を保持しました。予約結果が不明な場合は期限後に手動で再予約してください。';},()=>{status.textContent='再読込み失敗。編集候補を保持しています。';});}return run(async()=>{clear();const image=await post('configuration',new Uint8Array(0),configurationSizes);configurationMap(image);baseline=image;draft=image.slice();display();displayDance();status.textContent='現用RAM設定を取得。';},'取得失敗。再接続。');};

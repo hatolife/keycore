@@ -232,4 +232,4 @@ U5.5までつなぐ比較案は `node trial-u5-vbus-0116.cjs 新規出力先` �
 
 ## 0116 U5.5電源/C1専用接地とQSPI近傍離隔（現行レビューPCB）
 
-現行図面は `node repair-u5-clearance-0116.cjs` で再生成する。U5.5をVBUSへ接続、C1の接地はC17と共用せず0.750 mm/幅0.20 mmの表層枝と径0.50 mm/穴径0.30 mmのビアで帰還させる。5V_SYS内層経路を引き直し、USB_D_Nの中心線長は維持。KiCad 10.0.8既定規則の再充填後は違反1,078件、未接続38件。正式フットプリント、USB・電源品質、切断後・全ネット・正式ERC/DRCは未確認のため製造不可。 [診断JSON](0116-kicad-drc-summary.json)。
+現行図面は `node repair-u5-clearance-0116.cjs` で再生成する。U5.5をVBUSへ接続、C1の接地はC17と共用せず0.750 mm/幅0.20 mmの表層枝と径0.50 mm/穴径0.30 mmのビアで帰還させる。5V_SYS内層経路を引き直し、USB_D_Nの中心線長は維持。GP29/RUNの既存ビア2個とGP29/SWDIO/RUNの切断側表層8区間も拡幅。KiCad 10.0.8既定規則の再充填後は違反1,074件、未接続38件。正式フットプリント、USB・電源品質、切断後・全ネット・正式ERC/DRCは未確認のため製造不可。 [診断JSON](0116-kicad-drc-summary.json)。
