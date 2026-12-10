@@ -850,6 +850,69 @@ void testManagerFormat(){
 	}
 	Port blank; ApprovalFixture empty(blank); CHECK(empty.boot(blank)); ConfigPacket packet{}; empty.store.diagnostic(packet); CHECK(packet[4]==1 && packet[5]==3 && packet[6]==3 && packet[9]);
 }
+// 通常Managerでプロファイルを切り替え、KCHI全体と再起動後の設定を照合する。
+void testManagerProfileReboot(){
+	using H=ManagerHttpStatus; const auto yes=[](){return true;}; const auto clock=[](){return 5u;};
+	Port flash; Approval::SaveImage first{},second{},actual{}; std::uint32_t profile=0,revision=0;
+	{
+		ApprovalFixture f(flash); CHECK(f.boot(flash)); f.scan(0); f.scan(5);
+		CHECK(f.map.set(0,22,key(4)) && f.store.captureManagerSave(first));
+		CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
+		ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coord(access,owner);
+		CHECK(access.select(ManagerMode::Basic,true));
+		ManagerHistoryWrite<Approval> writer(f.store,access,coord,BoardId); ManagerHttpHistory<Approval> api(writer,access,owner);
+		ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1};
+		std::array<std::uint8_t,8> id{}; std::array<std::uint8_t,16> reply{}; std::size_t written=0;
+		const auto call=[&](const char* path,const std::uint8_t* bytes,std::size_t size){
+			++peer.connection; return api.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(bytes),size}},peer,clock,yes,reply.data(),reply.size(),written);
+		};
+		std::uint64_t physical=0;
+		const auto operation=[&](const char* path,const std::uint8_t* data,std::size_t bytes){
+			const auto before=flash.operations; CHECK(call(path,data,bytes)==H::Ok && written==8 && flash.operations==before);
+			std::copy_n(reply.begin(),id.size(),id.begin()); api.responseComplete(peer.connection,true,5);
+			CHECK(coord.physical(++physical,5));
+			CHECK(call("/api/v1/history-commit",id.data(),id.size())==H::Ok && written==1 && reply[0]==1);
+			api.advance(clock,yes,[](){return HistoryApplyEvidence{5,true,true};});
+			CHECK(flash.operations==before && api.responseComplete(peer.connection,true,5));
+			for(unsigned i=0;i<110;++i){api.advance(clock,yes,[](){return HistoryApplyEvidence{5,true,true};});}
+			CHECK(call("/api/v1/history-status",id.data(),id.size())==H::Ok && written==1 && reply[0]==2);
+			CHECK(flash.operations>before && !coord.writeActive());
+		};
+		const auto edit=[&](std::uint8_t kind,std::uint32_t target,const char* name){
+			std::array<std::uint8_t,48> body{}; imageWrite32(body.data(),f.store.revision());
+			body[4]=kind; body[5]=std::strlen(name); imageWrite32(body.data()+8,target);
+			std::copy_n(name,body[5],body.begin()+16);
+			operation("/api/v1/history-prepare",body.data(),body.size());
+		};
+		edit(2,1,"Travel");
+		ConfigPacket meta{},entry{}; imageWrite32(meta.data()+4,f.store.revision()); meta[8]=1;
+		CHECK(f.store.entryDiagnostic(meta,entry)==0 && entry[14]==1);
+		profile=imageRead32(entry.data()+10); CHECK(profile!=1 && profile);
+		edit(3,profile,"");
+		InputExtensionsConfig ext; ext.tappingTerm=240; ext.debounceMs=5; ext.tapOnPress=true;
+		CHECK(f.master.applyInputExtensions(ext,Reserved,5,true,true) && f.map.set(0,22,key(9)));
+		DanceEntry dance{1,0,{{key(20),{},{}},key(21),1}};
+		std::array<std::uint8_t,1040> danceImage{}; const auto danceBytes=danceImageSize(f.map,1);
+		CHECK(danceBytes<=danceImage.size() && saveDanceImage(f.map,BoardId,&dance,1,danceImage.data(),danceBytes));
+		CHECK(f.master.applyDanceImage(f.map,danceImage.data(),danceBytes,5,true,true) && f.master.danceCount()==1);
+		CHECK(f.store.captureManagerSave(second) && second!=first);
+		operation("/api/v1/history-save-prepare-edit",second.data(),second.size());
+		edit(3,1,""); CHECK(f.store.captureManagerSave(actual) && actual==first);
+		edit(3,profile,""); CHECK(f.store.captureManagerSave(actual) && actual==second);
+		revision=f.store.revision();
+	}
+	const auto before=flash.operations; ApprovalFixture reboot(flash); CHECK(reboot.boot(flash));
+	CHECK(flash.operations==before && reboot.store.revision()==revision && reboot.store.captureManagerSave(actual) && actual==second);
+	CHECK(reboot.master.danceCount()==1);
+	ConfigPacket req{},entry{}; imageWrite32(req.data()+4,revision);
+	// 保存形式に依存しないIDで現用行を識別し、名前も保持する。
+	ConfigPacket diagnostic{}; reboot.store.diagnostic(diagnostic); CHECK(diagnostic[8]==2);
+	bool found=false; for(std::uint8_t i=0;i<diagnostic[7]+diagnostic[8];++i){
+		req[8]=i; CHECK(reboot.store.entryDiagnostic(req,entry)==0);
+		if(imageRead32(entry.data()+10)==profile){ CHECK((entry[14]&3)==3 && entry[15]==6); CHECK(reboot.store.entryName(req,entry)==0 && std::memcmp(entry.data()+8,"Travel",6)==0); found=true; }
+	}
+	CHECK(found && flash.entries==flash.leaves);
+}
 // PCの合成バックアップを実機用Codecで検証する。通常のホスト試験は維持する。
 int verifyBackup(bool single){
 	Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Codec codec(map,Reserved); InputExtensionsConfig scratch{};
@@ -863,4 +926,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }
