@@ -37,7 +37,7 @@ function main(){
 	const base=JSON.parse(fs.readFileSync(path.join(__dirname,process.env.BASE||"0116-101-rebuild-step3-original-u2","pcb-14.8-rgb-model.json"),"utf8")),pool=[];if(process.env.U2Y)base.components.find(c=>c.ref==="U2").y=+process.env.U2Y;
 	for(const seed of Array.from({length:+(process.env.SEEDS||10)},(_,i)=>i+1)){
 		const R=rng(seed),M=JSON.parse(JSON.stringify(base)),b=Object.fromEntries(M.components.map(c=>[c.ref,c]));
-		let ok=true;if(process.env.CLEARINIT)for(const r of PARTS)b[r].y=300;for(const r of PARTS){let f=false;for(let t=0;t<20000&&!f;t++){b[r].x=Math.round((XL+1+R()*(XR-XL-2))*4)/4;b[r].y=Math.round((8.6+R()*Math.max(1,Math.min(5,YMAX-9)))*4)/4;b[r].a=(r==="D1"&&process.env.D1H?[0,180]:[0,90,180,270])[Math.floor(R()*(r==="D1"&&process.env.D1H?2:4))];f=legal(M,b,r)}if(!f){ok=false;break}}
+		let ok=true;if(process.env.CLEARINIT)for(const r of PARTS)b[r].y=300;for(const r of (process.env.KEEPINIT?[]:PARTS)){let f=false;for(let t=0;t<20000&&!f;t++){b[r].x=Math.round((XL+1+R()*(XR-XL-2))*4)/4;b[r].y=Math.round((8.6+R()*Math.max(1,Math.min(5,YMAX-9)))*4)/4;b[r].a=(r==="D1"&&process.env.D1H?[0,180]:[0,90,180,270])[Math.floor(R()*(r==="D1"&&process.env.D1H?2:4))];f=legal(M,b,r)}if(!f){ok=false;break}}
 		if(!ok)continue;
 		let cur=cost(M,b);const N=40000;let acc=0;
 		for(let i=0;i<N;i++){
