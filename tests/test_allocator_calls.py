@@ -16,6 +16,7 @@ class AllocatorCallsTest(unittest.TestCase):
 10000008:       blx r3
 1000000a:       bne 0x10000040 <__wrap_calloc>
 1000000c:       b 0x10000010 <caller_a+0x10>
+1000000e:       cbnz r0, 0x10000040 <__wrap_calloc>
 10000010 <caller_b>:
 10000010:       b.w 0x10000040 <__wrap_calloc>
 10000014:       b.n 0x10000050 <_malloc_r>
@@ -25,11 +26,18 @@ class AllocatorCallsTest(unittest.TestCase):
 10000024:       bl 0x10000080 <__wrap___malloc_lock>
 10000028:       bl 0x10000090 <keycore_runtime_try_calloc>
 1000002c:       bl 0x10000094 <other>
+10000030:       beq.n 10000070 <_Znwj>
+10000032:       bl 0x10000072 <_Znwj+0x2>
+10000036:       bne.w 0x1000006e <_Znwj-0x2>
+1000003a:       cbz r7, 10000060 <memp_malloc>
+1000003c:       bx lr
 '''.splitlines()
 		r = MODULE.measure(lines)['targets']
-		self.assertEqual(r['__wrap_calloc'],{'sites':3,'callers':{'caller_a':2,'caller_b':1}})
+		self.assertEqual(r['__wrap_calloc'],{'sites':5,'callers':{'caller_a':4,'caller_b':1}})
 		self.assertEqual(set(r),{'__wrap_calloc','_malloc_r','memp_malloc','_Znwj','__wrap___malloc_lock','keycore_runtime_try_calloc'})
-		self.assertTrue(all(r[name]['sites']==1 for name in r if name!='__wrap_calloc'))
+		self.assertEqual(r['_Znwj'],{'sites':2,'callers':{'caller_b':2}})
+		self.assertEqual(r['memp_malloc'],{'sites':2,'callers':{'caller_b':2}})
+		self.assertTrue(all(r[name]['sites']==1 for name in r if name not in {'__wrap_calloc','_Znwj','memp_malloc'}))
 
 	def test_empty_and_invalid(self):
 		self.assertEqual(MODULE.measure(['10000000 <main>:'])['targets'],{})
