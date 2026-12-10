@@ -1,0 +1,17 @@
+{
+	"step": "0116-102-rebuild-step4-usbc-routed",
+	"incompleteNets": 0,
+	"vias": 14,
+	"lengthMm": 39.48,
+	"groupBottom": 12.45,
+	"validationErrors": [],
+	"score": 85.08,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	]
+}

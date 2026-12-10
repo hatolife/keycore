@@ -197,7 +197,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 				if(ok)break;
 			}
 		}
-	}else{
+	}else if(!options.generic){
 	const ind=M.components.find(c=>c.ref==="L1"),bb=ind.body,poly=[[bb[0],bb[1]],[bb[2],bb[1]],[bb[2],bb[3]],[bb[0],bb[3]]].map(p=>world(ind,...p)),bounds=[Math.min(...poly.map(p=>p[0]))-.1,Math.min(...poly.map(p=>p[1]))-.1,Math.max(...poly.map(p=>p[0]))+.1,Math.max(...poly.map(p=>p[1]))+.1];
 	// 本体だけでなくL1ランド全体の直下を内層禁止領域に含める。
 	const l1Bounds=pads.filter(p=>p.f.ref==="L1").map(p=>p.bb);for(const bb of l1Bounds){bounds[0]=Math.min(bounds[0],bb[0]-.1);bounds[1]=Math.min(bounds[1],bb[1]-.1);bounds[2]=Math.max(bounds[2],bb[2]+.1);bounds[3]=Math.max(bounds[3],bb[3]+.1)}

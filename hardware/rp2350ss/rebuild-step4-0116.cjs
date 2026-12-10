@@ -1,0 +1,62 @@
+// 0116: 白紙再作成step4。J1直結部品（U5/D1/R1/R2/C3/R9）を、配線トポロジーと上詰めを考慮して再配置し、配線する。U2は固定。
+// 手順: 焼きなましで候補を作り、上位候補を全て配線して、接続完了→上詰め・ビア・配線長の合成点で選ぶ。製造不可。
+const fs=require("node:fs"),path=require("node:path");
+const {routeModel}=require("./route-rgb-draft.cjs"),{writeCandidate}=require("./u1-port-clear-0116.cjs"),{courtyard}=require("./port-gap-0116.cjs"),{gridImages}=require("./grid-overlay-0116.cjs");
+const PARTS=["U5","D1","R1","R2","C3","R9"],XC=7.4,XL=XC-5.08,XR=XC+5.08,WEIGHT={USB_D_P:3,USB_D_N:3,CC1:1.5,CC2:1.5};
+const CHECKS=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"];
+const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
+const padPos=(c,p)=>{const v=rot(p.x,p.y,c.a);return [c.x+v[0],c.y+v[1]]};
+function rng(seed){let s=seed>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
+function mst(pts){if(pts.length<2)return 0;const used=[0],d=pts.map(p=>Math.hypot(p[0]-pts[0][0],p[1]-pts[0][1]));d[0]=Infinity;let s=0;for(let k=1;k<pts.length;k++){let j=-1;for(let i=0;i<pts.length;i++)if(!used.includes(i)&&(j<0||d[i]<d[j]))j=i;s+=d[j];used.push(j);for(let i=0;i<pts.length;i++)if(!used.includes(i))d[i]=Math.min(d[i],Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]))}return s}
+const bottom=(M,by)=>Math.max(...PARTS.map(r=>courtyard(by[r])[3]));
+function cost(M,by){
+	// 重み付き最小全域木（GND以外）＋上詰め（群の下端と各部品のy）＋0.35 mm未満の詰まり罰則（配線通路の確保）。
+	const nets={};for(const c of M.components)for(const p of c.pads)if(p.net!=="GND"&&p.net!=="NC")(nets[p.net]??=[]).push(padPos(c,p));
+	let s=0;for(const [n,l] of Object.entries(nets))s+=(WEIGHT[n]??1)*mst(l);
+	s+=1.5*bottom(M,by);for(const r of PARTS)s+=.15*by[r].y;
+	const cy=M.components.map(c=>[c.ref,courtyard(c)]);
+	for(let i=0;i<cy.length;i++)for(let j=i+1;j<cy.length;j++){const a=cy[i][1],b=cy[j][1],sep=Math.max(a[0]-b[2],b[0]-a[2],a[1]-b[3],b[1]-a[3]);if(sep<.35)s+=.8*(.35-sep)}
+	return s;
+}
+function legal(M,by){
+	const hit=(u,v)=>Math.min(u[2],v[2])-Math.max(u[0],v[0])>.05&&Math.min(u[3],v[3])-Math.max(u[1],v[1])>.05;
+	for(const r of PARTS){const b=courtyard(by[r]);if(b[0]<XL||b[2]>XR||b[1]<.25)return false;for(const o of M.components)if(o!==by[r]&&hit(b,courtyard(o)))return false}
+	return true;
+}
+function evaluate(M){
+	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),r=routeModel(M,null,0,null,false,{generic:true}),v=r.validation;
+	const len=r.tracks.reduce((s,t)=>s+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0),inc=Object.keys(v.incomplete).length,bot=bottom(M,by);
+	const bad=CHECKS.filter(k=>v[k]?.length);
+	return {r,row:{incompleteNets:inc,vias:r.vias.length,lengthMm:+len.toFixed(2),groupBottom:+bot.toFixed(2),validationErrors:bad,score:+((bad.length?1e6:0)+1000*inc+len+2*r.vias.length+4*(bot-8.05)).toFixed(2)}};
+}
+function main(){
+	const out=process.argv[2]||"0116-102-rebuild-step4-usbc-routed";
+	const base=JSON.parse(fs.readFileSync(path.join(__dirname,"0116-101-rebuild-step3-original-u2","pcb-14.8-rgb-model.json"),"utf8")),pool=[];
+	for(const seed of [1,2,3,4,5,6,7,8,9,10]){
+		const R=rng(seed),M=JSON.parse(JSON.stringify(base)),b=Object.fromEntries(M.components.map(c=>[c.ref,c]));
+		let ok=false;for(let t=0;t<5000&&!ok;t++){for(const r of PARTS){b[r].x=Math.round((XL+1+R()*(XR-XL-2))*4)/4;b[r].y=Math.round((8.6+R()*5)*4)/4;b[r].a=[0,90,180,270][Math.floor(R()*4)]}ok=legal(M,b)}
+		if(!ok)continue;
+		let cur=cost(M,b);const N=40000;let acc=0;
+		for(let i=0;i<N;i++){
+			const T=1.2*Math.pow(.02,i/N),r=PARTS[Math.floor(R()*PARTS.length)],c=b[r],o=[c.x,c.y,c.a];
+			if(R()<.75){const st=[-1,-.5,-.25,.25,.5,1];c.x+=st[Math.floor(R()*6)]*(R()<.6?1:0);c.y+=st[Math.floor(R()*6)]*(R()<.6?1:0)}else c.a=(c.a+[90,180,270][Math.floor(R()*3)])%360;
+			if((c.x===o[0]&&c.y===o[1]&&c.a===o[2])||!legal(M,b)){[c.x,c.y,c.a]=o;continue}
+			const n=cost(M,b);if(n<=cur||R()<Math.exp((cur-n)/T)){cur=n;acc++;if(i>N*.5&&acc%40===0)pool.push({cost:n,pose:PARTS.map(r=>[b[r].x,b[r].y,b[r].a])})}else [c.x,c.y,c.a]=o;
+		}
+		pool.push({cost:cur,pose:PARTS.map(r=>[b[r].x,b[r].y,b[r].a])});console.log("seed",seed,"cost",cur.toFixed(2));
+	}
+	pool.sort((a,b)=>a.cost-b.cost);const picked=[],seen=new Set();
+	for(const p of pool){const k=JSON.stringify(p.pose);if(seen.has(k))continue;seen.add(k);if(picked.every(q=>q.pose.reduce((s,v,i)=>s+Math.abs(v[0]-p.pose[i][0])+Math.abs(v[1]-p.pose[i][1])+(v[2]!==p.pose[i][2]?1:0),0)>1.5))picked.push(p);if(picked.length>=40)break}
+	console.log("pool",pool.length,"routing",picked.length);
+	const rows=[];let best=null;
+	for(const p of picked){
+		const M=JSON.parse(JSON.stringify(base));PARTS.forEach((r,i)=>{const c=M.components.find(c=>c.ref===r);[c.x,c.y,c.a]=p.pose[i]});
+		const e=evaluate(M);rows.push({proxyCost:+p.cost.toFixed(2),poses:Object.fromEntries(PARTS.map((r,i)=>[r,p.pose[i]])),...e.row});console.log(JSON.stringify(e.row));
+		if(!best||e.row.score<best.row.score)best={model:M,r:e.r,row:e.row};
+	}
+	fs.writeFileSync(path.join(__dirname,"0116-102-rebuild-step4-search.json"),JSON.stringify({schemaVersion:1,note:"焼きなまし10系統×40000手の上位を配線して比較。score=1000×未接続ネット数+配線長+2×ビア+4×(群の下端-8.05)。",rows},null,"\t")+"\n");
+	writeCandidate({t:{model:best.model},r:best.r,row:{step:out,...best.row,fixed:["J1","U2"],xRangeFromCenter:[-5.08,5.08]}},path.join(__dirname,out));
+	gridImages(path.join(__dirname,out));
+	console.log("BEST",JSON.stringify(best.row),best.model.components.map(c=>[c.ref,c.x,c.y,c.a].join(" ")).join("; "));
+}
+main();
