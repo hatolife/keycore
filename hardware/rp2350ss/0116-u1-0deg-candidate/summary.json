@@ -1,0 +1,36 @@
+{
+	"nonGroundComplete": 41,
+	"nonGroundTotal": 60,
+	"minRemaining": 41,
+	"crystalIntrusions": 0,
+	"segments": 986,
+	"vias": 130,
+	"incompleteKeyNets": [
+		"USB_VBUS",
+		"QSPI_SD3",
+		"QSPI_SD2",
+		"QSPI_SD1",
+		"USB_BOOT"
+	],
+	"incomplete": [
+		"USB_VBUS",
+		"GP4",
+		"GP7",
+		"GP10",
+		"GP11",
+		"GP12",
+		"GP13",
+		"3V3",
+		"GP27",
+		"GP15",
+		"GP14",
+		"GP19",
+		"GP22",
+		"VBUS_SENSE",
+		"QSPI_SD3",
+		"QSPI_SD2",
+		"QSPI_SD1",
+		"USB_BOOT",
+		"LED_DIN"
+	]
+}
