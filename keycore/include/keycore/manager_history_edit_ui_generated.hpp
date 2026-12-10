@@ -190,6 +190,17 @@ const token=await post('configuration-prepare-base',base,8);if(!token.some(Boole
 const body=new Uint8Array(8+candidate.length);body.set(token);body.set(candidate,8);return post('configuration-prepare-candidate',body,8);
 }
 function configurationResponseSize(response,size){const n=Number(response.headers.get('Content-Length'));if(response.headers.get('Content-Length')!==String(n)||!(Array.isArray(size)?size.includes(n):size===n)){throw Error('Invalid response size');}return n;}
+
+async function configurationReadResponse(response,size,current){
+let reader=null;
+try{
+if(!current()||response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'){throw Error('HTTP operation failed');}
+const n=configurationResponseSize(response,size),data=new Uint8Array(n);let offset=0;
+if(response.body){reader=response.body.getReader();for(;;){const {value,done}=await reader.read();if(!current()){throw Error('Invalid response');}if(done){break;}if(!(value instanceof Uint8Array)||value.length>n-offset){throw Error('Invalid response');}data.set(value,offset);offset+=value.length;}}
+if(offset!==n){throw Error('Invalid response');}return data;
+}catch(error){if(reader){reader.cancel().catch(()=>{});}else if(response.body){response.body.cancel().catch(()=>{});}throw error;}
+finally{if(reader){reader.releaseLock();}}
+}
 function createHistoryHttpRequest(csrf,mode){
 const protocol=globalThis.location?.protocol;
 if(typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)||!((mode==='basic'&&protocol==='http:')||(mode==='secure'&&protocol==='https:'&&globalThis.isSecureContext))){throw Error('Invalid Manager context');}
@@ -305,8 +316,7 @@ async function post(path,body,size){
 const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
 try{
 const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
-if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream')throw Error('HTTP error');
-const n=configurationResponseSize(r,size),data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==n)throw Error('Response error');return data;
+return await configurationReadResponse(r,size,()=>active&&!c.signal.aborted);
 }finally{clearTimeout(timer);controller=null;}
 }
 async function run(task,failed){if(!active||busy)return;busy=true;sync();try{await task();}catch(e){if(active)failed(e);}finally{busy=false;sync();}}
@@ -378,5 +388,5 @@ const editor=mountHistoryEditor(document.getElementById('history'),document.quer
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="KHr/wh6H6vgtfYTvXdsN3KtnWviuYChm6v/PHYaSE7s=";
+static constexpr char hash[]="nWynoSMz3n9mLSjSMgW989PkXXFGY8TEw2OJrA8vzmE=";
 }}

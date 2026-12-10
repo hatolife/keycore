@@ -256,3 +256,5 @@ KCH v2・履歴48KiBの更新境界3,099ブロック、独立8/16KiBスタック
 通常製品へ移す前の生成ゲートとして、KCH v2評価構成の生成時とWSL集約時に、UF2のFlashページを同一ビルドELFの物理ロードデータに照合する。Flash上のRAM初期値とページ内のゼロ埋めを含み、異なるペイロード・欠落・余分なページを拒否する。照合失敗時はWSLの `latest` を更新しない。オフライン評価ZIPでも同じ検査を行う。
 
 非計測評価run 48449605347の実UF2/ELFで合格。ELFのロードデータを1バイトだけ変え、Flash/RAM資源JSONが同一のままでも異なるUF2/ELFを拒否することを確認。オフラインZIP10件、ELF9件、WSL模擬7件（取り違え時の `latest` 保持を含む）、直接生成入口の回帰とissue索引整合も確認。通常製品の既定・保存形式・機密機能の公開条件は変更していない。実機受入は0113に残る。
+
+生成ゲート追加後の[run 48453351644](https://github.com/hatolife/keycore/actions/runs/48453351644)は成功。対象main `381bc0dcdb24d126b82df941f4beea8338551090`、生成 `b1fde8dd83a35540db50f26bc7034090ed85ee7f`、[評価ZIP](https://github.com/hatolife/keycore/actions/runs/48453351644/artifacts/16358126472)。ZIP SHA-256 `d005f8b4c36bf7df70d99ac755395632480f0066dbb9e48ad8d79f3a527be462`、UF2 `1e6b0856c288d85502a7807a75b91226ba810ad27042da5fd888df891df72f89`、ELF `f775589509aa640b4fd51bbbeee3fe76487b03b6eea2fb0db503aff5e9769d64`。実生成物のロード内容一致、48KiB境界3,100ブロック、独立8/16KiBスタック、資源再計算に合格。Flash 793,600/999,424 B、ALLOC RAM 237,788/270,336 B。非計測評価版であり実機未試験。
