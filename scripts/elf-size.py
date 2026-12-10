@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import importlib
 import json
 from pathlib import Path
 import struct
@@ -177,15 +178,60 @@ def require_runtime_stacks(report):
 		raise ValueError('Runtime stack evaluation requires a nonempty heap address span')
 
 
+def verify_history48_load_image(uf2, elf):
+	"""Match RP2040 ELF physical load bytes to UF2 pages, including RAM initializers."""
+	firmware_size = importlib.import_module("firmware-size")
+	firmware_size.measure(uf2, "history48")
+	base, budget = firmware_size.BASE, firmware_size.BUDGETS["history48"]
+	if len(elf) < 52 or elf[:7] != b'\x7fELF\x01\x01\x01' or struct.unpack_from('<HH', elf, 16) != (2, 40):
+		raise ValueError('Expected executable little-endian ARM ELF32')
+	phoff, = struct.unpack_from('<I', elf, 28)
+	entry_size, count = struct.unpack_from('<HH', elf, 42)
+	if entry_size != 32 or not 0 < count <= 128 or phoff < 52 or phoff + entry_size * count > len(elf):
+		raise ValueError('Invalid ELF program header table')
+	expected = bytearray(budget)
+	ranges, pages = [], set()
+	for index in range(count):
+		kind, offset, _vaddr, address, size, mem_size, _flags, _align = struct.unpack_from(
+			'<8I', elf, phoff + entry_size * index)
+		if kind != 1 or not size:
+			continue
+		start = address - base
+		end = start + size
+		if offset + size > len(elf) or not 0 <= start < end <= budget or size > mem_size:
+			raise ValueError('ELF load segment outside allowed Flash or file bounds')
+		if any(start < high and low < end for low, high in ranges):
+			raise ValueError('Overlapping ELF load segments')
+		ranges.append((start, end))
+		expected[start:end] = elf[offset:offset + size]
+		pages.update(range(start // 256, (end - 1) // 256 + 1))
+	if not pages:
+		raise ValueError('ELF has no Flash load image')
+	for offset in range(0, len(uf2), 512):
+		address, = struct.unpack_from('<I', uf2, offset + 12)
+		start = address - base
+		if start % 256 or start // 256 not in pages:
+			raise ValueError(f'UF2 page not backed by the ELF: {address:#x}')
+		if uf2[offset + 32:offset + 288] != expected[start:start + 256]:
+			raise ValueError(f'UF2 load bytes do not match ELF at {address:#x}')
+		pages.remove(start // 256)
+	if pages:
+		raise ValueError('UF2 is missing ELF load pages')
+
+
 def main():
 	p = argparse.ArgumentParser(description='Report RP2040 ELF section allocation')
 	p.add_argument('elf', type=Path)
 	p.add_argument('--output', type=Path)
 	p.add_argument('--require-runtime-stacks', action='store_true', help='Reject ELF layouts other than the 8/16KiB stack evaluation layout')
 	p.add_argument('--lwip-pools', action='store_true', help='Report recognized static lwIP backing objects separately')
+	p.add_argument('--match-history48-uf2', type=Path, help='Compare the KCH history48 UF2 payload to the ELF load image')
 	a = p.parse_args()
 	try:
-		report = measure(a.elf.read_bytes(), a.lwip_pools)
+		data = a.elf.read_bytes()
+		report = measure(data, a.lwip_pools)
+		if a.match_history48_uf2:
+			verify_history48_load_image(a.match_history48_uf2.read_bytes(), data)
 		if a.require_runtime_stacks:
 			require_runtime_stacks(report)
 		result = json.dumps(report, indent=2) + '\n'

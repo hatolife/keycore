@@ -98,3 +98,5 @@
 2026-12-10: TinyCBOR文字列複製の割当回復を追加した計測候補を[run 48429279069](https://github.com/hatolife/keycore/actions/runs/48429279069) に更新。UF2 SHA256 ede9521d4491f0b59d4918e7e4f33d0f4fa530d00c8838e681f72498c98376fd。ARM・Flash予約境界・ELFリンク検査合格。固定TinyCBORの正常/異常11ケースをGCC/Clang ASan/UBSanで合格。詳細は0050と実機受入手順を参照。非計測版は前回候補を維持し、実機高水位・割当故障回復は未実施。
 
 2026-12-10: ヒープ拡張整合性修正後の計測評価候補を[run 48431231963](https://github.com/hatolife/keycore/actions/runs/48431231963)（UF2 SHA256 7c972defff8921ebfa66f3352cc3d88c0ff9a292bc636b4f1dd15a0cd2a71a4e）に更新。ARM・UF2/ELF境界/資源照合、共通139/139・SS44全入力拡張49/49合格。詳細は0050・0101。非計測版は変更しない。実機・高水位は未実施。
+
+2026-12-10: 非計測SS44評価候補を[run 48449605347](https://github.com/hatolife/keycore/actions/runs/48449605347) に更新。詳細は[0101](0101-ss44-expansion-integration.md)。[手順書](../docs/m4-hardware-acceptance.md)のオフライン事前照合が合格しても、書込み・動作・実測はすべて未試験のまま。
