@@ -12,6 +12,9 @@
 #include <manager_history_backup_restore.hpp>
 #include <manager_http_history_restore.hpp>
 #include <keycore/manager_http_secure_owner_page.hpp>
+#include <keycore/manager_http_basic_configuration_page.hpp>
+#include <keycore/manager_usb_http.hpp>
+#include <manager_http_settings_service.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_compact_import.hpp>
@@ -19,6 +22,8 @@
 #include <history_rp2040_layout.hpp>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
+#include <string>
 #include <vector>
 using namespace keycore;
 using namespace ss44;
@@ -913,6 +918,76 @@ void testManagerProfileReboot(){
 	}
 	CHECK(found && flash.entries==flash.leaves);
 }
+// Chromiumのループバック試験専用。ネットワーク入口はPython側、Flash・物理入力・配送通知は模擬。
+struct BrowserHistoryLink {
+	std::uint8_t seed=0;
+	bool ready(){ return true; }
+	std::uint32_t clock(){ return 5; }
+	bool random(std::uint8_t* out,std::size_t n){ std::fill_n(out,n,++seed); return true; }
+	bool idle(std::uint32_t){ return true; }
+	bool guard(){ return true; }
+	HistoryApplyEvidence current(){ return {clock(),true,true}; }
+};
+struct BrowserHistoryFixture {
+	using Page=ManagerHttpBasicConfigurationPage<BrowserHistoryLink>;
+	ApprovalFixture f;
+	HistoryCompleteRuntime::Legacy scratch{};
+	HistoryCompleteRuntime runtime{f.master,f.map,scratch,Reserved};
+	BrowserHistoryLink link;
+	ManagerAccess access{{true,false,false}};
+	ManagerOwnerSession owner{access};
+	ManagerWriteCoordinator coord{access,owner};
+	ManagerHttpSettingsService<HistoryCompleteRuntime,Approval,BrowserHistoryLink> service{runtime,scratch,f.store,link,BoardId,BoardId,access,owner,coord};
+	Page page{access,link,service.configurationRoute(),service.historyRoute(),service.historyReadRoute()};
+	int netif=0;
+	std::string origin;
+	ManagerHttpChannel<5120> channel;
+	ManagerHttpExchange<5120,5120> exchange{channel};
+	ManagerUsbHttp<5120,5120> usb{access,exchange,&netif};
+	std::uint64_t connection=0,physical=0;
+	BrowserHistoryFixture(Port& flash,const std::string& host):f(flash),origin("http://"+host),channel(access,host.c_str(),origin.c_str(),origin.c_str(),4096,[](void* p,std::uint64_t id){static_cast<BrowserHistoryFixture*>(p)->page.channelClosed(id);},this,true){
+		CHECK(f.boot(flash)); f.scan(0); f.scan(5);
+		CHECK(usb.syncLink(1,true) && access.select(ManagerMode::Basic,true));
+	}
+	std::string request(const std::string& raw){
+		CHECK(!connection); const auto conn=usb.accept(&netif,1,ManagerTransport::Http,5); CHECK(conn);
+		const auto status=usb.receive(conn,5,raw.data(),raw.size());
+		if(status!=ManagerHttpResult::Ok){usb.disconnected(conn);return "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";}
+		CHECK(usb.prepare(conn,[&](){return page.clock();},[&](std::uint8_t* b,std::size_t n){return page.random(b,n);},
+			[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* token,char* b,std::size_t cap,std::size_t& n,ManagerHttpView* tail){return page.render(r,p,token,b,cap,n,tail);},
+			[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* b,std::size_t cap,std::size_t& n){return page.api(r,p,now,b,cap,n);}));
+		using Result=ManagerUsbSendResult;
+		std::string out;
+		auto step=Result::Pending;
+		for(unsigned i=0;i<4096 && step==Result::Pending;++i){step=usb.send(conn,5,[&](const ManagerHttpPeer& p){return page.permit(p);},[&](const char* b,std::size_t n){auto count=std::min<std::size_t>(n,137);out.append(b,count);return count;});}
+		CHECK(step==Result::AwaitDelivery); connection=conn; return out;
+	}
+	void delivered(bool ok){
+		if(!connection)return;
+		if(ok){CHECK(usb.delivered(connection,5,[&](const ManagerHttpPeer& p){return page.permit(p);}));}
+		else{usb.disconnected(connection);}
+		page.responseComplete(connection,ok); connection=0;
+		for(unsigned i=0;i<110;++i)service.advance();
+	}
+};
+int browserHistoryFixture(const std::string& host){
+	Port flash; seedLegacy(flash);
+	auto f=std::make_unique<BrowserHistoryFixture>(flash,host);
+	auto reply=[](const std::string& s){std::cout<<s.size()<<'\n';std::cout.write(s.data(),s.size());std::cout.flush();};
+	for(std::string command;std::getline(std::cin,command);){
+		if(command=="approve"){reply(f->coord.physical(++f->physical,5)?"ok":"none");}
+		else if(command=="reboot"){CHECK(!f->connection);f=std::make_unique<BrowserHistoryFixture>(flash,host);reply("ok");}
+		else if(command=="delivered" || command=="discarded"){f->delivered(command=="delivered");reply("");}
+		else if(command=="operations"){reply(std::to_string(flash.operations));}
+		else{
+			CHECK(command.size()<7 && !command.empty() && command.find_first_not_of("0123456789")==std::string::npos);
+			const auto n=std::stoul(command); CHECK(n>0 && n<=5120);std::string raw(n,'\0');
+			CHECK(std::cin.read(&raw[0],n));reply(f->request(raw));
+		}
+	}
+	return 0;
+}
+
 // PCの合成バックアップを実機用Codecで検証する。通常のホスト試験は維持する。
 int verifyBackup(bool single){
 	Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Codec codec(map,Reserved); InputExtensionsConfig scratch{};
@@ -926,4 +1001,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==3 && !std::strcmp(argv[1],"--browser-fixture")){ return browserHistoryFixture(argv[2]); } if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }

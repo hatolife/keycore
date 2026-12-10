@@ -270,3 +270,9 @@ KCHIファイル読取り変更後の[run 48467892616](https://github.com/hatoli
 main 34dc2dfを基点として復旧画面とSS44生成手順を更新した作業ツリーで、GCC厳格警告の共通139件、SS44既定42件、全入力拡張49件（計230件）が合格。ホスト一括スクリプトはGnuPGの試験鍵生成で停止し、後続の独立検査を別実行して合格（既存の条件付きskipあり）。一括試験全体の合格ではない。
 
 固定Mbed TLS 068ff080（tree 3a13c7bc778b6cb79a839bab2dfe5b01883f32ca）のソースとローカル生成libmbedcryptoで、GCC/ClangのASan/UBSan（LSanなし）によりManager資格情報・保護ストア・復元転送等を各24件、OATH専用を各11件検証し合格。転送のNode Web Crypto相互運用は各1件合格。試験用データと模擬Flash等を使用した。通常製品のSecure/バックアップ/OATH配線、実USB/HTTPS、0113の実機受入は未完了。独立アンカー依存の製品有効化は0114。
+
+## 2026-12-10 実ChromiumとBasic ManagerをHTTPで結合
+
+公開済みの設定ページを、Linux ChromiumからループバックHTTPで実際に送受信する回帰を追加した。C++のBasicページ、実HTTPチャネル・ルーター・設定サービス、SS44 Masterを使用。Flashと物理承認・配送完了の通知のみを試験用ポートで模擬する。Browserのfetchを置換しない。
+
+KCH v1の一覧から移行を予約し、物理承認なしではFlash書込みがないことを確認。新しい承認でKCH v2へ移行し、プロファイル「Travel」を複製・切替。模擬再起動後に現用名・KCHI v2全3072Bを比較し、再起動・読取りによる追加書込みがないことを確認した。GCC厳格警告で新規回帰、既存compact history port、KCH/KCE相互運用が合格。通常版の既定化、実Flash/USB・電断・左右入力の受入とは区別する。

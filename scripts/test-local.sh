@@ -212,6 +212,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_history_restore_ui.py
 	python3 tests/test_manager_compact_history_ui.py
 	python3 tests/test_manager_http_ui.py build/test-clang-asan/keycore_manager_http_ui_tests
+	python3 tests/test_ss44_compact_history_browser.py build/test-ss44-extensions-clang-asan/ss44_compact_history_port_test
 else
 	printf 'SKIP: browser UI test (use all)\n'
 fi
