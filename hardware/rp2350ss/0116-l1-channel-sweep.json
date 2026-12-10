@@ -1,0 +1,126 @@
+{
+	"schemaVersion": 1,
+	"note": "R4をR3の高さへ、L1姿勢/位置・C12向きの掃引。空配線から再配線。採用なし、正式DRC未実施。",
+	"rows": [
+		{
+			"r4": [
+				8.25,
+				18.25
+			],
+			"l1": [
+				10,
+				19.75,
+				270
+			],
+			"c12": 90,
+			"label": "baseline",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 116,
+			"segments": 924,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10,
+				19.25,
+				270
+			],
+			"c12": 90,
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 46,
+			"vias": 111,
+			"segments": 833,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10,
+				19.25,
+				270
+			],
+			"c12": 270,
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 46,
+			"vias": 109,
+			"segments": 824,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10,
+				19.75,
+				270
+			],
+			"c12": 90,
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 111,
+			"segments": 917,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10,
+				19.75,
+				270
+			],
+			"c12": 270,
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 113,
+			"segments": 964,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 35,
+				"vias": 6
+			}
+		}
+	]
+}
