@@ -67,7 +67,7 @@ function partOutlines(M){
 function critGroup(R,layer,legend,M){
 	const lay=layer==="assembly"?"F.Cu":layer;let s='<g class="crit" fill="none" stroke-linecap="round">';
 	for(const t of R.tracks){const c=critClass(t.net);if(!c||t.layer!==lay)continue;s+=`<path d="M${t.a[0]} ${t.a[1]}L${t.b[0]} ${t.b[1]}" stroke="${c}" stroke-width="${t.width}" stroke-opacity=".95"/>`}
-	s+="</g>"+netLabels(R,lay)+(lay==="F.Cu"&&M?partOutlines(M)+padLabels(M):"");
+	s+="</g>"+netLabels(R,lay)+(lay==="F.Cu"&&M?(layer==="assembly"?"":partOutlines(M))+padLabels(M):"");
 	if(legend)s+=`<g font-family="sans-serif" font-size=".5"><rect x="0" y="62.9" width=".9" height=".35" fill="#e60000"/><text x="1.1" y="63.2">差動・高速</text><rect x="5.2" y="62.9" width=".9" height=".35" fill="#ff8c00"/><text x="6.3" y="63.2">パスコン等</text></g>`;
 	return s;
 }
