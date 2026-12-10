@@ -1,0 +1,8 @@
+{
+	"step": "0116-111-rebuild-step11-no-usb-data",
+	"note": "USB_D_P/USB_D_Nの配線を削除（結線なし）。USB_VBUS・GNDも結線なし。残りはCC1/CC2のみ。",
+	"removed": {
+		"tracks": 19,
+		"vias": 0
+	}
+}
