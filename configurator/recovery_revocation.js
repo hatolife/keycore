@@ -53,7 +53,9 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 	const none=element('option','機器名を選択');none.value='';select.append(none);
 	for(const device of devices){const option=element('option',device);option.value=device;select.append(option);}
 	const scope=doc.createElement('div'), body=doc.createElement('div');
-	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。確認済みリンクだけを候補として表示します。登録先とアカウントを確認してから利用者自身で開いてください。未対応の登録先は既知の公式サイトを別途開いてください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,scope,body);
+	const filter=doc.createElement('input'),filterLabel=element('label','');filter.type='checkbox';filterLabel.hidden=true;
+	filterLabel.append(filter,doc.createTextNode('失効確認済みを隠す'));
+	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。確認済みリンクだけを候補として表示します。登録先とアカウントを確認してから利用者自身で開いてください。未対応の登録先は既知の公式サイトを別途開いてください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,filterLabel,scope,body);
 
 	function invalidate(){++revision;if(url!==null){URL.revokeObjectURL(url);url=null;}clearOutput();}
 	function dispose(){disposed=true;invalidate();states.clear();scopes.clear();clearInputs();root.replaceChildren();}
@@ -84,8 +86,9 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 		body.replaceChildren();
 		if(!select.value){return;}
 		const selected=scopes.get(select.value);
-		const items=inventory.items.filter(i=>i.device===select.value&&selected&&selected.has(i.id));
-		if(!items.length){body.append(element('p','表示対象の候補がありません。'));return;}
+		const scoped=inventory.items.filter(i=>i.device===select.value&&selected&&selected.has(i.id));
+		const items=filter.checked?scoped.filter(i=>states.get(i.id)!=='confirmed'):scoped;
+		if(!items.length){body.append(element('p',scoped.length?'絞り込み対象はすべて失効確認済み（利用者申告）です。':'表示対象の候補がありません。'));return;}
 		const table=doc.createElement('table'), head=table.createTHead().insertRow(), rows=table.createTBody();
 		for(const label of ['登録先・アカウント','認証方式・照合情報','手動対応','進捗']){head.append(element('th',label));}
 		for(const item of items){
@@ -110,13 +113,14 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 				if(disposed||!root.contains(apply)||select.value!==item.device){return;}
 				const next=choice.value;
 				if(!Object.hasOwn(labels,next)||(next==='confirmed'&&(pin||!ack.checked))){result.textContent='サービス側の確認が必要です。';return;}
-				if(next==='pending'){states.delete(item.id);}else{states.set(item.id,next);}invalidate();current.textContent=labels[next];ack.checked=false;result.textContent='利用者申告を記録しました。';
+				if(next==='pending'){states.delete(item.id);}else{states.set(item.id,next);}invalidate();if(filter.checked&&next==='confirmed'){show();filter.focus();return;}current.textContent=labels[next];ack.checked=false;result.textContent='利用者申告を記録しました。';
 			};
 			progress.append(current,choice);if(!pin){progress.append(label);}progress.append(apply,result);
 		}
 		body.append(table);
 	}
-	select.onchange=()=>{if(!disposed&&root.contains(select)){showScope();if(!select.value){show();}}};
+	select.onchange=()=>{if(!disposed&&root.contains(select)){filterLabel.hidden=!select.value;showScope();if(!select.value){show();}}};
+	filter.onchange=()=>{if(!disposed&&root.contains(filter)){show();}};
 	if(adapter&&typeof adapter.encryptProgress==='function'&&typeof adapter.decryptProgress==='function'){
 		const panel=doc.createElement('fieldset');panel.append(element('legend','失効進捗の暗号化保存・再読込み'));
 		panel.append(element('p','元の台帳と完全に一致する進捗だけを復元します。暗号文の完全性は申告内容や作成者の本人性、最新版であることを保証しません。既存の進捗を置き換える場合は明示確認が必要です。'));

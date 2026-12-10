@@ -43,8 +43,15 @@ def main():
 			page.get_by_label('紛失機器の表示名').select_option('lost')
 			row = page.get_by_label('失効進捗 ' + item_id)
 			apply_button = page.get_by_role('button', name='失効進捗を記録')
-			row.select_option('checking')
+			hide_confirmed = page.get_by_label('失効確認済みを隠す')
+			expect(hide_confirmed).not_to_be_checked()
+			hide_confirmed.check()
+			row.select_option('confirmed')
+			page.get_by_label('対象登録と代替認証を確認し、サービス側の失効を確認した').check()
 			apply_button.click()
+			expect(hide_confirmed).to_be_focused()
+			expect(row).to_have_count(0)
+			expect(page.get_by_text('絞り込み対象はすべて失効確認済み（利用者申告）です。')).to_be_visible()
 			secret = page.get_by_label('進捗ファイルのパスフレーズ')
 			secret.fill(password)
 			page.get_by_label('保存用パスフレーズの再入力').fill(password)
@@ -55,8 +62,12 @@ def main():
 				link.click()
 			saved = Path(entry.value.path()).read_bytes()
 			assert saved
+			hide_confirmed.uncheck()
+			expect(row).to_have_value('confirmed')
 			row.select_option('deferred')
 			apply_button.click()
+			hide_confirmed.check()
+			expect(row).to_have_value('deferred')
 
 			progress_status = page.locator('fieldset p[aria-live="polite"]')
 
@@ -68,9 +79,14 @@ def main():
 				button.click()
 				expect(progress_status).to_have_text(message, timeout=30_000)
 				expect(button).to_be_enabled()
-				expect(row).to_have_value(expected)
+				if expected is None:
+					expect(row).to_have_count(0)
+				else:
+					expect(row).to_have_value(expected)
 			restore('incorrect-passphrase', 'deferred', '進捗の暗号化または復元に失敗しました。')
-			restore(password, 'checking', '利用者申告の進捗を置き換えました。')
+			restore(password, None, '利用者申告の進捗を置き換えました。')
+			hide_confirmed.uncheck()
+			expect(row).to_have_value('confirmed')
 			assert not any(u.startswith(('http:', 'https:', 'ws:', 'wss:')) for u in requests)
 		finally:
 			browser.close()
