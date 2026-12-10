@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: PC側CSPRNG生成と独立オフライン評価UIのホスト試験合格。実file://・保管庫方式・製品認証/寿命連携残り。
+進捗: PC側CSPRNG生成と独立オフライン評価UIのホスト・実Chromium file://試験合格。保管庫方式・製品認証/寿命連携残り。
 
 ## 目的・優先度
 
@@ -60,3 +60,7 @@ Python unittest 6/6 PASS（文字種全15組×3長×除外有無の90ケース�
 `configurator/password-generator.html` と入口リンクを追加。既存Python版の8〜256文字、既定24、ASCII4文字種、紛らわしい6文字除外を維持。Web Cryptoから取得した一様バイトの範囲棄却と候補全体の棄却を使用。乱数取得失敗・有限試行上限で停止し、弱い乱数に代替しない。作業バイト配列はfinallyで消去。明示表示、60秒期限、条件変更・フォーカス喪失・画面非表示・終了時の参照/DOM破棄を実装。固定CSPハッシュで外部通信を禁止し、本体接続・保存・自動コピーは追加しない。文字列・ブラウザー内部の完全消去は保証しない。
 
 前回の未push作業コピーが今回の環境に残っていなかったため再実装。source artifact 16291633694のSHA256を照合し、Nodeの90組合せ・異常乱数・棄却・期限/画面寿命試験合格、Python既存6/6合格、Chromium set_contentでDOM/CSP・通信なし・非Secure Context拒否を確認。file://移動はERR_BLOCKED_BY_ADMINISTRATORで未受入（ポリシー回避なし）。通常版FW・認証/保管庫/バックアップは変更せず、状態は作業中。回帰入口へ登録し、issue索引を再生成する。
+
+### 2026-12-10 実Chromiumでのオフライン受入
+
+Chromium Headless 156.0.8078.129を使用し、オフラインの `file://` で設定ツール入口から相対リンクを開いた。実Web Cryptoで24/32文字生成、既定マスク・明示表示・再マスク、長さ変更前の生成結果破棄、擬似blur通知での消去、HTTP(S)要求なし・CSP違反なしを確認。平文はDOM外の検証ログに出していない。Nodeの90組合せ・Pythonの6試験も再合格。再現はPlaywrightを用意して `KEYCORE_CHROMIUM=/path/to/chromium python3 tests/test_password_generator_browser.py`。他ブラウザー・製品統合、保管庫、永続保護は別で、票の状態は変えない。

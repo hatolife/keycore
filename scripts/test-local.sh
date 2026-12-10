@@ -154,6 +154,7 @@ python3 tests/test_initial_environment.py
 python3 tests/test_flash_reservation.py
 python3 tests/test_firmware_size.py
 python3 tests/test_elf_size.py
+python3 tests/test_verify_ss44_m4_bundle.py
 python3 tests/test_stack_usage.py
 python3 tests/test_runtime_stack_reservation.py
 python3 tests/test_runtime_memory_report.py

@@ -244,3 +244,9 @@ UF2の48KiB境界3,095ブロック、独立8/16KiBスタック、UF2/ELF資源JS
 対象main `6a0ff3bd63d7182bff8dda0762b001ec16cba4a9` と生成コミット `40108e9cdccb7008bf2d63bebd70d5b2a8dd3393` のルートGit treeは `.ci` 以外一致。[run 48443934873](https://github.com/hatolife/keycore/actions/runs/48443934873) の [評価ZIP（artifact 16352078895）](https://github.com/hatolife/keycore/actions/runs/48443934873/artifacts/16352078895) とソースZIP（16353910236）のGitHub掲載SHA-256、内包UF2とソースtarの同梱SHA-256を照合。評価ZIP SHA-256 `f6a8cfdb1ebb27fe3a6c9e737625676743e7848c7b3c18696d49a4d4e2b4833d`、UF2 `8515017317cc6c0114b045d32449e8f5986ab3dbf19384fb877ea7e58597e72f`、ELF `96286e1aceda3f7afe039b83cd1c2d177a05c33c1990115e8be68b266f8fe536`。
 
 KCH v2・履歴48KiBの更新境界3,099ブロック、独立8/16KiBスタック、およびUF2/ELF資源JSONの再生成一致を確認。Flash 793,344/999,424 B（前回評価版+1,024 B）、ALLOC RAM 237,788/270,336 B（同値）、ヒープアドレス範囲24,352 B。非計測評価版であり、実機の高水位、通信断・電断の受入、通常製品での既定有効化は未確認。実機受入は0113に残す。
+
+## 2026-12-10 通常Managerキーマップ応答制限後の非計測SS44評価版
+
+対象main `e6f5c8ef228c850c0f04017610affcbf5dfc86ef`、生成 `5d14ad484b269aff43fb952467b23cc296973383`、[run 48449605347](https://github.com/hatolife/keycore/actions/runs/48449605347) の[評価ZIP](https://github.com/hatolife/keycore/actions/runs/48449605347/artifacts/16355784932) とソースZIP（16356435161）のGitHub掲載SHA-256・内部チェックサムを照合。評価ZIP SHA-256 `5fa0a768ed88d3c1fd730fef363a98a484b116053119f8c27853adf4294b39c2`、UF2 `99423159da88b2062f3122588ab05bde40d572d2d66a9a261882a48f05d52f5d`、ELF `05c2a960a52cbd6e058474fbd3d00f651609f39baa99fb94d3d12d143aaedec9`。
+
+履歴48KiB更新境界3,100ブロック、独立8/16KiBスタック、UF2/ELF資源値の再計算一致。Flash 793,600/999,424 B、ALLOC RAM 237,788/270,336 B。新しいオフライン一括検査を実成果物で確認。これは通常製品での既定有効化や実機受入ではない。
