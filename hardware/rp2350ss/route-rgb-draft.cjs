@@ -434,7 +434,8 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	// GND端子をゾーンに接続する候補ビア。ゾーン自体は未充填。
 	function groundStitches(localOnly=false){for(const p of pads.filter(p=>p.net==="GND"&&!stitch.has(p.tag)&&(!localOnly||["U1","U4","U5","X1","C1","C2","C3","C4","C5","C6","C18","C22","C23","J1"].includes(p.f.ref)))){
 		if(p.mask===7){stitch.add(p.tag);continue}let ok=false;
-		for(let rr=.4;rr<=3.05&&!ok;rr+=.1)for(let a=0;a<360;a+=15){const q=[round(p.c[0]+rr*Math.cos(a*Math.PI/180)),round(p.c[1]+rr*Math.sin(a*Math.PI/180))];if((p.c[1]<CUT)!==(q[1]<CUT))continue;if(addEscape(p,q,"ground-stitch")){stitch.add(p.tag);ok=true;break}}
+		if(options.groundShare){for(const b of pads.filter(q=>q.net==="GND"&&q!==p&&(q.mask===7||stitch.has(q.tag))).sort((a,b)=>dist(p.c,a.c)-dist(p.c,b.c)).slice(0,5)){if(dist(p.c,b.c)<4&&route(p,b,.1,false,true)){stitch.add(p.tag);ok=true;break}}}
+		for(let rr=.4;rr<=3.05&&!ok;rr+=.1)for(let a=0;a<360&&!ok;a+=15){const q=[round(p.c[0]+rr*Math.cos(a*Math.PI/180)),round(p.c[1]+rr*Math.sin(a*Math.PI/180))];if((p.c[1]<CUT)!==(q[1]<CUT))continue;if(addEscape(p,q,"ground-stitch")){stitch.add(p.tag);ok=true;break}}
 	}
 	}
 	// 密集電源端子の合法引出しを他のGND接続・電源幹線より先に確保する。
@@ -449,7 +450,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		}if(ok)break}
 		earlyPowerEscapes.push({tag,ok});
 	}
-	if(!repair)groundStitches(!!plan);
+	if(!repair&&!options.groundShare)groundStitches(!!plan);
 	const critical=["USB_D_P","USB_D_N","USB_DP","USB_DM","CC1","CC2","XIN","XOUT","XTAL_OUT","QSPI_SCLK","QSPI_SD0","QSPI_SD1","QSPI_SD2","QSPI_SD3","QSPI_SS","FLASH_CS","VREG_LX","VREG_AVDD","1V1","USB_VBUS","5V_SYS","SE_SDA","SE_SCL","LED_DIN","LED_CTL"];
 	const priority=["USB_D_P","USB_D_N","USB_DP","USB_DM","CC1","CC2","XIN","XOUT","XTAL_OUT","QSPI_SCLK","QSPI_SD0","QSPI_SD1","QSPI_SD2","QSPI_SD3","QSPI_SS","FLASH_CS","VREG_LX","VREG_AVDD","1V1","USB_VBUS","5V_SYS","SE_SDA","SE_SCL","LED_CTL","LED_DIN",...(mode===1?["3V3"]:[])];const legacyOrder=[...priority,...[...groups.keys()].filter(n=>n!=="GND"&&n!=="3V3"&&!priority.includes(n)),...(mode===1?[]:["3V3"])];
 	const order=repair?[...repair]:plannedOrder||legacyOrder,routeConnections=[],failed=[];
@@ -486,6 +487,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	}
 	if(plan&&!blocked&&active&&!finishGroup(active)&&strict)blocked=true;
 	if(plan&&!blocked&&!repair)groundStitches();
+	if(options.groundShare&&!repair)groundStitches(false);
 	// GNDの直接接続・ゾーンへの接続候補を増やす。
 	for(const p of groups.get("GND").filter(p=>!repair&&!blocked&&!stitch.has(p.tag))){for(const b of groups.get("GND").filter(p=>stitch.has(p.tag)).sort((a,b)=>dist(p.c,a.c)-dist(p.c,b.c)).slice(0,4)){if(route(p,b,.1,false)){stitch.add(p.tag);break}}}
 	// 切断線の近くで、各側のGNDゾーンに直接接続予定のPTHまたはビアを結ぶ。

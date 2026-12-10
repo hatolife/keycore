@@ -1,0 +1,17 @@
+{
+	"step": "0116-103-rebuild-step5-via-reduced",
+	"incompleteNets": 0,
+	"vias": 8,
+	"lengthMm": 43.38,
+	"groupBottom": 12.45,
+	"validationErrors": [],
+	"score": 220.98,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	]
+}

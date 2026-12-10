@@ -23,16 +23,16 @@ function legal(M,by){
 	for(const r of PARTS){const b=courtyard(by[r]);if(b[0]<XL||b[2]>XR||b[1]<.25)return false;for(const o of M.components)if(o!==by[r]&&hit(b,courtyard(o)))return false}
 	return true;
 }
-function evaluate(M){
-	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),r=routeModel(M,null,0,null,false,{generic:true}),v=r.validation;
+function evaluate(M,SHARE,VW){
+	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),r=routeModel(M,null,0,null,false,{generic:true,groundShare:SHARE}),v=r.validation;
 	const len=r.tracks.reduce((s,t)=>s+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0),inc=Object.keys(v.incomplete).length,bot=bottom(M,by);
 	const bad=CHECKS.filter(k=>v[k]?.length);
-	return {r,row:{incompleteNets:inc,vias:r.vias.length,lengthMm:+len.toFixed(2),groupBottom:+bot.toFixed(2),validationErrors:bad,score:+((bad.length?1e6:0)+1000*inc+len+2*r.vias.length+4*(bot-8.05)).toFixed(2)}};
+	return {r,row:{incompleteNets:inc,vias:r.vias.length,lengthMm:+len.toFixed(2),groupBottom:+bot.toFixed(2),validationErrors:bad,score:+((bad.length?1e6:0)+1000*inc+len+VW*r.vias.length+4*(bot-8.05)).toFixed(2)}};
 }
 function main(){
-	const out=process.argv[2]||"0116-102-rebuild-step4-usbc-routed";
+	const out=process.argv[2]||"0116-103-rebuild-step5-via-reduced",SHARE=process.argv[3]!=="off",VW=+(process.argv[4]||20);
 	const base=JSON.parse(fs.readFileSync(path.join(__dirname,"0116-101-rebuild-step3-original-u2","pcb-14.8-rgb-model.json"),"utf8")),pool=[];
-	for(const seed of [1,2,3,4,5,6,7,8,9,10]){
+	for(const seed of Array.from({length:+(process.env.SEEDS||10)},(_,i)=>i+1)){
 		const R=rng(seed),M=JSON.parse(JSON.stringify(base)),b=Object.fromEntries(M.components.map(c=>[c.ref,c]));
 		let ok=false;for(let t=0;t<5000&&!ok;t++){for(const r of PARTS){b[r].x=Math.round((XL+1+R()*(XR-XL-2))*4)/4;b[r].y=Math.round((8.6+R()*5)*4)/4;b[r].a=[0,90,180,270][Math.floor(R()*4)]}ok=legal(M,b)}
 		if(!ok)continue;
@@ -46,15 +46,15 @@ function main(){
 		pool.push({cost:cur,pose:PARTS.map(r=>[b[r].x,b[r].y,b[r].a])});console.log("seed",seed,"cost",cur.toFixed(2));
 	}
 	pool.sort((a,b)=>a.cost-b.cost);const picked=[],seen=new Set();
-	for(const p of pool){const k=JSON.stringify(p.pose);if(seen.has(k))continue;seen.add(k);if(picked.every(q=>q.pose.reduce((s,v,i)=>s+Math.abs(v[0]-p.pose[i][0])+Math.abs(v[1]-p.pose[i][1])+(v[2]!==p.pose[i][2]?1:0),0)>1.5))picked.push(p);if(picked.length>=40)break}
+	for(const p of pool){const k=JSON.stringify(p.pose);if(seen.has(k))continue;seen.add(k);if(picked.every(q=>q.pose.reduce((s,v,i)=>s+Math.abs(v[0]-p.pose[i][0])+Math.abs(v[1]-p.pose[i][1])+(v[2]!==p.pose[i][2]?1:0),0)>1.5))picked.push(p);if(picked.length>=+(process.env.NPICK||40))break}
 	console.log("pool",pool.length,"routing",picked.length);
 	const rows=[];let best=null;
 	for(const p of picked){
 		const M=JSON.parse(JSON.stringify(base));PARTS.forEach((r,i)=>{const c=M.components.find(c=>c.ref===r);[c.x,c.y,c.a]=p.pose[i]});
-		const e=evaluate(M);rows.push({proxyCost:+p.cost.toFixed(2),poses:Object.fromEntries(PARTS.map((r,i)=>[r,p.pose[i]])),...e.row});console.log(JSON.stringify(e.row));
+		const e=evaluate(M,SHARE,VW);rows.push({proxyCost:+p.cost.toFixed(2),poses:Object.fromEntries(PARTS.map((r,i)=>[r,p.pose[i]])),...e.row});console.log(JSON.stringify(e.row));
 		if(!best||e.row.score<best.row.score)best={model:M,r:e.r,row:e.row};
 	}
-	fs.writeFileSync(path.join(__dirname,"0116-102-rebuild-step4-search.json"),JSON.stringify({schemaVersion:1,note:"焼きなまし10系統×40000手の上位を配線して比較。score=1000×未接続ネット数+配線長+2×ビア+4×(群の下端-8.05)。",rows},null,"\t")+"\n");
+	fs.writeFileSync(path.join(__dirname,out+"-search.json"),JSON.stringify({schemaVersion:1,note:"焼きなまし10系統×40000手の上位を配線して比較。score=1000×未接続ネット数+配線長+ビア重み×ビア+4×(群の下端-8.05)。",rows},null,"\t")+"\n");
 	writeCandidate({t:{model:best.model},r:best.r,row:{step:out,...best.row,fixed:["J1","U2"],xRangeFromCenter:[-5.08,5.08]}},path.join(__dirname,out));
 	gridImages(path.join(__dirname,out));
 	console.log("BEST",JSON.stringify(best.row),best.model.components.map(c=>[c.ref,c.x,c.y,c.a].join(" ")).join("; "));
