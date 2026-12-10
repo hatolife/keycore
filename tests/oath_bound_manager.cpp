@@ -91,7 +91,7 @@ void testBindings(){
 
 // 画面描画は別試験とし、Secureページの実API許可リストを通す。
 struct ApiUi { static constexpr bool OathEnabled=true; };
-struct ApiPort { bool trusted=true; std::uint32_t now=0; bool secureReady(){ return trusted; } std::uint32_t clock(){ return now; } };
+struct ApiPort { bool trusted=true, productReady=true; bool oathProductReady(){ return productReady; } std::uint32_t now=0; bool secureReady(){ return trusted; } std::uint32_t clock(){ return now; } };
 // 所有者関連の経路は本試験で直接処理せず、誤配送時には失敗する。
 ManagerHttpRoute otherRoute(ApiPort& port){
 	return {&port,[](const ManagerHttpRequest&){ return true; },[](void*,const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t&)->ManagerHttpStatus{ CHECK(false); return ManagerHttpStatus::Failed; },[](void*,const ManagerHttpPeer&,std::uint32_t){ return false; },[](void*,std::uint64_t,bool,std::uint32_t){},[](void*,std::uint64_t){}};
@@ -169,7 +169,7 @@ void testDerivedKey(){
 	const auto loadRoot=[&](SecretBuffer<32>& out){ std::copy_n(root.data(),root.size(),out.data()); return true; };
 	CHECK(lifecycle.unlockManager(1,now,guard,loadRoot));
 	using S=ManagerHttpStatus; using Http=OathManagerHttpRoute<Service,decltype(clock)>;
-	Http http(access,owner,lifecycle,coordinator,service,clock); ApiPort api; const auto otherApi=otherRoute(api); ManagerHttpSecureOwnerPage<ApiPort,ApiUi> page(access,api,otherApi,otherApi,otherApi,otherApi,http.route());
+	Http http(access,owner,lifecycle,coordinator,service,clock); ApiPort api; const auto otherApi=otherRoute(api); ManagerHttpProductOwnerPage<ApiPort,ApiUi> page(access,api,otherApi,otherApi,otherApi,otherApi,http.route());
 	std::array<std::uint8_t,128> reply{}; std::size_t written=0; std::array<std::uint8_t,8> token{}; const std::uint8_t unlock[]={7};
 	const auto call=[&](const char* path,const std::uint8_t* data,std::size_t size){ ++p.connection; api.now=now(); return page.api({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(data),size}},p,now(),reply.data(),reply.size(),written); };
 	const auto complete=[&](bool delivered=true){ api.now=now(); const bool ok=delivered && page.permit(p); page.responseComplete(p.connection,delivered); return ok; };
@@ -177,6 +177,12 @@ void testDerivedKey(){
 	const auto auth=[&](){ CHECK(call("/api/v1/oath-auth-begin",token.data(),8)==S::Ok && written==4); std::uint32_t attempt=0; for(unsigned i=0;i<4;++i){ attempt|=std::uint32_t(reply[i])<<(8*i); } CHECK(complete()); const auto ticket=coordinator.beginAuthentication(p.channel,p.transport,attempt,now()); CHECK(ticket && owner.complete(p.channel,attempt,true,now()) && coordinator.finishAuthentication(ticket,true)); };
 	const auto commit=[&](){ return call("/api/v1/oath-commit",token.data(),8); };
 	const auto state=[&](unsigned expected){ CHECK(call("/api/v1/oath-feature-status",nullptr,0)==S::Ok && written==1 && reply[0]==expected && complete()); };
+	api.productReady=false;
+	CHECK(call("/api/v1/oath-feature-status",nullptr,0)==S::Denied && !written);
+	api.productReady=true;
+	CHECK(call("/api/v1/oath-feature-status",nullptr,0)==S::Ok && written==1);
+	api.productReady=false; CHECK(!page.permit(p));
+	api.productReady=true; CHECK(!complete());
 	state(0); CHECK(call("/api/v1/oath-prepare",unlock,1)==S::Denied && !written); complete(); CHECK(lifecycle.configureFeature(true,false,{100000,200000})); state(1);
 	CHECK(call("/api/v1/oath-prepare",unlock,0)==S::Invalid); complete();
 	prepare(); CHECK(coordinator.physical(1,now())); CHECK(commit()==S::Denied && !lifecycle.featureLease(now())); complete();

@@ -748,11 +748,12 @@ struct RestoreCryptoPort {
 	Approval::CommittedEntry entry{};
 	std::uint32_t now=5;
 	unsigned calls=0,mode=0;
-	bool allowed=true,trusted=true;
+	bool allowed=true,trusted=true,productReady=true;
 	ManagerHistoryRestoreContext expected{},received{};
 	ManagerHistoryRestoreBackupGuard<Approval>* backupGuard=nullptr;
 	std::uint32_t clock(){ return now; }
 	bool secureReady(){ return trusted; }
+	bool historyRestoreProductReady(){ return productReady; }
 	bool restoreAllowed(const ManagerHistoryRestoreContext& context){ return allowed && trusted && context.valid() && context==expected && (!backupGuard || backupGuard->allowed(context,now,[&](){return trusted;})); }
 	template<class Visit> bool decryptSingle(const ManagerHistoryRestoreContext& context,const std::uint8_t* data,std::size_t n,Visit visit){
 		received=context; ++calls; if(!(context==expected)){ return false; } if(n!=3 || data[0]!=0xc3 || data[1]!=1 || data[2]!=42 || mode==1){ return false; }
@@ -806,14 +807,20 @@ void testRestoreHttp(){
 	CHECK(op("/api/v1/history-restore-commit")==H::Conflict && done()); CHECK(p.entries==p.leaves);
 	// 実復元サービスをSecureページの選択式Routerに接続し、個体信頼喪失による予約取消を検証する。
 	const ManagerHttpRoute inert{&crypto,[](const ManagerHttpRequest&){return true;},[](void*,const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t& n){ n=0; return H::Denied; },[](void*,const ManagerHttpPeer&,std::uint32_t){return false;},[](void*,std::uint64_t,bool,std::uint32_t){},[](void*,std::uint64_t){}};
-	ManagerHttpSecureOwnerPage<RestoreCryptoPort,RestoreEvalUi> page(access,crypto,inert,inert,inert,inert,{},{},{},route.route());
+	ManagerHttpProductOwnerPage<RestoreCryptoPort,RestoreEvalUi> page(access,crypto,inert,inert,inert,inert,{},{},{},route.route());
 	const char* path="/api/v1/history-restore-prepare"; imageWrite32(body.data(),f.store.revision()); crypto.expected.revision=f.store.revision();
 	auto pagePrepare=[&](){ ++peer.connection; return page.api({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(body.data()),body.size()}},peer,crypto.now,out.data(),out.size(),n); };
 	const auto savedOps=p.operations,cryptoCalls=crypto.calls;
 	crypto.trusted=false; CHECK(pagePrepare()==H::Denied && crypto.calls==cryptoCalls && !restore.pending()); crypto.trusted=true;
+	crypto.productReady=false; CHECK(pagePrepare()==H::Denied && crypto.calls==cryptoCalls && !restore.pending()); crypto.productReady=true;
 	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer) && crypto.calls==cryptoCalls+1);
 	crypto.trusted=false; CHECK(!page.permit(peer)); crypto.trusted=true; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true);
 	CHECK(!restore.pending() && p.operations==savedOps && f.store.revision()==2);
+	// 保護基盤が配送中に失効した場合は、製品ページ経由の予約を破棄する。
+	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer));
+	crypto.productReady=false; CHECK(!page.permit(peer)); crypto.productReady=true; CHECK(!page.permit(peer));
+	page.responseComplete(peer.connection,true);
+	CHECK(!restore.pending() && p.operations==savedOps && f.store.revision()==2 && !coordinator.writeActive());
 	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer)); page.channelClosed(peer.channel); CHECK(!restore.pending() && p.operations==savedOps && !coordinator.writeActive());
 	// 実Flashとの旧画像照合を上書きの復元許可へ接続する。暗号文の復号だけを模擬する。
 	owner.lock(); login(); ManagerHistoryRestoreBackupGuard<Approval> backupGuard(f.store,access,owner,coordinator,device); crypto.backupGuard=&backupGuard;
