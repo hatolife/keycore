@@ -124,3 +124,7 @@ source artifact 16346019554の変更前5ファイルのblobをmainと照合。�
 ## 2026-12-10 OATH実DOMと配信側回帰
 
 8e2cf53までの変更で生成されたOATH単独/全機能HTMLをChromium set_contentへ供給し、実際のスクリプトハッシュをmeta CSPで適用。非HTTPSで所有者ログインが無効であることを確認後、試験専用模擬クライアントをOATH画面に接続。実inputイベントによる旧候補確認の解除と新入力保持、表示用バイト列消去、画面終了時の未送信パスフレーズ消去と遅延コード破棄、外部通信/ページ例外なしを2構成でPASS。初回の試験コードは非同期関数を評価時に呼び出してしまい時間切れとなったため、代入を明示関数内に移して修正。通常のfile://や実HTTPSの受入とはしない。test-local.sh allに追加し、sh構文・issue索引正式再生成/--check合格（現行34f8cce）。GCC ASan/UBSan・厳格警告のC++所有者/OATH配信試験2/2 PASS。実機・製品統合・修正後ARM生成は残る。
+
+## 2026-12-10 秘密寿命改善後の固定依存OATH回帰
+
+7adbfaa/b1646ac/8e2cf53/7d6b81cの画面・クライアント変更後に、固定Mbed TLS tree 3a13c7bc778b6cb79a839bab2dfe5b01883f32caを照合し、scripts/test-oath-host.shをローカルで実行（GCC/Clang C++14厳格警告・ASan/UBSan）。各11/11、計22/22 PASS。OTP・レコードHMAC・Registry Vault・予約・Managerサービス・認証付きRegistry/Manager・HTTP・Paired codec・SS44 OATH周期6KRO/NKRO+FIDOを含む。source artifact 16346019554を基準とした作業コピーへ今回の変更を適用。現行mainとの差分に並行の通常設定JS/生成ヘッダーと履歴試験2ファイルがあるため、main全体の一致・全回帰とはしない。OATH関連ソースの差分と試験入力のblobを照合した。画面のNode6件・Chromium模擬通信2構成・C++配信2件の検証は0033参照。issue索引生成・--check（34f8cce）合格。実USB/HTTPS、ARM再生成、Secure有効化・実保護Store・実機の受入は未完了。状態・完了条件は維持する。

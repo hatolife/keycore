@@ -222,3 +222,7 @@ source artifact 16346019554（ZIP SHA256 bf05ec2f1205fd3f790cfd2f725d69b291909d5
 [0082](0082-history-capacity.md)の保存予約通信断復旧 0f46395 とC++結合回帰 250f134 を実施。source artifact 16345658199（内部SHA256合格）に今回の検証済み変更を反映したローカル作業コピーでGCC C++14・-Wall -Wextra -Werror・ASan/UBSanの共通139/139、SS44既定42/42、SS44全入力拡張49/49合格。Node KCHI v1/v2・Chromium DOM/CSP・生成HTML検査合格。現行main全体の完全一致は未確認。実機・実通信・固定上流製品試験・通常製品既定化は未受入。
 
 対象main 250f13451373d84da73a68ddc558529760f04458、生成commit 6ade097bb33b5bf47cb8cb416ebc469334ef4c2f、[run 48434113300](https://github.com/hatolife/keycore/actions/runs/48434113300)。全入力拡張・KCH v2・独立16/8KiBスタックの非計測評価UF2生成を要求。他の.ci要求ファイルを変更していないこと、対象ソースとの差が.ciのみであることを検査済み。記録時のrun状態: in_progress。生成物のチェックサム・資源・更新境界の再検証は未実施。実機受入や通常版既定化と区別する。チケット一覧は正式再生成・--checkで対象索引blob c3f6bacと一致、状態と進捗メタデータを変更しない。
+
+## 2026-12-10 秘密寿命改善後の固定依存OATH回帰
+
+7adbfaa/b1646ac/8e2cf53/7d6b81cの画面・クライアント変更後に、固定Mbed TLS tree 3a13c7bc778b6cb79a839bab2dfe5b01883f32caを照合し、scripts/test-oath-host.shをローカルで実行（GCC/Clang C++14厳格警告・ASan/UBSan）。各11/11、計22/22 PASS。OTP・レコードHMAC・Registry Vault・予約・Managerサービス・認証付きRegistry/Manager・HTTP・Paired codec・SS44 OATH周期6KRO/NKRO+FIDOを含む。source artifact 16346019554を基準とした作業コピーへ今回の変更を適用。現行mainとの差分に並行の通常設定JS/生成ヘッダーと履歴試験2ファイルがあるため、main全体の一致・全回帰とはしない。OATH関連ソースの差分と試験入力のblobを照合した。画面のNode6件・Chromium模擬通信2構成・C++配信2件の検証は0033参照。issue索引生成・--check（34f8cce）合格。実USB/HTTPS、ARM再生成、Secure有効化・実保護Store・実機の受入は未完了。状態・完了条件は維持する。
