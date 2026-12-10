@@ -1,0 +1,23 @@
+{
+  "source": "b58ace8809e4cd74eb1fa47a27c00151dfd5b767",
+  "kicad_version": "10.0.8",
+  "drc_mode": "refill zones; all-track errors; default project rules",
+  "current_violations_unconnected": [
+    1108,
+    38
+  ],
+  "trial_violations_unconnected": [
+    1108,
+    37
+  ],
+  "repair_order": [
+    "QSPI_SD0",
+    "QSPI_SCLK"
+  ],
+  "wide_endpoints": true,
+  "sd0_f_cu_length_mm": 3.4700253417340954,
+  "sclk_length_before_mm": 6.280693952523708,
+  "sclk_length_after_mm": 5.778888451828311,
+  "sd0_min_track_clearance_mm": 0.1156,
+  "selected": false
+}
