@@ -2,6 +2,12 @@
 
 2026-12-09。設計レビュー用・製造不可。設計方針の正本は [docs/rp2350ss-hardware.md](../../docs/rp2350ss-hardware.md)。
 
+## 回路図
+
+[回路図6シート（部品間を配線でつないだ図）](schematic/README.md)。端子接続案から生成し、描いた配線から接続を再構成して全262端子・61ネットの一致を検証済み。KiCad回路図化・ERC・メーカー資料との端子名照合は未完了（[0117](../../issue/0117-rp2350ss-schematic.md)）。
+
+[![MCU電源シート](schematic/sheet2-mcu-power.svg)](schematic/README.md)
+
 ## 現行14.8 mm RGB版・4層PCB
 
 ![RP2350ss RGB 4層部分配線](RP2350ss-14.8-rgb-layers.svg)

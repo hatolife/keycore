@@ -1,0 +1,51 @@
+{
+	"sheets": [
+		{
+			"no": 1,
+			"file": "sheet1-usb-power.svg",
+			"title": "USB-C 入力・ESD保護・5V/3V3 電源",
+			"wires": 32,
+			"pins": 46
+		},
+		{
+			"no": 2,
+			"file": "sheet2-mcu-power.svg",
+			"title": "RP2350A 電源系（U1B）・内蔵降圧レギュレータ・バイパス",
+			"wires": 27,
+			"pins": 52
+		},
+		{
+			"no": 3,
+			"file": "sheet3-mcu-core.svg",
+			"title": "RP2350A コア信号（U1C）: 水晶・リセット・SWDデバッグ・USB",
+			"wires": 15,
+			"pins": 28
+		},
+		{
+			"no": 4,
+			"file": "sheet4-qspi-flash.svg",
+			"title": "QSPI フラッシュ U2・BOOTSEL（U1D）",
+			"wires": 13,
+			"pins": 26
+		},
+		{
+			"no": 5,
+			"file": "sheet5-gpio-io.svg",
+			"title": "GPIO（U1A）・ピンヘッダ J2/J3・TRRS J4・RGB状態LED D2",
+			"wires": 45,
+			"pins": 79
+		},
+		{
+			"no": 6,
+			"file": "sheet6-secure-element.svg",
+			"title": "セキュアエレメント U3 と I2C プルアップ",
+			"wires": 7,
+			"pins": 31
+		}
+	],
+	"parts": 65,
+	"pins": 262,
+	"nets": 61,
+	"nc_pins": 16,
+	"errors": []
+}

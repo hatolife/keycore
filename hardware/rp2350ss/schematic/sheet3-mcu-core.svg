@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740">
+<style>
+.w{fill:none;stroke:#007a33;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sy{fill:none;stroke:#7a1010;stroke-width:1.4}
+.sb{fill:#fff8c8;stroke:#7a1010;stroke-width:1.4}
+.ic{fill:#fff8c8;stroke:#7a1010;stroke-width:1.6}
+.pl{stroke:#7a1010;stroke-width:1.4}
+.p{fill:none;stroke:#7a1010;stroke-width:1.6}
+.nc{fill:none;stroke:#2255cc;stroke-width:1.4}
+.jn{fill:#007a33}
+.tg{fill:#fff;stroke:#007a33;stroke-width:1.2}
+.blk{fill:none;stroke:#8a98b0;stroke-width:1;stroke-dasharray:6 4}
+.fr{fill:none;stroke:#555;stroke-width:1.2}
+text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-serif}
+.t{font-size:11px;fill:#222}
+.ref{font-size:11px;font-weight:bold;fill:#1a3a8a}
+.val{font-size:10px;fill:#555}
+.pn{font-size:8px;fill:#777}
+.pt{font-size:9.5px;fill:#222}
+.pw{font-size:10px;fill:#7a1010}
+.tgt{font-size:10px;fill:#006020}
+.n{font-size:10px;fill:#888}
+.bt{font-size:11px;fill:#5a6a88;font-weight:bold}
+.tb1{font-size:13px;font-weight:bold;fill:#111}
+.tb2{font-size:12px;fill:#222}
+.tb3{font-size:9.5px;fill:#777}
+</style>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect class="fr" x="10" y="10" width="1180" height="720"/>
+<rect class="fr" x="770" y="666" width="420" height="64"/>
+<text x="780" y="686" class="tb1">RP2350ss (SSS44) 回路図案  シート 3/6</text>
+<text x="780" y="706" class="tb2">RP2350A コア信号（U1C）: 水晶・リセット・SWDデバッグ・USB</text>
+<text x="780" y="723" class="tb3">製造不可・暫定。接続はpin-netlist-rgb-draft.txtと照合済み。</text>
+<rect class="blk" x="360" y="210" width="300" height="235" rx="6"/>
+<text x="368" y="439" class="bt" text-anchor="start">12MHz水晶 X1 と負荷容量</text>
+<rect class="blk" x="520" y="520" width="190" height="150" rx="6"/>
+<text x="528" y="664" class="bt" text-anchor="start">リセット SW2</text>
+<rect class="blk" x="900" y="230" width="280" height="100" rx="6"/>
+<text x="1172" y="324" class="bt" text-anchor="end">USBシリーズ抵抗 R3/R4</text>
+<rect class="ic" x="700" y="240" width="160" height="340"/>
+<text x="700" y="234" class="ref" text-anchor="start">U1C</text>
+<text x="734" y="234" class="val" text-anchor="start">RP2350A-A4 コア</text>
+<line class="pl" x1="680" y1="260" x2="700" y2="260"/>
+<text x="686" y="257" class="pn" text-anchor="start">21</text>
+<text x="705" y="263.5" class="pt" text-anchor="start">XIN</text>
+<line class="pl" x1="680" y1="360" x2="700" y2="360"/>
+<text x="686" y="357" class="pn" text-anchor="start">22</text>
+<text x="705" y="363.5" class="pt" text-anchor="start">XOUT</text>
+<line class="pl" x1="680" y1="460" x2="700" y2="460"/>
+<text x="686" y="457" class="pn" text-anchor="start">24</text>
+<text x="705" y="463.5" class="pt" text-anchor="start">SWCLK</text>
+<line class="pl" x1="680" y1="500" x2="700" y2="500"/>
+<text x="686" y="497" class="pn" text-anchor="start">25</text>
+<text x="705" y="503.5" class="pt" text-anchor="start">SWDIO</text>
+<line class="pl" x1="680" y1="560" x2="700" y2="560"/>
+<text x="686" y="557" class="pn" text-anchor="start">26</text>
+<text x="705" y="563.5" class="pt" text-anchor="start">RUN</text>
+<line class="pl" x1="880" y1="260" x2="860" y2="260"/>
+<text x="874" y="257" class="pn" text-anchor="end">52</text>
+<text x="855" y="263.5" class="pt" text-anchor="end">USB_DP</text>
+<line class="pl" x1="880" y1="300" x2="860" y2="300"/>
+<text x="874" y="297" class="pn" text-anchor="end">51</text>
+<text x="855" y="303.5" class="pt" text-anchor="end">USB_DM</text>
+<rect class="ic" x="440" y="320" width="100" height="60"/>
+<text x="440" y="314" class="ref" text-anchor="start">X1</text>
+<text x="466" y="314" class="val" text-anchor="start">ABM8-272-T3 / 12MHz</text>
+<line class="pl" x1="420" y1="340" x2="440" y2="340"/>
+<text x="426" y="337" class="pn" text-anchor="start">1</text>
+<text x="445" y="343.5" class="pt" text-anchor="start">in</text>
+<line class="pl" x1="560" y1="360" x2="540" y2="360"/>
+<text x="554" y="357" class="pn" text-anchor="end">3</text>
+<text x="535" y="363.5" class="pt" text-anchor="end">out</text>
+<line class="pl" x1="470" y1="400" x2="470" y2="380"/>
+<text x="473" y="398" class="pn" text-anchor="start">2</text>
+<text x="470" y="375" class="pt" text-anchor="middle">GND</text>
+<line class="pl" x1="510" y1="400" x2="510" y2="380"/>
+<text x="513" y="398" class="pn" text-anchor="start">4</text>
+<text x="510" y="375" class="pt" text-anchor="middle">GND</text>
+<path class="sy" d="M478,337V355M502,337V355M484,339H496V353H484Z"/>
+<polyline class="w" points="680,260 380,260 380,340 420,340"/>
+<polyline class="sy" points="620,260 620,287"/>
+<polyline class="sy" points="620,293 620,320"/>
+<polyline class="sy" points="611,287 629,287"/>
+<polyline class="sy" points="611,293 629,293"/>
+<text x="631" y="289" class="ref" text-anchor="start">C22</text>
+<text x="631" y="301" class="val" text-anchor="start">15p C0G</text>
+<polyline class="w" points="620,320 620,330"/>
+<g transform="translate(620,330) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<polyline class="sy" points="670,360 652,360"/>
+<polyline class="sy" points="628,360 610,360"/>
+<polygon class="sb" points="652,365 628,365 628,355 652,355"/>
+<text x="640" y="348" class="ref" text-anchor="middle">R14</text>
+<text x="640" y="380" class="val" text-anchor="middle">1k</text>
+<polyline class="w" points="680,360 670,360"/>
+<polyline class="w" points="610,360 560,360"/>
+<polyline class="sy" points="585,360 585,387"/>
+<polyline class="sy" points="585,393 585,420"/>
+<polyline class="sy" points="576,387 594,387"/>
+<polyline class="sy" points="576,393 594,393"/>
+<text x="596" y="389" class="ref" text-anchor="start">C23</text>
+<text x="596" y="401" class="val" text-anchor="start">15p C0G</text>
+<polyline class="w" points="585,420 585,430"/>
+<g transform="translate(585,430) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<polyline class="w" points="470,400 490,400 510,400"/>
+<g transform="translate(490,400) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<text x="400" y="252" class="n" text-anchor="start">XIN</text>
+<text x="575" y="352" class="n" text-anchor="middle">XTAL_OUT</text>
+<line class="sy" x1="630" y1="460" x2="619" y2="460"/>
+<circle class="sy" cx="619" cy="460" r="4"/>
+<text x="619" y="452" class="ref" text-anchor="middle">TP1</text>
+<polyline class="w" points="680,460 630,460"/>
+<line class="sy" x1="630" y1="500" x2="619" y2="500"/>
+<circle class="sy" cx="619" cy="500" r="4"/>
+<text x="619" y="492" class="ref" text-anchor="middle">TP2</text>
+<polyline class="w" points="680,500 630,500"/>
+<polyline class="sy" points="650,560 632,560"/>
+<polyline class="sy" points="608,560 590,560"/>
+<polygon class="sb" points="632,565 608,565 608,555 632,555"/>
+<text x="620" y="548" class="ref" text-anchor="middle">R15</text>
+<text x="620" y="580" class="val" text-anchor="middle">1k</text>
+<polyline class="w" points="680,560 650,560"/>
+<line class="sy" x1="665" y1="560" x2="665" y2="571"/>
+<circle class="sy" cx="665" cy="571" r="4"/>
+<text x="672" y="574" class="ref" text-anchor="start">TP7</text>
+<polyline class="sy" points="550,560 550,580"/>
+<polyline class="sy" points="550,600 550,620"/>
+<circle class="sy" cx="550" cy="580" r="2.2"/>
+<circle class="sy" cx="550" cy="600" r="2.2"/>
+<polyline class="sy" points="541,582 541,598"/>
+<polyline class="sy" points="541,590 547,590"/>
+<text x="561" y="589" class="ref" text-anchor="start">SW2</text>
+<text x="561" y="601" class="val" text-anchor="start">TS-1088-AR02016</text>
+<polyline class="w" points="590,560 550,560"/>
+<polyline class="w" points="550,620 550,630"/>
+<g transform="translate(550,630) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<text x="570" y="554" class="n" text-anchor="middle">RESET_SW</text>
+<polyline class="sy" points="970,260 952,260"/>
+<polyline class="sy" points="928,260 910,260"/>
+<polygon class="sb" points="952,265 928,265 928,255 952,255"/>
+<text x="940" y="248" class="ref" text-anchor="middle">R3</text>
+<text x="940" y="280" class="val" text-anchor="middle">27R</text>
+<polyline class="w" points="880,260 910,260"/>
+<polyline class="w" points="970,260 1000,260"/>
+<polygon class="tg" points="1000,260 1006,253 1057.4,253 1057.4,267 1006,267"/>
+<text x="1009" y="263" class="tgt" text-anchor="start">USB_D_P</text>
+<polyline class="sy" points="970,300 952,300"/>
+<polyline class="sy" points="928,300 910,300"/>
+<polygon class="sb" points="952,305 928,305 928,295 952,295"/>
+<text x="940" y="288" class="ref" text-anchor="middle">R4</text>
+<text x="940" y="320" class="val" text-anchor="middle">27R</text>
+<polyline class="w" points="880,300 910,300"/>
+<polyline class="w" points="970,300 1000,300"/>
+<polygon class="tg" points="1000,300 1006,293 1057.4,293 1057.4,307 1006,307"/>
+<text x="1009" y="303" class="tgt" text-anchor="start">USB_D_N</text>
+<text x="1070" y="264" class="n" text-anchor="start">← シート1 U5/J1</text>
+<circle class="jn" cx="585" cy="360" r="3"/>
+<circle class="jn" cx="620" cy="260" r="3"/>
+<circle class="jn" cx="665" cy="560" r="3"/>
+</svg>
