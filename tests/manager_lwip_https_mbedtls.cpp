@@ -6,6 +6,7 @@
 #include "manager_tls_identity_store_fixture.hpp"
 #include "manager_tls_registration_proof.hpp"
 #include "manager_http_route.hpp"
+#include "manager_http_history_restore.hpp"
 #include "bound_registry_records.hpp"
 #include "vault_key.hpp"
 #include "manager_vault_snapshot.hpp"
@@ -207,8 +208,9 @@ void testDeliveryRevoked(Random& rng,Identity& identity){
 	++f.trust; f.poll(); holdAck=false; CHECK(!connected && !listener && f.success==0 && f.failure==1 && f.retired==1 && f.access.mode()==ManagerMode::Restricted);
 }
 // 所有者機能はテスト専用のルートとし、ページ・ランタイム・TLSは製品実装を使用する。
-template<bool Oath> struct ProductUi {
+template<bool Oath,bool Restore> struct ProductUi {
 	static constexpr bool OathEnabled=Oath;
+	static constexpr bool HistoryRestoreEnabled=Restore;
 	static ManagerUiResult render(const ManagerHttpRequest&,ManagerAccess&,ManagerTransport,bool,std::uint64_t,std::uint32_t,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView*){
 		const auto size=std::strlen(csrf);
 		if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,size,nullptr,out,cap,n) || size>cap-n){ return ManagerUiResult::TooSmall; }
@@ -287,33 +289,82 @@ struct ProductOathFixture {
 	}
 };
 
-template<class IdentityPort,bool Oath> struct ProductFixture {
+// 通信の配送境界だけを評価する。暗号文の完全性・実SS44履歴は別の結合試験で検証する。
+struct ProductRestoreStore {
+	using HistoryPayload=std::array<std::uint8_t,1>;
+	enum class Result { Idle,Pending,Saved,Unchanged,Denied,Busy,Invalid,StorageError,Aborted,Conflict,CommitUncertain };
+	struct ImportPreview {
+		struct Entry { HistoryResizeEntry info{}; std::array<std::uint8_t,32> name{}; std::size_t nameLength=0; };
+		struct Limits { unsigned history=0,profiles=0; };
+		std::array<Entry,1> before{},after{};
+		Limits beforeLimits{},afterLimits{};
+		std::uint32_t revision=0;
+		std::size_t beforeCount=0,afterCount=0,beforeBytes=0,afterBytes=0;
+	};
+	std::uint32_t revision=1;
+	unsigned writes=0;
+	bool staged=false;
+	void cancelHistory(){ staged=false; }
+	template<class Guard> HistoryImportStatus prepareHistoryImport(const HistoryResizeContext& ctx,const HistoryPayload& image,std::uint32_t destination,ImportPreview& preview,std::uint64_t& id,Guard permitted){
+		CHECK(ctx.revision==revision && image[0]==42 && !destination && permitted()); preview.revision=revision; id=1; return HistoryImportStatus::Ready;
+	}
+	template<class Guard> Result confirmHistoryImport(const HistoryResizeContext&,std::uint64_t id,bool confirmed,Guard permitted){
+		CHECK(id==1 && confirmed && permitted() && !staged); staged=true; return Result::Pending;
+	}
+	template<class Guard,class NoApply> Result advanceHistory(Guard permitted,NoApply activate){
+		CHECK(staged && !activate().allowed);
+		if(!permitted()){ staged=false; return Result::Aborted; }
+		staged=false; ++writes; ++revision; return Result::Saved;
+	}
+};
+struct ProductRestoreFixture {
+	static constexpr std::uint64_t Device=42;
+	ManagerOwnerSession owner;
+	ManagerWriteCoordinator coordinator;
+	ProductRestoreStore store;
+	bool permitWrite=true;
+	unsigned permissionChecks=0;
+	ManagerHistoryBackupRestore<ProductRestoreStore> restore;
+	ManagerHttpHistoryRestore<ProductRestoreStore,ProductRestoreFixture> route;
+	explicit ProductRestoreFixture(ManagerAccess& access):owner(access),coordinator(access,owner),restore(store,access,coordinator,Device),route(restore,access,owner,*this){}
+	std::uint32_t clock(){ return 1; }
+	bool restoreAllowed(const ManagerHistoryRestoreContext& ctx){ return ctx.valid() && ctx.device==Device && ctx.revision==store.revision && !ctx.destination; }
+	template<class Visit> bool decryptSingle(const ManagerHistoryRestoreContext& ctx,const std::uint8_t* bytes,std::size_t size,Visit visit){
+		return restoreAllowed(ctx) && size==1 && bytes[0]==0xc3 && visit(ProductRestoreStore::HistoryPayload{{42}});
+	}
+};
+template<class IdentityPort,bool Oath,bool Restore> struct ProductFixture {
 	Random& rng;
 	ManagerTlsMbedTls& tls;
 	netif management{};
 	ManagerAccess access{{false,true,false}};
 	ProductRouteProbe enroll,auth,vault,recover;
 	ProductOathFixture oath{access};
+	ProductRestoreFixture history{access};
 	std::uint32_t clock(){ return 1; }
 	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
 	bool secureReady(){ return true; }
 	bool oathProductReady(){ return oath.store.generation!=0; }
+	bool historyRestoreProductReady(){ return Restore; }
 	// Basic経路はこの構成では選択できない。
 	bool render(const ManagerHttpRequest&,const ManagerHttpPeer&,const char*,char*,std::size_t,std::size_t&,ManagerHttpView*){ CHECK(false); return false; }
 	ManagerHttpStatus api(const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t&){ CHECK(false); return ManagerHttpStatus::Denied; }
 	bool permit(const ManagerHttpPeer&){ CHECK(false); return false; }
 	void responseComplete(std::uint64_t,bool){ CHECK(false); }
 	void channelClosed(std::uint64_t){ CHECK(false); }
-	using Page=ManagerHttpProductOwnerPage<ProductFixture,ProductUi<Oath>>;
-	Page page{access,*this,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route.route()};
+	using Page=ManagerHttpProductOwnerPage<ProductFixture,ProductUi<Oath,Restore>>;
+	Page page{access,*this,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route.route(),{},{},history.route.route()};
 	ManagerLwipProductRuntime<ProductFixture,Page,IdentityPort,Bio,5120,5120,113,73> runtime;
 	ProductFixture(Random& r,IdentityPort& identity):rng(r),tls(identity.tls()),runtime(access,*this,page,identity,management,"keycore.test","http://keycore.test","https://keycore.test",1024){
 		management.ip_addr.addr=1; if(Oath){ oath.provision(); } poll(); CHECK(access.select(ManagerMode::Secure,true)); poll(); CHECK(listener);
 	}
-	void poll(){ runtime.poll(1,true); }
+	void poll(){
+		if(Restore){ runtime.pollWithHistoryRestore(1,true,history.route,[&](){ ++history.permissionChecks; return history.permitWrite; }); }
+		else{ runtime.poll(1,true); }
+	}
 	void accept(){ CHECK(listener && !connected && wire.empty() && !inbound && !unacked); connected=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,connected,ERR_OK)==ERR_OK); ingress=nullptr; }
 };
-template<bool Oath> void testStoredProduct(Random& rng,Identity& authority){
+template<bool Oath,bool Restore=false> void testStoredProduct(Random& rng,Identity& authority){
 	using Store=ManagerTlsIdentityStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,VaultMbedTlsAead>;
 	const auto random=mbedtls_ctr_drbg_random; constexpr std::uint64_t device=42;
 	ManagerTlsIdentityCandidate generated(device);
@@ -337,7 +388,7 @@ template<bool Oath> void testStoredProduct(Random& rng,Identity& authority){
 	Store::Log reboot(flash,auth,anchor); Store restored(reboot,aead,device);
 	ManagerLwipStoredIdentity<Store,Provisioning> identity(restored,provisioning,device,random,&rng.rng);
 	CHECK(identity.restore(record,protection) && identity.trustGeneration()==1);
-	ProductFixture<decltype(identity),Oath> f(rng,identity);
+	ProductFixture<decltype(identity),Oath,Restore> f(rng,identity);
 	std::string response;
 	f.accept(); { Client client(f,ca,"192.168.7.1"); handshake(f,client);
 		response=request(f,client,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n",[](){ return !connected; }); }
@@ -349,6 +400,78 @@ template<bool Oath> void testStoredProduct(Random& rng,Identity& authority){
 	const auto postDelivered=[&](const char* path,const std::string& body){
 		f.accept(); Client client(f,ca,"192.168.7.1"); handshake(f,client); return request(f,client,messageFor(path,body),[](){ return !connected; });
 	};
+	if(Restore){
+		bool revoke=false;
+		auto& h=f.history;
+		const auto body=[](const std::string& response){
+			const auto at=response.find("\r\n\r\n"); CHECK(at!=std::string::npos && response.find("200 OK")!=std::string::npos); return response.substr(at+4);
+		};
+		std::string input(9,'\0'); input[0]=1; input[8]=static_cast<char>(0xc3);
+		CHECK(postDelivered("history-restore-prepare",input).find("403 Forbidden")!=std::string::npos);
+		CHECK(postDelivered("owner-login-begin","").find("200 OK")!=std::string::npos);
+		const auto channel=f.auth.peer.channel;
+		const auto login=h.owner.beginLogin(channel,ManagerTransport::VerifiedHttps,1);
+		CHECK(login && h.owner.complete(channel,login,true,1));
+		for(unsigned attempt=1;attempt<=3;++attempt){
+			const auto beforeWrites=h.store.writes,beforeRevision=h.store.revision,beforeChecks=h.permissionChecks;
+			input[0]=static_cast<char>(beforeRevision);
+			const auto preview=body(postDelivered("history-restore-prepare",input));
+			CHECK(preview.size()==32 && preview.compare(0,4,"KCRP")==0);
+			const auto id=preview.substr(8,8);
+			const auto proof=body(postDelivered("history-restore-auth-begin",id));
+			CHECK(proof.size()==4);
+			std::uint32_t proofId=0; for(unsigned i=0;i<4;++i){ proofId|=std::uint32_t(static_cast<unsigned char>(proof[i]))<<(8*i); }
+			CHECK(proofId && h.owner.complete(channel,proofId,true,1) && h.coordinator.physical(attempt,1));
+			h.permitWrite=attempt!=2;
+			revoke=attempt==3;
+			f.accept(); { Client c(f,ca,"192.168.7.1"); handshake(f,c);
+				CHECK(connected && !unacked && wire.empty());
+				connected->sndbuf=512; // HTTPS応答全体を受け取ってもACKを保留できるようにする。
+				const auto req=messageFor("history-restore-commit",id);
+				bool written=false;
+				for(unsigned i=0;i<20000 && !h.restore.writing();++i){
+					if(!written){
+						const auto n=mbedtls_ssl_write(&c.ssl,reinterpret_cast<const unsigned char*>(req.data()),req.size());
+						CHECK(Client::pending(n) || n==static_cast<int>(req.size())); written=n>0;
+					}
+					f.poll();
+				}
+				CHECK(written && connected && h.restore.writing() && h.store.staged);
+				holdAck=true;
+				std::string reply; bool closed=false;
+				for(unsigned i=0;i<20000 && !closed;++i){
+					unsigned char data[101];
+					const auto n=mbedtls_ssl_read(&c.ssl,data,sizeof(data));
+					if(n>0){ reply.append(reinterpret_cast<const char*>(data),static_cast<std::size_t>(n)); }
+					else{ CHECK(Client::pending(n) || n==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY); closed=n==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY; }
+					f.poll();
+					CHECK(h.store.writes==beforeWrites && h.store.revision==beforeRevision && h.permissionChecks==beforeChecks);
+					// 模擬TCP窓のため、HTTP本文を読めた時点で最後のACKを止める。
+					if(!reply.empty() && reply.back()==1){ break; }
+				}
+				CHECK(connected && unacked && body(reply)==std::string(1,1));
+				if(revoke){ trusted=false; f.poll(); holdAck=false; }
+				else{
+					holdAck=false; releaseAck();
+					for(unsigned i=0;i<20000 && connected;++i){
+						f.poll(); if(!closed){ unsigned char data[101]; const auto n=mbedtls_ssl_read(&c.ssl,data,sizeof(data)); CHECK(Client::pending(n) || n==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY); closed=n==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY; }
+					}
+					CHECK(closed);
+				}
+			}
+			CHECK(!connected && !h.restore.pending() && !h.store.staged && !h.coordinator.writeActive());
+			const unsigned saved=attempt==1?1:0;
+			CHECK(h.store.writes==beforeWrites+saved && h.store.revision==beforeRevision+saved);
+			if(revoke){
+				CHECK(!listener && !h.owner.sessionId(channel,1) && h.permissionChecks==beforeChecks);
+			}else{
+				CHECK(h.permissionChecks>beforeChecks && body(postDelivered("history-restore-status",id))==std::string(1,saved?2:8));
+			}
+		}
+		mbedtls_x509_crt_free(&ca);
+		return;
+	}
+
 	std::string post=messageFor("owner-login-begin","");
 	ManagerWriteTarget target{};
 	if(Oath){
@@ -385,4 +508,4 @@ template<bool Oath> void testStoredProduct(Random& rng,Identity& authority){
 }
 
 }
-int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
+int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); testStoredProduct<false,true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
