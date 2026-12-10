@@ -78,6 +78,14 @@ KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_fil
 
 Linuxの全体回帰に実ブラウザーとGnuPGの往復を含める場合は `KEYCORE_REQUIRE_GPG_BROWSER=1` と `KEYCORE_OPENPGP_PACKAGE` を設定して `sh scripts/test-local.sh all` を実行する。無指定ではブラウザー内だけを検証し、GnuPG相互運用をSKIPと表示する。限定試験を再実行する場合は上記の `test_recovery_file.py` をオプションなしで実行する。試験用の使い捨て鍵リングを使用する。
 
+gpg-agentを起動できないLinuxでも、GnuPGで試験公開鍵宛てに暗号化し、復旧HTMLで開く片方向だけは確認できる。
+
+```sh
+KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_file.py --gpg-public-encrypt-only --report ./recovery-gpg-public.json
+```
+
+報告値 `PUBLIC_ENCRYPT_ONLY_PASS` は公開鍵暗号化のGnuPG → Chromiumだけを示す。GnuPG側の復号・パスフレーズ暗号化や `KEYCORE_REQUIRE_GPG_BROWSER=1` の代替にはならない。
+
 Windowsネイティブの実行確認（PowerShell、リポジトリ直下、固定パッケージを配置してから）:
 
 ```powershell

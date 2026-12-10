@@ -347,3 +347,7 @@ Linuxの集約回帰に `KEYCORE_REQUIRE_GPG_BROWSER=1` を追加し、実Chromi
 固定Mbed TLSの実AES-GCMとManagerHistoryTransferで、旧バックアップの照合と新しいKCEの復元を確認。未配送・認証タグ不一致・再利用・失効した信頼世代ではFlashを書き換えない。有効な転送は再認証・物理承認・応答配送完了を経て新改訂を保存した。GCCとClang 19のASan/UBSan付き試験、暗号ライブラリ指定なしの既存GCC構成が合格。鍵配送、TLS信頼、Flashと物理確認は試験用のため、製品鍵配備や実機検証は未完了。通常版の設定は変更しない。
 
 実AES-GCMのSS44結合試験を `scripts/test-manager-credential-host.sh` から実行する。固定Mbed TLSのソース・同版のlibmbedcryptoを指定する既存の実行方法を維持し、GCC・Clangごとに分離したホストビルドで対象CTestを必須実行する。追加したステップをGCC・Clang 19でそれぞれ動かして合格。Windows復旧・GnuPGとの相互運用を代替しない。
+
+## 2026-12-10 LinuxでのGnuPG公開鍵暗号化から復旧HTMLへの片方向試験
+
+GnuPG 2.4.7の公開鍵暗号化と、固定OpenPGP.js 6.3.3を収録したChromium 156のオフライン復旧HTMLを結合。復旧画面が生成した合成公開鍵でGnuPGが暗号化し、対応する保護付き合成秘密鍵で当該画面が復号し、選択項目と元データの全バイト一致を確認した。秘密鍵はGnuPGへ渡していない。通常のブラウザー内試験も合格。報告の値は `PUBLIC_ENCRYPT_ONLY_PASS` とし、双方向合格と区別する。無指定の双方向試験はgpg-agentのソケット作成が実行環境で拒否されて未合格、合格報告は生成されない。今回の作業ではWindows実行と実機を対象外とし、結果を改めない。

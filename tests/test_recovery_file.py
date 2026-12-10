@@ -22,11 +22,14 @@ from test_credential_inventory import record
 
 def main():
 	parser = argparse.ArgumentParser(description=__doc__)
-	parser.add_argument('--browser-only', action='store_true', help='Exercise real Chromium/OpenPGP.js cryptography without GnuPG interoperability.')
+	mode_group = parser.add_mutually_exclusive_group()
+	mode_group.add_argument('--browser-only', action='store_true', help='Exercise real Chromium/OpenPGP.js cryptography without GnuPG interoperability.')
+	mode_group.add_argument('--gpg-public-encrypt-only', action='store_true', help='Verify GnuPG public-key encryption into Chromium without an agent; not the full interoperability test.')
 	parser.add_argument('--require-windows', action='store_true', help='Reject Linux/WSL and other platforms before running the browser.')
 	parser.add_argument('--report', type=Path, help='Write a new JSON report only if the selected test actually passes.')
 	args = parser.parse_args()
-	browser_only = args.browser_only
+	full_gpg = not (args.browser_only or args.gpg_public_encrypt_only)
+	public_gpg = args.gpg_public_encrypt_only
 	system = platform.system()
 	if args.require_windows and system != 'Windows':
 		parser.error(f'Windows native Python required; detected {system}')
@@ -40,7 +43,7 @@ def main():
 		html_bytes = build(Path(os.environ['KEYCORE_OPENPGP_PACKAGE']))
 		html.write_bytes(html_bytes)
 		home = root / 'gnupg'
-		if not browser_only:
+		if full_gpg or public_gpg:
 			home.mkdir(mode=0o700)
 		def gpg(options, data):
 			# 固定の試験用パスフレーズと架空データのみを使用する。
@@ -62,7 +65,7 @@ def main():
 				expect(page.locator('#input')).to_be_enabled()
 				inventory = dict(version=1, items=[record()])
 				plain = export(['keyboard', 'inventory'], History(image(4), '試験', saved_at=DATE), inventory)
-				if browser_only:
+				if not full_gpg:
 					cipher = bytes(page.evaluate('async ([plain, pass])=>Array.from(await RecoveryCrypto.encrypt(Uint8Array.from(plain),[],pass))', [list(plain), password]))
 				else:
 					cipher = gpg(['--passphrase', password, '--rfc4880', '--cipher-algo', 'AES256', '--compress-algo', 'none', '--output', '-', '--symmetric'], plain)
@@ -99,7 +102,7 @@ def main():
 				page.get_by_role('button', name='選択範囲を暗号化して出力').click()
 				expect(page.locator('#download a')).to_have_count(1, timeout=60000)
 				partial = download('#download a')
-				if browser_only:
+				if not full_gpg:
 					recovered = bytes(page.evaluate('async ([cipher, pass])=>Array.from(await RecoveryCrypto.decrypt(Uint8Array.from(cipher),"passphrase",pass))', [list(partial), password]))
 				else:
 					recovered = gpg(['--passphrase', password, '--output', '-', '--decrypt'], partial)
@@ -109,20 +112,40 @@ def main():
 				expect(page.locator('#output')).to_be_enabled(timeout=60000)
 				expect(page.get_by_label('キーマップ履歴')).to_have_count(0)
 				page.locator('#clear').click()
+				if public_gpg:
+					# 一時領域の合成公開鍵だけをGnuPGへ渡す。秘密鍵をGnuPGへ渡さない。
+					recipient = root / 'recipient.asc'
+					recipient.write_bytes(public)
+					incoming = gpg(['--no-autostart', '--recipient-file', str(recipient), '--rfc4880',
+									'--cipher-algo', 'AES256', '--compress-algo', 'none', '--output', '-', '--encrypt'], plain)
+					open_backup(incoming, 'key', key_password, private)
+					expect(page.locator('#output')).to_be_enabled(timeout=60000)
+					expect(page.get_by_label('キーマップ履歴')).to_have_count(1)
+					expect(page.get_by_label('認証情報台帳')).to_have_count(1)
+					decoded = bytes(page.evaluate(
+						'async ([cipher, pass, key])=>Array.from(await RecoveryCrypto.decrypt(Uint8Array.from(cipher),"key",pass,Uint8Array.from(key)))',
+						[list(incoming), key_password, list(private)]))
+					assert decoded == plain
+					page.locator('#clear').click()
 				expect(page.locator('#preview')).to_be_empty()
 				assert not any(url.startswith(('http:', 'https:', 'ws:', 'wss:')) for url in requests)
 				browser.close()
 		finally:
-			if not browser_only:
+			if full_gpg:
 				subprocess.run(['gpgconf', '--homedir', str(home), '--kill', 'all'], capture_output=True)
-	mode = 'OpenPGP.js only; no GnuPG interoperability' if browser_only else 'GnuPG interoperability'
+	if full_gpg:
+		mode, gpg_result = 'GnuPG interoperability', 'PASS'
+	elif public_gpg:
+		mode, gpg_result = 'GnuPG public-key encrypt → Chromium only', 'PUBLIC_ENCRYPT_ONLY_PASS'
+	else:
+		mode, gpg_result = 'OpenPGP.js only; no GnuPG interoperability', 'NOT_RUN'
 	if args.report:
 		with args.report.open('x', encoding='utf-8') as output:
 			json.dump({
 				'schema': 1, 'result': 'PASS', 'utc': datetime.now(timezone.utc).isoformat(),
 				'platform': system, 'browser': 'chromium', 'browser_version': browser_version,
 				'html_sha256': hashlib.sha256(html_bytes).hexdigest(),
-				'gpg_browser_interop': 'NOT_RUN' if browser_only else 'PASS',
+				'gpg_browser_interop': gpg_result,
 				'scope': 'offline_file_url_only'
 			}, output, indent=2)
 			output.write('\n')
