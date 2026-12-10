@@ -27,10 +27,27 @@ function panelLayers(name){
 	if(/-front/.test(name))return ["assembly"];
 	const m=name.match(/-layer-([a-d])/);return m?[["F.Cu","In1.Cu","In2.Cu","B.Cu"]["abcd".indexOf(m[1])]]:[];
 }
+// KiCad風に、配線上へネット名を小さく書く。ネットごとに長い線分から最大3か所、文字が収まる長さの線分に線分方向で描く。
+function netLabels(R,lay){
+	const FS=.3,CW=.6*FS,by={};
+	for(const t of R.tracks){if(t.layer!==lay)continue;const l=Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1]);if(l>.2)(by[t.net]??=[]).push({t,l})}
+	let s='<g class="netlabel" font-family="sans-serif" font-size="'+FS+'" text-anchor="middle" fill="#ffffff" stroke="#10201c" stroke-width=".07" paint-order="stroke">';
+	for(const [n,arr] of Object.entries(by)){
+		arr.sort((a,b)=>b.l-a.l);const need=n.length*CW+.1;let used=[],cnt=0;
+		for(const {t,l} of arr){
+			if(cnt>=3)break;if(l<need&&cnt>0)break;
+			const mx=(t.a[0]+t.b[0])/2,my=(t.a[1]+t.b[1])/2;
+			if(used.some(u=>Math.hypot(u[0]-mx,u[1]-my)<need))continue;
+			let ang=Math.atan2(t.b[1]-t.a[1],t.b[0]-t.a[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<=-90)ang+=180;
+			s+=`<text transform="translate(${mx.toFixed(3)} ${my.toFixed(3)}) rotate(${ang.toFixed(1)})" y="${(FS*.35).toFixed(3)}">${n}</text>`;used.push([mx,my]);cnt++;
+		}
+	}
+	return s+"</g>";
+}
 function critGroup(R,layer,legend){
 	const lay=layer==="assembly"?"F.Cu":layer;let s='<g class="crit" fill="none" stroke-linecap="round">';
 	for(const t of R.tracks){const c=critClass(t.net);if(!c||t.layer!==lay)continue;s+=`<path d="M${t.a[0]} ${t.a[1]}L${t.b[0]} ${t.b[1]}" stroke="${c}" stroke-width="${t.width}" stroke-opacity=".95"/>`}
-	s+="</g>";
+	s+="</g>"+netLabels(R,lay);
 	if(legend)s+=`<g font-family="sans-serif" font-size=".5"><rect x="0" y="62.9" width=".9" height=".35" fill="#e60000"/><text x="1.1" y="63.2">差動・高速</text><rect x="5.2" y="62.9" width=".9" height=".35" fill="#ff8c00"/><text x="6.3" y="63.2">パスコン等</text></g>`;
 	return s;
 }
