@@ -16,11 +16,11 @@ function repairCC(model,baseline,routeModel){
 	const fixed=t=>!["CC1","CC2","GND"].includes(t.net);
 	for(const k of ["tracks","vias"])if(JSON.stringify(baseline[k].filter(fixed))!==JSON.stringify(R[k].filter(fixed)))throw Error("non-target copper changed");
 	const previous=R;
-	const first=R.tracks.findIndex(t=>t.net==="CC1"&&t.layer==="F.Cu"&&same(t.a,[8.9,6.5]));
-	const oldPoints=[[8.9,6.5],[9.2,6.5],[9.9,5.8],[10,5.8],[10.1,5.7],[11.2,5.7],[11.3,5.6],[11.4,5.6]];
+	const first=R.tracks.findIndex(t=>t.net==="CC1"&&t.layer==="F.Cu"&&same(t.a,[8.65,7.32]));
+	const oldPoints=[[8.65,7.32],[8.7,7.3],[8.8,7.2],[8.8,6.6],[8.9,6.5],[9.2,6.5],[9.9,5.8],[10,5.8],[10.1,5.7],[11.2,5.7],[11.3,5.6],[11.4,5.6],[11.5,5.5],[12,5.5],[12.2,5.7],[12.3,5.7],[12.3,5.8],[12.4,5.9],[12.4,6.6],[13,7.2],[13,7.25]];
 	const path=R.tracks.slice(first,first+oldPoints.length-1);
-	if(first<0||path.length!==7||!path.every((t,i)=>t.net==="CC1"&&t.layer==="F.Cu"&&t.width===.1&&same(t.a,oldPoints[i])&&same(t.b,oldPoints[i+1])))throw Error("unexpected CC1 NPTH baseline");
-	const points=[[8.9,6.5],[9.1,6.5],[10,5.6],[11.4,5.6]];
+	if(first<0||path.length!==oldPoints.length-1||!path.every((t,i)=>t.net==="CC1"&&t.layer==="F.Cu"&&t.width===.1&&same(t.a,oldPoints[i])&&same(t.b,oldPoints[i+1])))throw Error("unexpected CC1 NPTH baseline");
+	const points=[[8.65,7.32],[8.65,6.82],[8.74,6.73],[8.74,6.635],[8.875,6.5],[9.1,6.5],[10.13,5.47],[12.45,5.47],[12.45,6.7],[13,7.25]];
 	const tracks=R.tracks.slice();
 	tracks.splice(first,path.length,...points.slice(0,-1).map((a,i)=>({...path[0],a,b:points[i+1]})));
 	R=routeModel(M,{...R,tracks},0,null,false,{repairNets:[]});
