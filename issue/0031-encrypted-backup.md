@@ -345,3 +345,5 @@ Linuxの集約回帰に `KEYCORE_REQUIRE_GPG_BROWSER=1` を追加し、実Chromi
 ## 2026-12-10 実AES-GCMによるSS44バックアップ復元の結合回帰
 
 固定Mbed TLSの実AES-GCMとManagerHistoryTransferで、旧バックアップの照合と新しいKCEの復元を確認。未配送・認証タグ不一致・再利用・失効した信頼世代ではFlashを書き換えない。有効な転送は再認証・物理承認・応答配送完了を経て新改訂を保存した。GCCとClang 19のASan/UBSan付き試験、暗号ライブラリ指定なしの既存GCC構成が合格。鍵配送、TLS信頼、Flashと物理確認は試験用のため、製品鍵配備や実機検証は未完了。通常版の設定は変更しない。
+
+実AES-GCMのSS44結合試験を `scripts/test-manager-credential-host.sh` から実行する。固定Mbed TLSのソース・同版のlibmbedcryptoを指定する既存の実行方法を維持し、GCC・Clangごとに分離したホストビルドで対象CTestを必須実行する。追加したステップをGCC・Clang 19でそれぞれ動かして合格。Windows復旧・GnuPGとの相互運用を代替しない。
