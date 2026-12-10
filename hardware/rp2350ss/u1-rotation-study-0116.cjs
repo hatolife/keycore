@@ -16,6 +16,6 @@ function main(){
 		row.placement=Object.fromEntries(t.model.components.filter(c=>c.y<t.model.cut).map(c=>[c.ref,[c.x,c.y,c.a]]));
 		rows.push(row);console.log(dy,dx,row.plain.nonGroundComplete,row.plain.incompleteKeyNets.join(" "),"|",row.priority.nonGroundComplete,row.priority.incompleteKeyNets.join(" "));
 	}
-	fs.writeFileSync(path.join(__dirname,"0116-u1-rotation-study.json"),JSON.stringify({schemaVersion:1,width:base.width,note:"U1 rotated -45->0 deg (principle change, user decision required); greedy placement; provisional lands; not adopted; no formal DRC",rows},null,"\t")+"\n");
+	fs.writeFileSync(path.join(__dirname,"0116-087-u1-rotation-study.json"),JSON.stringify({schemaVersion:1,width:base.width,note:"U1 rotated -45->0 deg (principle change, user decision required); greedy placement; provisional lands; not adopted; no formal DRC",rows},null,"\t")+"\n");
 }
 main();

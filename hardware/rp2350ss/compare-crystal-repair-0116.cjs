@@ -10,7 +10,7 @@ function main(){
 		rows.push({nets,nonGroundComplete:v.nonGroundComplete,baselineComplete:R.validation.nonGroundComplete,validationErrors:bad,crystalIntrusions:auditRouting(M,r).crystalSignalIntrusions.length,baselineIntrusions:base,perNet:Object.fromEntries(nets.map(n=>[n,{before:stat(R,n),after:stat(r,n)}])),segments:r.tracks.length,vias:r.vias.length});
 	}
 	const out={schemaVersion:1,note:"protectCrystal=0.5mm margin around X1/C22/C23/R14; local repair only; not adopted; no formal DRC",rows};
-	fs.writeFileSync(path.join(__dirname,"0116-crystal-repair-compare.json"),JSON.stringify(out,null,"\t")+"\n");
+	fs.writeFileSync(path.join(__dirname,"0116-084-crystal-repair-compare.json"),JSON.stringify(out,null,"\t")+"\n");
 	for(const x of rows)console.log(x.nets.join(),x.nonGroundComplete,x.crystalIntrusions,JSON.stringify(x.perNet));
 }
 function stat(r,n){

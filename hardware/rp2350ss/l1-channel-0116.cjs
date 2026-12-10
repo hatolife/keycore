@@ -1,7 +1,7 @@
 // 0116: ポート隙間回避候補を起点に、R4をR3の高さへ上げL1の姿勢/位置・C12の向きを変えて、U4下の配線通路が空くかを再配線で比較する。現行PCBは変更しない。製造不可。
 const fs=require("node:fs"),path=require("node:path");
 const {routeModel}=require("./route-rgb-draft.cjs"),{auditRouting}=require("./audit-routing-0116.cjs"),{portGapViolations,courtyard}=require("./port-gap-0116.cjs"),{writeCandidate}=require("./u1-port-clear-0116.cjs");
-const SRC=path.join(__dirname,"0116-u1-port-clear-candidate"),HALF=.9;
+const SRC=path.join(__dirname,"0116-089-u1-port-clear-candidate"),HALF=.9;
 const CHECKS=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"];
 function overlaps(M,refs){
 	// 変更部品と他部品の暫定実装領域（外接矩形）の重なりを検出する。0.05 mmまでの接触は許容する。
@@ -37,7 +37,7 @@ function main(){
 		const better=e=>e.nonGroundComplete>best.row.nonGroundComplete||(e.nonGroundComplete===best.row.nonGroundComplete&&(e.minRemaining<best.row.minRemaining||(e.minRemaining===best.row.minRemaining&&e.vias<best.row.vias)));
 		if(clean&&v.label==="grid"&&(!best||better(row)))best={t:{model:M},r,row};
 	}
-	fs.writeFileSync(path.join(__dirname,wide?"0116-l1-channel-wide-sweep.json":"0116-l1-channel-sweep.json"),JSON.stringify({schemaVersion:1,note:"R4をR3の高さへ、L1姿勢/位置・C12向きの掃引。空配線から再配線。採用なし、正式DRC未実施。",rows},null,"\t")+"\n");
-	if(best){writeCandidate(best,path.join(__dirname,wide?"0116-l1-channel-wide-candidate":"0116-l1-channel-candidate"));console.log("BEST",JSON.stringify(best.row))}else console.log("no clean candidate");
+	fs.writeFileSync(path.join(__dirname,wide?"0116-098-l1-channel-wide-sweep.json":"0116-092-l1-channel-sweep.json"),JSON.stringify({schemaVersion:1,note:"R4をR3の高さへ、L1姿勢/位置・C12向きの掃引。空配線から再配線。採用なし、正式DRC未実施。",rows},null,"\t")+"\n");
+	if(best){writeCandidate(best,path.join(__dirname,wide?"0116-097-l1-channel-wide-candidate":"0116-091-l1-channel-candidate"));console.log("BEST",JSON.stringify(best.row))}else console.log("no clean candidate");
 }
 main();

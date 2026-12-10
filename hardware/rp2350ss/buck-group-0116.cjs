@@ -80,5 +80,5 @@ module.exports={groupStudy};
 if(require.main===module){
 	const fs=require("node:fs"),p=require("node:path"),{routeModel}=require("./route-rgb-draft.cjs"),d=__dirname;
 	const M=JSON.parse(fs.readFileSync(p.join(d,"pcb-14.8-rgb-model.json"),"utf8"));
-	fs.writeFileSync(p.join(d,"0116-buck-group-study.json"),JSON.stringify(groupStudy(M,routeModel),null,"\t")+"\n");
+	fs.writeFileSync(p.join(d,"0116-003-buck-group-study.json"),JSON.stringify(groupStudy(M,routeModel),null,"\t")+"\n");
 }

@@ -27,13 +27,13 @@ function repairCC(model,baseline,routeModel){
 	for(const k of ["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"])if(R.validation[k].length)throw Error("CC1 NPTH repair: "+k);
 	if(JSON.stringify(R.connectionGroups)!==JSON.stringify(previous.connectionGroups)||JSON.stringify(R.vias)!==JSON.stringify(previous.vias)||JSON.stringify(R.tracks.filter(t=>t.net!=="CC1"))!==JSON.stringify(previous.tracks.filter(t=>t.net!=="CC1")))throw Error("CC1 NPTH repair regression");
 	R.repairTrial=previous.repairTrial;
-	R.localResults=baseline.localResults;R.selection={name:"0116-cc-r1-relocation-and-npth-clearance",baselineModel:"0116-before-cc-model.json",baselineRoutes:"0116-before-cc-routes.json",formalDRC:false};
+	R.localResults=baseline.localResults;R.selection={name:"0116-cc-r1-relocation-and-npth-clearance",baselineModel:"0116-001-before-cc-model.json",baselineRoutes:"0116-002-before-cc-routes.json",formalDRC:false};
 	return {model:M,route:R};
 }
 module.exports={repairCC};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),{routeModel}=require("./route-rgb-draft.cjs"),p=__dirname;
 	const read=n=>JSON.parse(fs.readFileSync(path.join(p,n),"utf8"));
-	const q=repairCC(read("0116-before-cc-model.json"),read("0116-before-cc-routes.json"),routeModel);
+	const q=repairCC(read("0116-001-before-cc-model.json"),read("0116-002-before-cc-routes.json"),routeModel);
 	for(const [name,value] of [["model",q.model],["routes",q.route]])fs.writeFileSync(path.join(p,"pcb-14.8-rgb-"+name+".json"),JSON.stringify(value)+"\n");
 }

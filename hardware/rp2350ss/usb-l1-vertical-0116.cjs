@@ -55,7 +55,7 @@ function studyL1(base,routeModel,limit=12,width=base.model.width,angle=270){
 module.exports={studyL1};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),d=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
-	const C=JSON.parse(fs.readFileSync(path.join(d,"0116-usb-branch-priority-trial.json"),"utf8"));
+	const C=JSON.parse(fs.readFileSync(path.join(d,"0116-037-usb-branch-priority-trial.json"),"utf8"));
 	const width=Number(process.argv[2]||C.model.width);
-	fs.writeFileSync(path.join(d,"0116-usb-l1-vertical-"+width+".json"),JSON.stringify(studyL1(C,routeModel,12,width))+"\n");
+	fs.writeFileSync(path.join(d,"0116-073-usb-l1-vertical-"+width+".json"),JSON.stringify(studyL1(C,routeModel,12,width))+"\n");
 }

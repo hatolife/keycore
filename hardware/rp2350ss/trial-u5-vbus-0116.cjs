@@ -3,7 +3,7 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
 const {spawnSync}=require("node:child_process"),{routeModel}=require("./route-rgb-draft.cjs");
 const {repairUSBPower}=require("./repair-usb-power-0116.cjs");
 function trial(){
-	const {model:M,route:R}=repairUSBPower(require("./0116-before-cc-model.json"),require("./0116-before-cc-routes.json"),routeModel);
+	const {model:M,route:R}=repairUSBPower(require("./0116-001-before-cc-model.json"),require("./0116-002-before-cc-routes.json"),routeModel);
 	const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 	const c=M.components.find(c=>c.ref==="C1");assert.equal(c.y,12.25);c.y=12.65;
 	const changes=[

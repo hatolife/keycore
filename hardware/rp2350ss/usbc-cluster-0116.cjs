@@ -2,7 +2,7 @@
 // 目的: U5を左へ、D1を回してU4を上へ、R11/C17/C1を左側へ横置きして通路を作る。現行PCBは変更しない。製造不可。
 const fs=require("node:fs"),path=require("node:path");
 const {routeModel}=require("./route-rgb-draft.cjs"),{auditRouting}=require("./audit-routing-0116.cjs"),{portGapViolations,courtyard,bands}=require("./port-gap-0116.cjs"),{writeCandidate}=require("./u1-port-clear-0116.cjs");
-const SRC=process.argv[2]||"0116-passive-rotation-candidate",HALF=.9,OPT={wU4:.3,wU5:.3,tag:"",...JSON.parse(process.argv[3]||"{}")};
+const SRC=process.argv[2]||"0116-093-passive-rotation-candidate",HALF=.9,OPT={wU4:.3,wU5:.3,tag:"",...JSON.parse(process.argv[3]||"{}")};
 const MOV=["U5","D1","U4","R1","R2","R9","R10","R11","C1","C2","C3","C15","C17"];
 const WEIGHT={USB_D_P:3,USB_D_N:3,"5V_SYS":1.5,"3V3":.3},CHECKS=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"];
 const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
@@ -81,8 +81,8 @@ function main(){
 		rows.push(row);console.log(JSON.stringify({...row,poses:undefined}));
 		if(clean(e)&&better(e.row,best.row))best={model:M,r:e.r,row:e.row};
 	}
-	fs.writeFileSync(path.join(__dirname,"0116-usbc-cluster-study"+OPT.tag+".json"),JSON.stringify({schemaVersion:1,source:SRC,note:"焼きなまし6系統x25000手。代理指標は重み付きMST+U4上/U5左バイアス+詰まり罰則。上位10案を空配線から再配線。採用なし、正式DRC未実施。",rows},null,"\t")+"\n");
-	writeCandidate({t:{model:best.model},r:best.r,row:{...best.row,baselineKept:!!best.baseline}},path.join(__dirname,"0116-usbc-cluster-candidate"+OPT.tag));
+	fs.writeFileSync(path.join(__dirname,"0116-096-usbc-cluster-study"+OPT.tag+".json"),JSON.stringify({schemaVersion:1,source:SRC,note:"焼きなまし6系統x25000手。代理指標は重み付きMST+U4上/U5左バイアス+詰まり罰則。上位10案を空配線から再配線。採用なし、正式DRC未実施。",rows},null,"\t")+"\n");
+	writeCandidate({t:{model:best.model},r:best.r,row:{...best.row,baselineKept:!!best.baseline}},path.join(__dirname,"0116-095-usbc-cluster-candidate"+OPT.tag));
 	console.log("DONE",JSON.stringify({...best.row,baselineKept:!!best.baseline}));
 }
 main();

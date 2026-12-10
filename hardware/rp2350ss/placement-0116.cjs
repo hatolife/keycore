@@ -51,9 +51,9 @@ if(require.main===module){
 	const read=n=>JSON.parse(fs.readFileSync(path.join(p,n),"utf8")),write=(n,v)=>fs.writeFileSync(path.join(p,n),JSON.stringify(v)+"\n");
 	const M=read("pcb-14.8-rgb-model.json"),plan=read("routing-priority.json");
 	const strict=!process.argv.includes("--diagnostic");
-	if(process.argv.includes("--baseline"))write("0116-priority-"+(strict?"strict":"diagnostic")+"-trial.json",routeModel(M,null,0,plan,strict));
+	if(process.argv.includes("--baseline"))write("0116-068-priority-"+(strict?"strict":"diagnostic")+"-trial.json",routeModel(M,null,0,plan,strict));
 	else for(const dy of [0,.5,1,1.5,2.54])for(const angle of [225,270,315]){
-		const result=placementTrial(M,dy,angle,dy===2.54?1.5:0),id="0116-placement-"+dy+"-"+angle;
+		const result=placementTrial(M,dy,angle,dy===2.54?1.5:0),id="0116-067-placement-"+dy+"-"+angle;
 		write(id+".json",result);
 		if(result.ok&&process.argv.includes("--route"))write(id+"-routes.json",routeModel(result.model,null,0,plan,strict));
 	}

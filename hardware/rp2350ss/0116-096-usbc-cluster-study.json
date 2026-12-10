@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"source": "0116-passive-rotation-candidate",
+	"source": "0116-093-passive-rotation-candidate",
 	"note": "焼きなまし6系統x25000手。代理指標は重み付きMST+U4上/U5左バイアス+詰まり罰則。上位10案を空配線から再配線。採用なし、正式DRC未実施。",
 	"rows": [
 		{

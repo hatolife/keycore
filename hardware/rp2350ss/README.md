@@ -164,27 +164,27 @@ SW1・D2・SW2を幅方向に同じ高さで並べ、R16をD2の直下（TRRS側
 
 - `node placement-0116.cjs --baseline`: 現行配置の上位接続ゲート試験。診断のみ全段階へ進む場合は `--diagnostic`。
 - `node placement-0116.cjs --route`: U1移動量とL1回転の15候補を別ファイルに保存し、暫定配置成立案を実配線試験。
-- `node audit-routing-0116.cjs pcb-14.8-rgb-model.json pcb-14.8-rgb-routes.json 0116-routing-audit.json`: 全ネット品質診断。
+- `node audit-routing-0116.cjs pcb-14.8-rgb-model.json pcb-14.8-rgb-routes.json 0116-033-routing-audit.json`: 全ネット品質診断。
 
-[配線診断結果](0116-routing-audit.json) / [配置候補](0116-placement-trials.json) / [全段階診断](0116-priority-diagnostic-trial.json)。いずれも正式ランド、GND充填、電気品質、KiCad ERC/DRC未検証。採用PCBの全61ネット配線は未成立。配線試験は現行PCBを上書きしない。
+[配線診断結果](0116-033-routing-audit.json) / [配置候補](0116-067-placement-trials.json) / [全段階診断](0116-068-priority-diagnostic-trial.json)。いずれも正式ランド、GND充填、電気品質、KiCad ERC/DRC未検証。採用PCBの全61ネット配線は未成立。配線試験は現行PCBを上書きしない。
 
-局所配線の失敗も停止対象に追加したため、現在の `--baseline` 試験ではC18局所配線失敗によりbuck段階で停止する。[局所ゲート試験](0116-priority-local-gate-trial.json)。水晶保護の既存配線修復2候補は侵入0件となったが既存接続を失ったため不採用。[mode 0](0116-crystal-repair-mode0.json) / [mode 1](0116-crystal-repair-mode1.json)。
+局所配線の失敗も停止対象に追加したため、現在の `--baseline` 試験ではC18局所配線失敗によりbuck段階で停止する。[局所ゲート試験](0116-024-priority-local-gate-trial.json)。水晶保護の既存配線修復2候補は侵入0件となったが既存接続を失ったため不採用。[mode 0](0116-066-crystal-repair-mode0.json) / [mode 1](0116-066-crystal-repair-mode1.json)。
 
 ## 0116 CC1/CC2局所修復（現行PCBに採用）
 
 R1を(5,9,270°)から(13,6.75,90°)へ移動。CC1 12.879→6.674 mm、CC2 2.477 mmで新規接続、両線表層・ビアなし・他部品下通過0。R1のGND引出し1本とビア1個のみを更新し、非対象ネットの銅箔・USB区間長差は不変。38/60ネット接続、残接続40、GND候補54/54。独自検査は短絡・離隔・ビア間隔・via-in-pad・LX Keepout・基板外各0。正式コネクタ実装領域とERC/DRCは未確認、製造不可。
 
-再現: [修復コード](repair-cc-0116.cjs) / [修復前モデル](0116-before-cc-model.json) / [修復前ルート](0116-before-cc-routes.json) / [現行品質診断](0116-routing-audit-after-cc.json)。旧ルータの直接起動は比較用の出力だけを生成する。
+再現: [修復コード](repair-cc-0116.cjs) / [修復前モデル](0116-001-before-cc-model.json) / [修復前ルート](0116-002-before-cc-routes.json) / [現行品質診断](0116-034-routing-audit-after-cc.json)。旧ルータの直接起動は比較用の出力だけを生成する。
 
-DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-group-study.json)。メーカー推奨ランドのL1を試験モデルに使用。8候補の局所試験ではC18表層1.117 mmが成立したがLX・PGND・水晶の一部未成立、全体配置も未成立。不採用。
+DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-003-buck-group-study.json)。メーカー推奨ランドのL1を試験モデルに使用。8候補の局所試験ではC18表層1.117 mmが成立したがLX・PGND・水晶の一部未成立、全体配置も未成立。不採用。
 
-電源・QSPI追加試験: [電源](0116-power-repair-trials.json) / [QSPI](0116-qspi-keepout-trials.json) / [SD0接続候補](0116-qspi-clean-candidate.json)。VBUSはU5未接続、QSPIはSD3未接続・SCLK長増加のため不採用。14.8/15.4 mmの一括幅比較は実行時間上限で未完了。現行PCBはCC修復版を維持する。
+電源・QSPI追加試験: [電源](0116-023-power-repair-trials.json) / [QSPI](0116-028-qspi-keepout-trials.json) / [SD0接続候補](0116-027-qspi-clean-candidate.json)。VBUSはU5未接続、QSPIはSD3未接続・SCLK長増加のため不採用。14.8/15.4 mmの一括幅比較は実行時間上限で未完了。現行PCBはCC修復版を維持する。
 
 ## 0116 発振/C18の局所成立候補（不採用・比較用）
 
-[モデル・配線](0116-clock-priority-candidate.json) / [KiCad PCB](0116-clock-priority-candidate.kicad_pcb) / [各層SVG](0116-clock-priority-candidate-layers.svg) / [表面SVG](0116-clock-priority-candidate-front.svg)。14.8 mm、局所14/14、C18表層1.263 mm。3V3残U1.38/U3.14の2端子で上位ゲート停止。L1旧暫定ランド、全ネット・電源面・正式DRC未成立、製造不可。現行PCBを置換しない。水晶保護は独自ルータで適用し、KiCad側等価ルールは未実装。
+[モデル・配線](0116-016-clock-priority-candidate.json) / [KiCad PCB](0116-016-clock-priority-candidate.kicad_pcb) / [各層SVG](0116-016-clock-priority-candidate-layers.svg) / [表面SVG](0116-016-clock-priority-candidate-front.svg)。14.8 mm、局所14/14、C18表層1.263 mm。3V3残U1.38/U3.14の2端子で上位ゲート停止。L1旧暫定ランド、全ネット・電源面・正式DRC未成立、製造不可。現行PCBを置換しない。水晶保護は独自ルータで適用し、KiCad側等価ルールは未実装。
 
-幅比較: [14.8/+2.54](0116-width-14.8-shift-2.54.json) / [15.4/0](0116-width-15.4-shift-0.json) / [15.4/+2.54](0116-width-15.4-shift-2.54.json)。一括試験ではなく各条件上位3候補を比較済み。全体配置は未成立。
+幅比較: [14.8/+2.54](0116-071-width-14.8-shift-2.54.json) / [15.4/0](0116-071-width-15.4-shift-0.json) / [15.4/+2.54](0116-071-width-15.4-shift-2.54.json)。一括試験ではなく各条件上位3候補を比較済み。全体配置は未成立。
 
 再現: `node reproduce-clock-0116.cjs`（比較用ファイルのみ生成）、`node reproduce-clock-0116.cjs 15.4 0`（指定幅・U1移動量の上位3候補を探索）。
 
@@ -192,9 +192,9 @@ DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-grou
 
 | 候補 | 接続済み/60 | 残接続 | 停止箇所 |
 |---|---:|---:|---|
-| [電源優先](0116-power-link-priority-trial-layers.svg) | 9 | 62 | USBデータ |
-| [USB全4区間予約](0116-usb-inner-priority-trial-layers.svg) | 9 | 60 | 入力電源 |
-| [P0/USB接続成立](0116-usb-power-bridge-trial-layers.svg) | 16 | 50 | QSPI |
+| [電源優先](0116-020-power-link-priority-trial-layers.svg) | 9 | 62 | USBデータ |
+| [USB全4区間予約](0116-053-usb-inner-priority-trial-layers.svg) | 9 | 60 | 入力電源 |
+| [P0/USB接続成立](0116-056-usb-power-bridge-trial-layers.svg) | 16 | 50 | QSPI |
 
 各候補の同名 .json、.kicad_pcb、-audit.json を保存。最後の候補はP0/USB接続ゲートのみ通過、USB独立監査長差13.229/11.228/11.174/2.057mm、品質不合格。L1旧暫定ランド、GND未充填、正式DRC未実施。現行CC修復PCBを置換しない。
 
@@ -202,34 +202,38 @@ DC-DC: [グループ探索](buck-group-0116.cjs) / [探索結果](0116-buck-grou
 
 ## 0116 USB内部結線・独立品質ゲート（不採用）
 
-U5 USBLC6-2SC6は[ST DS4260 Rev7 p.1](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) により1–6、3–4内部接続。試験では銅箔接続と部品装着時接続を別集計。KiCad側のjumper pad表現は未実装。U5.5→C3.1をc層へ分離して電源/USBの接続と長さ差を改善。[接続試験](0116-usb-inner-power-priority-trial.json) は装着時16/60、銅箔15/60、QSPIで停止。R3/R4微調整後の[品質ゲート候補JSON](0116-usb-geometry-gate-trial.json) / [PCB](0116-usb-geometry-gate-trial.kicad_pcb) / [各層SVG](0116-usb-geometry-gate-trial-layers.svg) は独立監査長差0.508/1.397/1.425/1.820mm、全4区間暫定目標0.5mm未達によりUSBで停止。装着時13/60、銅箔12/60。正式電気品質、L1正式ランド、GND充填、KiCad ERC/DRC未成立。現行PCBを上書きしない。
+U5 USBLC6-2SC6は[ST DS4260 Rev7 p.1](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) により1–6、3–4内部接続。試験では銅箔接続と部品装着時接続を別集計。KiCad側のjumper pad表現は未実装。U5.5→C3.1をc層へ分離して電源/USBの接続と長さ差を改善。[接続試験](0116-052-usb-inner-power-priority-trial.json) は装着時16/60、銅箔15/60、QSPIで停止。R3/R4微調整後の[品質ゲート候補JSON](0116-050-usb-geometry-gate-trial.json) / [PCB](0116-050-usb-geometry-gate-trial.kicad_pcb) / [各層SVG](0116-050-usb-geometry-gate-trial-layers.svg) は独立監査長差0.508/1.397/1.425/1.820mm、全4区間暫定目標0.5mm未達によりUSBで停止。装着時13/60、銅箔12/60。正式電気品質、L1正式ランド、GND充填、KiCad ERC/DRC未成立。現行PCBを上書きしない。
 
 再現: `node reproduce-usb-quality-0116.cjs`。試験JSONを別名に出力する。
 
 ## 0116 USB差動同時探索・端子近傍合流（比較用・不採用）
 
-[モデル・配線](0116-usb-branch-priority-trial.json) / [独立監査](0116-usb-branch-priority-audit.json) / [PCB](0116-usb-branch-priority-trial.kicad_pcb) / [各層SVG](0116-usb-branch-priority-trial-layers.svg) / [表面SVG](0116-usb-branch-priority-trial-front.svg)。14.8mm、U5角度90°・内部接続を利用した入出力反転、R3/R4を同じ高さに整列、U5→抵抗および抵抗→MCUはc層で同時探索、A/B端子はコネクタ近傍で合流。局所14/14・P0/USB全接続、4区間長差0.032/0.071/0.209/0.021mm、端間中心線長差0.220/0.259mm。長い2区間並走率67.5〜69.6%、対応ビア距離0.632mm。コネクタ2区間は暫定並走率未達のため厳格探索をUSBで停止。装着時13/60、銅箔11/60、残接続56。L1旧暫定ランド、GNDゾーン未充填、正式DRC未実施。現行38/60のCC修復版を上書きしない。
+[モデル・配線](0116-037-usb-branch-priority-trial.json) / [独立監査](0116-036-usb-branch-priority-audit.json) / [PCB](0116-037-usb-branch-priority-trial.kicad_pcb) / [各層SVG](0116-037-usb-branch-priority-trial-layers.svg) / [表面SVG](0116-037-usb-branch-priority-trial-front.svg)。14.8mm、U5角度90°・内部接続を利用した入出力反転、R3/R4を同じ高さに整列、U5→抵抗および抵抗→MCUはc層で同時探索、A/B端子はコネクタ近傍で合流。局所14/14・P0/USB全接続、4区間長差0.032/0.071/0.209/0.021mm、端間中心線長差0.220/0.259mm。長い2区間並走率67.5〜69.6%、対応ビア距離0.632mm。コネクタ2区間は暫定並走率未達のため厳格探索をUSBで停止。装着時13/60、銅箔11/60、残接続56。L1旧暫定ランド、GNDゾーン未充填、正式DRC未実施。現行38/60のCC修復版を上書きしない。
 
 再現: `node reproduce-usb-branch-0116.cjs`。配置比較: `node usb-cluster-0116.cjs 14.8 --mcu-order`、`node usb-l1-cluster-0116.cjs 15.4`。比較結果は製造不可。
 
 ## 0116 L1/USB/QSPI一体配置・ESD GND比較（不採用）
 
-[推奨L1ランド拡張探索](0116-usb-l1-expanded-14.8.json) / [縦向き探索](0116-usb-l1-vertical-14.8.json)。14.8mmでL1推奨ランドの合法配置を得たが最大局所13/14、LX/C4とUSB通路の両立未成立。別の旧L1候補に対して[基準面投影監査](0116-usb-reference-plane-audit.json) とU5.2の0.25mm幅、0.8mm長のGND局所接続を追加。[モデル・配線・監査](0116-usb-esd-ground-priority-trial.json) / [PCB](0116-usb-esd-ground-priority-trial.kicad_pcb) / [各層SVG](0116-usb-esd-ground-priority-trial-layers.svg) / [表面SVG](0116-usb-esd-ground-priority-trial-front.svg)。P0/USB装着時全接続・長差最大0.209mm、独自幾何違反0、USBコネクタ並走率未達。未充填計画面の投影診断であり帰還・ESD性能は未保証。正式L1ランド、KiCad DRC、全配線・GND充填未成立。現行PCBを上書きしない。
+[推奨L1ランド拡張探索](0116-072-usb-l1-expanded-14.8.json) / [縦向き探索](0116-073-usb-l1-vertical-14.8.json)。14.8mmでL1推奨ランドの合法配置を得たが最大局所13/14、LX/C4とUSB通路の両立未成立。別の旧L1候補に対して[基準面投影監査](0116-077-usb-reference-plane-audit.json) とU5.2の0.25mm幅、0.8mm長のGND局所接続を追加。[モデル・配線・監査](0116-079-usb-esd-ground-priority-trial.json) / [PCB](0116-079-usb-esd-ground-priority-trial.kicad_pcb) / [各層SVG](0116-079-usb-esd-ground-priority-trial-layers.svg) / [表面SVG](0116-079-usb-esd-ground-priority-trial-front.svg)。P0/USB装着時全接続・長差最大0.209mm、独自幾何違反0、USBコネクタ並走率未達。未充填計画面の投影診断であり帰還・ESD性能は未保証。正式L1ランド、KiCad DRC、全配線・GND充填未成立。現行PCBを上書きしない。
 
 再現: `node reproduce-usb-esd-ground-0116.cjs`、`node usb-l1-expanded-0116.cjs 14.8`、`node usb-l1-vertical-0116.cjs 14.8`。比較用のみ、製造不可。
 
 ## 0116 CC1取付穴離隔・銅箔充填診断
 
-現行CC1表層の7セグメントを3本に整理。J1取付穴からの既定KiCad離隔違反を4件解消し、接続グループと他ネット銅箔を維持。充填後DRCは警告を含め1,092件、未接続40件。正式DRC合格ではなく製造不可。試験は `/usr/bin/python3 check-pcb-0116.py RP2350ss-14.8-rgb.kicad_pcb --cut-y 88.21`。KiCad 10.0.8と同版のpcbnew Pythonバインディングで実行。元PCBは更新せず、一時コピーだけを充填する。[比較結果](0116-kicad-drc-summary.json)・[チケット0116](../../issue/0116-rp2350ss-pcb-routing-quality.md)。
+現行CC1表層の7セグメントを3本に整理。J1取付穴からの既定KiCad離隔違反を4件解消し、接続グループと他ネット銅箔を維持。充填後DRCは警告を含め1,092件、未接続40件。正式DRC合格ではなく製造不可。試験は `/usr/bin/python3 check-pcb-0116.py RP2350ss-14.8-rgb.kicad_pcb --cut-y 88.21`。KiCad 10.0.8と同版のpcbnew Pythonバインディングで実行。元PCBは更新せず、一時コピーだけを充填する。[比較結果](0116-080-kicad-drc-summary.json)・[チケット0116](../../issue/0116-rp2350ss-pcb-routing-quality.md)。
 
 CC1全体の最終局所修正では20セグメントを9本に整理してJ1信号端子・シールドとR1のGNDも回避。充填後KiCadのCC1指摘は0。全基板は1,087件（警告を含む）、未接続40件。正式製造用データではない。
 
 ## 0116 USB電源枝とESD接地の局所修正
 
-現在の生成は `node repair-usb-power-0116.cjs && node export-rgb-draft.cjs`。J1.A9B4のVBUS枝を追加、U5.2のGND枝は同じ経路で0.30 mm幅。KiCad充填後は違反1,087件（警告込み）、未接続39件。U5.5は未接続、正式DRC未合格で製造不可。[比較結果](0116-kicad-drc-summary.json)。
+現在の生成は `node repair-usb-power-0116.cjs && node export-rgb-draft.cjs`。J1.A9B4のVBUS枝を追加、U5.2のGND枝は同じ経路で0.30 mm幅。KiCad充填後は違反1,087件（警告込み）、未接続39件。U5.5は未接続、正式DRC未合格で製造不可。[比較結果](0116-080-kicad-drc-summary.json)。
 
-U5.5までつなぐ比較案は `node trial-u5-vbus-0116.cjs 新規出力先` で別出力する。KiCad再充填後の比較値は1,083違反/未接続38。現行PCBは未接続39の版を維持する。[比較診断](0116-u5-vbus-trial-drc.json)。
+U5.5までつなぐ比較案は `node trial-u5-vbus-0116.cjs 新規出力先` で別出力する。KiCad再充填後の比較値は1,083違反/未接続38。現行PCBは未接続39の版を維持する。[比較診断](0116-081-u5-vbus-trial-drc.json)。
 
 ## 0116 U5.5電源/C1専用接地とQSPI近傍離隔（現行レビューPCB）
 
-現行図面は `node repair-u5-clearance-0116.cjs` で再生成する。U5.5をVBUSへ接続、C1の接地はC17と共用せず0.750 mm/幅0.20 mmの表層枝と径0.50 mm/穴径0.30 mmのビアで帰還させる。5V_SYS内層経路を引き直し、USB_D_Nの中心線長は維持。GP29/RUNの既存ビア2個とGP29/SWDIO/RUNの切断側表層8区間も拡幅。KiCad 10.0.8既定規則の再充填後は違反1,074件、未接続38件。正式フットプリント、USB・電源品質、切断後・全ネット・正式ERC/DRCは未確認のため製造不可。 [診断JSON](0116-kicad-drc-summary.json)。
+現行図面は `node repair-u5-clearance-0116.cjs` で再生成する。U5.5をVBUSへ接続、C1の接地はC17と共用せず0.750 mm/幅0.20 mmの表層枝と径0.50 mm/穴径0.30 mmのビアで帰還させる。5V_SYS内層経路を引き直し、USB_D_Nの中心線長は維持。GP29/RUNの既存ビア2個とGP29/SWDIO/RUNの切断側表層8区間も拡幅。KiCad 10.0.8既定規則の再充填後は違反1,074件、未接続38件。正式フットプリント、USB・電源品質、切断後・全ネット・正式ERC/DRCは未確認のため製造不可。 [診断JSON](0116-080-kicad-drc-summary.json)。
+
+## 0116試行ファイルの命名規則
+
+`hardware/rp2350ss/` の 0116 の試行結果・比較候補は `0116-<試行番号3桁>-<内容>` とする（例: `0116-097-l1-channel-wide-candidate`）。番号は最初にコミットされた順の連番で、名前順に並べると古い→新しいの順になる。同じ試行の `.json/.kicad_pcb/.svg` は同じ番号を共有する。次の新規試行は `0116-099-` から付ける（2026-12-10時点で最大098）。動的に名前を作る生成スクリプトも同じ番号を接頭辞に含める。同一コミットで追加された既存ファイルの番号順は、コミット時刻が同じため名前順で付与した。

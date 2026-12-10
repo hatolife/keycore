@@ -34,6 +34,6 @@ function searchEsd(base,routeModel,limit=12){
 module.exports={searchEsd};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),p=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
-	const C=JSON.parse(fs.readFileSync(path.join(p,"0116-usb-geometry-gate-trial.json"),"utf8"));
-	fs.writeFileSync(path.join(p,"0116-usb-esd-placement-study.json"),JSON.stringify(searchEsd(C,routeModel,8))+"\n");
+	const C=JSON.parse(fs.readFileSync(path.join(p,"0116-050-usb-geometry-gate-trial.json"),"utf8"));
+	fs.writeFileSync(path.join(p,"0116-046-usb-esd-placement-study.json"),JSON.stringify(searchEsd(C,routeModel,8))+"\n");
 }

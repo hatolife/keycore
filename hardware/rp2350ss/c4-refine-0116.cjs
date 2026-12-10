@@ -28,5 +28,5 @@ module.exports={refineC4};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),p=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
 	const read=n=>JSON.parse(fs.readFileSync(path.join(p,n),"utf8"));
-	fs.writeFileSync(path.join(p,"0116-c4-refine-study.json"),JSON.stringify(refineC4(read("0116-clock-buck-combined-study.json"),read("0116-clock-priority-candidate.json").order,routeModel))+"\n");
+	fs.writeFileSync(path.join(p,"0116-009-c4-refine-study.json"),JSON.stringify(refineC4(read("0116-013-clock-buck-combined-study.json"),read("0116-016-clock-priority-candidate.json").order,routeModel))+"\n");
 }

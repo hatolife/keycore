@@ -11,7 +11,7 @@ function main(){
 		rows.push({dy,dx,lAngle,u2dy,ok:true,nonGroundComplete:r.validation.nonGroundComplete,minRemaining:r.validation.minRemaining,crystalIntrusions:a.crystalSignalIntrusions.length,segments:r.tracks.length,vias:r.vias.length,placement:Object.fromEntries(t.model.components.filter(c=>c.y<t.model.cut).map(c=>[c.ref,[c.x,c.y,c.a]]))});
 		const x=rows.at(-1);console.log(dy,dx,lAngle,u2dy,x.nonGroundComplete,x.minRemaining,x.crystalIntrusions);
 	}
-	fs.writeFileSync(path.join(__dirname,"0116-u1-placement-sweep.json"),JSON.stringify({schemaVersion:1,width:base.width,note:"placementTrial greedy placement; provisional lands/courtyards; full reroute from empty with protectCrystal; baseline current PCB is staged repair 39/60; not adopted; no formal DRC",rows},null,"\t")+"\n");
+	fs.writeFileSync(path.join(__dirname,"0116-086-u1-placement-sweep.json"),JSON.stringify({schemaVersion:1,width:base.width,note:"placementTrial greedy placement; provisional lands/courtyards; full reroute from empty with protectCrystal; baseline current PCB is staged repair 39/60; not adopted; no formal DRC",rows},null,"\t")+"\n");
 	for(const x of rows.filter(x=>!x.ok))console.log(x.dy,x.dx,x.lAngle,x.u2dy,x.reason);
 }
 main();

@@ -48,6 +48,6 @@ function studyUsbCluster(base,routeModel,width,limit=8,mcOrder=false){
 module.exports={studyUsbCluster};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),d=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
-	const width=Number(process.argv[2]||14.8),C=JSON.parse(fs.readFileSync(path.join(d,"0116-usb-geometry-gate-trial.json"),"utf8"));
-	fs.writeFileSync(path.join(d,"0116-usb-cluster-"+width+(process.argv.includes("--mcu-order")?"-mcu-order":"")+".json"),JSON.stringify(studyUsbCluster(C,routeModel,width,8,process.argv.includes("--mcu-order")))+"\n");
+	const width=Number(process.argv[2]||14.8),C=JSON.parse(fs.readFileSync(path.join(d,"0116-050-usb-geometry-gate-trial.json"),"utf8"));
+	fs.writeFileSync(path.join(d,"0116-069-usb-cluster-"+width+(process.argv.includes("--mcu-order")?"-mcu-order":"")+".json"),JSON.stringify(studyUsbCluster(C,routeModel,width,8,process.argv.includes("--mcu-order")))+"\n");
 }

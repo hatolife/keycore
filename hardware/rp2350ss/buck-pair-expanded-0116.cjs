@@ -46,5 +46,5 @@ module.exports={searchBuckPair};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),p=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
 	const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));
-	fs.writeFileSync(path.join(p,"0116-buck-pair-expanded-study.json"),JSON.stringify(searchBuckPair(M,routeModel))+"\n");
+	fs.writeFileSync(path.join(p,"0116-005-buck-pair-expanded-study.json"),JSON.stringify(searchBuckPair(M,routeModel))+"\n");
 }

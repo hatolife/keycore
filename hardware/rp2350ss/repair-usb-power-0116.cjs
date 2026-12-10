@@ -35,6 +35,6 @@ module.exports={repairUSBPower};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),{routeModel}=require("./route-rgb-draft.cjs"),p=__dirname;
 	const read=n=>JSON.parse(fs.readFileSync(path.join(p,n),"utf8"));
-	const q=repairUSBPower(read("0116-before-cc-model.json"),read("0116-before-cc-routes.json"),routeModel);
+	const q=repairUSBPower(read("0116-001-before-cc-model.json"),read("0116-002-before-cc-routes.json"),routeModel);
 	for(const [name,value] of [["model",q.model],["routes",q.route]])fs.writeFileSync(path.join(p,"pcb-14.8-rgb-"+name+".json"),JSON.stringify(value)+"\n");
 }

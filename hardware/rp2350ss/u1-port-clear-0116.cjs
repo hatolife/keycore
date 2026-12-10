@@ -30,8 +30,8 @@ function main(){
 		const clean=e.row.portViolations.components+e.row.portViolations.tracks+e.row.portViolations.vias===0&&!e.row.validationErrors.length&&e.row.crystalIntrusions===0;
 		if(clean&&(!best||e.row.nonGroundComplete>best.row.nonGroundComplete||(e.row.nonGroundComplete===best.row.nonGroundComplete&&e.row.minRemaining<best.row.minRemaining)))best=e;
 	}
-	fs.writeFileSync(path.join(__dirname,"0116-u1-port-clear-sweep.json"),JSON.stringify({schemaVersion:1,note:"half=ピン中心から部品禁止帯の端までのmm。隙間矩形は全ネットの配線・ビア禁止。貪欲配置+空配線、水晶群は手動固定。採用なし、正式DRC未実施。",rows},null,"\t")+"\n");
-	if(best){writeCandidate(best,path.join(__dirname,"0116-u1-port-clear-candidate"));console.log("BEST",JSON.stringify(best.row))}else console.log("no clean candidate");
+	fs.writeFileSync(path.join(__dirname,"0116-090-u1-port-clear-sweep.json"),JSON.stringify({schemaVersion:1,note:"half=ピン中心から部品禁止帯の端までのmm。隙間矩形は全ネットの配線・ビア禁止。貪欲配置+空配線、水晶群は手動固定。採用なし、正式DRC未実施。",rows},null,"\t")+"\n");
+	if(best){writeCandidate(best,path.join(__dirname,"0116-089-u1-port-clear-candidate"));console.log("BEST",JSON.stringify(best.row))}else console.log("no clean candidate");
 }
 if(require.main===module)main();
 module.exports={evaluate,writeCandidate};

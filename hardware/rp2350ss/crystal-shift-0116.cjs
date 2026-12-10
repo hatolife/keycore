@@ -12,7 +12,7 @@ function main(){
 		const r=routeModel(M,null,0,null,false,{protectCrystal:true}),a=auditRouting(M,r);
 		rows.push({dx,dy,legal:true,nonGroundComplete:r.validation.nonGroundComplete,minRemaining:r.validation.minRemaining,crystalIntrusions:a.crystalSignalIntrusions.length,segments:r.tracks.length,vias:r.vias.length});
 	}
-	fs.writeFileSync(path.join(__dirname,"0116-crystal-shift-study.json"),JSON.stringify({schemaVersion:1,note:"provisional courtyards; full reroute from empty with protectCrystal; not adopted; no formal DRC",rows},null,"\t")+"\n");
+	fs.writeFileSync(path.join(__dirname,"0116-085-crystal-shift-study.json"),JSON.stringify({schemaVersion:1,note:"provisional courtyards; full reroute from empty with protectCrystal; not adopted; no formal DRC",rows},null,"\t")+"\n");
 	for(const x of rows)console.log(x.dx,x.dy,x.legal?[x.nonGroundComplete,x.minRemaining,x.crystalIntrusions].join(" "):"clash "+x.clash.join());
 }
 function overlaps(M){

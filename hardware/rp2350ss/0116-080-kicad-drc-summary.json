@@ -258,7 +258,7 @@
     }
   },
   "esd_evaluation": {
-    "board": "0116-usb-esd-ground-priority-trial.kicad_pcb",
+    "board": "0116-079-usb-esd-ground-priority-trial.kicad_pcb",
     "cut_y_mm": 88.21,
     "drc_filled": {
       "error/clearance": 189,

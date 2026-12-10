@@ -51,5 +51,5 @@ module.exports={searchClock};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),p=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
 	const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));
-	fs.writeFileSync(path.join(p,"0116-clock-cluster-study.json"),JSON.stringify(searchClock(M,routeModel))+"\n");
+	fs.writeFileSync(path.join(p,"0116-014-clock-cluster-study.json"),JSON.stringify(searchClock(M,routeModel))+"\n");
 }

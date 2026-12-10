@@ -3,7 +3,7 @@ const fs=require("node:fs"),path=require("node:path"),{spawnSync}=require("node:
 const {placementTrial}=require("./placement-wide-0116.cjs"),{routeModel}=require("./route-rgb-draft.cjs"),{auditRouting}=require("./audit-routing-0116.cjs");
 const KEY=/^(XIN|XOUT|XTAL_OUT|QSPI_.*|USB_.*|1V1|VREG_.*|CC[12])$/;
 function main(){
-	const out=path.join(__dirname,"0116-u1-0deg-candidate");
+	const out=path.join(__dirname,"0116-088-u1-0deg-candidate");
 	const B=JSON.parse(JSON.stringify(require("./pcb-14.8-rgb-model.json")));B.components.find(c=>c.ref==="U1").a=0;
 	// R14はU1.22直下に縦置き、X1は180度でXTAL_OUTをR14側、XINをU1.21側へ向ける。
 	const t=placementTrial(B,-0.75,270,0,0.5,8,{R14:[-0.4,5.15,270],X1:[-1.6,7.8,180]});

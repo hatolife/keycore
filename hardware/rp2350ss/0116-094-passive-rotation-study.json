@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"source": "0116-u1-port-clear-candidate",
+	"source": "0116-089-u1-port-clear-candidate",
 	"note": "2端子受動部品の向き変更。暫定指標は同ネット最寄り端子距離（GND重み0.3）。空配線から再配線。採用なし、正式DRC未実施。",
 	"proposals": [
 		{

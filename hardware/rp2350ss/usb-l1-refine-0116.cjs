@@ -27,5 +27,5 @@ function refineL1(base,study,routeModel,limit=16){
 module.exports={refineL1};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),d=__dirname,{routeModel}=require("./route-rgb-draft.cjs"),read=n=>JSON.parse(fs.readFileSync(path.join(d,n),"utf8"));
-	fs.writeFileSync(path.join(d,"0116-usb-l1-refine-trials.json"),JSON.stringify(refineL1(read("0116-usb-branch-priority-trial.json"),read("0116-usb-l1-vertical-14.8.json"),routeModel))+"\n");
+	fs.writeFileSync(path.join(d,"0116-074-usb-l1-refine-trials.json"),JSON.stringify(refineL1(read("0116-037-usb-branch-priority-trial.json"),read("0116-073-usb-l1-vertical-14.8.json"),routeModel))+"\n");
 }

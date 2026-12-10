@@ -35,6 +35,6 @@ function searchUsbResistors(base,routeModel,limit=12){
 module.exports={searchUsbResistors};
 if(require.main===module){
 	const fs=require("node:fs"),path=require("node:path"),p=__dirname,{routeModel}=require("./route-rgb-draft.cjs");
-	const base=JSON.parse(fs.readFileSync(path.join(p,"0116-power-link-priority-trial.json"),"utf8"));
-	fs.writeFileSync(path.join(p,"0116-usb-resistor-study.json"),JSON.stringify(searchUsbResistors(base,routeModel))+"\n");
+	const base=JSON.parse(fs.readFileSync(path.join(p,"0116-020-power-link-priority-trial.json"),"utf8"));
+	fs.writeFileSync(path.join(p,"0116-064-usb-resistor-study.json"),JSON.stringify(searchUsbResistors(base,routeModel))+"\n");
 }
