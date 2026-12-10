@@ -1,7 +1,8 @@
 // ローカルファイル操作だけを行う。復号・暗号化は固定版アダプターに委ねる。
 function bindRecoveryPage(adapter){
 	const $=id=>document.getElementById(id), text=(id,value)=>{$(id).textContent=value;};
-	let epoch=0, outputEpoch=0, busy=false, opened=false, recipients=[], inspected=false, fileRead=null;
+	let epoch=0, outputEpoch=0, busy=false, opened=false, recipients=[], inspected=false;
+	const {read,cancel:cancelFile}=createRecoveryFileReader();
 	const urls={download:[], 'key-download':[]};
 	function revoke(id){for(const url of urls[id]){URL.revokeObjectURL(url);}urls[id]=[];$(id).replaceChildren();}
 	function link(id,data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));urls[id].push(url);const a=document.createElement('a');a.href=url;a.download=name;a.textContent=name;$(id).append(a);}
@@ -9,30 +10,7 @@ function bindRecoveryPage(adapter){
 	function clearOutput(){++outputEpoch;cancelFile('public');opened=false;wipeRecipients();$('public').value='';$('new-password').value=$('new-password-confirm').value='';$('ack').checked=false;text('output-status','');text('decrypt-status','');revoke('download');update();}
 	function update(){$('input').disabled=busy;$('keygen').disabled=busy;$('output').disabled=busy||!opened;$('private').disabled=$('method').value!=='key';}
 	function clear(){++epoch;cancelFile();preview.clear();for(const id of ['backup','private','unlock','key-name','key-password','key-password-confirm']){$(id).value='';}for(const id of ['decrypt-status','key-status']){text(id,'');}revoke('key-download');update();}
-	// ページが所有する読取りを取り消し、読込み途中のコピーを消去する。
-	function cancelFile(kind){if(fileRead&&(!kind||kind===fileRead.kind)){fileRead.stop();}}
-	async function read(file,max,current,kind){
-		const size=file?.size;
-		if(!current()||!Number.isSafeInteger(size)||size<=0||size>max){throw Error('invalid file');}
-		const data=new Uint8Array(size),reader=file.stream().getReader();
-		let offset=0,complete=false,cancelled=false;
-		const stop=()=>{if(!cancelled){cancelled=true;data.fill(0);reader.cancel().catch(()=>{});}};
-		fileRead={kind,stop};
-		try{
-			for(;;){
-				if(!current()){throw Error('closed');}
-				const {done,value}=await reader.read();
-				try{
-					if(cancelled||!current()){throw Error('closed');}
-					if(done){break;}
-					if(!(value instanceof Uint8Array)||!value.length||value.length>size-offset){throw Error('invalid file');}
-					data.set(value,offset);offset+=value.length;
-				}finally{if(value instanceof Uint8Array){value.fill(0);}}
-			}
-			if(offset!==size){throw Error('invalid file');}
-			complete=true;return data;
-		}finally{if(!complete){stop();}fileRead=null;reader.releaseLock();}
-	}
+
 	function begin(){if(busy){return false;}busy=true;update();return true;}
 	function end(){busy=false;update();}
 	const progressCrypto=typeof adapter.encryptProgress==='function'&&typeof adapter.decryptProgress==='function'?{
