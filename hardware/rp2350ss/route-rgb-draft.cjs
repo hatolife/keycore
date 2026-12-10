@@ -125,6 +125,8 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			if(options.exactLocalOnly)return false;
 		}
 		const net=a.net,ea=escape.get(a.tag)||a,eb=escape.get(b.tag)||b,core=a.c[1]<CUT&&b.c[1]<CUT,[B,V]=masks(net,w,core);
+		if(options.noInner)B.fill(1,N,2*N);
+		for(const [x0,y0,x1,y1] of options.blockRects||[])for(let z=0;z<3;z++)for(let yy=Math.max(0,Math.floor(y0/G));yy<=Math.min(Y-1,Math.ceil(y1/G));yy++)for(let xx=Math.max(0,Math.floor(x0/G));xx<=Math.min(X-1,Math.ceil(x1/G));xx++){B[z*N+yy*X+xx]=1;V[yy*X+xx]=1}
 		if(onlyTop){B.fill(1,N);V.fill(1)}if(layerMask!==7){for(let z=0;z<3;z++)if(!(layerMask&(1<<z)))B.fill(1,z*N,(z+1)*N);V.fill(1)}function choices(e){let ret=[];const x0=Math.round(e.c[0]/G),y0=Math.round(e.c[1]/G);const reach=wide?.65:.15,steps=wide?7:1;for(let x=x0-steps;x<=x0+steps;x++)for(let y=y0-steps;y<=y0+steps;y++){if(x<0||y<0||x>=X||y>=Y)continue;let q=[round(x*G),round(y*G)],m=0;if(dist(q,e.c)>reach)continue;for(let z=0;z<3;z++)if(e.mask&(1<<z)&&!B[z*N+y*X+x]&&allowed(cap(e.c,q,w/2,net,1<<z,"track","start")))m|=1<<z;if(m)ret.push({x,y,mask:m,d:dist(q,e.c)})}return ret.sort((a,b)=>a.d-b.d)}
 		let ca=choices(ea),cb=choices(eb);if(!ca.length||!cb.length)return false;
 		const attempts=[];if(wide)attempts.push([ca,cb]);for(const s of ca.slice(0,2))for(const g of cb.slice(0,2))attempts.push([s,g]);
@@ -138,6 +140,8 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const groups=new Map();for(const p of pads){if(p.net.startsWith("NC:"))continue;if(!groups.has(p.net))groups.set(p.net,[]);groups.get(p.net).push(p)}
 	// LXと重要な局所配線は一般配線より先に処理する。
 	const getPad=t=>pads.find(p=>p.tag===t);
+	// 固定配線（外部で設計したテンプレート）を障害物と接続済みとして先に登録する。
+	if(options.fixed){for(const t of options.fixed.tracks)addTrack(t.net,layers.indexOf(t.layer),t.a,t.b,t.width,t.kind||"fixed");for(const x of options.fixed.vias)addVia(x.net,x.c,x.kind||"fixed",x.size,x.drill);for(const c of options.fixed.connect||[])preConnected.push(c)}
 	// ST DS4260 Rev7 p.1の内部結線を明示的に使用する試験。銅箔だけの接続集計とは区別する。
 	const internalLinks=[];
 	if(options.usbInternalLinks){

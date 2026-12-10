@@ -1,0 +1,26 @@
+{
+	"step": "0116-120-rebuild-step19-a-template",
+	"incompleteNets": 0,
+	"vias": 14,
+	"lengthMm": 68.84,
+	"groupBottom": 16.15,
+	"validationErrors": [],
+	"review": {
+		"up": 0,
+		"acute": 5,
+		"nonstd": 2,
+		"stub": 5.94
+	},
+	"usbP": 8.07,
+	"usbN": 9.58,
+	"aboveJ1": 0,
+	"score": 2123.21,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	]
+}
