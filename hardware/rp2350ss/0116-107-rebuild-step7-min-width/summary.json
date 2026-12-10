@@ -1,0 +1,17 @@
+{
+	"step": "0116-107-rebuild-step7-min-width",
+	"incompleteNets": 0,
+	"vias": 0,
+	"lengthMm": 36.34,
+	"groupBottom": 12.45,
+	"validationErrors": [],
+	"score": 53.94,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	]
+}
