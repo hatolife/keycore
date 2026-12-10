@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,39 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BuildSs44InitialTest(unittest.TestCase):
+	def test_concurrent_same_profile_build_leaves_current_outputs_untouched(self):
+		for compact in (False, True):
+			with self.subTest(compact=compact), tempfile.TemporaryDirectory() as directory:
+				root = Path(directory)
+				(root/'scripts').mkdir()
+				shutil.copy(ROOT/'scripts/build-ss44-initial.sh', root/'scripts')
+				(root/'scripts/build-auth.sh').write_text('exit 41\n')
+				(root/'scripts/reserve-keymap-flash.py').write_text('raise SystemExit(42)\n')
+				out = root/('build/external-waveshare_rp2040_zero-integrated-unified' +
+					('-compact-history' if compact else '') +
+					'-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm')
+				out.mkdir(parents=True)
+				names = ('pico_fido.uf2', 'history48-manifest.json', 'keycore-commit.txt', 'SHA256SUMS')
+				for name in names:
+					(out/name).write_bytes(name.encode())
+				env = dict(os.environ, KEYCORE_SS44_NKRO_PREVIEW='0', KEYCORE_SS44_COMBO_MACRO_PREVIEW='0',
+					KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW='0', KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=str(int(compact)),
+					KEYCORE_RUNTIME_STACK_EVALUATION='0', KEYCORE_RUNTIME_MEMORY_EVALUATION='0')
+				command = ['sh', str(root/'scripts/build-ss44-initial.sh')]
+				fd = os.open(out, os.O_RDONLY | os.O_DIRECTORY)
+				try:
+					fcntl.flock(fd, fcntl.LOCK_EX)
+					result = subprocess.run(command, cwd=root, env=env, text=True, capture_output=True, timeout=5)
+					self.assertNotEqual(result.returncode, 0)
+					self.assertIn('Another SS44 build is using this output directory', result.stderr)
+					for name in names:
+						self.assertEqual((out/name).read_bytes(), name.encode())
+				finally:
+					os.close(fd)
+				result = subprocess.run(command, cwd=root, env=env, capture_output=True, timeout=5)
+				self.assertEqual(result.returncode, 41)
+				self.assertTrue(all(not (out/name).exists() for name in names))
+
 	def test_never_stamps_stale_generation(self):
 		for compact in (False, True):
 			for written in ('none', 'uf2', 'manifest', 'both'):

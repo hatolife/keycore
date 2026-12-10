@@ -51,11 +51,14 @@ main(){
 	if [ "$install_deps" = 1 ]; then
 		step 'Install build dependencies'
 		sudo apt-get update
-		sudo apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+		sudo apt-get install -y --no-install-recommends ca-certificates git build-essential cmake ninja-build python3 util-linux gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
 	fi
 	for cmd in git cmake ninja python3 cc c++ arm-none-eabi-gcc arm-none-eabi-g++ sha256sum; do
 		command -v "$cmd" >/dev/null 2>&1 || fail "Missing tool: $cmd (see --install-deps)"
 	done
+	case "$mode" in
+		all|m4|m4-memory) command -v flock >/dev/null 2>&1 || fail 'Missing tool: flock (see --install-deps)' ;;
+	esac
 	# 呼び出し元の実験構成を引き継がず、既知のビルド構成を生成する。
 	unset KEYCORE_PICO_FIDO_LOCAL_PRESENCE KEYCORE_RUNTIME_STACK_EVALUATION KEYCORE_RUNTIME_MEMORY_EVALUATION KEYCORE_STACK_USAGE_REPORT KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW KEYCORE_SS44_COMPACT_HISTORY_PREVIEW KEYCORE_SS44_MANAGER_NCM_PREVIEW KEYCORE_BOARD_DIR KEYCORE_PICO_BOARD KEYCORE_SS44_UNIFIED KEYCORE_SS44_NKRO_PREVIEW KEYCORE_SS44_COMBO_MACRO_PREVIEW KEYCORE_ENTROPY_EXPERIMENTAL_ROSC KEYCORE_SPLIT_RAW_EVIDENCE KEYCORE_EXTERNAL_RAM_CONFIG KEYCORE_EXTERNAL_FLASH_RESTORE KEYCORE_SS44_CONFIG_APPROVAL_STYLE KEYCORE_SS44_CONFIG_APPROVAL_SOURCE KEYCORE_SS44_APPROVAL_SAVE_PREVIEW KEYCORE_SS44_CONFIG_NOTICE KEYCORE_SS44_TAP_DANCE_PREVIEW KEYCORE_SS44_HISTORY48_PREVIEW KEYCORE_SS44_FIDO_LOCAL_PRESENCE KEYCORE_EXPERIMENTAL_RESERVED_PORT KEYCORE_EXPERIMENTAL_USB_COMPLETION KEYCORE_EXPERIMENTAL_SAVE_WRITE KEYCORE_MANAGER_NCM_PREVIEW KEYCORE_MANAGER_NCM_AUTO_START KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC KEYCORE_RESERVE_KEYMAP_FLASH
 	unset PICOTOOL_FORCE_FETCH_FROM_GIT PICOTOOL_FETCH_FROM_GIT_PATH
