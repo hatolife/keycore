@@ -250,6 +250,7 @@ const body=new Uint8Array(8+candidate.length);body.set(token);body.set(candidate
 }
 function configurationResponseSize(response,size){const n=Number(response.headers.get('Content-Length'));if(response.headers.get('Content-Length')!==String(n)||!(Array.isArray(size)?size.includes(n):size===n)){throw Error('Invalid response size');}return n;}
 
+function configurationHistoryResult(data){const code=data[0];if(data.length!==1||!Number.isInteger(code)||code<1||code>10){throw Error('Invalid history operation result');}return code;}
 async function configurationReadResponse(response,size,current){
 let reader=null;
 try{
@@ -359,8 +360,8 @@ prepare.onclick=()=>{if(prepare.disabled){return;}return run(async()=>{const id=
 function saveResult(code){if(code===1){confirmed=true;status.textContent='保存処理中。結果を確認してください。';return;}reservation=null;saving=confirmed=false;if(code===2||code===3){status.textContent=code===2?'Flash保存完了。':'保存済み（変更なし）。';}else{clear();status.textContent=code===9?'保存競合。確定履歴・保護・容量を確認してください。容量不足の場合、未保存のRAM変更を失うことに注意し、確定済みRAM設定に戻してから不要な未保護履歴を明示削除してください。':'保存未完了・不明 ('+code+')。再送せず本体を確認。';}}
 save.onclick=()=>{if(save.disabled){return;}return run(async()=>{const id=await post('history-save-prepare-edit',baseline,8);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;saving=true;status.textContent='保存予約済み。30秒以内に新規物理承認。';},()=>{recovering='save-prepare';status.textContent='保存予約失敗。現用RAM設定を保持しています。予約結果不明のため、再読込みが成功するまで再予約しないでください。';});};
 function saveUnknown(){confirmed=true;status.textContent='保存結果不明。確定・取消を再送せず、結果を確認してください。確認できない場合は再入場してください。';}
-check.onclick=()=>{if(check.disabled){return;}return run(async()=>saveResult((await post('history-status',reservation,1))[0]),saveUnknown);};
-commit.onclick=()=>{if(commit.disabled||!reservation){return;}return run(async()=>{if(saving){saveResult((await post('history-commit',reservation,1))[0]);return;}const id=reservation;reservation=null;await post('configuration-commit',id,0);const actual=await post('configuration',new Uint8Array(0),draft.length);configurationMap(actual);if(actual.some((b,i)=>b!==draft[i])){throw Error('Readback mismatch');}baseline=actual;draft=actual.slice();dirty=false;showChanges();display();displayDance();status.textContent='RAM適用・読戻し一致。Flashには保存していません。';},saving?saveUnknown:()=>{recovering='commit';status.textContent='適用結果未確認。候補を保持し、再送せず現用RAM設定を再読込みしてください。';});};
+check.onclick=()=>{if(check.disabled){return;}return run(async()=>saveResult(configurationHistoryResult(await post('history-status',reservation,1))),saveUnknown);};
+commit.onclick=()=>{if(commit.disabled||!reservation){return;}return run(async()=>{if(saving){saveResult(configurationHistoryResult(await post('history-commit',reservation,1)));return;}const id=reservation;reservation=null;await post('configuration-commit',id,0);const actual=await post('configuration',new Uint8Array(0),draft.length);configurationMap(actual);if(actual.some((b,i)=>b!==draft[i])){throw Error('Readback mismatch');}baseline=actual;draft=actual.slice();dirty=false;showChanges();display();displayDance();status.textContent='RAM適用・読戻し一致。Flashには保存していません。';},saving?saveUnknown:()=>{recovering='commit';status.textContent='適用結果未確認。候補を保持し、再送せず現用RAM設定を再読込みしてください。';});};
 cancel.onclick=()=>{if(cancel.disabled||!reservation){return;}return run(async()=>{await post(saving?'history-cancel':'configuration-cancel',reservation,0);reservation=null;saving=confirmed=false;status.textContent='予約を取消しました。';},saving?saveUnknown:()=>{reservation=null;recovering=true;status.textContent='取消結果未確認。候補を保持し、再送せず現用RAM設定を再読込みしてください。';});};
 history.onclick=()=>{if(history.disabled){return;}return run(async()=>{await post('ui-close',new Uint8Array(0),0);active=false;clear();root.replaceChildren();location.assign('/history');},'切替失敗。再入場してください。');};
 const row=el('div'),layerLabel=labeled('Layer ID',layer),keyLabel=labeled('Key ID',key),inputPage=el('section'),inputUnavailable=el('p');inputPage.append(inputUnavailable,extPanel);row.append(layerLabel,keyLabel,keyLayout,inputPage);const values=el('div');values.append(named,el('p','詳細数値入力（上級者向け。Flags: 0=通常、1=Dual、2=透過。下の編集反映ボタンを使用）'));fields.forEach((f,i)=>values.append(labeled(['HID Usage','Modifier mask','Target layer','Flags'][i],f)));
@@ -376,6 +377,6 @@ const editor=mountConfigurationEditor(document.getElementById('editor'),document
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="JgNdGUEPveclMXbOuSagVjrn/WTaZIogFW8JO4/XkSE=";
+static constexpr char hash[]="bXnD/BzMPnHa5qgBEs0JrnjAOH3Rbo9P4V4Oj5nZOaE=";
 static constexpr char styleHash[]="nCjQhTbUPLzxx9omSJsw2VNiTwUeRgFWfOPBiDwvvsU=";
 }}
