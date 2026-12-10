@@ -35,4 +35,62 @@ void testPage(){
 	port.trusted=false; CHECK(call(page,"/api/v1/oath-list")==H::Denied && oath.calls==5); port.trusted=true;
 	page.channelClosed(peer.channel); CHECK(oath.closed==1);
 }
-int main(){ testPage(); std::cout<<"OATH secure page PASS\n"; }
+// OATHと履歴復元を選択した場合の製品向け合成境界。通常版を有効にする構成ではない。
+struct ProductUi:ManagerHttpOathUi { static constexpr bool HistoryRestoreEnabled=true; };
+struct ProductPort:Port {
+	bool oathReady=false, restoreReady=false;
+	bool oathProductReady(){ return oathReady; }
+	bool historyRestoreProductReady(){ return restoreReady; }
+};
+
+void testProductAdmission(){
+	ManagerAccess access({true,true,false}); ProductPort port; Route enroll,auth,vault,recover,oath,restore;
+	using Page=ManagerHttpProductOwnerPage<ProductPort,ProductUi>;
+	const char* oathPath="/api/v1/oath-list";
+	const char* restorePath="/api/v1/history-restore-prepare";
+	const char csrf[]="0123456789abcdef0123456789abcdef"; std::array<char,5120> prefix{}; ManagerHttpView tail{}; std::size_t n=0;
+	CHECK(access.select(M::Secure,true)); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,1};
+	auto submit=[&](auto& page,const char* path){ ++peer.connection; return page.api({true,{path,std::strlen(path)},{}},peer,5,nullptr,0,n); };
+	auto render=[&](auto& page){ return page.render({false,{"/",1},{}},peer,csrf,prefix.data(),prefix.size(),n,&tail); };
+	auto legacy=oath.route(); legacy.matches=[](const ManagerHttpRequest& r){ return !r.path.equals("/api/v1/oath-feature-status") && !r.path.equals("/api/v1/oath-feature-lock"); };
+	auto onlyLock=oath.route(); onlyLock.matches=[](const ManagerHttpRequest& r){ return !r.path.equals("/api/v1/oath-feature-status"); };
+	Page page(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),{},{},restore.route());
+	Page withoutRestore(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route());
+	Page legacyProduct(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),legacy,{},{},restore.route());
+	ManagerHttpSecureOwnerPage<Port,ManagerHttpOathUi> partialEvaluation(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),onlyLock);
+	CHECK(!render(page) && !n && !tail.size && submit(page,oathPath)==H::Denied);
+	port.oathReady=true; CHECK(submit(page,restorePath)==H::Denied);
+	port.restoreReady=true; port.trusted=false; CHECK(submit(page,oathPath)==H::Denied); port.trusted=true;
+	CHECK(!render(withoutRestore) && !render(legacyProduct) && !render(partialEvaluation) && !oath.calls && !restore.calls);
+	CHECK(render(page) && n && tail.size); page.responseComplete(peer.connection,true);
+	CHECK(submit(page,oathPath)==H::Ok && oath.calls==1 && page.permit(peer));
+	port.oathReady=false; CHECK(!page.permit(peer)); port.oathReady=true; CHECK(!page.permit(peer));
+	page.responseComplete(peer.connection,true); CHECK(oath.failed==1);
+	CHECK(submit(page,restorePath)==H::Ok && restore.calls==1);
+	port.restoreReady=false; page.responseComplete(peer.connection,true); CHECK(restore.failed==1);
+	CHECK(submit(page,restorePath)==H::Denied);
+	page.channelClosed(peer.channel); CHECK(oath.closed==1 && restore.closed==1);
+}
+
+struct RestoreOnlyUi:ManagerHttpOwnerUi { static constexpr bool HistoryRestoreEnabled=true; };
+struct RestoreOnlyPort:Port {
+	bool restoreReady=false;
+	bool historyRestoreProductReady(){ return restoreReady; }
+};
+
+void testProductWithoutOath(){
+	ManagerAccess access({true,true,false}); Port baseline; RestoreOnlyPort port; Route enroll,auth,vault,recover,oath,restore;
+	ManagerHttpProductOwnerPage<Port,ManagerHttpOwnerUi> ownerPage(access,baseline,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),{},{},restore.route());
+	ManagerHttpProductOwnerPage<RestoreOnlyPort,RestoreOnlyUi> restorePage(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),{},{},restore.route());
+	CHECK(access.select(M::Secure,true)); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,1}; std::size_t n=0;
+	auto call=[&](auto& page,const char* path){ ++peer.connection; const auto status=page.api({true,{path,std::strlen(path)},{}},peer,5,nullptr,0,n); page.responseComplete(peer.connection,true); return status; };
+	CHECK(call(ownerPage,"/api/v1/owner-recovery-prepare")==H::Ok && recover.calls==1);
+	CHECK(call(ownerPage,"/api/v1/history-restore-prepare")==H::NotFound && !restore.calls);
+	CHECK(call(restorePage,"/api/v1/history-restore-prepare")==H::Denied && !restore.calls);
+	port.restoreReady=true;
+	CHECK(call(restorePage,"/api/v1/history-restore-prepare")==H::Ok && restore.calls==1);
+	CHECK(call(restorePage,"/api/v1/oath-list")==H::NotFound && !oath.calls);
+	CHECK(call(restorePage,"/api/v1/owner-recovery-prepare")==H::Ok && recover.calls==2);
+}
+
+int main(){ testPage(); testProductAdmission(); testProductWithoutOath(); std::cout<<"OATH secure page PASS\n"; }
