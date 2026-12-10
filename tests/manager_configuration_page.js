@@ -19,6 +19,7 @@ async function main(){
 		}return b;
 	}
 	let current=image(),pending=null,approved=false,lose=false,loseStatus=false,loseCancel=false,delayed=false,failPrepare=false,failRead=false,loseSavePrepare=false,saveReserved=false,resume,saveState=0,navigated=null;
+	let streamMode='',pulled=0,cancelled=0;
 	const id=new Uint8Array([1,0,0,0,0,0,0,0]);
 	const context=vm.createContext({document,window:{addEventListener:(k,f)=>pageEvents[k]=f},location:{protocol:'http:',assign:path=>navigated=path},Uint8Array,DataView,AbortController,setTimeout,clearTimeout,fetch:async(path,o)=>{
 		assert.equal(o.headers['X-KeyCore-CSRF'],token);assert.equal(o.redirect,'error');assert.equal(o.cache,'no-store');assert.equal(o.method,'POST');assert.equal(o.referrerPolicy,'same-origin');
@@ -33,7 +34,12 @@ async function main(){
 		else if(op==='history-cancel'){assert.deepEqual(o.body,id);saveState=0;if(loseCancel){throw Error('lost cancel response');}}
 		else if(op==='ui-close'){assert.equal(o.body.length,0);}
 		else{assert.fail(path);}
-		return new Response(out,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(out.length)}});
+		const headers={'Content-Type':'application/octet-stream','Content-Length':String(out.length)};
+		if(op==='configuration'&&streamMode){
+			const chunks=streamMode==='split'?[out.slice(0,7),out.slice(7)]:streamMode==='short'?[out.slice(0,-1)]:[out,Uint8Array.of(1),Uint8Array.of(2)];
+			const body=new ReadableStream({pull(c){++pulled;if(chunks.length){c.enqueue(chunks.shift());}else{c.close();}},cancel(){++cancelled;}},{highWaterMark:0});return new Response(body,{status,headers});
+		}
+		return new Response(out.length?out:null,{status,headers});
 	}});
 	vm.runInContext(script,context);
 	const [,,read,row,values,edit,,,dance,danceEdit,,changes,prepare,commit,cancel,status,save,check,,,importFile,importButton,history]=root.children;
@@ -42,7 +48,9 @@ async function main(){
 	async function load(){await read.onclick();assert.match(status.textContent,/現用RAM設定を取得/);}
 	function change(v){field.value=String(v);edit.onclick();}
 	async function reserve(){await prepare.onclick();assert.match(status.textContent,/予約済み/);assert.equal(field.disabled,true);}
-	await load();change(1);assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
+	streamMode='oversized';await read.onclick();assert.match(status.textContent,/取得失敗/);assert.equal(pulled,2);assert.equal(cancelled,1);assert.equal(prepare.disabled,true);
+	streamMode='short';await read.onclick();assert.match(status.textContent,/取得失敗/);assert.equal(prepare.disabled,true);
+	streamMode='split';await load();streamMode='';change(1);assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
 	const discard=root.children[1].children[3];assert.equal(discard.disabled,true);assert.equal(discard.hidden,true);const beforeDiscard=calls.length;change(4);assert.equal(read.disabled,true);assert.equal(discard.disabled,false);assert.equal(discard.hidden,false);await read.onclick();assert.equal(calls.length,beforeDiscard);assert.equal(field.value,'4');discard.onclick();assert.match(status.textContent,/編集候補を破棄/);assert.equal(calls.length,beforeDiscard);assert.equal(field.value,'0');assert.equal(changes.children.length,0);assert.equal(prepare.disabled,true);assert.equal(read.disabled,false);assert.equal(discard.hidden,true);
 	change(4);assert.equal(history.disabled,true);assert.equal(changes.children.length,1);assert.equal(changes.children[0].textContent,'Layer 0 / 左手 Key 0: 無効 → A');assert.equal(changes.children[0].title,'0,0,0,0 → 4,0,0,0');await reserve();assert.equal(history.disabled,true);assert.equal(discard.disabled,true);discard.onclick();assert.deepEqual(pending.slice(912),current.slice(912));assert.equal(pending[28],4);
 	await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],0);assert.equal(commit.disabled,true);assert.equal(field.value,'4');assert.equal(prepare.disabled,true);assert.equal(save.disabled,true);assert.equal(read.disabled,false);
