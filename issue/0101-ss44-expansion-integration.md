@@ -264,3 +264,9 @@ KCH v2・履歴48KiBの更新境界3,099ブロック、独立8/16KiBスタック
 結果コード検証後の[run 48466755609](https://github.com/hatolife/keycore/actions/runs/48466755609)は成功。対象main `f17417eeaa638c9bf76d059c1cbdd563592f92d9`、生成 `92a888913c736622f7cb3dedd3bb9628a35d4c01`、評価ZIP artifact 16364106607。ZIP SHA-256 `0252dcb47106ca535fe001256549051848fcb90471034915dfb48539bcb0ee6d`、UF2 `59fd059810e9d6cda832be8346e1a6e7955fa48080ab16b2a3fe6a8c89266189`、ELF `a1698790d0b47d1f78cc83acaeeee2c1ce3398dfc55824d24b9baf5f56d477ab`。UF2/ELF実ロード内容、48KiB境界3,105ブロック、8/16KiB独立スタック・資源値を照合。Flash 794,880/999,424 B、ALLOC RAM 237,788/270,336 B。非計測評価版。書込み・実機試験は未実施。
 
 KCHIファイル読取り変更後の[run 48467892616](https://github.com/hatolife/keycore/actions/runs/48467892616)は成功。対象main `ddd3b09a60e533b6b8027f9826ba51b5e265d153`、生成 `1d38cc378e9284609c2e0e322374536f54b09233`、評価ZIP artifact 16364881652。ZIP SHA-256 `485da090e9065ac030711e85835d272b247166650cb2f15f1c4ac7efe44d68b2`、UF2 `f89fd43c2a18784a9bc44a75b00b8755f30a03c46fbedce12111f19027db5585`、ELF `b812eaf12135a74034077b171a6034bcb866461fa680dfdfd8f629b0cdda848f`。UF2/ELF実ロード内容、48KiB境界3108ブロック、8/16KiBスタック、Flash 795648/999424 B・ALLOC RAM 237788/270336 Bを照合。非計測版で、書込み・実機受入は未実施。
+
+## 2026-12-10 固定依存・ホスト統合の再確認
+
+main 34dc2dfを基点として復旧画面とSS44生成手順を更新した作業ツリーで、GCC厳格警告の共通139件、SS44既定42件、全入力拡張49件（計230件）が合格。ホスト一括スクリプトはGnuPGの試験鍵生成で停止し、後続の独立検査を別実行して合格（既存の条件付きskipあり）。一括試験全体の合格ではない。
+
+固定Mbed TLS 068ff080（tree 3a13c7bc778b6cb79a839bab2dfe5b01883f32ca）のソースとローカル生成libmbedcryptoで、GCC/ClangのASan/UBSan（LSanなし）によりManager資格情報・保護ストア・復元転送等を各24件、OATH専用を各11件検証し合格。転送のNode Web Crypto相互運用は各1件合格。試験用データと模擬Flash等を使用した。通常製品のSecure/バックアップ/OATH配線、実USB/HTTPS、0113の実機受入は未完了。独立アンカー依存の製品有効化は0114。
