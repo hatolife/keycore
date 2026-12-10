@@ -6,12 +6,14 @@ import struct
 import sys
 
 BASE = 0x10000000
-BUDGETS = {'auth': 0x100000, 'reserved': 0xfe000, 'history48': 0xf4000, 'split': 0x200000}
+BUDGETS = {'auth': 0x100000, 'reserved': 0xfe000, 'history48': 0xf4000, 'split': 0x200000, 'rp2350-zero-auth': 0x200000}
 
 
 def measure(data, profile):
 	# ファイルサイズとFlash占有範囲を区別し、許可領域を検査する。
 	budget = BUDGETS[profile]
+	rp2350 = profile == 'rp2350-zero-auth'
+	expected_family = 0xe48bff59 if rp2350 else 0xe48bff56
 	if not data or len(data) % 512:
 		raise ValueError('Invalid UF2 length')
 	count = len(data) // 512
@@ -21,8 +23,15 @@ def measure(data, profile):
 		end, = struct.unpack_from('<I', data, off + 508)
 		if (m1, m2, end) != (0x0a324655, 0x9e5d5157, 0x0ab16f30):
 			raise ValueError('Invalid UF2 magic')
-		if flags != 0x2000 or family != 0xe48bff56 or size != 256 or address % 256:
-			raise ValueError('Unsupported RP2040 UF2 block')
+		if rp2350 and off == 0 and (flags, family) == (0xa000, 0xe48bff57):
+			# 固定版picotoolが先頭に付けるRP2350-E10対策ブロックを検証する。
+			if ((address, size, index, total) != (0x10ffff00, 256, 0, 2)
+			        or data[32:288] != b'\xef' * 256 or struct.unpack_from('<I', data, 288)[0] != 0x9957e304):
+				raise ValueError('Invalid RP2350 absolute UF2 block')
+			count -= 1
+			continue
+		if flags != 0x2000 or family != expected_family or size != 256 or address % 256:
+			raise ValueError('Unsupported UF2 block for '+profile)
 		if not BASE <= address <= BASE + budget - size:
 			raise ValueError(f'UF2 outside {profile} budget: {address:#x}')
 		if total != count or index >= count or index in indices or address in pages:
@@ -45,7 +54,7 @@ def measure(data, profile):
 
 
 def main():
-	p = argparse.ArgumentParser(description='Measure and validate RP2040 UF2 size')
+	p = argparse.ArgumentParser(description='Measure and validate KeyCore UF2 size')
 	p.add_argument('uf2', type=Path)
 	p.add_argument('--profile', choices=BUDGETS, required=True)
 	p.add_argument('--output', type=Path)

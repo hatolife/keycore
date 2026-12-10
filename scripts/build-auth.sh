@@ -20,6 +20,20 @@ if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
 	set -- "$@" "-DKEYCORE_BOARD_DIR=$KEYCORE_BOARD_DIR"
 	name="external-$board-$mode"
 fi
+# USBから書込みモードに入れる開発用UF2は既定の生成物と分離する。
+usb_bootsel=${KEYCORE_USB_BOOTSEL:-0}
+case "$usb_bootsel" in
+	0) ;;
+	1) [ "$mode" != baseline ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] && [ "${KEYCORE_MANAGER_NCM_PREVIEW:-0}" = 0 ] || {
+		printf 'USB BOOTSEL requires a standalone KeyCore build without reserved settings Flash or Manager NCM\n' >&2; exit 2; }
+		board=${KEYCORE_PICO_BOARD:-pico}
+		case "$board:$mode" in
+			pico:minimal|pico:integrated|waveshare_rp2350_zero:minimal) ;;
+			*) printf 'USB BOOTSEL unsupported for %s:%s\n' "$board" "$mode" >&2; exit 2 ;;
+		esac
+		name="$board-$mode-usb-bootsel" ;;
+	*) printf 'Invalid KEYCORE_USB_BOOTSEL\n' >&2; exit 2 ;;
+esac
 # SS44共通UF2は独立成果物にし、既存の固定役割版を維持する。
 ss44_unified=${KEYCORE_SS44_UNIFIED:-0}
 case "$ss44_unified" in
@@ -280,6 +294,8 @@ if [ "$mode" != baseline ]; then
 	source="$run/source"
 	if [ "$manager_ncm" = 1 ] || [ "$ss44_manager_ncm" = 1 ]; then
 		python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode" --manager-ncm-preview
+	elif [ "$usb_bootsel" = 1 ]; then
+		python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode" --usb-bootsel
 	else
 		python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$source" "$mode"
 	fi
@@ -370,18 +386,19 @@ if [ "$ss44_manager_ncm" = 1 ]; then name="$name-manager-ncm"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 if [ "$ss44_history" = 1 ]; then profile=history48; fi
+if [ "$board" = waveshare_rp2350_zero ]; then profile=rp2350-zero-auth; fi
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
 # 拡張スタック評価版は実ELFの予約境界も一致した場合だけ集約する。
 if [ "$ss44_compact" = 1 ]; then
 	python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json" --require-runtime-stacks --match-history48-uf2 "$build/pico_fido.uf2"
 elif [ "$stack_eval" = 1 ]; then
 	python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json" --require-runtime-stacks
-else
+elif [ "$profile" != rp2350-zero-auth ]; then
 	python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json"
 fi
 out="$root/build/$name"
 mkdir -p "$out"
-cp "$run/elf-size.json" "$out/elf-size.json"
+if [ "$profile" != rp2350-zero-auth ]; then cp "$run/elf-size.json" "$out/elf-size.json"; fi
 cp "$run/size.json" "$out/size.json"
 # 非計測版でも独立スタック構成のNewlib内部排他を必須とする。
 if [ "$stack_eval" = 1 ]; then
