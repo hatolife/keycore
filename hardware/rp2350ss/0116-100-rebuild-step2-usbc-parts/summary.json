@@ -1,0 +1,17 @@
+{
+	"step": "0116-100-rebuild-step2-usbc-parts",
+	"parts": [
+		"U5",
+		"D1",
+		"R1",
+		"R2",
+		"C3",
+		"R9"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	],
+	"cost": 45.62,
+	"note": "白紙再作成step2。J1直結部品のみ、配線なし。"
+}
