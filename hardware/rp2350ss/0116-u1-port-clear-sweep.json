@@ -1,0 +1,5383 @@
+{
+	"schemaVersion": 1,
+	"note": "half=ピン中心から部品禁止帯の端までのmm。隙間矩形は全ネットの配線・ビア禁止。貪欲配置+空配線、水晶群は手動固定。採用なし、正式DRC未実施。",
+	"rows": [
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C14"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C12"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R11"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U3"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C12"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C12"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 31,
+			"minRemaining": 46,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"USB_D_N",
+				"USB_D_P",
+				"USB_DM",
+				"USB_DP",
+				"QSPI_SD0",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"QSPI_SS",
+				"USB_BOOT"
+			],
+			"segments": 885,
+			"vias": 115
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U3"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 32,
+			"minRemaining": 47,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"VREG_AVDD",
+				"USB_DM",
+				"USB_DP",
+				"QSPI_SS",
+				"USB_BOOT"
+			],
+			"segments": 863,
+			"vias": 127
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U3"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 34,
+			"minRemaining": 50,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"USB_DM",
+				"QSPI_SS",
+				"USB_BOOT"
+			],
+			"segments": 928,
+			"vias": 126
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U3"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 36,
+			"minRemaining": 43,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"1V1",
+				"USB_BOOT"
+			],
+			"segments": 971,
+			"vias": 130
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U3"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 36,
+			"minRemaining": 46,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"1V1",
+				"USB_BOOT"
+			],
+			"segments": 939,
+			"vias": 125
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C24"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U3"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C10"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C20"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C21"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U3"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U3"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C14"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R10"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R10"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 19,
+			"minRemaining": 67,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"VREG_AVDD",
+				"1V1",
+				"USB_DM",
+				"QSPI_SD2",
+				"QSPI_SS",
+				"XTAL_OUT",
+				"USB_BOOT"
+			],
+			"segments": 811,
+			"vias": 113
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R11"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C14"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R10"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R10"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 20,
+			"minRemaining": 68,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"VREG_AVDD",
+				"1V1",
+				"USB_DM",
+				"QSPI_SD2",
+				"QSPI_SS",
+				"XTAL_OUT",
+				"USB_BOOT"
+			],
+			"segments": 863,
+			"vias": 111
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R11"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": 0,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 1.1,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C14"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"USB_DM",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"QSPI_SS",
+				"USB_BOOT"
+			],
+			"segments": 924,
+			"vias": 116
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 36,
+			"minRemaining": 45,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"USB_D_N",
+				"USB_D_P",
+				"VREG_AVDD",
+				"USB_DM",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"USB_BOOT"
+			],
+			"segments": 869,
+			"vias": 109
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C12"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 35,
+			"minRemaining": 44,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"QSPI_SS",
+				"USB_BOOT"
+			],
+			"segments": 775,
+			"vias": 108
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 36,
+			"minRemaining": 46,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"USB_D_N",
+				"VREG_AVDD",
+				"USB_DM",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"USB_BOOT"
+			],
+			"segments": 840,
+			"vias": 112
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C17"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 36,
+			"minRemaining": 44,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"VREG_AVDD",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"QSPI_SS",
+				"USB_BOOT"
+			],
+			"segments": 816,
+			"vias": 105
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 30,
+			"minRemaining": 54,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"1V1",
+				"QSPI_SD3",
+				"QSPI_SD0",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"USB_BOOT"
+			],
+			"segments": 857,
+			"vias": 118
+		},
+		{
+			"u1Angle": 0,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 33,
+			"minRemaining": 44,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"USB_DM",
+				"USB_DP",
+				"QSPI_SD0",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"USB_BOOT"
+			],
+			"segments": 879,
+			"vias": 127
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 27,
+			"minRemaining": 59,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"VREG_AVDD",
+				"1V1",
+				"XIN",
+				"USB_DM",
+				"XOUT",
+				"USB_DP",
+				"QSPI_SD0",
+				"QSPI_SD2",
+				"QSPI_SD1"
+			],
+			"segments": 779,
+			"vias": 116
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C16"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R15"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 28,
+			"minRemaining": 59,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"VREG_AVDD",
+				"1V1",
+				"XIN",
+				"USB_DM",
+				"XOUT",
+				"USB_DP",
+				"QSPI_SD0",
+				"QSPI_SD2",
+				"QSPI_SD1",
+				"USB_BOOT"
+			],
+			"segments": 758,
+			"vias": 118
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C10"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C10"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C21"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C21"
+		},
+		{
+			"u1Angle": 0,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C11"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 45,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 90,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 135,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U5"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C14"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C15"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R10"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 24,
+			"minRemaining": 67,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"VREG_AVDD",
+				"1V1",
+				"USB_DM",
+				"QSPI_SS",
+				"USB_BOOT"
+			],
+			"segments": 787,
+			"vias": 106
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R11"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C14"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C17"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for C17"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": true,
+			"nonGroundComplete": 24,
+			"minRemaining": 64,
+			"crystalIntrusions": 0,
+			"portViolations": {
+				"components": 0,
+				"tracks": 0,
+				"vias": 0
+			},
+			"validationErrors": [],
+			"incompleteKeyNets": [
+				"USB_VBUS",
+				"VREG_AVDD",
+				"1V1",
+				"USB_DP",
+				"QSPI_SS",
+				"USB_BOOT"
+			],
+			"segments": 810,
+			"vias": 109
+		},
+		{
+			"u1Angle": 180,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for R11"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 180,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "no site for U4"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 225,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 270,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "preset R14"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 0.75,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.25,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 1.5,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": -0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": -0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": 0,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": 0.25,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		},
+		{
+			"u1Angle": 315,
+			"dy": 2,
+			"dx": 0.5,
+			"half": 0.9,
+			"lAngle": 270,
+			"ok": false,
+			"reason": "U1 clearance"
+		}
+	]
+}

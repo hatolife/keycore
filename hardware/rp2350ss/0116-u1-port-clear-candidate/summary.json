@@ -1,0 +1,27 @@
+{
+	"u1Angle": 0,
+	"dy": 0,
+	"dx": 0,
+	"half": 0.9,
+	"lAngle": 270,
+	"ok": true,
+	"nonGroundComplete": 37,
+	"minRemaining": 44,
+	"crystalIntrusions": 0,
+	"portViolations": {
+		"components": 0,
+		"tracks": 0,
+		"vias": 0
+	},
+	"validationErrors": [],
+	"incompleteKeyNets": [
+		"USB_VBUS",
+		"USB_DM",
+		"QSPI_SD2",
+		"QSPI_SD1",
+		"QSPI_SS",
+		"USB_BOOT"
+	],
+	"segments": 924,
+	"vias": 116
+}
