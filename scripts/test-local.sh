@@ -7,6 +7,20 @@ case "$mode" in
 	host|sanitized|all) ;;
 	*) printf 'Usage: %s [host|sanitized|all]\n' "$0" >&2; exit 2 ;;
 esac
+# ブラウザー内だけの成功を、GnuPGとの相互運用として報告しない。
+gpg_browser=${KEYCORE_REQUIRE_GPG_BROWSER:-0}
+case "$gpg_browser" in
+	0) ;;
+	1)
+		[ "$mode" = all ] && [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ] || {
+			printf '%s\n' 'KEYCORE_REQUIRE_GPG_BROWSER requires all mode and KEYCORE_OPENPGP_PACKAGE' >&2; exit 2;
+		}
+		for tool in gpg gpgconf; do
+			command -v "$tool" >/dev/null 2>&1 || { printf 'Missing tool for browser interoperability: %s\n' "$tool" >&2; exit 2; }
+		done
+		;;
+	*) printf '%s\n' 'KEYCORE_REQUIRE_GPG_BROWSER must be 0 or 1' >&2; exit 2 ;;
+esac
 # ビルド先を試験構成ごとに分ける。
 run_cpp(){
 	compiler=$1
@@ -182,7 +196,12 @@ if [ "$mode" = all ]; then
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		python3 tests/test_recovery_page.py
 		python3 tests/test_recovery_revocation_file.py
-		python3 tests/test_recovery_file.py --browser-only
+		if [ "$gpg_browser" = 1 ]; then
+			python3 tests/test_recovery_file.py
+		else
+			python3 tests/test_recovery_file.py --browser-only
+			printf '%s\n' 'SKIP: Chromium file:// / GnuPG interoperability (set KEYCORE_REQUIRE_GPG_BROWSER=1)'
+		fi
 	else
 		printf 'SKIP: standalone recovery HTML test (set KEYCORE_OPENPGP_PACKAGE)\n'
 	fi

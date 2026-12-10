@@ -76,6 +76,19 @@ KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_fil
 
 固定版のブラウザー用JSとGnuPGの相互運用は引数なしの試験で確認する。Chromiumの画面/CSP試験は模擬暗号、file://試験は固定OpenPGP.jsによる実暗号を使う。`--browser-only` はLinux Chromiumで、ダウンロード、秘密鍵での再読込み、通信なしまで検証済み。GnuPG相互運用の代わりにはしない。正式配布前にWindowsでの実行と、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
 
+Linuxの全体回帰に実ブラウザーとGnuPGの往復を含める場合は `KEYCORE_REQUIRE_GPG_BROWSER=1` と `KEYCORE_OPENPGP_PACKAGE` を設定して `sh scripts/test-local.sh all` を実行する。無指定ではブラウザー内だけを検証し、GnuPG相互運用をSKIPと表示する。限定試験を再実行する場合は上記の `test_recovery_file.py` をオプションなしで実行する。試験用の使い捨て鍵リングを使用する。
+
+Windowsネイティブの実行確認（PowerShell、リポジトリ直下、固定パッケージを配置してから）:
+
+```powershell
+py -m pip install playwright
+py -m playwright install chromium
+$env:KEYCORE_OPENPGP_PACKAGE = (Resolve-Path .\openpgp-6.3.3.tgz).Path
+py .\tests\test_recovery_file.py --browser-only
+```
+
+このWindows手順はブラウザー内の試験。GnuPGとの往復は別に記録する。ブラウザーポリシーが `file://` を禁止する場合は未確認とし、回避しない。
+
 ## PCパスワード生成（評価版）
 
 `password-generator.html` は単体のオフライン画面。信頼済みのローカルブラウザーで開き、8〜256文字・文字種・紛らわしい文字除外を選択する。Web Cryptoの利用を必須とし、外部通信・本体接続・永続保存・自動コピーは行わない。生成値は明示表示のみ、60秒経過・条件変更・フォーカス喪失・画面非表示・終了で参照とDOMを破棄する。ブラウザー/OS内部の完全消去、手動コピー、画面キャプチャの消去は保証しない。保管庫機能ではない。試験は `node tests/password_generator_page.js`。実file://起動の受入は未実施。
