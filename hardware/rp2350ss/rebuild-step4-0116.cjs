@@ -24,10 +24,10 @@ function legal(M,by){
 	return true;
 }
 function evaluate(M,SHARE,VW){
-	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),r=routeModel(M,null,0,null,false,{generic:true,groundShare:SHARE}),v=r.validation;
+	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),RM=process.env.NOGND?JSON.parse(JSON.stringify(M,(k,v)=>k==='net'&&v==='GND'?'NC':v)):M,r=routeModel(RM,null,0,null,false,{generic:true,groundShare:SHARE,topOnly:!!process.env.TOPONLY,usbInternalLinks:!!process.env.USBLINK}),v=r.validation;
 	const len=r.tracks.reduce((s,t)=>s+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0),inc=Object.keys(v.incomplete).length,bot=bottom(M,by);
 	const bad=CHECKS.filter(k=>v[k]?.length);
-	return {r,row:{incompleteNets:inc,vias:r.vias.length,lengthMm:+len.toFixed(2),groupBottom:+bot.toFixed(2),validationErrors:bad,score:+((bad.length?1e6:0)+1000*inc+len+VW*r.vias.length+4*(bot-8.05)).toFixed(2)}};
+	return {r,row:{incompleteNets:inc,vias:r.vias.length,lengthMm:+len.toFixed(2),groupBottom:+bot.toFixed(2),validationErrors:bad,score:+((bad.length?1e6:0)+(process.env.TOPONLY?1e5*r.vias.length:0)+1000*inc+len+VW*r.vias.length+4*(bot-8.05)).toFixed(2)}};
 }
 function main(){
 	const out=process.argv[2]||"0116-103-rebuild-step5-via-reduced",SHARE=process.argv[3]!=="off",VW=+(process.argv[4]||20);

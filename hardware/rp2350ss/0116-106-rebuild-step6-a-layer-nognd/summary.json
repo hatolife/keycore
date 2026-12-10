@@ -1,0 +1,18 @@
+{
+	"step": "0116-106-rebuild-step6-a-layer-nognd",
+	"incompleteNets": 0,
+	"vias": 0,
+	"lengthMm": 36.34,
+	"groupBottom": 12.45,
+	"validationErrors": [],
+	"score": 53.94,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	],
+	"constraints": "a層(F.Cu)のみ・GND非結線・U5内部結線(DS4260)使用"
+}
