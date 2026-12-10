@@ -341,3 +341,7 @@ Linuxの集約回帰に `KEYCORE_REQUIRE_GPG_BROWSER=1` を追加し、実Chromi
 ## 2026-12-10 復旧試験のOSと相互運用の証跡
 
 試験にネイティブWindowsを必須にする選択と、合格時のみOS・Chromium版・復旧HTMLのSHA-256・GnuPG試験範囲を新規JSONに保存する選択を追加。Linux/WSLの成功をWindows合格として出力しない。Linux Chromiumでブラウザー単独試験と報告生成が合格、Windows必須指定は試験前に拒否し報告を作成しない。GnuPG相互運用は今回もエージェント起動で停止し、合格報告が生成されないことを確認した。Windowsネイティブの実試験は未実施。
+
+## 2026-12-10 実AES-GCMによるSS44バックアップ復元の結合回帰
+
+固定Mbed TLSの実AES-GCMとManagerHistoryTransferで、旧バックアップの照合と新しいKCEの復元を確認。未配送・認証タグ不一致・再利用・失効した信頼世代ではFlashを書き換えない。有効な転送は再認証・物理承認・応答配送完了を経て新改訂を保存した。GCCとClang 19のASan/UBSan付き試験、暗号ライブラリ指定なしの既存GCC構成が合格。鍵配送、TLS信頼、Flashと物理確認は試験用のため、製品鍵配備や実機検証は未完了。通常版の設定は変更しない。

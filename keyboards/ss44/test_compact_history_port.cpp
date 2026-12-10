@@ -11,6 +11,12 @@
 #include <manager_history_restore_backup_guard.hpp>
 #include <manager_history_backup_restore.hpp>
 #include <manager_http_history_restore.hpp>
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+#include <manager_history_transfer.hpp>
+#include <manager_vault_mbedtls.hpp>
+#include <mbedtls/ctr_drbg.h>
+#include <mbedtls/entropy.h>
+#endif
 #include <keycore/manager_http_secure_owner_page.hpp>
 #include "../../keycore/platform/rp2040/manager_lwip_page_service.hpp"
 #include <keycore/manager_http_basic_configuration_page.hpp>
@@ -752,12 +758,29 @@ struct RestoreCryptoPort {
 	bool allowed=true,trusted=true,productReady=true;
 	ManagerHistoryRestoreContext expected{},received{};
 	ManagerHistoryRestoreBackupGuard<Approval>* backupGuard=nullptr;
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+	ManagerHistoryTransfer* transfer=nullptr;
+	const std::uint32_t* transferTrust=nullptr;
+	std::uint32_t transferTrustGeneration=0;
+	bool transferAllowed(const ManagerHistoryRestoreContext& c) const{
+		return trusted && transferTrust && *transferTrust==transferTrustGeneration && c==expected;
+	}
+#endif
 	std::uint32_t clock(){ return now; }
 	bool secureReady(){ return trusted; }
 	bool historyRestoreProductReady(){ return productReady; }
 	bool restoreAllowed(const ManagerHistoryRestoreContext& context){ return allowed && trusted && context.valid() && context==expected && (!backupGuard || backupGuard->allowed(context,now,[&](){return trusted;})); }
 	template<class Visit> bool decryptSingle(const ManagerHistoryRestoreContext& context,const std::uint8_t* data,std::size_t n,Visit visit){
-		received=context; ++calls; if(!(context==expected)){ return false; } if(n!=3 || data[0]!=0xc3 || data[1]!=1 || data[2]!=42 || mode==1){ return false; }
+		received=context; ++calls; if(!(context==expected)){ return false; } 
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+		if(transfer){
+			Approval::CommittedEntry plaintext{};
+			VaultMbedTlsAead aead;
+			return transfer->open(context,HistoryTransferPurpose::Incoming,data,n,plaintext,[&](){return now;},
+				[&](const auto& c){return transferAllowed(c) && restoreAllowed(c);},aead,visit);
+		}
+#endif
+		if(n!=3 || data[0]!=0xc3 || data[1]!=1 || data[2]!=42 || mode==1){ return false; }
 		const bool ok=visit(entry); if(mode==2){ visit(entry); } if(mode==3){ return false; } if(mode==4){ allowed=false; } if(mode==5){ ++expected.destination; }
 		return ok;
 	}
@@ -860,9 +883,56 @@ void testRestoreHttp(){
 	Approval::CommittedEntry oldBackup{},scratch{}; CHECK(f.store.readCommittedHistoryEntry({device,peer.channel,2},2,oldBackup,yes));
 	crypto.entry[21]=1; std::fill_n(crypto.entry.begin()+24,32,0); crypto.entry[24]='Z';
 	CHECK(prepare()==H::Denied && done() && !restore.pending());
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+	// アンカー・通信相手は模擬。鍵配信APIを製品へ登録せず、試験内で配送結果だけを模擬する。
+	struct Entropy {
+		mbedtls_entropy_context entropy;
+		mbedtls_ctr_drbg_context rng;
+		Entropy(){ mbedtls_entropy_init(&entropy); mbedtls_ctr_drbg_init(&rng); CHECK(mbedtls_ctr_drbg_seed(&rng,mbedtls_entropy_func,&entropy,nullptr,0)==0); }
+		~Entropy(){ mbedtls_ctr_drbg_free(&rng); mbedtls_entropy_free(&entropy); }
+	} random;
+	const auto rng=[&](std::uint8_t* out,std::size_t size){return mbedtls_ctr_drbg_random(&random.rng,out,size)==0;};
+	VaultMbedTlsAead aead; ManagerHistoryTransfer transfer(access,owner,coordinator,device);
+	crypto.transfer=&transfer; crypto.transferTrust=&trust.generation; crypto.transferTrustGeneration=trust.generation;
+	const auto clock=[&](){return crypto.now;};
+	const auto permit=[&](const auto& ctx){return crypto.transferAllowed(ctx);};
+	using Purpose=HistoryTransferPurpose;
+	constexpr auto CipherBytes=ManagerHistoryTransfer::HeaderBytes+std::tuple_size<Approval::CommittedEntry>::value+ManagerHistoryTransfer::TagBytes;
+	using Cipher=std::array<std::uint8_t,CipherBytes>;
+	const auto issue=[&](const Approval::CommittedEntry& plaintext,Purpose purpose,Cipher& cipher,bool delivered){
+		const auto grant=transfer.issue(peer,crypto.expected,purpose,plaintext.size(),clock,permit,rng,
+			[&](const ManagerHistoryTransfer::Header& h,const SecretBuffer<32>& key){
+				std::copy(h.begin(),h.end(),cipher.begin());
+				return aead.seal(key.data(),h.data()+52,h.data(),h.size(),plaintext.data(),plaintext.size(),cipher.data()+h.size(),cipher.data()+h.size()+plaintext.size());
+			});
+		CHECK(grant && transfer.delivered(grant,peer,delivered,clock,permit)==delivered);
+	};
+	bind();
+	const auto prove=[&](const Approval::CommittedEntry& backup){
+		const auto a=backupGuard.begin(peer,2,2,crypto.now); CHECK(a && owner.complete(peer.channel,a,true,crypto.now));
+		Cipher cipher{}; issue(backup,Purpose::PreviousEntry,cipher,true); Approval::CommittedEntry plain{};
+		return backupGuard.verify(peer,scratch,clock,yes,[&](auto visit){return transfer.open(crypto.expected,Purpose::PreviousEntry,cipher.data(),cipher.size(),plain,clock,permit,aead,visit);});
+	};
+	CHECK(!prove(crypto.entry) && prove(oldBackup));
+	Cipher cipher{}; std::array<std::uint8_t,8+CipherBytes> encryptedBody{};
+	imageWrite32(encryptedBody.data(),2); imageWrite32(encryptedBody.data()+4,2);
+	const auto submit=[&](){std::copy(cipher.begin(),cipher.end(),encryptedBody.begin()+8); return request(path,encryptedBody);};
+	const auto denied=[&](){ CHECK(submit()==H::Denied && !restore.pending() && f.store.revision()==2 && p.operations==savedOps+1); delivered(); };
+	issue(crypto.entry,Purpose::Incoming,cipher,false); denied(); // 未配送の鍵は使えない。
+	issue(crypto.entry,Purpose::Incoming,cipher,true); cipher.back()^=1; denied();
+	cipher.back()^=1; denied(); // 正しいタグへ戻しても消費済み。
+	issue(crypto.entry,Purpose::Incoming,cipher,true); ++trust.generation;
+	CHECK(submit()==H::Denied && !transfer.poll(clock(),permit) && !restore.pending() && f.store.revision()==2);
+	service.channelClosed(peer.channel); login();
+	crypto.expected.session=owner.sessionId(peer.channel,crypto.now); crypto.transferTrustGeneration=trust.generation;
+	bind(); CHECK(prove(oldBackup)); denied(); // 新しい信頼世代・認証でも旧暗号文は拒否する。
+	issue(crypto.entry,Purpose::Incoming,cipher,true);
+	CHECK(submit()==H::Ok && n==192 && imageRead32(out.data()+16)==2); readId(); delivered();
+#else
 	auto prove=[&](const Approval::CommittedEntry& backup){ const auto a=backupGuard.begin(peer,2,2,crypto.now); CHECK(a && owner.complete(peer.channel,a,true,crypto.now)); return backupGuard.verify(peer,scratch,[&](){return crypto.now;},yes,[&](auto visit){return visit(backup);}); };
 	CHECK(!prove(crypto.entry) && prepare()==H::Denied && done()); CHECK(prove(oldBackup));
 	bind(); CHECK(request(path,body)==H::Ok && n==192 && imageRead32(out.data()+16)==2); readId(); delivered();
+#endif
 	CHECK(request("/api/v1/history-restore-auth-begin",id)==H::Ok); const auto attempt=imageRead32(out.data()); delivered();
 	CHECK(owner.complete(peer.channel,attempt,true,crypto.now) && coordinator.physical(++physical,crypto.now));
 	CHECK(request("/api/v1/history-restore-commit",id)==H::Ok && out[0]==1); delivered();
