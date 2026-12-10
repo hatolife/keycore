@@ -85,13 +85,20 @@ async function main(){
 	current=image();await save.onclick();assert.match(status.textContent,/保存予約失敗/);assert.equal(commit.disabled,true);await load();assert.equal(field.value,'0');assert.equal(save.disabled,false);
 	// 変換済みKCHIの読込みは通信を行わず、不正ファイルで既存候補を変更しない。
 	const imported=image(); imported[28]=7; let crc=0xffffffff;for(const x of imported.subarray(16,908)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}new DataView(imported.buffer).setUint32(908,(~crc)>>>0,true);
-	const previousCalls=calls.length;importFile.files=[{size:1952,arrayBuffer:async()=>imported.buffer}];await importButton.onclick();
+	const previousCalls=calls.length;importFile.files=[new Blob([imported.slice(0,700),imported.slice(700)])];await importButton.onclick();
 	assert.match(status.textContent,/KCHI読込み済み/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
-	const broken=imported.slice();broken[28]=8;importFile.files=[{size:1952,arrayBuffer:async()=>broken.buffer}];await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
+	const broken=imported.slice();broken[28]=8;importFile.files=[new Blob([broken])];await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
+	let importedPulls=0,importedCancels=0;const overlength=[imported,Uint8Array.of(1),Uint8Array.of(2)];
+	importFile.files=[{size:imported.length,stream:()=>new ReadableStream({pull(c){importedPulls++;if(overlength.length)c.enqueue(overlength.shift());else c.close();},cancel(){importedCancels++;}},{highWaterMark:0})}];
+	await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(importedPulls,2);assert.equal(importedCancels,1);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
+	importFile.files=[{size:imported.length,stream:()=>new Blob([imported.slice(0,-1)]).stream()}];await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(field.value,'7');
 	await reserve();assert.deepEqual(pending,imported);approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.deepEqual(current,imported);
 	delayed=true;const reading=read.onclick();const n=calls.length;await read.onclick();assert.equal(calls.length,n);assert.equal(history.disabled,true);await history.onclick();assert.equal(calls.length,n);pageEvents.pagehide();resume();await reading;
 	assert.equal(root.children.length,0);assert.equal(commit.disabled,true);await read.onclick();assert.equal(calls.length,n);
-	delayed=false;vm.runInContext("mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content)",context);
+	delayed=false;const importEditor=vm.runInContext("mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content)",context);
+	const importControls=root.children;await importControls[2].onclick();let fileCancelled=0;importControls[20].files=[{size:imported.length,stream:()=>new ReadableStream({cancel(){fileCancelled++;}})}];
+	const beforeCloseCalls=calls.length,importTask=importControls[21].onclick();importEditor.clear();await importTask;assert.equal(fileCancelled,1);assert.equal(calls.length,beforeCloseCalls);assert.equal(root.children.length,0);
+	vm.runInContext("mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content)",context);
 	const nav=root.children[root.children.length-1];assert.equal(nav.disabled,false);await nav.onclick();assert.equal(navigated,'/history');assert.equal(calls[calls.length-1],'ui-close');assert.equal(root.children.length,0);
 	console.log('Manager configuration page PASS');
 }
