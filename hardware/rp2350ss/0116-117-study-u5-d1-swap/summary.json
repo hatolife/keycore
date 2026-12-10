@@ -1,0 +1,20 @@
+{
+	"step": "0116-117-study-u5-d1-swap",
+	"incompleteNets": 0,
+	"vias": 0,
+	"lengthMm": 9.3,
+	"groupBottom": 13.7,
+	"validationErrors": [],
+	"usbP": 0,
+	"usbN": 0,
+	"aboveJ1": 0,
+	"score": 65.8,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	]
+}

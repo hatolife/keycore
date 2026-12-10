@@ -2,7 +2,7 @@
 // 手順: 焼きなましで候補を作り、上位候補を全て配線して、接続完了→上詰め・ビア・配線長の合成点で選ぶ。製造不可。
 const fs=require("node:fs"),path=require("node:path");
 const {routeModel}=require("./route-rgb-draft.cjs"),{writeCandidate}=require("./u1-port-clear-0116.cjs"),{courtyard}=require("./port-gap-0116.cjs"),{gridImages}=require("./grid-overlay-0116.cjs");
-const PARTS=["U5","D1","R1","R2","C3","R9"],XC=7.4,XL=XC-5.08,XR=XC+5.08,WEIGHT={USB_D_P:process.env.NODATA?.3:3,USB_D_N:process.env.NODATA?.3:3,CC1:1.5,CC2:1.5,USB_VBUS:process.env.NOVBUS?0:1},BW=+(process.env.BW||1.5),SW=+(process.env.SW||4),SEP=+(process.env.SEP||.35);
+const PARTS=(process.env.PARTS||"U5,D1,R1,R2,C3,R9").split(","),YMAX=+(process.env.YMAX||99),XC=7.4,XL=XC-5.08,XR=XC+5.08,WEIGHT={USB_D_P:process.env.DATAW?+process.env.DATAW:process.env.NODATA?.3:3,USB_D_N:process.env.DATAW?+process.env.DATAW:process.env.NODATA?.3:3,CC1:1.5,CC2:1.5,USB_VBUS:process.env.NOVBUS?0:1},BW=+(process.env.BW||1.5),SW=+(process.env.SW||4),SEP=+(process.env.SEP||.35);
 const CHECKS=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"];
 const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 const padPos=(c,p)=>{const v=rot(p.x,p.y,c.a);return [c.x+v[0],c.y+v[1]]};
@@ -18,9 +18,10 @@ function cost(M,by){
 	for(let i=0;i<cy.length;i++)for(let j=i+1;j<cy.length;j++){const a=cy[i][1],b=cy[j][1],sep=Math.max(a[0]-b[2],b[0]-a[2],a[1]-b[3],b[1]-a[3]);if(sep<SEP)s+=.8*(SEP-sep)}
 	return s;
 }
-function legal(M,by){
+function legal(M,by,only){
+	if(process.env.ORDER&&by.U5&&by.D1&&(process.env.ORDER==="left"?by.U5.x>=by.D1.x:by.U5.x<=by.D1.x))return false;
 	const hit=(u,v)=>Math.min(u[2],v[2])-Math.max(u[0],v[0])>.05&&Math.min(u[3],v[3])-Math.max(u[1],v[1])>.05;
-	for(const r of PARTS){const b=courtyard(by[r]);if(b[0]<XL||b[2]>XR||b[1]<.25)return false;for(const o of M.components)if(o!==by[r]&&hit(b,courtyard(o)))return false}
+	for(const r of (only?[only]:PARTS)){const b=courtyard(by[r]);if(b[0]<XL||b[2]>XR||b[1]<.25||b[3]>YMAX)return false;for(const o of M.components)if(o!==by[r]&&hit(b,courtyard(o)))return false}
 	return true;
 }
 function evaluate(M,SHARE,VW){
@@ -36,7 +37,7 @@ function main(){
 	const base=JSON.parse(fs.readFileSync(path.join(__dirname,process.env.BASE||"0116-101-rebuild-step3-original-u2","pcb-14.8-rgb-model.json"),"utf8")),pool=[];if(process.env.U2Y)base.components.find(c=>c.ref==="U2").y=+process.env.U2Y;
 	for(const seed of Array.from({length:+(process.env.SEEDS||10)},(_,i)=>i+1)){
 		const R=rng(seed),M=JSON.parse(JSON.stringify(base)),b=Object.fromEntries(M.components.map(c=>[c.ref,c]));
-		let ok=false;for(let t=0;t<5000&&!ok;t++){for(const r of PARTS){b[r].x=Math.round((XL+1+R()*(XR-XL-2))*4)/4;b[r].y=Math.round((8.6+R()*5)*4)/4;b[r].a=(r==="D1"&&process.env.D1H?[0,180]:[0,90,180,270])[Math.floor(R()*(r==="D1"&&process.env.D1H?2:4))]}ok=legal(M,b)}
+		let ok=true;if(process.env.CLEARINIT)for(const r of PARTS)b[r].y=300;for(const r of PARTS){let f=false;for(let t=0;t<20000&&!f;t++){b[r].x=Math.round((XL+1+R()*(XR-XL-2))*4)/4;b[r].y=Math.round((8.6+R()*Math.max(1,Math.min(5,YMAX-9)))*4)/4;b[r].a=(r==="D1"&&process.env.D1H?[0,180]:[0,90,180,270])[Math.floor(R()*(r==="D1"&&process.env.D1H?2:4))];f=legal(M,b,r)}if(!f){ok=false;break}}
 		if(!ok)continue;
 		let cur=cost(M,b);const N=40000;let acc=0;
 		for(let i=0;i<N;i++){

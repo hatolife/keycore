@@ -1,0 +1,5856 @@
+{
+	"schemaVersion": 1,
+	"note": "焼きなまし10系統×40000手の上位を配線して比較。score=1000×未接続ネット数+配線長+ビア重み×ビア+4×(群の下端-8.05)。",
+	"rows": [
+		{
+			"proxyCost": 68.25,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					180
+				],
+				"R4": [
+					11.25,
+					12,
+					180
+				],
+				"C1": [
+					6.5,
+					13,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.43,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.93
+		},
+		{
+			"proxyCost": 68.27,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					270
+				],
+				"R3": [
+					9,
+					12,
+					180
+				],
+				"R4": [
+					11,
+					12,
+					0
+				],
+				"C1": [
+					6.5,
+					12.75,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.51,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.01
+		},
+		{
+			"proxyCost": 68.29,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8.75,
+					12,
+					180
+				],
+				"R4": [
+					10.75,
+					12,
+					180
+				],
+				"C1": [
+					6.5,
+					13,
+					90
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.43,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.93
+		},
+		{
+			"proxyCost": 68.3,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8.75,
+					12,
+					180
+				],
+				"R4": [
+					11.5,
+					12,
+					0
+				],
+				"C1": [
+					6.5,
+					13,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.43,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.93
+		},
+		{
+			"proxyCost": 68.36,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					270
+				],
+				"R3": [
+					10.75,
+					12,
+					0
+				],
+				"R4": [
+					8.75,
+					12,
+					180
+				],
+				"C1": [
+					6.75,
+					12.75,
+					270
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.55,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.05
+		},
+		{
+			"proxyCost": 68.38,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					270
+				],
+				"R3": [
+					8.5,
+					12,
+					180
+				],
+				"R4": [
+					11.25,
+					12,
+					180
+				],
+				"C1": [
+					6.5,
+					13,
+					270
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.56,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.06
+		},
+		{
+			"proxyCost": 68.39,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					270
+				],
+				"R3": [
+					10,
+					12,
+					180
+				],
+				"R4": [
+					11.75,
+					12.5,
+					270
+				],
+				"C1": [
+					6.5,
+					13,
+					270
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.56,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.06
+		},
+		{
+			"proxyCost": 68.4,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					8.75,
+					12,
+					180
+				],
+				"R4": [
+					11.5,
+					12.5,
+					270
+				],
+				"C1": [
+					6.75,
+					13,
+					90
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.31,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.81
+		},
+		{
+			"proxyCost": 68.46,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					180
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					6.75,
+					13,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.67,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.17
+		},
+		{
+			"proxyCost": 68.52,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12,
+					180
+				],
+				"R4": [
+					11.75,
+					12.5,
+					270
+				],
+				"C1": [
+					6.75,
+					12.75,
+					90
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.72,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.22
+		},
+		{
+			"proxyCost": 68.53,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					270
+				],
+				"R3": [
+					8.75,
+					12,
+					180
+				],
+				"R4": [
+					11.5,
+					12.25,
+					180
+				],
+				"C1": [
+					6.75,
+					13.25,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.62,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.12
+		},
+		{
+			"proxyCost": 68.54,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					270
+				],
+				"R3": [
+					8.5,
+					12.25,
+					180
+				],
+				"R4": [
+					11.75,
+					12.5,
+					270
+				],
+				"C1": [
+					6.5,
+					12.75,
+					270
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.04
+		},
+		{
+			"proxyCost": 68.54,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12.75,
+					270
+				],
+				"R4": [
+					11,
+					12.5,
+					270
+				],
+				"C1": [
+					6.5,
+					13,
+					90
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.43,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.93
+		},
+		{
+			"proxyCost": 68.55,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12,
+					0
+				],
+				"R4": [
+					10.75,
+					12.5,
+					270
+				],
+				"C1": [
+					6.5,
+					13.25,
+					90
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.42,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.92
+		},
+		{
+			"proxyCost": 68.59,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12.5,
+					270
+				],
+				"R4": [
+					11.25,
+					12.5,
+					270
+				],
+				"C1": [
+					7,
+					13,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.56,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.06
+		},
+		{
+			"proxyCost": 68.61,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12.5,
+					270
+				],
+				"R4": [
+					10.5,
+					12.75,
+					270
+				],
+				"C1": [
+					6.75,
+					13,
+					90
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.31,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.81
+		},
+		{
+			"proxyCost": 68.63,
+			"poses": {
+				"U4": [
+					4.75,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12.25,
+					180
+				],
+				"R4": [
+					11.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7,
+					13.25,
+					90
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.04
+		},
+		{
+			"proxyCost": 68.64,
+			"poses": {
+				"U4": [
+					4.75,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12,
+					0
+				],
+				"R4": [
+					11.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7,
+					13.25,
+					270
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.63,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.13
+		},
+		{
+			"proxyCost": 68.64,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12.25,
+					180
+				],
+				"R4": [
+					11.5,
+					12.5,
+					180
+				],
+				"C1": [
+					6.75,
+					13,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.31,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.81
+		},
+		{
+			"proxyCost": 68.65,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					270
+				],
+				"R3": [
+					10.25,
+					12,
+					0
+				],
+				"R4": [
+					12,
+					12.5,
+					90
+				],
+				"C1": [
+					6.75,
+					12.75,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.52,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.02
+		},
+		{
+			"proxyCost": 68.68,
+			"poses": {
+				"U4": [
+					4.75,
+					13,
+					180
+				],
+				"R3": [
+					9.5,
+					12.25,
+					180
+				],
+				"R4": [
+					11.5,
+					12.75,
+					270
+				],
+				"C1": [
+					7,
+					12.75,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.04
+		},
+		{
+			"proxyCost": 68.7,
+			"poses": {
+				"U4": [
+					4.75,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12.5,
+					270
+				],
+				"R4": [
+					11.5,
+					12.25,
+					0
+				],
+				"C1": [
+					7,
+					13.25,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.6,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.1
+		},
+		{
+			"proxyCost": 68.71,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					180
+				],
+				"R4": [
+					11.5,
+					12,
+					180
+				],
+				"C1": [
+					6.75,
+					12.75,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.72,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.22
+		},
+		{
+			"proxyCost": 68.72,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					270
+				],
+				"R3": [
+					8.75,
+					12.5,
+					0
+				],
+				"R4": [
+					11,
+					12.5,
+					270
+				],
+				"C1": [
+					6.5,
+					12.75,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.51,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.01
+		},
+		{
+			"proxyCost": 68.75,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					270
+				],
+				"R3": [
+					8.75,
+					12.25,
+					0
+				],
+				"R4": [
+					11.5,
+					12.5,
+					180
+				],
+				"C1": [
+					6.5,
+					12.75,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.51,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.01
+		},
+		{
+			"proxyCost": 68.75,
+			"poses": {
+				"U4": [
+					5,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12.25,
+					180
+				],
+				"R4": [
+					11.25,
+					12.25,
+					0
+				],
+				"C1": [
+					7.25,
+					12.75,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.49,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.99
+		},
+		{
+			"proxyCost": 68.87,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					270
+				],
+				"R3": [
+					11,
+					12.75,
+					270
+				],
+				"R4": [
+					9,
+					12.5,
+					0
+				],
+				"C1": [
+					6.75,
+					13,
+					270
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.58,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.08
+		},
+		{
+			"proxyCost": 68.94,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					8,
+					12.5,
+					90
+				],
+				"R4": [
+					11.5,
+					12,
+					0
+				],
+				"C1": [
+					6.75,
+					13,
+					270
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.34,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 75.84
+		},
+		{
+			"proxyCost": 68.97,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12.5,
+					180
+				],
+				"R4": [
+					11,
+					12,
+					0
+				],
+				"C1": [
+					6.75,
+					12.75,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.72,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.22
+		},
+		{
+			"proxyCost": 69,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					270
+				],
+				"R3": [
+					11.75,
+					12.5,
+					270
+				],
+				"R4": [
+					8.25,
+					12,
+					180
+				],
+				"C1": [
+					6.75,
+					13,
+					270
+				],
+				"R10": [
+					3.25,
+					10.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 10.19,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.69
+		},
+		{
+			"proxyCost": 69.13,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					270
+				],
+				"R3": [
+					9.5,
+					13.75,
+					180
+				],
+				"R4": [
+					10.25,
+					12,
+					0
+				],
+				"C1": [
+					6.75,
+					12.75,
+					270
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.55,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.05
+		},
+		{
+			"proxyCost": 69.16,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					13.5,
+					180
+				],
+				"R4": [
+					10.5,
+					12,
+					0
+				],
+				"C1": [
+					6.75,
+					13.25,
+					90
+				],
+				"R10": [
+					3.5,
+					10.75,
+					180
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 9.7,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 76.2
+		},
+		{
+			"proxyCost": 70.84,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12,
+					0
+				],
+				"R4": [
+					9.25,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 70.85,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12,
+					0
+				],
+				"R4": [
+					9.75,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.86,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.25,
+					12,
+					180
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.86,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					180
+				],
+				"R4": [
+					11.25,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 70.87,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					12.5,
+					270
+				],
+				"R4": [
+					10.25,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.88,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.5,
+					12.5,
+					270
+				],
+				"R4": [
+					11.25,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.89,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12,
+					180
+				],
+				"R4": [
+					9.25,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.89,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12,
+					0
+				],
+				"R4": [
+					9.5,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.91,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12.5,
+					270
+				],
+				"R4": [
+					10.75,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.91,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12,
+					0
+				],
+				"R4": [
+					11.25,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.92,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12.5,
+					270
+				],
+				"R4": [
+					9,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 70.93,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12.5,
+					270
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.93,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12.5,
+					270
+				],
+				"R4": [
+					9.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.93,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.5,
+					12,
+					0
+				],
+				"R4": [
+					11.5,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.97,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					12,
+					12.5,
+					270
+				],
+				"R4": [
+					10,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 70.97,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12.5,
+					270
+				],
+				"R4": [
+					11.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.98,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12,
+					180
+				],
+				"R4": [
+					9,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.64,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.14
+		},
+		{
+			"proxyCost": 70.98,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10,
+					12.5,
+					270
+				],
+				"R4": [
+					11.5,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					12.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 70.98,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					12,
+					12.5,
+					270
+				],
+				"R4": [
+					11,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 70.99,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12,
+					180
+				],
+				"R4": [
+					10.75,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12,
+					180
+				],
+				"R4": [
+					11.5,
+					12.25,
+					0
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.07,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12,
+					0
+				],
+				"R4": [
+					9,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.09,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.5,
+					12,
+					180
+				],
+				"R4": [
+					3.25,
+					10.75,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.1,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11,
+					12.75,
+					270
+				],
+				"R4": [
+					9.5,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.11,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12,
+					0
+				],
+				"R4": [
+					3.5,
+					10.75,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.11,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12,
+					180
+				],
+				"R4": [
+					8.75,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.11,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					0
+				],
+				"R4": [
+					11.25,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.64,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.14
+		},
+		{
+			"proxyCost": 71.14,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.5,
+					12,
+					0
+				],
+				"R4": [
+					8,
+					11.75,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.14,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					0
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.64,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.14
+		},
+		{
+			"proxyCost": 71.15,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12.5,
+					270
+				],
+				"R4": [
+					9.25,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.16,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12.5,
+					270
+				],
+				"R4": [
+					3.25,
+					10.75,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.16,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11,
+					12,
+					0
+				],
+				"R4": [
+					9.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.16,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10,
+					12,
+					180
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.17,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10,
+					12.5,
+					0
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					12.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.17,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					12.5,
+					270
+				],
+				"R4": [
+					9.25,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.18,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					12,
+					12.5,
+					270
+				],
+				"R4": [
+					8.75,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.18,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					10.25,
+					12,
+					0
+				],
+				"R4": [
+					11.75,
+					12.5,
+					270
+				],
+				"C1": [
+					7.5,
+					13.25,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.04
+		},
+		{
+			"proxyCost": 71.19,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					12.5,
+					270
+				],
+				"R4": [
+					9.5,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.19,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					9.5,
+					12,
+					180
+				],
+				"R4": [
+					11.75,
+					12.5,
+					270
+				],
+				"C1": [
+					7.5,
+					13.25,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.04
+		},
+		{
+			"proxyCost": 71.2,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12.5,
+					270
+				],
+				"R4": [
+					9.75,
+					12,
+					0
+				],
+				"C1": [
+					7.5,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.2,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12,
+					180
+				],
+				"R4": [
+					8.5,
+					12.25,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.21,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12.25,
+					180
+				],
+				"R4": [
+					11.5,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.21,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12.5,
+					270
+				],
+				"R4": [
+					8,
+					11.75,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.22,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.25,
+					12,
+					0
+				],
+				"R4": [
+					11.75,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.23,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12.5,
+					270
+				],
+				"R4": [
+					11.25,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.71,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.21
+		},
+		{
+			"proxyCost": 71.23,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12,
+					0
+				],
+				"R4": [
+					10.5,
+					13,
+					0
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.24,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					12.75,
+					270
+				],
+				"R4": [
+					10,
+					12.75,
+					270
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.24,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					0
+				],
+				"R4": [
+					11.25,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.25,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.25,
+					12.5,
+					270
+				],
+				"R4": [
+					11.5,
+					12.75,
+					270
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.64,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.14
+		},
+		{
+			"proxyCost": 71.25,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.25,
+					13,
+					0
+				],
+				"R4": [
+					11,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.25,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					12,
+					12.5,
+					90
+				],
+				"R4": [
+					9.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.25,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12.5,
+					270
+				],
+				"R4": [
+					10,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.26,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.5,
+					12.5,
+					180
+				],
+				"R4": [
+					11.5,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.26,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.5,
+					12,
+					180
+				],
+				"R4": [
+					10,
+					13,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.26,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12,
+					0
+				],
+				"R4": [
+					9.5,
+					12.75,
+					270
+				],
+				"C1": [
+					7.5,
+					13.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.71,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.21
+		},
+		{
+			"proxyCost": 71.27,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12.75,
+					270
+				],
+				"R4": [
+					11.25,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.27,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8.25,
+					12,
+					180
+				],
+				"R4": [
+					10.25,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.28,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					10,
+					12.5,
+					270
+				],
+				"R4": [
+					11.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7.5,
+					12.75,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.04
+		},
+		{
+			"proxyCost": 71.29,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					270
+				],
+				"R3": [
+					9.5,
+					12.5,
+					270
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					12.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.57,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.07
+		},
+		{
+			"proxyCost": 71.3,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12.5,
+					270
+				],
+				"R4": [
+					11.5,
+					12.25,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.31,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12.5,
+					270
+				],
+				"R4": [
+					10.75,
+					12,
+					180
+				],
+				"C1": [
+					7.5,
+					13.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.71,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.21
+		},
+		{
+			"proxyCost": 71.31,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12.5,
+					180
+				],
+				"R4": [
+					9.5,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.45,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.95
+		},
+		{
+			"proxyCost": 71.33,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					12.5,
+					270
+				],
+				"R4": [
+					3.5,
+					10.75,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.64,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.14
+		},
+		{
+			"proxyCost": 71.34,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12,
+					0
+				],
+				"R4": [
+					11.25,
+					13.25,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.34,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12.5,
+					270
+				],
+				"R4": [
+					8,
+					12.25,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.35,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12.5,
+					270
+				],
+				"R4": [
+					8,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.35,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.25,
+					12,
+					180
+				],
+				"R4": [
+					3.5,
+					10.75,
+					0
+				],
+				"C1": [
+					7.25,
+					12.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.36,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					12.5,
+					270
+				],
+				"R4": [
+					10,
+					12.25,
+					180
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.37,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					13,
+					270
+				],
+				"R4": [
+					11.25,
+					12.5,
+					0
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.37,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					13.25,
+					180
+				],
+				"R4": [
+					10.5,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.39,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12.5,
+					90
+				],
+				"R4": [
+					11.5,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.39,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					180
+				],
+				"R4": [
+					3.25,
+					10.75,
+					180
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.4,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					12.5,
+					270
+				],
+				"R4": [
+					9.5,
+					12.75,
+					180
+				],
+				"C1": [
+					7.25,
+					12.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.4,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12,
+					180
+				],
+				"R4": [
+					9.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7.5,
+					12.75,
+					0
+				],
+				"R10": [
+					7.5,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.64,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.14
+		},
+		{
+			"proxyCost": 71.4,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12.5,
+					270
+				],
+				"R4": [
+					9.75,
+					12.5,
+					180
+				],
+				"C1": [
+					7.5,
+					13.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.71,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.21
+		},
+		{
+			"proxyCost": 71.41,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12.5,
+					270
+				],
+				"R4": [
+					10.5,
+					12.75,
+					270
+				],
+				"C1": [
+					7.5,
+					12.75,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.04
+		},
+		{
+			"proxyCost": 71.42,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.5,
+					12.25,
+					0
+				],
+				"R4": [
+					9,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.43,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12.5,
+					180
+				],
+				"R4": [
+					11.75,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.44,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12.25,
+					180
+				],
+				"R4": [
+					9.25,
+					13,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.44,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.5,
+					12,
+					0
+				],
+				"R4": [
+					11.5,
+					13,
+					270
+				],
+				"C1": [
+					7.5,
+					13.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.71,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.21
+		},
+		{
+			"proxyCost": 71.45,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.5,
+					12.5,
+					180
+				],
+				"R4": [
+					12,
+					12.5,
+					90
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.45,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.75,
+					12,
+					180
+				],
+				"R4": [
+					11.5,
+					12.75,
+					270
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					12.25,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.27,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.77
+		},
+		{
+			"proxyCost": 71.46,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8,
+					12.25,
+					180
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.48,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12.5,
+					180
+				],
+				"R4": [
+					10.5,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.48,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.25,
+					12,
+					180
+				],
+				"R4": [
+					11.75,
+					12.5,
+					90
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.48,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8.75,
+					12,
+					180
+				],
+				"R4": [
+					11.25,
+					13,
+					270
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.48,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10,
+					12.5,
+					270
+				],
+				"R4": [
+					12,
+					12.5,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					7.25,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.83,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.33
+		},
+		{
+			"proxyCost": 71.49,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12,
+					0
+				],
+				"R4": [
+					11.5,
+					13,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.49,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					13.25,
+					0
+				],
+				"R4": [
+					10.25,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.5,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.5,
+					12.75,
+					0
+				],
+				"R4": [
+					11.5,
+					12.25,
+					0
+				],
+				"C1": [
+					7.25,
+					12.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.5,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					12.5,
+					270
+				],
+				"R4": [
+					12,
+					13,
+					270
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.71,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.21
+		},
+		{
+			"proxyCost": 71.52,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11,
+					12.5,
+					0
+				],
+				"R4": [
+					8.75,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13.75,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.46,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.96
+		},
+		{
+			"proxyCost": 71.52,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8.5,
+					12.25,
+					270
+				],
+				"R4": [
+					9.75,
+					12.75,
+					270
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.52,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8.5,
+					12.25,
+					270
+				],
+				"R4": [
+					10.25,
+					12.5,
+					0
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.52,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					13,
+					270
+				],
+				"R4": [
+					8.5,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.52,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8,
+					11.75,
+					180
+				],
+				"R4": [
+					10,
+					12.25,
+					0
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.5,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.53,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					8,
+					12.5,
+					270
+				],
+				"R4": [
+					11,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.53,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12.25,
+					180
+				],
+				"R4": [
+					10,
+					12.75,
+					270
+				],
+				"C1": [
+					7.5,
+					13.5,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.67,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.17
+		},
+		{
+			"proxyCost": 71.53,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					13.75,
+					270
+				],
+				"R4": [
+					11,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					12.75,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.39,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.89
+		},
+		{
+			"proxyCost": 71.54,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12,
+					0
+				],
+				"R4": [
+					9.25,
+					12.5,
+					0
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.75,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.55,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.05
+		},
+		{
+			"proxyCost": 71.54,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.25,
+					13.25,
+					270
+				],
+				"R4": [
+					11,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13.5,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.78,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.28
+		},
+		{
+			"proxyCost": 71.55,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					11,
+					12.5,
+					270
+				],
+				"R4": [
+					9.75,
+					12.5,
+					90
+				],
+				"C1": [
+					7.5,
+					13.25,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.04
+		},
+		{
+			"proxyCost": 71.56,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					13,
+					270
+				],
+				"R4": [
+					9.75,
+					12.5,
+					270
+				],
+				"C1": [
+					7.5,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.56,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					3.5,
+					10.75,
+					180
+				],
+				"R4": [
+					10,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.56,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					3.5,
+					10.75,
+					180
+				],
+				"R4": [
+					11.5,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.35,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 78.85
+		},
+		{
+			"proxyCost": 71.57,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9.5,
+					13,
+					270
+				],
+				"R4": [
+					11.25,
+					12.25,
+					0
+				],
+				"C1": [
+					7.5,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.57,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12,
+					0
+				],
+				"R4": [
+					10,
+					13,
+					0
+				],
+				"C1": [
+					7.5,
+					13.25,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.54,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.04
+		},
+		{
+			"proxyCost": 71.58,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.5,
+					12,
+					180
+				],
+				"R4": [
+					11.25,
+					13,
+					0
+				],
+				"C1": [
+					7.25,
+					13.5,
+					0
+				],
+				"R10": [
+					7,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.78,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.28
+		},
+		{
+			"proxyCost": 71.58,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					12.5,
+					270
+				],
+				"R4": [
+					8.25,
+					12.25,
+					90
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.44,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.94
+		},
+		{
+			"proxyCost": 71.59,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.75,
+					12.5,
+					270
+				],
+				"R4": [
+					8.5,
+					12.75,
+					180
+				],
+				"C1": [
+					7.5,
+					14,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.69,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.19
+		},
+		{
+			"proxyCost": 71.6,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					13,
+					270
+				],
+				"R4": [
+					9.75,
+					12.25,
+					0
+				],
+				"C1": [
+					7.25,
+					13.5,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.63,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.13
+		},
+		{
+			"proxyCost": 71.61,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					10.5,
+					12,
+					180
+				],
+				"R4": [
+					11.25,
+					13,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7.25,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.77,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.27
+		},
+		{
+			"proxyCost": 71.61,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					10.5,
+					12.5,
+					270
+				],
+				"R4": [
+					12,
+					13,
+					270
+				],
+				"C1": [
+					7.5,
+					13.75,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.45,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.95
+		},
+		{
+			"proxyCost": 71.61,
+			"poses": {
+				"U4": [
+					4.5,
+					13,
+					180
+				],
+				"R3": [
+					11.25,
+					12.5,
+					0
+				],
+				"R4": [
+					9.25,
+					12,
+					0
+				],
+				"C1": [
+					7.5,
+					14,
+					0
+				],
+				"R10": [
+					7.25,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.43,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.93
+		},
+		{
+			"proxyCost": 71.62,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11,
+					12,
+					0
+				],
+				"R4": [
+					9.5,
+					13.5,
+					270
+				],
+				"C1": [
+					7.5,
+					13.25,
+					0
+				],
+				"R10": [
+					7,
+					11.75,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.72,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.22
+		},
+		{
+			"proxyCost": 71.62,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					12,
+					12.5,
+					270
+				],
+				"R4": [
+					10.5,
+					12,
+					0
+				],
+				"C1": [
+					7.25,
+					14,
+					0
+				],
+				"R10": [
+					7,
+					12.5,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 14.19,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.69
+		},
+		{
+			"proxyCost": 71.62,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					9,
+					12.5,
+					180
+				],
+				"R4": [
+					11.25,
+					12.25,
+					0
+				],
+				"C1": [
+					7.5,
+					13.75,
+					0
+				],
+				"R10": [
+					6.5,
+					12.25,
+					270
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 13.71,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 80.21
+		},
+		{
+			"proxyCost": 71.63,
+			"poses": {
+				"U4": [
+					4.25,
+					13,
+					180
+				],
+				"R3": [
+					11.75,
+					13.25,
+					270
+				],
+				"R4": [
+					10.25,
+					12,
+					180
+				],
+				"C1": [
+					7.25,
+					13.25,
+					0
+				],
+				"R10": [
+					7.25,
+					12,
+					0
+				]
+			},
+			"incompleteNets": 0,
+			"vias": 0,
+			"lengthMm": 12.77,
+			"groupBottom": 14.7,
+			"validationErrors": [],
+			"usbP": 0,
+			"usbN": 0,
+			"aboveJ1": 0,
+			"score": 79.27
+		}
+	]
+}
