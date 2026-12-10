@@ -68,7 +68,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	function allowed(o){if(crystalBlocked(o)||repairBodyBlocked(o))return false;for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
 		for(const t of objects){if(!(o.mask&t.mask))continue;let c=o.net!==t.net?clear:o.kind==="via"&&t.kind==="via"?clear:o.kind==="via"&&t.kind==="pad"?.06:0;if(!c)continue;if(boxGap(o,t)>=c)continue;if(gap(o,t)<c-1e-6)return false}return true}
 	function addTrack(net,z,a,b,w,kind){if(dist(a,b)<1e-7)return;tracks.push({net,layer:layers[z],a,b,width:w,kind});objects.push(cap(a,b,w/2,net,1<<z,"track",`${kind}:${tracks.length}`))}
-	function addVia(net,c,kind){vias.push({net,c,size:.45,drill:.2,kind});objects.push(cap(c,c,vr,net,7,"via",`${kind}:${vias.length}`))}
+	function addVia(net,c,kind,size=.45,drill=.2){if(!Number.isFinite(size)||!Number.isFinite(drill)||drill<=0||size<=drill)throw Error("invalid via geometry");vias.push({net,c,size,drill,kind});objects.push(cap(c,c,size/2,net,7,"via",`${kind}:${vias.length}`))}
 	function addEscape(p,c,kind){let t=cap(p.c,c,.05,p.net,1,"track","test"),v=cap(c,c,vr,p.net,7,"via","test");if(!allowed(t)||!allowed(v))return false;addTrack(p.net,0,p.c,c,.1,kind);addVia(p.net,c,kind);escape.set(p.tag,{c,mask:7});return true}
 	// 銅箔を保守的に膨張させたグリッドを障害物とする。最終採否は連続座標の距離で判定する。
 	const caches=new WeakMap();
@@ -157,7 +157,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const extend=new Set(options.repairExtendNets||[]);
 		for(const n of extend)if(!repair.has(n))throw Error("invalid repair extension "+n);
 		for(const t of prior.tracks)if(!repair.has(t.net)||extend.has(t.net))addTrack(t.net,layers.indexOf(t.layer),t.a,t.b,t.width,t.kind);
-		for(const v of prior.vias)if(!repair.has(v.net)||extend.has(v.net))addVia(v.net,v.c,v.kind);
+		for(const v of prior.vias)if(!repair.has(v.net)||extend.has(v.net))addVia(v.net,v.c,v.kind,v.size,v.drill);
 		// 同一モデルの既存接続グループを引継ぎ、末尾の独立検査で実接続を再確認する。
 		for(const n of extend)for(const g of prior.connectionGroups[n]||[])for(const tag of g.slice(1))preConnected.push([n,g[0],tag]);
 		for(const tag of prior.groundStitch||[])stitch.add(tag);
@@ -406,7 +406,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			if(excluded.has(n)||!prior.connectionGroups[n]||mode===0&&prior.connectionGroups[n].length!==1)continue;
 			const a=objects.length,t=tracks.length,v=vias.length;let ok=true;
 			for(const t of prior.tracks.filter(t=>t.net===n)){let z=layers.indexOf(t.layer);if(!allowed(cap(t.a,t.b,t.width/2,n,1<<z,"track","seed"))){ok=false;break}addTrack(n,z,t.a,t.b,t.width,"preserved-"+t.kind)}
-			if(ok)for(const v of prior.vias.filter(v=>v.net===n)){if(!allowed(cap(v.c,v.c,vr,n,7,"via","seed"))){ok=false;break}addVia(n,v.c,"preserved-"+v.kind)}
+			if(ok)for(const v of prior.vias.filter(v=>v.net===n)){if(!allowed(cap(v.c,v.c,(v.size??.45)/2,n,7,"via","seed"))){ok=false;break}addVia(n,v.c,"preserved-"+v.kind,v.size,v.drill)}
 			if(!ok){objects.length=a;tracks.length=t;vias.length=v;seedResults.push([n,false]);continue}
 			seeded.add(n);seedResults.push([n,true]);for(const g of prior.connectionGroups[n])for(const tag of g.slice(1))preConnected.push([n,g[0],tag]);
 			// 既存のファンインを端点として再利用できる場合は記録する。

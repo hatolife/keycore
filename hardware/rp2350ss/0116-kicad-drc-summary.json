@@ -85,6 +85,49 @@
       "error/unconnected_items": 40
     }
   },
+  "current_after_usb_vbus_and_esd_ground": {
+    "board": "RP2350ss-14.8-rgb.kicad_pcb",
+    "cut_y_mm": 88.21,
+    "drc_filled": {
+      "error/clearance": 494,
+      "error/copper_edge_clearance": 32,
+      "error/drill_out_of_range": 136,
+      "error/hole_clearance": 9,
+      "error/track_width": 199,
+      "error/via_diameter": 136,
+      "warning/lib_footprint_issues": 65,
+      "warning/via_dangling": 16
+    },
+    "ground_in1_outline_bounds": [
+      {
+        "cut_intersects_y_bounds": false,
+        "y_max_mm": 87.86,
+        "y_min_mm": 50.5005
+      },
+      {
+        "cut_intersects_y_bounds": false,
+        "y_max_mm": 111.9995,
+        "y_min_mm": 88.56
+      }
+    ],
+    "kicad_version": "10.0.8",
+    "rules": {},
+    "source_sha256": "32fc099d281853a1cc5f3d29ee4ce0fbfeed7b542ae1620c8875cc9857c36d3d",
+    "track_and_via_cut_intersections": {
+      "5V_SYS/F.Cu": 1,
+      "GND/F.Cu": 1,
+      "GP11/In2.Cu": 1,
+      "GP25/In2.Cu": 1,
+      "GP29/B.Cu": 1,
+      "LED_CTL/F.Cu": 1,
+      "QSPI_SS/F.Cu": 1,
+      "RUN/In2.Cu": 1,
+      "SWDIO/In2.Cu": 1
+    },
+    "unconnected": {
+      "error/unconnected_items": 39
+    }
+  },
   "current_before": {
     "board": "RP2350ss-14.8-rgb.kicad_pcb",
     "cut_y_mm": 88.21,
@@ -162,6 +205,49 @@
     },
     "unconnected": {
       "error/unconnected_items": 90
+    }
+  },
+  "rejected_vbus_via_5_3_6_3": {
+    "board": "RP2350ss-14.8-rgb.kicad_pcb",
+    "cut_y_mm": 88.21,
+    "drc_filled": {
+      "error/clearance": 494,
+      "error/copper_edge_clearance": 32,
+      "error/drill_out_of_range": 136,
+      "error/hole_clearance": 13,
+      "error/track_width": 199,
+      "error/via_diameter": 136,
+      "warning/lib_footprint_issues": 65,
+      "warning/via_dangling": 16
+    },
+    "ground_in1_outline_bounds": [
+      {
+        "cut_intersects_y_bounds": false,
+        "y_max_mm": 87.86,
+        "y_min_mm": 50.5005
+      },
+      {
+        "cut_intersects_y_bounds": false,
+        "y_max_mm": 111.9995,
+        "y_min_mm": 88.56
+      }
+    ],
+    "kicad_version": "10.0.8",
+    "rules": {},
+    "source_sha256": "1e2c5d54fdc9af5b0f3b8db203f3988374a84d3e2a06e7e40fd9f8d155bad136",
+    "track_and_via_cut_intersections": {
+      "5V_SYS/F.Cu": 1,
+      "GND/F.Cu": 1,
+      "GP11/In2.Cu": 1,
+      "GP25/In2.Cu": 1,
+      "GP29/B.Cu": 1,
+      "LED_CTL/F.Cu": 1,
+      "QSPI_SS/F.Cu": 1,
+      "RUN/In2.Cu": 1,
+      "SWDIO/In2.Cu": 1
+    },
+    "unconnected": {
+      "error/unconnected_items": 39
     }
   }
 }

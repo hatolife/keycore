@@ -223,3 +223,7 @@ U5 USBLC6-2SC6は[ST DS4260 Rev7 p.1](https://www.st.com/resource/en/datasheet/u
 現行CC1表層の7セグメントを3本に整理。J1取付穴からの既定KiCad離隔違反を4件解消し、接続グループと他ネット銅箔を維持。充填後DRCは警告を含め1,092件、未接続40件。正式DRC合格ではなく製造不可。試験は `/usr/bin/python3 check-pcb-0116.py RP2350ss-14.8-rgb.kicad_pcb --cut-y 88.21`。KiCad 10.0.8と同版のpcbnew Pythonバインディングで実行。元PCBは更新せず、一時コピーだけを充填する。[比較結果](0116-kicad-drc-summary.json)・[チケット0116](../../issue/0116-rp2350ss-pcb-routing-quality.md)。
 
 CC1全体の最終局所修正では20セグメントを9本に整理してJ1信号端子・シールドとR1のGNDも回避。充填後KiCadのCC1指摘は0。全基板は1,087件（警告を含む）、未接続40件。正式製造用データではない。
+
+## 0116 USB電源枝とESD接地の局所修正
+
+現在の生成は `node repair-usb-power-0116.cjs && node export-rgb-draft.cjs`。J1.A9B4のVBUS枝を追加、U5.2のGND枝は同じ経路で0.30 mm幅。KiCad充填後は違反1,087件（警告込み）、未接続39件。U5.5は未接続、正式DRC未合格で製造不可。[比較結果](0116-kicad-drc-summary.json)。
