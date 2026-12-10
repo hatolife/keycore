@@ -179,6 +179,7 @@ if [ "$mode" = all ]; then
 		printf 'SKIP: standalone recovery HTML test (set KEYCORE_OPENPGP_PACKAGE)\n'
 	fi
 	python3 tests/test_manager_passkey_ui.py
+	python3 tests/test_manager_oath_ui.py
 	python3 tests/test_manager_history_ui.py
 	python3 tests/test_history_restore_ui.py
 	python3 tests/test_manager_compact_history_ui.py
