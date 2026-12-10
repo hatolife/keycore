@@ -1,9 +1,10 @@
 #pragma once
 #include <keycore/manager_http_owner_ui.hpp>
 #include <keycore/manager_http_router.hpp>
+#include <type_traits>
 namespace keycore {
 // 個体信頼確立済みのPortからのみ利用する。Basicページや一般機密操作を登録しない。
-template<class Port,class Ui=ManagerHttpOwnerUi> class ManagerHttpSecureOwnerPage {
+template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class ManagerHttpSecureOwnerPage {
 	ManagerAccess& access_;
 	Port& port_;
 	static bool enrollment(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/owner-enrollment-prepare") || r.path.equals("/api/v1/owner-enrollment-begin") || r.path.equals("/api/v1/owner-enrollment-confirm") || r.path.equals("/api/v1/owner-enrollment-commit") || r.path.equals("/api/v1/owner-enrollment-status") || r.path.equals("/api/v1/owner-enrollment-cancel")); }
@@ -25,7 +26,13 @@ template<class Port,class Ui=ManagerHttpOwnerUi> class ManagerHttpSecureOwnerPag
 	// 旧評価用の未割当サービスを維持し、対応するサービスにだけ割当一覧を公開する。
 	static ManagerHttpRoute oathRoute(ManagerHttpRoute r){
 		const char* paths[]={"/api/v1/oath-list","/api/v1/oath-prepare","/api/v1/oath-auth-begin","/api/v1/oath-commit","/api/v1/oath-cancel","/api/v1/oath-bindings","/api/v1/oath-feature-status","/api/v1/oath-feature-lock"};
-		if(r.context && r.matches && r.matches({true,{paths[6],std::strlen(paths[6])},{}})){ return restrictRoute(r,oathWithFeature,paths,8); }
+		if(Product){ return restrictRoute(r,oathWithFeature,paths,8); }
+		if(r.context && r.matches){
+			const bool hasStatus=r.matches({true,{paths[6],std::strlen(paths[6])},{}});
+			const bool hasLock=r.matches({true,{paths[7],std::strlen(paths[7])},{}});
+			if(hasStatus!=hasLock){ return {}; }
+			if(hasStatus){ return restrictRoute(r,oathWithFeature,paths,8); }
+		}
 		if(r.context && r.matches && r.matches({true,{paths[5],std::strlen(paths[5])},{}})){ return restrictRoute(r,oathWithBindings,paths,6); }
 		return restrictRoute(r,oath,paths,5);
 	}
@@ -48,8 +55,14 @@ template<class Port,class Ui=ManagerHttpOwnerUi> class ManagerHttpSecureOwnerPag
 	static constexpr bool HistoryRestoreEnabled=historyRestoreEnabled<Ui>(0);
 	const ManagerHttpRoute routes_[8];
 	ManagerHttpRouter<8> router_;
-	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && (!HistoryRestoreEnabled || routes_[7].context) && access_.mode()==ManagerMode::Secure && port_.secureReady(); }
-	bool allowed(const ManagerHttpPeer& p){ return ready() && p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}); }
+	// 製品Portは評価用の単なるSecureフラグとは別に、採用済み保護基盤の準備状態を供給する。
+	// 所有者の一時的なロック状態とは別の判定で、鍵や保護ストア失効時には直ちに偽となること。
+	bool oathProductReady(std::true_type){ return port_.oathProductReady(); }
+	bool oathProductReady(std::false_type){ return true; }
+	bool historyRestoreProductReady(std::true_type){ return port_.historyRestoreProductReady(); }
+	bool historyRestoreProductReady(std::false_type){ return true; }
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && (!HistoryRestoreEnabled || routes_[7].context) && access_.mode()==ManagerMode::Secure && port_.secureReady() && oathProductReady(std::integral_constant<bool,Product && Ui::OathEnabled>{}) && historyRestoreProductReady(std::integral_constant<bool,Product && HistoryRestoreEnabled>{}); }
+	bool allowed(const ManagerHttpPeer& p){ return p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}) && ready(); }
 public:
 	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={},ManagerHttpRoute records={},ManagerHttpRoute restore={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{},InventoryEnabled?inventoryRoute(records):ManagerHttpRoute{},HistoryRestoreEnabled?historyRestoreRoute(restore):ManagerHttpRoute{}},router_(access,routes_){}
 	ManagerHttpSecureOwnerPage(const ManagerHttpSecureOwnerPage&)=delete;
@@ -67,4 +80,6 @@ public:
 	void responseComplete(std::uint64_t id,bool ok){ router_.responseComplete(id,ok && ready(),clock()); }
 	void channelClosed(std::uint64_t id){ router_.channelClosed(id,clock()); }
 };
+// 明示選択された製品構成だけで使用する。個々の操作の再認証・物理承認や実保存Portの代用ではない。
+template<class Port,class Ui> using ManagerHttpProductOwnerPage=ManagerHttpSecureOwnerPage<Port,Ui,true>;
 }

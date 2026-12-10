@@ -24,14 +24,17 @@ def main():
 	key_password = 'KeyCore-test-only-private-password'
 	with tempfile.TemporaryDirectory() as tmp:
 		root = Path(tmp)
-		html = root / 'recovery.html'
+		html = root / 'KeyCore 復旧 テスト.html'
 		html.write_bytes(build(Path(os.environ['KEYCORE_OPENPGP_PACKAGE'])))
 		home = root / 'gnupg'
 		if not browser_only:
 			home.mkdir(mode=0o700)
 		def gpg(options, data):
 			# 固定の試験用パスフレーズと架空データのみを使用する。
-			return subprocess.run(['gpg', '--no-options', '--homedir', str(home), '--batch', '--no-tty', '--pinentry-mode', 'loopback', '--no-symkey-cache', '--disable-dirmngr', '--no-auto-key-retrieve', *options], input=data, capture_output=True, check=True, timeout=60).stdout
+			result = subprocess.run(['gpg', '--no-options', '--homedir', str(home), '--batch', '--no-tty', '--pinentry-mode', 'loopback', '--no-symkey-cache', '--disable-dirmngr', '--no-auto-key-retrieve', *options], input=data, capture_output=True, check=False, timeout=60)
+			if result.returncode:
+				raise RuntimeError('GnuPG interoperability operation failed: ' + result.stderr.decode('utf-8', errors='replace').strip())
+			return result.stdout
 		try:
 			with sync_playwright() as pw:
 				options = {'executable_path': os.environ['KEYCORE_CHROMIUM']} if os.environ.get('KEYCORE_CHROMIUM') else {}
