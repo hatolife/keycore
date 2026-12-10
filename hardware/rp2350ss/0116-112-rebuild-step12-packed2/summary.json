@@ -1,0 +1,20 @@
+{
+	"step": "0116-112-rebuild-step12-packed2",
+	"incompleteNets": 0,
+	"vias": 0,
+	"lengthMm": 2.37,
+	"groupBottom": 11.45,
+	"validationErrors": [],
+	"usbP": 0,
+	"usbN": 0,
+	"aboveJ1": 0,
+	"score": 138.37,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	]
+}

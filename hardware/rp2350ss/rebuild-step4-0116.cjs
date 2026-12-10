@@ -2,7 +2,7 @@
 // 手順: 焼きなましで候補を作り、上位候補を全て配線して、接続完了→上詰め・ビア・配線長の合成点で選ぶ。製造不可。
 const fs=require("node:fs"),path=require("node:path");
 const {routeModel}=require("./route-rgb-draft.cjs"),{writeCandidate}=require("./u1-port-clear-0116.cjs"),{courtyard}=require("./port-gap-0116.cjs"),{gridImages}=require("./grid-overlay-0116.cjs");
-const PARTS=["U5","D1","R1","R2","C3","R9"],XC=7.4,XL=XC-5.08,XR=XC+5.08,WEIGHT={USB_D_P:3,USB_D_N:3,CC1:1.5,CC2:1.5,USB_VBUS:process.env.NOVBUS?0:1},BW=+(process.env.BW||1.5),SW=+(process.env.SW||4),SEP=+(process.env.SEP||.35);
+const PARTS=["U5","D1","R1","R2","C3","R9"],XC=7.4,XL=XC-5.08,XR=XC+5.08,WEIGHT={USB_D_P:process.env.NODATA?.3:3,USB_D_N:process.env.NODATA?.3:3,CC1:1.5,CC2:1.5,USB_VBUS:process.env.NOVBUS?0:1},BW=+(process.env.BW||1.5),SW=+(process.env.SW||4),SEP=+(process.env.SEP||.35);
 const CHECKS=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"];
 const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 const padPos=(c,p)=>{const v=rot(p.x,p.y,c.a);return [c.x+v[0],c.y+v[1]]};
@@ -24,7 +24,7 @@ function legal(M,by){
 	return true;
 }
 function evaluate(M,SHARE,VW){
-	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),RM=process.env.NOGND?JSON.parse(JSON.stringify(M,(k,v)=>k==='net'&&(v==='GND'||(process.env.NOVBUS&&v==='USB_VBUS'))?'NC':v)):M,r=routeModel(RM,null,0,null,false,{generic:true,groundShare:SHARE,topOnly:!!process.env.TOPONLY,usbInternalLinks:!!process.env.USBLINK}),v=r.validation;
+	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),RM=process.env.NOGND?JSON.parse(JSON.stringify(M,(k,v)=>k==='net'&&(v==='GND'||(process.env.NOVBUS&&v==='USB_VBUS')||(process.env.NODATA&&(v==='USB_D_P'||v==='USB_D_N')))?'NC':v)):M,r=routeModel(RM,null,0,null,false,{generic:true,groundShare:SHARE,topOnly:!!process.env.TOPONLY,usbInternalLinks:!!process.env.USBLINK}),v=r.validation;
 	if(process.env.TRACKW)for(const t of r.tracks)t.width=+process.env.TRACKW;
 	const len=r.tracks.reduce((s,t)=>s+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0),inc=Object.keys(v.incomplete).length,bot=bottom(M,by);
 	const nl=n=>r.tracks.filter(t=>t.net===n).reduce((q,t)=>q+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0),lp=nl("USB_D_P"),ln=nl("USB_D_N"),aboveJ1=r.tracks.reduce((q,t)=>q+(t.a[1]<6.7||t.b[1]<6.7?Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]):0),0),pen=process.env.USBPEN?(4*(lp+ln)+30*Math.abs(lp-ln)+30*aboveJ1):0;
