@@ -22,7 +22,19 @@ function trial(){
 	replace("GND","F.Cu",[[6.325,12.65],[7.125,12.65]],[[6.325,12.65],[6.325,11.9]],.2);
 	replace("USB_D_N","F.Cu",[[5.6,11.7],[5.6,13.25],[6.2,13.85],[6.2,14.1]],[[5.6,11.7],[5.6,13.4],[6.2,14],[6.2,14.1]],.1);
 	replace("5V_SYS","In2.Cu",[[8.325,11.875],[9.3,14.7],[10.2,14.7],[10.3,14.8],[10.4,14.8],[10.9,15.3]],[[8.325,11.875],[9,14.1],[9.45,14.5],[10.24,14.5],[10.65,14.91],[10.65,15.08],[10.9,15.3]],.2);
-	const res=routeModel(M,{...R,tracks,vias},0,null,false,{repairNets:[]});
+	// Widen isolated debug tails and two via lands without moving the routed centers.
+for(const [net,c] of [["GP29",[11.2,50.1]],["RUN",[6,47.7]]]){
+	const hit=vias.filter(v=>v.net===net&&same(v.c,c)&&v.size===.45&&v.drill===.2);
+	assert.equal(hit.length,1,net);Object.assign(hit[0],{size:.5,drill:.3});
+}
+for(const [net,points] of [["GP29",[[11.2,50.1],[11.2,50.7],[11.25,50.75]]],["SWDIO",[[7.1,45.8],[6.9,45.8],[6.2,46.5],[6.25,46.5]]],["RUN",[[6,47.7],[6,47.8],[6.7,48.5],[6.75,48.5]]]]){
+	for(let i=1;i<points.length;i++){
+		const a=points[i-1],b=points[i];
+		const hit=tracks.filter(t=>t.net===net&&t.layer==="F.Cu"&&t.width===.1&&((same(t.a,a)&&same(t.b,b))||(same(t.b,a)&&same(t.a,b))));
+		assert.equal(hit.length,1,net);hit[0].width=.2;
+	}
+}
+const res=routeModel(M,{...R,tracks,vias},0,null,false,{repairNets:[]});
 	for(const k of ["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"])assert.deepEqual(res.validation[k],[],k);
 	assert.equal(res.validation.minRemaining,R.validation.minRemaining);
 	for(const [n,g] of Object.entries(R.connectionGroups))assert.deepEqual(res.connectionGroups[n],g,n);
