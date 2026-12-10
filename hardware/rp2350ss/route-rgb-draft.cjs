@@ -31,7 +31,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const tr=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const world=(f,x,y)=>{const p=tr(x,y,f.a);return [round(f.x+p[0]),round(f.y+p[1])]};
 	const objects=[],pads=[],tracks=[],vias=[],escape=new Map(),stitch=new Set(),keepouts=[],topKeepouts=[],preConnected=[],localResults=[],seeded=new Set(),seedResults=[];
-	const crystalKeepouts=[],phaseLog=[],powerLinks=[],reservedPairs=[];let localPhase=true;
+	const crystalKeepouts=[],phaseLog=[],powerLinks=[],reservedPairs=[],earlyGroundLinks=[];let localPhase=true;
 	const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 	function ptseg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
 	function segdist(a,b,c,d){if(Math.max(a[0],b[0])+1e-9>=Math.min(c[0],d[0])&&Math.max(c[0],d[0])+1e-9>=Math.min(a[0],b[0])&&Math.max(a[1],b[1])+1e-9>=Math.min(c[1],d[1])&&Math.max(c[1],d[1])+1e-9>=Math.min(a[1],b[1])&&cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0)return 0;return Math.min(ptseg(a,c,d),ptseg(b,c,d),ptseg(c,a,b),ptseg(d,a,b))}
@@ -68,7 +68,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	function allowed(o){if(crystalBlocked(o)||repairBodyBlocked(o))return false;for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
 		for(const t of objects){if(!(o.mask&t.mask))continue;let c=o.net!==t.net?clear:o.kind==="via"&&t.kind==="via"?clear:o.kind==="via"&&t.kind==="pad"?.06:0;if(!c)continue;if(boxGap(o,t)>=c)continue;if(gap(o,t)<c-1e-6)return false}return true}
 	function addTrack(net,z,a,b,w,kind){if(dist(a,b)<1e-7)return;tracks.push({net,layer:layers[z],a,b,width:w,kind});objects.push(cap(a,b,w/2,net,1<<z,"track",`${kind}:${tracks.length}`))}
-	function addVia(net,c,kind){vias.push({net,c,size:.45,drill:.2,kind});objects.push(cap(c,c,vr,net,7,"via",`${kind}:${vias.length}`))}
+	function addVia(net,c,kind,size=.45,drill=.2){if(!Number.isFinite(size)||!Number.isFinite(drill)||drill<=0||size<=drill)throw Error("invalid via geometry");vias.push({net,c,size,drill,kind});objects.push(cap(c,c,size/2,net,7,"via",`${kind}:${vias.length}`))}
 	function addEscape(p,c,kind){let t=cap(p.c,c,.05,p.net,1,"track","test"),v=cap(c,c,vr,p.net,7,"via","test");if(!allowed(t)||!allowed(v))return false;addTrack(p.net,0,p.c,c,.1,kind);addVia(p.net,c,kind);escape.set(p.tag,{c,mask:7});return true}
 	// 銅箔を保守的に膨張させたグリッドを障害物とする。最終採否は連続座標の距離で判定する。
 	const caches=new WeakMap();
@@ -82,7 +82,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const B=new Uint8Array(N*3),V=new Uint8Array(N);
 		let edge=Math.ceil((.25+w/2)/G),ve=5;
 		for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const i=y*X+x;if(x<edge||x>=X-edge||y<edge||y>=Y-edge||core&&y*G>CUT-.35){B[i]=B[N+i]=B[2*N+i]=1}if(x<ve||x>=X-ve||y<ve||y>=Y-ve||core&&y*G>CUT-.5)V[i]=1}
-		for(const o of objects){if(o.net!==net){const a=raster(o,clear+w/2+.025);for(let z=0;z<3;z++)if(o.mask&(1<<z))for(const i of a)B[z*N+i]=1}
+		for(const o of objects){if(o.net!==net){const extra=localPhase&&options.localRasterMargin!==undefined?options.localRasterMargin:.025;if(!Number.isFinite(extra)||extra<0||extra>.025)throw Error("invalid local raster margin");const a=raster(o,clear+w/2+extra);for(let z=0;z<3;z++)if(o.mask&(1<<z))for(const i of a)B[z*N+i]=1}
 			if(o.net!==net||o.kind==="pad"||o.kind==="via"){const a=raster(o,vr+(o.net!==net||o.kind==="via"?clear:.06)+.015);for(const i of a)V[i]=1}}
 		for(const k of repairBodyKeepouts.get(net)||[]){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
 		if(!crystalNets.has(net))for(const k of crystalKeepouts){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
@@ -157,7 +157,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const extend=new Set(options.repairExtendNets||[]);
 		for(const n of extend)if(!repair.has(n))throw Error("invalid repair extension "+n);
 		for(const t of prior.tracks)if(!repair.has(t.net)||extend.has(t.net))addTrack(t.net,layers.indexOf(t.layer),t.a,t.b,t.width,t.kind);
-		for(const v of prior.vias)if(!repair.has(v.net)||extend.has(v.net))addVia(v.net,v.c,v.kind);
+		for(const v of prior.vias)if(!repair.has(v.net)||extend.has(v.net))addVia(v.net,v.c,v.kind,v.size,v.drill);
 		// 同一モデルの既存接続グループを引継ぎ、末尾の独立検査で実接続を再確認する。
 		for(const n of extend)for(const g of prior.connectionGroups[n]||[])for(const tag of g.slice(1))preConnected.push([n,g[0],tag]);
 		for(const tag of prior.groundStitch||[])stitch.add(tag);
@@ -238,6 +238,19 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			if(route(p,q,w,true,false,2)){escape.set(p.tag,{c:a,mask:7});escape.set(q.tag,{c:b,mask:7});return true}
 		}
 		rollback();return false;
+	}
+	// ESD保護素子等のGND端子直近に、信号より先に局所ビアを確保する。ゾーン接続は未検証。
+	for(const [tag,w,maxDistance] of options.earlyGroundLinks||[]){
+		const p=getPad(tag);
+		if(!p||p.net!=="GND"||p.mask!==1||![.15,.2,.25].includes(w)||!Number.isFinite(maxDistance)||maxDistance<.4||maxDistance>2)throw Error("invalid early ground link "+tag);
+		let best=null;
+		for(let rr=.4;rr<=maxDistance+1e-7;rr+=.05)for(let a=0;a<360;a+=15){
+			const q=[round(p.c[0]+rr*Math.cos(a*Math.PI/180)),round(p.c[1]+rr*Math.sin(a*Math.PI/180))];
+			if((p.c[1]<CUT)!==(q[1]<CUT)||!allowed(cap(p.c,q,w/2,"GND",1,"track","early-ground"))||!allowed(cap(q,q,vr,"GND",7,"via","early-ground")))continue;
+			if(!best||dist(p.c,q)<best.length-1e-7)best={q,length:dist(p.c,q)};
+		}
+		if(best){addTrack("GND",0,p.c,best.q,w,"early-ground");addVia("GND",best.q,"early-ground");stitch.add(tag)}
+		earlyGroundLinks.push({tag,w,maxDistance,ok:!!best,...best});
 	}
 	// 端子直近の短い電源枝線を幹線より先に配線する。幅は試験値であり電流容量は未評価。
 	for(const [a,b,w] of options.earlyPowerLinks||[]){
@@ -381,7 +394,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		if(!ok){objects.length=saved[0];tracks.length=saved[1];vias.length=saved[2];preConnected.length=saved[3];escape.clear();for(const [k,v] of savedEscape)escape.set(k,v)}
 		reservedPairs.push({pair,ok,results,lengthDelta:ok?Math.abs(results[0].length-results[1].length):null,qualityAccepted:false,...(coupledDiagnostic?{coupledDiagnostic}: {})});
 	}
-	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),usbPortReverse:!!options.usbPortReverse,localOnly:true};
+	if(options.localOnly)return {tracks:normalizeTracks(tracks),vias,localResults,powerLinks,reservedPairs,earlyGroundLinks,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),usbPortReverse:!!options.usbPortReverse,localOnly:true};
 
 	// 既存の成立済みネットを、変更後の障害物・禁止領域に適合する場合だけ保持する。
 	}
@@ -393,7 +406,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 			if(excluded.has(n)||!prior.connectionGroups[n]||mode===0&&prior.connectionGroups[n].length!==1)continue;
 			const a=objects.length,t=tracks.length,v=vias.length;let ok=true;
 			for(const t of prior.tracks.filter(t=>t.net===n)){let z=layers.indexOf(t.layer);if(!allowed(cap(t.a,t.b,t.width/2,n,1<<z,"track","seed"))){ok=false;break}addTrack(n,z,t.a,t.b,t.width,"preserved-"+t.kind)}
-			if(ok)for(const v of prior.vias.filter(v=>v.net===n)){if(!allowed(cap(v.c,v.c,vr,n,7,"via","seed"))){ok=false;break}addVia(n,v.c,"preserved-"+v.kind)}
+			if(ok)for(const v of prior.vias.filter(v=>v.net===n)){if(!allowed(cap(v.c,v.c,(v.size??.45)/2,n,7,"via","seed"))){ok=false;break}addVia(n,v.c,"preserved-"+v.kind,v.size,v.drill)}
 			if(!ok){objects.length=a;tracks.length=t;vias.length=v;seedResults.push([n,false]);continue}
 			seeded.add(n);seedResults.push([n,true]);for(const g of prior.connectionGroups[n])for(const tag of g.slice(1))preConnected.push([n,g[0],tag]);
 			// 既存のファンインを端点として再利用できる場合は記録する。
@@ -493,7 +506,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	for(const {a,b} of internalLinks)parent[find(pads.findIndex(p=>p.tag===a))]=find(pads.findIndex(p=>p.tag===b));
 	const con=collectConnections();
 	const incomplete=Object.fromEntries(Object.entries(con).filter(([n,g])=>n!=="GND"&&Object.keys(g).length>1).map(([n,g])=>[n,Object.values(g)]));
-	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,earlyPowerEscapes,powerLinks,reservedPairs,internalLinks,copperConnectionGroups,usbPortReverse:!!options.usbPortReverse,repairTrial:repair?{targets:[...repair],topOnly:!!options.repairTopOnly}:null,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan||options.protectCrystal?{strict,blocked,order,phaseLog,repairOnly:!plan,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,internalLinksUsed:internalLinks.length,copperNonGroundComplete:Object.entries(copperConnectionGroups).filter(([n,g])=>n!=="GND"&&g.length===1).length,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
+	const keepoutViolations=[];for(const k of keepouts)for(const o of objects)if(o.mask&6&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)keepoutViolations.push([k.tag,o.tag,round(gap(o,k))]);return {width:W,length:L,cut:CUT,tracks,vias,seedResults,earlyPowerEscapes,powerLinks,reservedPairs,internalLinks,copperConnectionGroups,usbPortReverse:!!options.usbPortReverse,repairTrial:repair?{targets:[...repair],topOnly:!!options.repairTopOnly}:null,normalization:{exactDuplicateSegmentsRemoved:duplicateSegments-tracks.length,geometrySetUnchanged:true,partialOverlapNotModified:true},priorityTrial:plan||options.protectCrystal?{strict,blocked,order,phaseLog,repairOnly:!plan,qualityAccepted:false,crystalKeepouts:crystalKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),crystalViolations:objects.filter(o=>o.kind!=="pad"&&crystalBlocked(o)).map(o=>o.tag)}:null,keepouts:keepouts.map(k=>({tag:k.tag,polygon:k.poly})),topKeepouts:topKeepouts.map(k=>({tag:k.tag,polygon:k.poly})),localResults,earlyGroundLinks,groundStitch:[...stitch],groundBridge:bridge,groundBridgeTerminals:bridgeTerminals,groundBridgeLength:bridgeLength,connectionGroups:Object.fromEntries(Object.entries(con).map(([n,g])=>[n,Object.values(g)])),validation:{keepoutViolations,internalLinksUsed:internalLinks.length,copperNonGroundComplete:Object.entries(copperConnectionGroups).filter(([n,g])=>n!=="GND"&&g.length===1).length,nonGroundComplete:Object.keys(con).length-1-Object.keys(incomplete).length,nonGroundTotal:Object.keys(con).length-1,incomplete,minRemaining:Object.values(incomplete).reduce((s,g)=>s+g.length-1,0),clearanceViolations:violation,shorts:short,viaSpacing:viaGap,viaInPad,outside,groundStitch:stitch.size,groundPads:groups.get("GND").length,zoneFilled:false,formalDRC:false,fanIn:vias.filter(v=>v.kind.endsWith("fan-in")).length,fanOut:vias.filter(v=>v.kind.endsWith("fan-out")).length,segments:tracks.length,vias:vias.length,cutCrossings:tracks.filter(t=>(t.a[1]<CUT)!==(t.b[1]<CUT)).map(t=>[t.net,t.layer])}}
 }
 module.exports={routeModel,priorityOrder,normalizeTracks};
 if(require.main===module){

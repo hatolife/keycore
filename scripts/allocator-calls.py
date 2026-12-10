@@ -11,7 +11,12 @@ import sys
 
 TARGETS = re.compile(r'(?:__wrap_(?:malloc|calloc|free|realloc|_sbrk|__malloc_lock|__malloc_unlock)|_?(?:malloc|calloc|free|realloc)(?:_r)?|_sbrk(?:_r)?|__malloc_(?:lock|unlock)|mem_(?:malloc|free|trim)|memp_(?:malloc|free)|pbuf_(?:alloc|free|realloc)|_Z(?:n[wa]|d[la]).*|keycore_runtime_(?:try_calloc|calloc|malloc|free|realloc))')
 HEADER = re.compile(r'^[0-9a-fA-F]+ <(.+)>:$')
-BRANCH = re.compile(r'^\s*[0-9a-fA-F]+:\s+(?:bl|blx|b|b\.w|b\.n)\s+0x[0-9a-fA-F]+ <([^>]+)>')
+CONDITION = r'(?:eq|ne|cs|hs|cc|lo|mi|pl|vs|vc|hi|ls|ge|lt|gt|le|al)'
+BRANCH = re.compile(
+	r'^\s*[0-9a-fA-F]+:\s+(?:(?:blx|bl|b)(?:' + CONDITION + r')?(?:\.[wn])?\s+'
+	r'|cbn?z\s+r[0-7],\s*)(?:0x)?[0-9a-fA-F]+\s+<([^>]+)>'
+)
+OFFSET = re.compile(r'[+-]0x[0-9a-fA-F]+$')
 
 
 def measure(lines):
@@ -28,14 +33,14 @@ def measure(lines):
 			headers += 1
 			continue
 		match = BRANCH.match(line)
-		if match and TARGETS.fullmatch(match[1]):
+		if match and not OFFSET.search(match[1]) and TARGETS.fullmatch(match[1]):
 			if caller is None:
 				raise ValueError('Branch without symbol header')
 			calls[match[1]][caller] += 1
 	if not headers:
 		raise ValueError('No disassembly symbol headers found')
 	return {'targets':{name:{'sites':sum(counts.values()),'callers':dict(sorted(counts.items()))} for name,counts in sorted(calls.items())},
-		'note':'Direct BL/BLX/B targets only; not a complete call graph. Aliases, veneers, indirect calls, inlining and conditional branches can be missed. Counts are static sites, not runtime counts. No addresses or memory contents.'}
+		'note':'Direct BL/BLX/B/CBZ/CBNZ targets only; not a complete call graph. Aliases, veneers, indirect calls and inlining can be missed. Counts are static sites, not runtime counts. No addresses or memory contents.'}
 
 
 def main():

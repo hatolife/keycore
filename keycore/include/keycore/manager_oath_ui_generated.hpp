@@ -13,14 +13,14 @@ const inventoryIndex=buttons.length;if(openInventory)buttons.push(el('button','�
 const restoreIndex=buttons.length;if(typeof openHistoryRestore==='function')buttons.push(el('button','履歴の復元へ'));
 for(const b of buttons)b.type='button';
 root.append(el('p','初回登録は未登録機器専用です。復旧では既存復旧キーと新パスフレーズが必要です。復旧キーは安全な場所へ保管してください。'),el('label','専用パスフレーズ'),password,el('label','復旧キー（64桁の16進数）'),recovery,token,...buttons,status);
-let stage='idle',id=null,busy=false,closed=false,controller=null,recovering=false,vaultOpen=false,statusOnly=false,passkeyPanel=null,inventoryPanel=null,restorePanel=null,restoreEpoch=0;
+let stage='idle',id=null,busy=false,closed=false,controller=null,loginPassword=null,recovering=false,vaultOpen=false,statusOnly=false,passkeyPanel=null,inventoryPanel=null,restorePanel=null,restoreEpoch=0;
 const trusted=location.protocol==='https:'&&window.isSecureContext===true&&/^[0-9a-f]{32}$/.test(csrf);
 function erase(){password.value=recovery.value=token.textContent='';}
 function forget(){erase();if(id)id.fill(0);id=null;statusOnly=false;}
 function sync(){const allowed=statusOnly?[4]:{idle:[0,6,9,10],start:[1,5],recoverStart:[11,5],trial:[4,5],token:[12,5],recovery:[2,5],final:[3,5],queued:[4,5],owner:[7,8,9],unknown:[9]}[stage]||[];if(oathControls&&!statusOnly&&stage==='owner'&&!vaultOpen)allowed.push(13,14);if(openPasskeys&&!statusOnly&&stage==='owner')allowed.push(passkeyIndex);if(openInventory&&!statusOnly&&stage==='owner'&&vaultOpen)allowed.push(inventoryIndex);if(typeof openHistoryRestore==='function'&&!statusOnly&&stage==='owner')allowed.push(restoreIndex);buttons.forEach((b,i)=>b.disabled=!trusted||closed||busy||!allowed.includes(i));password.disabled=!trusted||closed||busy||statusOnly||!['idle','start','recoverStart','owner'].includes(stage);recovery.disabled=!trusted||closed||busy||statusOnly||!['recoverStart','recovery'].includes(stage);}
 async function post(op,body,size){
 const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),120000);
-try{const r=await fetch('/api/v1/'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});if(closed||c.signal.aborted||!r.ok||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size))throw Error('request failed');const data=new Uint8Array(await r.arrayBuffer());if(closed||c.signal.aborted||data.length!==size){data.fill(0);throw Error('response failed');}return data;}finally{clearTimeout(timer);controller=null;body.fill(0);}
+try{if(closed)throw Error('closed');const r=await fetch('/api/v1/'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});if(closed||c.signal.aborted||!r.ok||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size))throw Error('request failed');const data=new Uint8Array(await r.arrayBuffer());if(closed||c.signal.aborted||data.length!==size){data.fill(0);throw Error('response failed');}return data;}finally{clearTimeout(timer);controller=null;body.fill(0);}
 }
 const empty=()=>new Uint8Array(0),validId=b=>b.some(Boolean),replaceId=b=>{if(id)id.fill(0);id=b;};
 function pass(){const b=new TextEncoder().encode(password.value);password.value='';if(b.length<8||b.length>128){b.fill(0);throw Error('password length');}return b;}
@@ -35,7 +35,7 @@ function result(b){const r=b[0];b.fill(0);if(r===1){if(stage!=='trial')stage='qu
 run(3,async()=>{stage='queued';result(await post(operation('commit'),id.slice(),1));},true);
 run(4,async()=>result(await post(operation('status'),id.slice(),1)),true);
 run(5,async()=>{erase();stage='cancelUnknown';const b=await post(operation('cancel'),id.slice(),1);if(b[0]!==3){b.fill(0);throw Error('cancel');}result(b);},true);
-run(6,async()=>{const b=pass();try{const attempt=await post('owner-login-begin',empty(),4);try{if(!validId(attempt))throw Error('attempt');await post('owner-authenticate',joined(attempt,b),0);}finally{attempt.fill(0);}}finally{b.fill(0);}stage='owner';status.textContent='ログイン応答を確認しました。保存庫は別途解除してください。';});
+run(6,async()=>{const b=pass();loginPassword=b;try{const attempt=await post('owner-login-begin',empty(),4);try{if(!validId(attempt))throw Error('attempt');await post('owner-authenticate',joined(attempt,b),0);}finally{attempt.fill(0);}}finally{b.fill(0);loginPassword=null;}stage='owner';status.textContent='ログイン応答を確認しました。保存庫は別途解除してください。';});
 run(7,async()=>{await post('vault-unlock',pass(),0);status.textContent='保存庫解除の応答を確認しました。';vaultUnlocked();vaultOpen=true;});
 run(8,async()=>{erase();await post('vault-lock',empty(),0);status.textContent='保存庫ロックの応答を確認しました。';});
 run(9,async()=>{forget();await post('owner-logout',empty(),0);stage='idle';status.textContent='ログアウト応答を確認しました。';});
@@ -58,7 +58,7 @@ const panel=openHistoryRestore(()=>{if(closed||stage!=='historyRestore'||session
 if(!panel||typeof panel.clear!=='function')throw Error('Invalid restore panel');
 if(closed||stage!=='historyRestore'||session!==restoreEpoch){panel.clear();return;}restorePanel=panel;
 });
-function clear(){closed=true;clearRestore();if(passkeyPanel)passkeyPanel.clear();passkeyPanel=null;if(inventoryPanel)inventoryPanel.clear();inventoryPanel=null;beforeOperation(-1);if(controller)controller.abort();forget();sync();status.textContent='画面を失効しました。本体状態を確認して再接続してください。';}
+function clear(){closed=true;if(loginPassword)loginPassword.fill(0);loginPassword=null;clearRestore();if(passkeyPanel)passkeyPanel.clear();passkeyPanel=null;if(inventoryPanel)inventoryPanel.clear();inventoryPanel=null;beforeOperation(-1);if(controller)controller.abort();forget();sync();status.textContent='画面を失効しました。本体状態を確認して再接続してください。';}
 status.textContent=trusted?'操作を選択してください。':'検証済みHTTPSでのみ利用できます。';sync();return {clear};
 }
 const KeyCoreOathImport=(()=>{
@@ -217,9 +217,9 @@ const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||d
 request.abort=()=>{if(pending)pending.abort();};return request;
 }
 function createClient(request,{wall=()=>Date.now(),monotonic=()=>performance.now()}={}){
-if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null,featureTarget=0n,featureUntil=0,preparedExpected=null;
+if(typeof request!=='function')fail();let epoch=0,busy=false,catalog=null,bindings=null,lastCode=null,pendingPassword=null,featureTarget=0n,featureUntil=0,preparedExpected=null;
 function wipeCode(){if(lastCode)lastCode.fill(0);lastCode=null;}
-function invalidate(){++epoch;featureTarget=0n;featureUntil=0;preparedExpected=null;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
+function invalidate(){++epoch;if(pendingPassword)pendingPassword.fill(0);pendingPassword=null;featureTarget=0n;featureUntil=0;preparedExpected=null;catalog=bindings=null;wipeCode();if(typeof request.abort==='function')request.abort();}
 function current(e){if(e!==epoch)fail();}
 async function send(e,path,body,min,max=min){
 let data;try{current(e);data=await request(path,body);current(e);if(!(data instanceof Uint8Array)||data.length<min||data.length>max)fail();return data;}catch(error){if(data instanceof Uint8Array)data.fill(0);throw error;}finally{body.fill(0);}
@@ -244,7 +244,7 @@ if(id||digits)fail();return {status:expected.kind==='physical'?'physical-ready':
 async function operate(body,password,expected,{maxPrepareMs=null,prepareOnly=false}={}){
 let target=0n,dispatched=false;const e=epoch;
 if(busy||featureTarget||!validPassword(password)){body.fill(0);if(password instanceof Uint8Array)password.fill(0);return {status:'denied'};}
-busy=true;wipeCode();catalog=bindings=null;
+busy=true;pendingPassword=password;wipeCode();catalog=bindings=null;
 try{
 const start=monotonic(),prepared=await send(e,prefix+'prepare',body,8);try{target=view(prepared).getBigUint64(0,true);}finally{prepared.fill(0);}if(!validId(target))fail();
 const elapsed=monotonic()-start;if(maxPrepareMs!==null&&(!Number.isFinite(elapsed)||elapsed<0||elapsed>maxPrepareMs))fail();
@@ -255,7 +255,7 @@ try{return decodeReply(reply,expected);}finally{reply.fill(0);}
 }catch{
 if(!dispatched&&target&&e===epoch){try{await send(e,prefix+'cancel',idFrame(target),0);}catch{}}
 return {status:dispatched?'unknown':'denied'};
-}finally{password.fill(0);body.fill(0);busy=false;}
+}finally{password.fill(0);if(pendingPassword===password)pendingPassword=null;body.fill(0);busy=false;}
 }
 function reject(password,record){if(password instanceof Uint8Array)password.fill(0);if(record?.secret instanceof Uint8Array)record.secret.fill(0);return Promise.resolve({status:'denied'});}
 function register(record,password,confirmed){
@@ -339,10 +339,10 @@ const refresh=button('一覧を取得'),register=button('この内容を登録')
 const bindingRefresh=button('キー割当一覧を取得'),position=select('物理キー割当位置',[]),bindingInfo=el('p'),confirmBinding=input('checkbox','キー割当変更を確認'),bind=button('選択項目を割当'),unbind=button('キー割当を解除');
 const featureInfo=el('p','解除状態: 未確認'),featureRefresh=button('解除状態を取得'),featurePrepare=button('物理OTP解除を準備'),featureCommit=button('物理承認後に解除'),featureCancel=button('解除準備を取消'),featureLock=button('物理OTPをロック');
 status.setAttribute('role','status');password.maxLength=128;secret.maxLength=4096;issuer.maxLength=account.maxLength=256;period.min='15';period.max='120';period.value='30';counter.maxLength=20;counter.value='0';image.accept='image/png,image/jpeg,image/webp';
-let active=true,busy=false,epoch=0,catalog=null,bindings=null,positions=new Map(),candidate=null,previewTimer=null,codeTimer=null,copyBytes=null,previewUntil=0,codeUntil=0,featureState=null,featurePrepared=false,codePrepared=false;
+let active=true,busy=false,epoch=0,catalog=null,bindings=null,positions=new Map(),candidate=null,previewTimer=null,codeTimer=null,copyBytes=null,pendingPassword=null,previewUntil=0,codeUntil=0,featureState=null,featurePrepared=false,codePrepared=false;
 const selected=()=>catalog?.rows.find(r=>r.id.toString()===rows.value)||null;
 function clearCode(){if(codeTimer!==null)clearTimeout(codeTimer);codeTimer=null;codeUntil=0;if(copyBytes)copyBytes.fill(0);copyBytes=null;client.wipeCode();code.textContent='';}
-function clearCandidate(){if(previewTimer!==null)clearTimeout(previewTimer);previewTimer=null;previewUntil=0;if(candidate?.secret)candidate.secret.fill(0);candidate=null;secret.value='';image.value='';candidateInfo.textContent='';confirmRegister.checked=false;}
+function clearCandidate(preserveInput=false){if(previewTimer!==null)clearTimeout(previewTimer);previewTimer=null;previewUntil=0;if(candidate?.secret)candidate.secret.fill(0);candidate=null;if(!preserveInput)secret.value='';image.value='';candidateInfo.textContent='';confirmRegister.checked=false;}
 function clearBindings(){bindings=null;positions.clear();position.replaceChildren();position.value='';bindingInfo.textContent='';confirmBinding.checked=false;}
 function clearCatalog(){clearBindings();catalog=null;rows.replaceChildren();rows.value='';catalogInfo.textContent=details.textContent='';confirmDelete.checked=confirmPolicy.checked=false;}
 const selectedPosition=()=>positions.get(position.value)||null;
@@ -370,14 +370,13 @@ const featureLocked=!active||busy||codePrepared||typeof client.featureState!=='f
 featureRefresh.disabled=featureLocked||featurePrepared;featurePrepare.disabled=featureLocked||featurePrepared||typeof client.prepareFeature!=='function'||!(featureState===1||featureState===2);featureCommit.disabled=featureLocked||!featurePrepared;featureCancel.disabled=featureCommit.disabled;featureLock.disabled=featureLocked;
 show.disabled=locked||!row||row.exhausted||!manager.canOutput(row,1);getCopy.disabled=locked||!row||row.exhausted||!manager.canOutput(row,2)||typeof clipboard?.writeText!=='function';copy.disabled=locked||!copyBytes||typeof clipboard?.writeText!=='function';
 }
-function reset(){++epoch;client.invalidate();featurePrepared=codePrepared=false;drawFeature(null);clearCode();clearCandidate();clearCatalog();password.value=issuer.value=account.value='';controls();}
+function reset(){++epoch;client.invalidate();if(pendingPassword)pendingPassword.fill(0);featurePrepared=codePrepared=false;drawFeature(null);clearCode();clearCandidate();clearCatalog();password.value=issuer.value=account.value='';controls();}
 function draw(value){clearCatalog();catalog=value;if(!value)return;catalogInfo.textContent='登録済み '+value.rows.length+' 件';for(const r of value.rows){const o=el('option',(r.issuer?r.issuer+' / ':'')+r.account+' ('+r.type.toUpperCase()+')');o.value=r.id.toString();rows.append(o);}rows.value=value.rows.length?value.rows[0].id.toString():'';selectRow();}
 function selectRow(){clearCode();confirmDelete.checked=confirmBinding.checked=confirmPolicy.checked=false;const r=selected();const p=importer.validatePolicy(r?.policy);for(let i=0;i<modes.length;++i){editOutputs[i].checked=!!(p.enabled&(1<<i));editFresh[i].checked=!!(p.fresh&(1<<i));editPhysical[i].checked=!!(p.physical&(1<<i));}details.textContent=r?(r.issuer?r.issuer+' / ':'')+r.account+' / '+r.type.toUpperCase()+' / '+r.algorithm+' / '+r.digits+'桁'+(r.exhausted?' / カウンター枯渇':'')+' / '+policyText(importer.validatePolicy(r.policy)):'';controls();}
 function policyText(p){return '許可: '+(modes.filter((_,i)=>p.enabled&(1<<i)).join('、')||'なし')+' / 追加再認証: '+(modes.filter((_,i)=>p.fresh&(1<<i)).join('、')||'なし')+' / 追加物理承認: '+(modes.filter((_,i)=>p.physical&(1<<i)).join('、')||'なし');}
 function readPolicy(enabled,fresh,physical){const mask=a=>a.reduce((m,e,i)=>m|(e.checked?1<<i:0),0),allowed=mask(enabled);return importer.validatePolicy({enabled:allowed,fresh:mask(fresh)&allowed,physical:mask(physical)&allowed});}
 function keepCandidate(record){
-record.policy=readPolicy(outputChecks,freshChecks,physicalChecks);
-let checked;try{checked=importer.encodeRegistration(record);}catch(error){record.secret.fill(0);throw error;}finally{if(checked)checked.fill(0);}
+let checked;try{record.policy=readPolicy(outputChecks,freshChecks,physicalChecks);checked=importer.encodeRegistration(record);}catch(error){record.secret.fill(0);throw error;}finally{if(checked)checked.fill(0);}
 candidate=record;candidateInfo.textContent=(record.issuer?record.issuer+' / ':'')+record.account+' / '+record.type.toUpperCase()+' / '+record.algorithm+' / '+record.digits+'桁 / '+(record.type==='totp'?record.period+'秒':'初期カウンター '+record.counter.toString())+' / '+policyText(record.policy);
 previewUntil=performance.now()+30000;previewTimer=setTimeout(()=>{clearCandidate();controls();},30000);
 }
@@ -386,7 +385,7 @@ if(text.startsWith('otpauth://'))return importer.parseUri(text);
 const hot=type.value==='hotp';if(hot&&!/^(0|[1-9][0-9]{0,19})$/.test(counter.value))throw Error('invalid counter');
 return {type:type.value,issuer:issuer.value,account:account.value,algorithm:algorithm.value,digits:Number(digits.value),period:hot?null:Number(period.value),counter:hot?BigInt(counter.value):null,secret:importer.decodeBase32(text)};
 }
-function pass(){const b=new TextEncoder().encode(password.value);password.value='';return b;}
+async function withPassword(fn){const b=new TextEncoder().encode(password.value);password.value='';pendingPassword=b;try{return await fn(b);}finally{b.fill(0);if(pendingPassword===b)pendingPassword=null;}}
 async function run(fn){if(!active||busy)return;busy=true;const e=epoch;controls();try{await fn(e);}catch{if(active&&e===epoch)status.textContent='操作できませんでした。自動再送は行いません。';}finally{busy=false;if(active)controls();}}
 function valid(e){return active&&e===epoch;}
 function showResult(result){
@@ -395,17 +394,17 @@ if(result.status==='unknown'){status.textContent='結果不明です。再送せ
 if(result.status==='physical-ready'){status.textContent='再認証完了。準備開始から30秒以内に出力先を確認し、対象の割当キーを新規押下・解放してください。自動出力は行いません。';return;}
 if(result.status==='saved'){status.textContent='操作完了。一覧を再取得してください。';return;}
 if(result.status!=='code'){status.textContent='操作は拒否されました。一覧を再取得してください。';return;}
-if(result.mode==='display'){code.textContent=new TextDecoder().decode(result.code);status.textContent='コード表示中。5秒後に消去します。';}
+if(result.mode==='display'){try{code.textContent=new TextDecoder().decode(result.code);}finally{result.code.fill(0);client.wipeCode();}status.textContent='コード表示中。5秒後に消去します。';}
 else{copyBytes=result.code;status.textContent='5秒以内に「クリップボードにコピー」を押してください。';}
 codeUntil=performance.now()+5000;codeTimer=setTimeout(()=>{clearCode();controls();},5000);
 }
-async function operate(fn){return run(async e=>{clearCode();drawFeature(null);const result=await fn(pass());if(!valid(e)){if(result.code)result.code.fill(0);return;}clearCatalog();clearCandidate();showResult(result);});}
+async function operate(fn){return run(async e=>{clearCode();drawFeature(null);const result=await withPassword(fn);if(!valid(e)){if(result.code)result.code.fill(0);return;}clearCatalog();clearCandidate();showResult(result);});}
 codeCommit.onclick=()=>{if(codeCommit.disabled)return;return run(async e=>{codePrepared=false;const result=await client.finishRead(true);if(!valid(e)){if(result.code)result.code.fill(0);return;}showResult(result);});};
 codeCancel.onclick=()=>{if(codeCancel.disabled)return;return run(async e=>{codePrepared=false;const ok=await client.cancelRead();if(valid(e))status.textContent=ok?'コード取得を取り消しました。':'取消結果不明。自動再送しません。';});};
 changePolicy.onclick=()=>{if(changePolicy.disabled)return;const row=selected(),policy=readPolicy(editOutputs,editFresh,editPhysical);return operate(p=>client.changePolicy(row,policy,p,true));};
 physicalAuth.onclick=()=>{if(physicalAuth.disabled)return;const row=selected();return operate(p=>client.authorizePhysical(row,p,true));};
 featureRefresh.onclick=()=>{if(featureRefresh.disabled)return;return run(async e=>{clearCode();drawFeature(null);const value=await client.featureState();if(valid(e))drawFeature(value);});};
-featurePrepare.onclick=()=>{if(featurePrepare.disabled)return;return run(async e=>{clearCode();clearCandidate();clearCatalog();drawFeature(null);const result=await client.prepareFeature(pass());if(!valid(e))return;featurePrepared=result.status==='prepared';status.textContent=featurePrepared?'本体で新規物理承認を行い、30秒の予約期限内に解除を確定してください。':'解除準備は拒否されました。';});};
+featurePrepare.onclick=()=>{if(featurePrepare.disabled)return;return run(async e=>{clearCode();clearCandidate();clearCatalog();drawFeature(null);const result=await withPassword(p=>client.prepareFeature(p));if(!valid(e))return;featurePrepared=result.status==='prepared';status.textContent=featurePrepared?'本体で新規物理承認を行い、30秒の予約期限内に解除を確定してください。':'解除準備は拒否されました。';});};
 featureCommit.onclick=()=>{if(featureCommit.disabled)return;return run(async e=>{featurePrepared=false;const result=await client.finishFeature(true);if(!valid(e))return;status.textContent=result.status==='saved'?'解除応答を確認しました。':'解除結果を確認できません。自動再送しません。';const value=await client.featureState();if(valid(e))drawFeature(value);});};
 featureCancel.onclick=()=>{if(featureCancel.disabled)return;return run(async e=>{featurePrepared=false;const ok=await client.cancelFeature();if(valid(e))status.textContent=ok?'解除準備を取り消しました。':'取消結果不明。必要なら手動ロックしてください。';});};
 featureLock.onclick=()=>{if(featureLock.disabled)return;return run(async e=>{featurePrepared=false;drawFeature(null);clearCode();clearCatalog();clearCandidate();password.value='';const value=await client.featureState(true);if(valid(e)){drawFeature(value);status.textContent=value===null?'ロック結果不明。本体の状態を確認してください。':'物理OTPをロックしました。';}});};
@@ -427,7 +426,9 @@ copy.onclick=async()=>{if(copy.disabled)return;if(performance.now()>=codeUntil){
 for(const e of [...outputChecks,...freshChecks,...physicalChecks])e.onchange=()=>{clearCandidate();controls();};
 for(const e of [...editOutputs,...editFresh,...editPhysical])e.onchange=()=>{confirmPolicy.checked=false;controls();};
 confirmPolicy.onchange=controls;
-rows.onchange=selectRow;position.onchange=selectBinding;type.onchange=confirmRegister.onchange=confirmDelete.onchange=confirmBinding.onchange=controls;
+function editCandidate(){const hadCandidate=!!candidate;clearCandidate(true);if(hadCandidate)status.textContent='入力条件が変更されたため候補を破棄しました。再確認してください。';controls();}
+for(const e of [secret,issuer,account,type,algorithm,digits,period,counter])e.oninput=e.onchange=editCandidate;
+rows.onchange=selectRow;position.onchange=selectBinding;confirmRegister.onchange=confirmDelete.onchange=confirmBinding.onchange=controls;
 section.append(el('h2','TOTP / HOTP'),el('p','所有者ログイン・保存庫解除・操作別再認証が必要です。シードの再出力はできません。HOTPは応答消失時もカウンターが進む場合があります。'),label('再認証用パスフレーズ',password),refresh,catalogInfo,rows,details,label('選択項目の削除を確認しました',confirmDelete),remove,sync,show,getCopy,codeCommit,codeCancel,copy,code,el('h3','選択項目の認可条件'),el('p','必須認証は変更できません。物理キーHIDの追加再認証を設定した項目は、解除状態を確認してから「物理キー出力を再認証」を実行してください。'),...modes.flatMap((name,i)=>[label(name,editOutputs[i]),label('追加再認証',editFresh[i]),label('追加物理承認',editPhysical[i])]),label('認可条件の変更内容を確認しました',confirmPolicy),changePolicy,el('h3','物理OTP解除'),featureInfo,featureRefresh,featurePrepare,featureCommit,featureCancel,featureLock,physicalAuth,el('p','解除は本体の用途限定設定と新規物理承認が必要です。表示は取得時点の状態です。'),el('h3','物理キー割当'),el('p','L/Keyは機器のレイヤー番号と物理キー番号です。変更には再認証と機器での物理承認が必要です。'),bindingRefresh,label('割当位置',position),bindingInfo,label('キー割当変更を確認しました',confirmBinding),bind,unbind,el('h3','新規登録'),label('Base32 / otpauth URI（またはQR画像を貼付）',secret),label('QR画像',image),label('サービス名（Base32入力時）',issuer),label('アカウント名（Base32入力時）',account),label('方式',type),label('ハッシュ',algorithm),label('桁数',digits),label('周期',period),label('初期カウンター',counter),el('p','出力許可（必須認証は変更できません）'),...modes.flatMap((name,i)=>[label(name,outputChecks[i]),label('追加再認証',freshChecks[i]),label('追加物理承認',physicalChecks[i])]),preview,candidateInfo,label('登録内容を確認しました',confirmRegister),register,discard,status);
 root.replaceChildren(section);controls();
 return {reset,clear(){reset();active=false;controls();root.replaceChildren();}};
@@ -440,5 +441,5 @@ const editor=mountOwner(document.getElementById('editor'),csrf,{oathControls:tru
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="nyYN3fRL/rxdqVpLUH/lj/+VslE3B9HMQxstyBNAKZU=";
+static constexpr char hash[]="Ty7rqoOROJP1ZtCvN6FSWpfPW3LZCRcnNCF04ZaVcDc=";
 }}

@@ -8,7 +8,7 @@ async function main(){
 	const generated=readFileSync('keycore/include/keycore/manager_configuration_ui_generated.hpp','utf8');
 	const script=generated.match(/<script>([\s\S]*?)<\/script>/)[1];
 	assert.equal(generated.match(/hash\[\]="([^"]+)"/)[1],createHash('sha256').update(script).digest('base64'));
-	const node=tag=>({tag,textContent:'',children:[],value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);},append(...items){if(tag==='select'&&!this.children.length){this.value=items[0].value;}this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(){}});
+	const node=tag=>({tag,textContent:'',children:[],value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);},append(...items){if(tag==='select'&&!this.children.length){this.value=items[0].value;}this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this[k]=v;}});
 	const root=node('main'),events={},pageEvents={},calls=[],token='0123456789abcdef0123456789abcdef';
 	const document={hidden:false,createElement:node,getElementById:()=>root,querySelector:()=>({content:token}),addEventListener:(k,f)=>events[k]=f};root.ownerDocument=document;
 	function image(){
@@ -44,7 +44,7 @@ async function main(){
 	async function reserve(){await prepare.onclick();assert.match(status.textContent,/予約済み/);assert.equal(field.disabled,true);}
 	await load();change(1);assert.match(status.textContent,/不正/);assert.equal(prepare.disabled,true);
 	const discard=root.children[1].children[3];assert.equal(discard.disabled,true);assert.equal(discard.hidden,true);const beforeDiscard=calls.length;change(4);assert.equal(read.disabled,true);assert.equal(discard.disabled,false);assert.equal(discard.hidden,false);await read.onclick();assert.equal(calls.length,beforeDiscard);assert.equal(field.value,'4');discard.onclick();assert.match(status.textContent,/編集候補を破棄/);assert.equal(calls.length,beforeDiscard);assert.equal(field.value,'0');assert.equal(changes.children.length,0);assert.equal(prepare.disabled,true);assert.equal(read.disabled,false);assert.equal(discard.hidden,true);
-	change(4);assert.equal(history.disabled,true);assert.equal(changes.children.length,1);await reserve();assert.equal(history.disabled,true);assert.equal(discard.disabled,true);discard.onclick();assert.deepEqual(pending.slice(912),current.slice(912));assert.equal(pending[28],4);
+	change(4);assert.equal(history.disabled,true);assert.equal(changes.children.length,1);assert.equal(changes.children[0].textContent,'Layer 0 / 左手 Key 0: 無効 → A');assert.equal(changes.children[0].title,'0,0,0,0 → 4,0,0,0');await reserve();assert.equal(history.disabled,true);assert.equal(discard.disabled,true);discard.onclick();assert.deepEqual(pending.slice(912),current.slice(912));assert.equal(pending[28],4);
 	await commit.onclick();assert.match(status.textContent,/適用結果未確認/);assert.equal(current[28],0);assert.equal(commit.disabled,true);assert.equal(field.value,'4');assert.equal(prepare.disabled,true);assert.equal(save.disabled,true);assert.equal(read.disabled,false);
 	await load();assert.equal(field.value,'4');assert.equal(prepare.disabled,false);await reserve();approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.equal(current[28],4);assert.equal(changes.children.length,0);
 	change(5);await reserve();await cancel.onclick();assert.match(status.textContent,/取消しました/);assert.equal(pending,null);assert.equal(current[28],4);
