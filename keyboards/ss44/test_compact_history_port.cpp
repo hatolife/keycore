@@ -12,6 +12,7 @@
 #include <manager_history_backup_restore.hpp>
 #include <manager_http_history_restore.hpp>
 #include <keycore/manager_http_secure_owner_page.hpp>
+#include "../../keycore/platform/rp2040/manager_lwip_page_service.hpp"
 #include <keycore/manager_http_basic_configuration_page.hpp>
 #include <keycore/manager_usb_http.hpp>
 #include <manager_http_settings_service.hpp>
@@ -822,6 +823,37 @@ void testRestoreHttp(){
 	page.responseComplete(peer.connection,true);
 	CHECK(!restore.pending() && p.operations==savedOps && f.store.revision()==2 && !coordinator.writeActive());
 	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer)); page.channelClosed(peer.channel); CHECK(!restore.pending() && p.operations==savedOps && !coordinator.writeActive());
+	// 実HTTPSページサービスで予約・確定応答を配送した後も、同じ信頼世代だけがFlashを進める。
+	struct Trust { std::uint32_t generation=1; std::uint32_t trustGeneration() const{ return generation; } } trust;
+	using Page=decltype(page);
+	ManagerLwipPageService<Page,Page,Trust> service(access,page,page,trust);
+	const char csrf[]="0123456789abcdef0123456789abcdef";
+	std::array<char,5120> header{}; ManagerHttpView tail{};
+	auto bind=[&](){ ++peer.connection; CHECK(service.render({false,{"/",1},{}},peer,csrf,header.data(),header.size(),n,&tail) && service.permit(peer)); service.responseComplete(peer.connection,true); };
+	auto request=[&](const char* endpoint,const auto& payload){
+		++peer.connection; return service.api({true,{endpoint,std::strlen(endpoint)},{reinterpret_cast<const char*>(payload.data()),payload.size()}},peer,crypto.now,out.data(),out.size(),n);
+	};
+	auto delivered=[&](){ CHECK(service.permit(peer)); service.responseComplete(peer.connection,true); };
+	auto beginWrite=[&](){
+		CHECK(request(path,body)==H::Ok); readId(); delivered();
+		CHECK(request("/api/v1/history-restore-auth-begin",id)==H::Ok); const auto attempt=imageRead32(out.data()); delivered();
+		CHECK(owner.complete(peer.channel,attempt,true,crypto.now) && coordinator.physical(++physical,crypto.now));
+		CHECK(request("/api/v1/history-restore-commit",id)==H::Ok && out[0]==1);
+	};
+	login(); crypto.expected.session=owner.sessionId(peer.channel,crypto.now); bind(); beginWrite();
+	service.advanceHistoryRestore(route,yes); CHECK(p.operations==savedOps); // 確定応答が未配送。
+	delivered(); service.advanceHistoryRestore(route,[&](){ ++trust.generation; return true; });
+	CHECK(!restore.pending() && !coordinator.writeActive() && p.operations==savedOps && f.store.revision()==2);
+	service.channelClosed(peer.channel);
+	login(); crypto.expected.session=owner.sessionId(peer.channel,crypto.now); bind(); beginWrite(); delivered();
+	crypto.productReady=false; service.advanceHistoryRestore(route,yes); crypto.productReady=true;
+	CHECK(!restore.pending() && !coordinator.writeActive() && p.operations==savedOps && f.store.revision()==2);
+	service.channelClosed(peer.channel);
+	login(); crypto.expected.session=owner.sessionId(peer.channel,crypto.now); bind(); beginWrite(); delivered();
+	service.advanceHistoryRestore(route,yes); CHECK(restore.pending() && p.operations==savedOps+1);
+	service.channelClosed(peer.channel);
+	service.advanceHistoryRestore(route,yes); CHECK(!restore.pending() && f.store.revision()==2 && p.operations==savedOps+1);
+
 	// 実Flashとの旧画像照合を上書きの復元許可へ接続する。暗号文の復号だけを模擬する。
 	owner.lock(); login(); ManagerHistoryRestoreBackupGuard<Approval> backupGuard(f.store,access,owner,coordinator,device); crypto.backupGuard=&backupGuard;
 	crypto.expected={device,peer.channel,peer.generation,owner.sessionId(peer.channel,crypto.now),2,2}; imageWrite32(body.data()+4,2);
@@ -830,12 +862,15 @@ void testRestoreHttp(){
 	CHECK(prepare()==H::Denied && done() && !restore.pending());
 	auto prove=[&](const Approval::CommittedEntry& backup){ const auto a=backupGuard.begin(peer,2,2,crypto.now); CHECK(a && owner.complete(peer.channel,a,true,crypto.now)); return backupGuard.verify(peer,scratch,[&](){return crypto.now;},yes,[&](auto visit){return visit(backup);}); };
 	CHECK(!prove(crypto.entry) && prepare()==H::Denied && done()); CHECK(prove(oldBackup));
-	CHECK(prepare()==H::Ok && n==192 && imageRead32(out.data()+16)==2); readId(); CHECK(done()); authorize();
-	CHECK(op("/api/v1/history-restore-commit")==H::Ok && out[0]==1 && done());
-	for(unsigned i=0;i<110 && restore.pending();++i){ route.advance(yes); }
+	bind(); CHECK(request(path,body)==H::Ok && n==192 && imageRead32(out.data()+16)==2); readId(); delivered();
+	CHECK(request("/api/v1/history-restore-auth-begin",id)==H::Ok); const auto attempt=imageRead32(out.data()); delivered();
+	CHECK(owner.complete(peer.channel,attempt,true,crypto.now) && coordinator.physical(++physical,crypto.now));
+	CHECK(request("/api/v1/history-restore-commit",id)==H::Ok && out[0]==1); delivered();
+	for(unsigned i=0;i<110 && restore.pending();++i){ service.advanceHistoryRestore(route,yes); }
 	CHECK(!restore.pending() && f.store.revision()==3 && f.actions[22].usage==4);
-	CHECK(!backupGuard.allowed(crypto.expected,crypto.now,yes)); CHECK(op("/api/v1/history-restore-status")==H::Ok && out[0]==2 && done());
+	CHECK(!backupGuard.allowed(crypto.expected,crypto.now,yes)); CHECK(request("/api/v1/history-restore-status",id)==H::Ok && out[0]==2); delivered();
 	CHECK(f.store.readCommittedHistoryEntry({device,peer.channel,3},2,scratch,yes) && scratch[24]=='Z' && scratch[21]==1);
+	service.channelClosed(peer.channel);
 	CHECK(!coordinator.writeActive() && p.entries==p.leaves);
 }
 void testManagerFormat(){

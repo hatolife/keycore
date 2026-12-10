@@ -77,6 +77,8 @@ public:
 	}
 	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ n=0; if(!allowed(p)){ return ManagerHttpStatus::Denied; } return router_.dispatch(r,p,now,out,cap,n); }
 	bool permit(const ManagerHttpPeer& p){ if(!allowed(p)){ router_.revokeResponse(p); return false; } return router_.permit(p,clock()); }
+	// 後続Flash処理にも同じ製品準備状態を要求する。一要求の応答寿命とは分離する。
+	bool permitsDeferredHistoryRestore(const ManagerHttpPeer& p){ return Product && HistoryRestoreEnabled && allowed(p); }
 	void responseComplete(std::uint64_t id,bool ok){ router_.responseComplete(id,ok && ready(),clock()); }
 	void channelClosed(std::uint64_t id){ router_.channelClosed(id,clock()); }
 };
