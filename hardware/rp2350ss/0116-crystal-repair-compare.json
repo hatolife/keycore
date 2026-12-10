@@ -1,0 +1,292 @@
+{
+	"schemaVersion": 1,
+	"note": "protectCrystal=0.5mm margin around X1/C22/C23/R14; local repair only; not adopted; no formal DRC",
+	"rows": [
+		{
+			"nets": [
+				"LED_CTL"
+			],
+			"nonGroundComplete": 38,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 32,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"LED_CTL": {
+					"before": {
+						"mm": 26.928,
+						"vias": 2,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				}
+			},
+			"segments": 937,
+			"vias": 136
+		},
+		{
+			"nets": [
+				"GP10"
+			],
+			"nonGroundComplete": 38,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 33,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"GP10": {
+					"before": {
+						"mm": 13.833,
+						"vias": 1,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				}
+			},
+			"segments": 958,
+			"vias": 137
+		},
+		{
+			"nets": [
+				"GP11"
+			],
+			"nonGroundComplete": 38,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 34,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"GP11": {
+					"before": {
+						"mm": 17.116,
+						"vias": 2,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				}
+			},
+			"segments": 954,
+			"vias": 136
+		},
+		{
+			"nets": [
+				"GP7"
+			],
+			"nonGroundComplete": 38,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 36,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"GP7": {
+					"before": {
+						"mm": 8.632,
+						"vias": 1,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				}
+			},
+			"segments": 959,
+			"vias": 137
+		},
+		{
+			"nets": [
+				"SWDIO"
+			],
+			"nonGroundComplete": 38,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 36,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"SWDIO": {
+					"before": {
+						"mm": 20.817,
+						"vias": 3,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				}
+			},
+			"segments": 952,
+			"vias": 135
+		},
+		{
+			"nets": [
+				"1V1"
+			],
+			"nonGroundComplete": 39,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 35,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"1V1": {
+					"before": {
+						"mm": 74.925,
+						"vias": 13,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 105.829,
+						"vias": 17,
+						"minWidth": 0.15
+					}
+				}
+			},
+			"segments": 1005,
+			"vias": 142
+		},
+		{
+			"nets": [
+				"3V3"
+			],
+			"nonGroundComplete": 39,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 28,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"3V3": {
+					"before": {
+						"mm": 31.536,
+						"vias": 2,
+						"minWidth": 0.15
+					},
+					"after": {
+						"mm": 26.265,
+						"vias": 0,
+						"minWidth": 0.15
+					}
+				}
+			},
+			"segments": 956,
+			"vias": 136
+		},
+		{
+			"nets": [
+				"LED_CTL",
+				"GP10"
+			],
+			"nonGroundComplete": 37,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 26,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"LED_CTL": {
+					"before": {
+						"mm": 26.928,
+						"vias": 2,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				},
+				"GP10": {
+					"before": {
+						"mm": 13.833,
+						"vias": 1,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				}
+			},
+			"segments": 927,
+			"vias": 135
+		},
+		{
+			"nets": [
+				"GP10",
+				"GP11",
+				"GP7",
+				"LED_CTL"
+			],
+			"nonGroundComplete": 35,
+			"baselineComplete": 39,
+			"validationErrors": [],
+			"crystalIntrusions": 18,
+			"baselineIntrusions": 39,
+			"perNet": {
+				"GP10": {
+					"before": {
+						"mm": 13.833,
+						"vias": 1,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				},
+				"GP11": {
+					"before": {
+						"mm": 17.116,
+						"vias": 2,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				},
+				"GP7": {
+					"before": {
+						"mm": 8.632,
+						"vias": 1,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				},
+				"LED_CTL": {
+					"before": {
+						"mm": 26.928,
+						"vias": 2,
+						"minWidth": 0.1
+					},
+					"after": {
+						"mm": 0,
+						"vias": 0,
+						"minWidth": null
+					}
+				}
+			},
+			"segments": 904,
+			"vias": 132
+		}
+	]
+}
