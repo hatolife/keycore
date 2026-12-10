@@ -1,0 +1,32 @@
+{
+	"r4": [
+		8.25,
+		16.75
+	],
+	"l1": [
+		10.5,
+		19.8,
+		270
+	],
+	"c12": 270,
+	"c12pos": [
+		12,
+		19.6
+	],
+	"c5pos": [
+		8.25,
+		19.8
+	],
+	"label": "grid",
+	"nonGroundComplete": 40,
+	"minRemaining": 40,
+	"vias": 107,
+	"segments": 882,
+	"crystalIntrusions": 0,
+	"portViolations": 0,
+	"validationErrors": [],
+	"underU4": {
+		"tracks": 8,
+		"vias": 3
+	}
+}

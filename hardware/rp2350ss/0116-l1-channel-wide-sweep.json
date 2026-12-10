@@ -1,0 +1,7326 @@
+{
+	"schemaVersion": 1,
+	"note": "R4をR3の高さへ、L1姿勢/位置・C12向きの掃引。空配線から再配線。採用なし、正式DRC未実施。",
+	"rows": [
+		{
+			"r4": [
+				8.25,
+				18.25
+			],
+			"l1": [
+				10,
+				19.75,
+				270
+			],
+			"c12": 90,
+			"label": "baseline",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 116,
+			"segments": 924,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 119,
+			"segments": 943,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 108,
+			"segments": 870,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 112,
+			"segments": 866,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 108,
+			"segments": 859,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 114,
+			"segments": 918,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 46,
+			"vias": 102,
+			"segments": 799,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 46,
+			"vias": 103,
+			"segments": 819,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 14,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 106,
+			"segments": 806,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 103,
+			"segments": 828,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 105,
+			"segments": 886,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 45,
+			"vias": 100,
+			"segments": 799,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 44,
+			"vias": 101,
+			"segments": 800,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 113,
+			"segments": 900,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 109,
+			"segments": 876,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 111,
+			"segments": 855,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 108,
+			"segments": 866,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 110,
+			"segments": 883,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 109,
+			"segments": 878,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 103,
+			"segments": 817,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 103,
+			"segments": 832,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 109,
+			"segments": 843,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 102,
+			"segments": 820,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 106,
+			"segments": 867,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 103,
+			"segments": 832,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 117,
+			"segments": 919,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 106,
+			"segments": 871,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 14,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 113,
+			"segments": 902,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 110,
+			"segments": 887,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 111,
+			"segments": 853,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 115,
+			"segments": 909,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 41,
+			"vias": 120,
+			"segments": 903,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 17,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 107,
+			"segments": 850,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 103,
+			"segments": 824,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 105,
+			"segments": 892,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 42,
+			"vias": 113,
+			"segments": 891,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 113,
+			"segments": 894,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 115,
+			"segments": 916,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 859,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 113,
+			"segments": 923,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 108,
+			"segments": 864,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 110,
+			"segments": 898,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 852,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 105,
+			"segments": 845,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 42,
+			"vias": 105,
+			"segments": 835,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 109,
+			"segments": 856,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 106,
+			"segments": 835,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 104,
+			"segments": 849,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				0
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 111,
+			"segments": 879,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 45,
+			"vias": 107,
+			"segments": 834,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 110,
+			"segments": 800,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 112,
+			"segments": 833,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 851,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 47,
+			"vias": 105,
+			"segments": 831,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 14,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 44,
+			"vias": 107,
+			"segments": 837,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 110,
+			"segments": 834,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 46,
+			"vias": 113,
+			"segments": 883,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 47,
+			"vias": 107,
+			"segments": 843,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 112,
+			"segments": 844,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 47,
+			"vias": 103,
+			"segments": 824,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				18.9,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 45,
+			"vias": 114,
+			"segments": 855,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 46,
+			"vias": 113,
+			"segments": 880,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 44,
+			"vias": 112,
+			"segments": 833,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 44,
+			"vias": 112,
+			"segments": 874,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 868,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 925,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 42,
+			"vias": 114,
+			"segments": 950,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 25,
+				"vias": 5
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 42,
+			"vias": 121,
+			"segments": 910,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 15,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 47,
+			"vias": 107,
+			"segments": 782,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 46,
+			"vias": 112,
+			"segments": 870,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 114,
+			"segments": 884,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 898,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 109,
+			"segments": 880,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 42,
+			"vias": 116,
+			"segments": 887,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 15,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 44,
+			"vias": 113,
+			"segments": 867,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 114,
+			"segments": 913,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 114,
+			"segments": 905,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 882,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 40,
+			"vias": 117,
+			"segments": 897,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 114,
+			"segments": 881,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 44,
+			"vias": 112,
+			"segments": 819,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 44,
+			"vias": 112,
+			"segments": 850,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 44,
+			"vias": 112,
+			"segments": 842,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 42,
+			"vias": 111,
+			"segments": 899,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 110,
+			"segments": 900,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 16,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 44,
+			"vias": 119,
+			"segments": 921,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 21,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 44,
+			"vias": 112,
+			"segments": 885,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 46,
+			"vias": 110,
+			"segments": 826,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 44,
+			"vias": 114,
+			"segments": 864,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 116,
+			"segments": 887,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 21,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 44,
+			"vias": 117,
+			"segments": 906,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 21,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 113,
+			"segments": 873,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 43,
+			"vias": 117,
+			"segments": 859,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 45,
+			"vias": 113,
+			"segments": 880,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 113,
+			"segments": 828,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 43,
+			"vias": 108,
+			"segments": 891,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				180
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 115,
+			"segments": 897,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 114,
+			"segments": 892,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 44,
+			"vias": 108,
+			"segments": 852,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 883,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 41,
+			"vias": 114,
+			"segments": 884,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 42,
+			"vias": 114,
+			"segments": 877,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 44,
+			"vias": 108,
+			"segments": 856,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 882,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 111,
+			"segments": 884,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 108,
+			"segments": 924,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 44,
+			"vias": 108,
+			"segments": 826,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 108,
+			"segments": 857,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 42,
+			"vias": 109,
+			"segments": 854,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 40,
+			"vias": 116,
+			"segments": 897,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 44,
+			"vias": 104,
+			"segments": 863,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 113,
+			"segments": 902,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 857,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 109,
+			"segments": 887,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 109,
+			"segments": 898,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 48,
+			"vias": 109,
+			"segments": 877,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 18,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 47,
+			"vias": 111,
+			"segments": 864,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 48,
+			"vias": 111,
+			"segments": 843,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 110,
+			"segments": 890,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 108,
+			"segments": 881,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 109,
+			"segments": 888,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 934,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 29,
+				"vias": 6
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 41,
+			"vias": 115,
+			"segments": 984,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 29,
+				"vias": 6
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 46,
+			"vias": 109,
+			"segments": 846,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 46,
+			"vias": 112,
+			"segments": 905,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 47,
+			"vias": 106,
+			"segments": 822,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 107,
+			"segments": 889,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 42,
+			"vias": 113,
+			"segments": 967,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 29,
+				"vias": 6
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 109,
+			"segments": 929,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 29,
+				"vias": 6
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 114,
+			"segments": 930,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 14,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 112,
+			"segments": 920,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 14,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 111,
+			"segments": 905,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 14,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 109,
+			"segments": 904,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 14,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 46,
+			"vias": 110,
+			"segments": 819,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 114,
+			"segments": 897,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 117,
+			"segments": 920,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 113,
+			"segments": 905,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 112,
+			"segments": 891,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 40,
+			"vias": 112,
+			"segments": 919,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 112,
+			"segments": 912,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 106,
+			"segments": 902,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 45,
+			"vias": 112,
+			"segments": 911,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 17,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 41,
+			"vias": 112,
+			"segments": 906,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 878,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				9.9,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 110,
+			"segments": 925,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 24,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 46,
+			"vias": 113,
+			"segments": 883,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 49,
+			"vias": 110,
+			"segments": 860,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 48,
+			"vias": 107,
+			"segments": 801,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 47,
+			"vias": 107,
+			"segments": 817,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 47,
+			"vias": 109,
+			"segments": 814,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 46,
+			"vias": 109,
+			"segments": 826,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 48,
+			"vias": 107,
+			"segments": 803,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 47,
+			"vias": 107,
+			"segments": 813,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 6,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 34,
+			"minRemaining": 45,
+			"vias": 110,
+			"segments": 856,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 32,
+			"minRemaining": 49,
+			"vias": 106,
+			"segments": 830,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 46,
+			"vias": 106,
+			"segments": 826,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 15,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 46,
+			"vias": 105,
+			"segments": 811,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 2
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 45,
+			"vias": 108,
+			"segments": 842,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 15,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 46,
+			"vias": 107,
+			"segments": 858,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 46,
+			"vias": 106,
+			"segments": 830,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 15,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 33,
+			"minRemaining": 47,
+			"vias": 102,
+			"segments": 816,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 112,
+			"segments": 874,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 41,
+			"vias": 116,
+			"segments": 930,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 18,
+				"vias": 5
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 115,
+			"segments": 905,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 849,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 110,
+			"segments": 874,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 112,
+			"segments": 884,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 18,
+				"vias": 5
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 110,
+			"segments": 875,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 862,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 110,
+			"segments": 860,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 108,
+			"segments": 859,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 105,
+			"segments": 865,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 42,
+			"vias": 105,
+			"segments": 822,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 42,
+			"vias": 106,
+			"segments": 905,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 42,
+			"vias": 104,
+			"segments": 888,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 107,
+			"segments": 858,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 108,
+			"segments": 857,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 109,
+			"segments": 855,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 112,
+			"segments": 876,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 111,
+			"segments": 844,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 113,
+			"segments": 869,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 109,
+			"segments": 861,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 112,
+			"segments": 875,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 112,
+			"segments": 871,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 113,
+			"segments": 862,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 107,
+			"segments": 835,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				11.75,
+				20.25
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 103,
+			"segments": 819,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 105,
+			"segments": 854,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 109,
+			"segments": 863,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 41,
+			"vias": 106,
+			"segments": 874,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 103,
+			"segments": 818,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 40,
+			"vias": 110,
+			"segments": 893,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.2,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 42,
+			"vias": 107,
+			"segments": 879,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 11,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 46,
+			"vias": 107,
+			"segments": 810,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 878,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 18,
+				"vias": 5
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 46,
+			"vias": 107,
+			"segments": 813,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 876,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 47,
+			"vias": 102,
+			"segments": 799,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 45,
+			"vias": 111,
+			"segments": 855,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 103,
+			"segments": 825,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 108,
+			"segments": 864,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 103,
+			"segments": 826,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 42,
+			"vias": 104,
+			"segments": 886,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 35,
+			"minRemaining": 46,
+			"vias": 100,
+			"segments": 784,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.2,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 103,
+			"segments": 828,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 111,
+			"segments": 841,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 107,
+			"segments": 898,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 14,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 111,
+			"segments": 843,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 110,
+			"segments": 875,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 112,
+			"segments": 885,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 18,
+				"vias": 5
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 112,
+			"segments": 851,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 43,
+			"vias": 114,
+			"segments": 857,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 108,
+			"segments": 859,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 103,
+			"segments": 828,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 104,
+			"segments": 903,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 19,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 43,
+			"vias": 107,
+			"segments": 900,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 12,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.5,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 43,
+			"vias": 103,
+			"segments": 824,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 45,
+			"vias": 116,
+			"segments": 889,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 37,
+			"minRemaining": 44,
+			"vias": 116,
+			"segments": 896,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 44,
+			"vias": 111,
+			"segments": 849,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 109,
+			"segments": 871,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 39,
+			"minRemaining": 42,
+			"vias": 116,
+			"segments": 870,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				20.25
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 111,
+			"segments": 851,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 40,
+			"minRemaining": 41,
+			"vias": 107,
+			"segments": 875,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 109,
+			"segments": 852,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 43,
+			"vias": 109,
+			"segments": 848,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				20.4
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 38,
+			"minRemaining": 42,
+			"vias": 106,
+			"segments": 840,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 90,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 36,
+			"minRemaining": 45,
+			"vias": 107,
+			"segments": 801,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 10,
+				"vias": 4
+			}
+		},
+		{
+			"r4": [
+				8.25,
+				16.75
+			],
+			"l1": [
+				10.5,
+				19.8,
+				270
+			],
+			"c12": 270,
+			"c12pos": [
+				12,
+				19.6
+			],
+			"c5pos": [
+				8.25,
+				19.8
+			],
+			"label": "grid",
+			"nonGroundComplete": 40,
+			"minRemaining": 40,
+			"vias": 107,
+			"segments": 882,
+			"crystalIntrusions": 0,
+			"portViolations": 0,
+			"validationErrors": [],
+			"underU4": {
+				"tracks": 8,
+				"vias": 3
+			}
+		}
+	]
+}
