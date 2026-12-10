@@ -59,7 +59,7 @@ def main():
 		assert "'sha256-"+base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()+"'" in parsed.csp
 	assert "connect-src 'none'" in parsed.csp and "'unsafe-inline'" not in parsed.csp and "'unsafe-eval'" not in parsed.csp
 	with sync_playwright() as pw:
-		browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+		browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 		page=browser.new_page();page.set_content(data.decode('utf-8'))
 		assert page.locator('#input').evaluate("el=>el.disabled")
 		assert page.locator('#keygen').evaluate("el=>el.disabled")
@@ -98,6 +98,47 @@ def main():
 		page.evaluate('window.delay=true');open_backup();wait(page,'typeof release==="function"');page.locator('#clear').click();page.evaluate('release()');wait(page,'!document.querySelector("#input").disabled');assert page.locator('#preview').inner_text()=='' and page.locator('#output').evaluate("el=>el.disabled")
 		page.locator('#key-name').fill('Test');page.locator('#key-password').fill('test-long-password');page.locator('#key-password-confirm').fill('test-long-password');page.locator('#generate').click();wait(page,'document.querySelectorAll("#key-download a").length===3');assert page.locator('#key-password').input_value()==''
 		page.locator('#clear').click();assert page.locator('#key-download a').count()==0
+		# 実File入力で低速・過長・途中終了を模擬し、復号や次のファイル読取りに進まないことを確認。
+		page.evaluate("""()=>{
+			const native=File.prototype.stream;
+			window.fileReadNames=[];window.fileCancels=[];window.fileChunk=null;
+			File.prototype.stream=function(){
+				fileReadNames.push(this.name);
+				if(!['slow.pgp','short.pgp','long.pgp','slow.asc'].includes(this.name)){return native.call(this);}
+				const name=this.name, size=this.size;
+				return new ReadableStream({
+					start(c){window.fileChunk=new Uint8Array(name==='long.pgp'?size+1:1).fill(42);c.enqueue(fileChunk);if(name==='short.pgp')c.close();},
+					cancel(){fileCancels.push(name);}
+				});
+			};
+		}""")
+		page.evaluate('window.delay=false;window.callsBeforeRead=testCalls.length')
+		page.locator('#method').select_option('key')
+		set_file('#backup','slow.pgp');set_file('#private','not-read.asc')
+		page.locator('#unlock').fill('test');page.locator('#decrypt').click()
+		wait(page,'fileChunk!==null && fileChunk[0]===0')
+		page.locator('#clear').click()
+		expect(page.locator('#input')).to_be_enabled()
+		assert page.evaluate('fileReadNames')==['slow.pgp']
+		assert page.evaluate('fileCancels')==['slow.pgp']
+		assert page.evaluate('testCalls.length===callsBeforeRead')
+		page.locator('#method').select_option('passphrase')
+		for name in ['short.pgp','long.pgp']:
+			set_file('#backup',name);page.locator('#unlock').fill('test');page.locator('#decrypt').click()
+			expect(page.locator('#decrypt-status')).to_contain_text('失敗')
+			expect(page.locator('#input')).to_be_enabled()
+			assert page.evaluate('testCalls.length===callsBeforeRead && fileChunk.every(x=>x===0)')
+		assert page.evaluate('fileCancels')==['slow.pgp','long.pgp']
+		open_backup();expect(page.locator('#decrypt-status')).to_contain_text('完全性')
+		page.evaluate('window.fileChunk=null')
+		set_file('#public','slow.asc');page.locator('#inspect').click()
+		wait(page,'fileChunk!==null && fileChunk[0]===0')
+		page.locator('#clear').click()
+		expect(page.locator('#input')).to_be_enabled()
+		assert page.evaluate('fileCancels.at(-1)')=='slow.asc'
+		expect(page.locator('#fingerprints')).to_be_empty()
+		expect(page.locator('#download')).to_be_empty()
+
 		# CSPで許可されていないインラインスクリプトは実行されない。
 		assert page.evaluate('''()=>{const script=document.createElement('script');script.textContent='window.untrustedRan=true';document.body.append(script);return !window.untrustedRan;}''')
 		browser.close()

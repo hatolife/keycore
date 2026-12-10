@@ -1,3 +1,32 @@
+// 復旧HTMLのローカルファイル読取り。画面ごとに所有し、別の操作を中断しない。
+function createRecoveryFileReader(){
+	let active=null;
+	function cancel(kind){if(active&&(!kind||kind===active.kind))active.stop();}
+	async function read(file,max,current,kind){
+		const size=file?.size;
+		if(active||!current()||!Number.isSafeInteger(size)||!Number.isSafeInteger(max)||size<=0||size>max){throw Error('invalid file');}
+		const data=new Uint8Array(size),reader=file.stream().getReader();
+		let offset=0,complete=false,cancelled=false;
+		const stop=()=>{if(!cancelled){cancelled=true;data.fill(0);reader.cancel().catch(()=>{});}};
+		active={kind,stop};
+		try{
+			for(;;){
+				if(!current()){throw Error('closed');}
+				const {done,value}=await reader.read();
+				try{
+					if(cancelled||!current()){throw Error('closed');}
+					if(done){break;}
+					if(!(value instanceof Uint8Array)||!value.length||value.length>size-offset){throw Error('invalid file');}
+					data.set(value,offset);offset+=value.length;
+				}finally{if(value instanceof Uint8Array){value.fill(0);}}
+			}
+			if(offset!==size){throw Error('invalid file');}
+			complete=true;return data;
+		}finally{if(!complete){stop();}active=null;reader.releaseLock();}
+	}
+	return {read,cancel};
+}
+
 // 失効進捗専用の固定長形式。台帳の厳格検証済み内容全体に拘束する。
 const RecoveryRevocationProgress=(()=>{
 	const codes=['pending','checking','confirmed','deferred','unknown'], header=40, entry=17;
@@ -36,6 +65,7 @@ const RecoveryRevocationProgress=(()=>{
 function renderRecoveryRevocation(root, inventory, adapter=null){
 	root.replaceChildren();
 	const doc=root.ownerDocument, states=new Map(), scopes=new Map();
+	const reader=createRecoveryFileReader();
 	let disposed=false, revision=0, busy=false, url=null, clearInputs=()=>{}, clearOutput=()=>{};
 	const element=(tag,value)=>{const e=doc.createElement(tag);e.textContent=value;return e;};
 	const labels={pending:'未対応',checking:'確認中',confirmed:'サービス側失効確認済み（利用者申告）',deferred:'保留',unknown:'確認不能'};
@@ -57,7 +87,7 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 	filterLabel.append(filter,doc.createTextNode('失効確認済みを隠す'));
 	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。確認済みリンクだけを候補として表示します。登録先とアカウントを確認してから利用者自身で開いてください。未対応の登録先は既知の公式サイトを別途開いてください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,filterLabel,scope,body);
 
-	function invalidate(){++revision;if(url!==null){URL.revokeObjectURL(url);url=null;}clearOutput();}
+	function invalidate(){++revision;reader.cancel();if(url!==null){URL.revokeObjectURL(url);url=null;}clearOutput();}
 	function dispose(){disposed=true;invalidate();states.clear();scopes.clear();clearInputs();root.replaceChildren();}
 	// 表示名は個体識別子ではないため、候補の絞り込みを台帳ID単位で行う。
 	function showScope(){
@@ -139,8 +169,8 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 			let plain=null,cipher=null;busy=true;save.disabled=load.disabled=true;status.textContent='処理中';
 			try{
 				if(importing){
-					if(!confirmed||!selected||!selected.size||selected.size>adapter.MAX_CIPHER){throw Error('confirmation required');}
-					cipher=new Uint8Array(await selected.arrayBuffer());if(!valid()||!cipher.length||cipher.length>adapter.MAX_CIPHER){throw Error('invalid input');}
+					if(!confirmed){throw Error('confirmation required');}
+					cipher=await reader.read(selected,adapter.MAX_CIPHER,valid);if(!valid()){return;}
 					plain=await adapter.decryptProgress(cipher,password);if(!valid()){return;}
 					const restored=await RecoveryRevocationProgress.restore(inventory,plain);if(!valid()){return;}
 					states.clear();for(const [id,state] of restored){states.set(id,state);}show();status.textContent='利用者申告の進捗を置き換えました。';

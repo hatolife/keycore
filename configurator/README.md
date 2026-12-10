@@ -70,9 +70,11 @@ tar -xf openpgp-6.3.3.tgz
 KEYCORE_OPENPGP_JS="$PWD/package/dist/openpgp.min.js" node tests/recovery_crypto.js
 KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_page.py
 KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_file.py
+# GnuPGのない環境で、実ブラウザー内の暗号処理と入出力だけを検証する場合:
+KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_file.py --browser-only
 ```
 
-固定版のブラウザー用JSとGnuPGの相互運用をNode.jsで確認済み。Chromiumの画面/CSP試験は模擬暗号アダプターで確認済み。実ファイル起動の試験は現行の試験環境の管理者ポリシーにより未完了。正式配布前に実ブラウザー/Windowsでの動作・通信なしの検証、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
+固定版のブラウザー用JSとGnuPGの相互運用は引数なしの試験で確認する。Chromiumの画面/CSP試験は模擬暗号、file://試験は固定OpenPGP.jsによる実暗号を使う。`--browser-only` はLinux Chromiumで、ダウンロード、秘密鍵での再読込み、通信なしまで検証済み。GnuPG相互運用の代わりにはしない。正式配布前にWindowsでの実行と、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
 
 ## PCパスワード生成（評価版）
 

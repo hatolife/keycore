@@ -21,8 +21,8 @@ current_revision(){
 }
 # ソースアーカイブでも子ビルドの事前検査を実行する。
 revision=$(current_revision) || revision=
-# 失敗した生成物に前回の成功記録を残さない。
-rm -f "$out/keycore-commit.txt" "$out/SHA256SUMS"
+# 前回のUF2/manifestを現在の生成元で誤って再認証しない。
+rm -f "$out/keycore-commit.txt" "$out/SHA256SUMS" "$out/pico_fido.uf2" "$out/history48-manifest.json"
 # 初期統合版の既存48KiB配置と物理承認を維持し、左右共通UF2を生成する。
 env KEYCORE_BOARD_DIR="$root/keyboards/ss44" KEYCORE_PICO_BOARD=waveshare_rp2040_zero \
 	KEYCORE_SS44_UNIFIED=1 KEYCORE_SS44_NKRO_PREVIEW="$nkro" KEYCORE_SS44_COMBO_MACRO_PREVIEW="$combo_macro" KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW="$interpret" KEYCORE_SS44_COMPACT_HISTORY_PREVIEW="$compact" KEYCORE_RESERVE_KEYMAP_FLASH=1 KEYCORE_SPLIT_RAW_EVIDENCE=1 \

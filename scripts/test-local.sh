@@ -182,6 +182,7 @@ if [ "$mode" = all ]; then
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		python3 tests/test_recovery_page.py
 		python3 tests/test_recovery_revocation_file.py
+		python3 tests/test_recovery_file.py --browser-only
 	else
 		printf 'SKIP: standalone recovery HTML test (set KEYCORE_OPENPGP_PACKAGE)\n'
 	fi
