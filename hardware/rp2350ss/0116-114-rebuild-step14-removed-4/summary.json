@@ -1,0 +1,10 @@
+{
+	"step": "0116-114-rebuild-step14-removed-4",
+	"note": "JP1/TP5/D2/C25を削除。配線はCC1/CC2のみ。",
+	"removed": [
+		"JP1",
+		"TP5",
+		"D2",
+		"C25"
+	]
+}
