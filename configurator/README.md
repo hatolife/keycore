@@ -84,10 +84,10 @@ Windowsネイティブの実行確認（PowerShell、リポジトリ直下、固
 py -m pip install playwright
 py -m playwright install chromium
 $env:KEYCORE_OPENPGP_PACKAGE = (Resolve-Path .\openpgp-6.3.3.tgz).Path
-py .\tests\test_recovery_file.py --browser-only
+py .\tests\test_recovery_file.py --browser-only --require-windows --report .\recovery-windows.json
 ```
 
-このWindows手順はブラウザー内の試験。GnuPGとの往復は別に記録する。ブラウザーポリシーが `file://` を禁止する場合は未確認とし、回避しない。
+このWindows手順はブラウザー内の試験。Linux/WSLからは実行を拒否し、全項目合格時のみOS・Chromium版・復旧HTMLのSHA-256・GnuPG試験範囲をJSONへ記録する。報告には試験鍵・パスフレーズ・ユーザーのファイルパスを含めない。GnuPGとの往復は別に記録する。ブラウザーポリシーが `file://` を禁止する場合は未確認とし、回避しない。
 
 ## PCパスワード生成（評価版）
 

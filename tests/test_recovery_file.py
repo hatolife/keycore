@@ -1,7 +1,11 @@
 """生成された単体HTMLをfile://で開き、実暗号処理とダウンロードを検証する。"""
 import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import tempfile
@@ -19,13 +23,22 @@ from test_credential_inventory import record
 def main():
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument('--browser-only', action='store_true', help='Exercise real Chromium/OpenPGP.js cryptography without GnuPG interoperability.')
-	browser_only = parser.parse_args().browser_only
+	parser.add_argument('--require-windows', action='store_true', help='Reject Linux/WSL and other platforms before running the browser.')
+	parser.add_argument('--report', type=Path, help='Write a new JSON report only if the selected test actually passes.')
+	args = parser.parse_args()
+	browser_only = args.browser_only
+	system = platform.system()
+	if args.require_windows and system != 'Windows':
+		parser.error(f'Windows native Python required; detected {system}')
+	if args.report and args.report.exists():
+		parser.error('--report must name a new file')
 	password = 'KeyCore-test-only-backup-password'
 	key_password = 'KeyCore-test-only-private-password'
 	with tempfile.TemporaryDirectory() as tmp:
 		root = Path(tmp)
 		html = root / 'KeyCore 復旧 テスト.html'
-		html.write_bytes(build(Path(os.environ['KEYCORE_OPENPGP_PACKAGE'])))
+		html_bytes = build(Path(os.environ['KEYCORE_OPENPGP_PACKAGE']))
+		html.write_bytes(html_bytes)
 		home = root / 'gnupg'
 		if not browser_only:
 			home.mkdir(mode=0o700)
@@ -39,6 +52,7 @@ def main():
 			with sync_playwright() as pw:
 				options = {'executable_path': os.environ['KEYCORE_CHROMIUM']} if os.environ.get('KEYCORE_CHROMIUM') else {}
 				browser = pw.chromium.launch(**options)
+				browser_version = browser.version
 				page = browser.new_page(accept_downloads=True, offline=True)
 				requests = []
 				page.on('request', lambda req: requests.append(req.url))
@@ -102,7 +116,17 @@ def main():
 			if not browser_only:
 				subprocess.run(['gpgconf', '--homedir', str(home), '--kill', 'all'], capture_output=True)
 	mode = 'OpenPGP.js only; no GnuPG interoperability' if browser_only else 'GnuPG interoperability'
-	print(f'Recovery file:// real cryptography PASS ({mode})')
+	if args.report:
+		with args.report.open('x', encoding='utf-8') as output:
+			json.dump({
+				'schema': 1, 'result': 'PASS', 'utc': datetime.now(timezone.utc).isoformat(),
+				'platform': system, 'browser': 'chromium', 'browser_version': browser_version,
+				'html_sha256': hashlib.sha256(html_bytes).hexdigest(),
+				'gpg_browser_interop': 'NOT_RUN' if browser_only else 'PASS',
+				'scope': 'offline_file_url_only'
+			}, output, indent=2)
+			output.write('\n')
+	print(f'Recovery file:// real cryptography PASS ({system}, {mode})')
 
 
 if __name__ == '__main__':
