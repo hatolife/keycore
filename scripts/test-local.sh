@@ -166,6 +166,7 @@ python3 tests/test_build_wsl.py
 python3 tests/test_build_ss44_initial.py
 python3 tests/test_initial_environment.py
 python3 tests/test_flash_reservation.py
+python3 tests/test_ss44_history_composition.py
 python3 tests/test_firmware_size.py
 python3 tests/test_elf_size.py
 python3 tests/test_verify_ss44_m4_bundle.py
