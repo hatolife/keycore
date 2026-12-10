@@ -1,0 +1,8 @@
+{
+	"step": "0116-109-rebuild-step9-no-vbus",
+	"note": "USB_VBUSの配線を削除（結線なし）。GND非結線・a層のみ・0.09 mm。",
+	"removed": {
+		"tracks": 44,
+		"vias": 0
+	}
+}

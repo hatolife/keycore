@@ -58,10 +58,16 @@ function padLabels(M){
 	}
 	return s+"</g>";
 }
+// 配置済み部品の外形（コートヤード）と参照名。F.Cuパネル用（assemblyは本体を既に描いている）。
+function partOutlines(M){
+	const {courtyard}=require("./port-gap-0116.cjs");let s='<g class="parts" fill="none" font-family="sans-serif" text-anchor="middle">';
+	for(const c of M.components){const b=courtyard(c);s+=`<rect x="${b[0].toFixed(3)}" y="${b[1].toFixed(3)}" width="${(b[2]-b[0]).toFixed(3)}" height="${(b[3]-b[1]).toFixed(3)}" stroke="#9fd8ff" stroke-width=".05" stroke-dasharray=".25 .12"/><text x="${((b[0]+b[2])/2).toFixed(3)}" y="${(b[1]-.12).toFixed(3)}" font-size=".42" fill="#9fd8ff" stroke="none">${c.ref}</text>`}
+	return s+"</g>";
+}
 function critGroup(R,layer,legend,M){
 	const lay=layer==="assembly"?"F.Cu":layer;let s='<g class="crit" fill="none" stroke-linecap="round">';
 	for(const t of R.tracks){const c=critClass(t.net);if(!c||t.layer!==lay)continue;s+=`<path d="M${t.a[0]} ${t.a[1]}L${t.b[0]} ${t.b[1]}" stroke="${c}" stroke-width="${t.width}" stroke-opacity=".95"/>`}
-	s+="</g>"+netLabels(R,lay)+(lay==="F.Cu"&&M?padLabels(M):"");
+	s+="</g>"+netLabels(R,lay)+(lay==="F.Cu"&&M?partOutlines(M)+padLabels(M):"");
 	if(legend)s+=`<g font-family="sans-serif" font-size=".5"><rect x="0" y="62.9" width=".9" height=".35" fill="#e60000"/><text x="1.1" y="63.2">差動・高速</text><rect x="5.2" y="62.9" width=".9" height=".35" fill="#ff8c00"/><text x="6.3" y="63.2">パスコン等</text></g>`;
 	return s;
 }
