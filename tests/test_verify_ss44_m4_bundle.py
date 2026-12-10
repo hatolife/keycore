@@ -16,6 +16,16 @@ verify = importlib.import_module('verify-ss44-m4-bundle')
 flash = importlib.import_module('firmware-size')
 elf_size = importlib.import_module('elf-size')
 history = importlib.import_module('reserve-keymap-flash')
+def add_load_image(elf):
+	# A short file-backed segment and padding occupy one UF2 page.
+	phoff = len(elf)
+	struct.pack_into('<I', elf, 28, phoff)
+	struct.pack_into('<HH', elf, 42, 32, 1)
+	elf += struct.pack('<8I', 1, phoff + 32, 0x20000000, flash.BASE, 3, 3, 4, 1)
+	elf += bytes((11, 22, 33))
+	return elf
+
+
 GENERATION = '1' * 40
 
 
@@ -28,7 +38,9 @@ class BundleTest(unittest.TestCase):
 		struct.pack_into("<I", elf, shoff+40*4+12, 0x2003c000)
 		struct.pack_into("<I", elf, shoff+40*4+20, 16384)
 		struct.pack_into("<I", elf, shoff+40*6+20, 0)
+		elf = add_load_image(elf)
 		uf2 = block(flash.BASE)
+		uf2[32:35] = bytes((11, 22, 33))
 		self.members = {
 			'SHA256SUMS': f'{verify.sha256(uf2)}  pico_fido.uf2\n',
 			'keycore-commit.txt': GENERATION + '\n',
@@ -94,6 +106,27 @@ class BundleTest(unittest.TestCase):
 		self.members['firmware.elf'] = image_with_symbols()
 		with self.assertRaisesRegex(ValueError, 'core0=8KiB'):
 			self.verify()
+
+	def test_same_resource_report_does_not_allow_mixed_firmware(self):
+		elf = self.members['firmware.elf']
+		prior = elf_size.measure(elf)
+		elf[-1] ^= 1
+		self.assertEqual(prior, elf_size.measure(elf))
+		with self.assertRaisesRegex(ValueError, 'UF2 load bytes do not match ELF'):
+			self.verify()
+
+	def test_reject_page_not_backed_by_elf(self):
+		uf2 = self.members['pico_fido.uf2']
+		struct.pack_into('<I', uf2, 24, 2)
+		uf2 += block(flash.BASE + 256, 1, 2)
+		with self.assertRaisesRegex(ValueError, 'UF2 page not backed by the ELF'):
+			elf_size.verify_history48_load_image(uf2, self.members['firmware.elf'])
+
+	def test_reject_nonzero_padding(self):
+		uf2 = self.members['pico_fido.uf2']
+		uf2[35] = 1
+		with self.assertRaisesRegex(ValueError, 'UF2 load bytes do not match ELF'):
+			elf_size.verify_history48_load_image(uf2, self.members['firmware.elf'])
 
 	def test_report_mismatch(self):
 		self.members['elf-size.json'] = '{}'

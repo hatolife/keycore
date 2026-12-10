@@ -224,4 +224,4 @@ python3 scripts/verify-ss44-m4-bundle.py ss44-m4-evaluation.zip \
   --generation '<Actionsの40桁生成コミット>'
 ```
 
-ZIPを展開・書込みせず、同梱UF2のチェックサム、KCH v2の48KiB更新境界、ELFの8/16KiBスタック予約およびFlash/RAM資源報告を照合する。成功時に出力されるUF2/ELFハッシュを検証記録へ転記する。この検査は署名検証でも、実機高水位や書込み可否の判定でもない。失敗するZIPを使わない。
+ZIPを展開・書込みせず、同梱UF2のチェックサム、KCH v2の48KiB更新境界、UF2のFlashデータとELFの実ロード内容（RAM初期化値を含む）、ELFの8/16KiBスタック予約およびFlash/RAM資源報告を照合する。Flash/RAMの記載値が同じでも、中身の異なるUF2とELFは受け付けない。成功時に出力されるUF2/ELFハッシュを検証記録へ転記する。この検査は署名検証でも、実機高水位や書込み可否の判定でもない。失敗するZIPを使わない。

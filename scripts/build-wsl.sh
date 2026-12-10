@@ -198,7 +198,7 @@ collect_uf2(){ (
 			python3 scripts/firmware-size.py "$stage/$name" --profile history48 --output "$stage/.size-check.json" > /dev/null
 			cmp -s "$stage/.size-check.json" "$stage/size.json" || fail 'M4 UF2 size report mismatch'
 			rm "$stage/.size-check.json"
-			python3 scripts/elf-size.py "$stage/$elf" --require-runtime-stacks --output "$stage/.elf-size-check.json" > /dev/null
+			python3 scripts/elf-size.py "$stage/$elf" --require-runtime-stacks --match-history48-uf2 "$stage/$name" --output "$stage/.elf-size-check.json" > /dev/null
 			cmp -s "$stage/.elf-size-check.json" "$stage/elf-size.json" || fail 'M4 ELF report mismatch'
 			rm "$stage/.elf-size-check.json"
 		fi

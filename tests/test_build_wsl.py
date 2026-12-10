@@ -35,11 +35,14 @@ assert len(sys.argv) == 6 and sys.argv[2:5] == ['--profile', 'history48', '--out
 assert Path(sys.argv[1]).read_text() in ('m4', 'm4-memory')
 Path(sys.argv[5]).write_text('mock size')
 ''')
-		self.write('scripts/elf-size.py', '''import sys
+		self.write('scripts/elf-size.py', '''import os, sys
 from pathlib import Path
-assert len(sys.argv) == 5 and sys.argv[2:4] == ['--require-runtime-stacks', '--output']
+assert len(sys.argv) == 7 and sys.argv[2:4] == ['--require-runtime-stacks', '--match-history48-uf2'] and sys.argv[5] == '--output'
 assert Path(sys.argv[1]).read_text() == 'mock elf'
-Path(sys.argv[4]).write_text('mock elf report')
+assert Path(sys.argv[4]).read_text() in ('m4', 'm4-memory')
+if os.environ.get('MOCK_MIXED_FIRMWARE') == '1':
+    sys.exit('UF2 load bytes do not match ELF')
+Path(sys.argv[6]).write_text('mock elf report')
 ''')
 		self.write('fake-bin/cmake', '''#!/bin/sh
 set -eu
@@ -218,7 +221,7 @@ fi
 		before = latest.resolve()
 		self.write('fake-bin/date', '#!/bin/sh\necho 20990101-000000\n', executable=True)
 		for mode in ('m4','m4-memory'):
-			for option, message in [('MOCK_MISSING_ELF','Missing or empty M4 report'),('MOCK_BAD_REPORT','M4 ELF report mismatch')]:
+			for option, message in [('MOCK_MISSING_ELF','Missing or empty M4 report'),('MOCK_BAD_REPORT','M4 ELF report mismatch'),('MOCK_MIXED_FIRMWARE','UF2 load bytes do not match ELF')]:
 				with self.subTest(mode=mode,option=option):
 					self.env[option]='1'
 					result = self.run_build(mode)

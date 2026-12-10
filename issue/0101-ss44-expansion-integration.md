@@ -250,3 +250,9 @@ KCH v2・履歴48KiBの更新境界3,099ブロック、独立8/16KiBスタック
 対象main `e6f5c8ef228c850c0f04017610affcbf5dfc86ef`、生成 `5d14ad484b269aff43fb952467b23cc296973383`、[run 48449605347](https://github.com/hatolife/keycore/actions/runs/48449605347) の[評価ZIP](https://github.com/hatolife/keycore/actions/runs/48449605347/artifacts/16355784932) とソースZIP（16356435161）のGitHub掲載SHA-256・内部チェックサムを照合。評価ZIP SHA-256 `5fa0a768ed88d3c1fd730fef363a98a484b116053119f8c27853adf4294b39c2`、UF2 `99423159da88b2062f3122588ab05bde40d572d2d66a9a261882a48f05d52f5d`、ELF `05c2a960a52cbd6e058474fbd3d00f651609f39baa99fb94d3d12d143aaedec9`。
 
 履歴48KiB更新境界3,100ブロック、独立8/16KiBスタック、UF2/ELF資源値の再計算一致。Flash 793,600/999,424 B、ALLOC RAM 237,788/270,336 B。新しいオフライン一括検査を実成果物で確認。これは通常製品での既定有効化や実機受入ではない。
+
+### 2026-12-10 M4生成・WSL集約時のUF2とELF本体照合
+
+通常製品へ移す前の生成ゲートとして、KCH v2評価構成の生成時とWSL集約時に、UF2のFlashページを同一ビルドELFの物理ロードデータに照合する。Flash上のRAM初期値とページ内のゼロ埋めを含み、異なるペイロード・欠落・余分なページを拒否する。照合失敗時はWSLの `latest` を更新しない。オフライン評価ZIPでも同じ検査を行う。
+
+非計測評価run 48449605347の実UF2/ELFで合格。ELFのロードデータを1バイトだけ変え、Flash/RAM資源JSONが同一のままでも異なるUF2/ELFを拒否することを確認。オフラインZIP10件、ELF9件、WSL模擬7件（取り違え時の `latest` 保持を含む）、直接生成入口の回帰とissue索引整合も確認。通常製品の既定・保存形式・機密機能の公開条件は変更していない。実機受入は0113に残る。

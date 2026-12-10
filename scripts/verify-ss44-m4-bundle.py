@@ -54,10 +54,12 @@ def verify(data, expected_sha, generation):
 		raise ValueError('UF2 SHA256SUMS does not match')
 	blocks = importlib.import_module('reserve-keymap-flash').verify_history48_update(
 		uf2, json.loads(members['history48-manifest.json']), compact=True)
-	flash = importlib.import_module('firmware-size').measure(uf2, 'history48')
+	flash_size = importlib.import_module('firmware-size')
+	flash = flash_size.measure(uf2, 'history48')
 	elf_size = importlib.import_module('elf-size')
 	ram = elf_size.measure(elf)
 	elf_size.require_runtime_stacks(ram)
+	elf_size.verify_history48_load_image(uf2, elf)
 	for name, report in [('size.json', flash), ('elf-size.json', ram)]:
 		if json.dumps(json.loads(members[name]), sort_keys=True) != json.dumps(report, sort_keys=True):
 			raise ValueError(f'Resource report does not match recomputation: {name}')
