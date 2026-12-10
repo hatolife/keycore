@@ -1,5 +1,6 @@
 #include "manager_lwip_transport.hpp"
 #include "manager_lwip_page_service.hpp"
+#include "manager_lwip_product_runtime.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -133,4 +134,64 @@ void testPageService(){
 	ManagerHttpPeer old{2,access.generation(),ManagerTransport::VerifiedHttps,true,4}; CHECK(service.permit(old)); ++trust.generation; CHECK(!service.permit(old)); poll(); CHECK(!listener && access.mode()==ManagerMode::Restricted && secure.closed==1 && basic.closed==1);
 	select(ManagerMode::Basic,80); p=accept(); receive(p,get); drain(p,basic); CHECK(basic.rendered==2 && secure.rendered==1);
 }
-int main(){ testSwitch(); testBasicDelivery(); testRevocation(); testPageService(); std::cout<<"manager lwIP transport switch tests PASS\n"; }
+// 製品用の構成でチャネル終了通知・TLS解放・遅延復元の順序を確認する。
+struct RuntimePage:PageProbe {
+	static constexpr bool ProductPage=true;
+	ManagerHttpPeer peer{};
+	bool restoreReady=true;
+	using PageProbe::PageProbe;
+	bool render(const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){
+		peer=p; return PageProbe::render(r,p,csrf,out,cap,n,tail);
+	}
+	bool permitsDeferredHistoryRestore(const ManagerHttpPeer& p){ return restoreReady && p.channel==peer.channel && p.generation==peer.generation; }
+};
+struct RuntimeIdentity:TrustProbe {
+	Tls owned;
+	RuntimePage& secure;
+	bool active=true;
+	unsigned releases=0;
+	explicit RuntimeIdentity(RuntimePage& page):secure(page){}
+	Tls& tls(){ return owned; }
+	template<class Stop> void revoke(Stop stop){
+		generation=0; stop();
+		CHECK(!listener && !owned.established() && (releases || secure.closed==1));
+		active=false; ++releases;
+	}
+	template<class Stop> bool pollTrust(Stop stop){
+		if(!generation && active){ revoke(stop); }
+		return generation!=0;
+	}
+};
+struct RuntimeRestore {
+	RuntimePage& page;
+	unsigned granted=0;
+	template<class Permit> void advanceVerified(Permit permit){ if(permit(page.peer)){ ++granted; } }
+};
+void testProductRuntime(){
+	ManagerAccess access({true,true,false}); RuntimePage basic{access,ManagerTransport::Http},secure{access,ManagerTransport::VerifiedHttps}; RuntimeIdentity identity(secure);
+	netif management{}; management.ip_addr.addr=1;
+	RuntimeRestore restore{secure};
+	using Runtime=ManagerLwipProductRuntime<RuntimePage,RuntimePage,RuntimeIdentity,Bio>;
+	Runtime runtime(access,basic,secure,identity,management,"keycore.local","http://keycore.local","https://keycore.local",1024);
+	runtime.poll(1,true); CHECK(!listener);
+	CHECK(access.select(ManagerMode::Secure,true)); runtime.poll(1,true); CHECK(listener && listener->port==443);
+	auto* p=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,p,ERR_OK)==ERR_OK); ingress=nullptr;
+	runtime.poll(1,true); CHECK(identity.starts==1 && identity.owned.established());
+	std::string get="GET / HTTP/1.1\r\nHost: keycore.local\r\n\r\n";
+	pbuf b{nullptr,&get[0],static_cast<u16_t>(get.size()),static_cast<u16_t>(get.size())};
+	ingress=&management; CHECK(p->recv(p->arg,p,&b,ERR_OK)==ERR_OK); ingress=nullptr;
+	for(unsigned i=0;i<1000 && !secure.success;++i){
+		const auto n=static_cast<u16_t>(64-p->sndbuf); if(n){ p->sndbuf+=n; CHECK(p->sent(p->arg,p,n)==ERR_OK); } runtime.poll(1,true);
+	}
+	CHECK(secure.success==1 && secure.closed==0 && basic.rendered==0);
+	runtime.pollWithHistoryRestore(1,true,restore,[](){ return false; }); CHECK(!restore.granted);
+	runtime.pollWithHistoryRestore(1,true,restore,[](){ return true; }); CHECK(restore.granted==1);
+	p=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,p,ERR_OK)==ERR_OK); ingress=nullptr;
+	runtime.poll(1,true); CHECK(identity.owned.established());
+	runtime.pollWithHistoryRestore(1,true,restore,[&](){ identity.generation=0; return true; });
+	CHECK(!listener && identity.releases==1 && secure.closed==1 && basic.closed==0 && restore.granted==1);
+	CHECK(access.mode()==ManagerMode::Restricted); runtime.poll(1,true); CHECK(!listener && identity.releases==1);
+	CHECK(access.select(ManagerMode::Basic,true)); runtime.poll(1,true); CHECK(listener && listener->port==80);
+	runtime.stop(); CHECK(!listener && secure.closed==1);
+}
+int main(){ testSwitch(); testBasicDelivery(); testRevocation(); testPageService(); testProductRuntime(); std::cout<<"manager lwIP transport switch tests PASS\n"; }
