@@ -27,15 +27,15 @@ function panelLayers(name){
 	if(/-front/.test(name))return ["assembly"];
 	const m=name.match(/-layer-([a-d])/);return m?[["F.Cu","In1.Cu","In2.Cu","B.Cu"]["abcd".indexOf(m[1])]]:[];
 }
-// KiCad風に、配線上へネット名を小さく書く。ネットごとに長い線分から最大3か所、文字が収まる長さの線分に線分方向で描く。
+// KiCad風に、配線上へネット名を小さく（縁取りなし）書く。文字が収まる長さの線分は全て対象にする（ラベル同士は近接を避ける）。
 function netLabels(R,lay){
-	const FS=.3,CW=.6*FS,by={};
+	const FS=.2,CW=.6*FS,by={};
 	for(const t of R.tracks){if(t.layer!==lay)continue;const l=Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1]);if(l>.2)(by[t.net]??=[]).push({t,l})}
-	let s='<g class="netlabel" font-family="sans-serif" font-size="'+FS+'" text-anchor="middle" fill="#ffffff" stroke="#10201c" stroke-width=".07" paint-order="stroke">';
+	let s='<g class="netlabel" font-family="sans-serif" font-size="'+FS+'" text-anchor="middle" fill="#ffffff" stroke="none">';
 	for(const [n,arr] of Object.entries(by)){
-		arr.sort((a,b)=>b.l-a.l);const need=n.length*CW+.1;let used=[],cnt=0;
+		arr.sort((a,b)=>b.l-a.l);const need=n.length*CW+.08,used=[];let cnt=0;
 		for(const {t,l} of arr){
-			if(cnt>=3)break;if(l<need&&cnt>0)break;
+			if(l<need&&cnt>0)break;
 			const mx=(t.a[0]+t.b[0])/2,my=(t.a[1]+t.b[1])/2;
 			if(used.some(u=>Math.hypot(u[0]-mx,u[1]-my)<need))continue;
 			let ang=Math.atan2(t.b[1]-t.a[1],t.b[0]-t.a[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<=-90)ang+=180;
@@ -44,26 +44,40 @@ function netLabels(R,lay){
 	}
 	return s+"</g>";
 }
-function critGroup(R,layer,legend){
+// パッド名（部品.パッド番号とネット名の2行）をパッド上に小さく書く。表層とassemblyのみ。縦長パッドは縦書き（回転）にする。
+function padLabels(M){
+	const FS=.16;let s='<g class="padlabel" font-family="sans-serif" font-size="'+FS+'" text-anchor="middle" fill="#10201c" stroke="none">';
+	for(const c of M.components){
+		const a=-c.a*Math.PI/180;
+		for(const p of c.pads){
+			const x=c.x+p.x*Math.cos(a)-p.y*Math.sin(a),y=c.y+p.x*Math.sin(a)+p.y*Math.cos(a);
+			// 回転後の見かけの寸法で縦横を判定する。
+			const q=((c.a%180)+180)%180===90,w=q?p.h:p.w,h=q?p.w:p.h,rot=h>w*1.3?-90:0;
+			s+=`<text transform="translate(${x.toFixed(3)} ${y.toFixed(3)}) rotate(${rot})"><tspan x="0" dy="${(-FS*.1).toFixed(3)}">${c.ref}.${p.n}</tspan><tspan x="0" dy="${(FS*1.05).toFixed(3)}">${p.net}</tspan></text>`;
+		}
+	}
+	return s+"</g>";
+}
+function critGroup(R,layer,legend,M){
 	const lay=layer==="assembly"?"F.Cu":layer;let s='<g class="crit" fill="none" stroke-linecap="round">';
 	for(const t of R.tracks){const c=critClass(t.net);if(!c||t.layer!==lay)continue;s+=`<path d="M${t.a[0]} ${t.a[1]}L${t.b[0]} ${t.b[1]}" stroke="${c}" stroke-width="${t.width}" stroke-opacity=".95"/>`}
-	s+="</g>"+netLabels(R,lay);
+	s+="</g>"+netLabels(R,lay)+(lay==="F.Cu"&&M?padLabels(M):"");
 	if(legend)s+=`<g font-family="sans-serif" font-size=".5"><rect x="0" y="62.9" width=".9" height=".35" fill="#e60000"/><text x="1.1" y="63.2">差動・高速</text><rect x="5.2" y="62.9" width=".9" height=".35" fill="#ff8c00"/><text x="6.3" y="63.2">パスコン等</text></g>`;
 	return s;
 }
-function addGrid(svg,R,name){
+function addGrid(svg,R,name,MD){
 	// 各レイヤー枠（translate(x 5.1)）ごとに同じグリッドを重ねる。
 	const xs=[...svg.matchAll(/<g transform="translate\(([0-9.]+) 5\.1\)">/g)].map(m=>m[1]);
 	if(!xs.length)throw Error("no panels");
 	const pl=R?panelLayers(name):[];
-	const add=xs.map((x,i)=>`<g transform="translate(${x} 5.1)">${gridGroup()}${R&&pl[i]?critGroup(R,pl[i],i===0):""}</g>`).join("");
+	const add=xs.map((x,i)=>`<g transform="translate(${x} 5.1)">${gridGroup()}${R&&pl[i]?critGroup(R,pl[i],i===0,MD):""}</g>`).join("");
 	return svg.replace(/<\/svg>\s*$/,add+"</svg>\n");
 }
 // 指定ディレクトリのRP2350ss-14.8-rgb*.svgにグリッドを描いた *-grid.svg/.png を作る。PNGは2.8倍（全層7661 px幅で、8000 px以下）。
 function gridImages(dir){
 	const names=fs.readdirSync(dir).filter(n=>/^RP2350ss-14\.8-rgb.*\.svg$/.test(n)&&!n.endsWith("-grid.svg")),out=[];
-	const rp=path.join(dir,"pcb-14.8-rgb-routes.json"),R=fs.existsSync(rp)?JSON.parse(fs.readFileSync(rp,"utf8")):null;
-	for(const n of names){const g=n.replace(".svg","-grid.svg");fs.writeFileSync(path.join(dir,g),addGrid(fs.readFileSync(path.join(dir,n),"utf8"),R,n));out.push(g)}
+	const rp=path.join(dir,"pcb-14.8-rgb-routes.json"),R=fs.existsSync(rp)?JSON.parse(fs.readFileSync(rp,"utf8")):null,mp=path.join(dir,"pcb-14.8-rgb-model.json"),MD=fs.existsSync(mp)?JSON.parse(fs.readFileSync(mp,"utf8")):null;
+	for(const n of names){const g=n.replace(".svg","-grid.svg");fs.writeFileSync(path.join(dir,g),addGrid(fs.readFileSync(path.join(dir,n),"utf8"),R,n,MD));out.push(g)}
 	const script=`const fs=require("fs"),path=require("path");let pw;try{pw=require("playwright")}catch(e){pw=require("/opt/node22/lib/node_modules/playwright")}
 (async()=>{const b=await pw.chromium.launch(),pg=await b.newPage({deviceScaleFactor:2.8});for(const n of JSON.parse(process.argv[2])){await pg.setContent('<body style="margin:0;background:#fff">'+fs.readFileSync(path.join(process.argv[1],n),"utf8")+'</body>');const e=await pg.$("svg");await e.screenshot({path:path.join(process.argv[1],n.replace(".svg",".png"))})}await b.close()})()`;
 	const r=require("node:child_process").spawnSync(process.execPath,["-e",script,dir,JSON.stringify(out)],{stdio:"inherit"});
