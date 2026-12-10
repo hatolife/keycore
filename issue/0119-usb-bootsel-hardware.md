@@ -1,7 +1,7 @@
 # 0119 USB経由のBOOTSEL切替の実機確認
 
 状態: 未着手
-進捗: 開発用UF2の生成と、Pico 1およびRP2350-Zeroでの実機確認待ち。
+進捗: 開発用UF2は生成・照合済み。Pico 1とRP2350-Zeroへの書込み・実機確認待ち。
 親: [0113](0113-m4-hardware-acceptance.md)
 
 ## 完了条件
