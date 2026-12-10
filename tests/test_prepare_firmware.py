@@ -17,7 +17,7 @@ class PrepareTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / 'usb_bootsel'
             subprocess.run(shlex.split(os.environ.get('CC', 'cc')) + [
-                '-std=c99', '-Wall', '-Wextra', '-Werror', '-I', 'tests/fake_bootsel',
+                '-std=c99', '-Wall', '-Wextra', '-Werror', '-Wmissing-prototypes', '-I', 'tests/fake_bootsel',
                 '-I', 'keycore/auth', 'tests/usb_bootsel.c', 'keycore/auth/usb_bootsel.c', '-o', str(binary),
             ], cwd=root, check=True)
             subprocess.run([str(binary)], check=True)

@@ -222,6 +222,7 @@ usbd_class_driver_t const *usbd_app_driver_get_cb(uint8_t *driver_count) {
     TUSB_DESC_TOTAL_LEN += sizeof(desc_bootsel);
     desc_config[2] = TUSB_DESC_TOTAL_LEN & 0xFF;''')
     flash = sdk / 'src/fs/low_flash.c'
+    replace_once(flash, '#include "picokeys.h"', '#include "picokeys.h"\n#include "usb_bootsel.h"')
     replace_once(flash, 'bool flash_available = false;', '''bool flash_available = false;
 
 bool keycore_usb_bootsel_flash_idle(void) {
