@@ -49,6 +49,23 @@ baseline は上流参照版（物理承認省略の可能性があるため使�
 
 UF2 のみ必要な場合は [Build Pico 1 UF2](https://github.com/hatolife/keycore/actions/workflows/build-uf2.yml) を手動実行する。ホスト試験は sh scripts/test-auth-host.sh をローカルで実行する（Linux の TPM2-TSS 等が必要）。
 
+## USBからBOOTSELに切り替える開発用UF2
+
+KeyCoreのUSBリセット対応版を一度書き込むと、対応ファームウェアがUSBで認識されている間は、Debianから物理ボタンなしでBOOTSELに切り替えられる。以下の開発用ビルドで明示的に有効にする。
+
+```sh
+# Pico 1。キーボード・設定HID付き試作は minimal を integrated に変更する。
+KEYCORE_USB_BOOTSEL=1 sh scripts/build-auth.sh minimal
+# Waveshare RP2350-Zeroの最小認証構成。
+KEYCORE_USB_BOOTSEL=1 KEYCORE_PICO_BOARD=waveshare_rp2350_zero sh scripts/build-auth.sh minimal
+```
+
+生成先は `build/pico-minimal-usb-bootsel/pico_fido.uf2`、`build/waveshare_rp2350_zero-minimal-usb-bootsel/pico_fido.uf2`。初回書込みには、その基板の既存ファームウェアが提供するBOOTSEL切替か、基板のBOOT操作を使う。
+
+USBアクセス権のあるDebianの端末で `picotool reboot -u -f` を実行し、`lsusb` で `2e8a:0003`（Pico 1）または `2e8a:000f`（RP2350-Zero）を確認する。複数台を接続している場合は `picotool reboot -u -f --bus <バス番号> --address <デバイス番号>` で対象を指定する。切替要求自体でフラッシュを消去することはない。
+
+USBにアクセスできるPCが書込みモードへ移行できるため、テスト用認証情報だけを扱う開発構成に使用する。通常ビルドでは既定で無効。認証処理中やフラッシュ処理が残っている間は切替を拒否する。
+
 ## ローカルホスト試験
 
 ```sh

@@ -1,5 +1,8 @@
 import importlib.util
+import os
 from pathlib import Path
+import shlex
+import subprocess
 import tempfile
 import unittest
 
@@ -9,6 +12,16 @@ spec.loader.exec_module(module)
 
 
 class PrepareTest(unittest.TestCase):
+    def test_usb_bootsel_control_transfer(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / 'usb_bootsel'
+            subprocess.run(shlex.split(os.environ.get('CC', 'cc')) + [
+                '-std=c99', '-Wall', '-Wextra', '-Werror', '-I', 'tests/fake_bootsel',
+                '-I', 'keycore/auth', 'tests/usb_bootsel.c', 'keycore/auth/usb_bootsel.c', '-o', str(binary),
+            ], cwd=root, check=True)
+            subprocess.run([str(binary)], check=True)
+
     def test_modes(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / 'upstream'

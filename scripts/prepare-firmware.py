@@ -192,9 +192,53 @@ def fix_usb_bcd(sdk):
 #endif''')
 
 
-def prepare(source, stage, integrated, manager_ncm=False):
+def add_usb_bootsel(sdk):
+    usb = sdk / 'src/usb/usb.c'
+    replace_once(usb, '#include "usb.h"', '#include "usb.h"\n#include "usb_bootsel.h"')
+    replace_once(usb, '    card_locked_itf = ITF_TOTAL;\n    if (timeout_counter == NULL)',
+                 '    keycore_usb_bootsel_itf = ITF_TOTAL++;\n    card_locked_itf = ITF_TOTAL;\n    if (timeout_counter == NULL)')
+    replace_once(usb, 'uint32_t timeout = 0;', '''bool keycore_usb_bootsel_ready(void) {
+    return !is_busy() && keycore_usb_bootsel_flash_idle();
+}
+
+void keycore_usb_bootsel_reboot(void) {
+    usb_secure_reboot_now();
+}
+
+uint32_t timeout = 0;''')
+    replace_once(usb, '''#ifndef USB_ITF_CCID
+#include "device/usbd_pvt.h"
+usbd_class_driver_t const *usbd_app_driver_get_cb(uint8_t *driver_count) {
+    *driver_count = 0;
+    return NULL;
+}
+#endif''', '')
+    desc = sdk / 'src/usb/usb_descriptors.c'
+    replace_once(desc, '#include "usb.h"', '#include "usb.h"\n#include "usb_bootsel.h"')
+    replace_once(desc, 'MAX_TUSB_DESC_TOTAL_LEN = (TUD_CONFIG_DESC_LEN',
+                 'MAX_TUSB_DESC_TOTAL_LEN = (TUD_CONFIG_DESC_LEN + KEYCORE_USB_BOOTSEL_DESC_LEN')
+    replace_once(desc, '    desc_config[2] = TUSB_DESC_TOTAL_LEN & 0xFF;', '''    const uint8_t desc_bootsel[] = { KEYCORE_USB_BOOTSEL_DESCRIPTOR(keycore_usb_bootsel_itf) };
+    memcpy(p, desc_bootsel, sizeof(desc_bootsel));
+    TUSB_DESC_TOTAL_LEN += sizeof(desc_bootsel);
+    desc_config[2] = TUSB_DESC_TOTAL_LEN & 0xFF;''')
+    flash = sdk / 'src/fs/low_flash.c'
+    replace_once(flash, 'bool flash_available = false;', '''bool flash_available = false;
+
+bool keycore_usb_bootsel_flash_idle(void) {
+    if (!mutex_try_enter(&mtx_flash, NULL)) {
+        return false;
+    }
+    bool idle = !flash_available && ready_pages == 0;
+    mutex_exit(&mtx_flash);
+    return idle;
+}''')
+
+
+def prepare(source, stage, integrated, manager_ncm=False, usb_bootsel=False):
     if manager_ncm and not integrated:
         raise ValueError('Manager NCM preview requires integrated mode')
+    if usb_bootsel and manager_ncm:
+        raise ValueError('USB BOOTSEL requires a build without Manager NCM')
     # 元の上流作業ツリーは変更しない。
     shutil.copytree(source, stage, ignore=shutil.ignore_patterns('.git'))
     add_pin_secret_cleanup(stage)
@@ -281,6 +325,12 @@ void button_task(void) {''')
     with cmake.open('a') as f:
         f.write('\n# KeyCore integration\n')
         f.write('target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/auth")\n')
+        if usb_bootsel:
+            f.write('if(NOT TARGET pico_usb_reset_interface_headers OR USB_ITF_CCID OR KEYCORE_BOARD_DIR OR KEYCORE_RESERVED_LINKER)\n')
+            f.write('    message(FATAL_ERROR "USB BOOTSEL requires a standalone Pico SDK build without CCID or reserved settings flash")\n')
+            f.write('endif()\n')
+            f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/usb_bootsel.c")\n')
+            f.write('target_link_libraries(pico_fido PRIVATE pico_usb_reset_interface_headers)\n')
         if integrated:
             f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/usb_generation.cpp")\n')
             f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/physical_presence_bridge.cpp")\n')
@@ -308,6 +358,8 @@ void button_task(void) {''')
         main = sdk / 'src/main.c'
         replace_once(main, 'void execute_tasks(void);', 'extern void keycore_keyboard_task(void);\nvoid execute_tasks(void);')
         replace_once(main, '    tud_task(); // tinyusb device task', '    tud_task(); // tinyusb device task\n    keycore_keyboard_task();')
+    if usb_bootsel:
+        add_usb_bootsel(sdk)
 
 
 if __name__ == '__main__':
@@ -316,5 +368,6 @@ if __name__ == '__main__':
     parser.add_argument('stage', type=Path)
     parser.add_argument('mode', choices=('minimal','integrated'))
     parser.add_argument('--manager-ncm-preview', action='store_true')
+    parser.add_argument('--usb-bootsel', action='store_true')
     args = parser.parse_args()
-    prepare(args.source, args.stage, args.mode == 'integrated', args.manager_ncm_preview)
+    prepare(args.source, args.stage, args.mode == 'integrated', args.manager_ncm_preview, args.usb_bootsel)
