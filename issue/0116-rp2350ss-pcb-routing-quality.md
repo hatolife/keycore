@@ -3,7 +3,7 @@
 親: [0115 RP2350ss 製造前の回路・基板信頼性改善](0115-rp2350ss-preproduction-reliability.md)
 
 状態: 作業中
-進捗: CC修復済み。14.8mm候補でP0/USB全接続・全4区間長差0.5mm以下、長い2区間は同時並走。コネクタ並走率・L1正式ランド・QSPI/全配線/DRC未成立。
+進捗: CC修復済み。14.8mm候補でP0/USB全接続・長差最大0.209mm、U5 GND直近0.8mm接続。L1正式ランド候補13/14、コネクタ並走・GND充填・全配線/DRC未成立。
 
 ## 目的・対象
 
@@ -421,3 +421,11 @@ C18やR3/R4の近接化の余地を確認できるが、BではR3/R4が離れて
 - [USB-C端子合流8条件](../hardware/rp2350ss/0116-usb-connector-branch-trials.json) を比較。B6/B7→U5を主経路としA6→B6、A7→B7を表層近傍接続すると長差が全4区間0.5mm以下。[新候補](../hardware/rp2350ss/0116-usb-branch-priority-trial.json) / [独立監査](../hardware/rp2350ss/0116-usb-branch-priority-audit.json) の長差はA 0.031763、B 0.071311、U5→抵抗 0.208962、抵抗→MCU 0.020938mm。端間中心線長差A 0.219787、B 0.259335mm（抵抗/ESD素子内部・ビア垂直長を除く）。A/B同一ネット端子間の中心線経路長2.259/2.298mm。長い2区間の独立並走長7.253/7.253mm、4.366/4.401mm、並走率67.5〜69.6%、対応ビア距離0.632456mm、両線とも各区間2遷移。P0/USB接続ゲート通過、装着時13/60・銅箔11/60・残接続56、440セグメント53ビア、局所14/14、独自短絡/離隔/ビア間隔/via-in-pad/基板外/LX禁止/水晶侵入0。ただし短いコネクタ2区間は暫定並走率0%、品質ゲートによりUSB段階で停止。GND接続候補20/54、ゾーン未充填。長差合格と製造可否は別。表層同時探索の[追加5条件](../hardware/rp2350ss/0116-usb-connector-coupled-trials.json) は近傍合流との両立未成立。
 - L1メーカー推奨ランドを新USB配置へ組み込む[14.8mm](../hardware/rp2350ss/0116-usb-l1-cluster-14.8.json)・[15.4mm](../hardware/rp2350ss/0116-usb-l1-cluster-15.4.json) 比較。固定USB抵抗周辺で14.8mmは合法L1候補0、15.4mmは5候補/60組・上位8試験で最大局所13/14、MCU側USB同時探索未成立。幅拡大のみでは解決せず。新候補はL1旧暫定ランドのまま。
 - 比較用[PCB](../hardware/rp2350ss/0116-usb-branch-priority-trial.kicad_pcb)・[各層SVG](../hardware/rp2350ss/0116-usb-branch-priority-trial-layers.svg)・[表面SVG](../hardware/rp2350ss/0116-usb-branch-priority-trial-front.svg)・[再現コード](../hardware/rp2350ss/reproduce-usb-branch-0116.cjs) を保存。JavaScript実行で新候補の配線/ビア/接続グループ、現行CC修復版の配線/ビアの完全一致を確認。現行38/60は変更しない。Node.js CLI、issue全件生成、KiCad読込/ERC/DRC、銅箔充填、インピーダンス・帰還面・GNDビア・実機評価未実施。次の再開はコネクタA/B短分岐・U5近接配置・GND帰還、L1/C4/C5とU2/R3/R4を一体化した配置探索、QSPI通路予約。幅は14.8mm優先・15.4mmまで。製造不可。
+
+### 2026-12-10 継続作業（L1/USB/QSPI一体配置・計画基準面・ESD GND）
+
+- [拡張配置試験](../hardware/rp2350ss/0116-usb-l1-expanded-14.8.json) はR3/R4・U2・R6・C17を可動対象に追加。14.8mm、推奨L1ランド（1.0×1.6mm、中心間2mm）の暫定配置候補280、上位12 L1候補から144組生成、8組試験。USB両長区間同時探索と電源枝線が成立する候補あり、局所12/14。局所13/14候補では抵抗→MCU未成立。[C4先行順12条件](../hardware/rp2350ss/0116-usb-l1-expanded-order-trials.json) は改善なし。
+- [L1縦向き限定試験](../hardware/rp2350ss/0116-usb-l1-vertical-14.8.json) は55 L1候補、288組、12組試験。候補番号2（0始まり）はL1(11.5,20,270°)、U2(6.25,16.875,0°)、R3/R4(10.125/11,17.25,270°)。局所13/14、LXのみ未成立、USB長区間両方同時探索・全区間長差0.5mm以下。[L1微調整](../hardware/rp2350ss/0116-usb-l1-refine-trials.json) は合法2候補、x=11.375でLX成立するがC4/USB未成立。[C4/C5微調整24条件](../hardware/rp2350ss/0116-usb-l1-caps-trials.json)、[探索用マージン4条件](../hardware/rp2350ss/0116-usb-l1-raster-trials.json) も最大13/14。実離隔0.1mmは維持、探索マージンだけ変更。L1推奨ランドの完全成立なし、採用なし。探索は暫定コートヤード・限られた候補に依存し、14.8mmでの物理的不可能性を示さない。
+- [計画基準面監査](../hardware/rp2350ss/0116-usb-reference-plane-audit.json) を追加。In1.Cuの未充填ゾーンの外側、L1/LX Rule Area、他ネットのビアおよびPTHランドのアンチパッド（ゾーン離隔0.15mm、PTHは保守的外接円）を各USB中心線経路へ投影して重複区間長を計測する。自身のアンチパッドは別集計。比較候補・現行版とも接続済みUSB8経路で外側/禁止/他ネットアンチパッドへの重複0mm。これは面の連続性や帰還電流を保証しない。実際の積層・充填・熱逃げ・銅箔幅・電磁解析なし。U5.2最寄りGNDビア2.196mmは幾何距離であり、当該端子の銅箔経路長とは異なる。
+- [U5 GND局所試験](../hardware/rp2350ss/0116-usb-esd-ground-local-trials.json) で0.15/0.2/0.25mm幅の3条件が成立。0.25mmを比較候補に選択、U5.2から(7.125,11.725)へ0.8mm表層枝線と通常ビア（径0.45mm、穴0.2mm）を先行予約。 [全体試験](../hardware/rp2350ss/0116-usb-esd-ground-priority-trial.json) で局所14/14、P0/USB装着時全接続、USB長差0.032/0.071/0.209/0.021mm、端間0.220/0.259mmを維持。長区間並走率63.0〜69.6%、コネクタ2区間0%で暫定品質ゲート不合格。装着時13/60・銅箔11/60、残接続56、446セグメント53ビア、独自短絡/離隔/ビア間隔/via-in-pad/基板外/LX禁止/水晶侵入0。GND接続候補20/54（J1のGND/シールド6端子含む）、個数は前候補と同じ。U5局所枝線の実接続改善を確認したが、ゾーン接続・ESD性能未検証。L1旧暫定ランドのまま。
+- 比較用[PCB](../hardware/rp2350ss/0116-usb-esd-ground-priority-trial.kicad_pcb)・[各層SVG](../hardware/rp2350ss/0116-usb-esd-ground-priority-trial-layers.svg)・[表面SVG](../hardware/rp2350ss/0116-usb-esd-ground-priority-trial-front.svg)・[再現コード](../hardware/rp2350ss/reproduce-usb-esd-ground-0116.cjs) を保存。JavaScript実行で現行CC修復版の配線/ビア、新候補の配線/ビア/接続グループの完全一致を再確認。現行PCB38/60を変更しない。Node.js CLI、issue全件生成スクリプト、KiCad読込・ERC/DRC・ゾーン充填・電気品質未検証。次の再開はL1/C4/C5の通路競合を解くフロアプラン（U1/周辺含む）、USB-C短分岐・GND面の実充填、QSPI通路予約。製造不可。

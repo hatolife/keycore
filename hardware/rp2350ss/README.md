@@ -211,3 +211,9 @@ U5 USBLC6-2SC6は[ST DS4260 Rev7 p.1](https://www.st.com/resource/en/datasheet/u
 [モデル・配線](0116-usb-branch-priority-trial.json) / [独立監査](0116-usb-branch-priority-audit.json) / [PCB](0116-usb-branch-priority-trial.kicad_pcb) / [各層SVG](0116-usb-branch-priority-trial-layers.svg) / [表面SVG](0116-usb-branch-priority-trial-front.svg)。14.8mm、U5角度90°・内部接続を利用した入出力反転、R3/R4を同じ高さに整列、U5→抵抗および抵抗→MCUはc層で同時探索、A/B端子はコネクタ近傍で合流。局所14/14・P0/USB全接続、4区間長差0.032/0.071/0.209/0.021mm、端間中心線長差0.220/0.259mm。長い2区間並走率67.5〜69.6%、対応ビア距離0.632mm。コネクタ2区間は暫定並走率未達のため厳格探索をUSBで停止。装着時13/60、銅箔11/60、残接続56。L1旧暫定ランド、GNDゾーン未充填、正式DRC未実施。現行38/60のCC修復版を上書きしない。
 
 再現: `node reproduce-usb-branch-0116.cjs`。配置比較: `node usb-cluster-0116.cjs 14.8 --mcu-order`、`node usb-l1-cluster-0116.cjs 15.4`。比較結果は製造不可。
+
+## 0116 L1/USB/QSPI一体配置・ESD GND比較（不採用）
+
+[推奨L1ランド拡張探索](0116-usb-l1-expanded-14.8.json) / [縦向き探索](0116-usb-l1-vertical-14.8.json)。14.8mmでL1推奨ランドの合法配置を得たが最大局所13/14、LX/C4とUSB通路の両立未成立。別の旧L1候補に対して[基準面投影監査](0116-usb-reference-plane-audit.json) とU5.2の0.25mm幅、0.8mm長のGND局所接続を追加。[モデル・配線・監査](0116-usb-esd-ground-priority-trial.json) / [PCB](0116-usb-esd-ground-priority-trial.kicad_pcb) / [各層SVG](0116-usb-esd-ground-priority-trial-layers.svg) / [表面SVG](0116-usb-esd-ground-priority-trial-front.svg)。P0/USB装着時全接続・長差最大0.209mm、独自幾何違反0、USBコネクタ並走率未達。未充填計画面の投影診断であり帰還・ESD性能は未保証。正式L1ランド、KiCad DRC、全配線・GND充填未成立。現行PCBを上書きしない。
+
+再現: `node reproduce-usb-esd-ground-0116.cjs`、`node usb-l1-expanded-0116.cjs 14.8`、`node usb-l1-vertical-0116.cjs 14.8`。比較用のみ、製造不可。
