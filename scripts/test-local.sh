@@ -180,6 +180,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_history_backup_preview.py
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		python3 tests/test_recovery_page.py
+		python3 tests/test_recovery_revocation_file.py
 	else
 		printf 'SKIP: standalone recovery HTML test (set KEYCORE_OPENPGP_PACKAGE)\n'
 	fi
