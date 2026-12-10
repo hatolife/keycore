@@ -217,3 +217,7 @@ U5 USBLC6-2SC6は[ST DS4260 Rev7 p.1](https://www.st.com/resource/en/datasheet/u
 [推奨L1ランド拡張探索](0116-usb-l1-expanded-14.8.json) / [縦向き探索](0116-usb-l1-vertical-14.8.json)。14.8mmでL1推奨ランドの合法配置を得たが最大局所13/14、LX/C4とUSB通路の両立未成立。別の旧L1候補に対して[基準面投影監査](0116-usb-reference-plane-audit.json) とU5.2の0.25mm幅、0.8mm長のGND局所接続を追加。[モデル・配線・監査](0116-usb-esd-ground-priority-trial.json) / [PCB](0116-usb-esd-ground-priority-trial.kicad_pcb) / [各層SVG](0116-usb-esd-ground-priority-trial-layers.svg) / [表面SVG](0116-usb-esd-ground-priority-trial-front.svg)。P0/USB装着時全接続・長差最大0.209mm、独自幾何違反0、USBコネクタ並走率未達。未充填計画面の投影診断であり帰還・ESD性能は未保証。正式L1ランド、KiCad DRC、全配線・GND充填未成立。現行PCBを上書きしない。
 
 再現: `node reproduce-usb-esd-ground-0116.cjs`、`node usb-l1-expanded-0116.cjs 14.8`、`node usb-l1-vertical-0116.cjs 14.8`。比較用のみ、製造不可。
+
+## 0116 CC1取付穴離隔・銅箔充填診断
+
+現行CC1表層の7セグメントを3本に整理。J1取付穴からの既定KiCad離隔違反を4件解消し、接続グループと他ネット銅箔を維持。充填後DRCは警告を含め1,092件、未接続40件。正式DRC合格ではなく製造不可。試験は `/usr/bin/python3 check-pcb-0116.py RP2350ss-14.8-rgb.kicad_pcb --cut-y 88.21`。KiCad 10.0.8と同版のpcbnew Pythonバインディングで実行。元PCBは更新せず、一時コピーだけを充填する。[比較結果](0116-kicad-drc-summary.json)・[チケット0116](../../issue/0116-rp2350ss-pcb-routing-quality.md)。

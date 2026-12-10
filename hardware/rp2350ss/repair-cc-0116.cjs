@@ -8,14 +8,26 @@ function repairCC(model,baseline,routeModel){
 	if(B.vias.filter(v=>v.net==="GND"&&same(v.c,via)).length!==1)throw Error("unexpected old via");
 	B.tracks=B.tracks.filter(t=>t!==old[0]);B.vias=B.vias.filter(v=>!(v.net==="GND"&&same(v.c,via)));B.groundStitch=B.groundStitch.filter(t=>t!=="R1.2");
 	Object.assign(c,{x:13,y:6.75,a:90});
-	const R=routeModel(M,B,0,null,false,{repairNets:["CC2","CC1"],repairGroundTags:["R1.2"]});
+	let R=routeModel(M,B,0,null,false,{repairNets:["CC2","CC1"],repairGroundTags:["R1.2"]});
 	for(const n of ["CC1","CC2"])if(R.connectionGroups[n].length!==1)throw Error("unconnected "+n);
 	for(const k of ["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"])if(R.validation[k].length)throw Error(k);
 	if(!R.groundStitch.includes("R1.2")||R.validation.groundStitch!==baseline.validation.groundStitch)throw Error("ground stitch regression");
 	for(const [n,g] of Object.entries(baseline.connectionGroups))if(n!=="GND"&&g.length===1&&R.connectionGroups[n].length!==1)throw Error("lost "+n);
 	const fixed=t=>!["CC1","CC2","GND"].includes(t.net);
 	for(const k of ["tracks","vias"])if(JSON.stringify(baseline[k].filter(fixed))!==JSON.stringify(R[k].filter(fixed)))throw Error("non-target copper changed");
-	R.localResults=baseline.localResults;R.selection={name:"0116-cc-r1-relocation",baselineModel:"0116-before-cc-model.json",baselineRoutes:"0116-before-cc-routes.json",formalDRC:false};
+	const previous=R;
+	const first=R.tracks.findIndex(t=>t.net==="CC1"&&t.layer==="F.Cu"&&same(t.a,[8.9,6.5]));
+	const oldPoints=[[8.9,6.5],[9.2,6.5],[9.9,5.8],[10,5.8],[10.1,5.7],[11.2,5.7],[11.3,5.6],[11.4,5.6]];
+	const path=R.tracks.slice(first,first+oldPoints.length-1);
+	if(first<0||path.length!==7||!path.every((t,i)=>t.net==="CC1"&&t.layer==="F.Cu"&&t.width===.1&&same(t.a,oldPoints[i])&&same(t.b,oldPoints[i+1])))throw Error("unexpected CC1 NPTH baseline");
+	const points=[[8.9,6.5],[9.1,6.5],[10,5.6],[11.4,5.6]];
+	const tracks=R.tracks.slice();
+	tracks.splice(first,path.length,...points.slice(0,-1).map((a,i)=>({...path[0],a,b:points[i+1]})));
+	R=routeModel(M,{...R,tracks},0,null,false,{repairNets:[]});
+	for(const k of ["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"])if(R.validation[k].length)throw Error("CC1 NPTH repair: "+k);
+	if(JSON.stringify(R.connectionGroups)!==JSON.stringify(previous.connectionGroups)||JSON.stringify(R.vias)!==JSON.stringify(previous.vias)||JSON.stringify(R.tracks.filter(t=>t.net!=="CC1"))!==JSON.stringify(previous.tracks.filter(t=>t.net!=="CC1")))throw Error("CC1 NPTH repair regression");
+	R.repairTrial=previous.repairTrial;
+	R.localResults=baseline.localResults;R.selection={name:"0116-cc-r1-relocation-and-npth-clearance",baselineModel:"0116-before-cc-model.json",baselineRoutes:"0116-before-cc-routes.json",formalDRC:false};
 	return {model:M,route:R};
 }
 module.exports={repairCC};
