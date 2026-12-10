@@ -1,6 +1,11 @@
 #include "manager_lwip_https.hpp"
 #include "manager_tls_mbedtls.hpp"
 #include "manager_lwip_identity_service.hpp"
+#include "manager_lwip_product_runtime.hpp"
+#include "manager_lwip_stored_identity.hpp"
+#include "manager_tls_identity_store_fixture.hpp"
+#include "manager_tls_registration_proof.hpp"
+#include <keycore/manager_http_secure_owner_page.hpp>
 #include "manager_http_credential_provider.hpp"
 #include "manager_http_vault_unlock.hpp"
 #include "manager_http_recovery.hpp"
@@ -16,6 +21,7 @@
 #include <iostream>
 #include <string>
 using namespace keycore;
+using namespace keycore_test;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 namespace {
 netif* ingress=nullptr; tcp_pcb* listener=nullptr; tcp_pcb* connected=nullptr;
@@ -114,16 +120,16 @@ struct Fixture {
 };
 struct Client {
 	mbedtls_ssl_context ssl; mbedtls_ssl_config conf;
-	Client(Fixture& f,mbedtls_x509_crt& anchor,const char* hostname){
+	template<class F> Client(F& f,mbedtls_x509_crt& anchor,const char* hostname){
 		mbedtls_ssl_init(&ssl); mbedtls_ssl_config_init(&conf); CHECK(mbedtls_ssl_config_defaults(&conf,MBEDTLS_SSL_IS_CLIENT,MBEDTLS_SSL_TRANSPORT_STREAM,MBEDTLS_SSL_PRESET_DEFAULT)==0);
 		mbedtls_ssl_conf_min_tls_version(&conf,MBEDTLS_SSL_VERSION_TLS1_2); mbedtls_ssl_conf_max_tls_version(&conf,MBEDTLS_SSL_VERSION_TLS1_2);
 		mbedtls_ssl_conf_authmode(&conf,MBEDTLS_SSL_VERIFY_REQUIRED); mbedtls_ssl_conf_ca_chain(&conf,&anchor,nullptr); mbedtls_ssl_conf_rng(&conf,mbedtls_ctr_drbg_random,&f.rng.rng);
-		CHECK(mbedtls_ssl_setup(&ssl,&conf)==0 && mbedtls_ssl_set_hostname(&ssl,hostname)==0); mbedtls_ssl_set_bio(&ssl,&f,send,recv,nullptr);
+		CHECK(mbedtls_ssl_setup(&ssl,&conf)==0 && mbedtls_ssl_set_hostname(&ssl,hostname)==0); mbedtls_ssl_set_bio(&ssl,&f.management,send,recv,nullptr);
 	}
 	~Client(){ mbedtls_ssl_free(&ssl); mbedtls_ssl_config_free(&conf); }
 	static int send(void* ctx,const unsigned char* p,std::size_t size){
-		auto& f=*static_cast<Fixture*>(ctx); if(!connected){ return MBEDTLS_ERR_SSL_INTERNAL_ERROR; } if(inbound>=64){ ++blocked; return MBEDTLS_ERR_SSL_WANT_WRITE; }
-		const auto n=std::min(size,std::min<std::size_t>(31,64-inbound)); pbuf b{nullptr,const_cast<unsigned char*>(p),static_cast<u16_t>(n),static_cast<u16_t>(n)}; auto* pcb=connected; ingress=&f.management;
+		auto* management=static_cast<netif*>(ctx); if(!connected){ return MBEDTLS_ERR_SSL_INTERNAL_ERROR; } if(inbound>=64){ ++blocked; return MBEDTLS_ERR_SSL_WANT_WRITE; }
+		const auto n=std::min(size,std::min<std::size_t>(31,64-inbound)); pbuf b{nullptr,const_cast<unsigned char*>(p),static_cast<u16_t>(n),static_cast<u16_t>(n)}; auto* pcb=connected; ingress=management;
 		const auto r=pcb->recv(pcb->arg,pcb,&b,ERR_OK); ingress=nullptr; if(r!=ERR_OK){ return MBEDTLS_ERR_SSL_INTERNAL_ERROR; } inbound+=n; return static_cast<int>(n);
 	}
 	static int recv(void*,unsigned char* p,std::size_t size){
@@ -133,17 +139,20 @@ struct Client {
 	static bool pending(int r){ return r==MBEDTLS_ERR_SSL_WANT_READ || r==MBEDTLS_ERR_SSL_WANT_WRITE; }
 	bool step(){ if(mbedtls_ssl_is_handshake_over(&ssl)){ return true; } const int r=mbedtls_ssl_handshake_step(&ssl); return r==0 || pending(r); }
 };
-void handshake(Fixture& f,Client& client){
+template<class F> void handshake(F& f,Client& client){
 	for(unsigned i=0;i<20000 && (!f.tls.established() || !mbedtls_ssl_is_handshake_over(&client.ssl));++i){ CHECK(client.step()); f.poll(); }
 	CHECK(f.tls.established() && mbedtls_ssl_is_handshake_over(&client.ssl) && mbedtls_ssl_get_verify_result(&client.ssl)==0); f.poll();
 }
-std::string request(Fixture& f,Client& c,const std::string& req){
-	const auto before=f.success; bool written=false,closed=false; std::string response;
-	for(unsigned i=0;i<20000 && (!closed || f.success==before);++i){
+template<class F,class Complete> std::string request(F& f,Client& c,const std::string& req,Complete complete){
+	 bool written=false,closed=false; std::string response;
+	for(unsigned i=0;i<20000 && (!closed || !complete());++i){
 		if(!written){ const int r=mbedtls_ssl_write(&c.ssl,reinterpret_cast<const unsigned char*>(req.data()),req.size()); CHECK(Client::pending(r) || r==static_cast<int>(req.size())); written=r>0; }
 		f.poll(); if(!closed){ unsigned char b[101]; const int r=mbedtls_ssl_read(&c.ssl,b,sizeof(b)); if(r>0){ response.append(reinterpret_cast<const char*>(b),static_cast<std::size_t>(r)); }else{ CHECK(Client::pending(r) || r==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY); closed=r==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY; } }
 	}
-	CHECK(written && closed && f.success==before+1 && !connected); return response;
+	CHECK(written && closed && complete() && !connected); return response;
+}
+std::string request(Fixture& f,Client& c,const std::string& req){
+	const auto before=f.success; return request(f,c,req,[&](){ return f.success==before+1; });
 }
 void exchange(Random& rng,Identity& identity){
 	Fixture f(rng,identity); std::string csrf; f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); CHECK(!f.success); const auto resp=request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n"); CHECK(resp.find("200 OK")!=std::string::npos && resp.size()>=32 && f.token.size()==32 && f.retired==0); csrf=resp.substr(resp.size()-32); CHECK(csrf==f.token); }
@@ -193,5 +202,96 @@ void testDeliveryRevoked(Random& rng,Identity& identity){
 	unsigned char out[32]; CHECK(Client::pending(mbedtls_ssl_read(&c.ssl,out,sizeof(out)))); CHECK(unacked && f.success==0);
 	++f.trust; f.poll(); holdAck=false; CHECK(!connected && !listener && f.success==0 && f.failure==1 && f.retired==1 && f.access.mode()==ManagerMode::Restricted);
 }
+// 所有者機能はテスト専用のルートとし、ページ・ランタイム・TLSは製品実装を使用する。
+struct ProductUi {
+	static constexpr bool OathEnabled=false;
+	static ManagerUiResult render(const ManagerHttpRequest&,ManagerAccess&,ManagerTransport,bool,std::uint64_t,std::uint32_t,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView*){
+		const auto size=std::strlen(csrf);
+		if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,size,nullptr,out,cap,n) || size>cap-n){ return ManagerUiResult::TooSmall; }
+		std::memcpy(out+n,csrf,size); n+=size; return ManagerUiResult::Ok;
+	}
+};
+struct ProductRouteProbe {
+	unsigned calls=0,success=0,failure=0,closed=0;
+	ManagerHttpRoute route(){
+		return {this,[](const ManagerHttpRequest&){ return true; },
+			[](void* ctx,const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t,std::uint8_t* out,std::size_t cap,std::size_t& n){
+				CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); ++static_cast<ProductRouteProbe*>(ctx)->calls;
+				std::memcpy(out,"abc",3); n=3; return ManagerHttpStatus::Ok;
+			}, [](void*,const ManagerHttpPeer&,std::uint32_t){ return true; },
+			[](void* ctx,std::uint64_t,bool ok,std::uint32_t){ auto& t=*static_cast<ProductRouteProbe*>(ctx); if(ok){ ++t.success; }else{ ++t.failure; } },
+			[](void* ctx,std::uint64_t id){ CHECK(id); ++static_cast<ProductRouteProbe*>(ctx)->closed; }};
+	}
+};
+template<class IdentityPort> struct ProductFixture {
+	Random& rng;
+	ManagerTlsMbedTls& tls;
+	netif management{};
+	ManagerAccess access{{false,true,false}};
+	ProductRouteProbe enroll,auth,vault,recover;
+	std::uint32_t clock(){ return 1; }
+	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
+	bool secureReady(){ return true; }
+	// Basic経路はこの構成では選択できない。
+	bool render(const ManagerHttpRequest&,const ManagerHttpPeer&,const char*,char*,std::size_t,std::size_t&,ManagerHttpView*){ CHECK(false); return false; }
+	ManagerHttpStatus api(const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t&){ CHECK(false); return ManagerHttpStatus::Denied; }
+	bool permit(const ManagerHttpPeer&){ CHECK(false); return false; }
+	void responseComplete(std::uint64_t,bool){ CHECK(false); }
+	void channelClosed(std::uint64_t){ CHECK(false); }
+	using Page=ManagerHttpProductOwnerPage<ProductFixture,ProductUi>;
+	Page page{access,*this,enroll.route(),auth.route(),vault.route(),recover.route()};
+	ManagerLwipProductRuntime<ProductFixture,Page,IdentityPort,Bio,5120,5120,113,73> runtime;
+	ProductFixture(Random& r,IdentityPort& identity):rng(r),tls(identity.tls()),runtime(access,*this,page,identity,management,"keycore.test","http://keycore.test","https://keycore.test",1024){
+		management.ip_addr.addr=1; poll(); CHECK(access.select(ManagerMode::Secure,true)); poll(); CHECK(listener);
+	}
+	void poll(){ runtime.poll(1,true); }
+	void accept(){ CHECK(listener && !connected && wire.empty() && !inbound && !unacked); connected=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,connected,ERR_OK)==ERR_OK); ingress=nullptr; }
+};
+void testStoredProduct(Random& rng,Identity& authority){
+	using Store=ManagerTlsIdentityStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,VaultMbedTlsAead>;
+	const auto random=mbedtls_ctr_drbg_random; constexpr std::uint64_t device=42;
+	ManagerTlsIdentityCandidate generated(device);
+	CHECK(generated.generateIpv4({{192,168,7,1}},"20200101000000","20400101000000",true,random,&rng.rng));
+	ManagerTlsRegistration record{device,1,{}}; CHECK(generated.fingerprint(record.fingerprint));
+	mbedtls_x509_crt ca; mbedtls_x509_crt_init(&ca); const auto& der=generated.publicCertificate()->raw;
+	CHECK(mbedtls_x509_crt_parse_der(&ca,der.p,der.len)==0);
+	ManagerTlsRegistrationMessage message{}; std::array<std::uint8_t,32> hash{}; std::array<std::uint8_t,72> signature{}; std::size_t sigSize=0;
+	CHECK(managerTlsRegistrationMessage(message,record) && mbedtls_sha256(message.data(),message.size(),hash.data(),0)==0 && mbedtls_pk_sign(&authority.key,MBEDTLS_MD_SHA256,hash.data(),hash.size(),signature.data(),signature.size(),&sigSize,random,&rng.rng)==0);
+	bool trusted=true;
+	auto confirm=[&](const ManagerTlsRegistration& r){ return trusted && verifyManagerTlsRegistration(r,authority.cert.pk,signature.data(),sigSize); };
+	auto entropy=[&](std::uint8_t* p,std::size_t n){ return random(&rng.rng,p,n)==0; };
+	SecretBuffer<32> protection; IdentityFlash flash; IdentityAuth auth; IdentityAnchor anchor; VaultMbedTlsAead aead;
+	CHECK(entropy(protection.data(),protection.size()) && entropy(auth.key.data(),auth.key.size()));
+	{ Store::Log log(flash,auth,anchor); Store store(log,aead,device); CHECK(store.registerInitial(generated,record,protection,confirm,[](){ return true; },[](){ return true; },entropy)==OwnerLogWrite::Saved); }
+	struct Provisioning {
+		decltype(confirm)& verify;
+		bool currentRegistration(const ManagerTlsRegistration& r){ return verify(r); }
+		bool storedIdentityAllowed(){ return true; }
+	} provisioning{confirm};
+	Store::Log reboot(flash,auth,anchor); Store restored(reboot,aead,device);
+	ManagerLwipStoredIdentity<Store,Provisioning> identity(restored,provisioning,device,random,&rng.rng);
+	CHECK(identity.restore(record,protection) && identity.trustGeneration()==1);
+	ProductFixture<decltype(identity)> f(rng,identity);
+	std::string response;
+	f.accept(); { Client client(f,ca,"192.168.7.1"); handshake(f,client);
+		response=request(f,client,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n",[](){ return !connected; }); }
+	const auto split=response.find("\r\n\r\n");
+	CHECK(response.find("200 OK")!=std::string::npos && split!=std::string::npos && response.size()==split+4+32);
+	const auto post="POST /api/v1/owner-login-begin HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+response.substr(split+4)+"\r\n\r\n";
+	f.accept(); { Client client(f,ca,"192.168.7.1"); handshake(f,client); bool written=false;
+		for(unsigned i=0;i<20000 && !f.auth.calls;++i){
+			if(!written){ const auto n=mbedtls_ssl_write(&client.ssl,reinterpret_cast<const unsigned char*>(post.data()),post.size()); CHECK(Client::pending(n) || n==static_cast<int>(post.size())); written=n>0; }
+			f.poll();
+		}
+		CHECK(written && connected && f.auth.calls==1 && !f.auth.success); holdAck=true;
+		unsigned char out[32]; CHECK(Client::pending(mbedtls_ssl_read(&client.ssl,out,sizeof(out))) && unacked && !f.auth.success);
+		trusted=false; f.poll(); holdAck=false;
+		CHECK(!connected && !listener && !identity.trustGeneration() && !identity.tls().established() && f.access.mode()==ManagerMode::Restricted);
+		CHECK(f.auth.failure==1 && !f.auth.success && f.auth.closed==1 && f.enroll.closed==1 && f.vault.closed==1 && f.recover.closed==1);
+	}
+	trusted=true; f.poll(); CHECK(!listener && f.auth.failure==1 && f.auth.closed==1 && anchor.current.revision==1 && !identity.restore(record,protection));
+	mbedtls_x509_crt_free(&ca);
 }
-int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
+
+}
+int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
