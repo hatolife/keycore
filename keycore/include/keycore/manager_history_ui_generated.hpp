@@ -38,15 +38,27 @@ if(pending||!(packet instanceof Uint8Array)||packet.length!==16||packet[0]!==1||
 if(packet[1]===23&&(!new DataView(packet.buffer,packet.byteOffset,packet.byteLength).getUint32(4,true)||packet.slice(8).some(Boolean))){throw Error('Invalid capacity request');}
 const controller=new AbortController();pending=controller;
 const timer=setTimeout(()=>controller.abort(),5000);
+let response=null,reader=null;
 try{
-const response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+response=await fetch('/api/v1/history-diagnostic',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body:packet,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 if(controller.signal.aborted){throw Error('History unavailable');}
 if(packet[1]!==20&&response.status===409){throw new HistoryRevisionChanged();}
 if(response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'||response.headers.get('Content-Length')!=='16'){throw Error('History unavailable');}
-const data=new Uint8Array(await response.arrayBuffer());
-if(controller.signal.aborted||data.length!==16){throw Error('Invalid history response');}
+if(!response.body){throw Error('Missing history body');}
+const data=new Uint8Array(16);let offset=0;reader=response.body.getReader();
+for(;;){
+const {value,done}=await reader.read();
+if(controller.signal.aborted){throw Error('History unavailable');}
+if(done){break;}
+if(!(value instanceof Uint8Array)||value.length>data.length-offset){throw Error('Invalid history response');}
+data.set(value,offset);offset+=value.length;
+}
+if(offset!==data.length){throw Error('Invalid history response');}
 return data;
-}finally{clearTimeout(timer);pending=null;}
+}catch(error){
+if(reader){reader.cancel().catch(()=>{});}else if(response?.body){response.body.cancel().catch(()=>{});}
+throw error;
+}finally{if(reader){reader.releaseLock();}clearTimeout(timer);pending=null;}
 }
 request.abort=()=>{if(pending){pending.abort();}};
 return request;
@@ -158,5 +170,5 @@ if(location.pathname==='/history'){
 window.addEventListener('pagehide',clearHistory);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHistory();});
 </script></body></html>)HTML";
-static constexpr char hash[]="BRLvleGnlslN2IaHCtk+5oNS8v9P/Vugv2BT4eNq5WU=";
+static constexpr char hash[]="5NbcOFLCy59GTvBzvRIQHbl0WZmBBbgm9cJBLv600BA=";
 }}
