@@ -34,7 +34,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	const tr=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const world=(f,x,y)=>{const p=tr(x,y,f.a);return [round(f.x+p[0]),round(f.y+p[1])]};
 	const objects=[],pads=[],tracks=[],vias=[],escape=new Map(),stitch=new Set(),keepouts=[],topKeepouts=[],preConnected=[],localResults=[],seeded=new Set(),seedResults=[];
-	const crystalKeepouts=[],phaseLog=[],powerLinks=[],reservedPairs=[],earlyGroundLinks=[];let localPhase=true;
+	const portKeepouts=[],crystalKeepouts=[],phaseLog=[],powerLinks=[],reservedPairs=[],earlyGroundLinks=[];let localPhase=true;
 	const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 	function ptseg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
 	function segdist(a,b,c,d){if(Math.max(a[0],b[0])+1e-9>=Math.min(c[0],d[0])&&Math.max(c[0],d[0])+1e-9>=Math.min(a[0],b[0])&&Math.max(a[1],b[1])+1e-9>=Math.min(c[1],d[1])&&Math.max(c[1],d[1])+1e-9>=Math.min(a[1],b[1])&&cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0)return 0;return Math.min(ptseg(a,c,d),ptseg(b,c,d),ptseg(c,a,b),ptseg(d,a,b))}
@@ -67,8 +67,9 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 	}
 	function repairBodyBlocked(o){return (repairBodyKeepouts.get(o.net)||[]).some(k=>boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)}
 
+	function portBlocked(o){return portKeepouts.some(k=>boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)}
 	function crystalBlocked(o){return !crystalNets.has(o.net)&&crystalKeepouts.some(k=>boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)}
-	function allowed(o){if(crystalBlocked(o)||repairBodyBlocked(o))return false;for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
+	function allowed(o){if(portBlocked(o)||crystalBlocked(o)||repairBodyBlocked(o))return false;for(const k of keepouts){if((o.mask&6)&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;} for(const k of topKeepouts){if(o.mask&1&&o.net!=="VREG_LX"&&o.net!=="1V1"&&boxGap(o,k)<.05&&gap(o,k)<.05-1e-6)return false;}if(o.bb[0]<.24||o.bb[1]<.24||o.bb[2]>W-.24||o.bb[3]>L-.24)return false;
 		for(const t of objects){if(!(o.mask&t.mask))continue;let c=o.net!==t.net?clear:o.kind==="via"&&t.kind==="via"?clear:o.kind==="via"&&t.kind==="pad"?.06:0;if(!c)continue;if(boxGap(o,t)>=c)continue;if(gap(o,t)<c-1e-6)return false}return true}
 	function addTrack(net,z,a,b,w,kind){if(dist(a,b)<1e-7)return;tracks.push({net,layer:layers[z],a,b,width:w,kind});objects.push(cap(a,b,w/2,net,1<<z,"track",`${kind}:${tracks.length}`))}
 	function addVia(net,c,kind,size=.45,drill=.2){if(!Number.isFinite(size)||!Number.isFinite(drill)||drill<=0||size<=drill)throw Error("invalid via geometry");vias.push({net,c,size,drill,kind});objects.push(cap(c,c,size/2,net,7,"via",`${kind}:${vias.length}`))}
@@ -88,6 +89,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		for(const o of objects){if(o.net!==net){const extra=localPhase&&options.localRasterMargin!==undefined?options.localRasterMargin:.025;if(!Number.isFinite(extra)||extra<0||extra>.025)throw Error("invalid local raster margin");const a=raster(o,clear+w/2+extra);for(let z=0;z<3;z++)if(o.mask&(1<<z))for(const i of a)B[z*N+i]=1}
 			if(o.net!==net||o.kind==="pad"||o.kind==="via"){const a=raster(o,vr+(o.net!==net||o.kind==="via"?clear:.06)+.015);for(const i of a)V[i]=1}}
 		for(const k of repairBodyKeepouts.get(net)||[]){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
+		for(const k of portKeepouts){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
 		if(!crystalNets.has(net))for(const k of crystalKeepouts){for(const i of raster(k,w/2+.07)){B[i]=B[N+i]=B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}
 		for(const k of keepouts){for(const i of raster(k,w/2+.07)){B[N+i]=1;B[2*N+i]=1}for(const i of raster(k,vr+.07))V[i]=1}for(const k of topKeepouts){if(net!=="VREG_LX"&&net!=="1V1")for(const i of raster(k,w/2+.07))B[i]=1;for(const i of raster(k,vr+.07))V[i]=1}return[B,V]
 	}
@@ -152,6 +154,8 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		const b=f.body.slice();for(const p of f.pads){b[0]=Math.min(b[0],p.x-p.w/2);b[1]=Math.min(b[1],p.y-p.h/2);b[2]=Math.max(b[2],p.x+p.w/2);b[3]=Math.max(b[3],p.y+p.h/2)}
 		const m=.5;crystalKeepouts.push(geom({poly:[[b[0]-m,b[1]-m],[b[2]+m,b[1]-m],[b[2]+m,b[3]+m],[b[0]-m,b[3]+m]].map(p=>world(f,...p)),r:0,net:"KEEP",mask:7,kind:"keepout",tag:"crystal-"+f.ref}));
 	}
+	// ポートの隙間（ランド間）への全ネットの配線・ビアを禁止する。
+	if(options.portGaps)for(const g of require("./port-gap-0116.cjs").gapRects(M)){const b=g.box;portKeepouts.push(geom({poly:[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]],r:0,net:"KEEP",mask:7,kind:"keepout",tag:"port-gap-"+g.ref}))}
 	if(repair){
 		for(const n of repair)if(!groups.has(n))throw Error("unknown repair net "+n);
 		for(const k of prior.keepouts||[])keepouts.push(geom({poly:k.polygon,r:0,net:"KEEP",mask:6,kind:"keepout",tag:k.tag}));

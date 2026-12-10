@@ -1,5 +1,5 @@
 // 0116: placement-0116.cjsの貪欲配置を拡張し、U1の横移動と小部品の探索範囲拡大を加えた版。正式な配置採用は行わない。
-function placementTrial(base,dy,lAngle,u2dy=0,dx=0,win=5,preset={}){
+function placementTrial(base,dy,lAngle,u2dy=0,dx=0,win=5,preset={},opt={}){
 	const M=JSON.parse(JSON.stringify(base)),by=Object.fromEntries(M.components.map(c=>[c.ref,c]));
 	const orig=Object.fromEntries(M.components.map(c=>[c.ref,[c.x,c.y,c.a]]));
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
@@ -16,11 +16,12 @@ function placementTrial(base,dy,lAngle,u2dy=0,dx=0,win=5,preset={}){
 	const pth=M.components.filter(c=>["J2","J3"].includes(c.ref)).flatMap(c=>c.pads.map(p=>({q:pt(c,p.x,p.y),r:p.w/2+.05})));
 	const pthOverlap=c=>pth.some(({q,r})=>{const [x,y]=rot(q[0]-c.x,q[1]-c.y,-c.a),b=c.area;return Math.hypot(Math.max(b[0]-x,x-b[2],0),Math.max(b[1]-y,y-b[3],0))<r-1e-8});
 	const fixed=M.components.filter(c=>c.area&&(c.ref==="J1"||c.y>M.cut)),occupied=[...fixed];
-	const fits=c=>box(c).every(q=>q[0]>=.25&&q[0]<=M.width-.25&&q[1]>=.25&&q[1]<=M.cut-.5)&&!pthOverlap(c)&&!occupied.some(p=>overlap(box(c),box(p)));
+	const BD=opt.portBand?require("./port-gap-0116.cjs").bands(M,opt.portBand===true?undefined:opt.portBand):null,lo=BD?BD.leftX:.25,hi=BD?BD.rightX:M.width-.25;
+	const fits=c=>box(c).every(q=>q[0]>=lo&&q[0]<=hi&&q[1]>=.25&&q[1]<=M.cut-.5)&&!pthOverlap(c)&&!occupied.some(p=>overlap(box(c),box(p)));
 	by.U1.y+=dy;by.U1.x+=dx;if(!fits(by.U1))return {ok:false,reason:"U1 clearance",dy,lAngle,u2dy};occupied.push(by.U1);
 	const placed=new Set([...fixed.map(c=>c.ref),"J1","J2","J3","U1"]);
 	// 指定部品はU1基準の相対座標で先に固定する。
-	for(const [ref,[x,y,a]] of Object.entries(preset)){const c=by[ref];Object.assign(c,{x:by.U1.x+x,y:by.U1.y+y,a});if(!fits(c))return {ok:false,reason:"preset "+ref,dy,lAngle,u2dy};occupied.push(c);placed.add(ref)}
+	for(const [ref,[x,y,a]] of Object.entries(preset)){const c=by[ref],f=opt.presetFrame?rot(x,y,by.U1.a):[x,y];Object.assign(c,{x:by.U1.x+f[0],y:by.U1.y+f[1],a:opt.presetFrame?(a+by.U1.a)%360:a});if(!fits(c))return {ok:false,reason:"preset "+ref,dy,lAngle,u2dy};occupied.push(c);placed.add(ref)}
 	const links={
 		L1:[["2","U1","48"]],C4:[["1","U1","49"],["2","U1","47"]],C5:[["1","L1","1"],["1","U1","50"],["2","U1","47"]],
 		X1:[["1","U1","21"]],R14:[["1","U1","22"],["2","X1","3"]],C22:[["1","X1","1"]],C23:[["1","X1","3"]],

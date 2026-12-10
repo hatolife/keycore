@@ -105,4 +105,12 @@ ${names.map(n=>` (net ${id[n]} ${q(n)})`).join("\n")}
 	let depth=0;for(const t of board.match(/"(?:\\.|[^"\\])*"|[()]|[^\s()]+/g)){if(t==="(")depth++;if(t===")")depth--;assert(depth>=0,"unbalanced")}assert(depth===0,"unbalanced end");
 	return files;
 }
-const fs=require("node:fs"),path=require("node:path");const p=__dirname;const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));const R=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-routes.json"),"utf8"));for(const [n,s] of Object.entries(exportModel(M,R)))fs.writeFileSync(path.join(p,n),s);
+const fs=require("node:fs"),path=require("node:path");const p=__dirname;const M=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-model.json"),"utf8"));const R=JSON.parse(fs.readFileSync(path.join(p,"pcb-14.8-rgb-routes.json"),"utf8"));const out=exportModel(M,R);for(const [n,s] of Object.entries(out))fs.writeFileSync(path.join(p,n),s);
+// SVGと同名のPNGも生成する（Playwrightのchromiumで描画）。利用できない環境では警告のみで終了する。
+function svgToPng(dir,names){
+	const script=`const fs=require("node:fs"),path=require("node:path");let pw;try{pw=require("playwright")}catch(e){pw=require(path.join(process.env.PW_FALLBACK||"/opt/node22/lib/node_modules","playwright"))}
+(async()=>{const b=await pw.chromium.launch(),pg=await b.newPage({deviceScaleFactor:1});for(const n of JSON.parse(process.argv[2])){await pg.setContent('<body style="margin:0;background:#fff">'+fs.readFileSync(path.join(process.argv[1],n),"utf8")+'</body>');const e=await pg.$("svg");await e.screenshot({path:path.join(process.argv[1],n.replace(/\\.svg$/,".png"))})}await b.close()})().catch(e=>{console.error(e.message);process.exit(1)})`;
+	const r=require("node:child_process").spawnSync(process.execPath,["-e",script,dir,JSON.stringify(names)],{stdio:["ignore","inherit","inherit"]});
+	if(r.status!==0)console.error("warning: PNG generation failed; SVG files were written");
+}
+svgToPng(p,Object.keys(out).filter(n=>n.endsWith(".svg")));
