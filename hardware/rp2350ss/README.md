@@ -6,7 +6,7 @@
 
 [回路図6シート（部品間を配線でつないだ図）](schematic/README.md)。端子接続案から生成し、描いた配線から接続を再構成して全262端子・61ネットの一致を検証済み。KiCad回路図化・ERC・メーカー資料との端子名照合は未完了（[0117](../../issue/0117-rp2350ss-schematic.md)）。
 
-[![MCU電源シート](schematic/sheet2-mcu-power.svg)](schematic/README.md)
+[![RP2350ss 回路図 全6シート](schematic/rp2350ss-schematic-all.svg)](schematic/rp2350ss-schematic-all.svg)
 
 ## 現行14.8 mm RGB版・4層PCB
 

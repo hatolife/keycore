@@ -13,7 +13,9 @@
 | [5 GPIO・コネクタ・LED](sheet5-gpio-io.svg) | U1A、J2/J3、TRRS J4/JP1/R8、RGB LED D2 |
 | [6 セキュアエレメント](sheet6-secure-element.svg) | U3、I2Cプルアップ、バイパス |
 
-![シート1](sheet1-usb-power.svg)
+[全6シートを1枚にまとめたSVG（拡大表示）](rp2350ss-schematic-all.svg)
+
+![RP2350ss 回路図 全6シート](rp2350ss-schematic-all.svg)
 
 ## 再生成と検証
 
@@ -21,7 +23,7 @@
 python3 hardware/rp2350ss/schematic/generate.py
 ```
 
-SVG6枚と[connectivity-report.json](connectivity-report.json)を出力する。生成時に、描いた配線・電源記号・ネットタグだけから接続を再構成し、端子接続案と突き合わせる。次を検出して終了コード1で終わる。
+SVG6枚、全シート統合の[rp2350ss-schematic-all.svg](rp2350ss-schematic-all.svg)と[connectivity-report.json](connectivity-report.json)を出力する。生成時に、描いた配線・電源記号・ネットタグだけから接続を再構成し、端子接続案と突き合わせる。次を検出して終了コード1で終わる。
 
 - 未配置・二重配置の端子、ネットの分断・混入、ネット名の不一致、異名ネットの短絡
 - NC端子が他と接続されている、またはNCマークが無い

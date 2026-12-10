@@ -374,10 +374,32 @@ def junctions(s):
 	return [p for p, c in cnt.items() if c >= 3]
 
 
+def body_of(s):
+	# シート1枚分の図形(SVG断片)を返す。
+	dots = ['<circle class="jn" cx="%s" cy="%s" r="3"/>' % (fmt(x), fmt(y)) for x, y in sorted(junctions(s))]
+	return "\n".join(frame(s) + s.back + s.svg + dots)
+
+
+def render_all():
+	# 全シートを2列に並べた1枚の大きなSVGを作る。
+	M = 40
+	cols, xs = [[0, 1], [2, 3], [4, 5]], [M]
+	cw = [max(SHEETS[i].w for i in (0, 2, 4)), max(SHEETS[i].w for i in (1, 3, 5))]
+	xs.append(M + cw[0] + M)
+	y, parts = M + 40, []
+	for row in cols:
+		rh = max(SHEETS[i].h for i in row)
+		for c, i in enumerate(row):
+			parts.append('<g transform="translate(%d,%d)">\n%s\n</g>' % (xs[c], y, body_of(SHEETS[i])))
+		y += rh + M
+	W, H = xs[1] + cw[1] + M, y
+	head = '<text x="%d" y="%d" style="font-size:24px;font-weight:bold;font-family:\'Noto Sans CJK JP\',IPAGothic,Meiryo,sans-serif">%s</text>' % (M, 40, escape("RP2350ss (SSS44) 回路図案 全6シート（製造不可・暫定）"))
+	return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">\n<style>%s</style>\n<rect width="100%%" height="100%%" fill="#fff"/>\n%s\n%s\n</svg>\n' % (W, H, W, H, CSS, head, "\n".join(parts))
+
+
 def render(s):
 	# SVG文字列を作る。
-	dots = ['<circle class="jn" cx="%s" cy="%s" r="3"/>' % (fmt(x), fmt(y)) for x, y in sorted(junctions(s))]
-	body = "\n".join(frame(s) + s.back + s.svg + dots)
+	body = body_of(s)
 	return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">\n<style>%s</style>\n<rect width="100%%" height="100%%" fill="#fff"/>\n%s\n</svg>\n' % (s.w, s.h, s.w, s.h, CSS, body)
 
 
@@ -777,6 +799,8 @@ def write_all():
 	for s in SHEETS:
 		with open(os.path.join(HERE, "sheet%d-%s.svg" % (s.no, s.slug)), "w", encoding="utf-8") as fp:
 			fp.write(render(s))
+	with open(os.path.join(HERE, "rp2350ss-schematic-all.svg"), "w", encoding="utf-8") as fp:
+		fp.write(render_all())
 	nets = sorted(expect)
 	rep = {
 		"sheets": [{"no": s.no, "file": "sheet%d-%s.svg" % (s.no, s.slug), "title": s.title, "wires": len(s.wires), "pins": len(s.pins)} for s in SHEETS],
