@@ -62,6 +62,11 @@ if command -v node >/dev/null 2>&1; then
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
 	node tests/recovery_revocation_progress.js
+	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
+		node tests/recovery_generated_progress.js
+	else
+		printf 'SKIP: generated recovery OpenPGP progress (set KEYCORE_OPENPGP_PACKAGE)\n'
+	fi
 	node tests/history_import_online.js
 	node tests/manager_history.js
 	node tests/manager_history_edit_page.js

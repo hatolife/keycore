@@ -226,3 +226,9 @@ source artifact 16346019554（ZIP SHA256 bf05ec2f1205fd3f790cfd2f725d69b291909d5
 ## 2026-12-10 秘密寿命改善後の固定依存OATH回帰
 
 7adbfaa/b1646ac/8e2cf53/7d6b81cの画面・クライアント変更後に、固定Mbed TLS tree 3a13c7bc778b6cb79a839bab2dfe5b01883f32caを照合し、scripts/test-oath-host.shをローカルで実行（GCC/Clang C++14厳格警告・ASan/UBSan）。各11/11、計22/22 PASS。OTP・レコードHMAC・Registry Vault・予約・Managerサービス・認証付きRegistry/Manager・HTTP・Paired codec・SS44 OATH周期6KRO/NKRO+FIDOを含む。source artifact 16346019554を基準とした作業コピーへ今回の変更を適用。現行mainとの差分に並行の通常設定JS/生成ヘッダーと履歴試験2ファイルがあるため、main全体の一致・全回帰とはしない。OATH関連ソースの差分と試験入力のblobを照合した。画面のNode6件・Chromium模擬通信2構成・C++配信2件の検証は0033参照。issue索引生成・--check（34f8cce）合格。実USB/HTTPS、ARM再生成、Secure有効化・実保護Store・実機の受入は未完了。状態・完了条件は維持する。
+
+## 2026-12-10 非計測SS44評価UF2の独立照合
+
+[run 48434113300](https://github.com/hatolife/keycore/actions/runs/48434113300) のartifact 16349208261とソースartifact 16347632739を取得し、両ZIPのSHA-256・内部マニフェスト・ソースtarのSHA-256を照合。生成コミット `6ade097bb33b5bf47cb8cb416ebc469334ef4c2f` の要求はソース `250f134`。Manager・master・境界検査等の対象5ファイルを要求元、生成コミット、アーカイブで照合した。最新mainの再生成ではない。
+
+UF2 SHA-256 `5302b40bf9d5ea748957e782ea3c382ab92deecf434a9694b72453f06e4bcfc0`、ELF SHA-256 `fdbc7a0958cb48ef7a9bbd271d8b16ed7f4e5cd971fb393d730d6c359eabf839`。同梱ソースの検査で48KiB境界3,093ブロック、独立8/16KiBスタック必須条件、UF2/ELF資源JSONの同梱値との一致を確認。Flash 791,808/999,424 B、ALLOC RAM 237,788/270,336 B、ヒープ範囲24,352 B。計測版の高水位・通常製品の既定有効化や実機合格ではない。

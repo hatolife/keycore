@@ -63,3 +63,7 @@ Chromium失効支援6/6 PASS（完全一致、偽装/未知RP、OTP非適用、�
 固定OpenPGP.js 6.3.3（artifact 16291536368、ZIPと内包ファイルのSHA-256照合済み）から標準の単体HTML生成処理を実行。生成に使う12ファイルは対象mainのGit blob SHAと一致。生成HTMLのインラインスクリプト9個のCSP用ハッシュを照合し、内蔵の実スクリプトとNode Web Cryptoで合成台帳の暗号化バックアップを復号。進捗の暗号化・再読込が一致し、誤パスフレーズ、改変暗号文、異なる紛失機器の台帳への復元を拒否した。既存の進捗codec試験も合格。
 
 再現: `KEYCORE_OPENPGP_PACKAGE=/path/to/openpgp-6.3.3.tgz node tests/recovery_generated_progress.js`。この環境はChromium実体を欠くため、実ブラウザーでのCSP適用、DOM操作、file://とダウンロードは未確認。製品の安定個体ID連携は引き続き0032と調整する。状態・完了条件は維持。
+
+## 2026-12-10 ホスト試験入口への追加
+
+`scripts/test-local.sh host` のNode試験に生成復旧HTMLの暗号化進捗試験を登録した。固定OpenPGPパッケージの指定ありで実行し、未指定なら理由を表示してスキップする。ブロック単体の両経路と、フル入口を起動した際の対象Node試験の合格を確認した。製品・ブラウザーの受入条件は変更しない。
