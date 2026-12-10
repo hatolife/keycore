@@ -1,0 +1,26 @@
+{
+	"step": "0116-123-rebuild-step20-b-dense",
+	"incompleteNets": 0,
+	"vias": 12,
+	"lengthMm": 70.98,
+	"groupBottom": 15.3,
+	"validationErrors": [],
+	"review": {
+		"up": 0,
+		"acute": 7,
+		"nonstd": 4,
+		"stub": 5.94
+	},
+	"usbP": 8.32,
+	"usbN": 10.64,
+	"aboveJ1": 0,
+	"score": 3069.14,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	]
+}
