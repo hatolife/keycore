@@ -145,10 +145,19 @@ function mountConfigurationEditor(root,csrf){
 	importButton.onclick=async()=>{
 		if(importButton.disabled){return;}
 		const file=importFile.files&&importFile.files[0];if(!file||!configurationSizes.includes(file.size)||(draft[4]===1&&file.size!==1952)){status.textContent='SS44用KCHIを選択。';return;}
-		busy=true;sync();
-		try{const image=new Uint8Array(await file.arrayBuffer());if(!active){return;}const map=configurationMap(image);draft=draft[4]===2&&image[4]===1?configurationPack(2,map,configurationDance(image),configurationExtensions(draft)):image;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();display();displayDance();status.textContent=dirty?'KCHI読込み済み（未適用）。':'変更なし。';}
-		catch(e){if(active){status.textContent='KCHIが不正です。';}}
-		finally{busy=false;importFile.value='';sync();}
+		const c=new AbortController();controller=c;busy=true;sync();
+		const size=file.size,image=new Uint8Array(size);let reader=null,kept=false;
+		const cancel=()=>{if(reader){reader.cancel().catch(()=>{});}};
+		c.signal.addEventListener('abort',cancel,{once:true});
+		try{
+			reader=file.stream().getReader();let offset=0;
+			for(;;){const {value,done}=await reader.read();if(!active||c.signal.aborted){throw Error('Import closed');}if(done){break;}if(!(value instanceof Uint8Array)||value.length>size-offset){throw Error('Invalid KCHI length');}image.set(value,offset);offset+=value.length;}
+			if(offset!==size){throw Error('Invalid KCHI length');}
+			const map=configurationMap(image);
+			draft=draft[4]===2&&image[4]===1?configurationPack(2,map,configurationDance(image),configurationExtensions(draft)):image;
+			kept=draft===image;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();display();displayDance();status.textContent=dirty?'KCHI読込み済み（未適用）。':'変更なし。';
+		}catch(e){cancel();if(active){status.textContent='KCHIが不正です。';}}
+		finally{c.signal.removeEventListener('abort',cancel);if(reader){reader.releaseLock();}if(!kept){image.fill(0);}controller=null;busy=false;importFile.value='';sync();}
 	};
 	prepare.onclick=()=>{if(prepare.disabled){return;}return run(async()=>{const id=await configurationPrepare(post,baseline,draft);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;status.textContent='予約済み。30秒以内に新規物理承認しRAM適用。';},()=>{recovering=true;status.textContent='予約失敗。編集候補を保持しています。現用設定を再読込みして照合してください。';});};
 	function saveResult(code){if(code===1){confirmed=true;status.textContent='保存処理中。結果を確認してください。';return;}reservation=null;saving=confirmed=false;if(code===2||code===3){status.textContent=code===2?'Flash保存完了。':'保存済み（変更なし）。';}else{clear();status.textContent=code===9?'保存競合。確定履歴・保護・容量を確認してください。容量不足の場合、未保存のRAM変更を失うことに注意し、確定済みRAM設定に戻してから不要な未保護履歴を明示削除してください。':'保存未完了・不明 ('+code+')。再送せず本体を確認。';}}
