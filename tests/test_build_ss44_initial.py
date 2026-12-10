@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import shutil
@@ -5,10 +6,56 @@ import subprocess
 import tempfile
 import unittest
 
+from test_flash_reservation import MODULE, block
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class BuildSs44InitialTest(unittest.TestCase):
+	def test_never_stamps_stale_generation(self):
+		for compact in (False, True):
+			for written in ('none', 'uf2', 'manifest', 'both'):
+				with self.subTest(compact=compact, written=written), tempfile.TemporaryDirectory() as directory:
+					root = Path(directory)
+					(root/'scripts').mkdir()
+					for name in ('build-ss44-initial.sh', 'reserve-keymap-flash.py'):
+						shutil.copy(ROOT/'scripts'/name, root/'scripts')
+					subprocess.run(['git', 'init', '-q', directory], check=True)
+					subprocess.run(['git', '-C', directory, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+						'commit', '--allow-empty', '-qm', 'fixture'], check=True)
+					out = root/('build/external-waveshare_rp2040_zero-integrated-unified' +
+						('-compact-history' if compact else '') +
+						'-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm')
+					out.mkdir(parents=True)
+					uf2 = out/'pico_fido.uf2'
+					manifest = out/'history48-manifest.json'
+					image = block(MODULE.BASE)
+					uf2.write_bytes(image)
+					manifest.write_text(json.dumps(MODULE.history48_manifest(image, compact)))
+					# The previous pair is valid, so digest/layout checks alone cannot distinguish it.
+					data = root/'next.uf2'
+					data.write_bytes(image)
+					meta = root/'next.json'
+					meta.write_text(json.dumps(MODULE.history48_manifest(image, compact)))
+					(root/'scripts/build-auth.sh').write_text('''#!/bin/sh
+set -eu
+case "$WRITTEN" in
+uf2|both) cp "$ROOT/next.uf2" "$OUT/pico_fido.uf2" ;;
+esac
+case "$WRITTEN" in
+manifest|both) cp "$ROOT/next.json" "$OUT/history48-manifest.json" ;;
+esac
+''')
+					env = dict(os.environ, ROOT=str(root), OUT=str(out), WRITTEN=written, KEYCORE_SS44_NKRO_PREVIEW='0',
+						KEYCORE_SS44_COMBO_MACRO_PREVIEW='0', KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW='0',
+						KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=str(int(compact)), KEYCORE_RUNTIME_STACK_EVALUATION='0',
+						KEYCORE_RUNTIME_MEMORY_EVALUATION='0')
+					result = subprocess.run(['sh', str(root/'scripts/build-ss44-initial.sh')], cwd=root, env=env,
+						text=True, capture_output=True)
+					self.assertEqual(result.returncode == 0, written == 'both', result.stderr)
+					for name in ('keycore-commit.txt', 'SHA256SUMS'):
+						self.assertEqual((out/name).exists(), written == 'both')
+
 	def test_revision_provenance(self):
 		for compact in (False, True):
 			for failure in ('', 'build', 'verify', 'revision', 'no-revision', 'parent-revision'):
