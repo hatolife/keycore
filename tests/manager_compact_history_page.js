@@ -6,7 +6,7 @@ async function main(){
 	const node=tag=>({tag,textContent:'',children:[],value:'',disabled:false,selected:false,append(...items){this.children.push(...items);if(this.tag==='select'&&!this.value)this.value=this.children[0].value;},replaceChildren(...items){this.children=items;this.value='';},get selectedOptions(){return this.children.filter(x=>x.selected);}});
 	const root=node('main'),token='0123456789abcdef0123456789abcdef',calls=[];
 	const document={hidden:false,createElement:node,getElementById:()=>root,querySelector:()=>({content:token}),addEventListener(){}};root.ownerDocument=document;
-	let source=6,revision=1,operation=0,approved=false,hasExtensions=false;
+	let source=6,revision=1,operation=0,approved=false,hasExtensions=false,excess=false,pulls=0,cancels=0;
 	const id=Uint8Array.of(1,0,0,0,0,0,0,0),reply=(b,status=200)=>new Response(b,{status,headers:{'Content-Type':'application/octet-stream','Content-Length':String(b.length)}});
 	const estimate=vm.runInNewContext(script+'\nhistoryCompactResizeEstimate;',{document,window:{addEventListener(){}},location:{protocol:'http:'},TextDecoder,TextEncoder,AbortController,setTimeout,clearTimeout,Uint8Array,DataView,fetch:async(path,o)=>{
 		const op=path.split('/').pop();calls.push(op);assert.equal(o.headers['X-KeyCore-CSRF'],token);
@@ -17,7 +17,7 @@ async function main(){
 			return reply(r);
 		}
 		if(op==='history-prepare'){assert.equal(o.body.length,48);assert.equal(new DataView(o.body.buffer).getUint32(0,true),revision);operation=o.body[4];assert.ok(o.body.slice(5).every(x=>!x));if(operation===8&&hasExtensions)return reply(new Uint8Array(0),403);assert.ok(operation===7||operation===8);return reply(id);}
-		if(op==='history-commit'){assert.deepEqual(o.body,id);if(!approved)return reply(Uint8Array.of(4));approved=false;source=operation===7?5:4;revision++;return reply(Uint8Array.of(1));}
+		if(op==='history-commit'){assert.deepEqual(o.body,id);if(!approved)return reply(Uint8Array.of(4));approved=false;source=operation===7?5:4;revision++;if(excess){const chunks=[Uint8Array.of(1),Uint8Array.of(2),Uint8Array.of(3)];return new Response(new ReadableStream({pull(c){pulls++;if(chunks.length)c.enqueue(chunks.shift());else c.close();},cancel(){cancels++;}},{highWaterMark:0}),{headers:{'Content-Type':'application/octet-stream','Content-Length':'1'}});}return reply(Uint8Array.of(1));}
 		if(op==='history-status')return reply(Uint8Array.of(2));
 		throw Error(path);
 	}});
@@ -27,7 +27,7 @@ async function main(){
 	assert.match(estimate(data,1,1,1),/6120 → 3008〜5144 \/ 20192 B、全枠最大 18704 → 6256 B/);
 	assert.match(estimate(data,7,3,0),/容量不足の可能性/);
 	await read.onclick();assert.equal(action.value,'7');assert.equal(action.children.length,1);await reserve.onclick();await commit.onclick();assert.match(status.textContent,/未完了/);assert.equal(source,6);
-	await read.onclick();await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,5);assert.match(status.textContent,/1008 \/ 20192 B/);assert.match(status.textContent,/空き 19184 B/);assert.ok(action.children.some(x=>x.value==='8'));
+	await read.onclick();await reserve.onclick();approved=true;excess=true;await commit.onclick();assert.match(status.textContent,/再送せず/);assert.equal(pulls,2);assert.equal(cancels,1);assert.equal(commit.disabled,true);const before=calls.length;await commit.onclick();assert.equal(calls.length,before);excess=false;await check.onclick();await read.onclick();assert.equal(source,5);assert.match(status.textContent,/1008 \/ 20192 B/);assert.match(status.textContent,/空き 19184 B/);assert.ok(action.children.some(x=>x.value==='8'));
 	action.value='8';hasExtensions=false;await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,4);assert.equal(action.value,'7');assert.equal(action.children.length,1);
 	await reserve.onclick();approved=true;await commit.onclick();await check.onclick();await read.onclick();assert.equal(source,5);
 	action.value='8';hasExtensions=true;await reserve.onclick();assert.match(status.textContent,/予約結果不明/);assert.equal(source,5);assert.equal(read.disabled,true);assert.equal(reserve.disabled,true);assert.equal(commit.disabled,true);assert.equal(check.disabled,true);
