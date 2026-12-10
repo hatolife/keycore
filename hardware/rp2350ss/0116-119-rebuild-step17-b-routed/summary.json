@@ -1,0 +1,20 @@
+{
+	"step": "0116-119-rebuild-step17-b-routed",
+	"incompleteNets": 0,
+	"vias": 4,
+	"lengthMm": 56.65,
+	"groupBottom": 13.6,
+	"validationErrors": [],
+	"usbP": 6.64,
+	"usbN": 11.08,
+	"aboveJ1": 8.98,
+	"score": 609.66,
+	"fixed": [
+		"J1",
+		"U2"
+	],
+	"xRangeFromCenter": [
+		-5.08,
+		5.08
+	]
+}

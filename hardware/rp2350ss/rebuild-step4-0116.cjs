@@ -25,7 +25,7 @@ function legal(M,by,only){
 	return true;
 }
 function evaluate(M,SHARE,VW){
-	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),RM=process.env.NOGND?JSON.parse(JSON.stringify(M,(k,v)=>k==='net'&&(v==='GND'||(process.env.NOVBUS&&v==='USB_VBUS')||(process.env.NODATA&&(v==='USB_D_P'||v==='USB_D_N')))?'NC':v)):M,r=routeModel(RM,null,0,null,false,{generic:true,groundShare:SHARE,topOnly:!!process.env.TOPONLY,usbInternalLinks:!!process.env.USBLINK}),v=r.validation;
+	const by=Object.fromEntries(M.components.map(c=>[c.ref,c])),RM=process.env.NOGND?JSON.parse(JSON.stringify(M,(k,v)=>k==='net'&&(v==='GND'||(process.env.NOVBUS&&v==='USB_VBUS')||(process.env.NODATA&&(v==='USB_D_P'||v==='USB_D_N')))?'NC':v)):M,r=routeModel(RM,null,0,null,false,{generic:true,groundShare:SHARE,topOnly:!!process.env.TOPONLY,usbInternalLinks:!!process.env.USBLINK,viaCost:process.env.VIAC?+process.env.VIAC:undefined}),v=r.validation;
 	if(process.env.TRACKW)for(const t of r.tracks)t.width=+process.env.TRACKW;
 	const len=r.tracks.reduce((s,t)=>s+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0),inc=Object.keys(v.incomplete).length,bot=bottom(M,by);
 	const nl=n=>r.tracks.filter(t=>t.net===n).reduce((q,t)=>q+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0),lp=nl("USB_D_P"),ln=nl("USB_D_N"),aboveJ1=r.tracks.reduce((q,t)=>q+(t.a[1]<6.7||t.b[1]<6.7?Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]):0),0),pen=process.env.USBPEN?(4*(lp+ln)+30*Math.abs(lp-ln)+30*aboveJ1):0;

@@ -104,7 +104,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		for(const q of starts)for(let z=0;z<3;z++)if(q.mask&(1<<z)){const k=z*N+q.y*X+q.x,v=multi?q.d/G:0;if(v<D[k]){D[k]=v;push(k,v+h(q.x,q.y))}}
 		let end=-1,visits=0;while(heap.length&&visits++<250000){const[k,f]=pop(),z=Math.floor(k/N),i=k%N,x=i%X,y=Math.floor(i/X);if(f>D[k]+h(x,y)+.003)continue;if((goalMask.get(i)||0)&(1<<z)){end=k;break}
 			for(let j=0;j<8;j++){let xx=x+dx[j],yy=y+dy[j];if(xx<0||xx>=X||yy<0||yy>=Y)continue;let m=z*N+yy*X+xx;if(B[m]||j>=4&&(B[z*N+y*X+xx]||B[z*N+yy*X+x]))continue;let v=D[k]+(j<4?1:1.41421356)*(critical?(z===0?1:1.22):(z===0?1.20:z===1&&dy[j]===0||z===2&&dx[j]===0?1.07:1));if(v+1e-5<D[m]){D[m]=v;P[m]=k;push(m,v+h(xx,yy))}}
-			if(!V[i])for(let zz=0;zz<3;zz++)if(zz!==z){let m=zz*N+i,v=D[k]+22;if(!B[m]&&v<D[m]){D[m]=v;P[m]=k;push(m,v+h(x,y))}}
+			if(!V[i])for(let zz=0;zz<3;zz++)if(zz!==z){let m=zz*N+i,v=D[k]+(options.viaCost??22);if(!B[m]&&v<D[m]){D[m]=v;P[m]=k;push(m,v+h(x,y))}}
 		}
 		if(end<0)return null;let p=[];for(let k=end;k!==-1;k=P[k])p.push([k%X,Math.floor(k%N/X),Math.floor(k/N)]);p.reverse();return p.filter((v,i)=>i===0||i===p.length-1||v.some((x,j)=>x-p[i-1][j]!==p[i+1][j]-x))
 	}
