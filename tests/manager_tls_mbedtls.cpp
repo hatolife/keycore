@@ -6,6 +6,7 @@
 #include "manager_tls_identity.hpp"
 #include "manager_tls_identity_candidate.hpp"
 #include "manager_tls_identity_store.hpp"
+#include "manager_lwip_stored_identity.hpp"
 #include "manager_tls_registration_proof.hpp"
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/ctr_drbg.h>
@@ -189,7 +190,34 @@ void testIdentityStore(Random& rng,Identity& authority){
 	CHECK(!empty.publicCertificate() && restore(record,protection) && !restore(record,protection));
 	ManagerTlsIdentityGate gate(42); CHECK(empty.activate(gate,record,true,random,&rng.rng));
 	mbedtls_x509_crt ca; mbedtls_x509_crt_init(&ca); CHECK(mbedtls_x509_crt_parse_der(&ca,cert->raw.p,cert->raw.len)==0);
-	Wire wire; ManagerTlsMbedTls tls; Client client(rng,wire.client,ca,"192.168.7.1"); CHECK(gate.start(tls,1,random,&rng.rng,&wire.server,Wire::send,Wire::recv)); handshake(tls,client); tls.close(); gate.revoke(); mbedtls_x509_crt_free(&ca);
+	Wire wire; ManagerTlsMbedTls tls; Client client(rng,wire.client,ca,"192.168.7.1"); CHECK(gate.start(tls,1,random,&rng.rng,&wire.server,Wire::send,Wire::recv)); handshake(tls,client); tls.close(); gate.revoke();
+	// 実Store・署名済みの現用登録・所有するTLSをHTTPS Trustインターフェースで接続する。
+	struct Provisioning {
+		decltype(confirm)& matches;
+		decltype(guard)& permit;
+		bool currentRegistration(const ManagerTlsRegistration& r){ return matches(r); }
+		bool storedIdentityAllowed(){ return permit(); }
+	} provisioning{confirm,guard};
+	struct Bio {
+		Wire::End& end;
+		static int send(void* p,const unsigned char* bytes,std::size_t n){ return Wire::send(&static_cast<Bio*>(p)->end,bytes,n); }
+		static int recv(void* p,unsigned char* bytes,std::size_t n){ return Wire::recv(&static_cast<Bio*>(p)->end,bytes,n); }
+	};
+	ManagerLwipStoredIdentity<Store,Provisioning> server(restored,provisioning,42,random,&rng.rng);
+	Wire boundWire; Bio bio{boundWire.server}; Client boundClient(rng,boundWire.client,ca,"192.168.7.1");
+	CHECK(!server.trustGeneration() && !server.startTls(server.tls(),bio,1));
+	trusted=false; CHECK(!server.restore(record,protection)); trusted=true;
+	permitted=false; CHECK(!server.restore(record,protection)); permitted=true;
+	CHECK(!server.restore(record,wrongKey) && !server.trustGeneration());
+	CHECK(server.restore(record,protection) && server.trustGeneration()==1 && !server.restore(record,protection));
+	CHECK(!server.startTls(tls,bio,1) && !server.startTls(server.tls(),bio,2));
+	CHECK(server.startTls(server.tls(),bio,1)); handshake(server.tls(),boundClient);
+	trusted=false; CHECK(!server.trustGeneration()); trusted=true;
+	CHECK(!server.trustGeneration() && !server.startTls(server.tls(),bio,1));
+	unsigned stops=0; CHECK(!server.pollTrust([&](){ CHECK(!server.trustGeneration() && server.tls().established()); ++stops; }));
+	CHECK(!server.pollTrust([&](){ ++stops; }));
+	CHECK(stops==1 && !server.tls().established() && !server.trustGeneration() && !server.restore(record,protection));
+	mbedtls_x509_crt_free(&ca);
 	// 保存途中の物理許可・独立登録記録の失効を全確認境界で拒否する。
 	virgin=true;
 	for(bool registration:{false,true}){
