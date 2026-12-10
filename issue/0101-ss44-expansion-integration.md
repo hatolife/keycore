@@ -238,3 +238,9 @@ UF2 SHA-256 `5302b40bf9d5ea748957e782ea3c382ab92deecf434a9694b72453f06e4bcfc0`�
 対象main `172d0f4b6c575d257d667b99ce8fcbf3472dbc91`、生成 `2ede23e400798be78d3da365eebef439d5c2ff21`、[run 48441068499](https://github.com/hatolife/keycore/actions/runs/48441068499) の[評価ZIP](https://github.com/hatolife/keycore/actions/runs/48441068499/artifacts/16350904191) を生成・照合した。ZIP SHA-256 `84fb201e4d5d60bde1374961970f2d516608e2b047f287e0967ef420f8780c3f`、UF2 `cb24493b0ad391a101c922621e92a0ebeda21437fb51241867476e9251100307`、ELF `10f5da2065563f6c9731731f677faec3d5e9e72ae746f2c2e42e7414f2b02e0b`。
 
 UF2の48KiB境界3,095ブロック、独立8/16KiBスタック、UF2/ELF資源JSONの同梱値との一致を確認。Flash 792,320/999,424 B、ALLOC RAM 237,788/270,336 B。局所生成画面・SS44ホスト試験は別記録。通常製品の既定有効化、実ブラウザーや実機受入は未完了。
+
+## 2026-12-10 RAM予約・取消の通信断復旧を含む非計測SS44評価版
+
+対象main `6a0ff3bd63d7182bff8dda0762b001ec16cba4a9` と生成コミット `40108e9cdccb7008bf2d63bebd70d5b2a8dd3393` のルートGit treeは `.ci` 以外一致。[run 48443934873](https://github.com/hatolife/keycore/actions/runs/48443934873) の [評価ZIP（artifact 16352078895）](https://github.com/hatolife/keycore/actions/runs/48443934873/artifacts/16352078895) とソースZIP（16353910236）のGitHub掲載SHA-256、内包UF2とソースtarの同梱SHA-256を照合。評価ZIP SHA-256 `f6a8cfdb1ebb27fe3a6c9e737625676743e7848c7b3c18696d49a4d4e2b4833d`、UF2 `8515017317cc6c0114b045d32449e8f5986ab3dbf19384fb877ea7e58597e72f`、ELF `96286e1aceda3f7afe039b83cd1c2d177a05c33c1990115e8be68b266f8fe536`。
+
+KCH v2・履歴48KiBの更新境界3,099ブロック、独立8/16KiBスタック、およびUF2/ELF資源JSONの再生成一致を確認。Flash 793,344/999,424 B（前回評価版+1,024 B）、ALLOC RAM 237,788/270,336 B（同値）、ヒープアドレス範囲24,352 B。非計測評価版であり、実機の高水位、通信断・電断の受入、通常製品での既定有効化は未確認。実機受入は0113に残す。
