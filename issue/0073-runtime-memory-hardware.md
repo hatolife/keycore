@@ -1,8 +1,8 @@
 # 0073 初期構成の実行時RAM・安定性評価
 
 親: [0113](0113-m4-hardware-acceptance.md)
-状態: 作業中
-進捗: 独立スタック必須化・Manager修正後のversion 3評価UF2/ELF生成・境界検査済み。実機高水位・割当故障/並行負荷・長時間試験未実施。
+状態: 完了
+進捗: 詳細容量評価を凍結。基本安定性・既知リスクは0113へ集約。RP2350評価は0050。実機未検証。
 
 関連: [0029](0029-firmware-size.md)、[0022](0022-pre-hardware-validation.md)、[0050](0050-runtime-memory.md)
 
@@ -118,3 +118,7 @@ python3 scripts/lwip-memory.py lwip-snapshot.json runtime-memory.elf
 2026-12-10: TinyCBOR文字列複製の割当回復を追加した計測候補を[run 48429279069](https://github.com/hatolife/keycore/actions/runs/48429279069) に更新。UF2 SHA256 ede9521d4491f0b59d4918e7e4f33d0f4fa530d00c8838e681f72498c98376fd。ARM・Flash予約境界・ELFリンク検査合格。固定TinyCBORの正常/異常11ケースをGCC/Clang ASan/UBSanで合格。詳細は0050と実機受入手順を参照。非計測版は前回候補を維持し、実機高水位・割当故障回復は未実施。
 
 2026-12-10: ヒープ拡張整合性修正後の計測評価候補を[run 48431231963](https://github.com/hatolife/keycore/actions/runs/48431231963)（UF2 SHA256 7c972defff8921ebfa66f3352cc3d88c0ff9a292bc636b4f1dd15a0cd2a71a4e）に更新。ARM・UF2/ELF境界/資源照合、共通139/139・SS44全入力拡張49/49合格。詳細は0050・0101。非計測版は変更しない。実機・高水位は未実施。
+
+## 2026-12-11 管理上の完了
+
+詳細容量評価を凍結。基本安定性・既知リスクは0113へ集約。RP2350評価は0050。実機未検証。 旧本文・試験結果は履歴。実機合格を意味しない。移管先のみで結果を管理する。
