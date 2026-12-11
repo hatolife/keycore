@@ -1,5 +1,5 @@
 // 0116 step39: step38の配線に第4世代（切断領域に置かない未配置部品）を配置する。第4世代は配置のみで結線しない。V=1: U1 -45°、V=3: 90°、V=4: 0°。J2/J3は当面無視。配置・配線を座標で直接指定する。
-// 使い方: node V=1|3|4 node hand-gen4-0116.cjs 入力ディレクトリ 出力ディレクトリ
+// 使い方: [STEP=39] V=1|4 node hand-gen4-0116.cjs 入力ディレクトリ 出力ディレクトリ
 const fs=require("node:fs"),path=require("node:path");
 const {routeModel}=require("./route-rgb-draft.cjs"),{writeCandidate}=require("./u1-port-clear-0116.cjs"),{gridImages}=require("./grid-overlay-0116.cjs"),{courtyard}=require("./port-gap-0116.cjs");
 const CHECKS=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"];
@@ -19,7 +19,7 @@ function main(){
 	// U1局所座標(lx,ly,局所角la)で置く。world = U1中心 + rot(lx,ly,U1角)、角 = U1角 + la。
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const L=(r,lx,ly,la)=>{const v=rot(lx,ly,U1P[2]);put(r,U1P[0]+v[0],U1P[1]+v[1],U1P[2]+la)};
-	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);require("./gen4-place-0116.cjs").place(VAR,put,L);
+	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=+(process.env.STEP||40);require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);	// STEP=39でstep39の配置を再現する。
 	const T=[],V=[],C=[];
 	const tr=(net,layer,pts)=>{for(let i=1;i<pts.length;i++)T.push({net,layer,a:pts[i-1],b:pts[i],width:.09,kind:"hand"})};
 	const via=(net,x,y)=>V.push({net,c:[x,y],size:.45,drill:.2,kind:"hand"});
@@ -56,7 +56,7 @@ function main(){
 	// 第3世代の配線（手指定）。
 	{const pad=(r,n)=>{const c=by[r],p=c.pads.find(q=>q.n===String(n)),v=rot(p.x,p.y,c.a);return [c.x+v[0],c.y+v[1]]};
 	const W=(lx,ly)=>{const v=rot(lx,ly,U1P[2]);return [U1P[0]+v[0],U1P[1]+v[1]]};
-	if(process.env.DBG)for(const s of process.env.DBG.split(","))console.error(s,pad(...s.split(".")).map(x=>+x.toFixed(3)));G3R.route(VAR,{tr,via,con,pad,W,C,g4:true});}
+	if(process.env.DBG)for(const s of process.env.DBG.split(","))console.error(s,pad(...s.split(".")).map(x=>+x.toFixed(3)));G3R.route(VAR,{tr,via,con,pad,W,C,g4:VAR===1||STEP>=40});}
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
 	const RM=JSON.parse(JSON.stringify(M,(k,v)=>k==="net"&&v==="GND"?"NC":v));
 	// U1は今回の対象ネット以外を結線しない（USB・1V1・GPIO・QSPI_SS等は後段）。
@@ -73,7 +73,7 @@ function main(){
 	const g3b=G3.map(r=>obbAabb(by[r]));const g3box=[Math.min(...g3b.map(b=>b[1])),Math.max(...g3b.map(b=>b[3]))].map(v=>+v.toFixed(2));
 	const auto=r.tracks.filter(t=>t.kind!=="hand").length+r.vias.filter(x=>x.kind!=="hand").length;if(auto)console.error("auto",JSON.stringify(r.tracks.filter(t=>t.kind!=="hand").map(t=>[t.net,t.layer,t.a,t.b])),JSON.stringify([...new Set(r.tracks.filter(t=>t.kind!=="hand").map(t=>t.net)),...new Set(r.vias.filter(x=>x.kind!=="hand").map(x=>x.net))]));const g4b=G4.map(r=>obbAabb(by[r])),g4dist=Object.fromEntries(G4.map(r=>[r,+Math.hypot(by[r].x-7.4,by[r].y-25.51).toFixed(2)]));const row={step:out,g4Y:[Math.min(...g4b.map(b=>b[1])),Math.max(...g4b.map(b=>b[3]))].map(v=>+v.toFixed(2)),g4dist,autoRouted:auto,input:inDir,incomplete:Object.keys(v.incomplete),bad,courtyardOverlaps:ov,outOfBand:band,g3Y:g3box,g3MeanDist:+(Object.values(dist).reduce((a,b)=>a+b,0)/G3.length).toFixed(2),dist,vias:r.vias.length,lengthMm:+r.tracks.reduce((s,t)=>s+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0).toFixed(2),usbP:+len("USB_D_P").toFixed(2),usbN:+len("USB_D_N").toFixed(2),bottom:+Math.max(...M.components.filter(c=>c.area).map(c=>obbAabb(c)[3])).toFixed(2)};
 	console.log(JSON.stringify(row));for(const k of bad)console.log(k,JSON.stringify(v[k]).slice(0,800));
-	writeCandidate({t:{model:M},r,row:{...row,note:"step39: 第4世代を配置（V="+VAR+"）。第4世代は未結線、GNDは結線なし。"}},path.join(__dirname,out));
+	writeCandidate({t:{model:M},r,row:{...row,note:"step"+STEP+": 第4世代を配置（V="+VAR+"）。第4世代は未結線、GNDは結線なし。"}},path.join(__dirname,out));
 	gridImages(path.join(__dirname,out));
 }
 main();
