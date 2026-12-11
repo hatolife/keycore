@@ -1,0 +1,13 @@
+{
+	"step": "0116-124-rebuild-step21-b-vbus-r1",
+	"input": "0116-123-rebuild-step20-b-dense",
+	"incomplete": [],
+	"bad": [],
+	"vias": 11,
+	"lengthMm": 65.31,
+	"usbP": 8.57,
+	"usbN": 11.17,
+	"vbus": 24.03,
+	"bottom": 15.55,
+	"note": "step21: U4右寄せ・R1縦置き・VBUS via(U4.4/U4.5間)。GNDは結線なし。"
+}
