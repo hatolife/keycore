@@ -64,7 +64,7 @@ function padLabels(M){
 // 配置済み部品の外形（コートヤード）と参照名。F.Cuパネル用（assemblyは本体を既に描いている）。
 function partOutlines(M){
 	const {courtyard}=require("./port-gap-0116.cjs");let s='<g class="parts" fill="none" font-family="sans-serif" text-anchor="middle">';
-	for(const c of M.components){const b=courtyard(c);s+=`<rect x="${b[0].toFixed(3)}" y="${b[1].toFixed(3)}" width="${(b[2]-b[0]).toFixed(3)}" height="${(b[3]-b[1]).toFixed(3)}" stroke="#9fd8ff" stroke-width=".05" stroke-dasharray=".25 .12"/><text x="${((b[0]+b[2])/2).toFixed(3)}" y="${(b[1]-.12).toFixed(3)}" font-size=".42" fill="#9fd8ff" stroke="none">${c.ref}</text>`}
+	for(const c of M.components.filter(c=>c.area)){const b=courtyard(c);s+=`<rect x="${b[0].toFixed(3)}" y="${b[1].toFixed(3)}" width="${(b[2]-b[0]).toFixed(3)}" height="${(b[3]-b[1]).toFixed(3)}" stroke="#9fd8ff" stroke-width=".05" stroke-dasharray=".25 .12"/><text x="${((b[0]+b[2])/2).toFixed(3)}" y="${(b[1]-.12).toFixed(3)}" font-size=".42" fill="#9fd8ff" stroke="none">${c.ref}</text>`}
 	return s+"</g>";
 }
 function critGroup(R,layer,legend,M){

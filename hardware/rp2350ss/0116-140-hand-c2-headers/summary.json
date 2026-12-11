@@ -1,0 +1,13 @@
+{
+	"step": "0116-140-hand-c2-headers",
+	"input": "0116-134-hand-u5left",
+	"incomplete": [],
+	"bad": [],
+	"courtyardOverlaps": [],
+	"vias": 5,
+	"lengthMm": 44.29,
+	"usbP": 8.77,
+	"usbN": 6.37,
+	"bottom": 13.45,
+	"note": "step34: C2・J2・J3を追加、3V3(U4.5→C2.1)・5V_SYS(D1.1→J3.1)を配線。GNDは結線なし。"
+}
