@@ -124,7 +124,11 @@ def plan_replacement(inventory, expected, old, new, remove=False):
 
 
 def encode(doc):
-	validate(doc)
+	return _encode(doc, validate)
+
+
+def _encode(doc, validator):
+	validator(doc)
 	data = json.dumps(doc, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
 	if len(data) > MAX_BYTES:
 		raise ValueError('inventory too large')
@@ -132,6 +136,10 @@ def encode(doc):
 
 
 def decode(data):
+	return _decode(data, validate)
+
+
+def _decode(data, validator):
 	if not isinstance(data, bytes) or len(data) > MAX_BYTES:
 		raise ValueError('invalid inventory size')
 	def unique(pairs):
@@ -143,7 +151,7 @@ def decode(data):
 		return result
 	try:
 		doc = json.loads(data.decode('utf-8'), object_pairs_hook=unique)
-		validate(doc)
+		validator(doc)
 		return doc
 	except (UnicodeError, RecursionError, TypeError) as error:
 		raise ValueError('invalid inventory') from error
