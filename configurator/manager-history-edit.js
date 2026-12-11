@@ -29,8 +29,7 @@ function mountHistoryEditor(root,csrf){
 		const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
 		try{
 			const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
-			if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream')throw Error('HTTP error');
-			const n=configurationResponseSize(r,size),data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==n)throw Error('Response error');return data;
+			return await configurationReadResponse(r,size,()=>active&&!c.signal.aborted);
 		}finally{clearTimeout(timer);controller=null;}
 	}
 	async function run(task,failed){if(!active||busy)return;busy=true;sync();try{await task();}catch(e){if(active)failed(e);}finally{busy=false;sync();}}
@@ -69,8 +68,8 @@ function mountHistoryEditor(root,csrf){
 	reserve.onclick=()=>{if(reserve.disabled)return;let p;try{p=packet();}catch(e){preview.textContent=e.message;return;}return run(async()=>{const target=await post('history-prepare',p.body,8);if(!target.some(Boolean))throw Error('Invalid target');id=target;preview.textContent=p.text;status.textContent='予約済み。30秒以内に新規物理承認し確定。';},()=>{uncertain=true;clearList();status.textContent='予約結果不明。再予約せず、設定編集に戻ってセッションを終了してください。';});};
 	function result(code){if(code===1){pending=true;uncertain=false;status.textContent='保存中。結果を確認してください。';return;}id=null;pending=uncertain=false;clearList();status.textContent=code===2?'保存完了。再読込み。':code===3?'変更なし。再読込み。':'未完了・結果不明 ('+code+')。再送せず本体を確認。';}
 	function unknown(){uncertain=true;status.textContent='通信失敗。確定を再送せず結果を確認してください。';}
-	commit.onclick=()=>{if(commit.disabled)return;return run(async()=>result((await post('history-commit',id,1))[0]),unknown);};
-	check.onclick=()=>{if(check.disabled)return;return run(async()=>result((await post('history-status',id,1))[0]),unknown);};
+	commit.onclick=()=>{if(commit.disabled)return;return run(async()=>result(configurationHistoryResult(await post('history-commit',id,1))),unknown);};
+	check.onclick=()=>{if(check.disabled)return;return run(async()=>result(configurationHistoryResult(await post('history-status',id,1))),unknown);};
 	cancel.onclick=()=>{if(cancel.disabled)return;return run(async()=>{await post('history-cancel',id,0);id=null;clearList();status.textContent='取消しました。再読込み。';},unknown);};
 	back.onclick=()=>{if(back.disabled)return;return run(async()=>{await post('ui-close',new Uint8Array(0),0);clear();location.assign('/');},()=>{status.textContent='切替失敗。再入場してください。';});};
 	// RAM試験はFlash確定操作から分離し、読戻しが一致するまで次の変更を許可しない。

@@ -249,6 +249,18 @@ const token=await post('configuration-prepare-base',base,8);if(!token.some(Boole
 const body=new Uint8Array(8+candidate.length);body.set(token);body.set(candidate,8);return post('configuration-prepare-candidate',body,8);
 }
 function configurationResponseSize(response,size){const n=Number(response.headers.get('Content-Length'));if(response.headers.get('Content-Length')!==String(n)||!(Array.isArray(size)?size.includes(n):size===n)){throw Error('Invalid response size');}return n;}
+
+function configurationHistoryResult(data){const code=data[0];if(data.length!==1||!Number.isInteger(code)||code<1||code>10){throw Error('Invalid history operation result');}return code;}
+async function configurationReadResponse(response,size,current){
+let reader=null;
+try{
+if(!current()||response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'){throw Error('HTTP operation failed');}
+const n=configurationResponseSize(response,size),data=new Uint8Array(n);let offset=0;
+if(response.body){reader=response.body.getReader();for(;;){const {value,done}=await reader.read();if(!current()){throw Error('Invalid response');}if(done){break;}if(!(value instanceof Uint8Array)||value.length>n-offset){throw Error('Invalid response');}data.set(value,offset);offset+=value.length;}}
+if(offset!==n){throw Error('Invalid response');}return data;
+}catch(error){if(reader){reader.cancel().catch(()=>{});}else if(response.body){response.body.cancel().catch(()=>{});}throw error;}
+finally{if(reader){reader.releaseLock();}}
+}
 function mountConfigurationEditor(root,csrf){
 if(!root||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)||globalThis.location.protocol!=='http:'){throw Error('Invalid Manager context');}
 const doc=root.ownerDocument,el=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
@@ -316,15 +328,10 @@ function displayDance(){const previous=danceBinding.value;danceBindings=danceRow
 function display(){const map=configurationMap(draft);const a=map.actions[Number(layer.value)*44+Number(key.value)];fields.forEach((f,i)=>{f.value=String(a[i]);});setNamed(a);displayLayout(map);}
 async function post(path,body,size){
 const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
-let response=null,reader=null;
 try{
-const r=response=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
-if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'){throw Error('HTTP operation failed');}
-const n=configurationResponseSize(r,size),data=new Uint8Array(n);let offset=0;
-if(r.body){reader=r.body.getReader();for(;;){const {value,done}=await reader.read();if(!active||c.signal.aborted){throw Error('Invalid response');}if(done){break;}if(!(value instanceof Uint8Array)||value.length>n-offset){throw Error('Invalid response');}data.set(value,offset);offset+=value.length;}}
-if(offset!==n){throw Error('Invalid response');}return data;
-}catch(error){if(reader){reader.cancel().catch(()=>{});}else if(response?.body){response.body.cancel().catch(()=>{});}throw error;}
-finally{if(reader){reader.releaseLock();}clearTimeout(timer);controller=null;}
+const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
+return await configurationReadResponse(r,size,()=>active&&!c.signal.aborted);
+}finally{clearTimeout(timer);controller=null;}
 }
 async function run(task,failure){if(!active||busy){return;}busy=true;sync();try{await task();}catch(e){if(active){if(typeof failure==='function'){failure();}else{clear();status.textContent=failure;}}}finally{busy=false;sync();}}
 read.onclick=()=>{if(read.disabled){return;}if(recovering){return run(async()=>{const image=await post('configuration',new Uint8Array(0),configurationSizes);configurationMap(image);if(recovering==='save-prepare'){baseline=image;draft=image.slice();dirty=recovering=false;showChanges();display();displayDance();status.textContent='現用RAM設定を取得。保存予約を再操作できます。Flash保存状態は別です。';return;}if(recovering==='commit'&&image.length===draft.length&&image.every((b,i)=>b===draft[i])){baseline=image;draft=image.slice();dirty=recovering=false;showChanges();display();displayDance();status.textContent='現用RAM設定を取得。適用候補と読戻しが一致しました。Flash保存状態は別です。';return;}if(image.length!==baseline.length||image.some((b,i)=>b!==baseline[i])){status.textContent='現用RAM設定が変更されています。候補を明示破棄してから再読込みしてください。';return;}recovering=false;status.textContent='現用RAM設定を取得。変更前画像が一致したため編集候補を保持しました。予約結果が不明な場合は期限後に手動で再予約してください。';},()=>{status.textContent='再読込み失敗。編集候補を保持しています。';});}return run(async()=>{clear();const image=await post('configuration',new Uint8Array(0),configurationSizes);configurationMap(image);baseline=image;draft=image.slice();display();displayDance();status.textContent='現用RAM設定を取得。';},'取得失敗。再接続。');};
@@ -344,17 +351,26 @@ timingEdit.onclick=()=>{if(timingEdit.disabled){return;}try{const text=configura
 importButton.onclick=async()=>{
 if(importButton.disabled){return;}
 const file=importFile.files&&importFile.files[0];if(!file||!configurationSizes.includes(file.size)||(draft[4]===1&&file.size!==1952)){status.textContent='SS44用KCHIを選択。';return;}
-busy=true;sync();
-try{const image=new Uint8Array(await file.arrayBuffer());if(!active){return;}const map=configurationMap(image);draft=draft[4]===2&&image[4]===1?configurationPack(2,map,configurationDance(image),configurationExtensions(draft)):image;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();display();displayDance();status.textContent=dirty?'KCHI読込み済み（未適用）。':'変更なし。';}
-catch(e){if(active){status.textContent='KCHIが不正です。';}}
-finally{busy=false;importFile.value='';sync();}
+const c=new AbortController();controller=c;busy=true;sync();
+const size=file.size,image=new Uint8Array(size);let reader=null,kept=false;
+const cancel=()=>{if(reader){reader.cancel().catch(()=>{});}};
+c.signal.addEventListener('abort',cancel,{once:true});
+try{
+reader=file.stream().getReader();let offset=0;
+for(;;){const {value,done}=await reader.read();if(!active||c.signal.aborted){throw Error('Import closed');}if(done){break;}if(!(value instanceof Uint8Array)||value.length>size-offset){throw Error('Invalid KCHI length');}image.set(value,offset);offset+=value.length;}
+if(offset!==size){throw Error('Invalid KCHI length');}
+const map=configurationMap(image);
+draft=draft[4]===2&&image[4]===1?configurationPack(2,map,configurationDance(image),configurationExtensions(draft)):image;
+kept=draft===image;dirty=draft.some((b,i)=>b!==baseline[i]);showChanges();display();displayDance();status.textContent=dirty?'KCHI読込み済み（未適用）。':'変更なし。';
+}catch(e){cancel();if(active){status.textContent='KCHIが不正です。';}}
+finally{c.signal.removeEventListener('abort',cancel);if(reader){reader.releaseLock();}if(!kept){image.fill(0);}controller=null;busy=false;importFile.value='';sync();}
 };
 prepare.onclick=()=>{if(prepare.disabled){return;}return run(async()=>{const id=await configurationPrepare(post,baseline,draft);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;status.textContent='予約済み。30秒以内に新規物理承認しRAM適用。';},()=>{recovering=true;status.textContent='予約失敗。編集候補を保持しています。現用設定を再読込みして照合してください。';});};
 function saveResult(code){if(code===1){confirmed=true;status.textContent='保存処理中。結果を確認してください。';return;}reservation=null;saving=confirmed=false;if(code===2||code===3){status.textContent=code===2?'Flash保存完了。':'保存済み（変更なし）。';}else{clear();status.textContent=code===9?'保存競合。確定履歴・保護・容量を確認してください。容量不足の場合、未保存のRAM変更を失うことに注意し、確定済みRAM設定に戻してから不要な未保護履歴を明示削除してください。':'保存未完了・不明 ('+code+')。再送せず本体を確認。';}}
 save.onclick=()=>{if(save.disabled){return;}return run(async()=>{const id=await post('history-save-prepare-edit',baseline,8);if(!id.some(Boolean)){throw Error('Invalid reservation');}reservation=id;saving=true;status.textContent='保存予約済み。30秒以内に新規物理承認。';},()=>{recovering='save-prepare';status.textContent='保存予約失敗。現用RAM設定を保持しています。予約結果不明のため、再読込みが成功するまで再予約しないでください。';});};
 function saveUnknown(){confirmed=true;status.textContent='保存結果不明。確定・取消を再送せず、結果を確認してください。確認できない場合は再入場してください。';}
-check.onclick=()=>{if(check.disabled){return;}return run(async()=>saveResult((await post('history-status',reservation,1))[0]),saveUnknown);};
-commit.onclick=()=>{if(commit.disabled||!reservation){return;}return run(async()=>{if(saving){saveResult((await post('history-commit',reservation,1))[0]);return;}const id=reservation;reservation=null;await post('configuration-commit',id,0);const actual=await post('configuration',new Uint8Array(0),draft.length);configurationMap(actual);if(actual.some((b,i)=>b!==draft[i])){throw Error('Readback mismatch');}baseline=actual;draft=actual.slice();dirty=false;showChanges();display();displayDance();status.textContent='RAM適用・読戻し一致。Flashには保存していません。';},saving?saveUnknown:()=>{recovering='commit';status.textContent='適用結果未確認。候補を保持し、再送せず現用RAM設定を再読込みしてください。';});};
+check.onclick=()=>{if(check.disabled){return;}return run(async()=>saveResult(configurationHistoryResult(await post('history-status',reservation,1))),saveUnknown);};
+commit.onclick=()=>{if(commit.disabled||!reservation){return;}return run(async()=>{if(saving){saveResult(configurationHistoryResult(await post('history-commit',reservation,1)));return;}const id=reservation;reservation=null;await post('configuration-commit',id,0);const actual=await post('configuration',new Uint8Array(0),draft.length);configurationMap(actual);if(actual.some((b,i)=>b!==draft[i])){throw Error('Readback mismatch');}baseline=actual;draft=actual.slice();dirty=false;showChanges();display();displayDance();status.textContent='RAM適用・読戻し一致。Flashには保存していません。';},saving?saveUnknown:()=>{recovering='commit';status.textContent='適用結果未確認。候補を保持し、再送せず現用RAM設定を再読込みしてください。';});};
 cancel.onclick=()=>{if(cancel.disabled||!reservation){return;}return run(async()=>{await post(saving?'history-cancel':'configuration-cancel',reservation,0);reservation=null;saving=confirmed=false;status.textContent='予約を取消しました。';},saving?saveUnknown:()=>{reservation=null;recovering=true;status.textContent='取消結果未確認。候補を保持し、再送せず現用RAM設定を再読込みしてください。';});};
 history.onclick=()=>{if(history.disabled){return;}return run(async()=>{await post('ui-close',new Uint8Array(0),0);active=false;clear();root.replaceChildren();location.assign('/history');},'切替失敗。再入場してください。');};
 const row=el('div'),layerLabel=labeled('Layer ID',layer),keyLabel=labeled('Key ID',key),inputPage=el('section'),inputUnavailable=el('p');inputPage.append(inputUnavailable,extPanel);row.append(layerLabel,keyLabel,keyLayout,inputPage);const values=el('div');values.append(named,el('p','詳細数値入力（上級者向け。Flags: 0=通常、1=Dual、2=透過。下の編集反映ボタンを使用）'));fields.forEach((f,i)=>values.append(labeled(['HID Usage','Modifier mask','Target layer','Flags'][i],f)));
@@ -370,6 +386,6 @@ const editor=mountConfigurationEditor(document.getElementById('editor'),document
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="V9lHOJ8/mPJEcMv/4ob8jdc8ZYhaCX2jYK7GKFyNYes=";
+static constexpr char hash[]="PDUQzeGa7N+c+z9gd2+uivoLqK4aqcwANwjwMqes59M=";
 static constexpr char styleHash[]="nCjQhTbUPLzxx9omSJsw2VNiTwUeRgFWfOPBiDwvvsU=";
 }}

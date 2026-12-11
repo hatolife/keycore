@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600">
+<style>
+.w{fill:none;stroke:#007a33;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sy{fill:none;stroke:#7a1010;stroke-width:1.4}
+.sb{fill:#fff8c8;stroke:#7a1010;stroke-width:1.4}
+.ic{fill:#fff8c8;stroke:#7a1010;stroke-width:1.6}
+.pl{stroke:#7a1010;stroke-width:1.4}
+.p{fill:none;stroke:#7a1010;stroke-width:1.6}
+.nc{fill:none;stroke:#2255cc;stroke-width:1.4}
+.jn{fill:#007a33}
+.tg{fill:#fff;stroke:#007a33;stroke-width:1.2}
+.blk{fill:none;stroke:#8a98b0;stroke-width:1;stroke-dasharray:6 4}
+.fr{fill:none;stroke:#555;stroke-width:1.2}
+text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-serif}
+.t{font-size:11px;fill:#222}
+.ref{font-size:11px;font-weight:bold;fill:#1a3a8a}
+.val{font-size:10px;fill:#555}
+.pn{font-size:8px;fill:#777}
+.pt{font-size:9.5px;fill:#222}
+.pw{font-size:10px;fill:#7a1010}
+.tgt{font-size:10px;fill:#006020}
+.n{font-size:10px;fill:#888}
+.bt{font-size:11px;fill:#5a6a88;font-weight:bold}
+.tb1{font-size:13px;font-weight:bold;fill:#111}
+.tb2{font-size:12px;fill:#222}
+.tb3{font-size:9.5px;fill:#777}
+</style>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect class="fr" x="10" y="10" width="980" height="580"/>
+<rect class="fr" x="570" y="526" width="420" height="64"/>
+<text x="580" y="546" class="tb1">RP2350ss (SSS44) 回路図案  シート 6/6</text>
+<text x="580" y="566" class="tb2">セキュアエレメント U3 と I2C プルアップ</text>
+<text x="580" y="583" class="tb3">製造不可・暫定。接続はpin-netlist-rgb-draft.txtと照合済み。</text>
+<rect class="blk" x="290" y="160" width="190" height="260" rx="6"/>
+<text x="298" y="414" class="bt" text-anchor="start">I2C プルアップ R12/R13</text>
+<rect class="blk" x="700" y="160" width="250" height="170" rx="6"/>
+<text x="942" y="324" class="bt" text-anchor="end">U3 電源バイパス C19〜C21</text>
+<rect class="ic" x="500" y="240" width="140" height="240"/>
+<text x="500" y="212" class="ref" text-anchor="start">U3</text>
+<text x="526" y="212" class="val" text-anchor="start">SE051C2HQ1/Z01XDZ</text>
+<line class="pl" x1="480" y1="260" x2="500" y2="260"/>
+<text x="486" y="257" class="pn" text-anchor="start">9</text>
+<text x="505" y="263.5" class="pt" text-anchor="start">SDA</text>
+<line class="pl" x1="480" y1="380" x2="500" y2="380"/>
+<text x="486" y="377" class="pn" text-anchor="start">10</text>
+<text x="505" y="383.5" class="pt" text-anchor="start">SCL</text>
+<line class="pl" x1="660" y1="260" x2="640" y2="260"/>
+<text x="654" y="257" class="pn" text-anchor="end">2</text>
+<text x="635" y="263.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,256L664,264M656,264L664,256"/>
+<line class="pl" x1="660" y1="280" x2="640" y2="280"/>
+<text x="654" y="277" class="pn" text-anchor="end">3</text>
+<text x="635" y="283.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,276L664,284M656,284L664,276"/>
+<line class="pl" x1="660" y1="300" x2="640" y2="300"/>
+<text x="654" y="297" class="pn" text-anchor="end">4</text>
+<text x="635" y="303.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,296L664,304M656,304L664,296"/>
+<line class="pl" x1="660" y1="320" x2="640" y2="320"/>
+<text x="654" y="317" class="pn" text-anchor="end">5</text>
+<text x="635" y="323.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,316L664,324M656,324L664,316"/>
+<line class="pl" x1="660" y1="340" x2="640" y2="340"/>
+<text x="654" y="337" class="pn" text-anchor="end">6</text>
+<text x="635" y="343.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,336L664,344M656,344L664,336"/>
+<line class="pl" x1="660" y1="360" x2="640" y2="360"/>
+<text x="654" y="357" class="pn" text-anchor="end">7</text>
+<text x="635" y="363.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,356L664,364M656,364L664,356"/>
+<line class="pl" x1="660" y1="380" x2="640" y2="380"/>
+<text x="654" y="377" class="pn" text-anchor="end">8</text>
+<text x="635" y="383.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,376L664,384M656,384L664,376"/>
+<line class="pl" x1="660" y1="400" x2="640" y2="400"/>
+<text x="654" y="397" class="pn" text-anchor="end">13</text>
+<text x="635" y="403.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,396L664,404M656,404L664,396"/>
+<line class="pl" x1="660" y1="420" x2="640" y2="420"/>
+<text x="654" y="417" class="pn" text-anchor="end">15</text>
+<text x="635" y="423.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,416L664,424M656,424L664,416"/>
+<line class="pl" x1="660" y1="440" x2="640" y2="440"/>
+<text x="654" y="437" class="pn" text-anchor="end">16</text>
+<text x="635" y="443.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,436L664,444M656,444L664,436"/>
+<line class="pl" x1="660" y1="460" x2="640" y2="460"/>
+<text x="654" y="457" class="pn" text-anchor="end">20</text>
+<text x="635" y="463.5" class="pt" text-anchor="end">NC</text>
+<path class="nc" d="M656,456L664,464M656,464L664,456"/>
+<line class="pl" x1="520" y1="220" x2="520" y2="240"/>
+<text x="523" y="228" class="pn" text-anchor="start">11</text>
+<text x="520" y="252" class="pt" text-anchor="middle">VCC</text>
+<line class="pl" x1="550" y1="220" x2="550" y2="240"/>
+<text x="553" y="228" class="pn" text-anchor="start">12</text>
+<text x="550" y="252" class="pt" text-anchor="middle">VCC</text>
+<line class="pl" x1="580" y1="220" x2="580" y2="240"/>
+<text x="583" y="228" class="pn" text-anchor="start">14</text>
+<text x="580" y="252" class="pt" text-anchor="middle">VCC</text>
+<line class="pl" x1="610" y1="220" x2="610" y2="240"/>
+<text x="613" y="228" class="pn" text-anchor="start">18</text>
+<text x="610" y="252" class="pt" text-anchor="middle">VCC</text>
+<line class="pl" x1="520" y1="500" x2="520" y2="480"/>
+<text x="523" y="498" class="pn" text-anchor="start">1</text>
+<text x="520" y="475" class="pt" text-anchor="middle">GND</text>
+<line class="pl" x1="550" y1="500" x2="550" y2="480"/>
+<text x="553" y="498" class="pn" text-anchor="start">17</text>
+<text x="550" y="475" class="pt" text-anchor="middle">GND</text>
+<line class="pl" x1="580" y1="500" x2="580" y2="480"/>
+<text x="583" y="498" class="pn" text-anchor="start">19</text>
+<text x="580" y="475" class="pt" text-anchor="middle">GND</text>
+<line class="pl" x1="610" y1="500" x2="610" y2="480"/>
+<text x="613" y="498" class="pn" text-anchor="start">21</text>
+<text x="610" y="475" class="pt" text-anchor="middle">GND</text>
+<polyline class="w" points="480,260 330,260"/>
+<polygon class="tg" points="330,260 324,253 278.8,253 278.8,267 324,267"/>
+<text x="321" y="263" class="tgt" text-anchor="end">SE_SDA</text>
+<polyline class="w" points="480,380 330,380"/>
+<polygon class="tg" points="330,380 324,373 278.8,373 278.8,387 324,387"/>
+<text x="321" y="383" class="tgt" text-anchor="end">SE_SCL</text>
+<polyline class="sy" points="400,200 400,218"/>
+<polyline class="sy" points="400,242 400,260"/>
+<polygon class="sb" points="395,218 395,242 405,242 405,218"/>
+<text x="411" y="229" class="ref" text-anchor="start">R12</text>
+<text x="411" y="241" class="val" text-anchor="start">3.3k</text>
+<polyline class="w" points="400,200 400,190"/>
+<g transform="translate(400,190) rotate(0)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="400" y="178" class="pw" text-anchor="middle">3V3</text>
+<polyline class="sy" points="400,320 400,338"/>
+<polyline class="sy" points="400,362 400,380"/>
+<polygon class="sb" points="395,338 395,362 405,362 405,338"/>
+<text x="411" y="349" class="ref" text-anchor="start">R13</text>
+<text x="411" y="361" class="val" text-anchor="start">3.3k</text>
+<polyline class="w" points="400,320 400,310"/>
+<g transform="translate(400,310) rotate(0)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="400" y="298" class="pw" text-anchor="middle">3V3</text>
+<text x="210" y="240" class="n" text-anchor="end">← シート5 U1 GP20</text>
+<text x="210" y="360" class="n" text-anchor="end">← シート5 U1 GP21</text>
+<polyline class="w" points="480,220 850,220"/>
+<g transform="translate(480,220) rotate(0)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="480" y="208" class="pw" text-anchor="middle">3V3</text>
+<polyline class="sy" points="730,220 730,247"/>
+<polyline class="sy" points="730,253 730,280"/>
+<polyline class="sy" points="721,247 739,247"/>
+<polyline class="sy" points="721,253 739,253"/>
+<text x="741" y="249" class="ref" text-anchor="start">C19</text>
+<text x="741" y="261" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="790,220 790,247"/>
+<polyline class="sy" points="790,253 790,280"/>
+<polyline class="sy" points="781,247 799,247"/>
+<polyline class="sy" points="781,253 799,253"/>
+<text x="801" y="249" class="ref" text-anchor="start">C20</text>
+<text x="801" y="261" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="850,220 850,247"/>
+<polyline class="sy" points="850,253 850,280"/>
+<polyline class="sy" points="841,247 859,247"/>
+<polyline class="sy" points="841,253 859,253"/>
+<text x="861" y="249" class="ref" text-anchor="start">C21</text>
+<text x="861" y="261" class="val" text-anchor="start">1u</text>
+<polyline class="w" points="730,280 850,280"/>
+<g transform="translate(790,280) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<polyline class="w" points="520,500 565,500 610,500"/>
+<g transform="translate(565,500) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<circle class="jn" cx="400" cy="260" r="3"/>
+<circle class="jn" cx="400" cy="380" r="3"/>
+<circle class="jn" cx="520" cy="220" r="3"/>
+<circle class="jn" cx="550" cy="220" r="3"/>
+<circle class="jn" cx="550" cy="500" r="3"/>
+<circle class="jn" cx="580" cy="220" r="3"/>
+<circle class="jn" cx="580" cy="500" r="3"/>
+<circle class="jn" cx="610" cy="220" r="3"/>
+<circle class="jn" cx="730" cy="220" r="3"/>
+<circle class="jn" cx="790" cy="220" r="3"/>
+<circle class="jn" cx="790" cy="280" r="3"/>
+</svg>

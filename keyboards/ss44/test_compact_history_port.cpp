@@ -11,7 +11,17 @@
 #include <manager_history_restore_backup_guard.hpp>
 #include <manager_history_backup_restore.hpp>
 #include <manager_http_history_restore.hpp>
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+#include <manager_history_transfer.hpp>
+#include <manager_vault_mbedtls.hpp>
+#include <mbedtls/ctr_drbg.h>
+#include <mbedtls/entropy.h>
+#endif
 #include <keycore/manager_http_secure_owner_page.hpp>
+#include "../../keycore/platform/rp2040/manager_lwip_page_service.hpp"
+#include <keycore/manager_http_basic_configuration_page.hpp>
+#include <keycore/manager_usb_http.hpp>
+#include <manager_http_settings_service.hpp>
 #include "default_keymap.hpp"
 #include <history_compact_reserved_service.hpp>
 #include <history_compact_import.hpp>
@@ -19,6 +29,8 @@
 #include <history_rp2040_layout.hpp>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
+#include <string>
 #include <vector>
 using namespace keycore;
 using namespace ss44;
@@ -743,14 +755,32 @@ struct RestoreCryptoPort {
 	Approval::CommittedEntry entry{};
 	std::uint32_t now=5;
 	unsigned calls=0,mode=0;
-	bool allowed=true,trusted=true;
+	bool allowed=true,trusted=true,productReady=true;
 	ManagerHistoryRestoreContext expected{},received{};
 	ManagerHistoryRestoreBackupGuard<Approval>* backupGuard=nullptr;
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+	ManagerHistoryTransfer* transfer=nullptr;
+	const std::uint32_t* transferTrust=nullptr;
+	std::uint32_t transferTrustGeneration=0;
+	bool transferAllowed(const ManagerHistoryRestoreContext& c) const{
+		return trusted && transferTrust && *transferTrust==transferTrustGeneration && c==expected;
+	}
+#endif
 	std::uint32_t clock(){ return now; }
 	bool secureReady(){ return trusted; }
+	bool historyRestoreProductReady(){ return productReady; }
 	bool restoreAllowed(const ManagerHistoryRestoreContext& context){ return allowed && trusted && context.valid() && context==expected && (!backupGuard || backupGuard->allowed(context,now,[&](){return trusted;})); }
 	template<class Visit> bool decryptSingle(const ManagerHistoryRestoreContext& context,const std::uint8_t* data,std::size_t n,Visit visit){
-		received=context; ++calls; if(!(context==expected)){ return false; } if(n!=3 || data[0]!=0xc3 || data[1]!=1 || data[2]!=42 || mode==1){ return false; }
+		received=context; ++calls; if(!(context==expected)){ return false; } 
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+		if(transfer){
+			Approval::CommittedEntry plaintext{};
+			VaultMbedTlsAead aead;
+			return transfer->open(context,HistoryTransferPurpose::Incoming,data,n,plaintext,[&](){return now;},
+				[&](const auto& c){return transferAllowed(c) && restoreAllowed(c);},aead,visit);
+		}
+#endif
+		if(n!=3 || data[0]!=0xc3 || data[1]!=1 || data[2]!=42 || mode==1){ return false; }
 		const bool ok=visit(entry); if(mode==2){ visit(entry); } if(mode==3){ return false; } if(mode==4){ allowed=false; } if(mode==5){ ++expected.destination; }
 		return ok;
 	}
@@ -801,29 +831,116 @@ void testRestoreHttp(){
 	CHECK(op("/api/v1/history-restore-commit")==H::Conflict && done()); CHECK(p.entries==p.leaves);
 	// 実復元サービスをSecureページの選択式Routerに接続し、個体信頼喪失による予約取消を検証する。
 	const ManagerHttpRoute inert{&crypto,[](const ManagerHttpRequest&){return true;},[](void*,const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t& n){ n=0; return H::Denied; },[](void*,const ManagerHttpPeer&,std::uint32_t){return false;},[](void*,std::uint64_t,bool,std::uint32_t){},[](void*,std::uint64_t){}};
-	ManagerHttpSecureOwnerPage<RestoreCryptoPort,RestoreEvalUi> page(access,crypto,inert,inert,inert,inert,{},{},{},route.route());
+	ManagerHttpProductOwnerPage<RestoreCryptoPort,RestoreEvalUi> page(access,crypto,inert,inert,inert,inert,{},{},{},route.route());
 	const char* path="/api/v1/history-restore-prepare"; imageWrite32(body.data(),f.store.revision()); crypto.expected.revision=f.store.revision();
 	auto pagePrepare=[&](){ ++peer.connection; return page.api({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(body.data()),body.size()}},peer,crypto.now,out.data(),out.size(),n); };
 	const auto savedOps=p.operations,cryptoCalls=crypto.calls;
 	crypto.trusted=false; CHECK(pagePrepare()==H::Denied && crypto.calls==cryptoCalls && !restore.pending()); crypto.trusted=true;
+	crypto.productReady=false; CHECK(pagePrepare()==H::Denied && crypto.calls==cryptoCalls && !restore.pending()); crypto.productReady=true;
 	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer) && crypto.calls==cryptoCalls+1);
 	crypto.trusted=false; CHECK(!page.permit(peer)); crypto.trusted=true; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true);
 	CHECK(!restore.pending() && p.operations==savedOps && f.store.revision()==2);
+	// 保護基盤が配送中に失効した場合は、製品ページ経由の予約を破棄する。
+	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer));
+	crypto.productReady=false; CHECK(!page.permit(peer)); crypto.productReady=true; CHECK(!page.permit(peer));
+	page.responseComplete(peer.connection,true);
+	CHECK(!restore.pending() && p.operations==savedOps && f.store.revision()==2 && !coordinator.writeActive());
 	CHECK(pagePrepare()==H::Ok && restore.pending() && page.permit(peer)); page.channelClosed(peer.channel); CHECK(!restore.pending() && p.operations==savedOps && !coordinator.writeActive());
+	// 実HTTPSページサービスで予約・確定応答を配送した後も、同じ信頼世代だけがFlashを進める。
+	struct Trust { std::uint32_t generation=1; std::uint32_t trustGeneration() const{ return generation; } } trust;
+	using Page=decltype(page);
+	ManagerLwipPageService<Page,Page,Trust> service(access,page,page,trust);
+	const char csrf[]="0123456789abcdef0123456789abcdef";
+	std::array<char,5120> header{}; ManagerHttpView tail{};
+	auto bind=[&](){ ++peer.connection; CHECK(service.render({false,{"/",1},{}},peer,csrf,header.data(),header.size(),n,&tail) && service.permit(peer)); service.responseComplete(peer.connection,true); };
+	auto request=[&](const char* endpoint,const auto& payload){
+		++peer.connection; return service.api({true,{endpoint,std::strlen(endpoint)},{reinterpret_cast<const char*>(payload.data()),payload.size()}},peer,crypto.now,out.data(),out.size(),n);
+	};
+	auto delivered=[&](){ CHECK(service.permit(peer)); service.responseComplete(peer.connection,true); };
+	auto beginWrite=[&](){
+		CHECK(request(path,body)==H::Ok); readId(); delivered();
+		CHECK(request("/api/v1/history-restore-auth-begin",id)==H::Ok); const auto attempt=imageRead32(out.data()); delivered();
+		CHECK(owner.complete(peer.channel,attempt,true,crypto.now) && coordinator.physical(++physical,crypto.now));
+		CHECK(request("/api/v1/history-restore-commit",id)==H::Ok && out[0]==1);
+	};
+	login(); crypto.expected.session=owner.sessionId(peer.channel,crypto.now); bind(); beginWrite();
+	service.advanceHistoryRestore(route,yes); CHECK(p.operations==savedOps); // 確定応答が未配送。
+	delivered(); service.advanceHistoryRestore(route,[&](){ ++trust.generation; return true; });
+	CHECK(!restore.pending() && !coordinator.writeActive() && p.operations==savedOps && f.store.revision()==2);
+	service.channelClosed(peer.channel);
+	login(); crypto.expected.session=owner.sessionId(peer.channel,crypto.now); bind(); beginWrite(); delivered();
+	crypto.productReady=false; service.advanceHistoryRestore(route,yes); crypto.productReady=true;
+	CHECK(!restore.pending() && !coordinator.writeActive() && p.operations==savedOps && f.store.revision()==2);
+	service.channelClosed(peer.channel);
+	login(); crypto.expected.session=owner.sessionId(peer.channel,crypto.now); bind(); beginWrite(); delivered();
+	service.advanceHistoryRestore(route,yes); CHECK(restore.pending() && p.operations==savedOps+1);
+	service.channelClosed(peer.channel);
+	service.advanceHistoryRestore(route,yes); CHECK(!restore.pending() && f.store.revision()==2 && p.operations==savedOps+1);
+
 	// 実Flashとの旧画像照合を上書きの復元許可へ接続する。暗号文の復号だけを模擬する。
 	owner.lock(); login(); ManagerHistoryRestoreBackupGuard<Approval> backupGuard(f.store,access,owner,coordinator,device); crypto.backupGuard=&backupGuard;
 	crypto.expected={device,peer.channel,peer.generation,owner.sessionId(peer.channel,crypto.now),2,2}; imageWrite32(body.data()+4,2);
 	Approval::CommittedEntry oldBackup{},scratch{}; CHECK(f.store.readCommittedHistoryEntry({device,peer.channel,2},2,oldBackup,yes));
 	crypto.entry[21]=1; std::fill_n(crypto.entry.begin()+24,32,0); crypto.entry[24]='Z';
 	CHECK(prepare()==H::Denied && done() && !restore.pending());
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+	// アンカー・通信相手は模擬。鍵配信APIを製品へ登録せず、試験内で配送結果だけを模擬する。
+	struct Entropy {
+		mbedtls_entropy_context entropy;
+		mbedtls_ctr_drbg_context rng;
+		Entropy(){ mbedtls_entropy_init(&entropy); mbedtls_ctr_drbg_init(&rng); CHECK(mbedtls_ctr_drbg_seed(&rng,mbedtls_entropy_func,&entropy,nullptr,0)==0); }
+		~Entropy(){ mbedtls_ctr_drbg_free(&rng); mbedtls_entropy_free(&entropy); }
+	} random;
+	const auto rng=[&](std::uint8_t* out,std::size_t size){return mbedtls_ctr_drbg_random(&random.rng,out,size)==0;};
+	VaultMbedTlsAead aead; ManagerHistoryTransfer transfer(access,owner,coordinator,device);
+	crypto.transfer=&transfer; crypto.transferTrust=&trust.generation; crypto.transferTrustGeneration=trust.generation;
+	const auto clock=[&](){return crypto.now;};
+	const auto permit=[&](const auto& ctx){return crypto.transferAllowed(ctx);};
+	using Purpose=HistoryTransferPurpose;
+	constexpr auto CipherBytes=ManagerHistoryTransfer::HeaderBytes+std::tuple_size<Approval::CommittedEntry>::value+ManagerHistoryTransfer::TagBytes;
+	using Cipher=std::array<std::uint8_t,CipherBytes>;
+	const auto issue=[&](const Approval::CommittedEntry& plaintext,Purpose purpose,Cipher& cipher,bool delivered){
+		const auto grant=transfer.issue(peer,crypto.expected,purpose,plaintext.size(),clock,permit,rng,
+			[&](const ManagerHistoryTransfer::Header& h,const SecretBuffer<32>& key){
+				std::copy(h.begin(),h.end(),cipher.begin());
+				return aead.seal(key.data(),h.data()+52,h.data(),h.size(),plaintext.data(),plaintext.size(),cipher.data()+h.size(),cipher.data()+h.size()+plaintext.size());
+			});
+		CHECK(grant && transfer.delivered(grant,peer,delivered,clock,permit)==delivered);
+	};
+	bind();
+	const auto prove=[&](const Approval::CommittedEntry& backup){
+		const auto a=backupGuard.begin(peer,2,2,crypto.now); CHECK(a && owner.complete(peer.channel,a,true,crypto.now));
+		Cipher cipher{}; issue(backup,Purpose::PreviousEntry,cipher,true); Approval::CommittedEntry plain{};
+		return backupGuard.verify(peer,scratch,clock,yes,[&](auto visit){return transfer.open(crypto.expected,Purpose::PreviousEntry,cipher.data(),cipher.size(),plain,clock,permit,aead,visit);});
+	};
+	CHECK(!prove(crypto.entry) && prove(oldBackup));
+	Cipher cipher{}; std::array<std::uint8_t,8+CipherBytes> encryptedBody{};
+	imageWrite32(encryptedBody.data(),2); imageWrite32(encryptedBody.data()+4,2);
+	const auto submit=[&](){std::copy(cipher.begin(),cipher.end(),encryptedBody.begin()+8); return request(path,encryptedBody);};
+	const auto denied=[&](){ CHECK(submit()==H::Denied && !restore.pending() && f.store.revision()==2 && p.operations==savedOps+1); delivered(); };
+	issue(crypto.entry,Purpose::Incoming,cipher,false); denied(); // 未配送の鍵は使えない。
+	issue(crypto.entry,Purpose::Incoming,cipher,true); cipher.back()^=1; denied();
+	cipher.back()^=1; denied(); // 正しいタグへ戻しても消費済み。
+	issue(crypto.entry,Purpose::Incoming,cipher,true); ++trust.generation;
+	CHECK(submit()==H::Denied && !transfer.poll(clock(),permit) && !restore.pending() && f.store.revision()==2);
+	service.channelClosed(peer.channel); login();
+	crypto.expected.session=owner.sessionId(peer.channel,crypto.now); crypto.transferTrustGeneration=trust.generation;
+	bind(); CHECK(prove(oldBackup)); denied(); // 新しい信頼世代・認証でも旧暗号文は拒否する。
+	issue(crypto.entry,Purpose::Incoming,cipher,true);
+	CHECK(submit()==H::Ok && n==192 && imageRead32(out.data()+16)==2); readId(); delivered();
+#else
 	auto prove=[&](const Approval::CommittedEntry& backup){ const auto a=backupGuard.begin(peer,2,2,crypto.now); CHECK(a && owner.complete(peer.channel,a,true,crypto.now)); return backupGuard.verify(peer,scratch,[&](){return crypto.now;},yes,[&](auto visit){return visit(backup);}); };
 	CHECK(!prove(crypto.entry) && prepare()==H::Denied && done()); CHECK(prove(oldBackup));
-	CHECK(prepare()==H::Ok && n==192 && imageRead32(out.data()+16)==2); readId(); CHECK(done()); authorize();
-	CHECK(op("/api/v1/history-restore-commit")==H::Ok && out[0]==1 && done());
-	for(unsigned i=0;i<110 && restore.pending();++i){ route.advance(yes); }
+	bind(); CHECK(request(path,body)==H::Ok && n==192 && imageRead32(out.data()+16)==2); readId(); delivered();
+#endif
+	CHECK(request("/api/v1/history-restore-auth-begin",id)==H::Ok); const auto attempt=imageRead32(out.data()); delivered();
+	CHECK(owner.complete(peer.channel,attempt,true,crypto.now) && coordinator.physical(++physical,crypto.now));
+	CHECK(request("/api/v1/history-restore-commit",id)==H::Ok && out[0]==1); delivered();
+	for(unsigned i=0;i<110 && restore.pending();++i){ service.advanceHistoryRestore(route,yes); }
 	CHECK(!restore.pending() && f.store.revision()==3 && f.actions[22].usage==4);
-	CHECK(!backupGuard.allowed(crypto.expected,crypto.now,yes)); CHECK(op("/api/v1/history-restore-status")==H::Ok && out[0]==2 && done());
+	CHECK(!backupGuard.allowed(crypto.expected,crypto.now,yes)); CHECK(request("/api/v1/history-restore-status",id)==H::Ok && out[0]==2); delivered();
 	CHECK(f.store.readCommittedHistoryEntry({device,peer.channel,3},2,scratch,yes) && scratch[24]=='Z' && scratch[21]==1);
+	service.channelClosed(peer.channel);
 	CHECK(!coordinator.writeActive() && p.entries==p.leaves);
 }
 void testManagerFormat(){
@@ -850,6 +967,139 @@ void testManagerFormat(){
 	}
 	Port blank; ApprovalFixture empty(blank); CHECK(empty.boot(blank)); ConfigPacket packet{}; empty.store.diagnostic(packet); CHECK(packet[4]==1 && packet[5]==3 && packet[6]==3 && packet[9]);
 }
+// 通常Managerでプロファイルを切り替え、KCHI全体と再起動後の設定を照合する。
+void testManagerProfileReboot(){
+	using H=ManagerHttpStatus; const auto yes=[](){return true;}; const auto clock=[](){return 5u;};
+	Port flash; Approval::SaveImage first{},second{},actual{}; std::uint32_t profile=0,revision=0;
+	{
+		ApprovalFixture f(flash); CHECK(f.boot(flash)); f.scan(0); f.scan(5);
+		CHECK(f.map.set(0,22,key(4)) && f.store.captureManagerSave(first));
+		CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
+		ManagerAccess access({true,false,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coord(access,owner);
+		CHECK(access.select(ManagerMode::Basic,true));
+		ManagerHistoryWrite<Approval> writer(f.store,access,coord,BoardId); ManagerHttpHistory<Approval> api(writer,access,owner);
+		ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1};
+		std::array<std::uint8_t,8> id{}; std::array<std::uint8_t,16> reply{}; std::size_t written=0;
+		const auto call=[&](const char* path,const std::uint8_t* bytes,std::size_t size){
+			++peer.connection; return api.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(bytes),size}},peer,clock,yes,reply.data(),reply.size(),written);
+		};
+		std::uint64_t physical=0;
+		const auto operation=[&](const char* path,const std::uint8_t* data,std::size_t bytes){
+			const auto before=flash.operations; CHECK(call(path,data,bytes)==H::Ok && written==8 && flash.operations==before);
+			std::copy_n(reply.begin(),id.size(),id.begin()); api.responseComplete(peer.connection,true,5);
+			CHECK(coord.physical(++physical,5));
+			CHECK(call("/api/v1/history-commit",id.data(),id.size())==H::Ok && written==1 && reply[0]==1);
+			api.advance(clock,yes,[](){return HistoryApplyEvidence{5,true,true};});
+			CHECK(flash.operations==before && api.responseComplete(peer.connection,true,5));
+			for(unsigned i=0;i<110;++i){api.advance(clock,yes,[](){return HistoryApplyEvidence{5,true,true};});}
+			CHECK(call("/api/v1/history-status",id.data(),id.size())==H::Ok && written==1 && reply[0]==2);
+			CHECK(flash.operations>before && !coord.writeActive());
+		};
+		const auto edit=[&](std::uint8_t kind,std::uint32_t target,const char* name){
+			std::array<std::uint8_t,48> body{}; imageWrite32(body.data(),f.store.revision());
+			body[4]=kind; body[5]=std::strlen(name); imageWrite32(body.data()+8,target);
+			std::copy_n(name,body[5],body.begin()+16);
+			operation("/api/v1/history-prepare",body.data(),body.size());
+		};
+		edit(2,1,"Travel");
+		ConfigPacket meta{},entry{}; imageWrite32(meta.data()+4,f.store.revision()); meta[8]=1;
+		CHECK(f.store.entryDiagnostic(meta,entry)==0 && entry[14]==1);
+		profile=imageRead32(entry.data()+10); CHECK(profile!=1 && profile);
+		edit(3,profile,"");
+		InputExtensionsConfig ext; ext.tappingTerm=240; ext.debounceMs=5; ext.tapOnPress=true;
+		CHECK(f.master.applyInputExtensions(ext,Reserved,5,true,true) && f.map.set(0,22,key(9)));
+		DanceEntry dance{1,0,{{key(20),{},{}},key(21),1}};
+		std::array<std::uint8_t,1040> danceImage{}; const auto danceBytes=danceImageSize(f.map,1);
+		CHECK(danceBytes<=danceImage.size() && saveDanceImage(f.map,BoardId,&dance,1,danceImage.data(),danceBytes));
+		CHECK(f.master.applyDanceImage(f.map,danceImage.data(),danceBytes,5,true,true) && f.master.danceCount()==1);
+		CHECK(f.store.captureManagerSave(second) && second!=first);
+		operation("/api/v1/history-save-prepare-edit",second.data(),second.size());
+		edit(3,1,""); CHECK(f.store.captureManagerSave(actual) && actual==first);
+		edit(3,profile,""); CHECK(f.store.captureManagerSave(actual) && actual==second);
+		revision=f.store.revision();
+	}
+	const auto before=flash.operations; ApprovalFixture reboot(flash); CHECK(reboot.boot(flash));
+	CHECK(flash.operations==before && reboot.store.revision()==revision && reboot.store.captureManagerSave(actual) && actual==second);
+	CHECK(reboot.master.danceCount()==1);
+	ConfigPacket req{},entry{}; imageWrite32(req.data()+4,revision);
+	// 保存形式に依存しないIDで現用行を識別し、名前も保持する。
+	ConfigPacket diagnostic{}; reboot.store.diagnostic(diagnostic); CHECK(diagnostic[8]==2);
+	bool found=false; for(std::uint8_t i=0;i<diagnostic[7]+diagnostic[8];++i){
+		req[8]=i; CHECK(reboot.store.entryDiagnostic(req,entry)==0);
+		if(imageRead32(entry.data()+10)==profile){ CHECK((entry[14]&3)==3 && entry[15]==6); CHECK(reboot.store.entryName(req,entry)==0 && std::memcmp(entry.data()+8,"Travel",6)==0); found=true; }
+	}
+	CHECK(found && flash.entries==flash.leaves);
+}
+// Chromiumのループバック試験専用。ネットワーク入口はPython側、Flash・物理入力・配送通知は模擬。
+struct BrowserHistoryLink {
+	std::uint8_t seed=0;
+	bool ready(){ return true; }
+	std::uint32_t clock(){ return 5; }
+	bool random(std::uint8_t* out,std::size_t n){ std::fill_n(out,n,++seed); return true; }
+	bool idle(std::uint32_t){ return true; }
+	bool guard(){ return true; }
+	HistoryApplyEvidence current(){ return {clock(),true,true}; }
+};
+struct BrowserHistoryFixture {
+	using Page=ManagerHttpBasicConfigurationPage<BrowserHistoryLink>;
+	ApprovalFixture f;
+	HistoryCompleteRuntime::Legacy scratch{};
+	HistoryCompleteRuntime runtime{f.master,f.map,scratch,Reserved};
+	BrowserHistoryLink link;
+	ManagerAccess access{{true,false,false}};
+	ManagerOwnerSession owner{access};
+	ManagerWriteCoordinator coord{access,owner};
+	ManagerHttpSettingsService<HistoryCompleteRuntime,Approval,BrowserHistoryLink> service{runtime,scratch,f.store,link,BoardId,BoardId,access,owner,coord};
+	Page page{access,link,service.configurationRoute(),service.historyRoute(),service.historyReadRoute()};
+	int netif=0;
+	std::string origin;
+	ManagerHttpChannel<5120> channel;
+	ManagerHttpExchange<5120,5120> exchange{channel};
+	ManagerUsbHttp<5120,5120> usb{access,exchange,&netif};
+	std::uint64_t connection=0,physical=0;
+	BrowserHistoryFixture(Port& flash,const std::string& host):f(flash),origin("http://"+host),channel(access,host.c_str(),origin.c_str(),origin.c_str(),4096,[](void* p,std::uint64_t id){static_cast<BrowserHistoryFixture*>(p)->page.channelClosed(id);},this,true){
+		CHECK(f.boot(flash)); f.scan(0); f.scan(5);
+		CHECK(usb.syncLink(1,true) && access.select(ManagerMode::Basic,true));
+	}
+	std::string request(const std::string& raw){
+		CHECK(!connection); const auto conn=usb.accept(&netif,1,ManagerTransport::Http,5); CHECK(conn);
+		const auto status=usb.receive(conn,5,raw.data(),raw.size());
+		if(status!=ManagerHttpResult::Ok){usb.disconnected(conn);return "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";}
+		CHECK(usb.prepare(conn,[&](){return page.clock();},[&](std::uint8_t* b,std::size_t n){return page.random(b,n);},
+			[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,const char* token,char* b,std::size_t cap,std::size_t& n,ManagerHttpView* tail){return page.render(r,p,token,b,cap,n,tail);},
+			[&](const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* b,std::size_t cap,std::size_t& n){return page.api(r,p,now,b,cap,n);}));
+		using Result=ManagerUsbSendResult;
+		std::string out;
+		auto step=Result::Pending;
+		for(unsigned i=0;i<4096 && step==Result::Pending;++i){step=usb.send(conn,5,[&](const ManagerHttpPeer& p){return page.permit(p);},[&](const char* b,std::size_t n){auto count=std::min<std::size_t>(n,137);out.append(b,count);return count;});}
+		CHECK(step==Result::AwaitDelivery); connection=conn; return out;
+	}
+	void delivered(bool ok){
+		if(!connection)return;
+		if(ok){CHECK(usb.delivered(connection,5,[&](const ManagerHttpPeer& p){return page.permit(p);}));}
+		else{usb.disconnected(connection);}
+		page.responseComplete(connection,ok); connection=0;
+		for(unsigned i=0;i<110;++i)service.advance();
+	}
+};
+int browserHistoryFixture(const std::string& host){
+	Port flash; seedLegacy(flash);
+	auto f=std::make_unique<BrowserHistoryFixture>(flash,host);
+	auto reply=[](const std::string& s){std::cout<<s.size()<<'\n';std::cout.write(s.data(),s.size());std::cout.flush();};
+	for(std::string command;std::getline(std::cin,command);){
+		if(command=="approve"){reply(f->coord.physical(++f->physical,5)?"ok":"none");}
+		else if(command=="reboot"){CHECK(!f->connection);f=std::make_unique<BrowserHistoryFixture>(flash,host);reply("ok");}
+		else if(command=="delivered" || command=="discarded"){f->delivered(command=="delivered");reply("");}
+		else if(command=="operations"){reply(std::to_string(flash.operations));}
+		else{
+			CHECK(command.size()<7 && !command.empty() && command.find_first_not_of("0123456789")==std::string::npos);
+			const auto n=std::stoul(command); CHECK(n>0 && n<=5120);std::string raw(n,'\0');
+			CHECK(std::cin.read(&raw[0],n));reply(f->request(raw));
+		}
+	}
+	return 0;
+}
+
 // PCの合成バックアップを実機用Codecで検証する。通常のホスト試験は維持する。
 int verifyBackup(bool single){
 	Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Codec codec(map,Reserved); InputExtensionsConfig scratch{};
@@ -863,4 +1113,4 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){ if(argc==3 && !std::strcmp(argv[1],"--browser-fixture")){ return browserHistoryFixture(argv[2]); } if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }

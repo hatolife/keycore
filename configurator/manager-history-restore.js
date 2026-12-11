@@ -144,16 +144,36 @@ function mountHistoryRestoreFromBackup(root,client,revision,entries,{cryptoAdapt
 	for(const [value,text] of [['passphrase','バックアップ用パスフレーズ'],['key','秘密鍵ファイル']]){const option=el('option',text);option.value=value;method.append(option);}method.value='passphrase';keyFile.disabled=true;
 	function label(text,input){const l=el('label',text+' ');input.setAttribute('aria-label',text);l.append(input);return l;}
 	fields.append(el('legend','復元元の暗号化バックアップ'),label('バックアップファイル',cipherFile),label('復号方法',method),label('秘密鍵ファイル',keyFile),label('復号用パスフレーズ',password),label('復元元の世代ID',source),el('p','オフライン復旧画面で世代IDを確認してください。復号鍵やパスフレーズを本体に送信しません。'));
-	let active=true,inner=null;
+	let active=true,inner=null,cancelRead=null;
 	function erase(){cipherFile.value=keyFile.value=password.value='';}
-	function clear(){if(!active)return;active=false;erase();source.value='';fields.disabled=true;for(const e of [cipherFile,method,keyFile,password,source])e.oninput=e.onchange=null;if(inner)inner.clear();root.replaceChildren();}
+	function clear(){if(!active)return;active=false;if(cancelRead)cancelRead();erase();source.value='';fields.disabled=true;for(const e of [cipherFile,method,keyFile,password,source])e.oninput=e.onchange=null;if(inner)inner.clear();root.replaceChildren();}
 	const validFile=(file,max)=>!!file&&Number.isInteger(file.size)&&file.size>0&&file.size<=max;
 	const validSource=()=>{const id=Number(source.value);return Number.isInteger(id)&&id>0&&id<=0xffffffff&&String(id)===source.value;};
 	function canPrepare(){return active&&!fields.disabled&&validSource()&&validFile(cipherFile.files?.[0],cryptoAdapter.MAX_CIPHER)&&(method.value==='passphrase'&&password.value.length>0||method.value==='key'&&validFile(keyFile.files?.[0],cryptoAdapter.MAX_KEY));}
 	const refresh=()=>{if(inner)inner.refresh();};
 	method.onchange=()=>{if(!active||fields.disabled)return;keyFile.value=password.value='';keyFile.disabled=method.value!=='key';refresh();};
 	for(const e of [cipherFile,keyFile,password,source])e.onchange=e.oninput=refresh;
-	async function read(file,max){if(!validFile(file,max))throw Error('Invalid backup file');const data=new Uint8Array(await file.arrayBuffer());if(data.length!==file.size){data.fill(0);throw Error('Invalid backup length');}return data;}
+	// Blobを一括確保せず宣言長まで読む。終了・失効・不一致時は読取りを中止する。
+	async function read(file,max,current){
+		if(!validFile(file,max)||!current())throw Error('Invalid backup file');
+		const size=file.size,data=new Uint8Array(size),reader=file.stream().getReader();let offset=0,complete=false,cancelled=false;
+		const stop=()=>{if(!cancelled){cancelled=true;data.fill(0);reader.cancel().catch(()=>{});}};
+		cancelRead=stop;
+		try{
+			for(;;){
+				if(!current())throw Error('Stale backup selection');
+				const {done,value}=await reader.read();
+				try{
+					if(cancelled||!current())throw Error('Stale backup selection');
+					if(done)break;
+					if(!(value instanceof Uint8Array)||!value.length||value.length>size-offset)throw Error('Invalid backup length');
+					data.set(value,offset);offset+=value.length;
+				}finally{if(value instanceof Uint8Array)value.fill(0);}
+			}
+			if(offset!==size)throw Error('Invalid backup length');
+			complete=true;return data;
+		}finally{if(!complete)stop();cancelRead=null;reader.releaseLock();}
+	}
 	async function prepare(r,d){
 		if(!canPrepare())throw Error('Restore unavailable');fields.disabled=true;
 		const file=cipherFile.files?.[0],key=keyFile.files?.[0],mode=method.value,passphrase=password.value,entryId=Number(source.value);erase();
@@ -161,8 +181,8 @@ function mountHistoryRestoreFromBackup(root,client,revision,entries,{cryptoAdapt
 		const current=(revision,destination)=>active&&revision===r&&destination===d&&isCurrent(revision,destination)===true;
 		try{
 			if(!Number.isInteger(entryId)||entryId<=0||entryId>0xffffffff||String(entryId)!==source.value||!['passphrase','key'].includes(mode)||!current(r,d))throw Error('Invalid backup selection');
-			cipher=await read(file,cryptoAdapter.MAX_CIPHER);if(!current(r,d))throw Error('Stale backup selection');
-			if(mode==='key'){keyData=await read(key,cryptoAdapter.MAX_KEY);if(!current(r,d))throw Error('Stale backup selection');}
+			cipher=await read(file,cryptoAdapter.MAX_CIPHER,()=>current(r,d));if(!current(r,d))throw Error('Stale backup selection');
+			if(mode==='key'){keyData=await read(key,cryptoAdapter.MAX_KEY,()=>current(r,d));if(!current(r,d))throw Error('Stale backup selection');}
 			transfer=await cryptoAdapter.prepareHistoryRestoreTransfer({cipher,method:mode,passphrase,keyData,entryId,revision:r,destination:d,isCurrent:current,encryptEntry});
 			if(!current(r,d)||!(transfer instanceof Uint8Array)||!transfer.length||transfer.length>8192||!(transfer[0]&128)||transfer.buffer===cipher.buffer||(keyData&&transfer.buffer===keyData.buffer))throw Error('Invalid restore transfer');
 			const result=transfer;transfer=null;prepared=true;return result;

@@ -100,3 +100,7 @@
 2026-12-10: ヒープ拡張整合性修正後の計測評価候補を[run 48431231963](https://github.com/hatolife/keycore/actions/runs/48431231963)（UF2 SHA256 7c972defff8921ebfa66f3352cc3d88c0ff9a292bc636b4f1dd15a0cd2a71a4e）に更新。ARM・UF2/ELF境界/資源照合、共通139/139・SS44全入力拡張49/49合格。詳細は0050・0101。非計測版は変更しない。実機・高水位は未実施。
 
 2026-12-10: 非計測SS44評価候補を[run 48449605347](https://github.com/hatolife/keycore/actions/runs/48449605347) に更新。詳細は[0101](0101-ss44-expansion-integration.md)。[手順書](../docs/m4-hardware-acceptance.md)のオフライン事前照合が合格しても、書込み・動作・実測はすべて未試験のまま。
+
+## 2026-12-10 評価候補と正規の初回試験
+
+[実機評価手順の非計測候補](../docs/m4-hardware-acceptance.md#2026-12-10-非計測ss44評価候補実機未実施) に最新の照合済みUF2/ELFと出所を固定した。まず試験専用SS44で通常の保存・切替・再起動、左右入力を確認し、計測版・電断試験とは記録を分ける。実機は未実施。

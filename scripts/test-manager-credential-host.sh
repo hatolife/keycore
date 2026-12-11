@@ -4,6 +4,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 : "${MBEDTLS_DIR:?Set MBEDTLS_DIR to the pinned public upstream Mbed TLS source}"
 : "${MBEDCRYPTO_LIB:?Set MBEDCRYPTO_LIB to libmbedcrypto built from the same source}"
 MBEDTLS_DIR=$(CDPATH= cd -- "$MBEDTLS_DIR" && pwd)
+MBEDCRYPTO_LIB=$(CDPATH= cd -- "$(dirname -- "$MBEDCRYPTO_LIB")" && pwd)/$(basename -- "$MBEDCRYPTO_LIB")
 # 上流の通常ビルドから生成した暗号ライブラリを使用する。製品用設定の検証とは分ける。
 . "$root/scripts/upstream-lock.sh"
 if [ "$(git -C "$MBEDTLS_DIR" rev-parse HEAD)" != "$MBEDTLS_REV" ]; then
@@ -24,4 +25,15 @@ for cxx in g++ clang++; do
 		"$cxx" -DKEYCORE_VAULT_TEST_MBEDTLS=1 -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/include" -I"$root/keycore/auth/secret" -I"$root/keycore/auth/oath" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -o "$work/oath-vault"
 		"$work/oath-vault"
 	done
+	# 実AEADとSS44 Masterを通す結合試験。通常ファームウェアの構成は変更しない。
+	ss44_work="$work/ss44-$cxx"
+	cmake -S "$root/keyboards/ss44" -B "$ss44_work" -G Ninja \
+		-DCMAKE_CXX_COMPILER="$cxx" -DKEYCORE_ROOT="$root/keycore" \
+		'-DKEYCORE_MODULES=debounce;keyboard_hid;layer;tap_hold;mod_tap;layer_tap;matrix;split;dynamic_keymap;configuration;storage_journal;tap_dance;nkro;combo;macro;one_shot;key_override' \
+		'-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie' \
+		-DCMAKE_EXE_LINKER_FLAGS=-no-pie \
+		-DKEYCORE_SS44_HISTORY_TEST_MBEDTLS_DIR="$MBEDTLS_DIR" \
+		-DKEYCORE_SS44_HISTORY_TEST_MBEDCRYPTO="$MBEDCRYPTO_LIB"
+	cmake --build "$ss44_work" --target ss44_compact_history_port_test
+	ctest --test-dir "$ss44_work" --output-on-failure --no-tests=error -R '^ss44_compact_history_port$'
 done

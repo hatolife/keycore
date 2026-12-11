@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560">
+<style>
+.w{fill:none;stroke:#007a33;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sy{fill:none;stroke:#7a1010;stroke-width:1.4}
+.sb{fill:#fff8c8;stroke:#7a1010;stroke-width:1.4}
+.ic{fill:#fff8c8;stroke:#7a1010;stroke-width:1.6}
+.pl{stroke:#7a1010;stroke-width:1.4}
+.p{fill:none;stroke:#7a1010;stroke-width:1.6}
+.nc{fill:none;stroke:#2255cc;stroke-width:1.4}
+.jn{fill:#007a33}
+.tg{fill:#fff;stroke:#007a33;stroke-width:1.2}
+.blk{fill:none;stroke:#8a98b0;stroke-width:1;stroke-dasharray:6 4}
+.fr{fill:none;stroke:#555;stroke-width:1.2}
+text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-serif}
+.t{font-size:11px;fill:#222}
+.ref{font-size:11px;font-weight:bold;fill:#1a3a8a}
+.val{font-size:10px;fill:#555}
+.pn{font-size:8px;fill:#777}
+.pt{font-size:9.5px;fill:#222}
+.pw{font-size:10px;fill:#7a1010}
+.tgt{font-size:10px;fill:#006020}
+.n{font-size:10px;fill:#888}
+.bt{font-size:11px;fill:#5a6a88;font-weight:bold}
+.tb1{font-size:13px;font-weight:bold;fill:#111}
+.tb2{font-size:12px;fill:#222}
+.tb3{font-size:9.5px;fill:#777}
+</style>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect class="fr" x="10" y="10" width="980" height="540"/>
+<rect class="fr" x="570" y="486" width="420" height="64"/>
+<text x="580" y="506" class="tb1">RP2350ss (SSS44) 回路図案  シート 4/6</text>
+<text x="580" y="526" class="tb2">QSPI フラッシュ U2・BOOTSEL（U1D）</text>
+<text x="580" y="543" class="tb3">製造不可・暫定。接続はpin-netlist-rgb-draft.txtと照合済み。</text>
+<rect class="blk" x="235" y="335" width="210" height="140" rx="6"/>
+<text x="243" y="469" class="bt" text-anchor="start">BOOTSEL R7/SW1</text>
+<rect class="ic" x="100" y="200" width="120" height="140"/>
+<text x="100" y="194" class="ref" text-anchor="start">U1D</text>
+<text x="134" y="194" class="val" text-anchor="start">RP2350A-A4 QSPI</text>
+<line class="pl" x1="240" y1="220" x2="220" y2="220"/>
+<text x="234" y="217" class="pn" text-anchor="end">59</text>
+<text x="215" y="223.5" class="pt" text-anchor="end">SD1</text>
+<line class="pl" x1="240" y1="240" x2="220" y2="240"/>
+<text x="234" y="237" class="pn" text-anchor="end">58</text>
+<text x="215" y="243.5" class="pt" text-anchor="end">SD2</text>
+<line class="pl" x1="240" y1="260" x2="220" y2="260"/>
+<text x="234" y="257" class="pn" text-anchor="end">57</text>
+<text x="215" y="263.5" class="pt" text-anchor="end">SD0</text>
+<line class="pl" x1="240" y1="280" x2="220" y2="280"/>
+<text x="234" y="277" class="pn" text-anchor="end">56</text>
+<text x="215" y="283.5" class="pt" text-anchor="end">SCLK</text>
+<line class="pl" x1="240" y1="300" x2="220" y2="300"/>
+<text x="234" y="297" class="pn" text-anchor="end">55</text>
+<text x="215" y="303.5" class="pt" text-anchor="end">SD3</text>
+<line class="pl" x1="240" y1="320" x2="220" y2="320"/>
+<text x="234" y="317" class="pn" text-anchor="end">60</text>
+<text x="215" y="323.5" class="pt" text-anchor="end">SS</text>
+<rect class="ic" x="620" y="200" width="140" height="140"/>
+<text x="620" y="172" class="ref" text-anchor="start">U2</text>
+<text x="646" y="172" class="val" text-anchor="start">W25Q128JVPIQ</text>
+<line class="pl" x1="600" y1="220" x2="620" y2="220"/>
+<text x="606" y="217" class="pn" text-anchor="start">2</text>
+<text x="625" y="223.5" class="pt" text-anchor="start">DO(IO1)</text>
+<line class="pl" x1="600" y1="240" x2="620" y2="240"/>
+<text x="606" y="237" class="pn" text-anchor="start">3</text>
+<text x="625" y="243.5" class="pt" text-anchor="start">IO2(/WP)</text>
+<line class="pl" x1="600" y1="260" x2="620" y2="260"/>
+<text x="606" y="257" class="pn" text-anchor="start">5</text>
+<text x="625" y="263.5" class="pt" text-anchor="start">DI(IO0)</text>
+<line class="pl" x1="600" y1="280" x2="620" y2="280"/>
+<text x="606" y="277" class="pn" text-anchor="start">6</text>
+<text x="625" y="283.5" class="pt" text-anchor="start">CLK</text>
+<line class="pl" x1="600" y1="300" x2="620" y2="300"/>
+<text x="606" y="297" class="pn" text-anchor="start">7</text>
+<text x="625" y="303.5" class="pt" text-anchor="start">IO3(/HOLD)</text>
+<line class="pl" x1="600" y1="320" x2="620" y2="320"/>
+<text x="606" y="317" class="pn" text-anchor="start">1</text>
+<text x="625" y="323.5" class="pt" text-anchor="start">/CS</text>
+<line class="pl" x1="690" y1="180" x2="690" y2="200"/>
+<text x="693" y="188" class="pn" text-anchor="start">8</text>
+<text x="690" y="212" class="pt" text-anchor="middle">VCC</text>
+<line class="pl" x1="670" y1="360" x2="670" y2="340"/>
+<text x="673" y="358" class="pn" text-anchor="start">4</text>
+<text x="670" y="335" class="pt" text-anchor="middle">GND</text>
+<line class="pl" x1="710" y1="360" x2="710" y2="340"/>
+<text x="713" y="358" class="pn" text-anchor="start">9</text>
+<text x="710" y="335" class="pt" text-anchor="middle">EP</text>
+<polyline class="w" points="240,220 600,220"/>
+<text x="248" y="217" class="n" text-anchor="start">QSPI_SD1</text>
+<polyline class="w" points="240,240 600,240"/>
+<text x="248" y="237" class="n" text-anchor="start">QSPI_SD2</text>
+<polyline class="w" points="240,260 600,260"/>
+<text x="248" y="257" class="n" text-anchor="start">QSPI_SD0</text>
+<polyline class="w" points="240,280 600,280"/>
+<text x="248" y="277" class="n" text-anchor="start">QSPI_SCLK</text>
+<polyline class="w" points="240,300 600,300"/>
+<text x="248" y="297" class="n" text-anchor="start">QSPI_SD3</text>
+<polyline class="sy" points="350,320 368,320"/>
+<polyline class="sy" points="392,320 410,320"/>
+<polygon class="sb" points="368,315 392,315 392,325 368,325"/>
+<text x="380" y="308" class="ref" text-anchor="middle">R6</text>
+<text x="380" y="340" class="val" text-anchor="middle">0R</text>
+<polyline class="w" points="240,320 350,320"/>
+<polyline class="w" points="410,320 600,320"/>
+<text x="520" y="316" class="n" text-anchor="middle">FLASH_CS</text>
+<polyline class="sy" points="270,320 270,338"/>
+<polyline class="sy" points="270,362 270,380"/>
+<polygon class="sb" points="265,338 265,362 275,362 275,338"/>
+<text x="259" y="349" class="ref" text-anchor="end">R7</text>
+<text x="259" y="361" class="val" text-anchor="end">1k</text>
+<polyline class="sy" points="270,380 270,400"/>
+<polyline class="sy" points="270,420 270,440"/>
+<circle class="sy" cx="270" cy="400" r="2.2"/>
+<circle class="sy" cx="270" cy="420" r="2.2"/>
+<polyline class="sy" points="261,402 261,418"/>
+<polyline class="sy" points="261,410 267,410"/>
+<text x="259" y="409" class="ref" text-anchor="end">SW1</text>
+<text x="259" y="421" class="val" text-anchor="end">TS-1088-AR02016</text>
+<polyline class="w" points="270,440 270,450"/>
+<g transform="translate(270,450) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<polyline class="w" points="270,380 300,380"/>
+<polygon class="tg" points="300,380 306,373 363.6,373 363.6,387 306,387"/>
+<text x="309" y="383" class="tgt" text-anchor="start">USB_BOOT</text>
+<line class="sy" x1="330" y1="320" x2="330" y2="331"/>
+<circle class="sy" cx="330" cy="331" r="4"/>
+<text x="337" y="334" class="ref" text-anchor="start">TP8</text>
+<polyline class="sy" points="500,380 500,362"/>
+<polyline class="sy" points="500,338 500,320"/>
+<polygon class="sb" points="505,362 505,338 495,338 495,362"/>
+<text x="511" y="349" class="ref" text-anchor="start">R11</text>
+<text x="511" y="361" class="val" text-anchor="start">10k DNP</text>
+<polyline class="w" points="500,380 500,390"/>
+<g transform="translate(500,390) rotate(180)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="500" y="410" class="pw" text-anchor="middle">3V3</text>
+<polyline class="w" points="690,180 690,140 800,140"/>
+<g transform="translate(690,140) rotate(0)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="690" y="128" class="pw" text-anchor="middle">3V3</text>
+<polyline class="sy" points="800,140 800,167"/>
+<polyline class="sy" points="800,173 800,200"/>
+<polyline class="sy" points="791,167 809,167"/>
+<polyline class="sy" points="791,173 809,173"/>
+<text x="811" y="169" class="ref" text-anchor="start">C17</text>
+<text x="811" y="181" class="val" text-anchor="start">100n</text>
+<polyline class="w" points="800,200 800,210"/>
+<g transform="translate(800,210) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<polyline class="w" points="670,360 690,360 710,360"/>
+<g transform="translate(690,360) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<circle class="jn" cx="270" cy="320" r="3"/>
+<circle class="jn" cx="270" cy="380" r="3"/>
+<circle class="jn" cx="330" cy="320" r="3"/>
+<circle class="jn" cx="500" cy="320" r="3"/>
+</svg>

@@ -2,6 +2,7 @@
 # 生成された設定画面を実DOMで検証する。HTTP操作は模擬し、実機の受入とは区別する。
 import base64
 import hashlib
+import os
 from pathlib import Path
 import re
 from playwright.sync_api import sync_playwright, expect
@@ -17,7 +18,7 @@ def main():
 	assert 'styleHash[]="'+digest+'"' in generated
 	assert style == (ROOT/'configurator/manager-configuration.css').read_text(encoding='utf-8')
 	with sync_playwright() as playwright:
-		browser = playwright.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+		browser = playwright.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'), args=['--no-sandbox'])
 		# CSPを適用した静的試験で、一致するCSSだけが有効になることを確認する。
 		policy = browser.new_page()
 		policy.set_content('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'sha256-'+digest+'\'"><style>'+style+'</style><style>main{display:none}</style><main><div id="editor"></div></main>')
@@ -34,6 +35,20 @@ def main():
 		page.get_by_role('button',name='現用設定を読み込む').click()
 		page.get_by_role('status').wait_for()
 		assert '現用RAM設定を取得' in page.get_by_role('status').inner_text()
+		# 実際の File オブジェクトの stream() で選択ファイルを読み込む。
+		group = page.get_by_role('navigation',name='設定区分')
+		group.get_by_role('button',name='インポート',exact=True).click()
+		file_input = page.locator('input[type=file]')
+		read_file = page.get_by_role('button',name='KCHIを編集候補に読み込む')
+		data = bytes(page.evaluate('Array.from(window.fixture)'))
+		file_input.set_input_files(dict(name='ss44.kchi',mimeType='application/octet-stream',buffer=data))
+		read_file.click()
+		expect(page.get_by_role('status')).to_have_text('変更なし。')
+		file_input.set_input_files(dict(name='broken.kchi',mimeType='application/octet-stream',buffer=b'X'+data[1:]))
+		read_file.click()
+		expect(page.get_by_role('status')).to_have_text('KCHIが不正です。')
+		expect(page.get_by_role('button',name='変更を予約')).to_be_disabled()
+		group.get_by_role('button',name='キーマップ',exact=True).click()
 		# 共通ボード配置の44個のIDが一度ずつ表示され、選択操作は候補編集のみである。
 		keys = page.locator('.key-layout [data-key-id]')
 		assert keys.count() == 44

@@ -1,4 +1,5 @@
 """復元元ファイルの実DOM操作と選択式復元クライアントを検証する。"""
+import os
 from pathlib import Path
 import unittest
 
@@ -11,7 +12,7 @@ class HistoryRestoreUiTest(unittest.TestCase):
 	def setUp(self):
 		self.pw = sync_playwright().start()
 		self.addCleanup(self.pw.stop)
-		self.browser = self.pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+		self.browser = self.pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'), args=['--no-sandbox'])
 		self.addCleanup(self.browser.close)
 		self.page = self.browser.new_page()
 		self.page.set_content('<main id="restore"></main>')
@@ -80,6 +81,29 @@ class HistoryRestoreUiTest(unittest.TestCase):
 		prepare.click()
 		expect(p.get_by_role('status')).to_contain_text('差分を確認')
 		self.assertEqual(p.evaluate('calls'),['prepare'])
+
+	def test_close_during_key_stream(self):
+		p=self.page
+		self.fill('key')
+		# Native File inputs are used; keep only the key stream pending to model slow storage.
+		p.evaluate("""()=>{
+			const original=File.prototype.stream;
+			window.keyReads=window.keyCancelled=0;window.keyChunk=Uint8Array.of(197);
+			File.prototype.stream=function(){
+				if(this.name!=='test.key')return original.call(this);
+				return new ReadableStream({
+					start(c){c.enqueue(keyChunk);++window.keyReads;},
+					cancel(){++window.keyCancelled;}
+				});
+			};
+		}""")
+		p.get_by_role('button',name='復元候補を取得').click()
+		p.wait_for_function('keyReads===1&&keyChunk[0]===0')
+		p.evaluate('ui.clear()')
+		expect(p.locator('#restore')).to_be_empty()
+		p.wait_for_function('keyCancelled===1')
+		self.assertEqual(p.evaluate('calls'),[])
+		self.assertEqual(p.evaluate('buffers.length'),0)
 
 	def test_unknown_reservation_requires_reconnect(self):
 		p=self.page

@@ -70,9 +70,32 @@ tar -xf openpgp-6.3.3.tgz
 KEYCORE_OPENPGP_JS="$PWD/package/dist/openpgp.min.js" node tests/recovery_crypto.js
 KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_page.py
 KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_file.py
+# GnuPGのない環境で、実ブラウザー内の暗号処理と入出力だけを検証する場合:
+KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_file.py --browser-only
 ```
 
-固定版のブラウザー用JSとGnuPGの相互運用をNode.jsで確認済み。Chromiumの画面/CSP試験は模擬暗号アダプターで確認済み。実ファイル起動の試験は現行の試験環境の管理者ポリシーにより未完了。正式配布前に実ブラウザー/Windowsでの動作・通信なしの検証、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
+固定版のブラウザー用JSとGnuPGの相互運用は引数なしの試験で確認する。Chromiumの画面/CSP試験は模擬暗号、file://試験は固定OpenPGP.jsによる実暗号を使う。`--browser-only` はLinux Chromiumで、ダウンロード、秘密鍵での再読込み、通信なしまで検証済み。GnuPG相互運用の代わりにはしない。正式配布前にWindowsでの実行と、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
+
+Linuxの全体回帰に実ブラウザーとGnuPGの往復を含める場合は `KEYCORE_REQUIRE_GPG_BROWSER=1` と `KEYCORE_OPENPGP_PACKAGE` を設定して `sh scripts/test-local.sh all` を実行する。無指定ではブラウザー内だけを検証し、GnuPG相互運用をSKIPと表示する。限定試験を再実行する場合は上記の `test_recovery_file.py` をオプションなしで実行する。試験用の使い捨て鍵リングを使用する。
+
+gpg-agentを起動できないLinuxでも、GnuPGで試験公開鍵宛てに暗号化し、復旧HTMLで開く片方向だけは確認できる。
+
+```sh
+KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_file.py --gpg-public-encrypt-only --report ./recovery-gpg-public.json
+```
+
+報告値 `PUBLIC_ENCRYPT_ONLY_PASS` は公開鍵暗号化のGnuPG → Chromiumだけを示す。GnuPG側の復号・パスフレーズ暗号化や `KEYCORE_REQUIRE_GPG_BROWSER=1` の代替にはならない。
+
+Windowsネイティブの実行確認（PowerShell、リポジトリ直下、固定パッケージを配置してから）:
+
+```powershell
+py -m pip install playwright
+py -m playwright install chromium
+$env:KEYCORE_OPENPGP_PACKAGE = (Resolve-Path .\openpgp-6.3.3.tgz).Path
+py .\tests\test_recovery_file.py --browser-only --require-windows --report .\recovery-windows.json
+```
+
+このWindows手順はブラウザー内の試験。Linux/WSLからは実行を拒否し、全項目合格時のみOS・Chromium版・復旧HTMLのSHA-256・GnuPG試験範囲をJSONへ記録する。報告には試験鍵・パスフレーズ・ユーザーのファイルパスを含めない。GnuPGとの往復は別に記録する。ブラウザーポリシーが `file://` を禁止する場合は未確認とし、回避しない。
 
 ## PCパスワード生成（評価版）
 

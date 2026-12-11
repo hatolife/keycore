@@ -1,5 +1,6 @@
 import unittest
 import hashlib
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from test_recovery_inventory_ui import record
@@ -11,7 +12,7 @@ class RevocationTest(unittest.TestCase):
 	def setUp(self):
 		self.pw = sync_playwright().start()
 		self.addCleanup(self.pw.stop)
-		self.browser = self.pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+		self.browser = self.pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'), args=['--no-sandbox'])
 		self.addCleanup(self.browser.close)
 		self.page = self.browser.new_page()
 		self.page.set_content('<main></main>')
@@ -193,6 +194,44 @@ class RevocationTest(unittest.TestCase):
 		self.page.wait_for_function('released&&cipher.every(x=>x===0)')
 		self.assertEqual(self.page.locator('main').inner_text(),'')
 		self.assertTrue(self.page.evaluate('plain.every(x=>x===0)'))
+
+	def test_progress_read_stops_without_replacing_existing_state(self):
+		self.enable_progress()
+		self.set_progress('checking')
+		self.page.evaluate("""()=>{
+			window.cancelledReads=0;window.progressChunk=null;
+			File.prototype.stream=function(){
+				const name=this.name,size=this.size;
+				return new ReadableStream({
+					start(c){window.progressChunk=new Uint8Array(name==='long.pgp'?size+1:1).fill(3);c.enqueue(progressChunk);if(name==='short.pgp')c.close();},
+					cancel(){++window.cancelledReads;}
+				});
+			};
+		}""")
+		load=self.page.get_by_role('button',name='進捗を復号して置換')
+
+		def start(name):
+			self.page.evaluate('window.progressChunk=null')
+			self.page.get_by_label('暗号化進捗ファイル').set_input_files(dict(name=name,mimeType='application/octet-stream',buffer=b'test'))
+			self.page.get_by_label('進捗ファイルのパスフレーズ').fill('test-long-password')
+			self.page.get_by_label('現在の台帳への進捗置換を確認した').check()
+			load.click()
+			self.page.wait_for_function('progressChunk?.every(x=>x===0)')
+
+		for name in ['short.pgp','long.pgp']:
+			start(name)
+			self.page.wait_for_function('!document.querySelector("fieldset button").disabled')
+			self.assertEqual(self.rows.first.get_by_role('combobox').input_value(),'checking')
+		self.assertEqual(self.page.evaluate('cancelledReads'),1)
+		start('slow.pgp')
+		self.set_progress('deferred')
+		self.page.wait_for_function('cancelledReads===2 && !document.querySelector("fieldset button").disabled')
+		self.assertEqual(self.rows.first.get_by_role('combobox').input_value(),'deferred')
+		start('slow.pgp')
+		self.page.evaluate('dispose()')
+		self.page.wait_for_function('cancelledReads===3')
+		self.assertEqual(self.page.locator('main').inner_text(),'')
+		self.assertTrue(self.page.evaluate('typeof importedCipher==="undefined"'))
 
 if __name__ == '__main__':
 	unittest.main()

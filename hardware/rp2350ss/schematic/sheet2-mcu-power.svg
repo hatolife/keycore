@@ -1,0 +1,277 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="640" viewBox="0 0 1300 640">
+<style>
+.w{fill:none;stroke:#007a33;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sy{fill:none;stroke:#7a1010;stroke-width:1.4}
+.sb{fill:#fff8c8;stroke:#7a1010;stroke-width:1.4}
+.ic{fill:#fff8c8;stroke:#7a1010;stroke-width:1.6}
+.pl{stroke:#7a1010;stroke-width:1.4}
+.p{fill:none;stroke:#7a1010;stroke-width:1.6}
+.nc{fill:none;stroke:#2255cc;stroke-width:1.4}
+.jn{fill:#007a33}
+.tg{fill:#fff;stroke:#007a33;stroke-width:1.2}
+.blk{fill:none;stroke:#8a98b0;stroke-width:1;stroke-dasharray:6 4}
+.fr{fill:none;stroke:#555;stroke-width:1.2}
+text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-serif}
+.t{font-size:11px;fill:#222}
+.ref{font-size:11px;font-weight:bold;fill:#1a3a8a}
+.val{font-size:10px;fill:#555}
+.pn{font-size:8px;fill:#777}
+.pt{font-size:9.5px;fill:#222}
+.pw{font-size:10px;fill:#7a1010}
+.tgt{font-size:10px;fill:#006020}
+.n{font-size:10px;fill:#888}
+.bt{font-size:11px;fill:#5a6a88;font-weight:bold}
+.tb1{font-size:13px;font-weight:bold;fill:#111}
+.tb2{font-size:12px;fill:#222}
+.tb3{font-size:9.5px;fill:#777}
+</style>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect class="fr" x="10" y="10" width="1280" height="620"/>
+<rect class="fr" x="870" y="566" width="420" height="64"/>
+<text x="880" y="586" class="tb1">RP2350ss (SSS44) 回路図案  シート 2/6</text>
+<text x="880" y="606" class="tb2">RP2350A 電源系（U1B）・内蔵降圧レギュレータ・バイパス</text>
+<text x="880" y="623" class="tb3">製造不可・暫定。接続はpin-netlist-rgb-draft.txtと照合済み。</text>
+<rect class="blk" x="40" y="60" width="480" height="140" rx="6"/>
+<text x="48" y="194" class="bt" text-anchor="start">3V3 バイパスコンデンサ（C4, C7〜C15）</text>
+<rect class="blk" x="800" y="150" width="230" height="190" rx="6"/>
+<text x="808" y="334" class="bt" text-anchor="start">VREG_AVDD フィルタ R5/C6</text>
+<rect class="blk" x="800" y="390" width="450" height="160" rx="6"/>
+<text x="808" y="544" class="bt" text-anchor="start">内蔵DC-DC出力 L1 → 1V1 とバイパス</text>
+<rect class="ic" x="560" y="200" width="200" height="320"/>
+<text x="560" y="194" class="ref" text-anchor="start">U1B</text>
+<text x="594" y="194" class="val" text-anchor="start">RP2350A-A4 電源</text>
+<line class="pl" x1="540" y1="220" x2="560" y2="220"/>
+<text x="546" y="217" class="pn" text-anchor="start">1</text>
+<text x="565" y="223.5" class="pt" text-anchor="start">IOVDD</text>
+<line class="pl" x1="540" y1="240" x2="560" y2="240"/>
+<text x="546" y="237" class="pn" text-anchor="start">11</text>
+<text x="565" y="243.5" class="pt" text-anchor="start">IOVDD</text>
+<line class="pl" x1="540" y1="260" x2="560" y2="260"/>
+<text x="546" y="257" class="pn" text-anchor="start">20</text>
+<text x="565" y="263.5" class="pt" text-anchor="start">IOVDD</text>
+<line class="pl" x1="540" y1="280" x2="560" y2="280"/>
+<text x="546" y="277" class="pn" text-anchor="start">30</text>
+<text x="565" y="283.5" class="pt" text-anchor="start">IOVDD</text>
+<line class="pl" x1="540" y1="300" x2="560" y2="300"/>
+<text x="546" y="297" class="pn" text-anchor="start">38</text>
+<text x="565" y="303.5" class="pt" text-anchor="start">IOVDD</text>
+<line class="pl" x1="540" y1="320" x2="560" y2="320"/>
+<text x="546" y="317" class="pn" text-anchor="start">45</text>
+<text x="565" y="323.5" class="pt" text-anchor="start">IOVDD</text>
+<line class="pl" x1="540" y1="340" x2="560" y2="340"/>
+<text x="546" y="337" class="pn" text-anchor="start">44</text>
+<text x="565" y="343.5" class="pt" text-anchor="start">ADC_AVDD</text>
+<line class="pl" x1="540" y1="360" x2="560" y2="360"/>
+<text x="546" y="357" class="pn" text-anchor="start">53</text>
+<text x="565" y="363.5" class="pt" text-anchor="start">USB_OTP_VDD</text>
+<line class="pl" x1="540" y1="380" x2="560" y2="380"/>
+<text x="546" y="377" class="pn" text-anchor="start">54</text>
+<text x="565" y="383.5" class="pt" text-anchor="start">QSPI_IOVDD</text>
+<line class="pl" x1="540" y1="400" x2="560" y2="400"/>
+<text x="546" y="397" class="pn" text-anchor="start">49</text>
+<text x="565" y="403.5" class="pt" text-anchor="start">VREG_VIN</text>
+<line class="pl" x1="540" y1="440" x2="560" y2="440"/>
+<text x="546" y="437" class="pn" text-anchor="start">6</text>
+<text x="565" y="443.5" class="pt" text-anchor="start">DVDD</text>
+<line class="pl" x1="540" y1="460" x2="560" y2="460"/>
+<text x="546" y="457" class="pn" text-anchor="start">23</text>
+<text x="565" y="463.5" class="pt" text-anchor="start">DVDD</text>
+<line class="pl" x1="540" y1="480" x2="560" y2="480"/>
+<text x="546" y="477" class="pn" text-anchor="start">39</text>
+<text x="565" y="483.5" class="pt" text-anchor="start">DVDD</text>
+<line class="pl" x1="540" y1="500" x2="560" y2="500"/>
+<text x="546" y="497" class="pn" text-anchor="start">50</text>
+<text x="565" y="503.5" class="pt" text-anchor="start">VREG_FB</text>
+<line class="pl" x1="780" y1="240" x2="760" y2="240"/>
+<text x="774" y="237" class="pn" text-anchor="end">46</text>
+<text x="755" y="243.5" class="pt" text-anchor="end">VREG_AVDD</text>
+<line class="pl" x1="780" y1="440" x2="760" y2="440"/>
+<text x="774" y="437" class="pn" text-anchor="end">48</text>
+<text x="755" y="443.5" class="pt" text-anchor="end">VREG_LX</text>
+<line class="pl" x1="780" y1="480" x2="760" y2="480"/>
+<text x="774" y="477" class="pn" text-anchor="end">47</text>
+<text x="755" y="483.5" class="pt" text-anchor="end">VREG_PGND</text>
+<line class="pl" x1="780" y1="500" x2="760" y2="500"/>
+<text x="774" y="497" class="pn" text-anchor="end">61</text>
+<text x="755" y="503.5" class="pt" text-anchor="end">GND(EP)</text>
+<polyline class="w" points="540,220 520,220"/>
+<polyline class="w" points="540,240 520,240"/>
+<polyline class="w" points="540,260 520,260"/>
+<polyline class="w" points="540,280 520,280"/>
+<polyline class="w" points="540,300 520,300"/>
+<polyline class="w" points="540,320 520,320"/>
+<polyline class="w" points="540,340 520,340"/>
+<polyline class="w" points="540,360 520,360"/>
+<polyline class="w" points="540,380 520,380"/>
+<polyline class="w" points="540,400 520,400"/>
+<polyline class="w" points="60,100 520,100 520,400"/>
+<g transform="translate(60,100) rotate(0)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="60" y="88" class="pw" text-anchor="middle">3V3</text>
+<polyline class="sy" points="100,100 100,127"/>
+<polyline class="sy" points="100,133 100,160"/>
+<polyline class="sy" points="91,127 109,127"/>
+<polyline class="sy" points="91,133 109,133"/>
+<text x="111" y="129" class="ref" text-anchor="start">C4</text>
+<text x="111" y="141" class="val" text-anchor="start">4.7u</text>
+<polyline class="sy" points="140,100 140,127"/>
+<polyline class="sy" points="140,133 140,160"/>
+<polyline class="sy" points="131,127 149,127"/>
+<polyline class="sy" points="131,133 149,133"/>
+<text x="151" y="129" class="ref" text-anchor="start">C7</text>
+<text x="151" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="180,100 180,127"/>
+<polyline class="sy" points="180,133 180,160"/>
+<polyline class="sy" points="171,127 189,127"/>
+<polyline class="sy" points="171,133 189,133"/>
+<text x="191" y="129" class="ref" text-anchor="start">C8</text>
+<text x="191" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="220,100 220,127"/>
+<polyline class="sy" points="220,133 220,160"/>
+<polyline class="sy" points="211,127 229,127"/>
+<polyline class="sy" points="211,133 229,133"/>
+<text x="231" y="129" class="ref" text-anchor="start">C9</text>
+<text x="231" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="260,100 260,127"/>
+<polyline class="sy" points="260,133 260,160"/>
+<polyline class="sy" points="251,127 269,127"/>
+<polyline class="sy" points="251,133 269,133"/>
+<text x="271" y="129" class="ref" text-anchor="start">C10</text>
+<text x="271" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="300,100 300,127"/>
+<polyline class="sy" points="300,133 300,160"/>
+<polyline class="sy" points="291,127 309,127"/>
+<polyline class="sy" points="291,133 309,133"/>
+<text x="311" y="129" class="ref" text-anchor="start">C11</text>
+<text x="311" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="340,100 340,127"/>
+<polyline class="sy" points="340,133 340,160"/>
+<polyline class="sy" points="331,127 349,127"/>
+<polyline class="sy" points="331,133 349,133"/>
+<text x="351" y="129" class="ref" text-anchor="start">C12</text>
+<text x="351" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="380,100 380,127"/>
+<polyline class="sy" points="380,133 380,160"/>
+<polyline class="sy" points="371,127 389,127"/>
+<polyline class="sy" points="371,133 389,133"/>
+<text x="391" y="129" class="ref" text-anchor="start">C13</text>
+<text x="391" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="420,100 420,127"/>
+<polyline class="sy" points="420,133 420,160"/>
+<polyline class="sy" points="411,127 429,127"/>
+<polyline class="sy" points="411,133 429,133"/>
+<text x="431" y="129" class="ref" text-anchor="start">C14</text>
+<text x="431" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="460,100 460,127"/>
+<polyline class="sy" points="460,133 460,160"/>
+<polyline class="sy" points="451,127 469,127"/>
+<polyline class="sy" points="451,133 469,133"/>
+<text x="471" y="129" class="ref" text-anchor="start">C15</text>
+<text x="471" y="141" class="val" text-anchor="start">100n</text>
+<polyline class="w" points="60,160 460,160"/>
+<g transform="translate(60,160) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<polyline class="w" points="540,440 520,440"/>
+<polyline class="w" points="540,460 520,460"/>
+<polyline class="w" points="540,480 520,480"/>
+<polyline class="w" points="540,500 520,500"/>
+<polyline class="w" points="520,440 520,500"/>
+<polyline class="w" points="520,440 470,440"/>
+<g transform="translate(470,440) rotate(270)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="458" y="443" class="pw" text-anchor="end">1V1</text>
+<text x="150" y="470" class="n" text-anchor="start">DVDD(1V1)・VREG_FBは内蔵DC-DCの出力に接続</text>
+<polyline class="sy" points="840,180 840,198"/>
+<polyline class="sy" points="840,222 840,240"/>
+<polygon class="sb" points="835,198 835,222 845,222 845,198"/>
+<text x="851" y="209" class="ref" text-anchor="start">R5</text>
+<text x="851" y="221" class="val" text-anchor="start">33R</text>
+<polyline class="sy" points="960,240 960,267"/>
+<polyline class="sy" points="960,273 960,300"/>
+<polyline class="sy" points="951,267 969,267"/>
+<polyline class="sy" points="951,273 969,273"/>
+<text x="971" y="269" class="ref" text-anchor="start">C6</text>
+<text x="971" y="281" class="val" text-anchor="start">4.7u</text>
+<polyline class="w" points="780,240 960,240"/>
+<polyline class="w" points="840,180 840,170"/>
+<g transform="translate(840,170) rotate(0)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="840" y="158" class="pw" text-anchor="middle">3V3</text>
+<polyline class="w" points="960,300 960,310"/>
+<g transform="translate(960,310) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<text x="880" y="236" class="n" text-anchor="start">VREG_AVDD</text>
+<polyline class="sy" points="890,440 872,440"/>
+<polyline class="sy" points="848,440 830,440"/>
+<path class="sy" d="M872,440 C872,447 866,447 866,440 C866,447 860,447 860,440 C860,447 854,447 854,440 C854,447 848,447 848,440"/>
+<text x="860" y="428" class="ref" text-anchor="middle">L1</text>
+<text x="860" y="460" class="val" text-anchor="middle">AOTA-B201610S3R3-101-T / 3.3uH</text>
+<polyline class="w" points="780,440 830,440"/>
+<polyline class="w" points="890,440 1220,440"/>
+<polyline class="sy" points="950,440 950,467"/>
+<polyline class="sy" points="950,473 950,500"/>
+<polyline class="sy" points="941,467 959,467"/>
+<polyline class="sy" points="941,473 959,473"/>
+<text x="961" y="469" class="ref" text-anchor="start">C5</text>
+<text x="961" y="481" class="val" text-anchor="start">4.7u</text>
+<polyline class="sy" points="1010,440 1010,467"/>
+<polyline class="sy" points="1010,473 1010,500"/>
+<polyline class="sy" points="1001,467 1019,467"/>
+<polyline class="sy" points="1001,473 1019,473"/>
+<text x="1021" y="469" class="ref" text-anchor="start">C16</text>
+<text x="1021" y="481" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="1070,440 1070,467"/>
+<polyline class="sy" points="1070,473 1070,500"/>
+<polyline class="sy" points="1061,467 1079,467"/>
+<polyline class="sy" points="1061,473 1079,473"/>
+<text x="1081" y="469" class="ref" text-anchor="start">C24</text>
+<text x="1081" y="481" class="val" text-anchor="start">100n</text>
+<polyline class="sy" points="1130,440 1130,467"/>
+<polyline class="sy" points="1130,473 1130,500"/>
+<polyline class="sy" points="1121,467 1139,467"/>
+<polyline class="sy" points="1121,473 1139,473"/>
+<text x="1141" y="469" class="ref" text-anchor="start">C18</text>
+<text x="1141" y="481" class="val" text-anchor="start">4.7u / DVDD23</text>
+<polyline class="w" points="950,500 1130,500"/>
+<g transform="translate(1040,500) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<g transform="translate(1220,440) rotate(90)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
+<text x="1232" y="443" class="pw" text-anchor="start">1V1</text>
+<polyline class="w" points="780,480 800,480"/>
+<polyline class="w" points="780,500 800,500"/>
+<polyline class="w" points="800,480 800,520"/>
+<g transform="translate(800,520) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<circle class="jn" cx="100" cy="100" r="3"/>
+<circle class="jn" cx="100" cy="160" r="3"/>
+<circle class="jn" cx="140" cy="100" r="3"/>
+<circle class="jn" cx="140" cy="160" r="3"/>
+<circle class="jn" cx="180" cy="100" r="3"/>
+<circle class="jn" cx="180" cy="160" r="3"/>
+<circle class="jn" cx="220" cy="100" r="3"/>
+<circle class="jn" cx="220" cy="160" r="3"/>
+<circle class="jn" cx="260" cy="100" r="3"/>
+<circle class="jn" cx="260" cy="160" r="3"/>
+<circle class="jn" cx="300" cy="100" r="3"/>
+<circle class="jn" cx="300" cy="160" r="3"/>
+<circle class="jn" cx="340" cy="100" r="3"/>
+<circle class="jn" cx="340" cy="160" r="3"/>
+<circle class="jn" cx="380" cy="100" r="3"/>
+<circle class="jn" cx="380" cy="160" r="3"/>
+<circle class="jn" cx="420" cy="100" r="3"/>
+<circle class="jn" cx="420" cy="160" r="3"/>
+<circle class="jn" cx="460" cy="100" r="3"/>
+<circle class="jn" cx="520" cy="220" r="3"/>
+<circle class="jn" cx="520" cy="240" r="3"/>
+<circle class="jn" cx="520" cy="260" r="3"/>
+<circle class="jn" cx="520" cy="280" r="3"/>
+<circle class="jn" cx="520" cy="300" r="3"/>
+<circle class="jn" cx="520" cy="320" r="3"/>
+<circle class="jn" cx="520" cy="340" r="3"/>
+<circle class="jn" cx="520" cy="360" r="3"/>
+<circle class="jn" cx="520" cy="380" r="3"/>
+<circle class="jn" cx="520" cy="440" r="3"/>
+<circle class="jn" cx="520" cy="460" r="3"/>
+<circle class="jn" cx="520" cy="480" r="3"/>
+<circle class="jn" cx="800" cy="500" r="3"/>
+<circle class="jn" cx="840" cy="240" r="3"/>
+<circle class="jn" cx="950" cy="440" r="3"/>
+<circle class="jn" cx="1010" cy="440" r="3"/>
+<circle class="jn" cx="1010" cy="500" r="3"/>
+<circle class="jn" cx="1070" cy="440" r="3"/>
+<circle class="jn" cx="1070" cy="500" r="3"/>
+<circle class="jn" cx="1130" cy="440" r="3"/>
+</svg>

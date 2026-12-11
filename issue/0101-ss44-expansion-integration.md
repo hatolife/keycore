@@ -256,3 +256,25 @@ KCH v2・履歴48KiBの更新境界3,099ブロック、独立8/16KiBスタック
 通常製品へ移す前の生成ゲートとして、KCH v2評価構成の生成時とWSL集約時に、UF2のFlashページを同一ビルドELFの物理ロードデータに照合する。Flash上のRAM初期値とページ内のゼロ埋めを含み、異なるペイロード・欠落・余分なページを拒否する。照合失敗時はWSLの `latest` を更新しない。オフライン評価ZIPでも同じ検査を行う。
 
 非計測評価run 48449605347の実UF2/ELFで合格。ELFのロードデータを1バイトだけ変え、Flash/RAM資源JSONが同一のままでも異なるUF2/ELFを拒否することを確認。オフラインZIP10件、ELF9件、WSL模擬7件（取り違え時の `latest` 保持を含む）、直接生成入口の回帰とissue索引整合も確認。通常製品の既定・保存形式・機密機能の公開条件は変更していない。実機受入は0113に残る。
+
+生成ゲート追加後の[run 48453351644](https://github.com/hatolife/keycore/actions/runs/48453351644)は成功。対象main `381bc0dcdb24d126b82df941f4beea8338551090`、生成 `b1fde8dd83a35540db50f26bc7034090ed85ee7f`、[評価ZIP](https://github.com/hatolife/keycore/actions/runs/48453351644/artifacts/16358126472)。ZIP SHA-256 `d005f8b4c36bf7df70d99ac755395632480f0066dbb9e48ad8d79f3a527be462`、UF2 `1e6b0856c288d85502a7807a75b91226ba810ad27042da5fd888df891df72f89`、ELF `f775589509aa640b4fd51bbbeee3fe76487b03b6eea2fb0db503aff5e9769d64`。実生成物のロード内容一致、48KiB境界3,100ブロック、独立8/16KiBスタック、資源再計算に合格。Flash 793,600/999,424 B、ALLOC RAM 237,788/270,336 B。非計測評価版であり実機未試験。
+
+応答長検査後の[run 48459524173](https://github.com/hatolife/keycore/actions/runs/48459524173)は成功。対象main `4d09ea0c3d2b5d6c9d95714efa7986184177b649`、生成 `842fb1b83c7c6114d7e64f180921954e6da21baf`、評価ZIP artifact 16358979795。ZIP SHA-256 `c90393326c9eff3502c5cdb9d53352e133d816eab3b69a4429c36f229e669ceb`、UF2 `5e0f6b4d2bf2c6117bf1337c52aa471b5c860b02ba85391dbec35627c8b9a9ae`、ELF `59dc62d394a89b99a8fc7c3bff382e61acaf265288c17dc5049aa79b3f2dd7ee`。UF2/ELF実ロード内容一致、48KiB境界3,103ブロック、独立8/16KiBスタック・資源値を照合。Flash 794,368/999,424 B、ALLOC RAM 237,788/270,336 B。非計測評価版であり通常製品版・実機合格ではない。
+
+結果コード検証後の[run 48466755609](https://github.com/hatolife/keycore/actions/runs/48466755609)は成功。対象main `f17417eeaa638c9bf76d059c1cbdd563592f92d9`、生成 `92a888913c736622f7cb3dedd3bb9628a35d4c01`、評価ZIP artifact 16364106607。ZIP SHA-256 `0252dcb47106ca535fe001256549051848fcb90471034915dfb48539bcb0ee6d`、UF2 `59fd059810e9d6cda832be8346e1a6e7955fa48080ab16b2a3fe6a8c89266189`、ELF `a1698790d0b47d1f78cc83acaeeee2c1ce3398dfc55824d24b9baf5f56d477ab`。UF2/ELF実ロード内容、48KiB境界3,105ブロック、8/16KiB独立スタック・資源値を照合。Flash 794,880/999,424 B、ALLOC RAM 237,788/270,336 B。非計測評価版。書込み・実機試験は未実施。
+
+KCHIファイル読取り変更後の[run 48467892616](https://github.com/hatolife/keycore/actions/runs/48467892616)は成功。対象main `ddd3b09a60e533b6b8027f9826ba51b5e265d153`、生成 `1d38cc378e9284609c2e0e322374536f54b09233`、評価ZIP artifact 16364881652。ZIP SHA-256 `485da090e9065ac030711e85835d272b247166650cb2f15f1c4ac7efe44d68b2`、UF2 `f89fd43c2a18784a9bc44a75b00b8755f30a03c46fbedce12111f19027db5585`、ELF `b812eaf12135a74034077b171a6034bcb866461fa680dfdfd8f629b0cdda848f`。UF2/ELF実ロード内容、48KiB境界3108ブロック、8/16KiBスタック、Flash 795648/999424 B・ALLOC RAM 237788/270336 Bを照合。非計測版で、書込み・実機受入は未実施。
+
+## 2026-12-10 固定依存・ホスト統合の再確認
+
+main 34dc2dfを基点として復旧画面とSS44生成手順を更新した作業ツリーで、GCC厳格警告の共通139件、SS44既定42件、全入力拡張49件（計230件）が合格。ホスト一括スクリプトはGnuPGの試験鍵生成で停止し、後続の独立検査を別実行して合格（既存の条件付きskipあり）。一括試験全体の合格ではない。
+
+固定Mbed TLS 068ff080（tree 3a13c7bc778b6cb79a839bab2dfe5b01883f32ca）のソースとローカル生成libmbedcryptoで、GCC/ClangのASan/UBSan（LSanなし）によりManager資格情報・保護ストア・復元転送等を各24件、OATH専用を各11件検証し合格。転送のNode Web Crypto相互運用は各1件合格。試験用データと模擬Flash等を使用した。通常製品のSecure/バックアップ/OATH配線、実USB/HTTPS、0113の実機受入は未完了。独立アンカー依存の製品有効化は0114。
+
+## 2026-12-10 実ChromiumとBasic ManagerをHTTPで結合
+
+公開済みの設定ページを、Linux ChromiumからループバックHTTPで実際に送受信する回帰を追加した。C++のBasicページ、実HTTPチャネル・ルーター・設定サービス、SS44 Masterを使用。Flashと物理承認・配送完了の通知のみを試験用ポートで模擬する。Browserのfetchを置換しない。
+
+KCH v1の一覧から移行を予約し、物理承認なしではFlash書込みがないことを確認。新しい承認でKCH v2へ移行し、プロファイル「Travel」を複製・切替。模擬再起動後に現用名・KCHI v2全3072Bを比較し、再起動・読取りによる追加書込みがないことを確認した。GCC厳格警告で新規回帰、既存compact history port、KCH/KCE相互運用が合格。通常版の既定化、実Flash/USB・電断・左右入力の受入とは区別する。
+
+通常版の既定を変更せず、製品向けSecureページのOATH／復元受付ガードを追加した回帰ツリーで共通139・SS44既定42・全入力拡張49（計230）件が合格。後続の復元実サービス結合はcompact history portを再実行し合格。新Secureガードを実機用Portに接続した結果ではない。Linuxの履歴・復元試験と、未実施のWindowsおよびGnuPG相互運用は区別する。

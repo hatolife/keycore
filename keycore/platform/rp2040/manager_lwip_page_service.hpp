@@ -58,6 +58,14 @@ public:
 		if(secure()){ secure_.responseComplete(id,ok); }
 		else{ basic_.responseComplete(id,ok); }
 	}
+	// HTTP確定の配送後に呼ぶ。復元を別の論理チャネル・信頼世代へ持ち越さない。
+	// 書込み許可にはボード固有の排他条件が引き続き必要。
+	template<class Restore,class WritePermitted> void advanceHistoryRestore(Restore& restore,WritePermitted writePermitted){
+		restore.advanceVerified([&](const ManagerHttpPeer& p){
+			return secure() && bound(p) && secure_.permitsDeferredHistoryRestore(p) &&
+				writePermitted() && bound(p) && secure_.permitsDeferredHistoryRestore(p);
+		});
+	}
 	void channelClosed(std::uint64_t id){
 		if(!id || id!=channel_.channel){ return; }
 		const bool wasSecure=secure(); channel_={}; trustGeneration_=0; request_=0;

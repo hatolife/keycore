@@ -2,14 +2,15 @@
 function bindRecoveryPage(adapter){
 	const $=id=>document.getElementById(id), text=(id,value)=>{$(id).textContent=value;};
 	let epoch=0, outputEpoch=0, busy=false, opened=false, recipients=[], inspected=false;
+	const {read,cancel:cancelFile}=createRecoveryFileReader();
 	const urls={download:[], 'key-download':[]};
 	function revoke(id){for(const url of urls[id]){URL.revokeObjectURL(url);}urls[id]=[];$(id).replaceChildren();}
 	function link(id,data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));urls[id].push(url);const a=document.createElement('a');a.href=url;a.download=name;a.textContent=name;$(id).append(a);}
 	function wipeRecipients(){for(const r of recipients){r.data.fill(0);}recipients=[];inspected=false;$("verified").checked=false;text('fingerprints','');}
-	function clearOutput(){++outputEpoch;opened=false;wipeRecipients();$('public').value='';$('new-password').value=$('new-password-confirm').value='';$('ack').checked=false;text('output-status','');text('decrypt-status','');revoke('download');update();}
+	function clearOutput(){++outputEpoch;cancelFile('public');opened=false;wipeRecipients();$('public').value='';$('new-password').value=$('new-password-confirm').value='';$('ack').checked=false;text('output-status','');text('decrypt-status','');revoke('download');update();}
 	function update(){$('input').disabled=busy;$('keygen').disabled=busy;$('output').disabled=busy||!opened;$('private').disabled=$('method').value!=='key';}
-	function clear(){++epoch;preview.clear();for(const id of ['backup','private','unlock','key-name','key-password','key-password-confirm']){$(id).value='';}for(const id of ['decrypt-status','key-status']){text(id,'');}revoke('key-download');update();}
-	async function read(file,max){if(!file||!file.size||file.size>max){throw Error('invalid file');}const data=new Uint8Array(await file.arrayBuffer());if(!data.length||data.length>max){data.fill(0);throw Error('invalid file');}return data;}
+	function clear(){++epoch;cancelFile();preview.clear();for(const id of ['backup','private','unlock','key-name','key-password','key-password-confirm']){$(id).value='';}for(const id of ['decrypt-status','key-status']){text(id,'');}revoke('key-download');update();}
+
 	function begin(){if(busy){return false;}busy=true;update();return true;}
 	function end(){busy=false;update();}
 	const progressCrypto=typeof adapter.encryptProgress==='function'&&typeof adapter.decryptProgress==='function'?{
@@ -23,22 +24,24 @@ function bindRecoveryPage(adapter){
 		$('new-password').value=$('new-password-confirm').value='';$('ack').checked=false;revoke('download');
 		try{if(pass!==confirm||(!keys.length&&!pass)){throw Error('invalid recovery methods');}const cipher=await adapter.encrypt(plain,keys,pass||null);if(revision!==outputEpoch){cipher.fill(0);throw Error('closed');}return cipher;}
 		finally{for(const r of keys){r.data.fill(0);}end();}
-	},cipher=>{if(!opened){throw Error('closed');}link('download',cipher,'keycore-partial-backup.pgp','application/octet-stream');},clearOutput,()=>{++outputEpoch;$('ack').checked=false;revoke('download');},progressCrypto);
+	},cipher=>{if(!opened){throw Error('closed');}link('download',cipher,'keycore-partial-backup.pgp','application/octet-stream');},clearOutput,()=>{++outputEpoch;cancelFile('public');$('ack').checked=false;revoke('download');},progressCrypto);
 	$('clear').onclick=clear;window.addEventListener('pagehide',clear);
 	$('method').onchange=()=>{$('private').value='';$('unlock').value='';update();};
 	$('decrypt').onclick=async()=>{
 		if(!begin()){return;}const session=++epoch;preview.clear();
 		const file=$('backup').files[0],method=$('method').value,keyFile=$('private').files[0],password=$('unlock').value;let cipher=null,key=null,plain=null;
 		$('backup').value=$('private').value=$('unlock').value='';text('decrypt-status','復号中');
-		try{cipher=await read(file,adapter.MAX_CIPHER);if(method==='key'){key=await read(keyFile,adapter.MAX_KEY);}if(session!==epoch){return;}plain=await adapter.decrypt(cipher,method,password,key);if(session!==epoch){return;}preview.open(plain);opened=true;text('decrypt-status','完全性と文書形式を検証しました。作成者の本人性は未確認です。');}
+		const current=()=>session===epoch;
+		try{cipher=await read(file,adapter.MAX_CIPHER,current,'decrypt');if(!current()){return;}if(method==='key'){key=await read(keyFile,adapter.MAX_KEY,current,'decrypt');}if(!current()){return;}plain=await adapter.decrypt(cipher,method,password,key);if(session!==epoch){return;}preview.open(plain);opened=true;text('decrypt-status','完全性と文書形式を検証しました。作成者の本人性は未確認です。');}
 		catch(_){if(session===epoch){preview.clear();text('decrypt-status','復号または形式検証に失敗しました。');}}
 		finally{if(cipher){cipher.fill(0);}if(key){key.fill(0);}if(plain){plain.fill(0);}end();}
 	};
-	$('public').onchange=()=>{++outputEpoch;wipeRecipients();$('ack').checked=false;revoke('download');};
+	$('public').onchange=()=>{++outputEpoch;cancelFile('public');wipeRecipients();$('ack').checked=false;revoke('download');};
 	for(const id of ['new-password','new-password-confirm','verified']){$(id).oninput=()=>{$('ack').checked=false;revoke('download');};}
 	$('inspect').onclick=async()=>{
 		if(!opened||!begin()){return;}const revision=++outputEpoch, files=Array.from($('public').files);wipeRecipients();$('ack').checked=false;revoke('download');const candidates=[],seen=new Set(),lines=[];
-		try{if(files.length>8){throw Error('too many keys');}for(const file of files){const data=await read(file,adapter.MAX_KEY);try{const info=await adapter.inspectPublic(data);if(seen.has(info.fingerprint)){throw Error('duplicate key');}seen.add(info.fingerprint);lines.push(info.fingerprint+' '+info.userIDs.join(' / '));candidates.push({data,fingerprint:info.fingerprint});}catch(error){data.fill(0);throw error;}if(revision!==outputEpoch){return;}}if(revision===outputEpoch){recipients=candidates.splice(0);inspected=true;text('fingerprints',lines.join('\n'));text('output-status','公開鍵の有効性を検査しました。本人性は別経路で確認してください。');}}
+		const current=()=>revision===outputEpoch;
+		try{if(files.length>8){throw Error('too many keys');}for(const file of files){const data=await read(file,adapter.MAX_KEY,current,'public');try{if(!current()){data.fill(0);return;}const info=await adapter.inspectPublic(data);if(seen.has(info.fingerprint)){throw Error('duplicate key');}seen.add(info.fingerprint);lines.push(info.fingerprint+' '+info.userIDs.join(' / '));candidates.push({data,fingerprint:info.fingerprint});}catch(error){data.fill(0);throw error;}if(revision!==outputEpoch){return;}}if(revision===outputEpoch){recipients=candidates.splice(0);inspected=true;text('fingerprints',lines.join('\n'));text('output-status','公開鍵の有効性を検査しました。本人性は別経路で確認してください。');}}
 		catch(_){if(revision===outputEpoch){text('output-status','公開鍵を検査できませんでした。');}}
 		finally{for(const r of candidates){r.data.fill(0);}end();}
 	};

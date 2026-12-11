@@ -31,7 +31,7 @@ async function main(){
 		else if(op==='history-save-prepare-edit'){assert.equal(o.body.length,1952);if(o.body.some((b,i)=>b!==current[i])){status=403;}else{saveState=1;out=id;if(loseSavePrepare){saveReserved=true;throw Error('lost save reservation');}}}
 		else if(op==='history-commit'){assert.deepEqual(o.body,id);out=Uint8Array.of(approved?1:4);approved=false;saveState=out[0];if(lose){throw Error('lost save response');}}
 		else if(op==='history-status'){assert.deepEqual(o.body,id);out=Uint8Array.of(saveState);if(loseStatus){throw Error('lost status response');}}
-		else if(op==='history-cancel'){assert.deepEqual(o.body,id);saveState=0;if(loseCancel){throw Error('lost cancel response');}}
+		else if(op==='history-cancel'){assert.deepEqual(o.body,id);saveState=8;if(loseCancel){throw Error('lost cancel response');}}
 		else if(op==='ui-close'){assert.equal(o.body.length,0);}
 		else{assert.fail(path);}
 		const headers={'Content-Type':'application/octet-stream','Content-Length':String(out.length)};
@@ -70,13 +70,14 @@ async function main(){
 	bindingSelect.value='1:2';bindingSelect.onchange();assert.equal(danceTerm.value,'400');danceTerm.value='600';termEdit.onclick();assert.deepEqual(JSON.parse(dance.value),[binding,{...binding2,term:600}]);await reserve();approved=true;await commit.onclick();assert.equal(bindingSelect.value,'1:2');assert.equal(danceTerm.value,'600');
 	dance.value='[]';danceEdit.onclick();assert.equal(termEdit.disabled,true);assert.equal(danceTerm.value,'');await reserve();approved=true;await commit.onclick();assert.equal(new DataView(current.buffer).getUint32(12,true),16);assert.deepEqual(JSON.parse(dance.value),[]);
 	const full=root.children[7].children[6],fullKey=full.children[2].children[0],fullApply=full.children[13],fullRemove=full.children[14];fullKey.value='3';fullKey.onchange();full.children[7].children[1].children[0].value='8';fullApply.onclick();assert.deepEqual(JSON.parse(dance.value),[{key:3,layer:0,term:0,taps:[[8,0,0,0]],hold:[0,0,0,0],multiHolds:[null,null]}]);await reserve();approved=true;await commit.onclick();fullRemove.onclick();await reserve();approved=true;await commit.onclick();assert.deepEqual(JSON.parse(dance.value),[]);
-	await save.onclick();assert.match(status.textContent,/保存予約済み/);await cancel.onclick();assert.equal(saveState,0);
+	await save.onclick();assert.match(status.textContent,/保存予約済み/);await cancel.onclick();assert.equal(saveState,8);
 	await save.onclick();await commit.onclick();assert.match(status.textContent,/保存未完了/);assert.equal(save.disabled,true);
 	await load();await save.onclick();approved=true;await commit.onclick();assert.match(status.textContent,/保存処理中/);assert.equal(commit.disabled,true);assert.equal(check.disabled,false);await commit.onclick();
 	await check.onclick();assert.match(status.textContent,/保存処理中/);saveState=2;await check.onclick();assert.match(status.textContent,/Flash保存完了/);
 	await save.onclick();approved=true;lose=true;await commit.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(commit.disabled,true);assert.equal(save.disabled,true);assert.equal(calls.filter(x=>x==='history-commit').length,3);lose=false;
 	assert.equal(cancel.disabled,true);assert.equal(read.disabled,true);assert.equal(check.disabled,false);assert.equal(history.disabled,true);
 	loseStatus=true;await check.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(check.disabled,false);assert.equal(commit.disabled,true);loseStatus=false;
+	for(const malformed of [0,255]){saveState=malformed;await check.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(check.disabled,false);assert.equal(save.disabled,true);assert.equal(commit.disabled,true);assert.equal(cancel.disabled,true);}
 	saveState=2;await check.onclick();assert.match(status.textContent,/Flash保存完了/);assert.equal(calls.filter(x=>x==='history-commit').length,3);
 	await save.onclick();loseCancel=true;await cancel.onclick();assert.match(status.textContent,/保存結果不明/);assert.equal(cancel.disabled,true);assert.equal(commit.disabled,true);assert.equal(check.disabled,false);loseCancel=false;
 	await check.onclick();assert.match(status.textContent,/保存未完了/);assert.equal(save.disabled,true);
@@ -84,13 +85,20 @@ async function main(){
 	current=image();await save.onclick();assert.match(status.textContent,/保存予約失敗/);assert.equal(commit.disabled,true);await load();assert.equal(field.value,'0');assert.equal(save.disabled,false);
 	// 変換済みKCHIの読込みは通信を行わず、不正ファイルで既存候補を変更しない。
 	const imported=image(); imported[28]=7; let crc=0xffffffff;for(const x of imported.subarray(16,908)){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}new DataView(imported.buffer).setUint32(908,(~crc)>>>0,true);
-	const previousCalls=calls.length;importFile.files=[{size:1952,arrayBuffer:async()=>imported.buffer}];await importButton.onclick();
+	const previousCalls=calls.length;importFile.files=[new Blob([imported.slice(0,700),imported.slice(700)])];await importButton.onclick();
 	assert.match(status.textContent,/KCHI読込み済み/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
-	const broken=imported.slice();broken[28]=8;importFile.files=[{size:1952,arrayBuffer:async()=>broken.buffer}];await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
+	const broken=imported.slice();broken[28]=8;importFile.files=[new Blob([broken])];await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
+	let importedPulls=0,importedCancels=0;const overlength=[imported,Uint8Array.of(1),Uint8Array.of(2)];
+	importFile.files=[{size:imported.length,stream:()=>new ReadableStream({pull(c){importedPulls++;if(overlength.length)c.enqueue(overlength.shift());else c.close();},cancel(){importedCancels++;}},{highWaterMark:0})}];
+	await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(importedPulls,2);assert.equal(importedCancels,1);assert.equal(field.value,'7');assert.equal(calls.length,previousCalls);
+	importFile.files=[{size:imported.length,stream:()=>new Blob([imported.slice(0,-1)]).stream()}];await importButton.onclick();assert.match(status.textContent,/不正/);assert.equal(field.value,'7');
 	await reserve();assert.deepEqual(pending,imported);approved=true;await commit.onclick();assert.match(status.textContent,/RAM適用・読戻し一致/);assert.deepEqual(current,imported);
 	delayed=true;const reading=read.onclick();const n=calls.length;await read.onclick();assert.equal(calls.length,n);assert.equal(history.disabled,true);await history.onclick();assert.equal(calls.length,n);pageEvents.pagehide();resume();await reading;
 	assert.equal(root.children.length,0);assert.equal(commit.disabled,true);await read.onclick();assert.equal(calls.length,n);
-	delayed=false;vm.runInContext("mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content)",context);
+	delayed=false;const importEditor=vm.runInContext("mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content)",context);
+	const importControls=root.children;await importControls[2].onclick();let fileCancelled=0;importControls[20].files=[{size:imported.length,stream:()=>new ReadableStream({cancel(){fileCancelled++;}})}];
+	const beforeCloseCalls=calls.length,importTask=importControls[21].onclick();importEditor.clear();await importTask;assert.equal(fileCancelled,1);assert.equal(calls.length,beforeCloseCalls);assert.equal(root.children.length,0);
+	vm.runInContext("mountConfigurationEditor(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content)",context);
 	const nav=root.children[root.children.length-1];assert.equal(nav.disabled,false);await nav.onclick();assert.equal(navigated,'/history');assert.equal(calls[calls.length-1],'ui-close');assert.equal(root.children.length,0);
 	console.log('Manager configuration page PASS');
 }

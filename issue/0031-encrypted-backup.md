@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP・混合パスフレーズ経路分離合格。転送入力所有権・実OpenPGP復号GUI連携を検証。明示鍵パスフレーズのagentキャッシュ依存を修正・検証。単回AES-GCM評価転送の実暗号相互運用合格。実file://・製品鍵配信/転送残り。
+進捗: KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP・混合パスフレーズ経路分離合格。転送入力所有権・実OpenPGP復号GUI連携を検証。明示鍵パスフレーズのagentキャッシュ依存を修正・検証。単回AES-GCM評価転送の実暗号相互運用・Linux Chromium実file://合格。Windows・製品鍵配信/転送残り。
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -325,3 +325,33 @@ e819c84: ManagerHistoryTransferとcreateHistoryTransferEncryptorを追加。既�
 旧artifact 16169000741の404に対し、公開固定OpenPGP.js 6.3.3のみの生成要求 a6f4033cfb72939aa973bb9fb226c31a85065b53 を追加。[run 48313006503](https://github.com/hatolife/keycore/actions/runs/48313006503) 成功、artifact 16291536368、ZIP SHA256 017752677b366d0b9aac22eceefc1b22cd34f039cf1b1ae47ce6df1c997cf4ea、内部SHA256合格、固定dist JS SHA256 5c2c44a97f16aee9ff1b7bfdc483b63a3139ad830d81ec5f61c1c0c0e5618ba5 一致。main 305d3b6相当のsource artifact 16289371739でNode OpenPGP.js/GnuPG実相互運用、復旧HTML/CSP/模擬暗号UI、Python OpenPGP 7/7、履歴暗号化1/1、KCH/KCE相互運用合格。実file://試験はPage.gotoでERR_BLOCKED_BY_ADMINISTRATOR、ポリシーを回避せず未受入とする。製品鍵配信・全履歴転送・実HTTPS・実機は未完了。
 
 固定Mbed TLS 068ff080の公開ソースと同一版のlibmbedcryptoを用いたtest-manager-credential-host.shも、main 305d3b6相当のsource artifact 16289371739で完走（exit 0）。GCC/Clang C++14 ASan/UBSan・厳格警告、各24 C++試験（計48）とHistory transferのNode Web Crypto相互運用各1件合格。初回は展開アーカイブのGit所有者検査でリビジョン確認前に停止したため、固定ソースのHEAD・状態・SHA256を照合し、そのプロセスに限定したsafe.directory指定で再実行した。恒久設定は変更していない。製品実配線・実HTTPS/file://・実機は引き続き未受入。
+
+## 2026-12-10 オフライン復旧HTMLの読取り中止とLinux実ブラウザー受入
+
+バックアップ・秘密鍵・公開鍵を宣言サイズまで逐次読込みに変更。短い/長いファイルを拒否し、画面消去・終了や失効で読取りを止める。使用済みチャンクと処理中バイト列を消去し、失効後に復号や次の鍵の読取りを始めない。ブラウザー内部やパスフレーズ文字列の完全消去は保証しない。
+
+固定OpenPGP.js 6.3.3の生成HTMLをLinux Chromium 156のfile://で検証。暗号化バックアップを開く、誤パスフレーズを拒否、保護付き鍵をダウンロード、公開鍵とパスフレーズで台帳だけを暗号化して書き出す、復号して元データと照合、秘密鍵で開き直す、通信なしを確認した。失効進捗の暗号化保存・読み戻しも実暗号で合格。別のDOM/CSP試験で読取り中の消去、過長・途中終了、公開鍵一覧が更新されないこと、再試行を確認。`--browser-only` はGnuPGとの相互運用を含まない。無指定の相互運用試験は維持し、今回の環境ではgpg-agentのソケットを作成できず再確認できなかった。Windows実行・正式配布・実HTTPS、製品への鍵配信/転送は残る。通常版の保護条件は変更しない。
+
+## 2026-12-10 Windows復旧手順とGnuPG相互運用の明示試験
+
+Linuxの集約回帰に `KEYCORE_REQUIRE_GPG_BROWSER=1` を追加し、実Chromiumのfile://からGnuPGとの往復を省略できない選択を用意した。通常のブラウザー内検証が成功しても、相互運用が未実施ならSKIPと表示する。相互運用に失敗した場合は実際のGnuPGのエラーを表示し、ブラウザー内試験に自動で切り替えない。PowerShellでWindowsネイティブChromiumを使う手順をConfigurator READMEに追記した。
+
+固定OpenPGP.jsのLinux Chromiumでは、日本語と空白を含むファイル名からの復旧、書き出し、再読込み、無通信が合格。Nodeの履歴復元単独試験も合格。GnuPG相互運用を既定モードで再実行したが、gpg-agentが起動できず試験暗号文の生成前に停止した。この失敗は相互運用の合格ではなく、Windowsの実行環境は未接続のためWindowsネイティブも未確認。
+
+## 2026-12-10 復旧試験のOSと相互運用の証跡
+
+試験にネイティブWindowsを必須にする選択と、合格時のみOS・Chromium版・復旧HTMLのSHA-256・GnuPG試験範囲を新規JSONに保存する選択を追加。Linux/WSLの成功をWindows合格として出力しない。Linux Chromiumでブラウザー単独試験と報告生成が合格、Windows必須指定は試験前に拒否し報告を作成しない。GnuPG相互運用は今回もエージェント起動で停止し、合格報告が生成されないことを確認した。Windowsネイティブの実試験は未実施。
+
+## 2026-12-10 実AES-GCMによるSS44バックアップ復元の結合回帰
+
+固定Mbed TLSの実AES-GCMとManagerHistoryTransferで、旧バックアップの照合と新しいKCEの復元を確認。未配送・認証タグ不一致・再利用・失効した信頼世代ではFlashを書き換えない。有効な転送は再認証・物理承認・応答配送完了を経て新改訂を保存した。GCCとClang 19のASan/UBSan付き試験、暗号ライブラリ指定なしの既存GCC構成が合格。鍵配送、TLS信頼、Flashと物理確認は試験用のため、製品鍵配備や実機検証は未完了。通常版の設定は変更しない。
+
+実AES-GCMのSS44結合試験を `scripts/test-manager-credential-host.sh` から実行する。固定Mbed TLSのソース・同版のlibmbedcryptoを指定する既存の実行方法を維持し、GCC・Clangごとに分離したホストビルドで対象CTestを必須実行する。追加したステップをGCC・Clang 19でそれぞれ動かして合格。Windows復旧・GnuPGとの相互運用を代替しない。
+
+## 2026-12-10 LinuxでのGnuPG公開鍵暗号化から復旧HTMLへの片方向試験
+
+GnuPG 2.4.7の公開鍵暗号化と、固定OpenPGP.js 6.3.3を収録したChromium 156のオフライン復旧HTMLを結合。復旧画面が生成した合成公開鍵でGnuPGが暗号化し、対応する保護付き合成秘密鍵で当該画面が復号し、選択項目と元データの全バイト一致を確認した。秘密鍵はGnuPGへ渡していない。通常のブラウザー内試験も合格。報告の値は `PUBLIC_ENCRYPT_ONLY_PASS` とし、双方向合格と区別する。無指定の双方向試験はgpg-agentのソケット作成が実行環境で拒否されて未合格、合格報告は生成されない。今回の作業ではWindows実行と実機を対象外とし、結果を改めない。
+
+## 2026-12-10 HTTPSの応答配送と復元書込み確定の結合試験
+
+固定Mbed TLSの実HTTPSと製品向けPageService・Runtime・復元ルートを接続し、ホストで確認。TCP ACKを保留すると保存世代は変わらず、配送完了とボード許可が揃った場合のみ1回保存する。ボード側の許可拒否、応答配送前の登録信頼失効では予約を解除し、保存世代は変わらない。GCC・Clang 19のTLS回帰が合格。TCP・Flash・認証は試験用、上流lwIP実ネットワーク試験と製品鍵配備・実機は未受入。実AES-GCM／SS44への結合は別の既存試験で確認済み。

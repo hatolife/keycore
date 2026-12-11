@@ -190,6 +190,18 @@ const token=await post('configuration-prepare-base',base,8);if(!token.some(Boole
 const body=new Uint8Array(8+candidate.length);body.set(token);body.set(candidate,8);return post('configuration-prepare-candidate',body,8);
 }
 function configurationResponseSize(response,size){const n=Number(response.headers.get('Content-Length'));if(response.headers.get('Content-Length')!==String(n)||!(Array.isArray(size)?size.includes(n):size===n)){throw Error('Invalid response size');}return n;}
+
+function configurationHistoryResult(data){const code=data[0];if(data.length!==1||!Number.isInteger(code)||code<1||code>10){throw Error('Invalid history operation result');}return code;}
+async function configurationReadResponse(response,size,current){
+let reader=null;
+try{
+if(!current()||response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'){throw Error('HTTP operation failed');}
+const n=configurationResponseSize(response,size),data=new Uint8Array(n);let offset=0;
+if(response.body){reader=response.body.getReader();for(;;){const {value,done}=await reader.read();if(!current()){throw Error('Invalid response');}if(done){break;}if(!(value instanceof Uint8Array)||value.length>n-offset){throw Error('Invalid response');}data.set(value,offset);offset+=value.length;}}
+if(offset!==n){throw Error('Invalid response');}return data;
+}catch(error){if(reader){reader.cancel().catch(()=>{});}else if(response.body){response.body.cancel().catch(()=>{});}throw error;}
+finally{if(reader){reader.releaseLock();}}
+}
 function createHistoryHttpRequest(csrf,mode){
 const protocol=globalThis.location?.protocol;
 if(typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)||!((mode==='basic'&&protocol==='http:')||(mode==='secure'&&protocol==='https:'&&globalThis.isSecureContext))){throw Error('Invalid Manager context');}
@@ -305,8 +317,7 @@ async function post(path,body,size){
 const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),5000);
 try{
 const r=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});
-if(!active||c.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream')throw Error('HTTP error');
-const n=configurationResponseSize(r,size),data=new Uint8Array(await r.arrayBuffer());if(!active||c.signal.aborted||data.length!==n)throw Error('Response error');return data;
+return await configurationReadResponse(r,size,()=>active&&!c.signal.aborted);
 }finally{clearTimeout(timer);controller=null;}
 }
 async function run(task,failed){if(!active||busy)return;busy=true;sync();try{await task();}catch(e){if(active)failed(e);}finally{busy=false;sync();}}
@@ -345,8 +356,8 @@ for(const x of [item,action,name,evict,hist,profiles,remove])x.oninput=x.onchang
 reserve.onclick=()=>{if(reserve.disabled)return;let p;try{p=packet();}catch(e){preview.textContent=e.message;return;}return run(async()=>{const target=await post('history-prepare',p.body,8);if(!target.some(Boolean))throw Error('Invalid target');id=target;preview.textContent=p.text;status.textContent='予約済み。30秒以内に新規物理承認し確定。';},()=>{uncertain=true;clearList();status.textContent='予約結果不明。再予約せず、設定編集に戻ってセッションを終了してください。';});};
 function result(code){if(code===1){pending=true;uncertain=false;status.textContent='保存中。結果を確認してください。';return;}id=null;pending=uncertain=false;clearList();status.textContent=code===2?'保存完了。再読込み。':code===3?'変更なし。再読込み。':'未完了・結果不明 ('+code+')。再送せず本体を確認。';}
 function unknown(){uncertain=true;status.textContent='通信失敗。確定を再送せず結果を確認してください。';}
-commit.onclick=()=>{if(commit.disabled)return;return run(async()=>result((await post('history-commit',id,1))[0]),unknown);};
-check.onclick=()=>{if(check.disabled)return;return run(async()=>result((await post('history-status',id,1))[0]),unknown);};
+commit.onclick=()=>{if(commit.disabled)return;return run(async()=>result(configurationHistoryResult(await post('history-commit',id,1))),unknown);};
+check.onclick=()=>{if(check.disabled)return;return run(async()=>result(configurationHistoryResult(await post('history-status',id,1))),unknown);};
 cancel.onclick=()=>{if(cancel.disabled)return;return run(async()=>{await post('history-cancel',id,0);id=null;clearList();status.textContent='取消しました。再読込み。';},unknown);};
 back.onclick=()=>{if(back.disabled)return;return run(async()=>{await post('ui-close',new Uint8Array(0),0);clear();location.assign('/');},()=>{status.textContent='切替失敗。再入場してください。';});};
 function equal(a,b){return !!a&&!!b&&a.length===b.length&&a.every((v,i)=>v===b[i]);}
@@ -378,5 +389,5 @@ const editor=mountHistoryEditor(document.getElementById('history'),document.quer
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="KHr/wh6H6vgtfYTvXdsN3KtnWviuYChm6v/PHYaSE7s=";
+static constexpr char hash[]="4gPW89IJsJLYXc48XnO2HSGAzYfdwllwlzoh06JRfcs=";
 }}

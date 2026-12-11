@@ -113,6 +113,10 @@ public:
 	void channelClosed(std::uint64_t channel){ if(channel && channel==peer_.channel){ clear(); } restore_.channelClosed(channel); }
 	// Flash操作は確定応答の配送完了後、外側タスクの新しい許可がある場合だけ進行する。
 	template<class Guard> void advance(Guard writePermitted){ poll(port_.clock()); if(result_!=R::Pending || !restore_.writing() || !delivered_){ return; } result_=restore_.advance([&](){ return port_.clock(); },[&](){ return guard() && writePermitted(); }); }
+	// 製品タスクは予約元の論理HTTPSチャネルを検証してからFlashを進める。
+	template<class Guard> void advanceVerified(Guard writePermitted){
+		advance([&](){ return writePermitted(peer_); });
+	}
 	ManagerHttpRoute route(){
 		return {this,matches,
 			[](void* p,const ManagerHttpRequest& r,const ManagerHttpPeer& peer,std::uint32_t now,std::uint8_t* out,std::size_t cap,std::size_t& n){ return static_cast<ManagerHttpHistoryRestore*>(p)->dispatch(r,peer,now,out,cap,n); },
