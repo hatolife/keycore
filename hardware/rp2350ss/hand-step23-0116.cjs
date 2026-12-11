@@ -6,10 +6,10 @@ const CHECKS=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutVio
 function main(){
 	const [inDir,out]=process.argv.slice(2),M=JSON.parse(fs.readFileSync(path.join(__dirname,inDir,"pcb-14.8-rgb-model.json"),"utf8")),by=Object.fromEntries(M.components.map(c=>[c.ref,c]));
 	const put=(r,x,y,a)=>{by[r].x=x;by[r].y=y;by[r].a=a};
-	// 配置（手指定）。U5=(7.4,11.55)、U4右寄せ、R1/R2はJ1のA5/B5直下に縦置き、R3/R4はU5の左に横一列、C3-R9-R10は左端、D1は反転（5V側が右）、C1は縦。
+	// 配置（手指定）。U5=(7.4,11.55)、U4右寄せ、R1/R2はJ1のA5/B5直下に縦置き、R3/R4はU5の左に横一列、C3-R9-R10は左端、D1は反転（5V側が右）、C1はD1とU4の間に横置き。
 	put("U5",7.4,11.55,0);put("U4",10.78,10,90);put("R1",8.65,8.95,270);put("R2",5.65,8.95,270);
 	put("R3",4.8,10.6,180);put("R4",4.8,12.5,180);put("C3",3.25,9,180);put("R9",3.3,10.5,270);put("R10",3.3,12.5,270);
-	put("D1",9.2,14.5,180);put("C1",11.93,13.2,270);
+	put("D1",9.2,14.5,180);put("C1",10.75,12.6,0);
 	const F=TPL.build(M),T=F.tracks,V=F.vias,C=F.connect;
 	const tr=(net,layer,pts)=>{for(let i=1;i<pts.length;i++)T.push({net,layer,a:pts[i-1],b:pts[i],width:.09,kind:"hand"})};
 	const via=(net,x,y)=>V.push({net,c:[x,y],size:.45,drill:.2,kind:"hand"});
@@ -28,8 +28,9 @@ function main(){
 	via("USB_VBUS",5,9.7);tr("USB_VBUS","B.Cu",[[5,9.7],[5,9.8],[5.3,10.1],[9.3,10.1]]);via("USB_VBUS",9.3,10.1);
 	con("USB_VBUS","J1.A4B9","D1.2","U5.5","J1.A9B4","C3.1","R9.1");C.push(["USB_VBUS","J1.A4B9","J1.A9B4"]);
 	// 5V_SYS: U4.1→D1.1、U4.3→C1.1、C1.1→D1.1。
-	tr("5V_SYS","F.Cu",[[9.83,11.05],[9.83,12.83],[10.6,13.6],[10.6,14.1]]);
-	tr("5V_SYS","F.Cu",[[11.73,11.05],[11.73,12.4]]);tr("5V_SYS","F.Cu",[[11.6,12.6],[10.6,13.6]]);
+	tr("5V_SYS","F.Cu",[[9.83,11.05],[9.83,12.3]]);										// U4.1→C1.1（U4直下）。
+	tr("5V_SYS","F.Cu",[[10.1,12.8],[10.6,13.3],[10.6,14.1]]);								// C1.1→D1.1。
+	tr("5V_SYS","F.Cu",[[11.73,11.05],[11.73,11.55],[12.23,12.05],[12.23,13.5],[11.23,14.5],[10.9,14.5]]);	// U4.3→右へ迂回→D1.1。
 	con("5V_SYS","U4.1","U4.3","D1.1","C1.1");
 	// VBUS_SENSE。
 	tr("VBUS_SENSE","F.Cu",[[3.3,11],[3.3,12]]);con("VBUS_SENSE","R9.2","R10.1");
