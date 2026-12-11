@@ -39,6 +39,28 @@ class AllocatorCallsTest(unittest.TestCase):
 		self.assertEqual(r['memp_malloc'],{'sites':2,'callers':{'caller_b':2}})
 		self.assertTrue(all(r[name]['sites']==1 for name in r if name not in {'__wrap_calloc','_Znwj','memp_malloc'}))
 
+	def test_indirect_candidates(self):
+		lines = '''Disassembly of section .text:
+10000000 <caller_a>:
+10000000: blx r3
+10000002: blx ip
+10000004: bx lr
+10000006: bx r14
+10000008: bx r4
+1000000a: blx 10000080 <malloc>
+10000010 <caller_b>:
+10000010: blx r12
+10000012: bx ip
+10000014: bxne r7
+10000016: bx lr
+10000018: pop {r4, pc}
+'''.splitlines()
+		r = MODULE.measure(lines)
+		self.assertEqual(r['targets'],{'malloc':{'sites':1,'callers':{'caller_a':1}}})
+		self.assertEqual(r['indirect_candidates'],{'blx':{'sites':3,'callers':{'caller_a':2,'caller_b':1}},'bx':{'sites':3,'callers':{'caller_a':1,'caller_b':2}}})
+		self.assertEqual(MODULE.measure(['10000000 <main>:'])['indirect_candidates'],{'blx':{'sites':0,'callers':{}},'bx':{'sites':0,'callers':{}}})
+		with self.assertRaises(ValueError): MODULE.measure(['10000000 <main>:','Disassembly of section .other:','10000010: blx r3'])
+
 	def test_empty_and_invalid(self):
 		self.assertEqual(MODULE.measure(['10000000 <main>:'])['targets'],{})
 		with self.assertRaises(ValueError): MODULE.measure(['not disassembly'])
