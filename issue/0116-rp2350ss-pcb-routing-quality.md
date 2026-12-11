@@ -978,3 +978,7 @@ KiCad 10.0.8既定規則・ゾーン再充填後の違反1,078→1,074（ビア�
   - U3: 中心y=32.88（0116-174から0.485、0116-173から0.67上げ）。部品の下端35.37→34.88 mm。U3上辺の3V3の横線はy=30.83。
   - 代償: XTAL_OUTはC23が右へ離れたので3.80→4.90 mm（+1.1）に伸びた。C23をXTAL_OUTの縦線の近くに置くとU3の上端が下がる。
   - 結果: 違反・コートヤード重なり・帯外・未接続なし、自動配線0。via 33（GND用3を含む）、総配線長279.57 mm（−1.19）、部品の下端34.88 mm。3V3 76.26 / SE_SDA 7.44 / SE_SCL 7.92 / XTAL_OUT 4.90 mm。KiCad DRC（生成規則）: clearance/via/hole/courtyard/track_dangling 0、via_dangling 3（GND用via）、unconnected 49（GND 47件とU5内部接続2件）、lib_footprint_issues 46。
+- 2026-12-11 step43: ④でC23を右に90°回して(0°)X1の右へ寄せた（出力0116-176-v4-p6、利用者指示）。
+  - フラグ`P6`を既定で有効にした（`P6=0`で0116-175とバイト一致。①も0116-166とバイト一致）。
+  - C23は(9.2,29.98)。C23.1（XTAL_OUT、左）をXTAL_OUTの縦線(x=8.35)の右に接して置き、短い枝でつないだ。上はR15の下端、下はU3の上端との間に収まる。
+  - 結果: XTAL_OUT 4.90→3.69 mm（0116-174の3.80より短い）。違反・コートヤード重なり・帯外・未接続なし、自動配線0。via 33（GND用3を含む）、総配線長278.36 mm、部品の下端34.88 mm。KiCad DRC（生成規則）: clearance/via/hole/courtyard/track_dangling 0、via_dangling 3（GND用via）、unconnected 49（GND 47件とU5内部接続2件）、lib_footprint_issues 46。
