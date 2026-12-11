@@ -1,0 +1,13 @@
+{
+	"step": "/tmp/claude-0/s/933266160188/scratchpad/m20",
+	"input": "0116-134-hand-u5left",
+	"incomplete": [],
+	"bad": [],
+	"courtyardOverlaps": [],
+	"vias": 5,
+	"lengthMm": 45.1,
+	"usbP": 6.96,
+	"usbN": 11.47,
+	"bottom": 13.45,
+	"note": "step29: 案B（R4・U5・R3・U4・D1横一列、SOT-23長手余白0.15 mm）を手配置・手配線。GNDは結線なし。"
+}
