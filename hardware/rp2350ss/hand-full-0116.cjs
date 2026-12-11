@@ -25,7 +25,8 @@ function main(){
 	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const UPD=process.env.U2A0?+(process.env.UP??1.6):0;process.env.UPD=UPD?"1":"";	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
 	if(process.env.U2A0){	// ④のU2を0°にした配置。U2の左下にR11/C17、L1群を1.75上げて空いたL1の下にC4/C14を置く。
 		put("U2",5.8,16.1,0);put("R11",3.6,19.3,0);put("C17",2.925,20.65,270);put("C4",10.7,18.45,180);put("C14",10.7,19.25,180);
-		put("L1",10.9,16.65,90);put("C5",10.1,14.35,90);put("C18",10.9,14.35,90);put("C24",11.7,14.35,90);}	// STEP=39/40/41でその時点の配置を再現する。
+		if(process.env.UPD){put("L1",11.2,16.65,90);put("C5",10.4,14.35,90);put("C18",11.2,14.35,90);put("C24",12,14.35,90);}	// L1群を0.3右へ寄せ、U2.8の右にC17の場所を空ける（C17の配置はfull-routeのpost）。
+		else{put("L1",10.9,16.65,90);put("C5",10.1,14.35,90);put("C18",10.9,14.35,90);put("C24",11.7,14.35,90);}}	// STEP=39/40/41でその時点の配置を再現する。
 	const T=[],V=[],C=[];
 	const tr=(net,layer,pts)=>{for(let i=1;i<pts.length;i++)T.push({net,layer,a:pts[i-1],b:pts[i],width:.09,kind:"hand"})};
 	const via=(net,x,y)=>V.push({net,c:[x,y],size:.45,drill:.2,kind:"hand"});
