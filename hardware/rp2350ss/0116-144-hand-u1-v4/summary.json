@@ -1,0 +1,13 @@
+{
+	"step": "0116-144-hand-u1-v4",
+	"input": "0116-134-hand-u5left",
+	"incomplete": [],
+	"bad": [],
+	"courtyardOverlaps": [],
+	"vias": 5,
+	"lengthMm": 56.25,
+	"usbP": 8.77,
+	"usbN": 6.37,
+	"bottom": 22.13,
+	"note": "step35: U1追加（V=4）、USB_DP/USB_DMを配線。GNDは結線なし。"
+}

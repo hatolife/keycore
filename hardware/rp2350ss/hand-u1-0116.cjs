@@ -1,5 +1,5 @@
-// 0116 step35: step34にU1(RP2350)を追加する。環境変数V=1: 元位置(7.4,25.51,-45°)、V=2: 傾きのまま上(7.4,20.43,-45°)、V=3: 90°で上に詰める(7.4,18.5,90°)。配置・配線を座標で直接指定する。
-// 使い方: node V=1|2|3 node hand-u1-0116.cjs 入力ディレクトリ 出力ディレクトリ
+// 0116 step35: step34にU1(RP2350)を追加する。環境変数V=1: 元位置(7.4,25.51,-45°)、V=2: 傾きのまま上(7.4,20.43,-45°)、V=3: 90°で上に詰める(7.4,18.5,90°)、V=4: 案3を右に90°回した0°(7.4,18.05,0°)。配置・配線を座標で直接指定する。
+// 使い方: node V=1|2|3|4 node hand-u1-0116.cjs 入力ディレクトリ 出力ディレクトリ
 const fs=require("node:fs"),path=require("node:path");
 const {routeModel}=require("./route-rgb-draft.cjs"),{writeCandidate}=require("./u1-port-clear-0116.cjs"),{gridImages}=require("./grid-overlay-0116.cjs"),{courtyard}=require("./port-gap-0116.cjs");
 const CHECKS=["shorts","clearanceViolations","viaSpacing","viaInPad","keepoutViolations","outside"];
@@ -13,7 +13,7 @@ function main(){
 	put("R10",2.75,8.95,90);put("R9",3.6,8.95,270);put("C3",4.45,8.95,270);put("R2",5.8,8.95,270);put("R1",9.15,8.45,0);
 	put("R3",2.72,10.85,270);put("U5",4.74,11.65,90);put("R4",6.76,10.8,270);put("U4",8.78,10.6,90);put("D1",11.43,10.15,90);put("C1",11.13,12.85,0);
 	put("C2",8.43,12.9,0);
-	const VAR=+(process.env.V||1),U1P={1:[7.4,25.51,-45],2:[7.4,20.43,-45],3:[7.4,18.5,90]}[VAR];put("U1",...U1P);
+	const VAR=+(process.env.V||1),U1P={1:[7.4,25.51,-45],2:[7.4,20.43,-45],3:[7.4,18.5,90],4:[7.4,18.05,0]}[VAR];put("U1",...U1P);
 	const T=[],V=[],C=[];
 	const tr=(net,layer,pts)=>{for(let i=1;i<pts.length;i++)T.push({net,layer,a:pts[i-1],b:pts[i],width:.09,kind:"hand"})};
 	const via=(net,x,y)=>V.push({net,c:[x,y],size:.45,drill:.2,kind:"hand"});
@@ -48,7 +48,12 @@ function main(){
 	// 5V_SYS→J3.1: D1.1右端から上へ、D1.2の右を通ってJ3.1へ。
 	tr("5V_SYS","F.Cu",[[12.1,11.55],[12.4,11.25],[12.4,10.3],[13.2,9.5]]);con("5V_SYS","D1.1","J3.1");
 	// USB_DP/USB_DM: R3.2/R4.2→U1.52/U1.51。
-	if(VAR===3){
+	if(VAR===4){
+		// U1 0°: 上辺中央にDP(52, x=7.8)・DM(51, x=8.2)。DMはy=13.7を東へ、DPはy=14.0を東へ通り、それぞれ上からパッドへ入る（交差なし）。
+		const yt=U1P[1]-3.875;
+		tr("USB_DP","F.Cu",[[2.72,11.3],[2.72,13.7],[3.02,14],[7.65,14],[7.8,14.15],[7.8,yt+.15]]);
+		tr("USB_DM","F.Cu",[[6.76,11.3],[6.76,13.4],[7.06,13.7],[7.9,13.7],[8.2,14],[8.2,yt+.15]]);
+	}else if(VAR===3){
 		// U1 90°: 左辺にDM(51)・DP(52)。DPはR3.2から左端x=2.72を真下へ、DMはU5の下(y=13.7)を左へ通りx=3.15を下りる。
 		const yD=U1P[1]-.8,yP=U1P[1]-.4;
 		tr("USB_DP","F.Cu",[[2.72,11.3],[2.72,yP-.3],[3.02,yP],[3.7,yP]]);
