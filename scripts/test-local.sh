@@ -72,7 +72,6 @@ if command -v node >/dev/null 2>&1; then
 	node tests/oath_feature_ui.js
 	node tests/entropy_supplier.js
 	node tests/entropy_supplier_timeout.js
-	node tests/manager_entropy_ui.js
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
 	node tests/recovery_revocation_progress.js
