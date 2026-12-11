@@ -256,10 +256,6 @@ class Master {
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 	LocalPhysicalInput<KeysPerSide> entryPhysical_;
 #endif
-#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-	bool entropyBlocked_=false;
-	void (*entropyEdge_)()=nullptr;
-#endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 	ConditionalPresenceCapture conditionalPresence_;
 #endif
@@ -267,11 +263,7 @@ class Master {
 #ifdef SS44_TAP_DANCE_PREVIEW
 		bootRestoreOpen_=false;
 #endif
-#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-		if(entropyBlocked_){ if(local && entropyEdge_){ entropyEdge_(); } return; }
-#else
 		(void)local;
-#endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 		if(!conditionalPresence_.forward(e,local,logicalIdle() && !reports_.front() && hid_.report()==keycore::Report{},[this](keycore::Event event){ logicalEvent(event); })){ return; }
 #endif
@@ -506,9 +498,6 @@ public:
 		bootRestoreOpen_=false;
 #endif
 		link_.tick(now,[&](keycore::Event e){ inputEvent(e,false); });
-#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-		if(entropyBlocked_){ return; }
-#endif
 #ifdef SS44_FIDO_LOCAL_PRESENCE
 		if(conditionalPresence_.pending()){ return; }
 #endif
@@ -520,20 +509,6 @@ public:
 #endif
 		engine_.tick(now);
 	}
-#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-	// 通常入力と承認処理から独立した信頼済み専用モードだけが呼ぶ。
-	bool beginEntropyInput(std::uint32_t now,bool remoteReleased,void (*edge)()){
-		if(entropyBlocked_ || !edge || !inputsReleased(now,remoteReleased)){ return false; }
-		entropyBlocked_=true; entropyEdge_=edge; return true;
-	}
-	bool entropyBlocked() const{ return entropyBlocked_; }
-	bool localEntropyReleased(std::uint32_t now) const{ return quiet_.released(now); }
-	// 右側の解放証拠は入力復帰にだけ使い、乱数源には使用しない。
-	bool finishEntropyInput(std::uint32_t now,bool remoteReleased){
-		if(!entropyBlocked_ || !inputsReleased(now,remoteReleased)){ return false; }
-		entropyEdge_=nullptr; entropyBlocked_=false; return true;
-	}
-#endif
 	// 左側の生入力・デバウンス・両側のキー処理・未送信レポートを検査する。
 	// 右側の状態鮮度とUSB IN完了は呼出し側が保証する。設定許可そのものではない。
 	bool inputsReleased(std::uint32_t now,bool remoteReleased) const{
