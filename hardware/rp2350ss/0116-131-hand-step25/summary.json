@@ -1,0 +1,10 @@
+{
+	"step": "0116-131-hand-step25",
+	"input": "0116-124-rebuild-step21-b-vbus-r1",
+	"incomplete": [],
+	"bad": [],
+	"vias": 4,
+	"lengthMm": 43,
+	"bottom": 15.450000000000001,
+	"note": "step23: 手配置・手配線。GNDは結線なし。"
+}
