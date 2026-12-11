@@ -10,6 +10,9 @@ function main(){
 	const BASE=JSON.parse(fs.readFileSync(path.join(__dirname,"0115-baseline-model.json"),"utf8"));
 	const G4=["L1","C5","C6","C16","C18","C24","X1","C22","C23","R14","C8","C9","R6","R7","R15"];
 	for(const r of ["C2","U1",...G3,...G4]){const c=JSON.parse(JSON.stringify(BASE.components.find(c=>c.ref===r)));M.components.push(c);by[r]=c}
+	// step43: コートヤードの余白を全部品0.1 mm（パッドと本体の外形の大きい方から）にそろえる。R/Cは元から0.1、U4/U5・U1・U2・X1等は0.15〜0.3 mmと大きかった。
+	for(const c of M.components){if(!c.area)continue;let x=0,y=0;for(const q of c.pads){x=Math.max(x,Math.abs(q.x)+q.w/2);y=Math.max(y,Math.abs(q.y)+q.h/2)}if(c.body){x=Math.max(x,c.body[2],-c.body[0]);y=Math.max(y,c.body[3],-c.body[1])}
+		const r=v=>Math.round(v*1000)/1000;c.area=[-r(x+.1),-r(y+.1),r(x+.1),r(y+.1)]}
 	const put=(r,x,y,a)=>{by[r].x=x;by[r].y=y;by[r].a=a};
 	// 配置（手指定）。step31: U5を180°回転（上段 6/5/4 = D+/VBUS/D−、下段 1/2/3 = D+/GND/D−）。R3(D+)を左、R4(D−)を右に入れ替える。
 	put("R10",2.75,8.95,90);put("R9",3.6,8.95,270);put("C3",4.45,8.95,270);put("R2",5.8,8.95,270);put("R1",9.15,8.45,0);

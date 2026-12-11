@@ -32,7 +32,7 @@ function place(V,put,L){
 	}
 }
 // 回転コートヤード（U4/U5は本体長手方向=局所yを0.1 mmずつ縮小）の4頂点。
-function corners(c){const a=c.area.slice();if(["U4","U5"].includes(c.ref)){a[1]+=.1;a[3]-=.1}
+function corners(c){const a=c.area.slice();if(["U4","U5"].includes(c.ref)&&a[3]===1.7){a[1]+=.1;a[3]-=.1}	// 旧来の余白0.25のU4/U5だけを0.1縮めて判定する（step43以降は余白0.1のareaを使うので不要）。
 	return [[a[0],a[1]],[a[2],a[1]],[a[2],a[3]],[a[0],a[3]]].map(([x,y])=>{const v=rot(x,y,c.a);return [c.x+v[0],c.y+v[1]]})}
 function obbAabb(c){const p=corners(c);return [Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1]))]}
 // 分離軸判定。接触（重なり1e-6以下）は重なりとしない。
