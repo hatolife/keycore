@@ -22,7 +22,7 @@ function main(){
 	// U1局所座標(lx,ly,局所角la)で置く。world = U1中心 + rot(lx,ly,U1角)、角 = U1角 + la。
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const L=(r,lx,ly,la)=>{const v=rot(lx,ly,U1P[2]);put(r,U1P[0]+v[0],U1P[1]+v[1],U1P[2]+la)};
-	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const UPD=process.env.U2A0?+(process.env.UP??.9):0;process.env.UPD=UPD?"1":"";	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
+	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const UPD=process.env.U2A0?+(process.env.UP??.9):0;process.env.UPD=UPD?"1":"";process.env.C39=UPD&&process.env.C39!=="0"?"1":"";	// C39=0でU1.39のパスコン追加（右列の組替え）をしない。	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
 	if(process.env.U2A0){	// ④のU2を0°にした配置。U2の左下にR11/C17、L1群を1.75上げて空いたL1の下にC4/C14を置く。
 		put("U2",5.8,16.1,0);put("R11",3.6,19.3,0);put("C17",2.925,20.65,270);put("C4",10.7,18.45,180);put("C14",10.7,19.25,180);
 		if(process.env.UPD){put("L1",11.2,16.65,90);put("C5",10.4,14.35,90);put("C18",11.2,14.35,90);put("C24",12,14.35,90);}	// L1群を0.3右へ寄せ、U2.8の右にC17の場所を空ける（C17の配置はfull-routeのpost）。
@@ -69,6 +69,8 @@ function main(){
 	if(UPD){const yB=19.05,MV=new Set(["R11","C17","C4","C14","R5","C6"]),RE=new Set(["FLASH_CS","VREG_LX","VREG_AVDD"]),sh=p=>[p[0],p[1]>yB?+(p[1]-UPD).toFixed(4):p[1]];
 		for(const c of M.components)if(c.ref!=="J2"&&c.ref!=="J3"&&!MV.has(c.ref)&&c.y>yB)c.y=+(c.y-UPD).toFixed(4);
 		const T2=T.filter(t=>!RE.has(t.net)).map(t=>({...t,a:sh(t.a),b:sh(t.b)})),V2=V.filter(v=>!RE.has(v.net)).map(v=>({...v,c:sh(v.c)}));T.length=0;T.push(...T2);V.length=0;V.push(...V2);
+		// 右列の組替え: 右列(x≥10.85、y=19.4〜25.6)のF.Cuの3V3を外し、postで引き直す。
+		if(process.env.C39){const T3=T.filter(t=>!(t.net==="3V3"&&t.layer==="F.Cu"&&Math.min(t.a[0],t.b[0])>=10.85&&[t.a[1],t.b[1]].every(v=>v>=19.4&&v<=25.6)));T.length=0;T.push(...T3);}
 		require("./full-route-0116.cjs").post(VAR,{tr,via,put,D:UPD});}
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
 	const RM=JSON.parse(JSON.stringify(M,(k,v)=>k==="net"&&v==="GND"?"NC":v));
