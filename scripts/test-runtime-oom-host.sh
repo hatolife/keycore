@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 # 固定上流の製品ステージからホスト用コピーを作る。故障注入を製品にはリンクしない。
 python3 "$root/scripts/prepare-firmware.py" "$PICO_FIDO_DIR" "$work/product" minimal
 python3 "$root/scripts/stage-runtime-oom.py" "$work/product" --host
-python3 "$root/scripts/stage-runtime-memory.py" "$work/product" --tinycbor-only
+python3 "$root/scripts/stage-runtime-tinycbor.py" "$work/product"
 python3 "$root/scripts/prepare-host-emulator.py" "$work/product" "$work/emulator" --minimal
 cat >> "$work/emulator/CMakeLists.txt" <<'CMAKE'
 target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/../tests/runtime_oom_wrap.c")
