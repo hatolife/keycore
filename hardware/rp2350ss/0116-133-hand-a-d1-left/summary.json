@@ -1,0 +1,10 @@
+{
+	"step": "0116-133-hand-a-d1-left",
+	"input": "0116-124-rebuild-step21-b-vbus-r1",
+	"incomplete": [],
+	"bad": [],
+	"vias": 6,
+	"lengthMm": 53.53,
+	"bottom": 15.450000000000001,
+	"note": "A'案(D1左): 手配置・手配線。GNDは結線なし。"
+}
