@@ -22,7 +22,7 @@ function main(){
 	// U1局所座標(lx,ly,局所角la)で置く。world = U1中心 + rot(lx,ly,U1角)、角 = U1角 + la。
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const L=(r,lx,ly,la)=>{const v=rot(lx,ly,U1P[2]);put(r,U1P[0]+v[0],U1P[1]+v[1],U1P[2]+la)};
-	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";E.FANIN=E.L1R&&E.FANIN!=="0"?"1":"";E.LOW=E.FANIN&&E.LOW!=="0"?"1":"";E.PO=E.LOW&&E.PO!=="0"?"1":"";E.P2=E.PO&&E.P2!=="0"?"1":"";if(E.LOW&&E.XT===undefined)E.XT=E.PO?"3":"13c";	// P2: R13/C19/C20/C21/C8の向きとR12の位置を詰める（P2=0で0116-171）。	// PO: 部品をグリッドOまで(y≤35.56)に収める（PO=0で0116-170）。	// X1まわりの既定（C23をX1.3へ・GND viaの場所・C22寄せ）。	// LOW: U1下側の組替え（LOW=0で0116-168）。
+	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";E.FANIN=E.L1R&&E.FANIN!=="0"?"1":"";E.LOW=E.FANIN&&E.LOW!=="0"?"1":"";E.PO=E.LOW&&E.PO!=="0"?"1":"";E.P2=E.PO&&E.P2!=="0"?"1":"";E.P3=E.P2&&E.P3!=="0"?"1":"";if(E.LOW&&E.XT===undefined)E.XT=E.PO?"3":"13c";	// P2: R13/C19/C20/C21/C8の向きとR12の位置を詰める（P2=0で0116-171）。	// PO: 部品をグリッドOまで(y≤35.56)に収める（PO=0で0116-170）。	// X1まわりの既定（C23をX1.3へ・GND viaの場所・C22寄せ）。	// LOW: U1下側の組替え（LOW=0で0116-168）。
 	const UPD=E.U2A0?+(E.UP??(E.FANIN?+(E.UPF??1.73):E.L1R?1.35:.9)):0;	// FANIN: DP/DMのviaをU1内側へ入れ、さらに上げる（FANIN=0で0116-167）。	// L1R: L1を0°にしC4/C6/C12/R5/R11を詰め、U1を1.35上げる（L1R=0で0116-165の配置）。
 	process.env.UPD=UPD?"1":"";process.env.C39=UPD&&process.env.C39!=="0"?"1":"";	// C39=0でU1.39のパスコン追加（右列の組替え）をしない。	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
 	if(process.env.U2A0){	// ④のU2を0°にした配置。U2の左下にR11/C17、L1群を1.75上げて空いたL1の下にC4/C14を置く。
@@ -100,7 +100,11 @@ function main(){
 			if(E.P2){const D2=[["3V3","F",[11.3,30.825],[11,31.125]],["3V3","F",[11,31.125],[11,31.4]],["SE_SCL","F",[11.2,32.6],[11.875,32.6]],["SE_SDA","F",[11.75,28.36],[11.75,28.6]],["SE_SDA","F",[12,28.75],[12.38,29.13]],
 					["3V3","F",[7.1,34.25],[6.85,34.25]],["3V3","F",[6.85,34.25],[6.7,34.4]]];
 				const T8=T.filter(t=>!D2.some(d=>t.net===d[0]&&t.layer[0]===d[1]&&((eq(t.a,d[2])&&eq(t.b,d[3]))||(eq(t.b,d[2])&&eq(t.a,d[3])))));if(T.length-T8.length!==D2.length)throw Error("P2: 外す線の数が違う "+(T.length-T8.length));T.length=0;T.push(...T8);
-				const V8=V.filter(v=>!(v.net==="SE_SCL"&&eq(v.c,[11.875,32.6])));if(V.length-V8.length!==1)throw Error("P2: viaが見つからない");V.length=0;V.push(...V8);}}
+				const V8=V.filter(v=>!(v.net==="SE_SCL"&&eq(v.c,[11.875,32.6])));if(V.length-V8.length!==1)throw Error("P2: viaが見つからない");V.length=0;V.push(...V8);}
+			// P3: R12.1の3V3のvia(11.3,30.825)をC19とR13の間の上(10.55,30.73)へ移すため、via・そこへ入る表面の斜め線・裏面の斜め線を外す。SE_SCLの裏面の縦線はR13.2の高さで止めるので外して引き直す。
+			if(E.P3){const D3=[["3V3","F",[11.875,30.25],[11.3,30.825]],["3V3","B",[11.3,30.825],[9.6,29.125]],["SE_SCL","B",[11.875,27.51],[11.875,32.6]]];
+				const T9=T.filter(t=>!D3.some(d=>t.net===d[0]&&t.layer[0]===d[1]&&((eq(t.a,d[2])&&eq(t.b,d[3]))||(eq(t.b,d[2])&&eq(t.a,d[3])))));if(T.length-T9.length!==D3.length)throw Error("P3: 外す線の数が違う "+(T.length-T9.length));T.length=0;T.push(...T9);
+				const V9=V.filter(v=>!(v.net==="3V3"&&eq(v.c,[11.3,30.825])));if(V.length-V9.length!==1)throw Error("P3: viaが見つからない");V.length=0;V.push(...V9);}}
 		require("./full-route-0116.cjs").post(VAR,{tr,via,put,D:UPD});}
 	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し、FLASH_CSの配線をQSPI_SSへ名前替えする。
 	if(process.env.NOR6&&VAR===1){for(const x of [...T,...V])if(x.net==="FLASH_CS")x.net="QSPI_SS";tr("QSPI_SS","F.Cu",[[2.92,17.7],[2.92,19.2]]);}
