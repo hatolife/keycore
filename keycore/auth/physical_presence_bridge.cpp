@@ -1,8 +1,5 @@
 #include "physical_presence_bridge.h"
 #include <tusb.h>
-#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-#include "entropy/capture_control.h"
-#endif
 extern "C" std::uint32_t keycore_usb_generation(void);
 namespace {
 keycore::PhysicalPresence presence;
@@ -50,9 +47,6 @@ extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
 #if defined(SS44_FIDO_LOCAL_PRESENCE) || defined(KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
 	if(!boardConfigured){ return false; }
 #endif
-#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-	if(keycore_entropy_capture_blocked()){ return false; }
-#endif
 	const auto generation=keycore_usb_generation();
 	const auto sample=input();
 	if(!sample.trusted || !online() || generation!=keycore_usb_generation()){ return false; }
@@ -61,10 +55,6 @@ extern "C" bool keycore_presence_begin(std::uint32_t now,std::uint32_t timeout){
 }
 extern "C" int keycore_presence_poll(bool bootsel,std::uint32_t now){
 	if(!active || blocked){ return 2; }
-#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-	// 競合で拒否した要求は収集終了後にも再開させない。
-	if(keycore_entropy_capture_blocked()){ presence.cancel(); return 2; }
-#endif
 	const auto sample=input();
 	presence.sample(sample.localPressed,bootsel,sample.dedicated,now,keycore_usb_generation(),sample.trusted && online(),sample.settingActive);
 	if(presence.event()==keycore::PresenceEvent::Waiting){ return 0; }

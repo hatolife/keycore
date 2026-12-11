@@ -14,7 +14,6 @@
 #include "manager_ncm_probe.hpp"
 #endif
 #include "entropy/rng_service.h"
-#include "entropy/capture_control.h"
 #if !defined(KEYCORE_MANAGER_NCM_PREVIEW) || !defined(KEYCORE_ENTROPY_EXPERIMENTAL_ROSC)
 #error Manager NCM preview requires the isolated entropy evaluation build
 #endif
@@ -70,12 +69,12 @@ struct Service {
 	ManagerHttpRouter<1> router{access,routes};
 	std::uint32_t clock() const{ return to_ms_since_boot(get_absolute_time()); }
 	void expire(){
-		if(access.mode()==ManagerMode::Basic && (!link.sample().ready || clock()-since>=300000u || keycore_entropy_capture_blocked() || keycore_rng_available()!=0)){ access.stop(); gesture.reset(); }
+		if(access.mode()==ManagerMode::Basic && (!link.sample().ready || clock()-since>=300000u || keycore_rng_available()!=0)){ access.stop(); gesture.reset(); }
 	}
 	void physical(){
 		expire(); const auto state=link.sample(); const auto now=clock(); const bool raw=!gpio_get(ConfigPin);
 		debounce.update(raw,now,5);
-		const bool eligible=state.ready && !is_busy() && !is_req_button_pending() && !keycore_entropy_capture_blocked() && keycore_rng_available()==0;
+		const bool eligible=state.ready && !is_busy() && !is_req_button_pending() && keycore_rng_available()==0;
 		// 物理診断版は観測のみを行い、通常のジェスチャー判定を変更しない。
 #ifdef KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC
 		observe(raw,eligible,now);
@@ -129,7 +128,6 @@ struct Runtime {
 #if defined(KEYCORE_MANAGER_NCM_AUTO_START) || defined(KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC)
 	unsigned diagnosticStatus(){
 		if(!started || !link.sample().ready){ return 8; }
-		if(keycore_entropy_capture_blocked()){ return 5; }
 		if(keycore_rng_available()!=0){ return 3; }
 		if(is_busy() || is_req_button_pending()){ return 4; }
 		if(access.mode()!=ManagerMode::Basic){ return 7; }
@@ -173,7 +171,7 @@ extern "C" unsigned keycore_manager_preview_led_status(){
 #ifdef KEYCORE_MANAGER_NCM_AUTO_START
 	return r.diagnosticStatus();
 #else
-	if(!r.started || !r.link.sample().ready || is_busy() || is_req_button_pending() || keycore_entropy_capture_blocked()){ return 0; }
+	if(!r.started || !r.link.sample().ready || is_busy() || is_req_button_pending()){ return 0; }
 	if(r.access.mode()==ManagerMode::Basic){ return 2; }
 	if(r.access.mode()==ManagerMode::Restricted){ return gpio_get(ConfigPin)?1u:9u; }
 	return 0;
