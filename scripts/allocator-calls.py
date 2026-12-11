@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ARM ELFの割当関連シンボルへの直接呼出し・分岐を集計する。"""
+"""ARM ELFの割当関連シンボルへの直接呼出し・分岐と間接分岐候補を集計する。"""
 import argparse
 from collections import Counter, defaultdict
 import hashlib
@@ -17,11 +17,13 @@ BRANCH = re.compile(
 	r'|cbn?z\s+r[0-7],\s*)(?:0x)?[0-9a-fA-F]+\s+<([^>]+)>'
 )
 OFFSET = re.compile(r'[+-]0x[0-9a-fA-F]+$')
+INDIRECT = re.compile(r'^\s*[0-9a-fA-F]+:\s+(blx|bx)(?:' + CONDITION + r')?(?:\.[wn])?\s+(r(?:1[0-4]|[0-9])|ip|sp|lr|fp|sl|sb)(?=\s|$)')
 
 
 def measure(lines):
-	# 呼出し先ラベル内のオフセット分岐や間接呼出しは集計対象外とする。
+	# 直接分岐先と、行先不明の間接分岐候補は別集計する。
 	calls = defaultdict(Counter)
+	indirect = {'blx':Counter(),'bx':Counter()}
 	caller = None
 	headers = 0
 	for line in lines:
@@ -37,10 +39,16 @@ def measure(lines):
 			if caller is None:
 				raise ValueError('Branch without symbol header')
 			calls[match[1]][caller] += 1
+		match = INDIRECT.match(line)
+		if match and not (match[1] == 'bx' and match[2] in ('lr','r14')):
+			if caller is None:
+				raise ValueError('Indirect branch without symbol header')
+			indirect[match[1]][caller] += 1
 	if not headers:
 		raise ValueError('No disassembly symbol headers found')
 	return {'targets':{name:{'sites':sum(counts.values()),'callers':dict(sorted(counts.items()))} for name,counts in sorted(calls.items())},
-		'note':'Direct BL/BLX/B/CBZ/CBNZ targets only; not a complete call graph. Aliases, veneers, indirect calls and inlining can be missed. Counts are static sites, not runtime counts. No addresses or memory contents.'}
+		'indirect_candidates':{name:{'sites':sum(counts.values()),'callers':dict(sorted(counts.items()))} for name,counts in sorted(indirect.items())},
+		'note':'Direct BL/BLX/B/CBZ/CBNZ targets and separate register BLX/BX candidates (excluding BX LR). Indirect destinations are unknown; candidates are not allocator calls. Other indirect transfers, aliases, veneers and inlining can be missed. Counts are static sites, not runtime counts. No addresses or memory contents.'}
 
 
 def main():
