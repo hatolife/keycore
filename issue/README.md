@@ -189,5 +189,5 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0113](0113-m4-hardware-acceptance.md) | M4 | M4 追加機能の実機検証 | 作業中 | M4実機検証の子5件と0077 Combo・0078 Macro・0079 One Shot・0080 Key Override・0085単色LED・0094周辺機器・0099 Vial移行の実機受入を集約。評価構成の成立後に検証する。 | [0089](0089-expansion.md) |
 | [0114](0114-anchored-product-activation.md) | M6 | 独立アンカー依存機能の製品有効化・受入 | 未着手 | M4から独立アンカー依存の製品配線・有効化・実機受入のみ移管。0092の成立・採用待ち。 | [0092](0092-independent-anchor.md) |
 | [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | LX表面化・内層禁止領域・C18容量・GND接続候補を反映。正式ランド・電源帰還・全配線・DPD採否・ERC/DRCは未完了。 | [0083](0083-rp2350-board.md) |
-| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | step38で第3世代（①③④）を手配線（3案とも違反なし・自動配線0）。残: 案の選定、U1と第3世代の上方移動、USB再配線、QSPI_SS/R6・C6・L1等の配置、KiCad ERC/DRC。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
+| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | step39で第4世代（①④）を配置（違反・重なりなし、未結線）。残: 案の選定、第4世代の配線、U1と第3・第4世代の上方移動、USB再配線、KiCad ERC/DRC。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0117](0117-rp2350ss-schematic.md) | M5/M6 | RP2350ss 回路図（部品間を配線でつないだ図）の作成 | 作業中 | 6シートの配線図SVGと接続検証を作成し、現行RGB端子接続案と全端子・全ネットで一致。KiCad回路図(.kicad_sch)化、メーカー資料との端子名照合、ERCは未完了。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
