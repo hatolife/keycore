@@ -17,8 +17,8 @@ function gridGroup(){
 		s+=`<text x="-.2" y="${(y+.15).toFixed(3)}" font-size=".42" text-anchor="end" fill="${axis?"#ff2bd6":"#506870"}" stroke="none">${y.toFixed(2).replace(/\.?0+$/,"")||"0"}</text>`;
 	}
 	// 軍用地図風のセル記号。X: x=-5.08〜-2.54をA、+x方向へB,C…。Y: y=7.62〜10.16をA、+y方向へB,C…（y<7.62は記号なし）。
-	for(let k=-2;k*P<CX;k++){s+=`<text x="${(CX+(k+.5)*P).toFixed(3)}" y="-.22" font-size=".5" font-weight="bold" text-anchor="middle" fill="#ffd166" stroke="none">${String.fromCharCode(65+k+2)}</text>`}
-	for(let k=3;k*P<L;k++){s+=`<text x="${(W+.25).toFixed(3)}" y="${((k+.5)*P+.2).toFixed(3)}" font-size=".6" font-weight="bold" text-anchor="start" fill="#ffd166" stroke="none">${k-3<26?String.fromCharCode(65+k-3):"?"}</text>`}
+	for(let k=-2;k<2;k++){s+=`<text x="${(CX+(k+.5)*P).toFixed(3)}" y="${(2.5*P+.2).toFixed(3)}" font-size=".6" font-weight="bold" text-anchor="middle" fill="#ffd166" stroke="none">${String.fromCharCode(65+k+2)}</text>`}
+	for(let k=3;k*P<L;k++){s+=`<text x="${(W+.25).toFixed(3)}" y="${((k+.5)*P+.2).toFixed(3)}" font-size=".6" font-weight="bold" text-anchor="start" fill="#ffd166" stroke="none">${k-3+4<26?String.fromCharCode(69+k-3):"?"}</text>`}
 	return s+"</g>";
 }
 // 重要度別の配線色。赤=差動・高速信号（短く）、橙=マイコンのパスコン等（比較的短く）。
