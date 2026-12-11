@@ -22,7 +22,7 @@ function main(){
 	// U1局所座標(lx,ly,局所角la)で置く。world = U1中心 + rot(lx,ly,U1角)、角 = U1角 + la。
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const L=(r,lx,ly,la)=>{const v=rot(lx,ly,U1P[2]);put(r,U1P[0]+v[0],U1P[1]+v[1],U1P[2]+la)};
-	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";E.FANIN=E.L1R&&E.FANIN!=="0"?"1":"";E.LOW=E.FANIN&&E.LOW!=="0"?"1":"";E.PO=E.LOW&&E.PO!=="0"?"1":"";E.P2=E.PO&&E.P2!=="0"?"1":"";E.P3=E.P2&&E.P3!=="0"?"1":"";E.P4=E.P3&&E.P4!=="0"?"1":"";E.P5=E.P4&&E.P5!=="0"?"1":"";E.P6=E.P5&&E.P6!=="0"?"1":"";E.P7=E.P6&&E.P7!=="0"?"1":"";E.P8=E.P7&&E.P8!=="0"?"1":"";E.P9=E.P8&&E.P9!=="0"?"1":"";if(E.LOW&&E.XT===undefined)E.XT=E.PO?"3":"13c";	// P2: R13/C19/C20/C21/C8の向きとR12の位置を詰める（P2=0で0116-171）。	// PO: 部品をグリッドOまで(y≤35.56)に収める（PO=0で0116-170）。	// X1まわりの既定（C23をX1.3へ・GND viaの場所・C22寄せ）。	// LOW: U1下側の組替え（LOW=0で0116-168）。
+	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";E.FANIN=E.L1R&&E.FANIN!=="0"?"1":"";E.LOW=E.FANIN&&E.LOW!=="0"?"1":"";E.PO=E.LOW&&E.PO!=="0"?"1":"";E.P2=E.PO&&E.P2!=="0"?"1":"";E.P3=E.P2&&E.P3!=="0"?"1":"";E.P4=E.P3&&E.P4!=="0"?"1":"";E.P5=E.P4&&E.P5!=="0"?"1":"";E.P6=E.P5&&E.P6!=="0"?"1":"";E.P7=E.P6&&E.P7!=="0"?"1":"";E.P8=E.P7&&E.P8!=="0"?"1":"";E.P9=E.P8&&E.P9!=="0"?"1":"";E.P10=E.P9&&E.P10!=="0"?"1":"";E.P11=E.P10&&E.P11!=="0"?"1":"";if(E.LOW&&E.XT===undefined)E.XT=E.PO?"3":"13c";	// P2: R13/C19/C20/C21/C8の向きとR12の位置を詰める（P2=0で0116-171）。	// PO: 部品をグリッドOまで(y≤35.56)に収める（PO=0で0116-170）。	// X1まわりの既定（C23をX1.3へ・GND viaの場所・C22寄せ）。	// LOW: U1下側の組替え（LOW=0で0116-168）。
 	const UPD=E.U2A0?+(E.UP??(E.FANIN?+(E.UPF??1.73):E.L1R?1.35:.9)):0;	// FANIN: DP/DMのviaをU1内側へ入れ、さらに上げる（FANIN=0で0116-167）。	// L1R: L1を0°にしC4/C6/C12/R5/R11を詰め、U1を1.35上げる（L1R=0で0116-165の配置）。
 	process.env.UPD=UPD?"1":"";process.env.C39=UPD&&process.env.C39!=="0"?"1":"";	// C39=0でU1.39のパスコン追加（右列の組替え）をしない。	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
 	if(process.env.U2A0){	// ④のU2を0°にした配置。U2の左下にR11/C17、L1群を1.75上げて空いたL1の下にC4/C14を置く。
@@ -106,6 +106,9 @@ function main(){
 				const T9=T.filter(t=>!D3.some(d=>t.net===d[0]&&t.layer[0]===d[1]&&((eq(t.a,d[2])&&eq(t.b,d[3]))||(eq(t.b,d[2])&&eq(t.a,d[3])))));if(T.length-T9.length!==D3.length)throw Error("P3: 外す線の数が違う "+(T.length-T9.length));T.length=0;T.push(...T9);
 				const V9=V.filter(v=>!(v.net==="3V3"&&eq(v.c,[11.3,30.825])));if(V.length-V9.length!==1)throw Error("P3: viaが見つからない");V.length=0;V.push(...V9);}}
 		require("./full-route-0116.cjs").post(VAR,{tr,via,put,D:UPD});}
+	// P10: L1のpin1（ドット側）を1V1、pin2をLXにする（0115の決定。ベースラインのモデルは逆だった）。180°回すのでランドの位置と配線は変わらない。
+	if(E.P10&&VAR===4){const c=by.L1,p1=c.pads.find(p=>p.n==="1"),p2=c.pads.find(p=>p.n==="2");if(p1.net!=="VREG_LX"||p2.net!=="1V1"||c.a!==0)throw Error("P10: L1の前提が違う");p1.net="1V1";p2.net="VREG_LX";c.a=180;}
+	if(E.P11&&VAR===4)by.C18.value="4.7u / DVDD23";	// P11: BOMに合わせる（ベースラインのモデルは100nだった）。
 	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し、FLASH_CSの配線をQSPI_SSへ名前替えする。
 	if(process.env.NOR6&&VAR===1){for(const x of [...T,...V])if(x.net==="FLASH_CS")x.net="QSPI_SS";tr("QSPI_SS","F.Cu",[[2.92,17.7],[2.92,19.2]]);}
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
