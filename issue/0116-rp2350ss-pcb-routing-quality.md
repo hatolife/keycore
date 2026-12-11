@@ -994,3 +994,6 @@ KiCad 10.0.8既定規則・ゾーン再充填後の違反1,078→1,074（ビア�
   - U3: 中心y=32.471（0116-177から0.409上げ）。上端はC23の下端に対して、U3上辺の横線がC23.2（GND）とU3.14の間を通れる高さで決まる。U3.18へは左のコンデンサ列の3V3の横線から斜めに入る。
   - 結果: 部品の下端34.88→34.47 mm、総配線長277.53 mm、via 33（GND用3を含む）。SE_SDA 7.03 / SE_SCL 7.52 / 3V3 76.25 mm。違反・コートヤード重なり・帯外・未接続なし、自動配線0。KiCad DRC（生成規則）: clearance/via/hole/courtyard/track_dangling 0、via_dangling 3（GND用via）、unconnected 49（GND 47件とU5内部接続2件）、lib_footprint_issues 46。
   - これ以上は、U3の上のC23（R15・C10の直下で動けない）が上限。U3の左上はX1のコートヤードと0.004 mmで接している。
+- 2026-12-11 step43: ④でX1の左のGND用via 2つ（C22.2用(4.3,30.4)・X1.2用(5.0,31.7)）を当面外した（出力0116-179-v4-p9、利用者指示）。
+  - フラグ`P9`を既定で有効にした（`P9=0`で0116-178とバイト一致。①も0116-166とバイト一致）。X1の腹の下のGND用via(7.72,30.34)は残した。GNDを結線する段階で置き直す。
+  - 結果: via 31（GND用1を含む）、総配線長277.53 mm、部品の下端34.47 mm。違反・コートヤード重なり・帯外・未接続なし、自動配線0。KiCad DRC（生成規則）: clearance/via/hole/courtyard/track_dangling 0、via_dangling 1（GND用via）、unconnected 47（GND 45件とU5内部接続2件）、lib_footprint_issues 46。
