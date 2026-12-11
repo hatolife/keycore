@@ -1,0 +1,13 @@
+{
+	"step": "0116-139-hand-u5-flip-c1-right",
+	"input": "0116-134-hand-u5left",
+	"incomplete": [],
+	"bad": [],
+	"courtyardOverlaps": [],
+	"vias": 5,
+	"lengthMm": 39.21,
+	"usbP": 8.77,
+	"usbN": 6.63,
+	"bottom": 13.4,
+	"note": "step33: step31のC1を180°回転して右下へ。GNDは結線なし。"
+}
