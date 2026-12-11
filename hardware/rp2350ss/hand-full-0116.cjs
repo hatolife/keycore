@@ -28,7 +28,7 @@ function main(){
 		if(process.env.UPD){put("L1",11.2,16.65,90);put("C5",10.4,14.35,90);put("C18",11.2,14.35,90);put("C24",12,14.35,90);}	// L1群を0.3右へ寄せ、U2.8の右にC17の場所を空ける（C17の配置はfull-routeのpost）。
 		else{put("L1",10.9,16.65,90);put("C5",10.1,14.35,90);put("C18",10.9,14.35,90);put("C24",11.7,14.35,90);}}	// STEP=39/40/41でその時点の配置を再現する。
 	// R6（QSPI_SS→FLASH_CSの0 Ω）を廃止し、U2.1・R11.2をQSPI_SSへ直結する（利用者判断。④のC39既定時のみ、NOR6=0で従来どおり）。
-	process.env.NOR6=process.env.C39&&process.env.NOR6!=="0"?"1":"";
+	process.env.NOR6=(process.env.C39||VAR===1)&&process.env.NOR6!=="0"?"1":"";	// ①も既定でR6廃止。
 	if(process.env.NOR6){M.components=M.components.filter(c=>c.ref!=="R6");delete by.R6;G4.splice(G4.indexOf("R6"),1);for(const [r,n] of [["U2","1"],["R11","2"]])by[r].pads.find(q=>q.n===n).net="QSPI_SS";}
 	const T=[],V=[],C=[];
 	const tr=(net,layer,pts)=>{for(let i=1;i<pts.length;i++)T.push({net,layer,a:pts[i-1],b:pts[i],width:.09,kind:"hand"})};
@@ -75,6 +75,8 @@ function main(){
 		// 右列の組替え: 右列(x≥10.85、y=19.4〜25.6)のF.Cuの3V3を外し、postで引き直す。
 		if(process.env.C39){const T3=T.filter(t=>!(t.net==="3V3"&&t.layer==="F.Cu"&&Math.min(t.a[0],t.b[0])>=10.85&&[t.a[1],t.b[1]].every(v=>v>=19.4&&v<=25.6)));T.length=0;T.push(...T3);}
 		require("./full-route-0116.cjs").post(VAR,{tr,via,put,D:UPD});}
+	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し、FLASH_CSの配線をQSPI_SSへ名前替えする。
+	if(process.env.NOR6&&VAR===1){for(const x of [...T,...V])if(x.net==="FLASH_CS")x.net="QSPI_SS";tr("QSPI_SS","F.Cu",[[2.92,17.7],[2.92,19.2]]);}
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
 	if(process.env.NOR6){const C2=C.filter(c=>c[0]!=="FLASH_CS"&&!c.slice(1).some(q=>q.startsWith("R6.")));C.length=0;C.push(...C2);}
 	const RM=JSON.parse(JSON.stringify(M,(k,v)=>k==="net"&&v==="GND"?"NC":v));
