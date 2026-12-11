@@ -1,0 +1,13 @@
+{
+	"step": "0116-134-hand-u5left",
+	"input": "0116-132-hand-step26",
+	"incomplete": [],
+	"bad": [],
+	"courtyardOverlaps": [],
+	"vias": 5,
+	"lengthMm": 44.56,
+	"usbP": 7.8,
+	"usbN": 11.69,
+	"bottom": 14.55,
+	"note": "step28: 利用者スケッチ案（U5左下270°、U4中央180°、D1右端縦）を手配置・手配線。GNDは結線なし。"
+}
