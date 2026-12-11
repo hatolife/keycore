@@ -101,7 +101,6 @@ public:
 			case ManagerOperation::SupplementEntropy: return true;
 			case ManagerOperation::ApplyKeymap:
 			case ManagerOperation::SaveKeymap: return settingWrite(op,e);
-			case ManagerOperation::CaptureEntropy:
 			case ManagerOperation::ReadPasskeys:
 			case ManagerOperation::EditPasskeyMetadata:
 			case ManagerOperation::ReadOtpMetadata:
