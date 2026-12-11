@@ -435,7 +435,7 @@ function routeModel(M,prior=null,mode=0,plan=null,strict=true,options={}){
 		for(const rr of [...rad,4.22,4.6,4.95,5.25]){for(const s of [0,-.05,.05,-.1,.1]){const xy=Math.abs(u)>Math.abs(v)?[Math.sign(u)*rr,v+s]:[u+s,Math.sign(v)*rr];if(addEscape(p,world(p.f,...xy),rr<3?"fan-in":"fan-out")){ok=true;break}}if(ok)break}
 	}
 	}
-	if(!plan&&!repair)fanOut();
+	if(!plan&&!repair&&!options.noFanOut)fanOut();	// noFanOutは手配線用にU1の自動ファンアウトを止める。
 	// GND端子をゾーンに接続する候補ビア。ゾーン自体は未充填。
 	function groundStitches(localOnly=false){for(const p of pads.filter(p=>p.net==="GND"&&!stitch.has(p.tag)&&(!localOnly||["U1","U4","U5","X1","C1","C2","C3","C4","C5","C6","C18","C22","C23","J1"].includes(p.f.ref)))){
 		if(p.mask===7){stitch.add(p.tag);continue}let ok=false;
