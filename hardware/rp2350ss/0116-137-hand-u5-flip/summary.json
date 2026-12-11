@@ -1,0 +1,13 @@
+{
+	"step": "0116-137-hand-u5-flip",
+	"input": "0116-134-hand-u5left",
+	"incomplete": [],
+	"bad": [],
+	"courtyardOverlaps": [],
+	"vias": 5,
+	"lengthMm": 39.34,
+	"usbP": 8.77,
+	"usbN": 6.63,
+	"bottom": 13.45,
+	"note": "step31: 案BでU5を180°回転、R3/R4位置入替え。GNDは結線なし。"
+}
