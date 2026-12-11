@@ -22,10 +22,11 @@ function main(){
 	// U1局所座標(lx,ly,局所角la)で置く。world = U1中心 + rot(lx,ly,U1角)、角 = U1角 + la。
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const L=(r,lx,ly,la)=>{const v=rot(lx,ly,U1P[2]);put(r,U1P[0]+v[0],U1P[1]+v[1],U1P[2]+la)};
-	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const UPD=process.env.U2A0?+(process.env.UP??.9):0;process.env.UPD=UPD?"1":"";process.env.C39=UPD&&process.env.C39!=="0"?"1":"";	// C39=0でU1.39のパスコン追加（右列の組替え）をしない。	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
+	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";const UPD=E.U2A0?+(E.UP??(E.L1R?1.35:.9)):0;	// L1R: L1を0°にしC4/C6/C12/R5/R11を詰め、U1を1.35上げる（L1R=0で0116-165の配置）。
+	process.env.UPD=UPD?"1":"";process.env.C39=UPD&&process.env.C39!=="0"?"1":"";	// C39=0でU1.39のパスコン追加（右列の組替え）をしない。	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
 	if(process.env.U2A0){	// ④のU2を0°にした配置。U2の左下にR11/C17、L1群を1.75上げて空いたL1の下にC4/C14を置く。
 		put("U2",5.8,16.1,0);put("R11",3.6,19.3,0);put("C17",2.925,20.65,270);put("C4",10.7,18.45,180);put("C14",10.7,19.25,180);
-		if(process.env.UPD){put("L1",11.2,16.65,90);put("C5",10.4,14.35,90);put("C18",11.2,14.35,90);put("C24",12,14.35,90);}	// L1群を0.3右へ寄せ、U2.8の右にC17の場所を空ける（C17の配置はfull-routeのpost）。
+		if(process.env.UPD){if(E.L1R)put("L1",11.1,16.45,0);else put("L1",11.2,16.65,90);put("C5",10.4,14.35,90);put("C18",11.2,14.35,90);put("C24",12,14.35,90);}	// L1群を0.3右へ寄せ、U2.8の右にC17の場所を空ける（C17の配置はfull-routeのpost）。
 		else{put("L1",10.9,16.65,90);put("C5",10.1,14.35,90);put("C18",10.9,14.35,90);put("C24",11.7,14.35,90);}}	// STEP=39/40/41でその時点の配置を再現する。
 	// R6（QSPI_SS→FLASH_CSの0 Ω）を廃止し、U2.1・R11.2をQSPI_SSへ直結する（利用者判断。④のC39既定時のみ、NOR6=0で従来どおり）。
 	process.env.NOR6=(process.env.C39||VAR===1)&&process.env.NOR6!=="0"?"1":"";	// ①も既定でR6廃止。
