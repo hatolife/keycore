@@ -162,22 +162,9 @@ source artifact 16289371739、ZIP SHA256 0704f78c47b77bca0a9b59c26580913e8fba3a1
 
 source artifact 16291633694、ZIP SHA256 fdfb810d7818f1762d4ee6fe0a5c6259d71fd3d766d7324594c309fe626062fd、内部SHA256、収録16ルートのGit tree/blob一致を検査。試験作業コピーのkeycore/・keyboards/・configurator/は生成元と一致。GCC C++14 ASan/UBSan・厳格警告でSS44全入力拡張49/49、共通139/139 PASS。Node設定・履歴3スクリプト、Chromiumの実DOM/CSS/CSP、生成HTMLとissue索引の同期検査合格。実HTTP/USB・実機・高水位・通常版既定化は未受入。計測版は別成果物。今回は非計測版だけを生成し、保護条件を変更しない。
 
-### lwIP独立ヒープ・固定プールの追加観測（2026-12-09）
+### lwIP独立ヒープ・固定プールの追加観測（凍結）
 
-同じ停止状態・同じ対象ELFを使用し、GDBのPython機能で以下を実行する。試験用個体のみを対象にする。両コア停止・書込UF2との一致を事前に確認する。未停止・初期化前・未対応構成の結果を合格扱いしない。
-
-```text
-source scripts/lwip-memory.py
-keycore-lwip-memory-json
-```
-
-表示されたJSONをlwip-snapshot.jsonへ保存し、同じ生成元のELFで検査する。
-
-```sh
-python3 scripts/lwip-memory.py lwip-snapshot.json runtime-memory.elf
-```
-
-終了0は観測時のエラーカウンタが0かつ境界整合、1はエラーまたは不整合、2は初期化不足、3は入力不正。16bitカウンタは周回可能で、0は失敗なしを証明しない。短い観測区間ごとに負荷・リセット・停止の影響を記録する。availは容量、used/maxは現用/最大で、ヒープはB、プールは要素数。既存静的RAMに再加算しない。最大連続空きや全割当経路を保証しない。GDB本体での取得と実機負荷試験は未実施。
+0118の方針によりRP2040固有の詳細容量評価を凍結した。現行mainの実機受入にはこの追加観測を要求しない。旧観測手順と専用スクリプトは[凍結ブランチの手順書](https://github.com/hatolife/keycore/blob/frozen/rp2040-specific-delete-later/docs/m4-hardware-acceptance.md)に保持する。通常のUSB/NCM動作、割当失敗時の安全な拒否、基本安定性は引き続き受入対象とする。過去の評価結果は履歴として残す。
 
 ## 2026-12-10 共通Newlib内部排他のARM生成・回帰
 
