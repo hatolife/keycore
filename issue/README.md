@@ -101,7 +101,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0029](0029-firmware-size.md) | M1/M2/M3 | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | M5 | RP2350 TRNG移行と共通乱数処理の受入 | 未着手 | RP2040固有の追加エントロピー作業を凍結。M5でTRNGと共通乱数処理を受入。 | [0090](0090-rp2350-expansion.md) |
 | [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP・混合パスフレーズ経路分離合格。転送入力所有権・実OpenPGP復号GUI連携を検証。明示鍵パスフレーズのagentキャッシュ依存を修正・検証。単回AES-GCM評価転送の実暗号相互運用・Linux Chromium実file://合格。Windows・製品鍵配信/転送残り。 | [0024](0024-local-management.md) |
-| [0032](0032-credential-inventory.md) | M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み、C++台帳検証/編集を共有化、製品取得・保存・復旧UI統合残り | [0031](0031-encrypted-backup.md) |
+| [0032](0032-credential-inventory.md) | M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 明示再照合・認証付き復元/出力・独立復旧試験済み。安定個体ID共通処理とv4評価codec追加・局所回帰合格。C++/JS v4、照合/製品取得・保存・復旧UI統合残り。 | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP/TLS鍵失効・用途限定解除世代・履歴復元画面の終了時参照破棄を局所検証。製品統合・実機残り。 | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | M3/M4 | キーボード設定の世代管理・試験適用・復元 (D) | 完了 | 基本履歴管理・差分表示・RAM試験適用/復帰・ホスト/ARM完了。v2拡張0082、実ブラウザ0022、実機0067/0072/0073。 | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | M4 | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | KCH/KCE復元・差分UI・OpenPGP転送準備・Secure選択Routerを検証。ファイル選択・実OpenPGP復号・復元予約GUI結合を検証。復元対象拘束・上書き/追加/全履歴復元の事前バックアップ照合を検証。単回AES-GCM評価転送の実暗号相互運用合格。製品鍵配信/全履歴転送・製品画面/配線・実機残り。 | [0031](0031-encrypted-backup.md) |
@@ -145,7 +145,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0073](0073-runtime-memory-hardware.md) | M4 | 初期構成の実行時RAM・安定性評価 | 完了 | 詳細容量評価を凍結。基本安定性・既知リスクは0113へ集約。RP2350評価は0050。実機未検証。 | [0113](0113-m4-hardware-acceptance.md) |
 | [0074](0074-secret-memory-hardware.md) | M4 | 秘密情報寿命・消去の実機評価 | 完了 | 実機試験項目を0113に集約し管理上完了。実機未実施・未合格。 | [0113](0113-m4-hardware-acceptance.md) |
 | [0075](0075-keyboard-repository-policy.md) | M2/M3 | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
-| [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | オフライン対応一覧・限定公式リンク・台帳ID別候補絞込みとfile://の実ブラウザー暗号化進捗往復に合格。安定個体ID連携は残る。 | [0032](0032-credential-inventory.md) |
+| [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | 既存オフライン失効支援・暗号化進捗往復合格。安定個体ID共通処理・認証済み内部読取り・v4 Python評価codec合格。製品Store・C++/JS・台帳/UI連携残り。 | [0032](0032-credential-inventory.md) |
 | [0077](0077-combo-module.md) | M4 | Comboモジュール（初期実装後） | 完了 | 選択式Combo・設定/Vial限定移行・境界回帰・評価ARM完了。追加挙動は非採用、製品統合0101・実機0113へ。 | [0089](0089-expansion.md) |
 | [0078](0078-macro-module.md) | M4 | Macroモジュール（初期実装後） | 完了 | 複数マクロ・定型文・繰返し実装、ホスト検証・ARM生成・資源評価完了。実機受入は0113。 | [0089](0089-expansion.md) |
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCH v2・Vial限定変換・ホスト評価完了。ロックは非採用、実機受入は0113。 | [0089](0089-expansion.md) |
@@ -187,4 +187,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | LX表面化・内層禁止領域・C18容量・GND接続候補を反映。正式ランド・電源帰還・全配線・DPD採否・ERC/DRCは未完了。 | [0083](0083-rp2350-board.md) |
 | [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | step43（全結線）作業中。①は凍結（R6廃止を反映した0116-166が最終）。④を本命とし、U2 0°、L1 0°、DP/DMのviaをU1内側へファンイン、U1上寄せ1.73 mm、U1下側を組替え（XOUT短縮・X1の下の配線撤去）、パスコン近接、R6廃止（QSPI_SS直結）で全結線・違反なし。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0117](0117-rp2350ss-schematic.md) | M5/M6 | RP2350ss 回路図（部品間を配線でつないだ図）の作成 | 作業中 | 6シートの配線図SVGと接続検証を作成し、現行RGB端子接続案と全端子・全ネットで一致。KiCad回路図(.kicad_sch)化、メーカー資料との端子名照合、ERCは未完了。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
-| [0118](0118-m4-remaining.md) | M4 | M4 残作業（凍結機能整理・難易度順実装） | 作業中 | 物理キー補助収集UI/API/FW・専用生成・追加割当監査を凍結。局所回帰合格。残るROSC/計測/履歴の分離、0076以下16票、最終回帰を継続。 | [0089](0089-expansion.md) |
+| [0118](0118-m4-remaining.md) | M4 | M4 残作業（凍結機能整理・難易度順実装） | 作業中 | 物理キー補助収集・追加割当監査・lwIP詳細観測を凍結、TinyCBOR試験分離。0076個体ID共通/読取り・v4評価codec合格。凍結残り・16票・最終回帰を継続。 | [0089](0089-expansion.md) |
