@@ -13,7 +13,7 @@ function main(){
 	const put=(r,x,y,a)=>{by[r].x=x;by[r].y=y;by[r].a=a};
 	// 配置（手指定）。step31: U5を180°回転（上段 6/5/4 = D+/VBUS/D−、下段 1/2/3 = D+/GND/D−）。R3(D+)を左、R4(D−)を右に入れ替える。
 	put("R10",2.75,8.95,90);put("R9",3.6,8.95,270);put("C3",4.45,8.95,270);put("R2",5.8,8.95,270);put("R1",9.15,8.45,0);
-	put("R3",2.72,10.85,270);put("U5",4.74,11.65,90);put("R4",6.76,10.8,270);put("U4",8.78,10.6,90);put("D1",11.43,10.15,90);put("C1",11.13,12.85,0);
+	put("R3",2.72,11.3,270);put("U5",4.74,11.65,90);put("R4",6.76,10.8,270);put("U4",8.78,10.6,90);put("D1",11.43,10.15,90);put("C1",11.13,12.85,0);
 	put("C2",8.43,12.9,0);
 	const VAR=+(process.env.V||1);if(![1,3,4].includes(VAR))throw Error("V=1|3|4");const U1P={1:[7.4,25.51,-45],3:[7.4,25.51,90],4:[7.4,25.51,0]}[VAR];put("U1",...U1P);
 	// U1局所座標(lx,ly,局所角la)で置く。world = U1中心 + rot(lx,ly,U1角)、角 = U1角 + la。
@@ -26,7 +26,7 @@ function main(){
 	const con=(net,...p)=>{for(let i=1;i<p.length;i++)C.push([net,p[0],p[i]])};
 	// USB_D_P: B6を真下に下り、U5上段とC3/R2列の間(y=9.92)を左へ通ってU5.6へ上から入り、U5.6→R3.1。A6はパッド直下のviaからB.CuでB6縦線へ合流。
 	// R2.2下端(9.75)とU5上段パッド上端(10.1)の間 y=9.92 を通す。R4.1パッドを避けるためA6のvia直下で x=6.3 へ寄せる。
-	tr("USB_D_P","F.Cu",[[6.65,7.32],[6.65,8.9],[6.3,9.25],[6.3,9.77],[6.15,9.92],[3.94,9.92],[3.79,10.07],[3.79,10.4]]);tr("USB_D_P","F.Cu",[[3.79,10.4],[2.72,10.4]]);
+	tr("USB_D_P","F.Cu",[[6.65,7.32],[6.65,8.9],[6.3,9.25],[6.3,9.77],[6.15,9.92],[3.94,9.92],[3.79,10.07],[3.79,10.8]]);tr("USB_D_P","F.Cu",[[3.79,10.8],[2.72,10.8]]);
 	tr("USB_D_P","F.Cu",[[7.65,7.32],[7.65,8.15]]);via("USB_D_P",7.65,8.15);tr("USB_D_P","B.Cu",[[7.65,8.15],[6.9,8.9],[6.65,8.9]]);via("USB_D_P",6.65,8.9);
 	con("USB_D_P","J1.B6","J1.A6","U5.6","U5.1","R3.1");
 	// USB_D_N: A7/B7を(7.3,9.05)で合流し、x=7.3を下りて早めに斜めにR4.1へ入り（3V3の縦線を空ける）、U5.4へ右から入る。
@@ -59,8 +59,8 @@ function main(){
 	if(process.env.DBG)for(const s of process.env.DBG.split(","))console.error(s,pad(...s.split(".")).map(x=>+x.toFixed(3)));G3R.route(VAR,{tr,via,con,pad,W,C,g4:VAR===1||STEP>=40,x1:VAR===1?2:0,full:true});require("./full-route-0116.cjs").route(VAR,{tr,via,con,pad,W,C});}
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
 	const RM=JSON.parse(JSON.stringify(M,(k,v)=>k==="net"&&v==="GND"?"NC":v));
-	// SKIPのピンは未配線のまま残す（自動配線させない）。既定はU1.36(VBUS_SENSE): 上端のR9/R10が囲まれていてviaを置けない（0116 step43の記録参照）。
-	const SKIP=(process.env.SKIP??"U1.36").split(",").filter(Boolean);for(const t of SKIP){const [r,n]=t.split(".");const q=RM.components.find(c=>c.ref===r).pads.find(p=>p.n===n);q.net="NC"}
+	// SKIPのピンは未配線のまま残す（自動配線させない）。カンマ区切りで指定する。
+	const SKIP=(process.env.SKIP??"").split(",").filter(Boolean);for(const t of SKIP){const [r,n]=t.split(".");const q=RM.components.find(c=>c.ref===r).pads.find(p=>p.n===n);q.net="NC"}
 	// 配置済み部品の2端子以上のネットを対象とする。単独ピンのネット（GPIO・SWD・USB_BOOT・RESET_SW）は結線しない。
 	const GEO=require("./conn-check-0116.cjs").check(M,T,V,[["U5.1","U5.6"],["U5.3","U5.4"]]);for(const [n,gs] of Object.entries(GEO.groups))for(const g of gs)for(let i=1;i<g.length;i++)C.push([n,g[0],g[i]]);	// 接続宣言は形状の連結成分から作る。
 	if(Object.keys(GEO.bad).length)console.error("geo",JSON.stringify(GEO.bad));
