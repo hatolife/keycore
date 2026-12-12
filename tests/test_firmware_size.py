@@ -25,7 +25,7 @@ class SizeTest(unittest.TestCase):
 	def test_budgets(self):
 		b = MODULE.BASE
 		for profile,budget in MODULE.BUDGETS.items():
-			family = 0xe48bff59 if profile == 'rp2350-zero-auth' else 0xe48bff56
+			family = 0xe48bff59 if profile in ('rp2350-zero-auth', 'pico2-auth') else 0xe48bff56
 			self.assertEqual(MODULE.measure(block(b,0,2,family)+block(b+budget-256,1,2,family),profile)['headroom_bytes'],0)
 			with self.assertRaises(ValueError):
 				MODULE.measure(block(b,0,2,family)+block(b+budget,1,2,family),profile)

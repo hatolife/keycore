@@ -6,13 +6,14 @@ import struct
 import sys
 
 BASE = 0x10000000
-BUDGETS = {'auth': 0x100000, 'reserved': 0xfe000, 'history48': 0xf4000, 'split': 0x200000, 'rp2350-zero-auth': 0x200000}
+RP2350_AUTH_BUDGETS = {'rp2350-zero-auth': 0x200000, 'pico2-auth': 0x100000}
+BUDGETS = {'auth': 0x100000, 'reserved': 0xfe000, 'history48': 0xf4000, 'split': 0x200000, **RP2350_AUTH_BUDGETS}
 
 
 def measure(data, profile):
 	# ファイルサイズとFlash占有範囲を区別し、許可領域を検査する。
 	budget = BUDGETS[profile]
-	rp2350 = profile == 'rp2350-zero-auth'
+	rp2350 = profile in RP2350_AUTH_BUDGETS
 	expected_family = 0xe48bff59 if rp2350 else 0xe48bff56
 	if not data or len(data) % 512:
 		raise ValueError('Invalid UF2 length')

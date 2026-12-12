@@ -58,11 +58,13 @@ KeyCoreのUSBリセット機能で、Debianから物理ボタンなしのBOOTSEL
 KEYCORE_USB_BOOTSEL=1 sh scripts/build-auth.sh minimal
 # Waveshare RP2350-Zeroの最小認証構成。
 KEYCORE_USB_BOOTSEL=1 KEYCORE_PICO_BOARD=waveshare_rp2350_zero sh scripts/build-auth.sh minimal
+# Raspberry Pi Pico 2の最小認証構成。
+KEYCORE_USB_BOOTSEL=1 KEYCORE_PICO_BOARD=pico2 sh scripts/build-auth.sh minimal
 ```
 
-生成先は `build/pico-minimal-usb-bootsel/pico_fido.uf2`、`build/waveshare_rp2350_zero-minimal-usb-bootsel/pico_fido.uf2`。初回書込みには、その基板の既存ファームウェアが提供するBOOTSEL切替か、基板のBOOT操作を使う。
+生成先は `build/<基板>-minimal-usb-bootsel/pico_fido.uf2`。`<基板>` は `pico`、`waveshare_rp2350_zero`、`pico2` のいずれか。初回書込みには、その基板の既存ファームウェアが提供するBOOTSEL切替か、基板のBOOT操作を使う。
 
-USBアクセス権のあるDebianの端末で `picotool reboot -u -f` を実行し、`lsusb` で `2e8a:0003`（Pico 1）または `2e8a:000f`（RP2350-Zero）を確認する。複数台を接続している場合は `picotool reboot -u -f --bus <バス番号> --address <デバイス番号>` で対象を指定する。切替要求自体でフラッシュを消去することはない。
+USBアクセス権のあるDebianの端末で `picotool reboot -u -f` を実行し、`lsusb` で `2e8a:0003`（Pico 1）または `2e8a:000f`（RP2350搭載基板）を確認する。複数台を接続している場合は `picotool reboot -u -f --bus <バス番号> --address <デバイス番号>` で対象を指定する。切替要求自体でフラッシュを消去することはない。
 
 USBにアクセスできるPCが書込みモードへ移行できるため、テスト用認証情報だけを扱う開発構成に使用する。通常ビルドでは既定で無効。認証処理中やフラッシュ処理が残っている間は切替を拒否する。
 

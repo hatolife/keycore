@@ -28,7 +28,7 @@ case "$usb_bootsel" in
 		printf 'USB BOOTSEL requires a standalone KeyCore build without reserved settings Flash or Manager NCM\n' >&2; exit 2; }
 		board=${KEYCORE_PICO_BOARD:-pico}
 		case "$board:$mode" in
-			pico:minimal|pico:integrated|waveshare_rp2350_zero:minimal) ;;
+			pico:minimal|pico:integrated|pico2:minimal|waveshare_rp2350_zero:minimal) ;;
 			*) printf 'USB BOOTSEL unsupported for %s:%s\n' "$board" "$mode" >&2; exit 2 ;;
 		esac
 		name="$board-$mode-usb-bootsel" ;;
@@ -386,19 +386,22 @@ if [ "$ss44_manager_ncm" = 1 ]; then name="$name-manager-ncm"; fi
 profile=auth
 if [ "$reserve" = 1 ]; then profile=reserved; fi
 if [ "$ss44_history" = 1 ]; then profile=history48; fi
-if [ "$board" = waveshare_rp2350_zero ]; then profile=rp2350-zero-auth; fi
+case "$board" in
+	pico2) profile=pico2-auth ;;
+	waveshare_rp2350_zero) profile=rp2350-zero-auth ;;
+esac
 python3 "$root/scripts/firmware-size.py" "$build/pico_fido.uf2" --profile "$profile" --output "$run/size.json"
 # 拡張スタック評価版は実ELFの予約境界も一致した場合だけ集約する。
 if [ "$ss44_compact" = 1 ]; then
 	python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json" --require-runtime-stacks --match-history48-uf2 "$build/pico_fido.uf2"
 elif [ "$stack_eval" = 1 ]; then
 	python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json" --require-runtime-stacks
-elif [ "$profile" != rp2350-zero-auth ]; then
+elif [ "$profile" != rp2350-zero-auth ] && [ "$profile" != pico2-auth ]; then
 	python3 "$root/scripts/elf-size.py" "$build/pico_fido.elf" --output "$run/elf-size.json"
 fi
 out="$root/build/$name"
 mkdir -p "$out"
-if [ "$profile" != rp2350-zero-auth ]; then cp "$run/elf-size.json" "$out/elf-size.json"; fi
+if [ -s "$run/elf-size.json" ]; then cp "$run/elf-size.json" "$out/elf-size.json"; fi
 cp "$run/size.json" "$out/size.json"
 # 非計測版でも独立スタック構成のNewlib内部排他を必須とする。
 if [ "$stack_eval" = 1 ]; then
