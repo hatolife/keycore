@@ -22,7 +22,7 @@ function main(){
 	// U1局所座標(lx,ly,局所角la)で置く。world = U1中心 + rot(lx,ly,U1角)、角 = U1角 + la。
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const L=(r,lx,ly,la)=>{const v=rot(lx,ly,U1P[2]);put(r,U1P[0]+v[0],U1P[1]+v[1],U1P[2]+la)};
-	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";E.FANIN=E.L1R&&E.FANIN!=="0"?"1":"";E.LOW=E.FANIN&&E.LOW!=="0"?"1":"";E.PO=E.LOW&&E.PO!=="0"?"1":"";E.P2=E.PO&&E.P2!=="0"?"1":"";E.P3=E.P2&&E.P3!=="0"?"1":"";E.P4=E.P3&&E.P4!=="0"?"1":"";E.P5=E.P4&&E.P5!=="0"?"1":"";E.P6=E.P5&&E.P6!=="0"?"1":"";E.P7=E.P6&&E.P7!=="0"?"1":"";E.P8=E.P7&&E.P8!=="0"?"1":"";E.P9=E.P8&&E.P9!=="0"?"1":"";E.P10=E.P9&&E.P10!=="0"?"1":"";E.P11=E.P10&&E.P11!=="0"?"1":"";E.P12=E.P11&&E.P12!=="0"?"1":"";E.P13=E.P12&&E.P13!=="0"?"1":"";E.P14=E.P13&&E.P14!=="0"?"1":"";E.P15=E.P14&&E.P15!=="0"?"1":"";E.P16=E.P15&&E.P16!=="0"?"1":"";E.P17=E.P16&&E.P17!=="0"?"1":"";E.P18=E.P17&&E.P18!=="0"?"1":"";E.P19=E.P18&&E.P19!=="0"?"1":"";E.P20=E.P19&&E.P20!=="0"?"1":"";E.P21=E.P20&&E.P21!=="0"?"1":"";E.P22=E.P21&&E.P22!=="0"?"1":"";E.P23=E.P22&&E.P23!=="0"?"1":"";E.P24=E.P23&&E.P24!=="0"?"1":"";if(E.LOW&&E.XT===undefined)E.XT=E.PO?"3":"13c";	// P2: R13/C19/C20/C21/C8の向きとR12の位置を詰める（P2=0で0116-171）。	// PO: 部品をグリッドOまで(y≤35.56)に収める（PO=0で0116-170）。	// X1まわりの既定（C23をX1.3へ・GND viaの場所・C22寄せ）。	// LOW: U1下側の組替え（LOW=0で0116-168）。
+	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";E.FANIN=E.L1R&&E.FANIN!=="0"?"1":"";E.LOW=E.FANIN&&E.LOW!=="0"?"1":"";E.PO=E.LOW&&E.PO!=="0"?"1":"";E.P2=E.PO&&E.P2!=="0"?"1":"";E.P3=E.P2&&E.P3!=="0"?"1":"";E.P4=E.P3&&E.P4!=="0"?"1":"";E.P5=E.P4&&E.P5!=="0"?"1":"";E.P6=E.P5&&E.P6!=="0"?"1":"";E.P7=E.P6&&E.P7!=="0"?"1":"";E.P8=E.P7&&E.P8!=="0"?"1":"";E.P9=E.P8&&E.P9!=="0"?"1":"";E.P10=E.P9&&E.P10!=="0"?"1":"";E.P11=E.P10&&E.P11!=="0"?"1":"";E.P12=E.P11&&E.P12!=="0"?"1":"";E.P13=E.P12&&E.P13!=="0"?"1":"";E.P14=E.P13&&E.P14!=="0"?"1":"";E.P15=E.P14&&E.P15!=="0"?"1":"";E.P16=E.P15&&E.P16!=="0"?"1":"";E.P17=E.P16&&E.P17!=="0"?"1":"";E.P18=E.P17&&E.P18!=="0"?"1":"";E.P19=E.P18&&E.P19!=="0"?"1":"";E.P20=E.P19&&E.P20!=="0"?"1":"";E.P21=E.P20&&E.P21!=="0"?"1":"";E.P22=E.P21&&E.P22!=="0"?"1":"";E.P23=E.P22&&E.P23!=="0"?"1":"";E.P24=E.P23&&E.P24!=="0"?"1":"";E.P25=E.P24&&E.P25!=="0"?"1":"";if(E.LOW&&E.XT===undefined)E.XT=E.PO?"3":"13c";	// P2: R13/C19/C20/C21/C8の向きとR12の位置を詰める（P2=0で0116-171）。	// PO: 部品をグリッドOまで(y≤35.56)に収める（PO=0で0116-170）。	// X1まわりの既定（C23をX1.3へ・GND viaの場所・C22寄せ）。	// LOW: U1下側の組替え（LOW=0で0116-168）。
 	const UPD=E.U2A0?+(E.UP??(E.FANIN?+(E.UPF??1.73):E.L1R?1.35:.9)):0;	// FANIN: DP/DMのviaをU1内側へ入れ、さらに上げる（FANIN=0で0116-167）。	// L1R: L1を0°にしC4/C6/C12/R5/R11を詰め、U1を1.35上げる（L1R=0で0116-165の配置）。
 	process.env.UPD=UPD?"1":"";process.env.C39=UPD&&process.env.C39!=="0"?"1":"";	// C39=0でU1.39のパスコン追加（右列の組替え）をしない。	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
 	if(process.env.U2A0){	// ④のU2を0°にした配置。U2の左下にR11/C17、L1群を1.75上げて空いたL1の下にC4/C14を置く。
@@ -180,7 +180,7 @@ function main(){
 		tr("3V3","F.Cu",[[9.9,30.425],[8.25,30.425],[8.25,32.3]]);tr("3V3","F.Cu",[[8.25,32.3],[8.25,32.621],[8.5,32.621]]);tr("3V3","F.Cu",[[6,32.3],[8.25,32.3]]);}
 	// P19: 切断領域（切断線38.21より下）の部品を配置する（配線は後段）。J2/J3は保留のため置かない。
 	// 部品はベースラインモデルから取り込み、コートヤードの余白を0.1にそろえる。座標はCUTP（ref→[x,y,角]）。旧操作部案（SW1・D2・SW2を横一列、R16をD2の下）を基に、TPは配線元の左右順（左からQSPI_SS・SWCLK・SWDIO・RUN）に並べ替えた。
-	const JBIND=new Set();
+	const JBIND=new Set();const CUTKEEP=new Set();	// P25: 切断領域で手配線した端子（ref.端子）。経路モデルでNCにしない。
 	const CUT=["SW1","D2","SW2","R16","C25","TP1","TP2","TP3","TP4","TP5","TP7","TP8","JP1","R8","TP6","J4"];
 	if(E.P19&&VAR===4){const CUTP={SW1:[4.25,41.9,90],D2:[7.4,41.9,90],SW2:[10.55,41.9,90],R16:[7.4,44,0],C25:[7.4,45.1,0],TP8:[3.75,46.5,0],TP1:[6.25,46.5,0],TP2:[8.75,46.5,0],TP7:[11.25,46.5,0],TP5:[3.75,48.5,0],TP4:[6.75,48.5,0],TP3:[9.75,48.5,0],JP1:[3,51,90],R8:[11.75,50.75,0],TP6:[12,54,0],J4:[7.4,55.7,0]};
 		for(const r of CUT){const c=JSON.parse(JSON.stringify(BASE.components.find(c=>c.ref===r)));let x=0,y=0;for(const q of c.pads){x=Math.max(x,Math.abs(q.x)+q.w/2);y=Math.max(y,Math.abs(q.y)+q.h/2)}if(c.body){x=Math.max(x,c.body[2],-c.body[0]);y=Math.max(y,c.body[3],-c.body[1])}
@@ -206,6 +206,28 @@ function main(){
 	if(E.P24&&VAR===4){const TPY=43.18,DEL=["J4","JP1","R8","TP6","TP8"];for(const r of DEL){CUT.splice(CUT.indexOf(r),1);M.components.splice(M.components.indexOf(by[r]),1);delete by[r];}
 		const TPP={TP1:[4.86,TPY],TP2:[7.4,TPY],TP7:[9.94,TPY],TP5:[4.86,TPY+2.54],TP4:[7.4,TPY+2.54],TP3:[9.94,TPY+2.54]};
 		for(const r in TPP){by[r].pads[0].shape="rect";put(r,...TPP[r],0);}}
+	// P25: 切断線をまたぐ配線（GNDと5V_SYSを除く）。U1下の混雑を解くため、LED_CTLの裏面の経路を引き直し、R15を切断領域（SW1とSW2の間）へ移す。
+	// SWCLK・SWDIOはU1のピン列と放熱パッドの間の帯にviaを置いて裏面で下ろす。RUNはR15跡のvia(9.1,28.6)から裏面で下ろす。
+	// LED_CTLは裏面x=8.7を下りてvia(8.7,34.95)で表へ出し、y=34.95を左へR16.1へ（SWCLK・SWDIO・3V3の裏面の線を表で跨ぐ）。
+	// 切断領域はTP上段の上にviaを置いて表でTPへ入る。3V3は既存via(10.95,28)から裏面x=10.95で下ろす。USB_BOOTは左端の裏面x=2.6を下ろす。
+	if(E.P25&&VAR===4){const eq=(p,q)=>Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6;
+		const OLD=[[[9,26.2],[8.3,26.9]],[[8.3,26.9],[5.9,26.9]],[[5.9,26.9],[5.6,27.2]],[[5.6,27.2],[5.6,28.4]],[[5.6,28.4],[3,31]],[[3,31],[3,34.3]],[[3,34.3],[3.9,34.3]]];
+		const n=T.length,T2=T.filter(t=>!(t.net==="LED_CTL"&&OLD.some(([p,q])=>eq(t.a,p)&&eq(t.b,q))));if(n-T2.length!==OLD.length)throw Error("P25: LED_CTLの旧経路が見つからない "+(n-T2.length));T.length=0;T.push(...T2);
+		const vi=V.findIndex(v=>v.net==="LED_CTL"&&eq(v.c,[3,34.3]));if(vi<0)throw Error("P25: LED_CTLのvia(3,34.3)が無い");V.splice(vi,1);
+		tr("LED_CTL","B.Cu",[[9,26.2],[8.7,26.5],[8.7,34.95]]);via("LED_CTL",8.7,34.95);tr("LED_CTL","F.Cu",[[8.7,34.95],[3.9,34.95],[3.9,34.3]]);
+		CUT.push("R15");put("R15",8.1,39,270);	// R15.1(RUN)=(8.1,38.5)、R15.2(RESET_SW)=(8.1,39.5)。
+		tr("SWCLK","F.Cu",[[7.8,26.9],[7.8,25.83]]);via("SWCLK",7.8,25.83);
+		tr("SWCLK","B.Cu",[[7.8,25.83],[7.8,29.5],[7.95,29.65],[7.95,35.8],[5.6,38.15],[5.6,41.85]]);via("SWCLK",5.6,41.85);tr("SWCLK","F.Cu",[[5.6,41.85],[5.6,42.6]]);
+		tr("SWDIO","F.Cu",[[8.2,26.9],[8.2,26.03],[8.4,25.83]]);via("SWDIO",8.4,25.83);
+		tr("SWDIO","B.Cu",[[8.4,25.83],[8.4,33.9],[8.15,34.15],[8.15,36],[7.4,36.75],[7.4,41.9]]);via("SWDIO",7.4,41.9);tr("SWDIO","F.Cu",[[7.4,41.9],[7.4,42.6]]);
+		tr("RUN","F.Cu",[[8.9,28.11],[9.1,28.31],[9.1,28.6]]);via("RUN",9.1,28.6);
+		tr("RUN","B.Cu",[[9.1,28.6],[9.1,41.7],[9.25,41.85]]);via("RUN",9.25,41.85);tr("RUN","F.Cu",[[9.25,41.85],[9.25,42.6]]);
+		tr("RUN","B.Cu",[[9.1,36.9],[8.1,37.9]]);via("RUN",8.1,37.9);tr("RUN","F.Cu",[[8.1,37.9],[8.1,38.5]]);
+		tr("RESET_SW","F.Cu",[[8.1,39.5],[8.1,40],[9.4,41.3],[9.9,41.3]]);
+		tr("USB_BOOT","F.Cu",[[2.9,27.8],[2.9,28.3],[2.6,28.6]]);via("USB_BOOT",2.6,28.6);
+		tr("USB_BOOT","B.Cu",[[2.6,28.6],[2.6,40.2],[3,40.6]]);via("USB_BOOT",3,40.6);tr("USB_BOOT","F.Cu",[[3,40.6],[3.6,41.2]]);
+		tr("3V3","B.Cu",[[10.95,28],[10.95,44.45],[8.67,44.45]]);via("3V3",8.67,44.45);tr("3V3","F.Cu",[[8.67,44.45],[8,45.12]]);	// 3V3はU1右下の既存via(10.95,28)から裏面で下ろし、TP2・TP7・TP4・TP3の間のviaからTP4へ。
+		for(const k of ["SW1.1","SW2.1","TP1.1","TP2.1","TP7.1","TP4.1","R15.1","R15.2"])CUTKEEP.add(k);}
 	if(E.P23&&!E.V5&&VAR===4)E.V5="D";	// P23（0116-196）: 利用者がD案を採用。既定でLEDの3V3をC2.1からの専用線にする（V5=A|Bの指定時はそちらを優先）。
 	if(E.V5&&E.P22&&VAR===4){const eq=(p,q)=>Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6,P5=E.V5;if(!["A","B","D"].includes(P5))throw Error("V5=A|B|D");
 		const D=[[[6,32.3],[5.2,32.3]],[[5.2,32.3],[4.95,32.05]]];const n=T.length,T2=T.filter(t=>!(t.net==="3V3"&&D.some(([p,q])=>eq(t.a,p)&&eq(t.b,q))));if(n-T2.length!==2)throw Error("V5: 3V3枝が見つからない");T.length=0;T.push(...T2);
@@ -233,7 +255,7 @@ function main(){
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
 	if(process.env.NOR6){const C2=C.filter(c=>c[0]!=="FLASH_CS"&&!c.slice(1).some(q=>q.startsWith("R6.")));C.length=0;C.push(...C2);}
 	const RM=JSON.parse(JSON.stringify(M,(k,v)=>k==="net"&&v==="GND"?"NC":v));
-	if(E.P19&&VAR===4)for(const c of RM.components)if(CUT.includes(c.ref))for(const q of c.pads)q.net="NC";
+	if(E.P19&&VAR===4)for(const c of RM.components)if(CUT.includes(c.ref))for(const q of c.pads)if(!CUTKEEP.has(c.ref+"."+q.n))q.net="NC";
 	for(const c of RM.components)if(JBIND.has(c.ref))for(const q of c.pads)if(q.n!=="1")q.net="NC";	// V5=B: J3は1番(5V_SYS)だけを使う。	// P19は配置のみ。切断側の部品は自動配線させない。
 	// SKIPのピンは未配線のまま残す（自動配線させない）。カンマ区切りで指定する。
 	const SKIP=(process.env.SKIP??"").split(",").filter(Boolean);for(const t of SKIP){const [r,n]=t.split(".");const q=RM.components.find(c=>c.ref===r).pads.find(p=>p.n===n);q.net="NC"}
