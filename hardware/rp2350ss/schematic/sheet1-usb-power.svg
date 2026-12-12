@@ -115,7 +115,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polyline class="w" points="340,180 380,180"/>
 <polygon class="tg" points="380,180 386,173 456,173 456,187 386,187"/>
 <text x="389" y="183" class="tgt" text-anchor="start">VBUS_SENSE</text>
-<text x="390" y="200" class="n" text-anchor="start">→ シート5 U1 GP24</text>
+<text x="390" y="200" class="n" text-anchor="start">→ シート5 U1 GP25</text>
 <polyline class="sy" points="530,120 508,120"/>
 <polyline class="sy" points="492,120 470,120"/>
 <polygon class="sb" points="492,128 492,112 508,120"/>

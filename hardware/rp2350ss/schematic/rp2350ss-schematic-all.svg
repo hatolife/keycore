@@ -117,7 +117,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polyline class="w" points="340,180 380,180"/>
 <polygon class="tg" points="380,180 386,173 456,173 456,187 386,187"/>
 <text x="389" y="183" class="tgt" text-anchor="start">VBUS_SENSE</text>
-<text x="390" y="200" class="n" text-anchor="start">→ シート5 U1 GP24</text>
+<text x="390" y="200" class="n" text-anchor="start">→ シート5 U1 GP25</text>
 <polyline class="sy" points="530,120 508,120"/>
 <polyline class="sy" points="492,120 470,120"/>
 <polygon class="sb" points="492,128 492,112 508,120"/>
@@ -868,7 +868,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="905" y="443.5" class="pt" text-anchor="start">GP23</text>
 <line class="pl" x1="880" y1="460" x2="900" y2="460"/>
 <text x="886" y="457" class="pn" text-anchor="start">13</text>
-<text x="905" y="463.5" class="pt" text-anchor="start">GP25</text>
+<text x="905" y="463.5" class="pt" text-anchor="start">GP24</text>
 <line class="pl" x1="880" y1="480" x2="900" y2="480"/>
 <text x="886" y="477" class="pn" text-anchor="start">14</text>
 <text x="905" y="483.5" class="pt" text-anchor="start">GND</text>
@@ -957,8 +957,8 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="634" y="437" class="pn" text-anchor="end">35</text>
 <text x="615" y="443.5" class="pt" text-anchor="end">GP23</text>
 <line class="pl" x1="640" y1="460" x2="620" y2="460"/>
-<text x="634" y="457" class="pn" text-anchor="end">37</text>
-<text x="615" y="463.5" class="pt" text-anchor="end">GP25</text>
+<text x="634" y="457" class="pn" text-anchor="end">36</text>
+<text x="615" y="463.5" class="pt" text-anchor="end">GP24</text>
 <line class="pl" x1="640" y1="560" x2="620" y2="560"/>
 <text x="634" y="557" class="pn" text-anchor="end">32</text>
 <text x="615" y="563.5" class="pt" text-anchor="end">GP20</text>
@@ -966,8 +966,8 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="634" y="577" class="pn" text-anchor="end">33</text>
 <text x="615" y="583.5" class="pt" text-anchor="end">GP21</text>
 <line class="pl" x1="640" y1="600" x2="620" y2="600"/>
-<text x="634" y="597" class="pn" text-anchor="end">36</text>
-<text x="615" y="603.5" class="pt" text-anchor="end">GP24</text>
+<text x="634" y="597" class="pn" text-anchor="end">37</text>
+<text x="615" y="603.5" class="pt" text-anchor="end">GP25</text>
 <line class="pl" x1="640" y1="660" x2="620" y2="660"/>
 <text x="634" y="657" class="pn" text-anchor="end">28</text>
 <text x="615" y="663.5" class="pt" text-anchor="end">GP17</text>
@@ -1022,7 +1022,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polyline class="w" points="640,440 880,440"/>
 <text x="650" y="437" class="n" text-anchor="start">GP23</text>
 <polyline class="w" points="640,460 880,460"/>
-<text x="650" y="457" class="n" text-anchor="start">GP25</text>
+<text x="650" y="457" class="n" text-anchor="start">GP24</text>
 <polyline class="w" points="150,220 160,220"/>
 <g transform="translate(160,220) rotate(270)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
 <polyline class="w" points="150,520 160,520"/>
@@ -1048,7 +1048,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polygon class="tg" points="700,600 706,593 776,593 776,607 706,607"/>
 <text x="709" y="603" class="tgt" text-anchor="start">VBUS_SENSE</text>
 <text x="800" y="563" class="n" text-anchor="start">→ シート6 U3 (I2C)</text>
-<text x="770" y="603" class="n" text-anchor="start">← シート1 R9/R10</text>
+<text x="770" y="463" class="n" text-anchor="start">← シート1 R9/R10</text>
 <polyline class="sy" points="700,240 700,222"/>
 <polyline class="sy" points="700,198 700,180"/>
 <polygon class="sb" points="705,222 705,198 695,198 695,222"/>

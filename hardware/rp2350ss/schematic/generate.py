@@ -514,7 +514,7 @@ def sheet1():
 	stub(s, "R10", "2")
 	wire(s, [(340, 180), (380, 180)])
 	tag(s, 380, 180, "VBUS_SENSE", "r")
-	note(s, 390, 200, "→ シート5 U1 GP24", "start")
+	note(s, 390, 200, "→ シート5 U1 GP25", "start")
 	# D1 (pin1=カソード側=5V_SYS)。
 	two_pin(s, "D1", "D", 500, 120, "l")
 	wire(s, [(460, 120), P("D1", "2")])
@@ -707,19 +707,19 @@ def sheet5():
 	block(s, 680, 590, 440, 150, "RGB状態LED R16/D2/C25")
 	j2 = [("1", "GND"), ("2", "GP0"), ("3", "GP1"), ("4", "GP2"), ("5", "GP3"), ("6", "GP4"), ("7", "GP5"), ("8", "GP6"), ("9", "GP7"), ("10", "GP8"), ("11", "GP9"), ("12", "GP10"), ("13", "GP11"), ("14", "GP12"), ("15", "GP13"), ("16", "3V3")]
 	ic(s, "J2", 60, 200, 70, right={i: v for i, v in enumerate(j2)}, head="J2", sub=VALUES["J2"])
-	j3 = [("1", "5V_SYS"), ("2", "GP29"), ("3", "GP28"), ("4", "GP27"), ("5", "GP26"), ("6", "GP15"), ("7", "GP16"), ("8", "GP14"), ("9", "GP18"), ("10", "GP19"), ("11", "GP22"), ("12", "GP23"), ("13", "GP25"), ("14", "GND"), ("15", "GND"), ("16", "3V3")]
+	j3 = [("1", "5V_SYS"), ("2", "GP29"), ("3", "GP28"), ("4", "GP27"), ("5", "GP26"), ("6", "GP15"), ("7", "GP16"), ("8", "GP14"), ("9", "GP18"), ("10", "GP19"), ("11", "GP22"), ("12", "GP23"), ("13", "GP24"), ("14", "GND"), ("15", "GND"), ("16", "3V3")]
 	ic(s, "J3", 900, 200, 70, left={i: v for i, v in enumerate(j3)}, head="J3", sub=VALUES["J3"])
 	lpins = {"GP0": "2", "GP1": "3", "GP2": "4", "GP3": "5", "GP4": "7", "GP5": "8", "GP6": "9", "GP7": "10", "GP8": "12", "GP9": "13", "GP10": "14", "GP11": "15", "GP12": "16", "GP13": "17"}
-	rpins = {"GP29": "43", "GP28": "42", "GP27": "41", "GP26": "40", "GP15": "19", "GP16": "27", "GP14": "18", "GP18": "29", "GP19": "31", "GP22": "34", "GP23": "35", "GP25": "37"}
+	rpins = {"GP29": "43", "GP28": "42", "GP27": "41", "GP26": "40", "GP15": "19", "GP16": "27", "GP14": "18", "GP18": "29", "GP19": "31", "GP22": "34", "GP23": "35", "GP24": "36"}
 	left = {i + 1: (lpins["GP%d" % i], "GP%d" % i) for i in range(14)}
-	right = {i + 1: (rpins[n], n) for i, n in enumerate(["GP29", "GP28", "GP27", "GP26", "GP15", "GP16", "GP14", "GP18", "GP19", "GP22", "GP23", "GP25"])}
-	right.update({17: ("32", "GP20"), 18: ("33", "GP21"), 19: ("36", "GP24"), 22: ("28", "GP17")})
+	right = {i + 1: (rpins[n], n) for i, n in enumerate(["GP29", "GP28", "GP27", "GP26", "GP15", "GP16", "GP14", "GP18", "GP19", "GP22", "GP23", "GP24"])}
+	right.update({17: ("32", "GP20"), 18: ("33", "GP21"), 19: ("37", "GP25"), 22: ("28", "GP17")})
 	ic(s, "U1", 440, 200, 180, left=left, right=right, head="U1A", sub=VALUES["U1"] + " GPIO")
 	P = lambda r, p: s.pins[(r, p)]
 	for i in range(14):
 		wire(s, [P("J2", str(i + 2)), P("U1", lpins["GP%d" % i])])
 		note(s, 150, P("J2", str(i + 2))[1] - 3, "GP%d" % i, "start")
-	for i, n in enumerate(["GP29", "GP28", "GP27", "GP26", "GP15", "GP16", "GP14", "GP18", "GP19", "GP22", "GP23", "GP25"]):
+	for i, n in enumerate(["GP29", "GP28", "GP27", "GP26", "GP15", "GP16", "GP14", "GP18", "GP19", "GP22", "GP23", "GP24"]):
 		wire(s, [P("U1", rpins[n]), P("J3", str(i + 2))])
 		note(s, 650, P("J3", str(i + 2))[1] - 3, n, "start")
 	stub(s, "J2", "1")
@@ -727,7 +727,7 @@ def sheet5():
 	for p in ("1", "14", "15", "16"):
 		stub(s, "J3", p)
 	# 余りのGPIO。
-	for pin, net in (("32", "SE_SDA"), ("33", "SE_SCL"), ("36", "VBUS_SENSE")):
+	for pin, net in (("32", "SE_SDA"), ("33", "SE_SCL"), ("37", "VBUS_SENSE")):
 		x, y = P("U1", pin)
 		wire(s, [(x, y), (x + 60, y)])
 		tag(s, x + 60, y, net, "r")
