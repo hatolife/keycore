@@ -32,7 +32,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="860" y="826" class="tb2">GPIO（U1A）・ピンヘッダ J2/J3・TRRS J4・RGB状態LED D2</text>
 <text x="860" y="843" class="tb3">製造不可・暫定。接続はpin-netlist-rgb-draft.txtと照合済み。</text>
 <rect class="blk" x="680" y="590" width="440" height="150" rx="6"/>
-<text x="688" y="734" class="bt" text-anchor="start">RGB状態LED R16/D2/C25</text>
+<text x="688" y="734" class="bt" text-anchor="start">RGB状態LED R16/D2/C25（3V3給電）</text>
 <rect class="ic" x="60" y="200" width="70" height="340"/>
 <text x="60" y="194" class="ref" text-anchor="start">J2</text>
 <text x="86" y="194" class="val" text-anchor="start">1x16 PTH / 2.54</text>
@@ -375,7 +375,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="655" y="674" class="n" text-anchor="middle">LED_CTL</text>
 <polyline class="w" points="910,620 910,600 1040,600"/>
 <g transform="translate(910,600) rotate(0)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
-<text x="910" y="588" class="pw" text-anchor="middle">5V_SYS</text>
+<text x="910" y="588" class="pw" text-anchor="middle">3V3</text>
 <polyline class="sy" points="1040,600 1040,627"/>
 <polyline class="sy" points="1040,633 1040,660"/>
 <polyline class="sy" points="1031,627 1049,627"/>

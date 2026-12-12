@@ -277,7 +277,7 @@
 	(global_label "VBUS_SENSE" (shape passive) (at 198.12 172.72 0) (fields_autoplaced) (effects (font (size 1.27 1.27)) (justify left)) (uuid "16b2ab7b-0756-52f2-b9ac-ee087faa3c2d"))
 	(global_label "5V_SYS" (shape passive) (at 254 50.8 0) (fields_autoplaced) (effects (font (size 1.27 1.27)) (justify left)) (uuid "d6f79cc9-b79a-588f-b49e-c4e05e6c6a30"))
 	(global_label "GND" (shape passive) (at 287.02 66.04 0) (fields_autoplaced) (effects (font (size 1.27 1.27)) (justify left)) (uuid "3e595db5-edad-5bf0-8ecb-a2014d8428cb"))
-	(global_label "5V_SYS" (shape passive) (at 251.46 172.72 0) (fields_autoplaced) (effects (font (size 1.27 1.27)) (justify left)) (uuid "29ffe4af-d013-5003-b696-ad2499b89af3"))
+	(global_label "3V3" (shape passive) (at 251.46 172.72 0) (fields_autoplaced) (effects (font (size 1.27 1.27)) (justify left)) (uuid "4c6d4675-680b-586c-a544-7235012146c5"))
 	(global_label "GND" (shape passive) (at 284.48 190.5 0) (fields_autoplaced) (effects (font (size 1.27 1.27)) (justify left)) (uuid "7fc69617-51c6-5bfe-b7ca-312b54f31a9a"))
 	(global_label "GND" (shape passive) (at 251.46 205.74 0) (fields_autoplaced) (effects (font (size 1.27 1.27)) (justify left)) (uuid "a890d0ad-bcc5-55ae-b54b-2af6a8061574"))
 	(label "LED_DIN" (at 233.68 187.96 0) (fields_autoplaced) (effects (font (size 1.016 1.016)) (justify left bottom)) (uuid "0ad453de-345e-5bd7-a2aa-04c6c5843bd2"))
