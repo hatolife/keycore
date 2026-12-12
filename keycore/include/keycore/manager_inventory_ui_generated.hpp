@@ -125,9 +125,10 @@ const RecoveryBackup=(()=>{
 		if(t===null){return;}fields(t,['value','precision','source','confidence']);
 		if(!SOURCES.includes(t.source)||!['verified','reported','estimated'].includes(t.confidence)||!['day','second'].includes(t.precision)){fail();}validDate(t.value,t.precision==='second');
 	}
-	function inventory(doc){
-		fields(doc,doc?.version===3?['version','items','replacements']:['version','items']);
-		if(![1,2,3].includes(doc.version)||!Array.isArray(doc.items)||doc.items.length>1024||bytes(doc).length>MAX_INVENTORY){fail();}
+	function inventory(doc,allowV4=false){
+		if(doc?.version===4&&!allowV4){fail();}
+		fields(doc,doc?.version===4?['version','items','replacements','device_ids']:doc?.version===3?['version','items','replacements']:['version','items']);
+		if(![1,2,3,4].includes(doc.version)||!Array.isArray(doc.items)||doc.items.length>1024||bytes(doc).length>MAX_INVENTORY){fail();}
 		const names=['id','kind','device','service','rp_id','account','comment','source','presence','pin_configured','recovery','times'];
 		if(doc.version>=2){names.push('display_label');}const items=new Map();
 		for(const i of doc.items){
@@ -139,7 +140,11 @@ const RecoveryBackup=(()=>{
 			if(['fido-pin','manager-pin'].includes(i.kind)){if(i.rp_id||i.account||(i.pin_configured!==null&&typeof i.pin_configured!=='boolean')){fail();}}else if(i.pin_configured!==null){fail();}
 			fields(i.times,TIMES);for(const t of Object.values(i.times)){validateTime(t);}
 		}
-		if(doc.version!==3){return;}
+		if(doc.version===4){
+			const mapping=doc.device_ids;if(!object(mapping)||Object.keys(mapping).length>items.size){fail();}
+			for(const [key,id] of Object.entries(mapping)){if(!items.has(key)||typeof id!=='string'||id.length!==36||!/^kc1-[0-9a-f]{32}$/.test(id)||id==='kc1-'+'0'.repeat(32)){fail();}}
+		}
+		if(doc.version<3){return;}
 		const links=doc.replacements;if(!object(links)||Object.keys(links).length>items.size){fail();}const seen=new Set();
 		for(const [old,next] of Object.entries(links)){
 			if(typeof next!=='string'||old===next||!items.has(old)||!items.has(next)||seen.has(next)){fail();}seen.add(next);
@@ -233,11 +238,14 @@ const RecoveryBackup=(()=>{
 	}
 	function freeze(value){if(value!==null&&typeof value==='object'){for(const v of Object.values(value)){freeze(v);}Object.freeze(value);}return value;}
 	// 本体Secure台帳の読み取りにも同じ厳格な形式検査を使用する。
-	function decodeInventory(data){
+	function decodeInventoryInternal(data,allowV4){
 		if(!(data instanceof Uint8Array)||!data.length||data.length>MAX_INVENTORY){fail();}
 		let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch(_){fail();}
-		const doc=strictJson(text);inventory(doc);return freeze(doc);
+		const doc=strictJson(text);inventory(doc,allowV4);return freeze(doc);
 	}
+	function decodeInventory(data){return decodeInventoryInternal(data,false);}
+	// 評価用の明示入口。通常のManager・バックアップ読取りから呼ばない。
+	function decodeInventoryEvaluation(data){return decodeInventoryInternal(data,true);}
 	function decodeDocument(data){
 		if(!(data instanceof Uint8Array)||!data.length||data.length>MAX_BYTES){fail();}
 		let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch(_){fail();}
@@ -273,7 +281,7 @@ const RecoveryBackup=(()=>{
 		for(const k of kinds){if(k==='keyboard'&&entryId!==null){sections.revision=extractDeviceEntry(doc.sections[k],entryId);}else{sections[k]=doc.sections[k];}}
 		const result=bytes({version:1,sections});decodeDocument(result);return result;
 	}
-	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,select,keymap:image,deviceHistory});
+	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,decodeInventoryEvaluation,select,keymap:image,deviceHistory});
 })();
 // 検証・復号済みの台帳を受け取り、表示と編集要求の通知を行う。通信・保存・復号は行わない。
 function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetadataChange=null){
@@ -477,5 +485,5 @@ const editor=mountOwner(document.getElementById('editor'),csrf,{openInventory:cl
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="uMrYa9zQ5fMfyTdWEV51MOXoGiaOTfq60gAC+lY8+xk=";
+static constexpr char hash[]="1ta33zYtgWEZ86th+z3bsiTMLhtmWYxOvxjqJaUVcpI=";
 }}

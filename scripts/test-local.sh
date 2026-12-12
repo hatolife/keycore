@@ -74,6 +74,7 @@ if command -v node >/dev/null 2>&1; then
 	node tests/entropy_supplier_timeout.js
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
+	node tests/recovery_device_inventory.js
 	node tests/recovery_revocation_progress.js
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		node tests/recovery_generated_progress.js
