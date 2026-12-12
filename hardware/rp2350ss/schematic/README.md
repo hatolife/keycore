@@ -10,7 +10,7 @@
 | [2 MCU電源](sheet2-mcu-power.svg) | U1B、L1、R5/C6、3V3/1V1バイパス |
 | [3 MCUコア](sheet3-mcu-core.svg) | U1C、X1水晶、リセットSW2、SWDテストパッド、USBシリーズ抵抗R3/R4 |
 | [4 QSPI・BOOTSEL](sheet4-qspi-flash.svg) | U1D、U2フラッシュ、SW1/R7 |
-| [5 GPIO・コネクタ・LED](sheet5-gpio-io.svg) | U1A、J2/J3、TRRS J4/JP1/R8、RGB LED D2 |
+| [5 GPIO・コネクタ・LED](sheet5-gpio-io.svg) | U1A、J2/J3、RGB LED D2（TRRSは0116で廃止） |
 | [6 セキュアエレメント](sheet6-secure-element.svg) | U3、I2Cプルアップ、バイパス |
 
 [全6シートを1枚にまとめたSVG（拡大表示）](rp2350ss-schematic-all.svg)

@@ -742,9 +742,6 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polyline class="w" points="270,380 300,380"/>
 <polygon class="tg" points="300,380 306,373 363.6,373 363.6,387 306,387"/>
 <text x="309" y="383" class="tgt" text-anchor="start">USB_BOOT</text>
-<line class="sy" x1="330" y1="320" x2="330" y2="331"/>
-<circle class="sy" cx="330" cy="331" r="4"/>
-<text x="337" y="334" class="ref" text-anchor="start">TP8</text>
 <polyline class="sy" points="500,380 500,362"/>
 <polyline class="sy" points="500,338 500,320"/>
 <polygon class="sb" points="505,362 505,338 495,338 495,362"/>
@@ -768,14 +765,13 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <g transform="translate(690,360) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
 <circle class="jn" cx="270" cy="320" r="3"/>
 <circle class="jn" cx="270" cy="380" r="3"/>
-<circle class="jn" cx="330" cy="320" r="3"/>
 <circle class="jn" cx="500" cy="320" r="3"/>
 </g>
 <g transform="translate(40,1680)">
 <rect class="fr" x="10" y="10" width="1260" height="840"/>
 <rect class="fr" x="850" y="786" width="420" height="64"/>
 <text x="860" y="806" class="tb1">RP2350ss (SSS44) 回路図案  シート 5/6</text>
-<text x="860" y="826" class="tb2">GPIO（U1A）・ピンヘッダ J2/J3・TRRS J4・RGB状態LED D2</text>
+<text x="860" y="826" class="tb2">GPIO（U1A）・ピンヘッダ J2/J3・RGB状態LED D2</text>
 <text x="860" y="843" class="tb3">製造不可・暫定。接続はpin-netlist-rgb-draft.txtと照合済み。</text>
 <rect class="blk" x="680" y="590" width="440" height="150" rx="6"/>
 <text x="688" y="734" class="bt" text-anchor="start">RGB状態LED R16/D2/C25（3V3給電）</text>
@@ -1052,48 +1048,6 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="709" y="603" class="tgt" text-anchor="start">VBUS_SENSE</text>
 <text x="800" y="563" class="n" text-anchor="start">→ シート6 U3 (I2C)</text>
 <text x="770" y="463" class="n" text-anchor="start">← シート1 R9/R10</text>
-<polyline class="sy" points="700,240 700,222"/>
-<polyline class="sy" points="700,198 700,180"/>
-<polygon class="sb" points="705,222 705,198 695,198 695,222"/>
-<text x="711" y="209" class="ref" text-anchor="start">R8</text>
-<text x="711" y="221" class="val" text-anchor="start">33R</text>
-<polyline class="w" points="640,240 700,240"/>
-<rect class="ic" x="1080" y="100" width="90" height="100"/>
-<text x="1080" y="94" class="ref" text-anchor="start">J4</text>
-<text x="1106" y="94" class="val" text-anchor="start">MJ-4PP-9 DNP</text>
-<line class="pl" x1="1060" y1="120" x2="1080" y2="120"/>
-<text x="1066" y="117" class="pn" text-anchor="start">T</text>
-<text x="1085" y="123.5" class="pt" text-anchor="start">T</text>
-<line class="pl" x1="1060" y1="140" x2="1080" y2="140"/>
-<text x="1066" y="137" class="pn" text-anchor="start">R1</text>
-<text x="1085" y="143.5" class="pt" text-anchor="start">R1</text>
-<line class="pl" x1="1060" y1="160" x2="1080" y2="160"/>
-<text x="1066" y="157" class="pn" text-anchor="start">R2</text>
-<text x="1085" y="163.5" class="pt" text-anchor="start">R2</text>
-<path class="nc" d="M1056,156L1064,164M1056,164L1064,156"/>
-<line class="pl" x1="1060" y1="180" x2="1080" y2="180"/>
-<text x="1066" y="177" class="pn" text-anchor="start">S</text>
-<text x="1085" y="183.5" class="pt" text-anchor="start">S</text>
-<polyline class="w" points="700,180 700,140 1060,140"/>
-<line class="sy" x1="900" y1="140" x2="900" y2="151"/>
-<circle class="sy" cx="900" cy="151" r="4"/>
-<text x="907" y="154" class="ref" text-anchor="start">TP6</text>
-<polyline class="sy" points="930,120 950,120"/>
-<polyline class="sy" points="970,120 990,120"/>
-<circle class="sy" cx="950" cy="120" r="2.2"/>
-<circle class="sy" cx="970" cy="120" r="2.2"/>
-<path class="sy" d="M950,120 C950,113 970,113 970,120"/>
-<text x="960" y="97" class="ref" text-anchor="middle">JP1</text>
-<text x="960" y="108" class="val" text-anchor="middle">OPEN / DNP</text>
-<polyline class="w" points="930,120 920,120"/>
-<g transform="translate(920,120) rotate(270)"><path class="p" d="M0,0V-8M-7,-8H7"/></g>
-<text x="908" y="123" class="pw" text-anchor="end">5V_SYS</text>
-<polyline class="w" points="990,120 1060,120"/>
-<polyline class="w" points="1060,180 1050,180"/>
-<g transform="translate(1050,180) rotate(90)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
-<text x="1030" y="114" class="n" text-anchor="middle">TRRS_5V</text>
-<text x="1075" y="70" class="bt" text-anchor="start">TRRS 通信（J4）</text>
-<text x="760" y="135" class="n" text-anchor="middle">TRRS_DATA</text>
 <polyline class="sy" points="670,660 688,660"/>
 <polyline class="sy" points="712,660 730,660"/>
 <polygon class="sb" points="688,655 712,655 712,665 688,665"/>
@@ -1132,9 +1086,6 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <g transform="translate(1040,670) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
 <polyline class="w" points="910,720 910,730"/>
 <g transform="translate(910,730) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
-<circle class="jn" cx="640" cy="240" r="3"/>
-<circle class="jn" cx="700" cy="240" r="3"/>
-<circle class="jn" cx="900" cy="140" r="3"/>
 </g>
 <g transform="translate(1360,1680)">
 <rect class="fr" x="10" y="10" width="980" height="580"/>

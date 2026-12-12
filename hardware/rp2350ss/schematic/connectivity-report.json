@@ -26,14 +26,14 @@
 			"file": "sheet4-qspi-flash.svg",
 			"title": "QSPI フラッシュ U2・BOOTSEL（U1D）",
 			"wires": 12,
-			"pins": 24
+			"pins": 23
 		},
 		{
 			"no": 5,
 			"file": "sheet5-gpio-io.svg",
-			"title": "GPIO（U1A）・ピンヘッダ J2/J3・TRRS J4・RGB状態LED D2",
-			"wires": 45,
-			"pins": 79
+			"title": "GPIO（U1A）・ピンヘッダ J2/J3・RGB状態LED D2",
+			"wires": 40,
+			"pins": 70
 		},
 		{
 			"no": 6,
@@ -43,9 +43,9 @@
 			"pins": 31
 		}
 	],
-	"parts": 65,
-	"pins": 262,
-	"nets": 60,
-	"nc_pins": 16,
+	"parts": 60,
+	"pins": 252,
+	"nets": 58,
+	"nc_pins": 15,
 	"errors": []
 }

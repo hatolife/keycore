@@ -3,7 +3,6 @@ J1,"TYPE-C-31-M-12",provisional
 J2,"1x16 PTH / 2.54",provisional
 J3,"1x16 PTH / 2.54",provisional
 U1,"RP2350A-A4",provisional
-J4,"MJ-4PP-9 DNP",provisional
 U4,"AP2112K-3.3",provisional
 U5,"USBLC6-2SC6",provisional
 D1,"PMEG2010ER",provisional
@@ -59,8 +58,4 @@ TP3,"PAD",provisional
 TP4,"PAD",provisional
 TP5,"PAD",provisional
 TP7,"PAD",provisional
-TP8,"PAD",provisional
-JP1,"OPEN / DNP",provisional
-R8,"33R",provisional
-TP6,"PAD",provisional
 C25,"100n / 10V",provisional

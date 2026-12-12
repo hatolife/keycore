@@ -114,9 +114,6 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polyline class="w" points="270,380 300,380"/>
 <polygon class="tg" points="300,380 306,373 363.6,373 363.6,387 306,387"/>
 <text x="309" y="383" class="tgt" text-anchor="start">USB_BOOT</text>
-<line class="sy" x1="330" y1="320" x2="330" y2="331"/>
-<circle class="sy" cx="330" cy="331" r="4"/>
-<text x="337" y="334" class="ref" text-anchor="start">TP8</text>
 <polyline class="sy" points="500,380 500,362"/>
 <polyline class="sy" points="500,338 500,320"/>
 <polygon class="sb" points="505,362 505,338 495,338 495,362"/>
@@ -140,6 +137,5 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <g transform="translate(690,360) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
 <circle class="jn" cx="270" cy="320" r="3"/>
 <circle class="jn" cx="270" cy="380" r="3"/>
-<circle class="jn" cx="330" cy="320" r="3"/>
 <circle class="jn" cx="500" cy="320" r="3"/>
 </svg>

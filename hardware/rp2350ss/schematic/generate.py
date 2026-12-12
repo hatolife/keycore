@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PARENT = os.path.dirname(HERE)
 NETLIST = os.path.join(PARENT, "pin-netlist-rgb-draft.txt")
 BOM = os.path.join(PARENT, "bom-14.8-rgb-draft.csv")
-DNP = {"J4", "R11", "JP1"}  # pcb-14.8-rgb-model.jsonのdnp指定に合わせる。
+DNP = {"R11"}  # pcb-14.8-rgb-model.jsonのdnp指定に合わせる。
 POWER = {"3V3", "5V_SYS", "1V1", "USB_VBUS", "VREG_AVDD"}  # 電源記号で描くネット。
 DIRS = {"u": (0, -1), "d": (0, 1), "l": (-1, 0), "r": (1, 0)}
 # 部品内部で端子間が接続されている部品。データシート上の内部結線として検証に使う。
@@ -690,7 +690,6 @@ def sheet4():
 	stub(s, "SW1", "2")
 	wire(s, [(270, 380), (300, 380)])
 	tag(s, 300, 380, "USB_BOOT", "r")
-	tp(s, "TP8", 330, 320, "d")
 	two_pin(s, "R11", "R", 500, 350, "u")
 	stub(s, "R11", "1")
 	# 電源。
@@ -704,8 +703,8 @@ def sheet4():
 
 
 def sheet5():
-	# GPIO(U1A)・ピンヘッダ・TRRS・状態LED。
-	s = Sheet(5, "gpio-io", "GPIO（U1A）・ピンヘッダ J2/J3・TRRS J4・RGB状態LED D2", 1280, 860)
+	# GPIO(U1A)・ピンヘッダ・状態LED。
+	s = Sheet(5, "gpio-io", "GPIO（U1A）・ピンヘッダ J2/J3・RGB状態LED D2", 1280, 860)
 	block(s, 680, 590, 440, 150, "RGB状態LED R16/D2/C25（3V3給電）")
 	j2 = [("1", "GND"), ("2", "GP0"), ("3", "GP1"), ("4", "GP2"), ("5", "GP3"), ("6", "GP4"), ("7", "GP5"), ("8", "GP6"), ("9", "GP7"), ("10", "GP8"), ("11", "GP9"), ("12", "GP10"), ("13", "GP11"), ("14", "GP12"), ("15", "GP13"), ("16", "3V3")]
 	ic(s, "J2", 60, 200, 70, right={i: v for i, v in enumerate(j2)}, head="J2", sub=VALUES["J2"])
@@ -735,19 +734,7 @@ def sheet5():
 		tag(s, x + 60, y, net, "r")
 	note(s, 800, P("U1", "32")[1] + 3, "→ シート6 U3 (I2C)", "start")
 	note(s, 770, P("U1", "36")[1] + 3, "← シート1 R9/R10", "start")
-	# TRRS。GP29→R8→TRRS_DATA。
-	two_pin(s, "R8", "R", 700, 210, "u")
-	wire(s, [P("U1", "43"), (700, 240)])
-	ic(s, "J4", 1080, 100, 90, left={0: ("T", "T"), 1: ("R1", "R1"), 2: ("R2", "R2"), 3: ("S", "S")}, head="J4", sub=VALUES["J4"])
-	wire(s, [P("R8", "2"), (700, 140), P("J4", "R1")])
-	tp(s, "TP6", 900, 140, "d")
-	two_pin(s, "JP1", "JP", 960, 120, "r", above=True)
-	stub(s, "JP1", "1", d="l")
-	wire(s, [P("JP1", "2"), P("J4", "T")])
-	stub(s, "J4", "S")
-	note(s, 1030, 114, "TRRS_5V", "middle")
-	note(s, 1075, 70, "TRRS 通信（J4）", "start", "bt")
-	note(s, 760, 135, "TRRS_DATA", "middle")
+	# TRRS（J4・JP1・R8・TP6）は0116 P24で廃止。
 	# RGB LED。
 	two_pin(s, "R16", "R", 700, 660, "r")
 	wire(s, [P("U1", "28"), P("R16", "1")])
