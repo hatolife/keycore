@@ -15,5 +15,7 @@ for(const t of R.tracks){if(t.layer[0]!=="F")continue;const dx=t.b[0]-t.a[0],dy=
 for(const v of R.vias)add(key(v.c,"F"),key(v.c,"B"),0);
 const dij=s=>{const D={[s]:0},Q=[[0,s]];while(Q.length){Q.sort((a,b)=>a[0]-b[0]);const [w,u]=Q.shift();if(w>D[u])continue;for(const [v,c] of G[u]||[]){const n=w+c;if(D[v]===undefined||n<D[v]){D[v]=n;Q.push([n,v])}}}return D};
 const caps=pads.filter(p=>/^C\d/.test(p.id));
-for(const pid of process.argv.slice(3)){const p=pads.find(q=>q.id===pid);const D=dij("pad:"+pid);const r=caps.filter(c=>c.net===p.net&&D["pad:"+c.id]!==undefined).map(c=>[c.id,D["pad:"+c.id]]).sort((a,b)=>a[1]-b[1]).slice(0,2);
+// 「A:B」の形で渡すと、パッドAからパッドBまでの最短経路長を出す（USBの等長確認などに使う）。
+for(const pp of process.argv.slice(3).filter(x=>x.includes(":"))){const [a,b]=pp.split(":");const D=dij("pad:"+a);const l=D["pad:"+b];console.log(a+"→"+b,l===undefined?"未接続":l.toFixed(2))}
+for(const pid of process.argv.slice(3).filter(x=>!x.includes(":"))){const p=pads.find(q=>q.id===pid);const D=dij("pad:"+pid);const r=caps.filter(c=>c.net===p.net&&D["pad:"+c.id]!==undefined).map(c=>[c.id,D["pad:"+c.id]]).sort((a,b)=>a[1]-b[1]).slice(0,2);
 	console.log(pid,p.net,r.map(([c,l])=>c+" "+l.toFixed(2)).join(" / "))}

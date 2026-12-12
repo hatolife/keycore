@@ -22,7 +22,7 @@ function main(){
 	// U1局所座標(lx,ly,局所角la)で置く。world = U1中心 + rot(lx,ly,U1角)、角 = U1角 + la。
 	const rot=(x,y,a)=>{const t=-a*Math.PI/180;return [x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)]};
 	const L=(r,lx,ly,la)=>{const v=rot(lx,ly,U1P[2]);put(r,U1P[0]+v[0],U1P[1]+v[1],U1P[2]+la)};
-	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";E.FANIN=E.L1R&&E.FANIN!=="0"?"1":"";E.LOW=E.FANIN&&E.LOW!=="0"?"1":"";E.PO=E.LOW&&E.PO!=="0"?"1":"";E.P2=E.PO&&E.P2!=="0"?"1":"";E.P3=E.P2&&E.P3!=="0"?"1":"";E.P4=E.P3&&E.P4!=="0"?"1":"";E.P5=E.P4&&E.P5!=="0"?"1":"";E.P6=E.P5&&E.P6!=="0"?"1":"";E.P7=E.P6&&E.P7!=="0"?"1":"";E.P8=E.P7&&E.P8!=="0"?"1":"";E.P9=E.P8&&E.P9!=="0"?"1":"";E.P10=E.P9&&E.P10!=="0"?"1":"";E.P11=E.P10&&E.P11!=="0"?"1":"";E.P12=E.P11&&E.P12!=="0"?"1":"";E.P13=E.P12&&E.P13!=="0"?"1":"";E.P14=E.P13&&E.P14!=="0"?"1":"";E.P15=E.P14&&E.P15!=="0"?"1":"";E.P16=E.P15&&E.P16!=="0"?"1":"";E.P17=E.P16&&E.P17!=="0"?"1":"";if(E.LOW&&E.XT===undefined)E.XT=E.PO?"3":"13c";	// P2: R13/C19/C20/C21/C8の向きとR12の位置を詰める（P2=0で0116-171）。	// PO: 部品をグリッドOまで(y≤35.56)に収める（PO=0で0116-170）。	// X1まわりの既定（C23をX1.3へ・GND viaの場所・C22寄せ）。	// LOW: U1下側の組替え（LOW=0で0116-168）。
+	const G3R=require("./gen3-route-0116.cjs");G3R.place(VAR,put,L);const STEP=VAR===1?43:43;require("./gen4-place-0116.cjs").place(VAR,put,L,STEP);process.env.U2A0=VAR===4&&process.env.U2A0!=="0"?"1":"";const E=process.env;E.L1R=E.U2A0&&E.C39!=="0"&&E.NOR6!=="0"&&E.L1R!=="0"&&E.UP!=="0"?"1":"";E.FANIN=E.L1R&&E.FANIN!=="0"?"1":"";E.LOW=E.FANIN&&E.LOW!=="0"?"1":"";E.PO=E.LOW&&E.PO!=="0"?"1":"";E.P2=E.PO&&E.P2!=="0"?"1":"";E.P3=E.P2&&E.P3!=="0"?"1":"";E.P4=E.P3&&E.P4!=="0"?"1":"";E.P5=E.P4&&E.P5!=="0"?"1":"";E.P6=E.P5&&E.P6!=="0"?"1":"";E.P7=E.P6&&E.P7!=="0"?"1":"";E.P8=E.P7&&E.P8!=="0"?"1":"";E.P9=E.P8&&E.P9!=="0"?"1":"";E.P10=E.P9&&E.P10!=="0"?"1":"";E.P11=E.P10&&E.P11!=="0"?"1":"";E.P12=E.P11&&E.P12!=="0"?"1":"";E.P13=E.P12&&E.P13!=="0"?"1":"";E.P14=E.P13&&E.P14!=="0"?"1":"";E.P15=E.P14&&E.P15!=="0"?"1":"";E.P16=E.P15&&E.P16!=="0"?"1":"";E.P17=E.P16&&E.P17!=="0"?"1":"";E.P18=E.P17&&E.P18!=="0"?"1":"";if(E.LOW&&E.XT===undefined)E.XT=E.PO?"3":"13c";	// P2: R13/C19/C20/C21/C8の向きとR12の位置を詰める（P2=0で0116-171）。	// PO: 部品をグリッドOまで(y≤35.56)に収める（PO=0で0116-170）。	// X1まわりの既定（C23をX1.3へ・GND viaの場所・C22寄せ）。	// LOW: U1下側の組替え（LOW=0で0116-168）。
 	const UPD=E.U2A0?+(E.UP??(E.FANIN?+(E.UPF??1.73):E.L1R?1.35:.9)):0;	// FANIN: DP/DMのviaをU1内側へ入れ、さらに上げる（FANIN=0で0116-167）。	// L1R: L1を0°にしC4/C6/C12/R5/R11を詰め、U1を1.35上げる（L1R=0で0116-165の配置）。
 	process.env.UPD=UPD?"1":"";process.env.C39=UPD&&process.env.C39!=="0"?"1":"";	// C39=0でU1.39のパスコン追加（右列の組替え）をしない。	// ④はU2 0°・U1上寄せを既定にする（U2A0=0で270°、UP=0で上寄せなし）。
 	if(process.env.U2A0){	// ④のU2を0°にした配置。U2の左下にR11/C17、L1群を1.75上げて空いたL1の下にC4/C14を置く。
@@ -156,6 +156,16 @@ function main(){
 		const n=T.length,T2=T.filter(t=>!(t.net==="1V1"&&t.layer[0]==="B"&&((eq(t.a,[8.6,21.18])&&eq(t.b,[10.2,21.18]))||(eq(t.b,[8.6,21.18])&&eq(t.a,[10.2,21.18])))));if(n-T2.length!==1)throw Error("P17: FBの分岐が見つからない");T.length=0;T.push(...T2);
 		const k=T.length;tr("1V1","B.Cu",[[11.875,14.15],[8.85,14.15],[8.85,20.93],[8.6,21.18]]);for(const t of T.slice(k))t.keepWidth=true;	// FBは電流を流さないので0.09のまま。
 		for(const t of T)if(t.net==="1V1"&&t.layer==="F.Cu"&&((t.a[0]===8.6&&t.b[0]===8.6)&&Math.max(t.a[1],t.b[1])>21&&Math.min(t.a[1],t.b[1])<20.7))t.keepWidth=true;}	// U1.50→viaの引出しも同じ。
+	// P18: USBのD−（USB_DM）がD+（USB_DP）より約6.8 mm短いので、D−の裏面の縦線（x=8.2）に蛇行を入れて等長にする。
+	// 蛇行はx=8.2〜8.2+A（右のFB線x=8.85と0.1以上離す）、横線の間隔0.2、角は0.1の45°面取り。振幅は伸びが6.81 mmになるよう二分法で決める（12周期、高さ4.8）。
+	if(E.P18&&VAR===4){const eq=(p,q)=>Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6;
+		const n=T.length,T2=T.filter(t=>!(t.net==="USB_DM"&&t.layer[0]==="B"&&((eq(t.a,[8.2,12.4])&&eq(t.b,[8.2,21.52]))||(eq(t.b,[8.2,12.4])&&eq(t.a,[8.2,21.52])))));if(n-T2.length!==1)throw Error("P18: D−の縦線が見つからない");T.length=0;T.push(...T2);
+		const X=8.2,c=.1,N=+(process.env.P18N||12),ADD=+(process.env.P18ADD||6.81),y0=14.5,r=v=>+v.toFixed(4);
+		const mk=a=>{const P=[[X,12.4],[X,y0]];for(let k=0;k<N;k++){const y=y0+.4*k;P.push([r(X+a-c),r(y)],[r(X+a),r(y+c)],[r(X+a-c),r(y+2*c)],[r(X+c),r(y+2*c)],[X,r(y+3*c)]);if(k<N-1)P.push([r(X+c),r(y+4*c)]);}P.push([X,21.52]);return P;};
+		const len=P=>P.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-P[i][0],q[1]-P[i][1]),0);
+		let lo=c*2,hi=.46;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(len(mk(m))-(21.52-12.4)<ADD)lo=m;else hi=m;}	// 伸びがADDになる振幅aを二分法で求める（a≤0.46）。
+		const P=mk(+lo.toFixed(3));
+		tr("USB_DM","B.Cu",P);}
 	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し、FLASH_CSの配線をQSPI_SSへ名前替えする。
 	if(process.env.NOR6&&VAR===1){for(const x of [...T,...V])if(x.net==="FLASH_CS")x.net="QSPI_SS";tr("QSPI_SS","F.Cu",[[2.92,17.7],[2.92,19.2]]);}
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
