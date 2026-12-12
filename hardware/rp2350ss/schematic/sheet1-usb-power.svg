@@ -34,7 +34,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <rect class="blk" x="30" y="40" width="390" height="690" rx="6"/>
 <text x="412" y="724" class="bt" text-anchor="end">USB-C コネクタ J1</text>
 <rect class="blk" x="240" y="90" width="220" height="190" rx="6"/>
-<text x="248" y="274" class="bt" text-anchor="start">VBUS検出分圧 R9/R10・VBUS容量 C3</text>
+<text x="248" y="274" class="bt" text-anchor="start">VBUS検出分圧 R9/R10・フィルタ C26・VBUS容量 C3</text>
 <rect class="blk" x="740" y="80" width="340" height="180" rx="6"/>
 <text x="1072" y="254" class="bt" text-anchor="end">3.3V LDO U4</text>
 <rect class="ic" x="80" y="100" width="120" height="600"/>
@@ -104,14 +104,23 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polyline class="sy" points="340,162 340,180"/>
 <polygon class="sb" points="335,138 335,162 345,162 345,138"/>
 <text x="351" y="149" class="ref" text-anchor="start">R9</text>
-<text x="351" y="161" class="val" text-anchor="start">100k</text>
+<text x="351" y="161" class="val" text-anchor="start">47k</text>
 <polyline class="sy" points="340,180 340,198"/>
 <polyline class="sy" points="340,222 340,240"/>
 <polygon class="sb" points="335,198 335,222 345,222 345,198"/>
 <text x="351" y="209" class="ref" text-anchor="start">R10</text>
-<text x="351" y="221" class="val" text-anchor="start">100k</text>
+<text x="351" y="221" class="val" text-anchor="start">68k</text>
 <polyline class="w" points="340,240 340,250"/>
 <g transform="translate(340,250) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<polyline class="sy" points="300,180 300,207"/>
+<polyline class="sy" points="300,213 300,240"/>
+<polyline class="sy" points="291,207 309,207"/>
+<polyline class="sy" points="291,213 309,213"/>
+<text x="311" y="209" class="ref" text-anchor="start">C26</text>
+<text x="311" y="221" class="val" text-anchor="start">100n</text>
+<polyline class="w" points="300,240 300,250"/>
+<g transform="translate(300,250) rotate(0)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
+<polyline class="w" points="300,180 340,180"/>
 <polyline class="w" points="340,180 380,180"/>
 <polygon class="tg" points="380,180 386,173 456,173 456,187 386,187"/>
 <text x="389" y="183" class="tgt" text-anchor="start">VBUS_SENSE</text>

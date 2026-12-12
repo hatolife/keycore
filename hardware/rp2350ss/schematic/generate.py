@@ -499,7 +499,7 @@ def sheet1():
 	# USB-C入力・ESD保護・5V/3V3電源。
 	s = Sheet(1, "usb-power", "USB-C 入力・ESD保護・5V/3V3 電源", 1200, 780)
 	block(s, 30, 40, 390, 690, "USB-C コネクタ J1", "br")
-	block(s, 240, 90, 220, 190, "VBUS検出分圧 R9/R10・VBUS容量 C3")
+	block(s, 240, 90, 220, 190, "VBUS検出分圧 R9/R10・フィルタ C26・VBUS容量 C3")
 	block(s, 740, 80, 340, 180, "3.3V LDO U4", "br")
 	rows = {0: ("A4B9", "VBUS"), 1: ("A9B4", "VBUS"), 9: ("A6", "D+"), 10: ("B6", "D+"), 12: ("A7", "D-"), 13: ("B7", "D-"), 15: ("A5", "CC1"), 18: ("B5", "CC2"), 20: ("A8", "SBU1"), 21: ("B8", "SBU2"), 23: ("A1B12", "GND"), 24: ("A12B1", "GND"), 25: ("S1", "SHIELD"), 26: ("S2", "SHIELD"), 27: ("S3", "SHIELD"), 28: ("S4", "SHIELD")}
 	ic(s, "J1", 80, 100, 120, right=rows, head="J1", sub=VALUES["J1"])
@@ -512,6 +512,10 @@ def sheet1():
 	two_pin(s, "R9", "R", 340, 150, "d")
 	two_pin(s, "R10", "R", 340, 210, "d")
 	stub(s, "R10", "2")
+	# C26: VBUS_SENSEのノイズ除去（基板ではU1.37の直近に置く）。
+	two_pin(s, "C26", "C", 300, 210, "d")
+	stub(s, "C26", "2")
+	wire(s, [(300, 180), (340, 180)])
 	wire(s, [(340, 180), (380, 180)])
 	tag(s, 380, 180, "VBUS_SENSE", "r")
 	note(s, 390, 200, "→ シート5 U1 GP25", "start")

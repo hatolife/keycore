@@ -4,8 +4,8 @@
 			"no": 1,
 			"file": "sheet1-usb-power.svg",
 			"title": "USB-C 入力・ESD保護・5V/3V3 電源",
-			"wires": 32,
-			"pins": 46
+			"wires": 34,
+			"pins": 48
 		},
 		{
 			"no": 2,
@@ -43,8 +43,8 @@
 			"pins": 31
 		}
 	],
-	"parts": 65,
-	"pins": 262,
+	"parts": 66,
+	"pins": 264,
 	"nets": 61,
 	"nc_pins": 16,
 	"errors": []

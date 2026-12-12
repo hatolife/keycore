@@ -26,8 +26,9 @@ R4,"27R",provisional
 C1,"4.7u / 10V",provisional
 C2,"10u / 6.3V",provisional
 C3,"100n",provisional
-R9,"100k",provisional
-R10,"100k",provisional
+R9,"47k",provisional
+R10,"68k",provisional
+C26,"100n",provisional
 C4,"4.7u",provisional
 C5,"4.7u",provisional
 C6,"4.7u",provisional
