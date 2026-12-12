@@ -180,6 +180,7 @@ function main(){
 		tr("3V3","F.Cu",[[9.9,30.425],[8.25,30.425],[8.25,32.3]]);tr("3V3","F.Cu",[[8.25,32.3],[8.25,32.621],[8.5,32.621]]);tr("3V3","F.Cu",[[6,32.3],[8.25,32.3]]);}
 	// P19: 切断領域（切断線38.21より下）の部品を配置する（配線は後段）。J2/J3は保留のため置かない。
 	// 部品はベースラインモデルから取り込み、コートヤードの余白を0.1にそろえる。座標はCUTP（ref→[x,y,角]）。旧操作部案（SW1・D2・SW2を横一列、R16をD2の下）を基に、TPは配線元の左右順（左からQSPI_SS・SWCLK・SWDIO・RUN）に並べ替えた。
+	const JBIND=new Set();
 	const CUT=["SW1","D2","SW2","R16","C25","TP1","TP2","TP3","TP4","TP5","TP7","TP8","JP1","R8","TP6","J4"];
 	if(E.P19&&VAR===4){const CUTP={SW1:[4.25,41.9,90],D2:[7.4,41.9,90],SW2:[10.55,41.9,90],R16:[7.4,44,0],C25:[7.4,45.1,0],TP8:[3.75,46.5,0],TP1:[6.25,46.5,0],TP2:[8.75,46.5,0],TP7:[11.25,46.5,0],TP5:[3.75,48.5,0],TP4:[6.75,48.5,0],TP3:[9.75,48.5,0],JP1:[3,51,90],R8:[11.75,50.75,0],TP6:[12,54,0],J4:[7.4,55.7,0]};
 		for(const r of CUT){const c=JSON.parse(JSON.stringify(BASE.components.find(c=>c.ref===r)));let x=0,y=0;for(const q of c.pads){x=Math.max(x,Math.abs(q.x)+q.w/2);y=Math.max(y,Math.abs(q.y)+q.h/2)}if(c.body){x=Math.max(x,c.body[2],-c.body[0]);y=Math.max(y,c.body[3],-c.body[1])}
@@ -197,12 +198,33 @@ function main(){
 		// LED_CTL: U1.28からU1の内側のvia(9,26.2)で裏面へ入り、U1の下(y=26.9)を左へ、x=5.6を下りてD2の左を通り、via(3,34.3)で表へ出てR16.1へ。
 		tr("LED_CTL","F.Cu",[[9.4,26.85],[9.4,26.6],[9,26.2]]);via("LED_CTL",9,26.2);
 		tr("LED_CTL","B.Cu",[[9,26.2],[8.3,26.9],[5.9,26.9],[5.6,27.2],[5.6,28.4],[3,31],[3,34.3]]);via("LED_CTL",3,34.3);tr("LED_CTL","F.Cu",[[3,34.3],[3.9,34.3]]);}
-	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し、FLASH_CSの配線をQSPI_SSへ名前替えする。
+	// V5=A|B|C（検討用、既定は無効）: D2・C25を5V_SYS給電に戻し、U4/D1付近の5V_SYSからD2まで専用の線を引く3案。P22のC8.1→D2.4の3V3枝は外す。
+	// A: 左端（表裏、既存配線の変更なし）。B: 右端（裏面x=12.435、J3.1の貫通穴を表裏の乗換えに使い、VBUS_SENSEの裏面の縦線を12.3→12.245へ寄せる）。C: 内層In2.Cu（規約外の比較用）。
+	if(E.V5&&E.P22&&VAR===4){const eq=(p,q)=>Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6,P5=E.V5;
+		by.D2.pads.find(q=>q.n==="4").net="5V_SYS";by.C25.pads.find(q=>q.n==="1").net="5V_SYS";
+		const D=[[[6,32.3],[5.2,32.3]],[[5.2,32.3],[4.95,32.05]]];const n=T.length,T2=T.filter(t=>!(t.net==="3V3"&&D.some(([p,q])=>eq(t.a,p)&&eq(t.b,q))));if(n-T2.length!==2)throw Error("V5: 3V3枝が見つからない");T.length=0;T.push(...T2);
+		for(const t of T)if(t.net==="3V3"&&(eq(t.a,[3.9,30.75])||eq(t.a,[4.6,31.45])))t.net="5V_SYS";	// C25.1→D2.4は5V_SYSにする。
+		if(P5==="A"){
+			tr("5V_SYS","F.Cu",[[11.45,11.55],[11.45,10.85],[11.85,10.45],[11.85,9.6]]);via("5V_SYS",11.85,9.6);
+			tr("5V_SYS","B.Cu",[[11.85,9.6],[10.85,8.6],[10.7,8.45],[10.1,8.45],[10,8.55],[8,8.55],[7.25,9.3],[5.6,9.3],[5.35,9.05],[4.9,9.05],[4.7,9.25],[4.7,10.65],[3.9,11.45]]);via("5V_SYS",3.9,11.45);
+			tr("5V_SYS","F.Cu",[[3.9,11.45],[3.3,12.05],[3.3,12.85],[3.15,13]]);via("5V_SYS",3.15,13);
+			tr("5V_SYS","B.Cu",[[3.15,13],[3.15,20.35],[2.5,21],[2.5,28],[3.35,28.85],[3.35,30.1]]);via("5V_SYS",3.35,30.1);
+			tr("5V_SYS","F.Cu",[[3.35,30.1],[3.75,30.5]]);}	// via→C25.1（C25.1からD2.4へは既存の線）。
+		else{	// B・Cは共通でD2の右下のvia(5.6,34.95)から表へ出て、C8とD2の間(x=5.45)を上がりD2.4へ入る。
+			tr("5V_SYS","F.Cu",[[5.6,34.95],[5.45,34.8],[5.45,32.4],[5,31.95]]);via("5V_SYS",5.6,34.95);
+			if(P5==="B"){const c=JSON.parse(JSON.stringify(BASE.components.find(c=>c.ref==="J3")));M.components.push(c);by.J3=c;JBIND.add("J3");	// J3は1番(5V_SYS)以外を配線モデルでNCにする。
+				for(const t of T)if(t.net==="VBUS_SENSE"&&t.layer==="B.Cu"){for(const k of ["a","b"]){if(eq(t[k],[12.3,10.6]))t[k]=[12.245,10.545];else if(eq(t[k],[12.3,24.18]))t[k]=[12.245,24.18];}}
+				tr("5V_SYS","F.Cu",[[11.9,11.3],[12.35,10.85],[12.35,9.9],[12.9,9.35]]);	// D1.1→J3.1（J3を置くときに必要な接続を兼ねる）。
+				tr("5V_SYS","B.Cu",[[12.9,9.35],[12.435,9.815],[12.435,34.5],[11.985,34.95],[5.6,34.95]]);}
+			else{via("5V_SYS",11.13,12.85);tr("5V_SYS","F.Cu",[[11.13,11.8],[11.13,12.85]]);
+				for(const [a,b] of [[[11.13,12.85],[7.35,16.63]],[[7.35,16.63],[7.35,20.75]],[[7.35,20.75],[6.7,21.4]],[[6.7,21.4],[6.7,33.85]],[[6.7,33.85],[5.6,34.95]]])T.push({net:"5V_SYS",layer:"In2.Cu",a,b,width:.2,kind:"hand"});}}}
+	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し、FLASH_CSの配線をQSPI_SSへ名前替えする。
 	if(process.env.NOR6&&VAR===1){for(const x of [...T,...V])if(x.net==="FLASH_CS")x.net="QSPI_SS";tr("QSPI_SS","F.Cu",[[2.92,17.7],[2.92,19.2]]);}
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
 	if(process.env.NOR6){const C2=C.filter(c=>c[0]!=="FLASH_CS"&&!c.slice(1).some(q=>q.startsWith("R6.")));C.length=0;C.push(...C2);}
 	const RM=JSON.parse(JSON.stringify(M,(k,v)=>k==="net"&&v==="GND"?"NC":v));
-	if(E.P19&&VAR===4)for(const c of RM.components)if(CUT.includes(c.ref))for(const q of c.pads)q.net="NC";	// P19は配置のみ。切断側の部品は自動配線させない。
+	if(E.P19&&VAR===4)for(const c of RM.components)if(CUT.includes(c.ref))for(const q of c.pads)q.net="NC";
+	for(const c of RM.components)if(JBIND.has(c.ref))for(const q of c.pads)if(q.n!=="1")q.net="NC";	// V5=B: J3は1番(5V_SYS)だけを使う。	// P19は配置のみ。切断側の部品は自動配線させない。
 	// SKIPのピンは未配線のまま残す（自動配線させない）。カンマ区切りで指定する。
 	const SKIP=(process.env.SKIP??"").split(",").filter(Boolean);for(const t of SKIP){const [r,n]=t.split(".");const q=RM.components.find(c=>c.ref===r).pads.find(p=>p.n===n);q.net="NC"}
 	// 配置済み部品の2端子以上のネットを対象とする。単独ピンのネット（GPIO・SWD・USB_BOOT・RESET_SW）は結線しない。

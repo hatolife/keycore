@@ -14,8 +14,9 @@ function check(model,tracks,vias,links=[]){
 	for(const [net,ids] of Object.entries(by)){
 		const P=ids.filter(i=>nodes[i].kind==="pad"),T=ids.filter(i=>nodes[i].kind==="track"),Vv=ids.filter(i=>nodes[i].kind==="via");
 		for(const i of T){const t=nodes[i].t;for(const e of [t.a,t.b]){
-			if(t.layer==="F.Cu")for(const j of P)if(inPad(nodes[j].c,nodes[j].p,e))uni(i,j);
-			if(t.layer==="F.Cu")for(const j of P){const c=nodes[j].c,p=nodes[j].p,v=rot(p.x,p.y,c.a);if(segDist([c.x+v[0],c.y+v[1]],t.a,t.b)<=Math.min(p.w,p.h)/2)uni(i,j)}	// パッド上を通過する配線。
+			const th=j=>nodes[j].p.type&&nodes[j].p.type!=="smd";	// 貫通穴のパッドは全層でつながる。
+			for(const j of P)if((t.layer==="F.Cu"||th(j))&&inPad(nodes[j].c,nodes[j].p,e))uni(i,j);
+			for(const j of P){if(t.layer!=="F.Cu"&&!th(j))continue;const c=nodes[j].c,p=nodes[j].p,v=rot(p.x,p.y,c.a);if(segDist([c.x+v[0],c.y+v[1]],t.a,t.b)<=Math.min(p.w,p.h)/2)uni(i,j)}	// パッド上を通過する配線。
 			for(const j of Vv)if(Math.hypot(e[0]-nodes[j].v.c[0],e[1]-nodes[j].v.c[1])<=nodes[j].v.size/2+1e-3)uni(i,j);
 			for(const j of T)if(j!==i&&nodes[j].t.layer===t.layer&&segDist(e,nodes[j].t.a,nodes[j].t.b)<=nodes[j].t.width/2+1e-3)uni(i,j);}}
 	}
