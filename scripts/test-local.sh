@@ -193,6 +193,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_manager_configuration_layout.py
 	python3 tests/test_recovery_preview.py
 	python3 tests/test_recovery_revocation_ui.py
+	python3 tests/test_recovery_device_scope.py
 	python3 tests/test_history_backup_preview.py
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		python3 tests/test_recovery_page.py
