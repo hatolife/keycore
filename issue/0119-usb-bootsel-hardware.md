@@ -1,7 +1,7 @@
 # 0119 USB経由のBOOTSEL切替の実機確認
 
 状態: 作業中
-進捗: RP2350-ZeroでGetInfo後のボタンなしBOOTSEL切替、UF2ドライブ経由の再書込みと読み戻しに成功。Pico 1と認証永続化は未試験。
+進捗: RP2350-Zeroのボタンなし再書込みは成功。Pico 2専用UF2は生成・照合済みでUSBアクセス権の設定待ち。Pico 1と認証永続化は未試験。
 親: [0113](0113-m4-hardware-acceptance.md)
 
 ## 完了条件
@@ -42,3 +42,6 @@
 ## Pico 2の追加試験
 
 - Pico 2専用の最小認証UF2を準備する。USB権限はハブ側 `1-2.1` に限定し、初回書込み前に既存ファームウェアを退避する。
+- [生成run 48950744546](https://github.com/hatolife/keycore/actions/runs/48950744546) でPico 2専用UF2を生成した。[成果物](https://github.com/hatolife/keycore/actions/runs/48950744546/artifacts/16606751945) のZIPとUF2のSHA-256は照合済み。UF2は `build/usb-bootsel-pico2-0119/keycore-pico2-minimal-usb-bootsel.uf2`、SHA-256は `734c50e9a7df2e43c88d8903d774bb76f7978a32092bfdb1ce2a2b010e5b0a7a`。
+- `picotool info` の基板指定は `pico2`。ARM Secure UF2のペイロードは415,232バイトで、認証データから分離した予算1,048,576バイト内。ローカルでUF2予算・形式試験とUSB制御要求のホスト試験に成功した。
+- ハブ側Pico 2は `2e8a:000f` で列挙した。Debian上のUSBノードが `root:root` のため、picotoolでの読取りと通常起動後のUSB制御は権限設定待ち。Pico 2への書込みは0回。
