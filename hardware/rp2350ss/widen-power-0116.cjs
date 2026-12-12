@@ -39,7 +39,7 @@ function widen(T,V,M,opt){
 	const P=padRects(M);
 	let n=0;
 	for(const t of T){
-		if(!nets.has(t.net))continue;
+		if(!nets.has(t.net)||t.keepWidth)continue;	// keepWidthの線（検出線など電流を流さない線）は太くしない。
 		let d=Infinity;
 		// 異ネットの線（同じ層）。幅を広げた線同士が互いに近づくので、相手の現在の幅で測る。
 		for(const s of T){if(s===t||s.net===t.net||s.layer!==t.layer)continue;d=Math.min(d,segSeg(t.a,t.b,s.a,s.b)-s.width/2)}
