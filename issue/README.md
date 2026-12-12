@@ -193,4 +193,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | U5.5 VBUSとC1専用GNDを現行レビューPCBへ反映。KiCad再充填後は違反1078・未接続38。USB差動並走・L1正式ランド・全配線/DRCは未完了。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0117](0117-rp2350ss-schematic.md) | M5/M6 | RP2350ss 回路図（部品間を配線でつないだ図）の作成 | 作業中 | 6シートの配線図SVGと接続検証を作成し、現行RGB端子接続案と全端子・全ネットで一致。KiCad回路図(.kicad_sch)化、メーカー資料との端子名照合、ERCは未完了。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0118](0118-usb-bootsel.md) | M4/M5 | USB経由のBOOTSEL切替 | 完了 | 実装・ホスト試験・3構成のUF2生成と照合が完了。実機確認は0119に移管。 | — |
-| [0119](0119-usb-bootsel-hardware.md) | M4/M5 | USB経由のBOOTSEL切替の実機確認 | 作業中 | RP2350-Zeroの初回書込み・GetInfo後のボタンなしBOOTSEL切替は成功。再書込みはデバイスの権限エラー。Pico 1と認証永続化は未試験。 | [0113](0113-m4-hardware-acceptance.md) |
+| [0119](0119-usb-bootsel-hardware.md) | M4/M5 | USB経由のBOOTSEL切替の実機確認 | 作業中 | RP2350-Zeroの初回書込み・GetInfo後のボタンなしBOOTSEL切替は成功。picotoolの容量推定が保護領域の読取りで失敗することを確認。UF2ドライブ経由の再書込み、Pico 1、認証永続化は未試験。 | [0113](0113-m4-hardware-acceptance.md) |

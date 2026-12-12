@@ -1,7 +1,7 @@
 # 0119 USB経由のBOOTSEL切替の実機確認
 
 状態: 作業中
-進捗: RP2350-Zeroの初回書込み・GetInfo後のボタンなしBOOTSEL切替は成功。再書込みはデバイスの権限エラー。Pico 1と認証永続化は未試験。
+進捗: RP2350-Zeroの初回書込み・GetInfo後のボタンなしBOOTSEL切替は成功。picotoolの容量推定が保護領域の読取りで失敗することを確認。UF2ドライブ経由の再書込み、Pico 1、認証永続化は未試験。
 親: [0113](0113-m4-hardware-acceptance.md)
 
 ## 完了条件
@@ -21,3 +21,11 @@
 - 最初の `picotool reboot -u -f` はUSB制御要求が `EPIPE` で拒否され、端末側の終了コードは0だった。`fido2-token -I` で対象基板のGetInfoを取得した後、同じ要求が成功し、直結ポートで `2e8a:000f` として再列挙した。
 - 2回目の `picotool load -v` はpartition 0を選択した後、RP2350から `permission failure` が返って失敗した。その後の `picotool verify` は同じUF2と一致した。書込み試行は計2回で終了し、直結基板はBOOTSELのままとした。権限エラーの原因と再書込みの成立は未確認。
 - Pico 1、単独接続、資格情報の保持、物理承認の負試験は未実施。
+
+## 再書込み失敗の調査
+
+- `picotool info -a` のUSBコマンドのヘッダーを採取した。`guess_flash_size()` の512バイト読取りは `0x10800000`、`0x10400000`、`0x10200000` を通過し、`0x10100000` でUSBストールした。出力も `flash size: not determined due to access permissions` だった。フラッシュの内容は採取ログに含めていない。
+- 実機のパーティション表で `0x10100000` は `PicoKeys Binding` の先頭で、BOOTSELからは書込みのみを許す `NSBOOT(w)` だった。ファームウェアのpartition 0は `NSBOOT(rw)` で、UF2の実データ `0x10000000`〜`0x100656ff` はその範囲に収まった。実機はSecure Boot無効だった。
+- [picotool 2.1.1の容量推定](https://github.com/raspberrypi/picotool/blob/de8ae5ac334e1126993f72a5c67949712fd1e1a4/main.cpp#L2620-L2640) は [loadの消去・書込みより前](https://github.com/raspberrypi/picotool/blob/de8ae5ac334e1126993f72a5c67949712fd1e1a4/main.cpp#L4568-L4622) に呼ばれる。`info -a` はこの拒否を捕捉して容量不明と表示する。再書込み時のログと照合し、保護領域を読もうとする容量推定を失敗箇所と判断した。2.3.1のソースでもloadは同じ容量推定を呼ぶ。
+- 起動直後の切替拒否は別件。固定上流では初期化時のフラッシュ処理が保留され得る。FIDOコマンドで起動したコア1がフラッシュ処理の準備を行うため、GetInfo後に解除された観測と整合する。拒否時の内部状態は実機未計測。
+- BOOTSELのUF2ドライブを使う経路は [Raspberry Pi公式の書込み手順](https://www.raspberrypi.com/documentation/microcontrollers/c_sdk.html) にある。実機では直結側とハブ側のドライブを区別して認識できた。次回試験の候補とし、今回は追加書込み・OTP変更・保護設定変更を実施していない。
