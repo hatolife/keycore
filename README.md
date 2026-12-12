@@ -51,7 +51,7 @@ UF2 のみ必要な場合は [Build Pico 1 UF2](https://github.com/hatolife/keyc
 
 ## USBからBOOTSELに切り替える開発用UF2
 
-KeyCoreのUSBリセット対応版を一度書き込むと、対応ファームウェアがUSBで認識されている間は、Debianから物理ボタンなしでBOOTSELに切り替えられる。以下の開発用ビルドで明示的に有効にする。
+KeyCoreのUSBリセット機能で、Debianから物理ボタンなしのBOOTSEL切替を試験できる。以下の開発用ビルドで明示的に有効にする。
 
 ```sh
 # Pico 1。キーボード・設定HID付き試作は minimal を integrated に変更する。
@@ -65,6 +65,8 @@ KEYCORE_USB_BOOTSEL=1 KEYCORE_PICO_BOARD=waveshare_rp2350_zero sh scripts/build-
 USBアクセス権のあるDebianの端末で `picotool reboot -u -f` を実行し、`lsusb` で `2e8a:0003`（Pico 1）または `2e8a:000f`（RP2350-Zero）を確認する。複数台を接続している場合は `picotool reboot -u -f --bus <バス番号> --address <デバイス番号>` で対象を指定する。切替要求自体でフラッシュを消去することはない。
 
 USBにアクセスできるPCが書込みモードへ移行できるため、テスト用認証情報だけを扱う開発構成に使用する。通常ビルドでは既定で無効。認証処理中やフラッシュ処理が残っている間は切替を拒否する。
+
+RP2350-Zeroの実機では、FIDO GetInfoの実行後にボタンなしの切替を確認した。切替後の再書込みはブートローダーが拒否した。結果の詳細は [0119](issue/0119-usb-bootsel-hardware.md) に記録する。
 
 ## ローカルホスト試験
 

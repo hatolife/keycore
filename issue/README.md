@@ -42,7 +42,7 @@
    ├─ 0071 [M4 / 未着手] 乱数源・補助エントロピーの実機評価
    ├─ 0073 [M4 / 作業中] 初期構成の実行時RAM・安定性評価
    ├─ 0074 [M4 / 未着手] 秘密情報寿命・消去の実機評価
-   └─ 0119 [M4/M5 / 未着手] USB経由のBOOTSEL切替の実機確認
+   └─ 0119 [M4/M5 / 作業中] USB経由のBOOTSEL切替の実機確認
 0090 [M5 / 未着手] M5 RP2350で実現可能な機能・保護拡張
 ├─ 0083 [M5 / 未着手] RP2350移行・新規基板（M5）
 │  └─ 0115 [M5/M6 / 作業中] RP2350ss 製造前の回路・基板信頼性改善
@@ -193,4 +193,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | U5.5 VBUSとC1専用GNDを現行レビューPCBへ反映。KiCad再充填後は違反1078・未接続38。USB差動並走・L1正式ランド・全配線/DRCは未完了。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0117](0117-rp2350ss-schematic.md) | M5/M6 | RP2350ss 回路図（部品間を配線でつないだ図）の作成 | 作業中 | 6シートの配線図SVGと接続検証を作成し、現行RGB端子接続案と全端子・全ネットで一致。KiCad回路図(.kicad_sch)化、メーカー資料との端子名照合、ERCは未完了。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0118](0118-usb-bootsel.md) | M4/M5 | USB経由のBOOTSEL切替 | 完了 | 実装・ホスト試験・3構成のUF2生成と照合が完了。実機確認は0119に移管。 | — |
-| [0119](0119-usb-bootsel-hardware.md) | M4/M5 | USB経由のBOOTSEL切替の実機確認 | 未着手 | 開発用UF2は生成・照合済み。Pico 1とRP2350-Zeroへの書込み・実機確認待ち。 | [0113](0113-m4-hardware-acceptance.md) |
+| [0119](0119-usb-bootsel-hardware.md) | M4/M5 | USB経由のBOOTSEL切替の実機確認 | 作業中 | RP2350-Zeroの初回書込み・GetInfo後のボタンなしBOOTSEL切替は成功。再書込みはデバイスの権限エラー。Pico 1と認証永続化は未試験。 | [0113](0113-m4-hardware-acceptance.md) |
