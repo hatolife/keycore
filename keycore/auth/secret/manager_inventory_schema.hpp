@@ -1,5 +1,6 @@
 #pragma once
 #include "secret_buffer.hpp"
+#include <keycore/recovery_device_id.hpp>
 #include <array>
 #include <cstring>
 #include <initializer_list>
@@ -55,7 +56,7 @@ class Document {
 					if(take(close)){ break; } if(!take(',')){ return 0; }
 				}
 			}
-		}else if(c=='1' || c=='2' || c=='3'){}
+		}else if(c=='1' || c=='2' || c=='3' || c=='4'){}
 		else{
 			const char* rest=nullptr; if(c=='n'){ rest="ull"; } else if(c=='t'){ rest="rue"; } else if(c=='f'){ rest="alse"; } else{ return 0; }
 			const auto n=std::strlen(rest); if(n>size_-pos_ || std::memcmp(p_+pos_,rest,n)){ return 0; } pos_+=n;
@@ -117,17 +118,25 @@ inline bool item(const Document& d,unsigned i,char version){
 	for(auto key:{"created_at","registered_at","first_seen_at","last_verified_at","replaced_at","deleted_at","last_used_at"}){ if(!time(d,d.get(times,key))){ return false; } }
 	return true;
 }
-inline bool schema(const Document& d){
+inline bool schema(const Document& d,bool allowV4=false){
 	if(!d.fields(1,{"version","inventory","bindings","key_check"}) || d.type(d.get(1,"version"))!='1'){ return false; }
 	const auto inv=d.get(1,"inventory"), items=d.get(inv,"items"), links=d.get(inv,"replacements"), bindings=d.get(1,"bindings"), check=d.get(1,"key_check");
 	const auto version=d.type(d.get(inv,"version"));
-	if((version!='1'&&version!='2'&&version!='3') || !(version=='3'?d.fields(inv,{"version","items","replacements"}):d.fields(inv,{"version","items"})) || d.type(items)!='[' || d.type(bindings)!='{' || (d.count(bindings)?!d.hex(check,64):d.type(check)!='n')){ return false; }
+	if(version=='4' && !allowV4){ return false; }
+	if((version!='1'&&version!='2'&&version!='3'&&version!='4') || !(version=='4'?d.fields(inv,{"version","items","replacements","device_ids"}):version=='3'?d.fields(inv,{"version","items","replacements"}):d.fields(inv,{"version","items"})) || d.type(items)!='[' || d.type(bindings)!='{' || (d.count(bindings)?!d.hex(check,64):d.type(check)!='n')){ return false; }
 	for(unsigned i=items+1;i<d.next(items);i=d.next(i)){ if(!item(d,i,version) || findItem(d,items,d.get(i,"id"))!=i){ return false; } }
 	for(unsigned k=bindings+1;k<d.next(bindings);k=d.next(k+1)){
 		const auto i=findItem(d,items,k+1); if(!d.hex(k,64) || !i || !d.literal(d.get(i,"kind"),"fido2-discoverable") || !d.literal(d.get(i,"source"),"device")){ return false; }
 		for(unsigned j=bindings+1;j<k;j=d.next(j+1)){ if(d.rawEqual(j+1,d,k+1)){ return false; } }
 	}
-	if(version=='3'){
+	if(version=='4'){
+		const auto ids=d.get(inv,"device_ids"); if(d.type(ids)!='{' || d.count(ids)>d.count(items)){ return false; }
+		for(unsigned k=ids+1;k<d.next(ids);k=d.next(k+1)){
+			RecoveryDeviceId id; const auto v=k+1;
+			if(!findItem(d,items,k) || d.type(v)!='"' || d.length(v)!=38 || !decodeRecoveryDeviceId(id,reinterpret_cast<const char*>(d.data(v)+1),36)){ return false; }
+		}
+	}
+	if(version=='3' || version=='4'){
 		if(d.type(links)!='{'){ return false; }
 		for(unsigned k=links+1;k<d.next(links);k=d.next(k+1)){
 			const auto a=findItem(d,items,k),b=findItem(d,items,k+1); if(!a || !b || a==b || !passkey(d,a) || !passkey(d,b)){ return false; }
@@ -142,16 +151,18 @@ inline bool schema(const Document& d){
 // メモ編集専用。明示した台帳ID以外の項目・照合表・日時・関連付けを変更できない。
 class InventoryMetadataValidator {
 	const char* target_;
+	const bool allowV4_;
 public:
-	explicit InventoryMetadataValidator(const char* target):target_(target){}
-	bool valid(const std::uint8_t* p,std::size_t n) const{ inventory_schema_detail::Document d(p,n); return d.read() && inventory_schema_detail::schema(d); }
+	// v4は評価時の明示指定のみ。通常の製品経路では拒否する。
+	explicit InventoryMetadataValidator(const char* target,bool allowV4=false):target_(target),allowV4_(allowV4){}
+	bool valid(const std::uint8_t* p,std::size_t n) const{ inventory_schema_detail::Document d(p,n); return d.read() && inventory_schema_detail::schema(d,allowV4_); }
 	bool transition(const std::uint8_t* p,std::size_t n,const std::uint8_t* q,std::size_t m) const{
 		using namespace inventory_schema_detail;
-		Document a(p,n),b(q,m); if(!target_ || !a.read() || !b.read() || !schema(a) || !schema(b)){ return false; }
+		Document a(p,n),b(q,m); if(!target_ || !a.read() || !b.read() || !schema(a,allowV4_) || !schema(b,allowV4_)){ return false; }
 		for(auto key:{"bindings","key_check"}){ if(!a.equal(a.get(1,key),b,b.get(1,key))){ return false; } }
 		const auto ai=a.get(1,"inventory"),bi=b.get(1,"inventory"),as=a.get(ai,"items"),bs=b.get(bi,"items");
 		const auto av=a.type(a.get(ai,"version")),bv=b.type(b.get(bi,"version")); const bool migrate=av=='1' && bv=='2';
-		if((av!=bv && !migrate) || (av=='3' && !a.equal(a.get(ai,"replacements"),b,b.get(bi,"replacements"))) || a.count(as)!=b.count(bs)){ return false; }
+		if((av!=bv && !migrate) || ((av=='3' || av=='4') && !a.equal(a.get(ai,"replacements"),b,b.get(bi,"replacements"))) || (av=='4' && !a.equal(a.get(ai,"device_ids"),b,b.get(bi,"device_ids"))) || a.count(as)!=b.count(bs)){ return false; }
 		bool selected=false;
 		for(unsigned i=as+1,j=bs+1;i<a.next(as);i=a.next(i),j=b.next(j)){
 			const bool match=a.literal(a.get(i,"id"),target_); if(match){ if(!passkey(a,i)){ return false; } selected=true; }
@@ -165,7 +176,7 @@ public:
 	// 元文書を変更せず、検査済みのUTF-8入力から保存候補を生成する。
 	template<std::size_t C> bool plan(SecretBuffer<C>& out,std::size_t& size,const std::uint8_t* p,std::size_t n,const std::uint8_t* comment,std::size_t cn,const std::uint8_t* label,std::size_t ln) const{
 		using namespace inventory_schema_detail;
-		size=0; Document d(p,n); if(!target_ || !d.read() || !schema(d) || !text(comment,cn,512,false,false) || !text(label,ln,128,false,false)){ return false; }
+		size=0; Document d(p,n); if(!target_ || !d.read() || !schema(d,allowV4_) || !text(comment,cn,512,false,false) || !text(label,ln,128,false,false)){ return false; }
 		const auto inv=d.get(1,"inventory"),items=d.get(inv,"items"),ver=d.get(inv,"version"); const bool migrate=d.type(ver)=='1' && ln;
 		unsigned selected=0; for(unsigned i=items+1;i<d.next(items);i=d.next(i)){ if(d.literal(d.get(i,"id"),target_)){ selected=i; break; } }
 		if(!selected || !passkey(d,selected)){ return false; }
