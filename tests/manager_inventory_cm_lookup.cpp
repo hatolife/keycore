@@ -24,5 +24,22 @@ void testLookup(){
 	doc.pop_back(); CHECK(lookup()==R::Invalid);
 	doc=original; row.credentialSize=0; CHECK(lookup()==R::Invalid); row.credentialSize=sizeof(credential)-1;
 	CHECK(lookup()==R::Match);
+	RecoveryDeviceId recovery; CHECK(decodeRecoveryDeviceId(recovery,"kc1-00112233445566778899aabbccddeeff",36));
+	auto lookupV4=[&](){ const auto r=resolveInventoryCmWithRecoveryDevice(id,reinterpret_cast<const std::uint8_t*>(doc.data()),doc.size(),key,device,recovery,name,row); if(r!=R::Match){ for(std::size_t i=0;i<id.size();++i){ CHECK(id.data()[i]==0); } } return r; };
+	CHECK(lookupV4()==R::Unassociated);
+	doc.replace(doc.find("\"inventory\":{\"version\":1"),std::strlen("\"inventory\":{\"version\":1"),"\"inventory\":{\"version\":4");
+	doc.insert(doc.find("}]},\"bindings\""),",\"display_label\":\"\"");
+	doc.insert(doc.find("]},\"bindings\"")+1,",\"replacements\":{},\"device_ids\":{}");
+	CHECK(lookup()==R::Invalid && lookupV4()==R::Unassociated);
+	name=str("renamed"); CHECK(lookupV4()==R::Invalid); name=str("local-1");
+	doc.insert(doc.find("\"device_ids\":{}")+std::strlen("\"device_ids\":{"),"\"11111111111111111111111111111111\":\"kc1-00112233445566778899aabbccddeeff\"");
+	CHECK(lookupV4()==R::Match && lookup()==R::Invalid);
+	name=str("renamed"); CHECK(lookupV4()==R::Match);
+	++recovery.bytes[0]; CHECK(lookupV4()==R::Invalid); --recovery.bytes[0];
+	++device[0]; CHECK(lookupV4()==R::Missing); --device[0];
+	row.display.account=str("changed"); CHECK(lookupV4()==R::Invalid); row.display.account=str("same");
+	++key.data()[0]; CHECK(lookupV4()==R::Invalid); --key.data()[0];
+	CHECK(lookupV4()==R::Match);
+	recovery={}; CHECK(lookupV4()==R::Invalid);
 }
 int main(){ testLookup(); std::cout<<"inventory CM lookup PASS\n"; }

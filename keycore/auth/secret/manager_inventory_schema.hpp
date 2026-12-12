@@ -147,6 +147,20 @@ inline bool schema(const Document& d,bool allowV4=false){
 	}
 	return true;
 }
+enum class DeviceAssociation { Match, Missing, Invalid };
+// schema検証済み文書の対象レコードについて、認証済み個体IDを照合する。
+inline DeviceAssociation recoveryDeviceAssociation(const Document& d,unsigned inv,unsigned item,const RecoveryDeviceId& current){
+	using R=DeviceAssociation;
+	if(!current.valid() || !item || !d.hex(d.get(item,"id"),32)){ return R::Invalid; }
+	if(d.type(d.get(inv,"version"))!='4'){ return R::Missing; }
+	const auto mapping=d.get(inv,"device_ids"),v=d.get(mapping,d,d.get(item,"id"));
+	if(d.type(mapping)!='{'){ return R::Invalid; }
+	if(!v){ return R::Missing; }
+	RecoveryDeviceId stored;
+	if(d.type(v)!='"' || d.length(v)!=38 || !decodeRecoveryDeviceId(stored,reinterpret_cast<const char*>(d.data(v)+1),36)){ return R::Invalid; }
+	if(stored!=current){ return R::Invalid; }
+	return R::Match;
+}
 }
 // メモ編集専用。明示した台帳ID以外の項目・照合表・日時・関連付けを変更できない。
 class InventoryMetadataValidator {

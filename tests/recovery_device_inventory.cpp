@@ -30,6 +30,22 @@ void testSchema(){
 	for(const auto& bad:{doc('4',"[]"),doc('4',"null"),doc('4',"{"+pair(c,id)+"}"),doc('4',"{"+pair(a,"kc1-00000000000000000000000000000000")+"}"),doc('4',"{"+pair(a,"kc1-00112233445566778899AABBCCDDEEFF")+"}"),doc('4',"{"+pair(a,"kc2-00112233445566778899aabbccddeeff")+"}"),doc('4',"{"+pair(a,id)+","+pair(a,other)+"}"),doc('4',"{"+quote(a)+":null}"),replace(good,"\"device_ids\":","\"unknown\":"),replace(good,"\"version\":4","\"version\":3"),doc('4',"{}","{"+pair(a,b)+","+pair(b,a)+"}")}){ CHECK(!valid(bad)); }
 	for(std::size_t n=0;n<good.size();++n){ CHECK(!eval.valid(ptr(good),n)); }
 }
+void testAssociation(){
+	using namespace inventory_schema_detail;
+	using R=DeviceAssociation;
+	RecoveryDeviceId current,wrong; CHECK(decodeRecoveryDeviceId(current,id,36) && decodeRecoveryDeviceId(wrong,other,36));
+	auto match=[&](const std::string& s,const char* target,const RecoveryDeviceId& device){
+		Document d(ptr(s),s.size()); CHECK(d.read() && schema(d,true));
+		const auto inv=d.get(1,"inventory"),items=d.get(inv,"items");
+		for(unsigned i=items+1;i<d.next(items);i=d.next(i)){ if(d.literal(d.get(i,"id"),target)){ return recoveryDeviceAssociation(d,inv,i,device); } }
+		return recoveryDeviceAssociation(d,inv,0,device);
+	};
+	const auto s=doc('4',"{"+pair(a,id)+"}");
+	CHECK(match(s,a,current)==R::Match && match(s,a,wrong)==R::Invalid);
+	CHECK(match(s,b,current)==R::Missing && match(s,c,current)==R::Invalid && match(s,a,{})==R::Invalid);
+	CHECK(match(replace(s,"\"device\":\"same\"","\"device\":\"renamed\""),a,current)==R::Match);
+	for(char v:{'1','2','3'}){ CHECK(match(doc(v),a,current)==R::Missing); }
+}
 void testEdit(){
 	InventoryMetadataValidator eval(a,true),legacy(a);
 	const auto before=doc('4',"{"+pair(a,id)+"}","{"+pair(a,b)+"}");
@@ -43,4 +59,4 @@ void testEdit(){
 	CHECK(!legacy.plan(out,n,ptr(before),before.size(),ptr(note),note.size(),nullptr,0) && !n);
 }
 }
-int main(){ testSchema(); testEdit(); std::cout<<"Recovery device inventory C++ PASS\n"; }
+int main(){ testSchema(); testAssociation(); testEdit(); std::cout<<"Recovery device inventory C++ PASS\n"; }
