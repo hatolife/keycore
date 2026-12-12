@@ -4,7 +4,7 @@
 
 ## 回路図
 
-[回路図6シート（部品間を配線でつないだ図）](schematic/README.md)。端子接続案から生成し、描いた配線から接続を再構成して全264端子・61ネットの一致を検証済み。KiCad回路図化・ERC・メーカー資料との端子名照合は未完了（[0117](../../issue/0117-rp2350ss-schematic.md)）。
+[回路図6シート（部品間を配線でつないだ図）](schematic/README.md)。端子接続案から生成し、描いた配線から接続を再構成して全262端子・60ネットの一致を検証済み。KiCad回路図化・ERC・メーカー資料との端子名照合は未完了（[0117](../../issue/0117-rp2350ss-schematic.md)）。
 
 [![RP2350ss 回路図 全6シート](schematic/rp2350ss-schematic-all.svg)](schematic/rp2350ss-schematic-all.svg)
 
@@ -77,7 +77,7 @@ Cherry MXを使用した薄型キーボードへの垂直実装を想定し、�
 
 ## 回路・端子
 
-主要部品はU1 RP2350A-A4、U2 W25Q128JVPIQ（16 MiB）、U3 SE051C2HQ1/Z01XDZ、U4 AP2112K-3.3、U5 USBLC6-2SC6、J1 HRO TYPE-C-31-M-12、D1 PMEG2010ER、X1 ABM8-272-T3 12 MHz、L1 3.3 µH（C42411119）、J4 MJ-4PP-9 DNP。JP1は初期開放、R11はDNP。GP17はRGB LED制御（新案）、GP20/21はSE専用I2C、GP25はUSB VBUS検出（USB VBUS DET機能。0116でGP24から変更し、J3.13はGP24。分圧R9=47k/R10=68k、U1.37直近にC26=100n）。旧単色LED回路図は64シンボル、258端子、61ネット（GND含む）、15明示NC。新RGB端子接続案は66部品、264端子、61ネット、16明示NC（KiCad回路図未更新）。部品と接続は暫定であり、メーカー端子定義や電源・デバッグ仕様の正式レビューは残る。
+主要部品はU1 RP2350A-A4、U2 W25Q128JVPIQ（16 MiB）、U3 SE051C2HQ1/Z01XDZ、U4 AP2112K-3.3、U5 USBLC6-2SC6、J1 HRO TYPE-C-31-M-12、D1 PMEG2010ER、X1 ABM8-272-T3 12 MHz、L1 3.3 µH（C42411119）、J4 MJ-4PP-9 DNP。JP1は初期開放、R11はDNP。GP17はRGB LED制御（新案）、GP20/21はSE専用I2C、GP25はUSB VBUS検出（USB VBUS DET機能。0116でGP24から変更し、J3.13はGP24。分圧R9=47k/R10=68k、U1.37直近にC26=100n）。旧単色LED回路図は64シンボル、258端子、61ネット（GND含む）、15明示NC。新RGB端子接続案は65部品、262端子、60ネット、16明示NC（KiCad回路図未更新）。部品と接続は暫定であり、メーカー端子定義や電源・デバッグ仕様の正式レビューは残る。
 
 | 行（USB側から） | J2 左 | J3 右 |
 |---|---|---|

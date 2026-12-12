@@ -682,11 +682,9 @@ def sheet4():
 	for i, (a, n, b, _) in enumerate(order[:5]):
 		wire(s, [P("U1", a), P("U2", b)])
 		note(s, 248, P("U1", a)[1] - 3, n, "start")
-	# SS行: R6 → FLASH_CS。
-	two_pin(s, "R6", "R", 380, 320, "r")
-	wire(s, [P("U1", "60"), P("R6", "1")])
-	wire(s, [P("R6", "2"), P("U2", "1")])
-	note(s, 520, 316, "FLASH_CS", "middle")
+	# SS行: U1.60 → U2.1を直結（R6は0116で廃止）。
+	wire(s, [P("U1", "60"), P("U2", "1")])
+	note(s, 248, P("U1", "60")[1] - 3, "QSPI_SS", "start")
 	two_pin(s, "R7", "R", 270, 350, "d", lab="l")
 	two_pin(s, "SW1", "SW", 270, 410, "d", lab="l")
 	stub(s, "SW1", "2")

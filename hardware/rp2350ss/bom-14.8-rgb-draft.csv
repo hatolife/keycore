@@ -46,7 +46,6 @@ C16,"100n",provisional
 C18,"4.7u / DVDD23",effective capacitance unverified
 C24,"100n",provisional
 C17,"100n",provisional
-R6,"0R",removed in variants 1 and 4 (QSPI_SS direct to flash CS)
 R7,"1k",provisional
 R11,"10k",provisional
 R15,"1k",provisional

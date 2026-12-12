@@ -94,14 +94,8 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="248" y="277" class="n" text-anchor="start">QSPI_SCLK</text>
 <polyline class="w" points="240,300 600,300"/>
 <text x="248" y="297" class="n" text-anchor="start">QSPI_SD3</text>
-<polyline class="sy" points="350,320 368,320"/>
-<polyline class="sy" points="392,320 410,320"/>
-<polygon class="sb" points="368,315 392,315 392,325 368,325"/>
-<text x="380" y="308" class="ref" text-anchor="middle">R6</text>
-<text x="380" y="340" class="val" text-anchor="middle">0R</text>
-<polyline class="w" points="240,320 350,320"/>
-<polyline class="w" points="410,320 600,320"/>
-<text x="520" y="316" class="n" text-anchor="middle">FLASH_CS</text>
+<polyline class="w" points="240,320 600,320"/>
+<text x="248" y="317" class="n" text-anchor="start">QSPI_SS</text>
 <polyline class="sy" points="270,320 270,338"/>
 <polyline class="sy" points="270,362 270,380"/>
 <polygon class="sb" points="265,338 265,362 275,362 275,338"/>

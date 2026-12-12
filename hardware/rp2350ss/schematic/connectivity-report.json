@@ -25,8 +25,8 @@
 			"no": 4,
 			"file": "sheet4-qspi-flash.svg",
 			"title": "QSPI フラッシュ U2・BOOTSEL（U1D）",
-			"wires": 13,
-			"pins": 26
+			"wires": 12,
+			"pins": 24
 		},
 		{
 			"no": 5,
@@ -43,9 +43,9 @@
 			"pins": 31
 		}
 	],
-	"parts": 66,
-	"pins": 264,
-	"nets": 61,
+	"parts": 65,
+	"pins": 262,
+	"nets": 60,
 	"nc_pins": 16,
 	"errors": []
 }
