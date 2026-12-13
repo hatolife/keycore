@@ -258,10 +258,11 @@ function main(){
 		const G2=[["GP0",[[4.725,21.38],[4.725,16.2],[3.2,14.675],[3.2,11.54],[1.25,11.54]]],["GP1",[[5.275,21.98],[5.075,21.78],[3,21.78],[3,14.08],[1.25,14.08]]],
 			["GP2",[[4.725,22.18],[2.8,22.18],[2.8,16.62],[1.25,16.62]]],["GP3",[[5.125,22.58],[2.6,22.58],[2.6,19.16],[1.25,19.16]]],["GP4",[[5.125,23.38],[2.4,23.38],[2.4,21.7],[1.25,21.7]]],
 			["GP5",[[4.725,23.78],[2.55,23.78],[2.4,23.93],[2.4,24.24],[1.25,24.24]]],["GP6",[[5.225,24.03],[5.075,24.18],[2.6,24.18],[2.6,26.78],[1.25,26.78]]],
-			["GP7",[[4.725,24.58],[3,24.58],[3,29.32],[1.25,29.32]]],["GP8",[[5.275,25.13],[3.6,25.13],[3.2,25.53],[3.2,29.5],[2.8,29.9],[2.8,31.86],[1.25,31.86]]],
-			["GP9",[[5.025,25.63],[4.45,25.63],[4.3,25.78],[4.3,26.4],[5,27.1],[5,34.4],[1.25,34.4]]],["GP10",[[4.775,26.18],[5.2,26.605],[5.2,36.94],[1.25,36.94]]],
-			["GP14",[[5.4,26.055],[5.4,39.48],[13.55,39.48]]],["GP15",[[5.8,26.455],[5.8,36.94],[13.55,36.94]]],
-			["GP16",[[8.85,26.455],[11.5,29.105],[11.5,33.5],[12.4,34.4],[13.55,34.4]]],["GP18",[[9.95,26.455],[12.3,28.805],[12.3,31.86],[13.55,31.86]]],
+			["GP7",[[4.725,24.58],[2.8,24.58],[2.8,29.32],[1.25,29.32]]],["GP8",[[5.275,25.13],[3.25,25.13],[3,25.38],[3,31.86],[1.25,31.86]]],
+			["GP9",[[5.025,25.63],[3.45,25.63],[3.2,25.88],[3.2,27.6],[3.78,28.18],[3.78,34.4],[1.25,34.4]]],["GP10",[[4.775,26.18],[4.2,26.18],[3.98,26.4],[3.98,36.94],[1.25,36.94]]],
+			["GP11",[[4.4,28.65],[4.4,39.48],[1.25,39.48]]],["GP12",[[4.65,28.1],[4.8,28.25],[4.8,42.02],[1.25,42.02]]],["GP13",[[5.2,28.35],[5.2,44.56],[1.25,44.56]]],
+			["GP14",[[5.4,26.055],[5.4,27.6],[5.6,27.8],[5.6,39.48],[13.55,39.48]]],["GP15",[[5.8,26.455],[5.8,36.94],[13.55,36.94]]],
+			["GP16",[[8.85,26.455],[11.5,29.105],[11.5,33.5],[12.4,34.4],[13.55,34.4]]],["GP18",[[9.95,26.455],[12.3,28.805],[12.3,31.86],[13.55,31.86]]],["GP19",[[11.05,27],[12.32,28.27],[13.37,29.32],[13.55,29.32]]],
 			["GP22",[[10.075,25.38],[11,25.38],[12.4,26.78],[13.55,26.78]]],["GP23",[[9.675,24.98],[12.4,24.98],[13.14,24.24],[13.55,24.24]]],
 			["GP24",[[9.425,24.48],[9.525,24.58],[12.2,24.58],[12.2,21.7],[13.55,21.7]]],["GP26",[[9.525,23.38],[9.925,23.78],[12,23.78],[12,19.16],[13.55,19.16]]],
 			["GP27",[[9.575,22.73],[11.8,22.73],[11.8,16.62],[13.55,16.62]]],["GP28",[[10.075,22.18],[11.6,22.18],[11.6,15.4],[12.4,14.6],[12.4,14.08],[13.55,14.08]]],
@@ -289,6 +290,18 @@ function main(){
 				tr("5V_SYS","F.Cu",[[11.9,11.3],[12.35,10.85],[12.35,9.9],[12.9,9.35]]);	// D1.1→J3.1（J3を置くときに必要な接続を兼ねる）。
 				tr("5V_SYS","B.Cu",[[12.9,9.35],[12.435,9.815],[12.435,34.5],[11.985,34.95],[5.6,34.95]]);}
 }}
+	// 2026-12-13 利用者指示: D2・C25を下げ（D2はGP9の高さ付近）、R16を180°回してU3の左下(y=35.15)へ、C22を少し下げ、C18を下げてU1左下を空ける（R7は左端のB層とIn2のレーンが密で保留）。
+	if(E.P29&&VAR===4){const eq=(p,q)=>Math.abs(p[0]-q[0])<1e-6&&Math.abs(p[1]-q[1])<1e-6;const DT=[["LED_CTL",[8.7,34.95],[3.9,34.95]],["LED_CTL",[3.9,34.95],[3.9,34.3]],["LED_DIN",[4.9,34.3],[4.9,33.2]],["3V3",[3.35,30.1],[3.75,30.5]],["3V3",[3.9,30.75],[4.6,31.45]],["3V3",[4.6,31.45],[4.6,31.6]],["1V1",[4.1,27.35],[4.1,27.95]],["XIN",[4.89,29.24],[5.87,29.24]],["3V3",[6.2,27.4],[6.2,27.66]],["3V3",[6.2,27.66],[5.8,28.06]],["USB_BOOT",[2.9,27.8],[2.9,28.3]],["USB_BOOT",[2.9,28.3],[2.6,28.6]],["USB_BOOT",[2.6,28.6],[2.6,40.2]],["3V3",[2.55,28],[3.35,28.8]],["3V3",[3.35,28.8],[3.35,30.1]]];
+			const n0=T.length,T2=T.filter(t=>!DT.some(([n,a,b])=>t.net===n&&eq(t.a,a)&&eq(t.b,b)));if(n0-T2.length!==DT.length)throw Error("P29: 撤去する線の数が違う "+(n0-T2.length));T.length=0;T.push(...T2);
+			const DV=[["LED_CTL",[8.7,34.95]],["1V1",[4.1,27.35]],["USB_BOOT",[2.6,28.6]],["3V3",[3.35,30.1]]],V2=V.filter(v=>!DV.some(([n,c])=>v.net===n&&eq(v.c,c)));if(V.length-V2.length!==DV.length)throw Error("P29: 撤去するviaの数が違う");V.length=0;V.push(...V2);
+			put("D2",3.815,34.35,180);put("C25",3.4,32.7,180);put("R16",8,35.15,180);put("C9",4.35,29.45,180);put("C18",4.05,30.8,270);put("C22",4.89,30.8,270);	// C9はU1下からU1左下へ移し、GP12/GP13の引出しを通す（C9の3V3は電源配線で後から接続する）。
+			
+			tr("3V3","B.Cu",[[2.55,28],[3.39,28.84],[3.39,30.1]]);via("3V3",3.39,30.1);tr("3V3","F.Cu",[[3.39,30.1],[3.39,32.19],[3.9,32.7],[4.73,33.53],[4.73,33.8]]);	// D案の専用線のviaをGP8とGP9のレーンの間(3.39,30.1)へ移し、C25.1、D2.4へ。
+			tr("LED_DIN","F.Cu",[[7.5,35.15],[7.25,34.9],[4.73,34.9]]);	// R16.2→D2.3。
+			tr("LED_CTL","B.Cu",[[9.4,26.405],[9.4,26.75],[8.72,27.43],[8.72,34.4],[8.65,34.47]]);via("LED_CTL",8.65,34.47);tr("LED_CTL","F.Cu",[[8.65,34.47],[8.5,34.62],[8.5,35.15]]);	// リング内のvia→裏でSWDIOとRUNの間を下り→R16.1。
+			tr("XIN","F.Cu",[[4.89,30.3],[5.45,29.74]]);	// C22.1→X1.1。
+			tr("USB_BOOT","F.Cu",[[2.9,27.8],[2.9,30.1],[2.6,30.4]]);via("USB_BOOT",2.6,30.4);tr("USB_BOOT","B.Cu",[[2.6,30.4],[2.6,40.2]]);	// viaをGP7のレーンから離すため下げる。
+			tr("GP11","F.Cu",[[4.05,26.58],[4.05,28.3],[4.4,28.65]]);via("GP11",4.4,28.65);tr("GP12","F.Cu",[[4.6,27.218],[4.6,28.05],[4.65,28.1]]);via("GP12",4.65,28.1);tr("GP13","F.Cu",[[5,27.218],[5,27.75],[5.2,27.95],[5.2,28.35]]);via("GP13",5.2,28.35);tr("GP19","F.Cu",[[11.05,26.58],[11.05,27]]);via("GP19",11.05,27);}	// U1左下のFan-outとGP19（右下）のFan-out。
 	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し	// ①のR6廃止: R6の両パッド位置を表面の縦線で直結し、FLASH_CSの配線をQSPI_SSへ名前替えする。
 	if(process.env.NOR6&&VAR===1){for(const x of [...T,...V])if(x.net==="FLASH_CS")x.net="QSPI_SS";tr("QSPI_SS","F.Cu",[[2.92,17.7],[2.92,19.2]]);}
 	tr("VBUS_SENSE","F.Cu",[[2.75,9.45],[3.6,9.45]]);con("VBUS_SENSE","R9.2","R10.1");
@@ -301,6 +314,7 @@ function main(){
 	// 配置済み部品の2端子以上のネットを対象とする。単独ピンのネット（GPIO・SWD・USB_BOOT・RESET_SW）は結線しない。
 	const GEO=require("./conn-check-0116.cjs").check(M,T,V,[["U5.1","U5.6"],["U5.3","U5.4"]]);for(const [n,gs] of Object.entries(GEO.groups))for(const g of gs)for(let i=1;i<g.length;i++)C.push([n,g[0],g[i]]);	// 接続宣言は形状の連結成分から作る。
 	if(Object.keys(GEO.bad).length)console.error("geo",JSON.stringify(GEO.bad));
+	const UN={};if(E.P29&&VAR===4){for(const [n,gs] of Object.entries(GEO.groups)){if(n==="GND"||gs.length<2)continue;UN[n]=gs.map(g=>g.join("+"));for(let k=1;k<gs.length;k++)C.push([n,gs[0][0],gs[k][0]]);}console.error("P29: 自動配線せず未接続のまま残すネット",JSON.stringify(UN));}	// 2026-12-13 利用者指示「自動配線やめて」。別グループ間を接続済みと宣言して自動配線を止め、未接続は行のhandUnconnectedに記録する（DRCではunconnectedとして残る）。
 	// P12: 電源の線（VREG_LX・1V1・USB_VBUS・5V_SYS）を、異ネットとの間隔0.1を保てる範囲で最大0.25 mmまで太くする。
 	if(E.P12&&VAR===4){const n=require("./widen-power-0116.cjs").widen(T,V,M,{nets:["VREG_LX","1V1","USB_VBUS","5V_SYS"],maxW:.25});console.error("P12: 太くした線",n);}
 	const r=routeModel(RM,null,0,null,false,{generic:true,usbInternalLinks:true,noInner:true,noFanOut:true,fixed:{tracks:T,vias:V,connect:C}}),v=r.validation;
@@ -314,7 +328,7 @@ function main(){
 	const g3b=G3.map(r=>obbAabb(by[r]));const g3box=[Math.min(...g3b.map(b=>b[1])),Math.max(...g3b.map(b=>b[3]))].map(v=>+v.toFixed(2));
 	const auto=r.tracks.filter(t=>t.kind!=="hand").length+r.vias.filter(x=>x.kind!=="hand").length;if(auto)console.error("auto",JSON.stringify(r.tracks.filter(t=>t.kind!=="hand").map(t=>[t.net,t.layer,t.a,t.b])),JSON.stringify([...new Set(r.tracks.filter(t=>t.kind!=="hand").map(t=>t.net)),...new Set(r.vias.filter(x=>x.kind!=="hand").map(x=>x.net))]));const g4b=G4.map(r=>obbAabb(by[r])),g4dist=Object.fromEntries(G4.map(r=>[r,+Math.hypot(by[r].x-by.U1.x,by[r].y-by.U1.y).toFixed(2)]));const HP=["J2","J3"].filter(k=>by[k]).flatMap(k=>by[k].pads.map(q=>[by[k].x+q.x,by[k].y+q.y])),inH=p=>HP.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.8);	// P27: ヘッダのランド内に入る端点は帯の外でも許す。
 	const wob=[];for(const t of r.tracks)for(const p of [t.a,t.b])if(!inH(p)&&(p[0]-t.width/2<2.32-1e-6||p[0]+t.width/2>12.48+1e-6))wob.push(t.net);for(const x of r.vias)if(x.c[0]-x.size/2<2.32-1e-6||x.c[0]+x.size/2>12.48+1e-6)wob.push("via:"+x.net);	// 配線・viaの帯外。
-	const row={...(E.P19&&VAR===4?{cutBad,cutY:[Math.min(...CUT.map(r=>obbAabb(by[r])[1])),Math.max(...CUT.map(r=>obbAabb(by[r])[3]))].map(v=>+v.toFixed(2))}:{}),wireOutOfBand:[...new Set(wob)],unrouted:SKIP,step:out,g4Y:[Math.min(...g4b.map(b=>b[1])),Math.max(...g4b.map(b=>b[3]))].map(v=>+v.toFixed(2)),g4dist,autoRouted:auto,input:inDir,incomplete:Object.keys(v.incomplete),bad,courtyardOverlaps:ov,outOfBand:band,g3Y:g3box,g3MeanDist:+(Object.values(dist).reduce((a,b)=>a+b,0)/G3.length).toFixed(2),dist,vias:r.vias.length,lengthMm:+r.tracks.reduce((s,t)=>s+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0).toFixed(2),usbP:+len("USB_D_P").toFixed(2),usbN:+len("USB_D_N").toFixed(2),bottom:+Math.max(...M.components.filter(c=>c.area).map(c=>obbAabb(c)[3])).toFixed(2)};
+	const row={...(E.P19&&VAR===4?{cutBad,cutY:[Math.min(...CUT.map(r=>obbAabb(by[r])[1])),Math.max(...CUT.map(r=>obbAabb(by[r])[3]))].map(v=>+v.toFixed(2))}:{}),wireOutOfBand:[...new Set(wob)],unrouted:SKIP,...(E.P29&&VAR===4?{handUnconnected:UN}:{}),step:out,g4Y:[Math.min(...g4b.map(b=>b[1])),Math.max(...g4b.map(b=>b[3]))].map(v=>+v.toFixed(2)),g4dist,autoRouted:auto,input:inDir,incomplete:Object.keys(v.incomplete),bad,courtyardOverlaps:ov,outOfBand:band,g3Y:g3box,g3MeanDist:+(Object.values(dist).reduce((a,b)=>a+b,0)/G3.length).toFixed(2),dist,vias:r.vias.length,lengthMm:+r.tracks.reduce((s,t)=>s+Math.hypot(t.a[0]-t.b[0],t.a[1]-t.b[1]),0).toFixed(2),usbP:+len("USB_D_P").toFixed(2),usbN:+len("USB_D_N").toFixed(2),bottom:+Math.max(...M.components.filter(c=>c.area).map(c=>obbAabb(c)[3])).toFixed(2)};
 	console.log(JSON.stringify(row));for(const k of bad)console.log(k,JSON.stringify(v[k]).slice(0,800));
 	writeCandidate({t:{model:M},r,row:{...row,note:"step43: 配置済み部品を全結線（V="+VAR+"）。GNDは結線なし。"}},path.join(__dirname,out));
 	if(!process.env.NOIMG)gridImages(path.join(__dirname,out));
