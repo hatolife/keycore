@@ -74,6 +74,7 @@
 		(layer "F.Fab")
 		(uuid "40b8216a-2026-4a09-8000-00000000015c")
 	)
+	(fp_circle (center -0.68 0.46) (end -0.54 0.46) (stroke (width 0.04) (type solid)) (fill yes) (layer "F.Fab") (uuid "90cd31a6-8c12-5946-bfa2-e268ec4f799b"))
 	(pad "1" smd rect
 		(at -1 0)
 		(size 1 1.6)

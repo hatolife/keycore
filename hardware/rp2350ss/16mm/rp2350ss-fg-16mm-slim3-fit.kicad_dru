@@ -1,0 +1,11 @@
+(version 1)
+(rule "Fab PTH drill to copper"
+  (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole' && A.NetName != B.NetName")
+  (constraint hole_clearance (min 0.28mm)))
+(rule "Fab PTH drill to inner copper"
+  (layer inner)
+  (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole' && A.NetName != B.NetName")
+  (constraint hole_clearance (min 0.30mm)))
+(rule "Fab outside pad to pad"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Pad_Type == 'SMD' && B.Pad_Type == 'SMD' && A.NetName != B.NetName")
+  (constraint clearance (min 0.15mm)))

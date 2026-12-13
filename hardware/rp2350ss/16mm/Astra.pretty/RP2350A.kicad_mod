@@ -98,10 +98,11 @@
 		(layers "F.Paste")
 		(uuid "40b8216a-2026-4a09-8000-0000000000b8")
 	)
-	(pad "1" smd rect
+	(pad "1" smd roundrect
 		(at -3.4375 -2.8)
 		(size 0.875 0.2)
 		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
 		(uuid "40b8216a-2026-4a09-8000-000000000078")
 	)
 	(pad "2" smd rect
@@ -182,16 +183,18 @@
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(uuid "40b8216a-2026-4a09-8000-0000000000ac")
 	)
-	(pad "15" smd rect
+	(pad "15" smd roundrect
 		(at -3.4375 2.8)
 		(size 0.875 0.2)
 		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
 		(uuid "40b8216a-2026-4a09-8000-0000000000b0")
 	)
-	(pad "16" smd rect
+	(pad "16" smd roundrect
 		(at -2.8 3.4375)
 		(size 0.2 0.875)
 		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
 		(uuid "40b8216a-2026-4a09-8000-000000000079")
 	)
 	(pad "17" smd rect
@@ -272,16 +275,18 @@
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(uuid "40b8216a-2026-4a09-8000-0000000000ad")
 	)
-	(pad "30" smd rect
+	(pad "30" smd roundrect
 		(at 2.8 3.4375)
 		(size 0.2 0.875)
 		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
 		(uuid "40b8216a-2026-4a09-8000-0000000000b1")
 	)
-	(pad "31" smd rect
+	(pad "31" smd roundrect
 		(at 3.4375 2.8)
 		(size 0.875 0.2)
 		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
 		(uuid "40b8216a-2026-4a09-8000-00000000007a")
 	)
 	(pad "32" smd rect
@@ -362,16 +367,18 @@
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(uuid "40b8216a-2026-4a09-8000-0000000000ae")
 	)
-	(pad "45" smd rect
+	(pad "45" smd roundrect
 		(at 3.4375 -2.8)
 		(size 0.875 0.2)
 		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
 		(uuid "40b8216a-2026-4a09-8000-0000000000b2")
 	)
-	(pad "46" smd rect
+	(pad "46" smd roundrect
 		(at 2.8 -3.4375)
 		(size 0.2 0.875)
 		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
 		(uuid "40b8216a-2026-4a09-8000-00000000007b")
 	)
 	(pad "47" smd rect
@@ -452,10 +459,11 @@
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(uuid "40b8216a-2026-4a09-8000-0000000000af")
 	)
-	(pad "60" smd rect
+	(pad "60" smd roundrect
 		(at -2.8 -3.4375)
 		(size 0.2 0.875)
 		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.15)
 		(uuid "40b8216a-2026-4a09-8000-0000000000b3")
 	)
 	(pad "61" smd rect
