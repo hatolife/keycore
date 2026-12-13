@@ -1,5 +1,7 @@
 # RP2350ss A2-R2 / 16 mm配置版 / Slim3型の切り欠き
-KiCad 10で `rp2350ss-fg-16mm-slim3-fit.kicad_pcb` を開く。配置比較用。既存14.8 mm版やリポジトリは変更していない。回路図反映・配線・製造は未実施。
+KiCad 10で [プロジェクト](rp2350ss-fg-16mm-slim3-fit.kicad_pro) を開くと、同名の [回路図](rp2350ss-fg-16mm-slim3-fit.kicad_sch) と [PCB](rp2350ss-fg-16mm-slim3-fit.kicad_pcb) を開ける。配置比較用で、配線・製造は未実施。14.8 mm版は別プロジェクトのまま。
+
+回路はAstra A2を引き継ぎ、J1の型番・固定脚のパッド番号・フットプリントをこのFG版に合わせた。KiCad 10.0.8で回路図ERCとPCBとの照合はともに0件。共通のライブラリは親フォルダにあるため、Gitから利用する場合はこのフォルダだけでなく親の `astra-a2` も取得する。
 
 ## 製造実績のある参照
 受領した slim3_20240218.rar 内の `slim.kicad_pcb`、2024-02-18のproduction ZIP内のEdge.Cuts、その日のGerberで同じ外形を確認した。

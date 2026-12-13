@@ -1,0 +1,4 @@
+(sym_lib_table
+ (lib (name "Astra")(type "KiCad")(uri "${KIPRJMOD}/../Astra.kicad_sym")(options "")(descr "RP2350ss A2"))
+ (lib (name "FG16")(type "KiCad")(uri "${KIPRJMOD}/FG16.kicad_sym")(options "")(descr "FG 16 mm placement trial"))
+)

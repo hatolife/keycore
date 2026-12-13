@@ -433,7 +433,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "FG-C51911911-fit-only"
+	(footprint "FG16:FG-C51911911"
 		(layer "F.Cu")
 		(uuid "0e7a3889-4ac8-4014-9216-749cea00e2fa")
 		(at 57.4 50)
@@ -447,7 +447,7 @@
 				)
 			)
 		)
-		(property "Value" "FG C51911911 (fit only)"
+		(property "Value" "FG-C51911911"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -480,6 +480,7 @@
 				)
 			)
 		)
+		(path "/62795086-3cfc-5e20-ae32-1abdb403b83f/1a8f5a6e-083c-50d3-9abd-4c45f19214b8")
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_rect
 			(start -4.47 0)
