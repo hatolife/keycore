@@ -1,5 +1,7 @@
 # RP2350ss · Astra A2
 
+[FG USB-C・16 mm配置検証（Slim3式の切り欠き、未配線）](fg-16mm-slim3/README.md)
+
 **設計レビュー用、製造未承認。** USB-CからRP2350AまでのD+とD−を表面だけで配線した。コネクタをどちら向きに使っても、パッド中心間の経路長差は設計上0.002 mm未満。差動90 Ωは選定した積層の平行区間で目標に近い。部品や分岐を含めた実機の評価は残る。
 
 [配置・4層図](board.svg) · [USB拡大図](usb.svg) · [回路図 PDF](schematic.pdf) · [部品表](bom.csv) · [KiCad 9](rp2350ss.kicad_pro) · [回路図](rp2350ss.kicad_sch) · [PCB](rp2350ss.kicad_pcb) · [作業記録](../../../issue/0119-rp2350ss-astra.md)
