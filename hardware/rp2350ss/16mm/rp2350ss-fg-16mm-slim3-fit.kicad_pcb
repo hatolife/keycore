@@ -18033,4 +18033,18 @@
 		)
 	)
 	(embedded_fonts no)
+
+	(gr_text "rp2350ss"
+		(at 57.4 96.02)
+		(layer "B.SilkS")
+		(uuid "af583cf7-8303-58fc-b196-f402571e1981")
+		(effects (font (size 1 1) (thickness 0.15)) (justify mirror))
+	)
+
+	(gr_text "20261213"
+		(at 57.4 97.6)
+		(layer "B.SilkS")
+		(uuid "e990a40c-5bad-5dab-a288-2ed2d76ab18f")
+		(effects (font (size 1 1) (thickness 0.15)) (justify mirror))
+	)
 )
