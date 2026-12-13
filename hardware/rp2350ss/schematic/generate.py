@@ -706,9 +706,9 @@ def sheet5():
 	# GPIO(U1A)・ピンヘッダ・状態LED。
 	s = Sheet(5, "gpio-io", "GPIO（U1A）・ピンヘッダ J2/J3・RGB状態LED D2", 1280, 860)
 	block(s, 680, 590, 440, 150, "RGB状態LED R16/D2/C25（3V3給電）")
-	j2 = [("1", "GND"), ("2", "GP0"), ("3", "GP1"), ("4", "GP2"), ("5", "GP3"), ("6", "GP4"), ("7", "GP5"), ("8", "GP6"), ("9", "GP7"), ("10", "GP8"), ("11", "GP9"), ("12", "GP10"), ("13", "GP11"), ("14", "GP12"), ("15", "GP13"), ("16", "3V3")]
+	j2 = [("1", "GP0"), ("2", "GP1"), ("3", "GP2"), ("4", "GP3"), ("5", "GP4"), ("6", "3V3"), ("7", "GND"), ("8", "GP5"), ("9", "GP6"), ("10", "GP7"), ("11", "GP8"), ("12", "GP9"), ("13", "GP10"), ("14", "GP11"), ("15", "GP12"), ("16", "GP13")]
 	ic(s, "J2", 60, 200, 70, right={i: v for i, v in enumerate(j2)}, head="J2", sub=VALUES["J2"])
-	j3 = [("1", "5V_SYS"), ("2", "GP29"), ("3", "GP28"), ("4", "GP27"), ("5", "GP26"), ("6", "GP24"), ("7", "GP23"), ("8", "GP22"), ("9", "GP19"), ("10", "GP18"), ("11", "GP16"), ("12", "GP15"), ("13", "GP14"), ("14", "GND"), ("15", "GND"), ("16", "3V3")]
+	j3 = [("1", "5V_SYS"), ("2", "GP29"), ("3", "GP28"), ("4", "GP27"), ("5", "GP26"), ("6", "GP24"), ("7", "GP23"), ("8", "GND"), ("9", "GP22"), ("10", "GP19"), ("11", "GP18"), ("12", "GP16"), ("13", "GP15"), ("14", "GP14"), ("15", "GND"), ("16", "3V3")]
 	ic(s, "J3", 900, 200, 70, left={i: v for i, v in enumerate(j3)}, head="J3", sub=VALUES["J3"])
 	lpins = {"GP0": "2", "GP1": "3", "GP2": "4", "GP3": "5", "GP4": "7", "GP5": "8", "GP6": "9", "GP7": "10", "GP8": "12", "GP9": "13", "GP10": "14", "GP11": "15", "GP12": "16", "GP13": "17"}
 	rpins = {"GP29": "43", "GP28": "42", "GP27": "41", "GP26": "40", "GP15": "19", "GP16": "27", "GP14": "18", "GP18": "29", "GP19": "31", "GP22": "34", "GP23": "35", "GP24": "36"}
@@ -717,15 +717,24 @@ def sheet5():
 	right.update({17: ("32", "GP20"), 18: ("33", "GP21"), 19: ("37", "GP25"), 22: ("28", "GP17")})
 	ic(s, "U1", 440, 200, 180, left=left, right=right, head="U1A", sub=VALUES["U1"] + " GPIO")
 	P = lambda r, p: s.pins[(r, p)]
+	j2p = lambda i: str(i + 1 if i < 5 else i + 3)	# 0116-207（P30）: J2は6番3V3・7番GNDを挟む。
+	j3p = lambda i: str(i + 2 if i < 6 else i + 3)	# J3は8番GNDを挟む。
 	for i in range(14):
-		wire(s, [P("J2", str(i + 2)), P("U1", lpins["GP%d" % i])])
-		note(s, 150, P("J2", str(i + 2))[1] - 3, "GP%d" % i, "start")
+		(ax, ay), (bx, by) = P("J2", j2p(i)), P("U1", lpins["GP%d" % i])
+		xm = 300 - 12 * i if i < 5 else 220 + 12 * (i - 5)	# 段差は交差しないよう、上組は左へ、下組は右へずらして折る。
+		wire(s, [(ax, ay), (xm, ay), (xm, by), (bx, by)])
+		note(s, 150, P("J2", j2p(i))[1] - 3, "GP%d" % i, "start")
 	for i, n in enumerate(["GP29", "GP28", "GP27", "GP26", "GP24", "GP23", "GP22", "GP19", "GP18", "GP16", "GP15", "GP14"]):
-		wire(s, [P("U1", rpins[n]), P("J3", str(i + 2))])
-		note(s, 650, P("J3", str(i + 2))[1] - 3, n, "start")
-	stub(s, "J2", "1")
-	stub(s, "J2", "16")
-	for p in ("1", "14", "15", "16"):
+		(ax, ay), (bx, by) = P("U1", rpins[n]), P("J3", j3p(i))
+		if ay == by:
+			wire(s, [(ax, ay), (bx, by)])
+		else:
+			xm = 820 - 12 * (i - 6)	# J3の8番GNDより下は1段下がる（交差しないよう下ほど左で折る）。
+			wire(s, [(ax, ay), (xm, ay), (xm, by), (bx, by)])
+		note(s, 650 if ay == by else xm + 6, by - 3, n, "start")
+	stub(s, "J2", "6")
+	stub(s, "J2", "7")
+	for p in ("1", "8", "15", "16"):
 		stub(s, "J3", p)
 	# 余りのGPIO。
 	for pin, net in (("32", "SE_SDA"), ("33", "SE_SCL"), ("37", "VBUS_SENSE")):
