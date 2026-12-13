@@ -1,0 +1,62 @@
+Reference,Value,Footprint,Assembly,Section
+C1,4.7u / 10V,C_0603,Front,Core
+C2,10u / 6.3V,C_0603,Front,Core
+C3,100n,C_0402,Front,Core
+C4,4.7u,C_0402,Front,Core
+C5,4.7u,C_0402,Front,Core
+C6,4.7u,C_0402,Front,Core
+C7,100n,C_0402,Front,Core
+C8,100n,C_0402,Front,Core
+C9,100n,C_0402,Front,Core
+C10,100n,C_0402,Front,Core
+C11,100n,C_0402,Front,Core
+C12,100n,C_0402,Front,Core
+C13,100n,C_0402,Front,Core
+C14,100n,C14_0402,Front,Core
+C15,100n,C_0402,Front,Core
+C16,100n,C_0402,Front,Core
+C17,100n,C_0402,Front,Core
+C18,4.7u,C_0402,Front,Core
+C19,100n,C_0402,Front,Core
+C20,100n,C_0402,Front,Core
+C21,1u,C_0402,Front,Core
+C22,15p C0G,C_0402,Front,Core
+C23,15p C0G,C_0402,Front,Core
+C24,100n,C_0402,Front,Core
+C25,100n / 10V,C_0402,Front,Core
+C26,100n,C_0402,Front,Core
+D1,PMEG2010ER,PMEG2010ER,Front,Core
+D2,WS2812B-2020-V6,WS2812B-2020-V6,Front,Core
+J1,TYPE-C-31-M-12,TYPE-C-31-M-12,Front,Core
+J2,1x16 PTH,Header_16,PCB only,Core
+J3,1x16 PTH,Header_16,PCB only,Core
+L1,3.3uH,AOTA-B201610S3R3-101-T,Front,Core
+R1,5.1k,R_0402,Front,Core
+R2,5.1k,R_0402,Front,Core
+R3,27R,R_0402,Front,Core
+R4,27R,R_0402,Front,Core
+R5,33R,R_0402,Front,Core
+R7,1k,R_0402,Front,Core
+R9,47k,R_0402,Front,Core
+R10,68k,R_0402,Front,Core
+R11,10k,R_0402,Front,Core
+R12,3.3k,R_0402,Front,Core
+R13,3.3k,R_0402,Front,Core
+R14,1k,R_0402,Front,Core
+R15,1k,R_0402,Front,Tail
+R16,33R,R_0402,Front,Core
+R17,10k,R_0402,Front,Core
+SW1,TS-1088-AR02016,TS-1088-AR02016,Front,Tail
+SW2,TS-1088-AR02016,TS-1088-AR02016,Front,Tail
+TP1,PAD,TestPad_1.5,PCB only,Tail
+TP2,PAD,TestPad_1.5,PCB only,Tail
+TP3,PAD,TestPad_1.5,PCB only,Tail
+TP4,PAD,TestPad_1.5,PCB only,Tail
+TP5,PAD,TestPad_1.5,PCB only,Tail
+TP7,PAD,TestPad_1.5,PCB only,Tail
+U1,RP2350A-A4,RP2350A,Front,Core
+U2,W25Q128JVPIQ,W25Q128JVPIQ,Front,Core
+U3,SE051C2HQ1/Z01XDZ,SE051C2,Front,Core
+U4,AP2112K-3.3,AP2112K-3.3,Front,Core
+U5,USBLC6-2SC6,USBLC6-2SC6,Front,Core
+X1,ABM8-272-T3 / 12MHz,ABM8,Front,Core

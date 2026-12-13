@@ -1,5 +1,7 @@
 # RP2350ss 設計記録
 
+[Astra A2 新規配置・配線版（14.8 × 48.4 mm、USB両向きの経路長・差動インピーダンス評価）](astra-a2/README.md)
+
 [Astra A1 再設計版（14.8 × 48.5 mm、KiCad 9、切断後18 GPIO）](astra/README.md)
 
 2026-12-09。設計レビュー用・製造不可。設計方針の正本は [docs/rp2350ss-hardware.md](../../docs/rp2350ss-hardware.md)。
