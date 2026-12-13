@@ -56,9 +56,17 @@ function padLabels(M){
 			const x=c.x+p.x*Math.cos(a)-p.y*Math.sin(a),y=c.y+p.x*Math.sin(a)+p.y*Math.cos(a);
 			// 回転後の見かけの寸法で縦横を判定する。
 			const q=((c.a%180)+180)%180===90,w=q?p.h:p.w,h=q?p.w:p.h,rot=h>w*1.3?-90:0;
+			if(c.ref==="J2"||c.ref==="J3")continue;	// ピンヘッダはhdrLabelsで大きく書く。
 			s+=`<text transform="translate(${x.toFixed(3)} ${y.toFixed(3)}) rotate(${rot})"><tspan x="0" dy="${(-FS*.1).toFixed(3)}">${c.ref}.${p.n}</tspan><tspan x="0" dy="${(FS*1.05).toFixed(3)}">${p.net}</tspan></text>`;
 		}
 	}
+	return s+"</g>";
+}
+// ピンヘッダJ2/J3の端子番号と役割（ネット名）を穴の上に大きく書く。全層に出す。
+function hdrLabels(M){
+	let s='<g class="hdrlabel" font-family="sans-serif" text-anchor="middle" fill="#ffffff" stroke="#10201c" stroke-width=".04" paint-order="stroke">';
+	for(const c of M.components.filter(c=>c.ref==="J2"||c.ref==="J3"))for(const p of c.pads){const x=c.x+p.x,y=c.y+p.y,n=p.net==="NC"?"—":p.net;
+		s+=`<text x="${x.toFixed(3)}" y="${(y-.12).toFixed(3)}" font-size=".26">${c.ref}.${p.n}</text><text x="${x.toFixed(3)}" y="${(y+.26).toFixed(3)}" font-size="${n.length>4?.27:.34}" font-weight="bold">${n}</text>`}
 	return s+"</g>";
 }
 // 配置済み部品の外形（コートヤード）と参照名。F.Cuパネル用（assemblyは本体を既に描いている）。
@@ -70,7 +78,7 @@ function partOutlines(M){
 function critGroup(R,layer,legend,M){
 	const lay=layer==="assembly"?"F.Cu":layer;let s='<g class="crit" fill="none" stroke-linecap="round">';
 	for(const t of R.tracks){const c=critClass(t.net);if(!c||t.layer!==lay)continue;s+=`<path d="M${t.a[0]} ${t.a[1]}L${t.b[0]} ${t.b[1]}" stroke="${c}" stroke-width="${t.width}" stroke-opacity=".95"/>`}
-	s+="</g>"+netLabels(R,lay)+(lay==="F.Cu"&&M?(layer==="assembly"?"":partOutlines(M))+padLabels(M):"");
+	s+="</g>"+netLabels(R,lay)+(lay==="F.Cu"&&M?(layer==="assembly"?"":partOutlines(M))+padLabels(M):"")+(M?hdrLabels(M):"");
 	if(legend)s+=`<g font-family="sans-serif" font-size=".5"><rect x="0" y="62.9" width=".9" height=".35" fill="#e60000"/><text x="1.1" y="63.2">差動・高速</text><rect x="5.2" y="62.9" width=".9" height=".35" fill="#ff8c00"/><text x="6.3" y="63.2">パスコン等</text></g>`;
 	return s;
 }

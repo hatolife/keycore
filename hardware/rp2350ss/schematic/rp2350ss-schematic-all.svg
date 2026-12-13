@@ -846,28 +846,28 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="905" y="303.5" class="pt" text-anchor="start">GP26</text>
 <line class="pl" x1="880" y1="320" x2="900" y2="320"/>
 <text x="886" y="317" class="pn" text-anchor="start">6</text>
-<text x="905" y="323.5" class="pt" text-anchor="start">GP15</text>
+<text x="905" y="323.5" class="pt" text-anchor="start">GP24</text>
 <line class="pl" x1="880" y1="340" x2="900" y2="340"/>
 <text x="886" y="337" class="pn" text-anchor="start">7</text>
-<text x="905" y="343.5" class="pt" text-anchor="start">GP16</text>
+<text x="905" y="343.5" class="pt" text-anchor="start">GP23</text>
 <line class="pl" x1="880" y1="360" x2="900" y2="360"/>
 <text x="886" y="357" class="pn" text-anchor="start">8</text>
-<text x="905" y="363.5" class="pt" text-anchor="start">GP14</text>
+<text x="905" y="363.5" class="pt" text-anchor="start">GP22</text>
 <line class="pl" x1="880" y1="380" x2="900" y2="380"/>
 <text x="886" y="377" class="pn" text-anchor="start">9</text>
-<text x="905" y="383.5" class="pt" text-anchor="start">GP18</text>
+<text x="905" y="383.5" class="pt" text-anchor="start">GP19</text>
 <line class="pl" x1="880" y1="400" x2="900" y2="400"/>
 <text x="886" y="397" class="pn" text-anchor="start">10</text>
-<text x="905" y="403.5" class="pt" text-anchor="start">GP19</text>
+<text x="905" y="403.5" class="pt" text-anchor="start">GP18</text>
 <line class="pl" x1="880" y1="420" x2="900" y2="420"/>
 <text x="886" y="417" class="pn" text-anchor="start">11</text>
-<text x="905" y="423.5" class="pt" text-anchor="start">GP22</text>
+<text x="905" y="423.5" class="pt" text-anchor="start">GP16</text>
 <line class="pl" x1="880" y1="440" x2="900" y2="440"/>
 <text x="886" y="437" class="pn" text-anchor="start">12</text>
-<text x="905" y="443.5" class="pt" text-anchor="start">GP23</text>
+<text x="905" y="443.5" class="pt" text-anchor="start">GP15</text>
 <line class="pl" x1="880" y1="460" x2="900" y2="460"/>
 <text x="886" y="457" class="pn" text-anchor="start">13</text>
-<text x="905" y="463.5" class="pt" text-anchor="start">GP24</text>
+<text x="905" y="463.5" class="pt" text-anchor="start">GP14</text>
 <line class="pl" x1="880" y1="480" x2="900" y2="480"/>
 <text x="886" y="477" class="pn" text-anchor="start">14</text>
 <text x="905" y="483.5" class="pt" text-anchor="start">GND</text>
@@ -935,29 +935,29 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <text x="634" y="297" class="pn" text-anchor="end">40</text>
 <text x="615" y="303.5" class="pt" text-anchor="end">GP26</text>
 <line class="pl" x1="640" y1="320" x2="620" y2="320"/>
-<text x="634" y="317" class="pn" text-anchor="end">19</text>
-<text x="615" y="323.5" class="pt" text-anchor="end">GP15</text>
+<text x="634" y="317" class="pn" text-anchor="end">36</text>
+<text x="615" y="323.5" class="pt" text-anchor="end">GP24</text>
 <line class="pl" x1="640" y1="340" x2="620" y2="340"/>
-<text x="634" y="337" class="pn" text-anchor="end">27</text>
-<text x="615" y="343.5" class="pt" text-anchor="end">GP16</text>
+<text x="634" y="337" class="pn" text-anchor="end">35</text>
+<text x="615" y="343.5" class="pt" text-anchor="end">GP23</text>
 <line class="pl" x1="640" y1="360" x2="620" y2="360"/>
-<text x="634" y="357" class="pn" text-anchor="end">18</text>
-<text x="615" y="363.5" class="pt" text-anchor="end">GP14</text>
+<text x="634" y="357" class="pn" text-anchor="end">34</text>
+<text x="615" y="363.5" class="pt" text-anchor="end">GP22</text>
 <line class="pl" x1="640" y1="380" x2="620" y2="380"/>
-<text x="634" y="377" class="pn" text-anchor="end">29</text>
-<text x="615" y="383.5" class="pt" text-anchor="end">GP18</text>
+<text x="634" y="377" class="pn" text-anchor="end">31</text>
+<text x="615" y="383.5" class="pt" text-anchor="end">GP19</text>
 <line class="pl" x1="640" y1="400" x2="620" y2="400"/>
-<text x="634" y="397" class="pn" text-anchor="end">31</text>
-<text x="615" y="403.5" class="pt" text-anchor="end">GP19</text>
+<text x="634" y="397" class="pn" text-anchor="end">29</text>
+<text x="615" y="403.5" class="pt" text-anchor="end">GP18</text>
 <line class="pl" x1="640" y1="420" x2="620" y2="420"/>
-<text x="634" y="417" class="pn" text-anchor="end">34</text>
-<text x="615" y="423.5" class="pt" text-anchor="end">GP22</text>
+<text x="634" y="417" class="pn" text-anchor="end">27</text>
+<text x="615" y="423.5" class="pt" text-anchor="end">GP16</text>
 <line class="pl" x1="640" y1="440" x2="620" y2="440"/>
-<text x="634" y="437" class="pn" text-anchor="end">35</text>
-<text x="615" y="443.5" class="pt" text-anchor="end">GP23</text>
+<text x="634" y="437" class="pn" text-anchor="end">19</text>
+<text x="615" y="443.5" class="pt" text-anchor="end">GP15</text>
 <line class="pl" x1="640" y1="460" x2="620" y2="460"/>
-<text x="634" y="457" class="pn" text-anchor="end">36</text>
-<text x="615" y="463.5" class="pt" text-anchor="end">GP24</text>
+<text x="634" y="457" class="pn" text-anchor="end">18</text>
+<text x="615" y="463.5" class="pt" text-anchor="end">GP14</text>
 <line class="pl" x1="640" y1="560" x2="620" y2="560"/>
 <text x="634" y="557" class="pn" text-anchor="end">32</text>
 <text x="615" y="563.5" class="pt" text-anchor="end">GP20</text>
@@ -1007,21 +1007,21 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polyline class="w" points="640,300 880,300"/>
 <text x="650" y="297" class="n" text-anchor="start">GP26</text>
 <polyline class="w" points="640,320 880,320"/>
-<text x="650" y="317" class="n" text-anchor="start">GP15</text>
+<text x="650" y="317" class="n" text-anchor="start">GP24</text>
 <polyline class="w" points="640,340 880,340"/>
-<text x="650" y="337" class="n" text-anchor="start">GP16</text>
+<text x="650" y="337" class="n" text-anchor="start">GP23</text>
 <polyline class="w" points="640,360 880,360"/>
-<text x="650" y="357" class="n" text-anchor="start">GP14</text>
+<text x="650" y="357" class="n" text-anchor="start">GP22</text>
 <polyline class="w" points="640,380 880,380"/>
-<text x="650" y="377" class="n" text-anchor="start">GP18</text>
+<text x="650" y="377" class="n" text-anchor="start">GP19</text>
 <polyline class="w" points="640,400 880,400"/>
-<text x="650" y="397" class="n" text-anchor="start">GP19</text>
+<text x="650" y="397" class="n" text-anchor="start">GP18</text>
 <polyline class="w" points="640,420 880,420"/>
-<text x="650" y="417" class="n" text-anchor="start">GP22</text>
+<text x="650" y="417" class="n" text-anchor="start">GP16</text>
 <polyline class="w" points="640,440 880,440"/>
-<text x="650" y="437" class="n" text-anchor="start">GP23</text>
+<text x="650" y="437" class="n" text-anchor="start">GP15</text>
 <polyline class="w" points="640,460 880,460"/>
-<text x="650" y="457" class="n" text-anchor="start">GP24</text>
+<text x="650" y="457" class="n" text-anchor="start">GP14</text>
 <polyline class="w" points="150,220 160,220"/>
 <g transform="translate(160,220) rotate(270)"><path class="p" d="M0,0V6M-7,6H7M-4.5,9H4.5M-2,12H2"/></g>
 <polyline class="w" points="150,520 160,520"/>
@@ -1047,7 +1047,7 @@ text{font-family:"Noto Sans CJK JP","IPAGothic","Meiryo","DejaVu Sans",sans-seri
 <polygon class="tg" points="700,600 706,593 776,593 776,607 706,607"/>
 <text x="709" y="603" class="tgt" text-anchor="start">VBUS_SENSE</text>
 <text x="800" y="563" class="n" text-anchor="start">→ シート6 U3 (I2C)</text>
-<text x="770" y="463" class="n" text-anchor="start">← シート1 R9/R10</text>
+<text x="770" y="323" class="n" text-anchor="start">← シート1 R9/R10</text>
 <polyline class="sy" points="670,660 688,660"/>
 <polyline class="sy" points="712,660 730,660"/>
 <polygon class="sb" points="688,655 712,655 712,665 688,665"/>
