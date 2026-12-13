@@ -3,7 +3,7 @@
 | 版 | データ | 状態 |
 |---|---|---|
 | **14.8 mm / Astra A2** | [設計と配線図](14.8mm/README.md) · [KiCadプロジェクト](14.8mm/rp2350ss.kicad_pro) · [基板図](14.8mm/board.svg) | 元のAstra A2。USB-Cは16 mm版と別部品。製造未承認 |
-| **16 mm / FG・切断線33.13 mm** | [設計と検査結果](16mm/README.md) · [KiCadプロジェクト](16mm/rp2350ss-fg-16mm-slim3-fit.kicad_pro) · [全4層図](16mm/RP2350ss-A2-16mm-all-copper-45deg.svg) | 全長・短縮モデルのDRC通過。初回試作用データ整備済み。業者のCAM確認・実機検証は未実施 |
+| **16 mm / FG・全長40.78 mm** | [設計と検査結果](16mm/README.md) · [KiCadプロジェクト](16mm/rp2350ss-fg-16mm-slim3-fit.kicad_pro) · [全4層図](16mm/RP2350ss-A2-16mm-all-copper-45deg.svg) | 40.78 mm全機能版・33.13 mm切断モデルのDRC通過。初回試作用データ整備済み。業者のCAM確認・実機検証は未実施 |
 
 それぞれのフォルダにPCB、回路図、ライブラリを収録。対応する `.kicad_pro` を開く。
 
