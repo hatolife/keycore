@@ -2,13 +2,25 @@
 
 2026-12-09。設計レビュー用・製造不可。設計方針の正本は [docs/rp2350ss-hardware.md](../../docs/rp2350ss-hardware.md)。
 
+## 最新KiCadプロジェクト（P30 / 0116-207）
+
+[KiCadプロジェクト](schematic/kicad/rp2350ss.kicad_pro) / [回路図](schematic/kicad/rp2350ss.kicad_sch) / [PCB](schematic/kicad/rp2350ss.kicad_pcb)
+
+`schematic/kicad/rp2350ss.kicad_pro` を開くと、同じディレクトリにある6シートの回路図と最新PCBを参照できる。PCBは [0116-207-v4-p30-hdr](0116-207-v4-p30-hdr/) の `d2cff59` 時点の生成物と同一（blob `8fe33d4391b8ac29e86d2534bbe615cf5cb9543f`）。現行RGB端子接続案と60部品・252端子（NCを含む）・58ネットが一致することを確認した。配線形状は変更していない。
+
+[最新表面図](0116-207-v4-p30-hdr/RP2350ss-14.8-rgb-front.svg) / [最新4層図](0116-207-v4-p30-hdr/RP2350ss-14.8-rgb-layers.svg) / [充填後DRC記録](0116-207-v4-p30-hdr/kicad-drc-fill.rpt)
+
+最新の保存済みDRCは違反92件（暫定ライブラリ60件、基板端離隔32件）、未接続3件（C14.2、U5の内部結線2件）。GNDゾーンはPCBファイルを開いた後に必要に応じて再充填する。ERC・正式ランド・回路図とPCBのフットプリントリンク・実機は未検証または未整備。製造不可。
+
+ディレクトリ直下の `RP2350ss-14.8-rgb.kicad_pcb`、モデル、配線JSON、SVGは旧ルータ・比較試験の基準データとして残す。最新設計の閲覧には上記プロジェクトを使用する。再同期手順は [回路図README](schematic/README.md#最新pcbの同期) を参照。
+
 ## 回路図
 
-[回路図6シート（部品間を配線でつないだ図）](schematic/README.md)。端子接続案から生成し、描いた配線から接続を再構成して全262端子・60ネットの一致を検証済み。[KiCad回路図](schematic/kicad/rp2350ss.kicad_sch)を同じ配線から生成し、KiCadのネットリスト出力でも一致を確認済み。ERC・メーカー資料との端子名照合は未完了（[0117](../../issue/0117-rp2350ss-schematic.md)）。
+[回路図6シート（部品間を配線でつないだ図）](schematic/README.md)。端子接続案から生成し、描いた配線から接続を再構成して全252端子・58ネットの一致を検証済み。[KiCad回路図](schematic/kicad/rp2350ss.kicad_sch)を同じ配線から生成し、KiCadのネットリスト出力でも一致を確認済み。ERC・メーカー資料との端子名照合は未完了（[0117](../../issue/0117-rp2350ss-schematic.md)）。
 
 [![RP2350ss 回路図 全6シート](schematic/rp2350ss-schematic-all.svg)](schematic/rp2350ss-schematic-all.svg)
 
-## 現行14.8 mm RGB版・4層PCB
+## 旧14.8 mm RGB版・4層PCB（比較・再現用）
 
 ![RP2350ss RGB 4層部分配線](RP2350ss-14.8-rgb-layers.svg)
 
