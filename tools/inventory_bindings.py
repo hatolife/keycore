@@ -116,12 +116,16 @@ def plan_local_edit(local, expected, candidate):
 	if not isinstance(expected, bytes) or local != expected:
 		raise ValueError('stale local inventory')
 	old, bindings, key_check = unpack(local)
-	before = {i['id']: i for i in decode(old)['items']}
-	after = {i['id']: i for i in decode(candidate)['items']}
+	_validate_bound_edit(decode(old), decode(candidate), bindings)
+	return pack(candidate, bindings, key_check)
+
+
+def _validate_bound_edit(before, after, bindings):
+	before = {i['id']: i for i in before['items']}
+	after = {i['id']: i for i in after['items']}
 	for ident in bindings.values():
 		if ident not in after or any(before[ident][k] != after[ident][k] for k in ('kind', 'source', 'device', 'rp_id', 'account', 'service')):
 			raise ValueError('bound identity changed')
-	return pack(candidate, bindings, key_check)
 
 
 def plan_local_import(local, expected, inventory, confirmed):

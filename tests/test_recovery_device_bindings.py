@@ -6,8 +6,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from credential_catalog import Catalog, Credential
 from credential_inventory import encode as legacy_encode, decode as legacy_decode
 from inventory_bindings import pack as legacy_pack, unpack as legacy_unpack, plan_bound_capture
-from recovery_device_bindings import pack, unpack, plan_bound_device_association
-from recovery_device_inventory import decode
+from recovery_device_bindings import pack, unpack, plan_bound_device_association, plan_local_edit, plan_local_import, plan_detach_bindings
+from recovery_device_inventory import decode, encode
 
 KEY = b'k'*32
 DEVICE = b'd'*32
@@ -77,6 +77,52 @@ class RecoveryDeviceBindingsTest(unittest.TestCase):
 	def test_legacy_codec_unchanged(self):
 		self.assertEqual(pack(self.inventory, self.bindings, self.check), self.local)
 		self.assertEqual(unpack(self.local), legacy_unpack(self.local))
+
+	def test_edit_preserves_both_bindings(self):
+		local = self.associate()
+		inventory, bindings, check = unpack(local)
+		doc = decode(inventory)
+		doc['items'][0]['comment'] = 'note'
+		edited = plan_local_edit(local, local, encode(doc))
+		self.assertEqual(unpack(edited), (encode(doc), bindings, check))
+		for mapping in ({}, {self.ident: B}, {self.ident: A, self.other_id: B}):
+			changed = decode(inventory)
+			changed['device_ids'] = mapping
+			with self.assertRaises(ValueError):
+				plan_local_edit(local, local, encode(changed))
+		# 未対応でも内部照合済みの記録の識別情報は変更しない。
+		doc['items'][1]['account'] = 'different'
+		with self.assertRaises(ValueError):
+			plan_local_edit(local, local, encode(doc))
+		with self.assertRaises(ValueError):
+			plan_local_edit(local, self.local, inventory)
+		with self.assertRaises(ValueError):
+			plan_local_edit(local, local, self.inventory)
+
+	def test_import_preserves_public_mapping_only(self):
+		local = self.associate()
+		inventory, _, _ = unpack(local)
+		imported = plan_local_import(self.local, self.local, inventory, True)
+		self.assertEqual(unpack(imported), (inventory, {}, None))
+		with self.assertRaises(ValueError):
+			self.associate(imported, record=decode(inventory)['items'][0])
+		for expected, confirmed, candidate in ((b'', True, inventory), (self.local, False, inventory), (self.local, 1, inventory), (self.local, True, local)):
+			with self.assertRaises(ValueError):
+				plan_local_import(self.local, expected, candidate, confirmed)
+
+	def test_rekey_detach_preserves_inventory(self):
+		local = self.associate()
+		inventory, _, _ = unpack(local)
+		for expected, key, confirmed in ((b'', KEY, True), (local, b'x'*32, True), (local, b'\0'*32, True), (local, KEY, False), (local, KEY, 1)):
+			with self.assertRaises(ValueError):
+				plan_detach_bindings(local, expected, key, confirmed)
+		detached = plan_detach_bindings(local, local, KEY, True)
+		self.assertEqual(unpack(detached), (inventory, {}, None))
+		self.assertEqual(plan_detach_bindings(detached, detached, KEY, False), detached)
+		with self.assertRaises(ValueError):
+			self.associate(detached, record=decode(inventory)['items'][0])
+		# 旧形式の再鍵化でも公開台帳は変更しない。
+		self.assertEqual(unpack(plan_detach_bindings(self.local, self.local, KEY, True)), (self.inventory, {}, None))
 
 
 if __name__ == '__main__':

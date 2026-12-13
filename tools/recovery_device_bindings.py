@@ -3,8 +3,8 @@ from hashlib import sha256
 from hmac import compare_digest, new as hmac_new
 from credential_catalog import Catalog
 from credential_inventory import label
-from inventory_bindings import _pack, _unpack, binding_tag
-from recovery_device_inventory import decode, encode, plan_associate_device_id, valid_device_id
+from inventory_bindings import _pack, _unpack, _validate_bound_edit, binding_tag
+from recovery_device_inventory import decode, encode, plan_associate_device_id, valid_device_id, validate_association_transition
 
 
 def pack(local_inventory, bindings, key_check=None):
@@ -42,3 +42,33 @@ def plan_bound_device_association(local, expected, key, device_identity, recover
 		return local
 	# 照合表・鍵確認値・他の記録を変えず、同じ保存候補として返す。
 	return pack(candidate, bindings, key_check)
+
+
+def plan_local_edit(local, expected, candidate):
+	# 通常編集で個体対応表と既存照合対象を変更しない。
+	if not isinstance(expected, bytes) or local != expected:
+		raise ValueError('stale local inventory')
+	old, bindings, check = unpack(local)
+	validate_association_transition(old, candidate)
+	_validate_bound_edit(decode(old), decode(candidate), bindings)
+	return pack(candidate, bindings, check)
+
+
+def plan_local_import(local, expected, inventory, confirmed):
+	# 完全性検証済みの公開台帳だけを受け取り、移行元の内部照合表を復元しない。
+	if confirmed is not True or not isinstance(expected, bytes) or local != expected:
+		raise ValueError('stale or unconfirmed import')
+	unpack(local)
+	return pack(inventory, {})
+
+
+def plan_detach_bindings(local, expected, old_key, confirmed):
+	# 再鍵化で旧DEK由来の照合表を外す候補だけを生成する。永続確定や再照合は別操作とする。
+	if not isinstance(expected, bytes) or local != expected or not isinstance(old_key, bytes) or len(old_key) != 32 or not any(old_key):
+		raise ValueError('invalid or stale rekey selection')
+	inventory, bindings, check = unpack(local)
+	if not bindings:
+		return local
+	if confirmed is not True or not compare_digest(check, hmac_new(old_key, b'KeyCore/Inventory/v1/key-check', sha256).hexdigest()):
+		raise ValueError('unconfirmed or mismatched rekey')
+	return pack(inventory, {})
