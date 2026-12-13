@@ -1,5 +1,5 @@
 ** Drc report for 0116-207-v4-p30-hdr/RP2350ss-14.8-rgb.kicad_pcb **
-** Created on 2026-12-13 04:47:17 **
+** Created on 2026-12-13 05:00:01 **
 
 ** Found 92 DRC violations **
 [lib_footprint_issues]: The current configuration does not include the library 'RP2350ss'.
@@ -311,19 +311,15 @@
     @(50.0000 mm, 50.0000 mm): Rect on Edge.Cuts
     @(63.5500 mm, 97.1000 mm): PTH pad 16 [3V3] of J3
 
-** Found 5 unconnected pads **
+** Found 4 unconnected pads **
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(54.4500 mm, 58.4500 mm): Track [GND] on F.Cu, length 0.8500 mm
     @(55.8000 mm, 59.4500 mm): Pad 2 [GND] of R2 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(58.0900 mm, 69.3200 mm): Pad 2 [GND] of C14 on F.Cu
     @(59.8000 mm, 70.3430 mm): Track [GND] on F.Cu, length 1.0230 mm
-[unconnected_items]: Missing connection between items
-    Local override; Severity: error
-    @(50.3000 mm, 50.3000 mm): Zone [GND] on In1.Cu
-    @(50.3000 mm, 86.0200 mm): Zone [GND] on In1.Cu
+    @(58.0900 mm, 69.3200 mm): Pad 2 [GND] of C14 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(55.6900 mm, 60.6000 mm): Pad 4 [USB_D_N] of U5 on F.Cu
