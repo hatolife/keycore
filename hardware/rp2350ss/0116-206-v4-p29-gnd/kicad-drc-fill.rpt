@@ -1,5 +1,5 @@
 ** Drc report for 0116-206-v4-p29-gnd/RP2350ss-14.8-rgb.kicad_pcb **
-** Created on 2026-12-13 04:17:33 **
+** Created on 2026-12-13 04:18:40 **
 
 ** Found 92 DRC violations **
 [lib_footprint_issues]: The current configuration does not include the library 'RP2350ss'.
@@ -311,7 +311,7 @@
     @(50.0000 mm, 50.0000 mm): Rect on Edge.Cuts
     @(63.5500 mm, 97.1000 mm): PTH pad 16 [3V3] of J3
 
-** Found 20 unconnected pads **
+** Found 18 unconnected pads **
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(61.8750 mm, 70.2100 mm): Pad 2 [GND] of C13 on F.Cu
@@ -338,20 +338,16 @@
     @(61.8750 mm, 72.0100 mm): Pad 2 [GND] of C24 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(61.8750 mm, 74.8100 mm): Pad 2 [GND] of C11 on F.Cu
     @(61.8750 mm, 76.6100 mm): Pad 2 [GND] of C26 on F.Cu
+    @(61.8750 mm, 74.8100 mm): Pad 2 [GND] of C11 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(58.0900 mm, 69.3200 mm): Pad 2 [GND] of C14 on F.Cu
     @(59.9000 mm, 69.3200 mm): Pad 2 [GND] of C4 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(52.9000 mm, 82.7000 mm): Pad 2 [GND] of C25 on F.Cu
-    @(54.0500 mm, 81.3000 mm): Track [GND] on F.Cu, length 0.8400 mm
-[unconnected_items]: Missing connection between items
-    Local override; Severity: error
-    @(50.3000 mm, 50.3000 mm): Zone [GND] on In1.Cu
     @(50.3000 mm, 86.0200 mm): Zone [GND] on In1.Cu
+    @(50.3000 mm, 50.3000 mm): Zone [GND] on In1.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(52.7500 mm, 58.4500 mm): Track [GND] on F.Cu, length 0.8500 mm
@@ -359,10 +355,10 @@
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(52.9250 mm, 73.9800 mm): Pad 2 [GND] of C16 on F.Cu
-    @(52.9250 mm, 71.9800 mm): Pad 2 [GND] of C7 on F.Cu
+    @(52.9250 mm, 75.9800 mm): Pad 2 [GND] of C15 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(52.9250 mm, 75.9800 mm): Pad 2 [GND] of C15 on F.Cu
+    @(52.9250 mm, 71.9800 mm): Pad 2 [GND] of C7 on F.Cu
     @(52.9250 mm, 73.9800 mm): Pad 2 [GND] of C16 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
@@ -374,16 +370,12 @@
     @(61.8750 mm, 76.6100 mm): Pad 2 [GND] of C26 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(56.2000 mm, 72.4500 mm): Via [GND] on F.Cu - B.Cu
     @(52.9250 mm, 71.9800 mm): Pad 2 [GND] of C7 on F.Cu
+    @(56.2000 mm, 72.4500 mm): Via [GND] on F.Cu - B.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(55.8000 mm, 66.1000 mm): Pad 9 [GND] of U2 on F.Cu
     @(53.0000 mm, 68.0050 mm): Pad 4 [GND] of U2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; Severity: error
     @(55.8000 mm, 66.1000 mm): Pad 9 [GND] of U2 on F.Cu
-    @(54.7400 mm, 62.7000 mm): Pad 2 [GND] of U5 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(55.6900 mm, 60.6000 mm): Pad 4 [USB_D_N] of U5 on F.Cu
