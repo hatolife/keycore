@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from credential_catalog import Catalog, Credential
 from credential_inventory import encode as legacy_encode, decode as legacy_decode
 from inventory_bindings import pack as legacy_pack, unpack as legacy_unpack, plan_bound_capture
-from recovery_device_bindings import pack, unpack, plan_bound_device_association, plan_local_edit, plan_local_import, plan_detach_bindings
+from recovery_device_bindings import pack, unpack, plan_bound_device_association, plan_local_edit, plan_local_import, plan_detach_bindings, plan_known_device_rebind
 from recovery_device_inventory import decode, encode
 
 KEY = b'k'*32
@@ -123,6 +123,34 @@ class RecoveryDeviceBindingsTest(unittest.TestCase):
 			self.associate(detached, record=decode(inventory)['items'][0])
 		# 旧形式の再鍵化でも公開台帳は変更しない。
 		self.assertEqual(unpack(plan_detach_bindings(self.local, self.local, KEY, True)), (self.inventory, {}, None))
+
+	def test_rebind_known_device_after_rekey(self):
+		local = self.associate()
+		detached = plan_detach_bindings(local, local, KEY, True)
+		inventory, _, _ = unpack(detached)
+		doc = decode(inventory)
+		record = doc['items'][0]
+		new_key = b'n'*32
+		args = dict(expected=detached, record=record, key=new_key, device_identity=DEVICE, recovery_id=A, selected=self.row, fresh_catalog=self.catalog, device='renamed', observed_at='2026-12-14T00:00:00Z', confirmed=True)
+		rebound, ident = plan_known_device_rebind(detached, **args)
+		self.assertEqual(ident, self.ident)
+		updated, bindings, check = unpack(rebound)
+		updated_doc = decode(updated)
+		self.assertEqual(updated_doc['device_ids'], doc['device_ids'])
+		self.assertEqual(updated_doc['items'][1], doc['items'][1])
+		self.assertEqual(updated_doc['items'][0]['device'], record['device'])
+		self.assertEqual(updated_doc['items'][0]['times']['first_seen_at'], record['times']['first_seen_at'])
+		self.assertEqual(updated_doc['items'][0]['times']['last_verified_at']['value'], args['observed_at'])
+		self.assertEqual(len(bindings), 1)
+		self.assertNotEqual(check, self.check)
+		self.assertEqual(self.associate(rebound, key=new_key, record=updated_doc['items'][0], device='renamed'), rebound)
+		for changes in (dict(expected=b''), dict(recovery_id=B), dict(confirmed=False), dict(record=dict(record, comment='changed')), dict(record=doc['items'][1], selected=self.other), dict(fresh_catalog=Catalog(0, 0, ())), dict(observed_at='2026-12-12T00:00:00Z')):
+			with self.subTest(changes=tuple(changes)), self.assertRaises(ValueError):
+				plan_known_device_rebind(detached, **dict(args, **changes))
+		with self.assertRaises(ValueError):
+			plan_known_device_rebind(rebound, **dict(args, expected=rebound, record=updated_doc['items'][0]))
+		with self.assertRaises(ValueError):
+			plan_known_device_rebind(self.local, **dict(args, expected=self.local, record=self.record))
 
 
 if __name__ == '__main__':

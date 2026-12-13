@@ -2,8 +2,8 @@
 from hashlib import sha256
 from hmac import compare_digest, new as hmac_new
 from credential_catalog import Catalog
-from credential_inventory import label
-from inventory_bindings import _pack, _unpack, _validate_bound_edit, binding_tag
+from credential_inventory import decode as legacy_decode, encode as legacy_encode, label
+from inventory_bindings import _pack, _unpack, _validate_bound_edit, binding_tag, pack as legacy_pack, unpack as legacy_unpack, plan_rebind as legacy_plan_rebind
 from recovery_device_inventory import decode, encode, plan_associate_device_id, valid_device_id, validate_association_transition
 
 
@@ -72,3 +72,31 @@ def plan_detach_bindings(local, expected, old_key, confirmed):
 	if confirmed is not True or not compare_digest(check, hmac_new(old_key, b'KeyCore/Inventory/v1/key-check', sha256).hexdigest()):
 		raise ValueError('unconfirmed or mismatched rekey')
 	return pack(inventory, {})
+
+
+def plan_known_device_rebind(local, expected, record, key, device_identity, recovery_id, selected, fresh_catalog, device, observed_at, confirmed):
+	# 再鍵化・復元後の既知個体だけを明示再照合する。未対応の旧記録を名前から推定しない。
+	if confirmed is not True or not isinstance(expected, bytes) or local != expected or not isinstance(record, dict) or not valid_device_id(recovery_id):
+		raise ValueError('invalid or stale recovery rebind')
+	label(device, 128, True)
+	inventory, bindings, check = unpack(local)
+	doc = decode(inventory)
+	ident = record.get('id')
+	if not isinstance(ident, str) or doc['version'] != 4 or doc['device_ids'].get(ident) != recovery_id:
+		raise ValueError('unknown or different recovery device')
+	item = next((i for i in doc['items'] if i['id'] == ident), None)
+	if item is None or item != record:
+		raise ValueError('selected record changed')
+	# 既存の再照合規則を共有するため、検証済みv3相当部分だけを内部で借用する。
+	# 実個体IDを照合済みなので表示名変更を許容するが、保存した表示名は書き換えない。
+	legacy = legacy_pack(legacy_encode(dict(version=3, items=doc['items'], replacements=doc['replacements'])), bindings, check)
+	candidate, rebound = legacy_plan_rebind(legacy, legacy, record, key, device_identity, selected, fresh_catalog, item['device'], observed_at, confirmed)
+	if rebound != ident:
+		raise ValueError('rebound record changed')
+	updated, new_bindings, new_check = legacy_unpack(candidate)
+	result = legacy_decode(updated)
+	result['version'] = 4
+	result['device_ids'] = doc['device_ids']
+	public = encode(result)
+	validate_association_transition(inventory, public)
+	return pack(public, new_bindings, new_check), ident
