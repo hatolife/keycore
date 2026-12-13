@@ -1,5 +1,5 @@
 ** Drc report for 0116-207-v4-p30-hdr/RP2350ss-14.8-rgb.kicad_pcb **
-** Created on 2026-12-13 04:45:52 **
+** Created on 2026-12-13 04:47:16 **
 
 ** Found 120 DRC violations **
 [lib_footprint_issues]: The current configuration does not include the library 'RP2350ss'.
@@ -133,7 +133,7 @@
     @(56.0000 mm, 83.0550 mm): Footprint C8
 [lib_footprint_issues]: The current configuration does not include the library 'RP2350ss'.
     Local override; Severity: warning
-    @(54.0500 mm, 80.8000 mm): Footprint C9
+    @(53.9500 mm, 80.8000 mm): Footprint C9
 [lib_footprint_issues]: The current configuration does not include the library 'RP2350ss'.
     Local override; Severity: warning
     @(52.9250 mm, 77.3000 mm): Footprint R7
@@ -395,18 +395,18 @@
     Local override; Severity: warning
     @(60.1500 mm, 68.4500 mm): Via [GND] on F.Cu - B.Cu
 
-** Found 34 unconnected pads **
+** Found 33 unconnected pads **
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(56.8500 mm, 84.1050 mm): Via [GND] on F.Cu - B.Cu
-    @(56.2000 mm, 84.1050 mm): Via [GND] on F.Cu - B.Cu
+    @(56.2000 mm, 83.7550 mm): Track [GND] on F.Cu, length 0.3500 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(57.5500 mm, 84.1050 mm): Via [GND] on F.Cu - B.Cu
     @(56.8500 mm, 84.1050 mm): Via [GND] on F.Cu - B.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(60.2500 mm, 79.9800 mm): Via [GND] on F.Cu - B.Cu
+    @(59.7000 mm, 79.9800 mm): Track [GND] on F.Cu, length 0.5500 mm
     @(60.1000 mm, 79.1600 mm): Track [GND] on F.Cu, length 0.1909 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
@@ -418,24 +418,24 @@
     @(57.7000 mm, 83.5550 mm): Track [GND] on F.Cu, length 0.2121 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(58.7800 mm, 60.9000 mm): Via [GND] on F.Cu - B.Cu
     @(59.1000 mm, 59.7000 mm): Via [GND] on F.Cu - B.Cu
+    @(58.7800 mm, 60.9000 mm): Via [GND] on F.Cu - B.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(59.2300 mm, 62.9000 mm): Track [GND] on F.Cu, length 0.5657 mm
     @(58.7800 mm, 61.6500 mm): Track [GND] on F.Cu, length 0.7500 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(56.1700 mm, 80.5900 mm): Via [GND] on F.Cu - B.Cu
     @(57.5700 mm, 80.3400 mm): Via [GND] on F.Cu - B.Cu
+    @(56.1700 mm, 80.5900 mm): Via [GND] on F.Cu - B.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(59.6500 mm, 58.4500 mm): Track [GND] on F.Cu, length 0.7778 mm
     @(60.6000 mm, 57.3200 mm): Track [GND] on F.Cu, length 0.8061 mm
+    @(59.6500 mm, 58.4500 mm): Track [GND] on F.Cu, length 0.7778 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
+    @(61.8000 mm, 67.8000 mm): Pad 2 [GND] of C6 on F.Cu
     @(62.0500 mm, 69.4000 mm): Track [GND] on F.Cu, length 0.2800 mm
-    @(61.8000 mm, 67.8000 mm): Track [GND] on F.Cu, length 0.1061 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(59.2300 mm, 62.9000 mm): Track [GND] on F.Cu, length 0.5657 mm
@@ -446,32 +446,28 @@
     @(55.8000 mm, 59.4500 mm): Pad 2 [GND] of R2 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(59.8000 mm, 70.3430 mm): Track [GND] on F.Cu, length 1.0230 mm
     @(58.0900 mm, 69.3200 mm): Pad 2 [GND] of C14 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; Severity: error
-    @(54.8500 mm, 79.4500 mm): Pad 2 [GND] of C18 on F.Cu
-    @(56.1700 mm, 80.5900 mm): Via [GND] on F.Cu - B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; Severity: error
-    @(60.0500 mm, 68.5500 mm): Track [GND] on F.Cu, length 0.1414 mm
-    @(61.8000 mm, 67.8000 mm): Track [GND] on F.Cu, length 0.1061 mm
+    @(59.8000 mm, 70.3430 mm): Track [GND] on F.Cu, length 1.0230 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(52.9000 mm, 82.7000 mm): Track [GND] on F.Cu, length 0.8485 mm
-    @(54.0500 mm, 81.3000 mm): Track [GND] on F.Cu, length 0.8400 mm
+    @(53.9500 mm, 81.3000 mm): Pad 2 [GND] of C9 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(59.5000 mm, 84.1590 mm): Track [GND] on F.Cu, length 0.6500 mm
+    @(60.0500 mm, 68.5500 mm): Track [GND] on F.Cu, length 0.1414 mm
+    @(61.8000 mm, 67.8000 mm): Pad 2 [GND] of C6 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; Severity: error
     @(60.5500 mm, 87.1350 mm): Track [GND] on F.Cu, length 0.8000 mm
+    @(59.5000 mm, 84.1590 mm): Track [GND] on F.Cu, length 0.6500 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(57.5700 mm, 79.2400 mm): Track [GND] on F.Cu, length 1.1000 mm
     @(59.5000 mm, 79.0250 mm): Via [GND] on F.Cu - B.Cu
+    @(57.5700 mm, 79.2400 mm): Track [GND] on F.Cu, length 1.1000 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(61.1000 mm, 63.7600 mm): Via [GND] on F.Cu - B.Cu
     @(61.2250 mm, 65.8000 mm): Via [GND] on F.Cu - B.Cu
+    @(61.1000 mm, 63.7600 mm): Via [GND] on F.Cu - B.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(54.2500 mm, 87.1350 mm): Pad 2 [GND] of SW1 on F.Cu
@@ -494,8 +490,8 @@
     @(54.1900 mm, 61.8000 mm): Via [GND] on F.Cu - B.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(53.0000 mm, 67.5000 mm): Track [GND] on F.Cu, length 0.2121 mm
     @(55.8000 mm, 66.1000 mm): Track [GND] on F.Cu, length 0.3000 mm
+    @(53.0000 mm, 67.5000 mm): Track [GND] on F.Cu, length 0.2121 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(54.7400 mm, 62.7000 mm): Track [GND] on F.Cu, length 0.3500 mm
@@ -503,23 +499,23 @@
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(56.2000 mm, 72.4500 mm): Via [GND] on F.Cu - B.Cu
-    @(52.9250 mm, 71.9800 mm): Pad 2 [GND] of C7 on F.Cu
+    @(52.9250 mm, 71.9800 mm): Track [GND] on F.Cu, length 0.4750 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(55.8000 mm, 59.4500 mm): Pad 2 [GND] of R2 on F.Cu
     @(59.1000 mm, 59.7000 mm): Via [GND] on F.Cu - B.Cu
+    @(55.8000 mm, 59.4500 mm): Pad 2 [GND] of R2 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(59.9400 mm, 95.7200 mm): Track [GND] on F.Cu, length 1.0000 mm
     @(63.5500 mm, 94.5600 mm): PTH pad 15 [GND] of J3
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(61.1700 mm, 56.7500 mm): Track [GND] on F.Cu, length 0.5550 mm
-    @(61.7250 mm, 52.5700 mm): PTH pad S2 [GND] of J1
+    @(53.0750 mm, 52.5700 mm): PTH pad S1 [GND] of J1
+    @(53.6300 mm, 56.7500 mm): Track [GND] on F.Cu, length 0.5550 mm
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
-    @(53.6300 mm, 56.7500 mm): Track [GND] on F.Cu, length 0.5550 mm
-    @(53.0750 mm, 52.5700 mm): PTH pad S1 [GND] of J1
+    @(61.7250 mm, 56.7500 mm): PTH pad S4 [GND] of J1
+    @(61.7250 mm, 52.5700 mm): PTH pad S2 [GND] of J1
 [unconnected_items]: Missing connection between items
     Local override; Severity: error
     @(63.5500 mm, 94.5600 mm): PTH pad 15 [GND] of J3
