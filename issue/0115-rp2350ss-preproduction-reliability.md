@@ -9,7 +9,7 @@
 
 2026-12-09 利用者との製造前レビュー。初版RP2350ssが起動しない、断続的に停止する、製造後に故障箇所を特定できないリスクを低減する。回路図上の接続成立だけでなく、電源・信号品質・実装・復旧を確認する。設計改善と検証を本票1件で管理する。実機結果やS5/S6達成を先取りしない。
 
-対象は [RP2350ss設計方針](../docs/rp2350ss-hardware.md) と [設計記録](../hardware/rp2350ss/README.md)。RP2350A-A4、16 MiB QSPI Flash、SE051C2候補、AP2112K-3.3、4層1.6 mm・片面実装、幅14.8 mmを第一候補とする。切断線38.21 mm、通常PTH端子、MCU -45度配置を維持する方向。14.8 mm USB優先案は非GND 34/60ネット接続完了、残接続最低41、GNDゾーン未充填。RGB操作部の新案はKiCad未反映。実フットプリント・正式ERC/DRC・実機検証も未完了。旧原本と新CSVを混同しない。
+対象は [RP2350ss設計方針](../docs/rp2350ss-hardware.md) と [設計記録](../hardware/rp2350ss-legacy/README.md)。RP2350A-A4、16 MiB QSPI Flash、SE051C2候補、AP2112K-3.3、4層1.6 mm・片面実装、幅14.8 mmを第一候補とする。切断線38.21 mm、通常PTH端子、MCU -45度配置を維持する方向。14.8 mm USB優先案は非GND 34/60ネット接続完了、残接続最低41、GNDゾーン未充填。RGB操作部の新案はKiCad未反映。実フットプリント・正式ERC/DRC・実機検証も未完了。旧原本と新CSVを混同しない。
 
 利用者はLDOの現状維持およびX1近傍配線の改善を了承。以下の詳細実装値・ピン割当はメーカー資料と原本を照合して確定する。
 
@@ -76,9 +76,9 @@ GP20/21は専用I2C、GP24はVBUS検出（0116でGP25へ変更）、GP17はRGB�
 
 ## 実施記録（2026-12-09）
 
-[レビュー・比較結果](../hardware/rp2350ss/0115-review.md)と[現行PCB/SVG](../hardware/rp2350ss/README.md)を更新。非GND37/60、残41、1014セグメント、136ビア。LXは3.45 mmの表層のみ、ビア0、Keepout16領域、C18公称4.7 µF、GND接続候補3.76 mm。独自検査の短絡・離隔・Keepout違反は0。L1正式ランド・C18近接は未成立、1V1配線総長悪化。GND充填・正式KiCad検証は未実施。外部GP25の扱いは[DPD選択案](../hardware/rp2350ss/0115-se-dpd.md)として分離し現行基板は変更しない。
+[レビュー・比較結果](../hardware/rp2350ss-legacy/0115-review.md)と[現行PCB/SVG](../hardware/rp2350ss-legacy/README.md)を更新。非GND37/60、残41、1014セグメント、136ビア。LXは3.45 mmの表層のみ、ビア0、Keepout16領域、C18公称4.7 µF、GND接続候補3.76 mm。独自検査の短絡・離隔・Keepout違反は0。L1正式ランド・C18近接は未成立、1V1配線総長悪化。GND充填・正式KiCad検証は未実施。外部GP25の扱いは[DPD選択案](../hardware/rp2350ss-legacy/0115-se-dpd.md)として分離し現行基板は変更しない。
 
-[初回実機検証手順](../hardware/rp2350ss/0115-bringup.md)を用意。未発注・未試験。製造不可。
+[初回実機検証手順](../hardware/rp2350ss-legacy/0115-bringup.md)を用意。未発注・未試験。製造不可。
 
 ## 完了条件
 

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1540 920" width="1540" height="920">
+<rect x="0" y="0" width="1540" height="920" rx="0" fill="#eff5f5" stroke="none" />
+<text x="90" y="75" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="46" font-weight="bold">RP2350ss   /   FG USB-C / Slim3-style notch</text>
+<text x="92" y="120" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="24" >16.00 mm mechanical trial  •  KiCad layout  •  Not for fabrication</text>
+<defs><pattern id="cut" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(43)"><path d="M0 0v14" stroke="#bdcdd2" stroke-width="2"/></pattern></defs>
+<rect x="75" y="232" width="800" height="525.0" rx="0" fill="#17454b" stroke="none" />
+<path d="M234.50000000000003,232L234.50000000000003,557.0a20.0 20.0 0 0 0 40.0 0H675.5a20.0 20.0 0 0 0 40.0 0V232Z" fill="#e3eaeb"/>
+<path d="M234.50000000000003,232L234.50000000000003,557.0a20.0 20.0 0 0 0 40.0 0H675.5a20.0 20.0 0 0 0 40.0 0V232Z" fill="url(#cut)"/>
+<rect x="251.5" y="232" width="447.0" height="325.0" rx="0" fill="none" stroke="#338f82" stroke-width="3" stroke-dasharray="9 7"/>
+<rect x="61.5" y="237.5" width="127.0" height="517.5" rx="0" fill="none" stroke="#99c5dd" stroke-width="2" stroke-dasharray="6 5"/>
+<rect x="761.5" y="237.5" width="127.0" height="517.5" rx="0" fill="none" stroke="#99c5dd" stroke-width="2" stroke-dasharray="6 5"/>
+<rect x="299.99995" y="574.0" width="30.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="340.0000000000001" y="574.0" width="30.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="380.0" y="574.0" width="15.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="430.0" y="574.0" width="15.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="480.0" y="574.0" width="15.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="530.0" y="574.0" width="15.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="580.0" y="574.0" width="30.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="620.0000000000001" y="574.0" width="30.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="555.0" y="574.0" width="15.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="505.0" y="574.0" width="15.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="455.0" y="574.0" width="15.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="405.0" y="574.0" width="15.0" height="57.49999999999999" rx="1.5" fill="#f5ba62" stroke="none" />
+<rect x="168.75" y="282.00000000000006" width="50.0" height="110.00000000000001" rx="25.0" fill="#62d8c3" stroke="none" />
+<rect x="178.75" y="292.00000000000006" width="30.0" height="90.0" rx="15.0" fill="#173636" stroke="none" />
+<rect x="168.75" y="492.00002500000005" width="50.0" height="89.99995" rx="25.0" fill="#62d8c3" stroke="none" />
+<rect x="178.75" y="502.00000000000006" width="30.0" height="70.0" rx="15.0" fill="#173636" stroke="none" />
+<rect x="731.25" y="282.00000000000006" width="50.0" height="110.00000000000001" rx="25.0" fill="#62d8c3" stroke="none" />
+<rect x="741.25" y="292.00000000000006" width="30.0" height="90.0" rx="15.0" fill="#173636" stroke="none" />
+<rect x="731.25" y="492.00002500000005" width="50.0" height="89.99995" rx="25.0" fill="#62d8c3" stroke="none" />
+<rect x="741.25" y="502.00000000000006" width="30.0" height="70.0" rx="15.0" fill="#173636" stroke="none" />
+<rect x="91.25" y="261.0000000000001" width="67.5" height="80.0" rx="33.75" fill="#f5ba62" stroke="none" />
+<rect x="100.0" y="276.0000000000001" width="50.0" height="50.0" rx="25.0" fill="#173636" stroke="none" />
+<rect x="91.25" y="388.0000000000001" width="67.5" height="80.0" rx="33.75" fill="#f5ba62" stroke="none" />
+<rect x="100.0" y="403.0000000000001" width="50.0" height="50.0" rx="25.0" fill="#173636" stroke="none" />
+<rect x="91.25" y="515.0" width="67.5" height="80.0" rx="33.75" fill="#f5ba62" stroke="none" />
+<rect x="100.0" y="530.0" width="50.0" height="50.0" rx="25.0" fill="#173636" stroke="none" />
+<rect x="91.25" y="642.0" width="67.5" height="80.0" rx="33.75" fill="#f5ba62" stroke="none" />
+<rect x="100.0" y="657.0" width="50.0" height="50.0" rx="25.0" fill="#173636" stroke="none" />
+<rect x="791.25" y="261.0000000000001" width="67.5" height="80.0" rx="33.75" fill="#f5ba62" stroke="none" />
+<rect x="800.0000000000003" y="276.0000000000001" width="50.0" height="50.0" rx="25.0" fill="#173636" stroke="none" />
+<rect x="791.25" y="388.0000000000001" width="67.5" height="80.0" rx="33.75" fill="#f5ba62" stroke="none" />
+<rect x="800.0000000000003" y="403.0000000000001" width="50.0" height="50.0" rx="25.0" fill="#173636" stroke="none" />
+<rect x="791.25" y="515.0" width="67.5" height="80.0" rx="33.75" fill="#f5ba62" stroke="none" />
+<rect x="800.0000000000003" y="530.0" width="50.0" height="50.0" rx="25.0" fill="#173636" stroke="none" />
+<rect x="791.25" y="642.0" width="67.5" height="80.0" rx="33.75" fill="#f5ba62" stroke="none" />
+<rect x="800.0000000000003" y="657.0" width="50.0" height="50.0" rx="25.0" fill="#173636" stroke="none" />
+<path d="M75,190.5L875,190.5" fill="none" stroke="#112b36" stroke-width="2" />
+<path d="M75,182.0L75,211.0" fill="none" stroke="#112b36" stroke-width="2" />
+<path d="M875,182.0L875,211.0" fill="none" stroke="#112b36" stroke-width="2" />
+<text x="475" y="180.5" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="24" text-anchor="middle" font-weight="bold">16.00 mm PCB</text>
+<path d="M125,765.5L825,765.5" fill="none" stroke="#112b36" stroke-width="2" />
+<path d="M125,757.5L125,774.5" fill="none" stroke="#112b36" stroke-width="2" />
+<path d="M825,757.5L825,774.5" fill="none" stroke="#112b36" stroke-width="2" />
+<text x="475" y="796.0" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="24" text-anchor="middle" font-weight="bold">14.00 mm row centers</text>
+<text x="475" y="391.0" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="32" text-anchor="middle" font-weight="bold">FG C51911911</text>
+<text x="475" y="419.5" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="19" text-anchor="middle">Slim3-style notch 9.62 × 6.50 mm</text>
+<text x="475" y="447.0" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="17" text-anchor="middle">R0.40 corner reliefs  •  all-layer routing keepout</text>
+<text x="886.0" y="305.5" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="17" >1.38 mm</text>
+<text x="886.0" y="432.5" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="17" >3.92 mm</text>
+<text x="886.0" y="559.5" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="17" >6.46 mm</text>
+<text x="886.0" y="686.5" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="17" >9.00 mm</text>
+<text x="1010" y="261" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="22" font-weight="bold">Near the USB edge</text>
+<text x="1010" y="312" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="18" >Header hole</text>
+<text x="1010" y="344" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="26" font-weight="bold">Ø1.00 mm</text>
+<text x="1010" y="387" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="18" >Header pad</text>
+<text x="1010" y="419" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="26" font-weight="bold">1.35 × 1.60 mm</text>
+<text x="1010" y="462" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="18" >Pad to board side</text>
+<text x="1010" y="494" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="26" font-weight="bold">0.325 mm</text>
+<text x="1010" y="537" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="18" >J1 mount to header copper</text>
+<text x="1010" y="569" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="26" font-weight="bold">0.200 mm</text>
+<text x="1010" y="612" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="18" >J1 signal pads to flat edge</text>
+<text x="1010" y="644" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="26" font-weight="bold">0.340 mm · DRC pass</text>
+<text x="1010" y="687" fill="#4a6876" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="18" >2.54 mm header body</text>
+<text x="1010" y="719" fill="#112b36" font-family="Noto Sans,DejaVu Sans,sans-serif" font-size="26" font-weight="bold">0.27 mm overhang / side</text>
+</svg>

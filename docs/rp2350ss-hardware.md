@@ -2,9 +2,11 @@
 
 2026-12-09 利用者方針。設計・試作の目標であり、回路・実装・調達・セキュリティの受入結果ではない。
 
+基板の入口は [14.8 mm版・16 mm版](../hardware/rp2350ss/README.md)。以下の P30・RGB 配置・試験記録は旧設計として分離した。16 mm FG版は比較用で、ここで定めた幅目標や製造条件を置き換えない。
+
 ## 目的と設計目標
 
-**RP2350ss** は、RP2350とSecure Elementを搭載する小型の共通マイコンモジュールである。キーボードの入力制御・認証・設定管理に必要な回路を独立した基板に集約し、SSS44を含む自作キーボードへの組み込みや単体評価に利用できる構成とする。正式なピン配置は未決定。設計途中の記録は [RP2350ss設計記録](../hardware/rp2350ss/README.md) を参照。
+**RP2350ss** は、RP2350とSecure Elementを搭載する小型の共通マイコンモジュールである。キーボードの入力制御・認証・設定管理に必要な回路を独立した基板に集約し、SSS44を含む自作キーボードへの組み込みや単体評価に利用できる構成とする。正式なピン配置は未決定。設計途中の記録は [RP2350ss設計記録](../hardware/rp2350ss-legacy/README.md) を参照。
 
 | 項目 | 方針 |
 |---|---|
@@ -112,7 +114,7 @@ RP2350A直近の約10 mm四方のQFNファンアウト、電源部品、GNDパ�
 
 15.4 mm・−45度は元の条件で切断後46.375 mm・30端子の候補が得られた。緩和条件の最短案は残存端子数が異なるため、そのまま優劣を判断しない。成功数は配置探索の結果であり、製造・配線成功率ではない。この初期探索は部品確保領域と近接距離のみを扱い、実ランド形状、Fan-in、ビア、信号・電源配線、4層の配線容量、ERC/DRCは検証していない。
 
-後続の部分配線の結果は [RP2350ss設計記録](../hardware/rp2350ss/README.md) に記録する。次の検証では以下を実施する。
+後続の部分配線の結果は [RP2350ss設計記録](../hardware/rp2350ss-legacy/README.md) に記録する。次の検証では以下を実施する。
 
 1. RP2350公式設計資料と選定部品のメーカー図面に基づき、回路図・実フットプリント・ネットリストを用意する。GPIO、電源、GND、SE専用端子を割り当てる。
 2. 現行14.8 mm幅・−45度配置・連続端子列の部分配線案を起点に、Fan-inを見直し、重要な電源・USB・QSPI・水晶回路を優先して全配線を成立させる。必要なら15.0 / 15.2 / 15.4 mmも比較する。
@@ -124,7 +126,7 @@ RP2350A直近の約10 mm四方のQFNファンアウト、電源部品、GNDパ�
 
 ## 切断可能な基板構造
 
-USB-C側に動作必須部品・電源/GND・対象キーボードに必要なGPIOを集め、反対側をGPIO拡張・通信評価領域とする。必要なGPIO数に合わせて物理的に切り詰められるよう、複数の候補切断線を設ける。切断位置のシルク表示、端子保持、全層の銅箔・プレーンの処理、切断後の短絡防止、電源・GNDの連続性、露出端面の安全性を設計・検証する。切断可能寸法は実配置・DRC・実機検証後に確定する。現行の切断線はUSB側から38.21 mm、GP10/GP11とGP23/GP25の間であり、左右12端子ずつ（22 GPIO、GND、5V_SYS）が残る。GP22/GP23間とは1ピッチずれる。3V3外部端子2本とGND端子2本は切断側にあるため、切断後の外部給電要件と復旧手段は要確認。SW1/SW2、D2/R16/C25、TP1〜8、TRRS関連は切断側に配置する。SW1（BOOTSEL）、D2（RGB状態LED）、SW2（RUN/RESET）は部品面からUSB-C側を上に見て左から幅方向に一列で対称配置する。2026-12-09利用者承認により、SWは従来の3.9×3.0 mmのXUNPU TS-1088-AR02016（C720477、高さ2 mm）を採用候補として維持し、D2をWorldsemi WS2812B-2020-V6（C52917434、2.2×2.0 mm）に変更する。GP17のPIOで単線制御し、R16は33 Ω信号直列抵抗候補、C25は100 nF/10 Vの電源デカップリングを追加する。5V_SYSから給電し、D2のDOはNC。GPIO追加は不要。LED電源範囲3.3〜5.3 VとHigh入力条件（5 V・25℃で0.55 VDD）、RP2350出力電圧、電源投入順序・逆給電、全色最大時36 mA程度の電源予算、PIO資源、信号波形を検証する。低輝度の状態表示を基本とする。切断後はこのLEDも失われるため、常設表示が必要な場合は必須側の別LEDまたはキーボード側表示を検討する。最新の[RGB操作部配置CSV](../hardware/rp2350ss/placement-14.8-rgb.csv)と[RGB端子接続案](../hardware/rp2350ss/pin-netlist-rgb-draft.txt)を参照。現行RGB版の[4層部分配線PCB](../hardware/rp2350ss/RP2350ss-14.8-rgb.kicad_pcb)と[層別SVG](../hardware/rp2350ss/RP2350ss-14.8-rgb-layers.svg)は再構築済み。端子接続案を配線でつないだ[回路図6シート（SVG）](../hardware/rp2350ss/schematic/README.md)（[全シート統合SVG](../hardware/rp2350ss/schematic/rp2350ss-schematic-all.svg)）を追加し、全端子・全ネットの一致を検証済み（[0117](../issue/0117-rp2350ss-schematic.md)）。KiCad回路図化、全配線、GND充填、正式ERC/DRCは未完了。
+USB-C側に動作必須部品・電源/GND・対象キーボードに必要なGPIOを集め、反対側をGPIO拡張・通信評価領域とする。必要なGPIO数に合わせて物理的に切り詰められるよう、複数の候補切断線を設ける。切断位置のシルク表示、端子保持、全層の銅箔・プレーンの処理、切断後の短絡防止、電源・GNDの連続性、露出端面の安全性を設計・検証する。切断可能寸法は実配置・DRC・実機検証後に確定する。現行の切断線はUSB側から38.21 mm、GP10/GP11とGP23/GP25の間であり、左右12端子ずつ（22 GPIO、GND、5V_SYS）が残る。GP22/GP23間とは1ピッチずれる。3V3外部端子2本とGND端子2本は切断側にあるため、切断後の外部給電要件と復旧手段は要確認。SW1/SW2、D2/R16/C25、TP1〜8、TRRS関連は切断側に配置する。SW1（BOOTSEL）、D2（RGB状態LED）、SW2（RUN/RESET）は部品面からUSB-C側を上に見て左から幅方向に一列で対称配置する。2026-12-09利用者承認により、SWは従来の3.9×3.0 mmのXUNPU TS-1088-AR02016（C720477、高さ2 mm）を採用候補として維持し、D2をWorldsemi WS2812B-2020-V6（C52917434、2.2×2.0 mm）に変更する。GP17のPIOで単線制御し、R16は33 Ω信号直列抵抗候補、C25は100 nF/10 Vの電源デカップリングを追加する。5V_SYSから給電し、D2のDOはNC。GPIO追加は不要。LED電源範囲3.3〜5.3 VとHigh入力条件（5 V・25℃で0.55 VDD）、RP2350出力電圧、電源投入順序・逆給電、全色最大時36 mA程度の電源予算、PIO資源、信号波形を検証する。低輝度の状態表示を基本とする。切断後はこのLEDも失われるため、常設表示が必要な場合は必須側の別LEDまたはキーボード側表示を検討する。最新の[RGB操作部配置CSV](../hardware/rp2350ss-legacy/placement-14.8-rgb.csv)と[RGB端子接続案](../hardware/rp2350ss-legacy/pin-netlist-rgb-draft.txt)を参照。現行RGB版の[4層部分配線PCB](../hardware/rp2350ss-legacy/RP2350ss-14.8-rgb.kicad_pcb)と[層別SVG](../hardware/rp2350ss-legacy/RP2350ss-14.8-rgb-layers.svg)は再構築済み。端子接続案を配線でつないだ[回路図6シート（SVG）](../hardware/rp2350ss-legacy/schematic/README.md)（[全シート統合SVG](../hardware/rp2350ss-legacy/schematic/rp2350ss-schematic-all.svg)）を追加し、全端子・全ネットの一致を検証済み（[0117](../issue/0117-rp2350ss-schematic.md)）。KiCad回路図化、全配線、GND充填、正式ERC/DRCは未完了。
 
 ### 左右通信デバッグ
 
@@ -171,8 +173,8 @@ DATA・GND・5 V・3.3 Vの測定パッドを設ける。両USB接続時の電�
 - 部品選定・SDK検証・BOM・発注見積もりとS5/S6受入条件を別々に確認する。基板発注・不可逆設定は利用者判断を経る。
 - 実機で電源、USB、Flash、SE、左右通信、切断前後、既存機能、保護境界、更新と復旧を評価する。試験にはテスト専用の鍵・資格情報を使用する。
 
-関連: [SSS44](sss44-hardware.md)、[RP2350ss設計記録](../hardware/rp2350ss/README.md)、[ロードマップ](roadmap.md)、[セキュリティ耐性](security-levels.md)、[0083](../issue/0083-rp2350-board.md)（RP2350移植）、[0090](../issue/0090-rp2350-expansion.md)（M5）、[0091](../issue/0091-advanced-expansion.md)（M6）、[0092](../issue/0092-independent-anchor.md)（独立アンカー）。
+関連: [SSS44](sss44-hardware.md)、[RP2350ss設計記録](../hardware/rp2350ss-legacy/README.md)、[ロードマップ](roadmap.md)、[セキュリティ耐性](security-levels.md)、[0083](../issue/0083-rp2350-board.md)（RP2350移植）、[0090](../issue/0090-rp2350-expansion.md)（M5）、[0091](../issue/0091-advanced-expansion.md)（M6）、[0092](../issue/0092-independent-anchor.md)（独立アンカー）。
 
 ## 0115 製造前信頼性改善（2026-12-09）
 
-[実施記録](../hardware/rp2350ss/0115-review.md)。現行14.8 mm RGB PCBを更新し、LX表層化、L1/LX銅箔禁止、L1方向、C18公称4.7 µF、切断線近傍GND接続候補を反映。LDOとGPIO割当は維持。電源帰還・正式ランド・全配線・GND充填・ERC/DRCは未完了。SE DPDは外部GP25との排他選択案を別記し、採否待ちとする。製造不可。
+[実施記録](../hardware/rp2350ss-legacy/0115-review.md)。現行14.8 mm RGB PCBを更新し、LX表層化、L1/LX銅箔禁止、L1方向、C18公称4.7 µF、切断線近傍GND接続候補を反映。LDOとGPIO割当は維持。電源帰還・正式ランド・全配線・GND充填・ERC/DRCは未完了。SE DPDは外部GP25との排他選択案を別記し、採否待ちとする。製造不可。
