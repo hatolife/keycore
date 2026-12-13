@@ -26,8 +26,12 @@ def binding_tag(key, device_identity, credential):
 
 
 def pack(inventory, bindings, key_check=None):
+	return _pack(inventory, bindings, key_check, decode)
+
+
+def _pack(inventory, bindings, key_check, decode_inventory):
 	# 台帳と照合表は同じ暗号化コミットで保存する。単独の照合表は受理しない。
-	doc = decode(inventory)
+	doc = decode_inventory(inventory)
 	items = {i['id']: i for i in doc['items']}
 	if not isinstance(bindings, dict) or len(bindings) > len(items):
 		raise ValueError('invalid bindings')
@@ -51,6 +55,10 @@ def pack(inventory, bindings, key_check=None):
 
 
 def unpack(data):
+	return _unpack(data, encode, decode)
+
+
+def _unpack(data, encode_inventory, decode_inventory):
 	if not isinstance(data, bytes) or len(data) > MAX_LOCAL_BYTES:
 		raise ValueError('invalid local inventory size')
 	def unique(pairs):
@@ -65,8 +73,8 @@ def unpack(data):
 		fields(doc, ('version', 'inventory', 'bindings', 'key_check'))
 		if type(doc['version']) is not int or doc['version'] != 1:
 			raise ValueError('invalid local inventory version')
-		inventory = encode(doc['inventory'])
-		pack(inventory, doc['bindings'], doc['key_check'])
+		inventory = encode_inventory(doc['inventory'])
+		_pack(inventory, doc['bindings'], doc['key_check'], decode_inventory)
 		return inventory, doc['bindings'], doc['key_check']
 	except (TypeError, UnicodeError, RecursionError) as error:
 		raise ValueError('invalid local inventory') from error
