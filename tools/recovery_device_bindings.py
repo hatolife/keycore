@@ -3,7 +3,7 @@ from hashlib import sha256
 from hmac import compare_digest, new as hmac_new
 from credential_catalog import Catalog
 from credential_inventory import decode as legacy_decode, encode as legacy_encode, label
-from inventory_bindings import _pack, _unpack, _validate_bound_edit, binding_tag, pack as legacy_pack, unpack as legacy_unpack, plan_rebind as legacy_plan_rebind
+from inventory_bindings import _pack, _unpack, _validate_bound_edit, binding_tag, pack as legacy_pack, unpack as legacy_unpack, plan_rebind as legacy_plan_rebind, plan_bound_capture as legacy_plan_bound_capture
 from recovery_device_inventory import decode, encode, plan_associate_device_id, valid_device_id, validate_association_transition
 
 
@@ -100,3 +100,43 @@ def plan_known_device_rebind(local, expected, record, key, device_identity, reco
 	public = encode(result)
 	validate_association_transition(inventory, public)
 	return pack(public, new_bindings, new_check), ident
+
+
+def plan_bound_device_capture(local, expected, key, device_identity, recovery_id, selected, fresh_catalog, device, observed_at, confirmed):
+	# 同一認証済み接続の新しい観測を前提とし、未知の旧記録を自動関連付けしない。
+	if confirmed is not True or not isinstance(expected, bytes) or local != expected or not isinstance(fresh_catalog, Catalog) or not valid_device_id(recovery_id):
+		raise ValueError('invalid or stale recovery capture')
+	label(device, 128, True)
+	tag = binding_tag(key, device_identity, selected)
+	inventory, bindings, check = unpack(local)
+	doc = decode(inventory)
+	mapping = doc.get('device_ids', {})
+	ident = bindings.get(tag)
+	name = device
+	if ident is not None:
+		if mapping.get(ident) != recovery_id:
+			raise ValueError('unassociated or different recovery device')
+		item = next(i for i in doc['items'] if i['id'] == ident)
+		# 既知個体の表示名変更では保存済み表示名を上書きしない。
+		name = item['device']
+	legacy = inventory
+	if doc['version'] == 4:
+		legacy = legacy_encode(dict(version=3, items=doc['items'], replacements=doc['replacements']))
+	base = legacy_pack(legacy, bindings, check)
+	candidate, captured = legacy_plan_bound_capture(base, base, key, device_identity, selected, fresh_catalog, name, observed_at, confirmed)
+	updated, new_bindings, new_check = legacy_unpack(candidate)
+	result = legacy_decode(updated)
+	if ident is None:
+		if captured in {i['id'] for i in doc['items']}:
+			raise ValueError('duplicate captured record')
+	elif captured != ident:
+		raise ValueError('captured record changed')
+	if result['version'] == 1:
+		for item in result['items']:
+			item['display_label'] = ''
+	if result['version'] < 3:
+		result['replacements'] = {}
+	result['version'] = 4
+	result['device_ids'] = dict(mapping)
+	result['device_ids'][captured] = recovery_id
+	return pack(encode(result), new_bindings, new_check), captured

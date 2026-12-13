@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from credential_catalog import Catalog, Credential
 from credential_inventory import encode as legacy_encode, decode as legacy_decode
 from inventory_bindings import pack as legacy_pack, unpack as legacy_unpack, plan_bound_capture
-from recovery_device_bindings import pack, unpack, plan_bound_device_association, plan_local_edit, plan_local_import, plan_detach_bindings, plan_known_device_rebind
+from recovery_device_bindings import pack, unpack, plan_bound_device_association, plan_local_edit, plan_local_import, plan_detach_bindings, plan_known_device_rebind, plan_bound_device_capture
 from recovery_device_inventory import decode, encode
 
 KEY = b'k'*32
@@ -151,6 +151,69 @@ class RecoveryDeviceBindingsTest(unittest.TestCase):
 			plan_known_device_rebind(rebound, **dict(args, expected=rebound, record=updated_doc['items'][0]))
 		with self.assertRaises(ValueError):
 			plan_known_device_rebind(self.local, **dict(args, expected=self.local, record=self.record))
+
+	def capture(self, local, **changes):
+		args = dict(expected=local, key=KEY, device_identity=DEVICE, recovery_id=A, selected=self.row, fresh_catalog=self.catalog, device='same', observed_at=WHEN, confirmed=True)
+		args.update(changes)
+		return plan_bound_device_capture(local, **args)
+
+	def test_capture_new_device_record(self):
+		empty = legacy_pack(legacy_encode(dict(version=1, items=[])), {})
+		local, ident = self.capture(empty)
+		inventory, bindings, check = unpack(local)
+		doc = decode(inventory)
+		self.assertEqual(doc['device_ids'], {ident: A})
+		self.assertEqual(doc['items'][0]['display_label'], '')
+		self.assertEqual(doc['items'][0]['times']['first_seen_at']['value'], WHEN)
+		self.assertEqual(len(bindings), 1)
+		self.assertIsNotNone(check)
+		# 同名別個体の資格情報を独立して取り込み、既存の対応は保持する。
+		new, other = self.capture(local, device_identity=b'e'*32, recovery_id=B)
+		self.assertNotEqual(ident, other)
+		new_doc = decode(unpack(new)[0])
+		self.assertEqual(new_doc['device_ids'], {ident: A, other: B})
+		self.assertEqual(new_doc['items'][0], doc['items'][0])
+		with self.assertRaises(ValueError):
+			legacy_unpack(new)
+
+	def test_capture_refresh_known_device(self):
+		local = self.associate()
+		before, bindings, check = unpack(local)
+		before_doc = decode(before)
+		when = '2026-12-14T00:00:00Z'
+		new, ident = self.capture(local, device='renamed', observed_at=when)
+		self.assertEqual(ident, self.ident)
+		inventory, new_bindings, new_check = unpack(new)
+		expected = decode(before)
+		expected['items'][0]['times']['last_verified_at']['value'] = when
+		self.assertEqual(decode(inventory), expected)
+		self.assertEqual((new_bindings, new_check), (bindings, check))
+		self.assertEqual(decode(before), before_doc)
+		for changes in (dict(recovery_id=B), dict(expected=b''), dict(key=b'x'*32), dict(confirmed=False), dict(observed_at='2026-12-12T00:00:00Z'), dict(fresh_catalog=Catalog(0, 0, ())), dict(fresh_catalog=Catalog(2, 0, (self.row, self.row))), dict(selected=replace(self.row, account='other'), fresh_catalog=Catalog(1, 0, (replace(self.row, account='other'),))), dict(selected=self.other)):
+			with self.subTest(changes=tuple(changes)), self.assertRaises(ValueError):
+				self.capture(local, **changes)
+		# 対応表のない旧記録は明示関連付けなしに更新しない。
+		with self.assertRaises(ValueError):
+			self.capture(self.local)
+		doc = decode(before)
+		doc['items'][0]['presence'] = 'removed'
+		removed = pack(encode(doc), bindings, check)
+		with self.assertRaises(ValueError):
+			self.capture(removed)
+
+	def test_capture_new_record_into_existing_v4(self):
+		local = self.associate()
+		before, bindings, check = unpack(local)
+		row = replace(self.row, credential_id=b'new')
+		new, ident = self.capture(local, selected=row, fresh_catalog=Catalog(1, 0, (row,)))
+		doc = decode(unpack(new)[0])
+		old = decode(before)
+		self.assertEqual(doc['items'][:-1], old['items'])
+		self.assertEqual(doc['device_ids'], dict(old['device_ids'], **{ident: A}))
+		self.assertEqual(doc['replacements'], old['replacements'])
+		self.assertNotIn(self.other_id, doc['device_ids'])
+		self.assertEqual(unpack(new)[2], check)
+		self.assertEqual(len(unpack(new)[1]), len(bindings)+1)
 
 
 if __name__ == '__main__':
