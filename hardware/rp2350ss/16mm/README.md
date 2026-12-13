@@ -2,6 +2,8 @@
 
 [KiCadプロジェクト](rp2350ss-fg-16mm-slim3-fit.kicad_pro) · [回路図](rp2350ss-fg-16mm-slim3-fit.kicad_sch) · [PCB](rp2350ss-fg-16mm-slim3-fit.kicad_pcb) · [全4層SVG](RP2350ss-A2-16mm-all-copper-45deg.svg)
 
+[日本語注釈付き回路図（KiCad）](annotated/rp2350ss-fg16-annotated.kicad_pro) · [高解像度PNG](annotated/rp2350ss-fg16-annotated.png)
+
 **全長版は初回試作用のデータを作成済み。JLCPCBのCAM・PCBA承認と実機検証は未実施。**
 [発注前の確認・製造指定](manufacturing/ORDER-NOTES.md) · [公式回路を参照した電気レビュー](manufacturing/ELECTRICAL-REVIEW.md)
 
