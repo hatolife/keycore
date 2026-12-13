@@ -1,5 +1,7 @@
 # RP2350ss 設計記録
 
+[Astra A1 再設計版（14.8 × 48.5 mm、KiCad 9、切断後18 GPIO）](astra/README.md)
+
 2026-12-09。設計レビュー用・製造不可。設計方針の正本は [docs/rp2350ss-hardware.md](../../docs/rp2350ss-hardware.md)。
 
 ## 回路図
