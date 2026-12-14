@@ -1,5 +1,7 @@
 # RP2350ss FG 16 mm 電気設計レビュー
 
+最新の手配線・線幅調整は [4層レビュー](../ROUTING-REVIEW.md) を参照。USB差動/ESD、QSPI、水晶およびLX配線・線幅は維持。
+
 対象は 16.00 × 40.78 mm の全長基板。14.8 mm 版の BOM・座標データは流用しない。ここでの照合は端子、回路定数、レイアウトが対象であり、電源品質・USB信号品質・実装精度の実測結果ではない。
 
 ## 改版で直した点
@@ -16,7 +18,7 @@
 |U1|RP2350A-A4 QFN60、中央61は GND。IOVDD、ADC_AVDD、USB_OTP_VDD、QSPI_IOVDD と VREG_VIN は 3V3、DVDD は 1V1。VREG_FB は 1V1、LX とは別。C4/C5/C6 は各 4.7 µF。実装時は DC バイアス後の実効容量を確認。[A4 改訂情報](https://www.raspberrypi.com/news/rp2350-a4-rp2354-and-a-new-hacking-challenge/)に基づき初期シリコンを無断代替しない。|
 |U3|[NXP SE051](https://www.nxp.com/docs/en/data-sheet/SE051.pdf?pspll=1#page=11) C2HQ1/Z01XDZ。VIN 12 = 3V3、VOUT 15 → VCC 18、RST_N 14 と未使用アンテナ 1/17 は GND。GP16 = ENA、GP20/21 = SDA/SCL、各 3.3 kΩ プルアップ。DPD で VOUT は停止する。**追加容量を付けない根拠は別型番 SE050 用 [AN12514 図13](https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/secure-authentication/1757/1/AN12514.pdf#page=27) からの推定**。SE051 公開資料に同じ禁止規定は見当たらず、専用 [AN12730](https://www.nxp.com/products/SE051?tab=Documentation_Tab) は要ログインで未確認。量産前に同資料で確定し、DPD 復帰と初回 I²C 応答を確認する。|
 |USB|[FG C51911911](https://atta.szlcsc.com/upload/public/pdf/source/20250912/7AB85CC5988E74CC2BF1003D4641949C.pdf) の A6/B6 = D+、A7/B7 = D−、CC1/CC2 は独立 5.1 kΩ。[USBLC6-2SC6](https://www.st.com/resource/en/datasheet/usblc6-2.pdf) の 6→1、4→3、5 = VBUS、2 = GND。R3/R4 各 27 Ω を通り U1 52/51。実機でプラグ両向きの列挙を確認。|
-|電源|[D1 PMEG2010ER](https://assets.nexperia.com/documents/data-sheet/PMEG2010ER.pdf#page=2) の帯は 1 番 K = 5V_SYS、2 番 A = USB_VBUS。[U4 AP2112K-3.3](https://www.diodes.com/datasheet/download/AP2112.pdf) IN/EN は 5V_SYS、5 番出力が 3V3。外部給電時は同時給電を避け、3V3 は出力扱い。LDO 定格電流をそのまま外部負荷許容値にしない。J3.1への枝はIn2.Cu、0.10–0.18 mm。実負荷で温度上昇・降下を測る。GP25 は 47 kΩ / 68 kΩ 分圧で 5 V 時約 2.96 V。内部プルダウンを解除し C26 の公称時定数 2.78 ms を考慮する。|
+|電源|[D1 PMEG2010ER](https://assets.nexperia.com/documents/data-sheet/PMEG2010ER.pdf#page=2) の帯は 1 番 K = 5V_SYS、2 番 A = USB_VBUS。[U4 AP2112K-3.3](https://www.diodes.com/datasheet/download/AP2112.pdf) IN/EN は 5V_SYS、5 番出力が 3V3。外部給電時は同時給電を避け、3V3 は出力扱い。LDO 定格電流をそのまま外部負荷許容値にしない。J3.1への枝はIn2.Cu、0.11–0.18 mm。実負荷で温度上昇・降下を測る。GP25 は 47 kΩ / 68 kΩ 分圧で 5 V 時約 2.96 V。内部プルダウンを解除し C26 の公称時定数 2.78 ms を考慮する。|
 |QSPI・起動|U2 は [W25Q128JVPIQ](https://www.lcsc.com/product-detail/C190862.html) WSON8、16 MiB。U1 の 55–60 は SD3/CLK/SD0/SD2/SD1/SS。R11 = 10 kΩ プルアップ、SW1 から R7 = 1 kΩ 経由で SS を Low。切断前に BOOTSEL・RUN・通常起動を確認。|
 |X1|[ABM8-272-T3](https://jlcpcb.com/partdetail/AbraconLLC-ABM8_272T3/C20625731) は 12 MHz、CL 10 pF、ESR 50 Ω。R14 = 1 kΩ、C22/C23 = 各 15 pF。合成負荷は 7.5 pF + 寄生容量なので公称 2.5 pF の寄生を想定。発振開始と周波数を確認。|
 |D2|[WS2812B-2020-V6](https://www.tme.com/Document/f57342b0dc3e7d573aa1f8b6b5942fcf/WS2812B-2020-V6_V1.2_EN.pdf#page=3) の 1/2/3/4 は DO/GND/DI/VDD。GP17 → R16 → DI。3.3 V 対応の表記はあるが、絶対最大定格の下端が 3.3 V、電気特性条件は 5 V。AP2112 の ±1.5% だけでも下限約 3.25 V。初回は未実装または評価専用とし、全電圧範囲で点灯を保証しない。別版 2020 へ無断代替しない。|
