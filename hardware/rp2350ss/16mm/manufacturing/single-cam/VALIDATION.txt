@@ -5,3 +5,4 @@ PASS: KiCad strict DRC/ERC/parity/unconnected all 0. All 127 via drills outside 
 U1.32 nominal drill-to-mask/paste: 0.0420 → 0.1350 mm. U3.9 remains 0.1395 mm. Only C26 shifts in CPL, +0.130 mm on X.
 Remaining minimum SMT nominal gap 0.070 mm at C18.1 and R12.1; unpopulated TP mask gap 0.030 mm. Vendor approval still required.
 Board: 20870f177cb1ab19147fe62f43749e72c4f1f77c
+PASS: sourcing updates restricted to C22/C23 (C1548) and R5/R16 (C25105); RP2350A-A4 requirement unchanged.

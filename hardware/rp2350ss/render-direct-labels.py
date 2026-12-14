@@ -207,6 +207,57 @@ class Drawing:
             out.append('</g>')
         return ''.join(out)+'</g>'
 
+    def assembly_orientation(self):
+        """Draw inspection marks over the labels, based on KiCad pad numbers."""
+        pins={'U1':'1','U2':'1','U3':'1','U4':'1','U5':'1','X1':'1',
+              'D2':'1','L1':'1','J1':'A1B12'}
+        out=['<g class="assembly-orientation" aria-label="Assembly orientation marks">']
+        for f in self.fps:
+            ref=f.GetReference()
+            rects=[g for g in f.GraphicalItems() if g.GetClass()=='PCB_SHAPE'
+                   and g.GetLayer()==k.F_Fab and g.GetShape()==k.SHAPE_T_RECT]
+            if not rects or (ref not in pins and ref!='D1'):
+                continue
+            box=max(rects,key=lambda g: abs((g.GetEnd().x-g.GetStart().x)*(g.GetEnd().y-g.GetStart().y)))
+            a,b=xy(box.GetStart()),xy(box.GetEnd())
+            x0,x1=sorted((a[0],b[0]))
+            y0,y1=sorted((a[1],b[1]))
+            pads={p.GetNumber():p for p in f.Pads()}
+            if ref=='D1':
+                if not {'1','2'}<=pads.keys():
+                    continue
+                cath,an=xy(pads['1'].GetPosition()),xy(pads['2'].GetPosition())
+                # PMEG2010ER uses pad 1 for K; derive the stripe orientation from K -> A,
+                # so that footprint rotations never invert the rendered band.
+                dx,dy=an[0]-cath[0],an[1]-cath[1]
+                length=hypot(dx,dy)
+                dx,dy=dx/length,dy/length
+                half=min(x1-x0,y1-y0)*.31
+                cx=(x0+x1)/2-dx*(abs(dx)*(x1-x0)+abs(dy)*(y1-y0))*.33
+                cy=(y0+y1)/2-dy*(abs(dx)*(x1-x0)+abs(dy)*(y1-y0))*.33
+                end1=(cx+dy*half,cy-dx*half)
+                end2=(cx-dy*half,cy+dx*half)
+                out.append(line(end1,end2,'#172332',.30))
+                out.append(line(end1,end2,'#ffe16a',.20,
+                                'class="assembly-cathode" data-ref="D1" data-pad="1"',
+                                'D1 · cathode band · pad 1 (K)'))
+            elif pins[ref] in pads:
+                px,py=xy(pads[pins[ref]].GetPosition())
+                rad=min(.17,min(x1-x0,y1-y0)*.082)
+                inset=rad+.12
+                cx,cy=max(x0+inset,min(x1-inset,px)),max(y0+inset,min(y1-inset,py))
+                if ref=='L1':
+                    circles=[g for g in f.GraphicalItems() if g.GetClass()=='PCB_SHAPE'
+                             and g.GetLayer()==k.F_Fab and g.GetShape()==k.SHAPE_T_CIRCLE]
+                    if circles:
+                        cx,cy=xy(circles[0].GetCenter())
+                pin_label='A1/B12' if ref=='J1' else '1'
+                out.append(f'<circle class="assembly-pin1" data-ref="{escape(ref,quote=True)}" '
+                           f'data-pad="{escape(pin_label,quote=True)}" cx="{cx:.5f}" cy="{cy:.5f}" '
+                           f'r="{rad:.4f}" fill="#ffe16a" stroke="#172332" stroke-width=".055">'
+                           f'<title>{escape(ref+" · pad "+pin_label)}</title></circle>')
+        return ''.join(out)+'</g>'
+
     def keepouts(self,layer):
         restrictions=('tracks','vias','pads','pours','footprints')
         out=[f'<g class="keepout-overlay" data-layer="{NAMES[layer].split()[-1]}">']
@@ -389,7 +440,8 @@ class Drawing:
             # Keepouts can cross the edge, including milled material beneath J1.
             overlay=self.assembly_parts() if top else self.keepouts(layer)
             return (copper+overlay+'<g clip-path="url(#board-edge)">'
-                    +self.trace_labels(active,complete=True)+self.direct_pad_names(top,layer)+self.optional_cut()+'</g>')
+                    +self.trace_labels(active,complete=True)+self.direct_pad_names(top,layer)+self.optional_cut()+'</g>'
+                    +(self.assembly_orientation() if top and abs(self.w-16)<.1 else ''))
 
         return (f'<path d="{self.outline}" fill="{BOARD}" stroke="#85a59a" stroke-width=".054" fill-rule="evenodd"/>'
                 +'<g clip-path="url(#board-edge)">'+self.grid()
@@ -429,6 +481,12 @@ def render(source, out, title, png, only_top=False, detailed=False):
             doc.append(f'<rect x="{margin+offset}" y="3.76" width=".44" height=".29" fill="{POUR_COLORS[net]}"/>')
             doc.append(txt(margin+offset+.61,4.02,net+' pour',.31,'#33564d',anchor='start'))
         doc.append(txt(margin+8.1,4.02,legend,.31,'#33564d',anchor='start'))
+        if abs(d.w-16)<.1:
+            doc.append(f'<circle cx="{margin+27.3}" cy="3.91" r=".14" fill="#ffe16a" stroke="#172332" stroke-width=".045"/>')
+            doc.append(txt(margin+27.62,4.02,'Pin 1 (J1: A1/B12)',.31,'#33564d',anchor='start'))
+            doc.append(line((margin+34.2,3.91),(margin+34.68,3.91),'#172332',.22))
+            doc.append(line((margin+34.2,3.91),(margin+34.68,3.91),'#ffe16a',.14))
+            doc.append(txt(margin+34.96,4.02,'D1 cathode (K)',.31,'#33564d',anchor='start'))
     for i,(name,layers) in enumerate(panels):
         x=margin+i*(d.w+gap)
         doc.append(txt(x+d.w/2,5.03,name,.55,'#142d2a',bold=True))
