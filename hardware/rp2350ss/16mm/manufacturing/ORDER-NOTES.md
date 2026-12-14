@@ -2,7 +2,7 @@
 
 **この一式は基板データの検証済み候補です。発注済み・JLCPCB承認済み・実機合格ではありません。** 初回は切断しない全長版（16.00 × 40.78 mm）を推奨。短縮版には外部デバッグ・リセット・BOOTSELがないため、別評価とする。
 
-GerberはPCB blob `0bb67f0fe5df99b446ff52a7e427bd8edaac1570` に対応するものを使用する。48.40 mm版のGerberと部品座標は使用しない。必ず40.78 mm・4層配線レビュー後の版の同じセットを使用する。
+GerberはPCB blob `6016d3cac5116d3d8a830e349529deb16b9f3cd5` に対応するものを使用する。48.40 mm版のGerberと部品座標は使用しない。必ず40.78 mm・4層配線レビュー後の版の同じセットを使用する。
 
 ## Fab notes (English, for the engineering review)
 - 4-layer rigid FR-4, 1.60 mm nominal finished board, green mask, 1 oz outer / 0.5 oz inner copper, ENIG preferred. Use the JLC04161H-3313 stack-up (.0994 mm dielectric between outer and adjacent inner copper, 1.265 mm core dielectric) or confirm any proposed substitution. This request does not assert verified controlled impedance.

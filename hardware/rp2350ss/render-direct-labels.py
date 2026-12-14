@@ -94,6 +94,26 @@ class Drawing:
             else:
                 raise ValueError(f'Unsupported board object: {typ}')
         self.pad_objects = [(f.GetReference(),p) for f in self.fps for p in f.Pads()]
+        self.cut_marks = []
+        marks=[g for g in b.GetDrawings() if g.GetLayer()==k.Dwgs_User]
+        notes=[g for g in marks if g.GetClass()=='PCB_TEXT' and
+               g.GetText().startswith('OPTIONAL CUT ')]
+        for g in marks:
+            if g.GetClass()!='PCB_SHAPE' or g.GetShape()!=k.SHAPE_T_SEGMENT:
+                continue
+            a,bp=xy(g.GetStart()),xy(g.GetEnd())
+            if a[1]!=bp[1] or abs(a[0]-bp[0])<self.w*.98:
+                continue
+            matching=[t for t in notes if abs(xy(t.GetPosition())[1]-a[1])<1.0]
+            if len(matching)==1:
+                self.cut_marks.append((a,bp,matching[0].GetText()))
+        self.rule_areas = [
+            (z.GetZoneName(), poly_path(z.Outline()),
+             tuple(layer for layer in LAYERS if z.IsOnLayer(layer)),
+             z.GetDoNotAllowTracks(), z.GetDoNotAllowVias(), z.GetDoNotAllowPads(),
+             z.GetDoNotAllowZoneFills(), z.GetDoNotAllowFootprints())
+            for z in b.Zones() if z.GetIsRuleArea() and z.HasKeepoutParametersSet()
+        ]
 
     def grid(self):
         out=[]
@@ -121,6 +141,81 @@ class Drawing:
                     out.append(f'<rect x="{x}" y="{y}" width="{abs(a[0]-b[0])}" height="{abs(a[1]-b[1])}" fill="none" stroke="#80b9c7" stroke-width=".045" stroke-dasharray=".16 .08"/>')
         return ''.join(out)+'</g>'
 
+    def assembly_parts(self):
+        # Use F.Fab package outlines, not pad bounds or courtyard clearances.
+        # J1 spans its own milled recess and is deliberately outside the board clip.
+        out=['<g class="assembly-parts">']
+        for f in self.fps:
+            ref=f.GetReference()
+            fab=[g for g in f.GraphicalItems()
+                 if g.GetClass()=='PCB_SHAPE' and g.GetLayer()==k.F_Fab]
+            if not fab:
+                continue  # bare pin-header and test-pad footprints
+            color, opacity = (
+                ('#d0ddea',.49) if ref=='J1' else
+                ('#a4b6c2',.80) if ref.startswith(('SW','X')) else
+                ('#29343c',.88) if ref.startswith(('U','R','L')) or ref=='D1' else
+                ('#e8ece4',.82) if ref=='D2' else ('#957651',.87))
+            out.append(f'<g class="assembly-component" data-ref="{escape(ref, quote=True)}">'
+                       f'<title>{escape(ref+" · "+f.GetValue()+" · F.Fab")}</title>')
+            rects=[]
+            for g in fab:
+                a,b=xy(g.GetStart()),xy(g.GetEnd())
+                if g.GetShape()==k.SHAPE_T_RECT:
+                    x,y=min(a[0],b[0]),min(a[1],b[1])
+                    w,h=abs(a[0]-b[0]),abs(a[1]-b[1])
+                    out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{color}" '
+                               f'fill-opacity="{opacity}" stroke="#bac9cb" stroke-opacity=".76" stroke-width=".046"/>')
+                    rects.append((x,y,w,h))
+                elif g.GetShape()==k.SHAPE_T_SEGMENT:
+                    out.append(line(a,b,'#bac9cb',.045))
+                elif g.GetShape()==k.SHAPE_T_POLY:
+                    pp=poly_path(g.GetPolyShape())
+                    out.append(f'<path d="{pp}" fill="{color}" fill-opacity="{opacity}" '
+                               'stroke="#bac9cb" stroke-width=".046" fill-rule="evenodd"/>')
+                elif g.GetShape()==k.SHAPE_T_CIRCLE:
+                    cx,cy=xy(g.GetCenter())
+                    out.append(f'<circle cx="{cx}" cy="{cy}" r="{mm(g.GetRadius())}" '
+                               f'fill="{color}" fill-opacity="{opacity}" stroke="#bac9cb" stroke-width=".046"/>')
+            if rects:
+                x,y,w,h=max(rects,key=lambda box: box[2]*box[3])
+                if ref.startswith('SW'):
+                    # Actuator glyph is illustrative; its surrounding body is exact.
+                    out.append(f'<circle class="actuator-glyph" cx="{x+w/2}" cy="{y+h/2}" '
+                               f'r="{min(w,h)*.29}" fill="#213638" fill-opacity=".9"/>')
+                lum='#ffffff' if ref.startswith(('U','R','SW','L')) or ref=='D1' else '#112729'
+                fs=min(.36,h*.40,fit(ref,w*.85,.36))
+                out.append(txt(x+w/2,y+h/2+fs*.35,ref,fs,lum,bold=True,
+                               halo=None if ref!='J1' else '#d8e3e5',role='assembly-ref'))
+            out.append('</g>')
+        return ''.join(out)+'</g>'
+
+    def keepouts(self,layer):
+        restrictions=('tracks','vias','pads','pours','footprints')
+        out=[f'<g class="keepout-overlay" data-layer="{NAMES[layer].split()[-1]}">']
+        for name,path,layers,*prohibited in self.rule_areas:
+            if layer not in layers:
+                continue
+            flags=', '.join(s for s,off in zip(restrictions,prohibited) if off)
+            # A dense dash distinguishes regions that also exclude vias/pours.
+            style='#ffb370' if prohibited[1] else '#f5afdf'
+            dash='.22 .105' if prohibited[1] else '.19 .13'
+            out.append(f'<path class="keepout" data-forbidden="{flags}" d="{path}" '
+                       f'fill="{style}" fill-opacity=".09" stroke="{style}" stroke-width=".071" '
+                       f'stroke-dasharray="{dash}" fill-rule="evenodd">'
+                       f'<title>{escape(name+" | Forbidden: "+flags)}</title></path>')
+        return ''.join(out)+'</g>'
+
+    def optional_cut(self):
+        out=[]
+        for a,b,label in self.cut_marks:
+            label=label.removesuffix(' FROM USB EDGE')
+            out.append(line(a,b,'#f4dda4',.042,
+                            'class="optional-cut" stroke-dasharray=".33 .17"',label))
+            out.append(txt((a[0]+b[0])/2,a[1]-.16,label,.23,'#f4dda4',
+                           bold=True,halo=DARK,role='optional-cut-label'))
+        return ''.join(out)
+
     def draw_tracks(self, active):
         out=[]
         for layer in active:
@@ -141,7 +236,7 @@ class Drawing:
         return (f'<rect x="{-w/2}" y="{-h/2}" width="{w}" height="{h}" rx="{min(w,h)/2}" '
                 f'fill="{DARK}" transform="translate({x} {y}) rotate({-p.GetOrientationDegrees()})"/>')
 
-    def pads(self, top):
+    def pads(self, top, layer=None):
         out=[]
         for ref,p in self.pad_objects:
             n=p.GetNumber()
@@ -149,25 +244,29 @@ class Drawing:
             x,y=xy(p.GetPosition())
             drill=p.GetDrillSize().x>0
             header=ref in ('J2','J3')
-            if not top and not drill:
+            if not top and not drill and (layer is None or not p.IsOnLayer(layer)):
                 continue
-            export_layer = k.F_Cu if p.IsOnLayer(k.F_Cu) else k.B_Cu
-            poly=p.GetEffectivePolygon(export_layer)
-            path=poly_path(poly)
+            export_layer = layer if layer is not None else (
+                k.F_Cu if p.IsOnLayer(k.F_Cu) else k.B_Cu)
+            # Nonplated mechanical holes still appear even without layer copper.
+            path=poly_path(p.GetEffectivePolygon(export_layer)) if (
+                layer is None or p.IsOnLayer(layer)) else ''
             full=(f'{ref}.{n}' if n else f'{ref} mechanical')+f' | {net or "no net"}'
             out.append(f'<g><title>{escape(full)}</title>')
             if path:
                 color='#d9bb79' if net or header or n else '#79928c'
-                out.append(f'<path d="{path}" fill="{color}" stroke="#ffe0a0" stroke-width=".017" fill-rule="evenodd"/>')
+                klass=' class="copper-pad"' if layer is not None else ''
+                out.append(f'<path{klass} d="{path}" fill="{color}" stroke="#ffe0a0" stroke-width=".017" fill-rule="evenodd"/>')
             out.append(self.drill(p))
             out.append('</g>')
         return ''.join(out)
 
-    def direct_pad_names(self, top):
+    def direct_pad_names(self, top, layer=None):
         out=[]
         for ref,p in self.pad_objects:
             n,net=p.GetNumber(),p.GetNetname()
-            if not n or (not top and ref not in ('J2','J3')):
+            if not n or (not top and ref not in ('J2','J3') and
+                         (layer is None or not p.IsOnLayer(layer))):
                 continue
             x,y=xy(p.GetPosition())
             w,h=xy(p.GetSize())
@@ -244,7 +343,18 @@ class Drawing:
             out.append(txt(x,y,ref,.27,'#bce9f3',anchor='start',bold=True,halo=BOARD,role='component-id'))
         return ''.join(out)
 
-    def panel(self, top, active):
+    def panel(self, top, active, detailed=False):
+        if detailed:
+            layer=None if top else active[0]
+            copper=(f'<path d="{self.outline}" fill="{BOARD}" stroke="#85a59a" '
+                    'stroke-width=".054" fill-rule="evenodd"/>'
+                    +'<g clip-path="url(#board-edge)">'+self.grid()
+                    +self.draw_tracks(active)+self.via_shapes()+self.pads(top,layer)+'</g>')
+            # Keepouts can cross the edge, including milled material beneath J1.
+            overlay=self.assembly_parts() if top else self.keepouts(layer)
+            return (copper+overlay+'<g clip-path="url(#board-edge)">'
+                    +self.trace_labels(active)+self.direct_pad_names(top,layer)+self.optional_cut()+'</g>')
+
         return (f'<path d="{self.outline}" fill="{BOARD}" stroke="#85a59a" stroke-width=".054" fill-rule="evenodd"/>'
                 +'<g clip-path="url(#board-edge)">'+self.grid()
                 +(self.component_bodies() if top else '')+self.draw_tracks(active)
@@ -252,7 +362,7 @@ class Drawing:
                 +self.direct_pad_names(top)+(self.component_labels() if top else '')+'</g>')
 
 
-def render(source, out, title, png, only_top=False):
+def render(source, out, title, png, only_top=False, detailed=False):
     d=Drawing(source)
     raw=source.read_bytes()
     blob=sha1(f'blob {len(raw)}\0'.encode()+raw).hexdigest()[:7]
@@ -274,10 +384,13 @@ def render(source, out, title, png, only_top=False):
         txt(margin,2.55,f'PCB {blob}  ·  {label_space}',.35,'#33564d',anchor='start'),
         txt(margin,3.34,'Plane fills hidden · NC = unconnected pad · Not for fabrication',.32,'#33564d',anchor='start'),
     ]
+    if detailed and not only_top:
+        legend = 'Dashed: J1 no tracks/vias/pours · L1 no copper · X1 no tracks (pink)'
+        doc.append(txt(margin,4.02,legend,.31,'#33564d',anchor='start'))
     for i,(name,layers) in enumerate(panels):
         x=margin+i*(d.w+gap)
         doc.append(txt(x+d.w/2,5.03,name,.55,'#142d2a',bold=True))
-        doc.append(f'<g transform="translate({x} {top}) translate({-d.x} {-d.y})">{d.panel(i==0,layers)}</g>')
+        doc.append(f'<g transform="translate({x} {top}) translate({-d.x} {-d.y})">{d.panel(i==0,layers,detailed)}</g>')
     doc+=['</g></svg>']
     out.write_text('\n'.join(doc)+'\n',encoding='utf-8')
     ET.parse(out)
@@ -291,12 +404,16 @@ def render(source, out, title, png, only_top=False):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--png',action='store_true',help='also render PNG with Inkscape')
+    parser.add_argument('--variant',choices=[v[0] for v in VARIANTS],help='render only this board variant')
     args=parser.parse_args()
     root=Path(__file__).resolve().parent
     for folder,pcb,name,title in VARIANTS:
+        if args.variant and args.variant != folder:
+            continue
         path=root/folder
-        render(path/pcb,path/(name+'-direct-layers.svg'),title,args.png)
-        render(path/pcb,path/(name+'-direct-top.svg'),title,args.png,True)
+        detailed=folder=='16mm'
+        render(path/pcb,path/(name+'-direct-layers.svg'),title,args.png,detailed=detailed)
+        render(path/pcb,path/(name+'-direct-top.svg'),title,args.png,True,detailed)
 
 
 if __name__=='__main__':
