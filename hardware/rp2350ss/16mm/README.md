@@ -1,5 +1,7 @@
 # RP2350ss Astra A2 / FG 16 mm
 
+図中に名前を直接表示: 上面組立図 [SVG](RP2350ss-FG-16mm-direct-top.svg) / [PNG](RP2350ss-FG-16mm-direct-top.png)、上面＋全4銅層 [SVG](RP2350ss-FG-16mm-direct-layers.svg) / [PNG](RP2350ss-FG-16mm-direct-layers.png)。部品番号は部品のそば、端子番号とネット名はパッド内、配線のネット名は線に沿って表示。短い配線の完全なネット名はSVG内の配線要素にも保持。重ね図・層別図ともベタを省略。
+
 層別配線グリッド: [SVG](RP2350ss-FG-16mm-layers-grid.svg) / [高解像度 PNG](RP2350ss-FG-16mm-layers-grid.png)。上面組立図・4銅層を同じ向きで表示。
 
 注釈付き上面組立図: [SVG](RP2350ss-FG-16mm-top-assembly.svg) / [高解像度 PNG](RP2350ss-FG-16mm-top-assembly.png)。部品番号・型番/定数、4層の配線、全パッドの番号・ネット名を収録。SVGでは配線やパッドにカーソルを載せてネット名を確認できる。重ね図ではベタを省略。
