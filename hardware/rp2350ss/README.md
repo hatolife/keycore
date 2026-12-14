@@ -7,4 +7,4 @@
 
 それぞれのフォルダにPCB、回路図、ライブラリを収録。対応する `.kicad_pro` を開く。
 
-旧P30と回路図生成・配線試験の一式は [rp2350ss-legacy](../rp2350ss-legacy/README.md) に移動した。設計方針は [RP2350ssハードウェア](../../docs/rp2350ss-hardware.md) を参照。
+旧P30と回路図生成・配線試験の一式は Git 履歴の [rp2350ss-legacy](https://github.com/hatolife/keycore/blob/bb42b77a22383e847f383e4c821e95b956e760f5/hardware/rp2350ss-legacy/README.md) で参照できる。現行の `main` には含めない。設計方針は [RP2350ssハードウェア](../../docs/rp2350ss-hardware.md) を参照。
