@@ -9,13 +9,15 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
+from assembly_view import Assembly
+
 
 VARIANTS = (
     ('14.8mm', 'rp2350ss.kicad_pcb', 'RP2350ss-A2-14.8mm', 'Astra A2 / 14.8 mm'),
     ('16mm', 'rp2350ss-fg-16mm-slim3-fit.kicad_pcb', 'RP2350ss-FG-16mm', 'FG / 16 mm'),
 )
 PANELS = (
-    ('Top assembly', 'F.Cu,F.Fab', '#b45309'),
+    ('Top assembly', 'F.Fab', '#b45309'),
     ('A / F.Cu', 'F.Cu', '#b31d33'),
     ('B / In1.Cu', 'In1.Cu', '#087f5b'),
     ('C / In2.Cu', 'In2.Cu', '#a15403'),
@@ -30,6 +32,7 @@ def art(pcb, temporary, layers, serial):
     path = temporary / f'{serial}.svg'
     subprocess.run(['kicad-cli', 'pcb', 'export', 'svg', '--mode-single',
                     '--fit-page-to-board', '--exclude-drawing-sheet',
+                    *(('--sketch-pads-on-fab-layers',) if layers=='F.Fab' else ()),
                     '--layers', layers + ',Edge.Cuts', '-o', str(path), str(pcb)],
                    check=True, stdout=subprocess.DEVNULL)
     svg = path.read_text(encoding='utf-8')
@@ -59,6 +62,12 @@ def render(root, directory, filename, stem, title, temporary, png):
     x0, y0, w, h = objects[0][0]
     if any(obj[0] != objects[0][0] for obj in objects):
         raise ValueError('Layer export origins or scales differ')
+    fab = objects[0][1]
+    # The assy layer uses only pad/outline artwork plus all actual track geometries.
+    pads = re.sub(r'<path style="[^"]*fill-rule:evenodd;"\s+d="[^"]*"\s*/>', '', objects[1][1])
+    assy = Assembly(pcb, fab, pads, objects[0][0])
+    objects[0] = (objects[0][0], assy.overlay())
+    assy.standalone(root / directory / (stem+'-top-assembly.svg'), title, blob, png)
     mm = 9
     margin, gap, pad, start = 20, 9, 10, 110
     panel_w, panel_h = mm*w+2*pad, mm*h+56
@@ -72,7 +81,7 @@ def render(root, directory, filename, stem, title, temporary, png):
         '<g font-family="DejaVu Sans, sans-serif">',
         label(margin, 37, f'RP2350ss  |  {title}', 24, '#0f172a', True),
         label(margin, 59, f'PCB {blob}  /  all panels from the front  /  not for fabrication', 12),
-        label(margin, 80, 'Pours are shown as saved; no fill, routing or board changes were made.', 11),
+        label(margin, 80, 'Top: four layers overlaid; single layers show pours as saved.', 11),
         f'<path d="M{width-72:.2f} 76h45m-45 -3v6m45 -6v6" fill="none" stroke="#334155"/>',
         label(width-67, 69, '5 mm', 9),
     ]
