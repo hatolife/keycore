@@ -14,7 +14,6 @@ from assembly_view import Assembly
 
 VARIANTS = (
     ('14.8mm', 'rp2350ss.kicad_pcb', 'RP2350ss-A2-14.8mm', 'Astra A2 / 14.8 mm'),
-    ('16mm', 'rp2350ss-fg-16mm-slim3-fit.kicad_pcb', 'RP2350ss-FG-16mm', 'FG / 16 mm'),
 )
 PANELS = (
     ('Top assembly', 'F.Fab', '#b45309'),

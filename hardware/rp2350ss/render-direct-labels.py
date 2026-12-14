@@ -315,7 +315,7 @@ class Drawing:
             out.append(f'<g><title>{escape(v.GetNetname())} · via</title><circle cx="{x}" cy="{y}" r="{od}" fill="#d4b476"/><circle cx="{x}" cy="{y}" r="{hole}" fill="{DARK}"/></g>')
         return ''.join(out)
 
-    def trace_labels(self, active):
+    def trace_labels(self, active, complete=False):
         out=[]
         chosen=[]
         for layer in active:
@@ -326,21 +326,40 @@ class Drawing:
                 nets[t.GetNetname()].append((dist,a,b))
             for net,segs in sorted(nets.items()):
                 label=show_net(net)
+                placed=False
                 for i,(length,a,b) in enumerate(sorted(segs,reverse=True)):
                     # Selected candidate segment of each net; add repeats when a
                     # long run crosses a different part of the board.
-                    if i>0 and length<2.7:
+                    if i>0 and length<2.7 and (not complete or placed):
                         break
                     x,y=(a[0]+b[0])/2,(a[1]+b[1])/2
                     sz=max(.135,fit(label,length*.84,.188))
                     rad=max(.25,min(.72,len(label)*sz*.27))
-                    if i and any(hypot(x-u,y-v)<1.3 for u,v,_ in chosen):
+                    if i and (not complete or placed) and any(hypot(x-u,y-v)<1.3 for u,v,_ in chosen):
                         continue
                     if any(hypot(x-u,y-v)<(r+rad)*.66 for u,v,r in chosen):
                         continue
                     angle=(degrees(atan2(b[1]-a[1],b[0]-a[0]))+90)%180-90
                     out.append(txt(x,y+sz*.22,label,sz,'#ffffff',bold=True,angle=angle,
                                    halo=DARK,role='trace-net'))
+                    chosen.append((x,y,rad))
+                    placed=True
+                if complete and not placed:
+                    _, a, b = max(segs)
+                    ax, ay = (a[0]+b[0])/2, (a[1]+b[1])/2
+                    sz = .135
+                    rad = max(.27, min(.80, len(label)*sz*.30))
+                    choices = []
+                    for gap in (.42,.60,.82,1.10,1.48,1.85):
+                        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)):
+                            x,y = ax+dx*gap, ay+dy*gap
+                            if not (self.x+rad<x<self.x+self.w-rad and self.y+.24<y<self.y+self.h-.24):
+                                continue
+                            crowd = sum(max(0,(rad+r)*.84-hypot(x-u,y-v)) for u,v,r in chosen)
+                            choices.append((crowd,gap*(abs(dx)+abs(dy)),x,y))
+                    _,_,x,y = min(choices,default=(0,0,ax,ay))
+                    out.append(line((ax,ay),(x,y),COLORS[layer],.028,'class="trace-net-leader" opacity=".75"'))
+                    out.append(txt(x,y+sz*.22,label,sz,'#ffffff',bold=True,halo=DARK,role='trace-net'))
                     chosen.append((x,y,rad))
         return ''.join(out)
 
@@ -365,12 +384,12 @@ class Drawing:
             layer=None if top else active[0]
             copper=(f'<path d="{self.outline}" fill="{BOARD}" stroke="#85a59a" '
                     'stroke-width=".054" fill-rule="evenodd"/>'
-                    +'<g clip-path="url(#board-edge)">'+('' if top else self.saved_pours(layer))+self.grid()
+                    +'<g clip-path="url(#board-edge)">'+self.saved_pours(k.F_Cu if top else layer)+self.grid()
                     +self.draw_tracks(active)+self.via_shapes()+self.pads(top,layer)+'</g>')
             # Keepouts can cross the edge, including milled material beneath J1.
             overlay=self.assembly_parts() if top else self.keepouts(layer)
             return (copper+overlay+'<g clip-path="url(#board-edge)">'
-                    +self.trace_labels(active)+self.direct_pad_names(top,layer)+self.optional_cut()+'</g>')
+                    +self.trace_labels(active,complete=True)+self.direct_pad_names(top,layer)+self.optional_cut()+'</g>')
 
         return (f'<path d="{self.outline}" fill="{BOARD}" stroke="#85a59a" stroke-width=".054" fill-rule="evenodd"/>'
                 +'<g clip-path="url(#board-edge)">'+self.grid()
@@ -391,7 +410,7 @@ def render(source, out, title, png, only_top=False, detailed=False):
     h=top+d.h+1.18
     label_space='All four layers overlaid' if only_top else 'All views from the front'
     copper_panels = detailed and not only_top
-    fill_desc = ('Saved zone copper is drawn in the individual layer panels; Top assembly omits the fills.'
+    fill_desc = ('Saved copper is drawn in its own layer panel; Top assembly shows the F.Cu pour below the all-layer routes.'
                  if copper_panels else 'Plane fills are hidden for visibility.')
     doc=[
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w*42:.0f}" height="{h*42:.0f}" viewBox="0 0 {w} {h}" role="img">',
@@ -402,10 +421,10 @@ def render(source, out, title, png, only_top=False, detailed=False):
         '<g font-family="DejaVu Sans,sans-serif">',
         txt(margin,1.52,'RP2350ss / '+title,fit('RP2350ss / '+title,w-2*margin,.89),'#142d2a',anchor='start',bold=True),
         txt(margin,2.55,f'PCB {blob}  ·  {label_space}',.35,'#33564d',anchor='start'),
-        txt(margin,3.34,('Saved pours in A–D where present · Top assembly omits pours · NC = unconnected pad · Not for fabrication' if copper_panels else 'Plane fills hidden · NC = unconnected pad · Not for fabrication'),.32,'#33564d',anchor='start'),
+        txt(margin,3.34,('Saved pours in A–D · Top assembly shows F.Cu pour · NC = unconnected pad · Not for fabrication' if copper_panels else 'Plane fills hidden · NC = unconnected pad · Not for fabrication'),.32,'#33564d',anchor='start'),
     ]
     if detailed and not only_top:
-        legend = 'Dashed: J1 no tracks/vias/pours · L1 no copper · X1 no tracks (pink)'
+        legend = 'Dashed: routing or copper exclusions · hover for details in SVG'
         for offset, net in ((0,'GND'),(3.5,'3V3')):
             doc.append(f'<rect x="{margin+offset}" y="3.76" width=".44" height=".29" fill="{POUR_COLORS[net]}"/>')
             doc.append(txt(margin+offset+.61,4.02,net+' pour',.31,'#33564d',anchor='start'))
@@ -436,7 +455,8 @@ def main():
         path=root/folder
         detailed=folder=='16mm'
         render(path/pcb,path/(name+'-direct-layers.svg'),title,args.png,detailed=detailed)
-        render(path/pcb,path/(name+'-direct-top.svg'),title,args.png,True,detailed)
+        if not detailed:
+            render(path/pcb,path/(name+'-direct-top.svg'),title,args.png,True,detailed)
 
 
 if __name__=='__main__':

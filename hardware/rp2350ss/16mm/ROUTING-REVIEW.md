@@ -2,7 +2,7 @@
 
 - 対象 PCB: `96a611fe3b99f934554b2bf1b0887f2e05c6b8d1` → `0bb67f0fe5df99b446ff52a7e427bd8edaac1570`。基板外形、61フットプリント、266パッドとそのネット割り当て、回路図、BOM/CPLは維持。
 - Astra 6.3で旧版の全834直線区間と128ビアを層別に確認。手で選んだ経路だけ修正し、自動配線は使用していない。
-- [配線の変更前後（SVG）](RP2350ss-FG-16mm-routing-refine.svg) / [PNG](RP2350ss-FG-16mm-routing-refine.png)。
+- [配線の変更前後（SVG）](https://github.com/hatolife/keycore/blob/6c5785711ff46eb1594110451de03e0f52d0a3b5/hardware/rp2350ss/16mm/RP2350ss-FG-16mm-routing-refine.svg) / [PNG](https://github.com/hatolife/keycore/blob/6c5785711ff46eb1594110451de03e0f52d0a3b5/hardware/rp2350ss/16mm/RP2350ss-FG-16mm-routing-refine.png)。
 
 | 層 | 線分数 | 配線の整理 | 線幅の見直し |
 |---|---:|---|---|
@@ -25,21 +25,25 @@ PCB blob `6016d3cac5116d3d8a830e349529deb16b9f3cd5`。A層の USB_VBUS、USB_D_P
 
 ## 画像レビュー：USB-C周辺・RP2350左側・SW周辺
 
-[変更前後の拡大図（PNG）](RP2350ss-FG-16mm-visual-review.png) / [SVG](RP2350ss-FG-16mm-visual-review.svg)。
+[変更前後の拡大図（PNG）](https://github.com/hatolife/keycore/blob/6c5785711ff46eb1594110451de03e0f52d0a3b5/hardware/rp2350ss/16mm/RP2350ss-FG-16mm-visual-review.png) / [SVG](https://github.com/hatolife/keycore/blob/6c5785711ff46eb1594110451de03e0f52d0a3b5/hardware/rp2350ss/16mm/RP2350ss-FG-16mm-visual-review.svg)。
 PCB blob `6016d3c` → `dc7337031729f39fa57d899b91cb98e7eb1e6fe6`。D1.2の不要なVBUS枝線を除去。U2.9のGNDビアは維持して直結し、C7周辺の電源・GNDビアを縦に整列。R15は基板幅の中心 X=57.40 mm に置き、SW1/SW2のGND配線・ビアを左右対称化。BOOTSELは層を切り替えるが、RESET_SWは表面でつながるのでビアは追加しない。
 配線747→733区間、871.914→869.801 mm。ビア127個、GNDベタの分割数・USB信号の配線・基板外形はそのまま。DRC/ERC・未接続・回路図不一致・短縮モデルのDRC/未接続はいずれも0件。発注にはこの版のGerber、CPLおよびビア座標を使用すること。
 
 ## 水晶・QSPIの帰路とベタ表示
 
-[水晶直下の比較図（PNG）](RP2350ss-FG-16mm-crystal-return.png) / [SVG](RP2350ss-FG-16mm-crystal-return.svg)。
+[水晶直下の比較図（PNG）](https://github.com/hatolife/keycore/blob/6c5785711ff46eb1594110451de03e0f52d0a3b5/hardware/rp2350ss/16mm/RP2350ss-FG-16mm-crystal-return.png) / [SVG](https://github.com/hatolife/keycore/blob/6c5785711ff46eb1594110451de03e0f52d0a3b5/hardware/rp2350ss/16mm/RP2350ss-FG-16mm-crystal-return.svg)。
 PCB blob `dc73370` → `731c6388499f5310087e1ae5eee10046492dbc32`。GP15の段差をなくし、水晶配線から離してBのGND被覆を改善。配線中心線の直下にベタがない長さは、XIN 1.902→1.393 mm、XOUT 0.208→0 mm、XTAL_OUT 0.568→0 mm。QSPI_SD3のC層直下のDのGND欠落は1.848→1.383 mm。QSPI_CS（QSPI_SS）のD層分岐直下のCの3.3 Vベタ欠落は合計9.093→8.093 mm。いずれも幾何学的な投影であり、信号品質やインピーダンス測定ではない。
 
 GP11〜14、USB D+/D−の実配線、B層GNDの橋渡し、部品座標、127ビアの座標・寸法は維持。GP11/12のD層移設案はGND分割が増えるため、J1側D+の変更案は隣接GNDの幅が狭くなるため不採用。DRC、ERC、未接続、回路図不一致0件。direct層別図には保存済みのベタを表示し、Top Assemblyではベタを省略。
 
 ## 追加修正：XIN直下とJ1側のGNDを改善
 
-[変更前後（PNG）](RP2350ss-FG-16mm-crystal-return-r2.png) / [SVG](RP2350ss-FG-16mm-crystal-return-r2.svg)。PCB blob `731c638` → `73054152b0ad6ff8a4f6e304d8789ab78a20d6f6`。
+[変更前後（PNG）](https://github.com/hatolife/keycore/blob/6c5785711ff46eb1594110451de03e0f52d0a3b5/hardware/rp2350ss/16mm/RP2350ss-FG-16mm-crystal-return-r2.png) / [SVG](https://github.com/hatolife/keycore/blob/6c5785711ff46eb1594110451de03e0f52d0a3b5/hardware/rp2350ss/16mm/RP2350ss-FG-16mm-crystal-return-r2.svg)。PCB blob `731c638` → `73054152b0ad6ff8a4f6e304d8789ab78a20d6f6`。
 - GP11〜14をB層内で0.30 mm寄せ、XINの直下にGNDがない長さを1.393→1.093 mmに短縮。XOUT・XTAL_OUTは0 mmを維持。B/DのGND分割数は14/8で増やさず、水晶近傍のGNDビア3本の接続を維持。
 - J1の反転側D+をCで直線化し、近傍にB/DのGNDをつなぐビア1本を追加。CのD+直下にDのGNDがある長さは約0.56→0.61 mm。DのVBUSを同じ0.28 mm幅で調整し、D+／CC2ビアとの公称銅間隔は約0.123 mm。USBの主差動経路とJ1の配線禁止領域はそのまま。
 - QSPIのD層CSプルアップ分岐をわずかに寄せ、SD3直下のGND欠落を1.383→1.122 mmに短縮。CS自身のC層3.3 Vベタ投影上の欠落は8.093→8.107 mm。いずれも幾何チェックであり、90 Ωや波形の実測ではない。
 - 128ビア、配線731区間。DRC/ERC、未接続・回路図不一致は0。基板外形・部品位置・BOM/CPLは変更なし。ビア座標とGerber/ドリルはこのバージョンの試作セットを利用。
+
+## A層のGNDベタと図の統合
+
+PCB blob `e9df0ffd137a219b216b93bbf428405dd315e26a`。表面AにGNDベタを追加（保存済み充填166.1 mm²、浮き銅は除去）。USB差動、X1、L1/LXとJ1のシェル／切り欠き周辺ではベタを避け、既存配線・ビア・パッド・外形およびB/C/Dの充填は変更しない。全長版DRC・ERC・未接続・回路図不一致と短縮版のDRC・未接続は0件。現行PCB図は[SVG](RP2350ss-FG-16mm-direct-layers.svg)と[PNG](RP2350ss-FG-16mm-direct-layers.png)だけ。

@@ -3,11 +3,11 @@
 | 版 | データ | 状態 |
 |---|---|---|
 | **14.8 mm / Astra A2** | [設計と配線図](14.8mm/README.md) · [KiCadプロジェクト](14.8mm/rp2350ss.kicad_pro) · [基板図](14.8mm/board.svg) · 層別グリッド [SVG](14.8mm/RP2350ss-A2-14.8mm-layers-grid.svg) / [PNG](14.8mm/RP2350ss-A2-14.8mm-layers-grid.png) · 注釈付き上面組立図 [SVG](14.8mm/RP2350ss-A2-14.8mm-top-assembly.svg) / [PNG](14.8mm/RP2350ss-A2-14.8mm-top-assembly.png) | 元のAstra A2。USB-Cは16 mm版と別部品。製造未承認 |
-| **16 mm / FG・全長40.78 mm** | [設計と検査結果](16mm/README.md) · [KiCadプロジェクト](16mm/rp2350ss-fg-16mm-slim3-fit.kicad_pro) · [全4層図](16mm/RP2350ss-A2-16mm-all-copper-45deg.svg) · 層別グリッド [SVG](16mm/RP2350ss-FG-16mm-layers-grid.svg) / [PNG](16mm/RP2350ss-FG-16mm-layers-grid.png) · 注釈付き上面組立図 [SVG](16mm/RP2350ss-FG-16mm-top-assembly.svg) / [PNG](16mm/RP2350ss-FG-16mm-top-assembly.png) | 40.78 mm全機能版・33.13 mm切断モデルのDRC通過。初回試作用データ整備済み。業者のCAM確認・実機検証は未実施 |
+| **16 mm / FG・全長40.78 mm** | [設計と検査結果](16mm/README.md) · [KiCadプロジェクト](16mm/rp2350ss-fg-16mm-slim3-fit.kicad_pro) · PCB全5面 [SVG](16mm/RP2350ss-FG-16mm-direct-layers.svg) / [PNG](16mm/RP2350ss-FG-16mm-direct-layers.png) · [注釈付き回路図](16mm/annotated/README.md) | 40.78 mm全機能版・33.13 mm切断モデルのDRC通過。初回試作用データ整備済み。業者のCAM確認・実機検証は未実施 |
 
-層別配線グリッドは、上面組立図と4銅層を表面視点で並べた確認用の図。基板データから再生成するには、このフォルダで `/usr/bin/python3 render-layer-grids.py --png` を実行する（KiCad 10 CLI、KiCad の Python モジュール `pcbnew`、PNG出力には Inkscape が必要）。
+14.8 mm版の旧形式の層別配線グリッドは、上面組立図と4銅層を表面視点で並べた確認用の図。基板データから再生成するには、このフォルダで `/usr/bin/python3 render-layer-grids.py --png` を実行する（KiCad 10 CLI、KiCad の Python モジュール `pcbnew`、PNG出力には Inkscape が必要）。
 
-**図中に名前を直接表示:** [14.8 mm版](14.8mm/RP2350ss-A2-14.8mm-direct-layers.svg) / [16 mm版](16mm/RP2350ss-FG-16mm-direct-layers.svg)。各版のREADMEに上面組立図単体とPNGも掲載。再生成は `/usr/bin/python3 render-direct-labels.py --png`（`pcbnew` と Inkscape が必要）。
+**16 mm版のPCB図は既存名のSVG＋高解像度PNGの1組のみ。** `/usr/bin/python3 render-direct-labels.py --variant 16mm --png` で上書き生成する（`pcbnew` と Inkscape が必要）。回路図は[専用手順](16mm/annotated/README.md)で正本から更新する。
 
 それぞれのフォルダにPCB、回路図、ライブラリを収録。対応する `.kicad_pro` を開く。
 

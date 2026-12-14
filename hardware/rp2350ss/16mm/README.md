@@ -1,16 +1,10 @@
 # RP2350ss Astra A2 / FG 16 mm
 
-**現行PCBの配線・線幅**: [4層レビュー・変更前後](ROUTING-REVIEW.md)。全834区間・128ビアを点検し、731区間・128ビアに整理。全長版のDRC・未接続・回路図不一致・ERC、および短縮モデルのDRC・未接続は各0件。[画像レビュー前後](RP2350ss-FG-16mm-visual-review.png)ではR15中央配置とSW周辺の変更を拡大表示。 [水晶の帰路・今回の比較](RP2350ss-FG-16mm-crystal-return-r2.png)。
+**PCB図はこの1組のみ**：[SVG](RP2350ss-FG-16mm-direct-layers.svg) / [高解像度PNG](RP2350ss-FG-16mm-direct-layers.png)。左から、部品付きTop Assembly、A、B、C、D。配線名とパッド番号・ネット名、保存した実際の銅箔ベタを表示。A・B・DはGND、Cは3.3 V、Top AssemblyはAのベタを重ねる。破線は配線・銅箔などの禁止領域。
 
-図中に名前を直接表示: 上面組立図 [SVG](RP2350ss-FG-16mm-direct-top.svg) / [PNG](RP2350ss-FG-16mm-direct-top.png)、上面＋全4銅層 [SVG](RP2350ss-FG-16mm-direct-layers.svg) / [PNG](RP2350ss-FG-16mm-direct-layers.png)。部品番号は部品のそば、端子番号とネット名はパッド内、配線のネット名は線に沿って表示。短い配線の完全なネット名はSVG内の配線要素にも保持。Top Assemblyではベタを省略し、層別図では保存済みベタを表示（B・DはGND、Cは3.3 V、Aはベタなし）。Top Assemblyは部品外形付き、A層は表面パッド付き。各層の禁止領域は破線で表示。
+同じ名前で上書きするには、親フォルダで `/usr/bin/python3 render-direct-labels.py --variant 16mm --png` を実行する。PNGはSVGから幅4800 pxで書き出す。回路図は[注釈付き回路図の更新手順](annotated/README.md)で再生成する。
 
-層別配線グリッド: [SVG](RP2350ss-FG-16mm-layers-grid.svg) / [高解像度 PNG](RP2350ss-FG-16mm-layers-grid.png)。上面組立図・4銅層を同じ向きで表示。
-
-注釈付き上面組立図: [SVG](RP2350ss-FG-16mm-top-assembly.svg) / [高解像度 PNG](RP2350ss-FG-16mm-top-assembly.png)。部品番号・型番/定数、4層の配線、全パッドの番号・ネット名を収録。SVGでは配線やパッドにカーソルを載せてネット名を確認できる。重ね図ではベタを省略。
-
-[KiCadプロジェクト](rp2350ss-fg-16mm-slim3-fit.kicad_pro) · [回路図](rp2350ss-fg-16mm-slim3-fit.kicad_sch) · [PCB](rp2350ss-fg-16mm-slim3-fit.kicad_pcb) · [全4層SVG](RP2350ss-A2-16mm-all-copper-45deg.svg)
-
-[旧48.40 mm版の注釈付き回路図（KiCad）](annotated/rp2350ss-fg16-annotated.kicad_pro) · [旧版の高解像度PNG](annotated/rp2350ss-fg16-annotated.png)
+[KiCadプロジェクト](rp2350ss-fg-16mm-slim3-fit.kicad_pro) · [回路図の正本](rp2350ss-fg-16mm-slim3-fit.kicad_sch) · [PCB](rp2350ss-fg-16mm-slim3-fit.kicad_pcb) · [配線レビュー記録](ROUTING-REVIEW.md)
 
 **全長版は初回試作用のデータを作成済み。JLCPCBのCAM・PCBA承認と実機検証は未実施。**
 [発注前の確認・製造指定](manufacturing/ORDER-NOTES.md) · [公式回路を参照した電気レビュー](manufacturing/ELECTRICAL-REVIEW.md)
@@ -43,4 +37,4 @@
 
 旧切断候補35.67 mmから1ピッチ上げた33.13 mmを維持。C23ランドの切断端距離を0.22→0.33 mmに改善。別に作成した短縮PCBはDRC・未接続0、26穴・GPIO 21本。最も近い配線は切断端から約0.305 mm（SE_VCC）。これは切断公差や手加工の安全性を保証しない。GP11–14、外部SWD、BOOTSEL、リセット等がなくなるため、初回は全長版で検証する。User.Drawingsの候補線は全長版のGerber外形に含まれない。
 
-[14.8 mm版](../14.8mm/README.md) · [圧縮時の比較図（履歴）](RP2350ss-A2-16mm-compact-comparison.svg)（当時の版の比較図）
+[14.8 mm版](../14.8mm/README.md)
