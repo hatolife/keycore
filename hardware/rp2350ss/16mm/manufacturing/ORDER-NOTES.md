@@ -2,11 +2,11 @@
 
 **この一式は基板データの検証済み候補です。発注済み・JLCPCB承認済み・実機合格ではありません。** 初回は切断しない全長版（16.00 × 40.78 mm）を推奨。短縮版には外部デバッグ・リセット・BOOTSELがないため、別評価とする。
 
-GerberはPCB blob `e9df0ffd137a219b216b93bbf428405dd315e26a` に対応するものを使用する。48.40 mm版のGerberと部品座標は使用しない。必ず40.78 mm・4層配線レビュー後の版の同じセットを使用する。 試作キット内の同じ版のCPL・VIA-FILL.csvを使用する。
+GerberはPCB blob `b160dd57a9c037d990d25a5507817e2bd55ebeb4` に対応するものを使用する。48.40 mm版のGerberと部品座標は使用しない。必ず40.78 mm・4層配線レビュー後の版の同じセットを使用する。 試作キット内の同じ版のCPL・VIA-FILL.csvを使用する。
 
 ## Fab notes (English, for the engineering review)
 - 4-layer rigid FR-4, 1.60 mm nominal finished board, green mask, 1 oz outer / 0.5 oz inner copper, ENIG preferred. Use the JLC04161H-3313 stack-up (.0994 mm dielectric between outer and adjacent inner copper, 1.265 mm core dielectric) or confirm any proposed substitution. This request does not assert verified controlled impedance.
-- All **Ø0.20 mm through vias only**: plated, filled, planarized and copper-capped, IPC-4761 Type VII, nonconductive epoxy. There are 128, listed by X/Y in [VIA-FILL.csv](VIA-FILL.csv). Coordinates use the Gerber/Excellon origin and Y convention. The current layout includes 2 vias whose drill crosses a top SMT paste aperture in the KiCad geometry check: ordinary tenting or solder-mask plugging is insufficient. **Do not fill** the 32 Ø1.00 mm through holes or the four 0.60-mm-wide plated shell slots. Confirm production files before manufacturing.
+- All **Ø0.20 mm through vias only**: plated, filled, planarized and copper-capped, IPC-4761 Type VII, nonconductive epoxy. There are 129, listed by X/Y in [VIA-FILL.csv](VIA-FILL.csv). Coordinates use the Gerber/Excellon origin and Y convention. The current layout includes 2 vias whose drill crosses a top SMT paste aperture in the KiCad geometry check: ordinary tenting or solder-mask plugging is insufficient. **Do not fill** the 32 Ø1.00 mm through holes or the four 0.60-mm-wide plated shell slots. Confirm production files before manufacturing.
 - CNC route Edge.Cuts. USB-C recess: width 9.20 mm, central depth 6.50 mm, two R0.40 corner reliefs, max depth 6.90 mm. Keep the slots plated and route the recess (no V-score). Confirm the 0.8 mm routing tool / R0.40 relief and actual FG housing fit. No edge plating. The top is the only assembly side.
 
 ## 発注前チェック

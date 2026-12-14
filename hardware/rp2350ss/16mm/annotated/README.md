@@ -9,6 +9,6 @@
 ```sh
 python3 annotate.py ../rp2350ss-fg-16mm-slim3-fit.kicad_sch rp2350ss-fg16-annotated.kicad_sch
 kicad-cli sch erc --exit-code-violations -o /tmp/rp2350ss-fg16-annotated-erc.rpt rp2350ss-fg16-annotated.kicad_sch
-kicad-cli sch export svg --exclude-drawing-sheet -o . rp2350ss-fg16-annotated.kicad_sch
+kicad-cli sch export svg -o . rp2350ss-fg16-annotated.kicad_sch
 inkscape rp2350ss-fg16-annotated.svg --export-width=8800 --export-filename=rp2350ss-fg16-annotated.png
 ```
