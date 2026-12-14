@@ -18,6 +18,7 @@ VARIANTS = (
 LAYERS = (k.F_Cu, k.In1_Cu, k.In2_Cu, k.B_Cu)
 NAMES = dict(zip(LAYERS, ('A · F.Cu', 'B · In1.Cu', 'C · In2.Cu', 'D · B.Cu')))
 COLORS = dict(zip(LAYERS, ('#ef6e80', '#67d2a3', '#ffc36a', '#78bafa')))
+POUR_COLORS = {'GND': '#39635d', '3V3': '#625943'}
 BOARD = '#153b34'
 DARK = '#0b211f'
 
@@ -114,6 +115,22 @@ class Drawing:
              z.GetDoNotAllowZoneFills(), z.GetDoNotAllowFootprints())
             for z in b.Zones() if z.GetIsRuleArea() and z.HasKeepoutParametersSet()
         ]
+
+    def saved_pours(self, layer):
+        # Draw stored copper, not zone boundaries or keepouts.
+        out = []
+        for z in self.board.Zones():
+            if z.GetIsRuleArea() or not z.IsOnLayer(layer):
+                continue
+            shape = poly_path(z.GetFilledPolysList(layer))
+            if not shape:
+                continue
+            net = z.GetNetname()
+            color = POUR_COLORS.get(net, '#52556d')
+            title = escape(f'{self.board.GetLayerName(layer)} · saved {net} copper pour')
+            out.append(f'<path class="saved-pour" data-net="{escape(net)}" d="{shape}" '
+                       f'fill="{color}" fill-rule="evenodd"><title>{title}</title></path>')
+        return ''.join(out)
 
     def grid(self):
         out=[]
@@ -348,7 +365,7 @@ class Drawing:
             layer=None if top else active[0]
             copper=(f'<path d="{self.outline}" fill="{BOARD}" stroke="#85a59a" '
                     'stroke-width=".054" fill-rule="evenodd"/>'
-                    +'<g clip-path="url(#board-edge)">'+self.grid()
+                    +'<g clip-path="url(#board-edge)">'+('' if top else self.saved_pours(layer))+self.grid()
                     +self.draw_tracks(active)+self.via_shapes()+self.pads(top,layer)+'</g>')
             # Keepouts can cross the edge, including milled material beneath J1.
             overlay=self.assembly_parts() if top else self.keepouts(layer)
@@ -373,20 +390,26 @@ def render(source, out, title, png, only_top=False, detailed=False):
     w=2*margin+len(panels)*d.w+(len(panels)-1)*gap
     h=top+d.h+1.18
     label_space='All four layers overlaid' if only_top else 'All views from the front'
+    copper_panels = detailed and not only_top
+    fill_desc = ('Saved zone copper is drawn in the individual layer panels; Top assembly omits the fills.'
+                 if copper_panels else 'Plane fills are hidden for visibility.')
     doc=[
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w*42:.0f}" height="{h*42:.0f}" viewBox="0 0 {w} {h}" role="img">',
         f'<title>RP2350ss {escape(title)} | Direct labels</title>',
-        '<desc>Component references and pad/net names are printed on the board. Each copper panel labels its traces. Plane fills are hidden for visibility. Not for fabrication.</desc>',
+        f'<desc>Component references and pad/net names are printed on the board. Each copper panel labels its traces. {fill_desc} Not for fabrication.</desc>',
         f'<defs><clipPath id="board-edge"><path d="{d.outline}" clip-rule="evenodd"/></clipPath></defs>',
         '<rect width="100%" height="100%" fill="#eef3f0"/>',
         '<g font-family="DejaVu Sans,sans-serif">',
         txt(margin,1.52,'RP2350ss / '+title,fit('RP2350ss / '+title,w-2*margin,.89),'#142d2a',anchor='start',bold=True),
         txt(margin,2.55,f'PCB {blob}  ·  {label_space}',.35,'#33564d',anchor='start'),
-        txt(margin,3.34,'Plane fills hidden · NC = unconnected pad · Not for fabrication',.32,'#33564d',anchor='start'),
+        txt(margin,3.34,('Saved pours in A–D where present · Top assembly omits pours · NC = unconnected pad · Not for fabrication' if copper_panels else 'Plane fills hidden · NC = unconnected pad · Not for fabrication'),.32,'#33564d',anchor='start'),
     ]
     if detailed and not only_top:
         legend = 'Dashed: J1 no tracks/vias/pours · L1 no copper · X1 no tracks (pink)'
-        doc.append(txt(margin,4.02,legend,.31,'#33564d',anchor='start'))
+        for offset, net in ((0,'GND'),(3.5,'3V3')):
+            doc.append(f'<rect x="{margin+offset}" y="3.76" width=".44" height=".29" fill="{POUR_COLORS[net]}"/>')
+            doc.append(txt(margin+offset+.61,4.02,net+' pour',.31,'#33564d',anchor='start'))
+        doc.append(txt(margin+8.1,4.02,legend,.31,'#33564d',anchor='start'))
     for i,(name,layers) in enumerate(panels):
         x=margin+i*(d.w+gap)
         doc.append(txt(x+d.w/2,5.03,name,.55,'#142d2a',bold=True))

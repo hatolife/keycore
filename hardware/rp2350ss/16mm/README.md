@@ -1,8 +1,8 @@
 # RP2350ss Astra A2 / FG 16 mm
 
-**現行PCBの配線・線幅**: [4層レビュー・変更前後](ROUTING-REVIEW.md)。全834区間・128ビアを点検し、733区間・127ビアに整理。全長版のDRC・未接続・回路図不一致・ERC、および短縮モデルのDRC・未接続は各0件。[画像レビュー前後](RP2350ss-FG-16mm-visual-review.png)ではR15中央配置とSW周辺の変更を拡大表示。
+**現行PCBの配線・線幅**: [4層レビュー・変更前後](ROUTING-REVIEW.md)。全834区間・128ビアを点検し、734区間・127ビアに整理。全長版のDRC・未接続・回路図不一致・ERC、および短縮モデルのDRC・未接続は各0件。[画像レビュー前後](RP2350ss-FG-16mm-visual-review.png)ではR15中央配置とSW周辺の変更を拡大表示。
 
-図中に名前を直接表示: 上面組立図 [SVG](RP2350ss-FG-16mm-direct-top.svg) / [PNG](RP2350ss-FG-16mm-direct-top.png)、上面＋全4銅層 [SVG](RP2350ss-FG-16mm-direct-layers.svg) / [PNG](RP2350ss-FG-16mm-direct-layers.png)。部品番号は部品のそば、端子番号とネット名はパッド内、配線のネット名は線に沿って表示。短い配線の完全なネット名はSVG内の配線要素にも保持。重ね図・層別図ともベタを省略。Top Assemblyは部品外形付き、A層は表面パッド付き。各層の禁止領域は破線で表示。
+図中に名前を直接表示: 上面組立図 [SVG](RP2350ss-FG-16mm-direct-top.svg) / [PNG](RP2350ss-FG-16mm-direct-top.png)、上面＋全4銅層 [SVG](RP2350ss-FG-16mm-direct-layers.svg) / [PNG](RP2350ss-FG-16mm-direct-layers.png)。部品番号は部品のそば、端子番号とネット名はパッド内、配線のネット名は線に沿って表示。短い配線の完全なネット名はSVG内の配線要素にも保持。Top Assemblyではベタを省略し、層別図では保存済みベタを表示（B・DはGND、Cは3.3 V、Aはベタなし）。Top Assemblyは部品外形付き、A層は表面パッド付き。各層の禁止領域は破線で表示。
 
 層別配線グリッド: [SVG](RP2350ss-FG-16mm-layers-grid.svg) / [高解像度 PNG](RP2350ss-FG-16mm-layers-grid.png)。上面組立図・4銅層を同じ向きで表示。
 

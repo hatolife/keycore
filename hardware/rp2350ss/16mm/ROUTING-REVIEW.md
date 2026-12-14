@@ -28,3 +28,10 @@ PCB blob `6016d3cac5116d3d8a830e349529deb16b9f3cd5`。A層の USB_VBUS、USB_D_P
 [変更前後の拡大図（PNG）](RP2350ss-FG-16mm-visual-review.png) / [SVG](RP2350ss-FG-16mm-visual-review.svg)。
 PCB blob `6016d3c` → `dc7337031729f39fa57d899b91cb98e7eb1e6fe6`。D1.2の不要なVBUS枝線を除去。U2.9のGNDビアは維持して直結し、C7周辺の電源・GNDビアを縦に整列。R15は基板幅の中心 X=57.40 mm に置き、SW1/SW2のGND配線・ビアを左右対称化。BOOTSELは層を切り替えるが、RESET_SWは表面でつながるのでビアは追加しない。
 配線747→733区間、871.914→869.801 mm。ビア127個、GNDベタの分割数・USB信号の配線・基板外形はそのまま。DRC/ERC・未接続・回路図不一致・短縮モデルのDRC/未接続はいずれも0件。発注にはこの版のGerber、CPLおよびビア座標を使用すること。
+
+## 水晶・QSPIの帰路とベタ表示
+
+[水晶直下の比較図（PNG）](RP2350ss-FG-16mm-crystal-return.png) / [SVG](RP2350ss-FG-16mm-crystal-return.svg)。
+PCB blob `dc73370` → `731c6388499f5310087e1ae5eee10046492dbc32`。GP15の段差をなくし、水晶配線から離してBのGND被覆を改善。配線中心線の直下にベタがない長さは、XIN 1.902→1.393 mm、XOUT 0.208→0 mm、XTAL_OUT 0.568→0 mm。QSPI_SD3のC層直下のDのGND欠落は1.848→1.383 mm。QSPI_CS（QSPI_SS）のD層分岐直下のCの3.3 Vベタ欠落は合計9.093→8.093 mm。いずれも幾何学的な投影であり、信号品質やインピーダンス測定ではない。
+
+GP11〜14、USB D+/D−の実配線、B層GNDの橋渡し、部品座標、127ビアの座標・寸法は維持。GP11/12のD層移設案はGND分割が増えるため、J1側D+の変更案は隣接GNDの幅が狭くなるため不採用。DRC、ERC、未接続、回路図不一致0件。direct層別図には保存済みのベタを表示し、Top Assemblyではベタを省略。
