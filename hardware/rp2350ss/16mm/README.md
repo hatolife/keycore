@@ -1,5 +1,7 @@
 # RP2350ss Astra A2 / FG 16 mm
 
+層別配線グリッド: [SVG](RP2350ss-FG-16mm-layers-grid.svg) / [高解像度 PNG](RP2350ss-FG-16mm-layers-grid.png)。上面組立図・4銅層を同じ向きで表示。
+
 [KiCadプロジェクト](rp2350ss-fg-16mm-slim3-fit.kicad_pro) · [回路図](rp2350ss-fg-16mm-slim3-fit.kicad_sch) · [PCB](rp2350ss-fg-16mm-slim3-fit.kicad_pcb) · [全4層SVG](RP2350ss-A2-16mm-all-copper-45deg.svg)
 
 [旧48.40 mm版の注釈付き回路図（KiCad）](annotated/rp2350ss-fg16-annotated.kicad_pro) · [旧版の高解像度PNG](annotated/rp2350ss-fg16-annotated.png)
