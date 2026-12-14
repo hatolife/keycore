@@ -1,0 +1,12 @@
+1 J1-fitted 50 placements; 213 paste apertures; 128 via fill; 4 plated slots; 23 separate NPTH; closed noncrossing profile
+1 J1-omitted 49 placements; 201 paste apertures; 128 via fill; 4 plated slots; 23 separate NPTH; closed noncrossing profile
+2 J1-fitted 100 placements; 426 paste apertures; 256 via fill; 8 plated slots; 43 separate NPTH; closed noncrossing profile
+2 J1-omitted 98 placements; 402 paste apertures; 256 via fill; 8 plated slots; 43 separate NPTH; closed noncrossing profile
+3 J1-fitted 150 placements; 639 paste apertures; 384 via fill; 12 plated slots; 63 separate NPTH; closed noncrossing profile
+3 J1-omitted 147 placements; 603 paste apertures; 384 via fill; 12 plated slots; 63 separate NPTH; closed noncrossing profile
+4 J1-fitted 200 placements; 852 paste apertures; 512 via fill; 16 plated slots; 83 separate NPTH; closed noncrossing profile
+4 J1-omitted 196 placements; 804 paste apertures; 512 via fill; 16 plated slots; 83 separate NPTH; closed noncrossing profile
+PASS: all four panel sizes and both stencil variants
+
+KiCad 10.0.8 nominal child board: DRC=0, unconnected=0, schematic parity=0, ERC=0.
+No vendor CAM or physical validation.
