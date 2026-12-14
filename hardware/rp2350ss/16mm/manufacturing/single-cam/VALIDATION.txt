@@ -1,7 +1,7 @@
 PASS: native 16.00 × 40.78 mm outline with two R0.40 arcs; no panel, tooling holes or rails.
 PASS: 4 copper layers; 127 × Ø0.20 mm via drills, 32 × header holes, 4 × plated J1 slots, 0 NPTH.
 PASS: 50 BOM/CPL placements; 213 F.Paste flashes including J1 × 12. Removed {'C20': 2, 'C21': 2, 'D2': 4}.
-PASS: KiCad strict DRC/ERC/parity/unconnected all 0. All 127 via drills outside nominal front paste and mask openings.
-U3.9: 0.0245 → 0.1395 mm nominal drill-to-front-mask / paste aperture. U3 shifted +0.140 mm; SDA via shifted +0.025 mm in KiCad Y.
-Remaining close nominal positions: U1.32 0.0420 mm at an SMT opening; unsoldered TP row 0.0300 mm at mask openings. No vendor approval.
-Board: 3dbd44b5654279233470b4fe2f715cf801ef2322
+PASS: KiCad strict DRC/ERC/parity/unconnected all 0. All 127 via drills outside nominal front paste and mask apertures.
+U1.32 nominal drill-to-mask/paste: 0.0420 → 0.1350 mm. U3.9 remains 0.1395 mm. Only C26 shifts in CPL, +0.130 mm on X.
+Remaining minimum SMT nominal gap 0.070 mm at C18.1 and R12.1; unpopulated TP mask gap 0.030 mm. Vendor approval still required.
+Board: 20870f177cb1ab19147fe62f43749e72c4f1f77c
