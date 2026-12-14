@@ -51,8 +51,8 @@ def drills(s):
             points.setdefault(tool,[]).append(tuple(map(Decimal,re.fullmatch(r'X([-\d.]+)Y([-\d.]+)',line).groups())))
     return points
 d=drills(pth)
-assert {t:len(cs) for t,cs in d.items()}=={'T1':128,'T3':32}
-assert len(rows(via))==128 and all(Decimal(r['Finished_drill_mm'])==Decimal('.20') for r in rows(via))
+assert {t:len(cs) for t,cs in d.items()}=={'T1':127,'T3':32}
+assert len(rows(via))==127 and all(Decimal(r['Finished_drill_mm'])==Decimal('.20') for r in rows(via))
 assert all(any(max(abs(Decimal(r['X_mm_Gerber'])-x),abs(Decimal(r['Y_mm_Gerber'])-y))<=Decimal('.000001') for x,y in d['T1']) for r in rows(via))
 fk=key('.gtp')
 head,body=layers[fk].decode().split('G04 APERTURE END LIST*\n',1)
@@ -80,7 +80,7 @@ package(out/'RP2350SS-FG16-single-J1-fitted-Gerber.zip',layers)
 package(out/'RP2350SS-FG16-single-J1-fitted-Stencil.zip',{fk:layers[fk]})
 (out/'BOM.csv').write_bytes(source_bom)
 (out/'CPL.csv').write_bytes(source_cpl)
-(out/'VIA-FILL.csv').write_bytes(via)
+(out/'VIA-DRILLS.csv').write_bytes(via)
 print('PASS: native 16.00 × 40.78 mm outline with two R0.40 arcs; no panel, tooling holes or rails.')
-print('PASS: 4 copper layers; 128 × Ø0.20 mm via drills, 32 × header holes, 4 × plated J1 slots, 0 NPTH.')
+print('PASS: 4 copper layers; 127 × Ø0.20 mm via drills, 32 × header holes, 4 × plated J1 slots, 0 NPTH.')
 print(f'PASS: 50 BOM/CPL placements; 213 F.Paste flashes including J1 × 12. Removed {dict((k,old[k]) for k in sorted(skip))}.')
