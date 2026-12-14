@@ -1,0 +1,7 @@
+PASS: native 16.00 × 40.78 mm outline with two R0.40 arcs; no panel, tooling holes or rails.
+PASS: 4 copper layers; 127 × Ø0.20 mm via drills, 32 × header holes, 4 × plated J1 slots, 0 NPTH.
+PASS: 51 BOM/CPL placements; 217 F.Paste flashes including J1 × 12 and D2 × 4. Removed {'C20': 2, 'C21': 2}.
+D2 pinout matches Worldsemi: 1 DOUT (not connected), 2 GND, 3 DIN (LED_DIN), 4 VDD (3V3).
+D2 CPL from canonical KiCad pos with DNP included: Top, X52.620, Y-81.420 mm, 90.0 degrees.
+Same PCB 20870f1. Four D2 paste apertures added; all other Gerber layers and drill files byte-identical. C20/C21 remain DNP.
+Supply range is not guaranteed on the existing 3.3 V rail. Assembly is for pilot evaluation only; CAM and availability unconfirmed.

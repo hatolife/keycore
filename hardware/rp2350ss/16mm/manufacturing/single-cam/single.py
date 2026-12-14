@@ -8,6 +8,7 @@ from pathlib import Path
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('source',type=Path)
 p.add_argument('output',type=Path)
+p.add_argument('--fit-d2',action='store_true',help='assemble D2 for pilot evaluation; keep C20/C21 unpopulated')
 args=p.parse_args()
 out=args.output
 out.mkdir(parents=True,exist_ok=True)
@@ -26,10 +27,19 @@ with zipfile.ZipFile(args.source) as z:
     via=z.read('review/VIA-FILL.csv')
 # The legacy filename says “wave”; actual J1 process selection is a CAM decision.
 def rows(data): return list(csv.DictReader(io.StringIO(data.decode('utf-8-sig'))))
+if args.fit_d2:
+    # Position was exported without --exclude-dnp from PCB 20870f1. The
+    # legacy source variant intentionally has D2 marked DNP in KiCad.
+    def append_csv(data,row):
+        f=io.StringIO(newline='')
+        csv.writer(f).writerow(row)
+        return data+f.getvalue().encode('utf-8')
+    source_bom=append_csv(source_bom,['WS2812B-2020-V6 — Worldsemi','D2','LED-2020','C52917434'])
+    source_cpl=append_csv(source_cpl,['D2','52.620000','-81.420000','Top','90.0'])
 refs=[r['Designator'] for r in rows(source_cpl)]
 bom={r for row in rows(source_bom) for r in row['Designator'].split(',')}
-skip={'D2','C20','C21'}
-assert len(refs)==len(set(refs))==50 and set(refs)==bom and 'J1' in bom and not skip & bom
+skip={'C20','C21'} | (set() if args.fit_d2 else {'D2'})
+assert len(refs)==len(set(refs))==(51 if args.fit_d2 else 50) and set(refs)==bom and 'J1' in bom and not skip & bom
 assert all(row['Layer']=='Top' for row in rows(source_cpl))
 assert len(layers)==13
 def key(suffix):
@@ -72,15 +82,21 @@ for line in body.splitlines(keepends=True):
         current=None
         if omit: continue
     keep.append(line)
-assert set(new)==bom and new['J1']==12 and sum(new.values())==213
+assert set(new)==bom and new['J1']==12 and sum(new.values())==(217 if args.fit_d2 else 213)
+assert new['D2']==(4 if args.fit_d2 else 0)
+if args.fit_d2:
+    corners={(int(x),int(y)) for ref,_,line in after if ref=='D2'
+             for x,y in [re.fullmatch(r'X(-?\d+)Y(-?\d+)D03\*\n',line).groups()]}
+    assert corners=={(52070000,-80505000),(53170000,-80505000),(52070000,-82335000),(53170000,-82335000)}
 assert before!=after and after==[x for x in before if x[0] not in skip]
 assert {r for r in old if r not in new}==skip
 layers[fk]=(head+'G04 APERTURE END LIST*\n'+''.join(keep)).encode()
-package(out/'RP2350SS-FG16-single-J1-fitted-Gerber.zip',layers)
-package(out/'RP2350SS-FG16-single-J1-fitted-Stencil.zip',{fk:layers[fk]})
+base='RP2350SS-FG16-single-J1-fitted'+('-D2-fitted' if args.fit_d2 else '')
+package(out/(base+'-Gerber.zip'),layers)
+package(out/(base+'-Stencil.zip'),{fk:layers[fk]})
 (out/'BOM.csv').write_bytes(source_bom)
 (out/'CPL.csv').write_bytes(source_cpl)
 (out/'VIA-DRILLS.csv').write_bytes(via)
 print('PASS: native 16.00 × 40.78 mm outline with two R0.40 arcs; no panel, tooling holes or rails.')
 print('PASS: 4 copper layers; 127 × Ø0.20 mm via drills, 32 × header holes, 4 × plated J1 slots, 0 NPTH.')
-print(f'PASS: 50 BOM/CPL placements; 213 F.Paste flashes including J1 × 12. Removed {dict((k,old[k]) for k in sorted(skip))}.')
+print(f'PASS: {len(refs)} BOM/CPL placements; {sum(new.values())} F.Paste flashes including J1 × 12 and D2 × {new['D2']}. Removed {dict((k,old[k]) for k in sorted(skip))}.')
