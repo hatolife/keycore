@@ -26,6 +26,10 @@ def replace(ref, name, value, pos):
 def pin(ref,i,layer=None):
     q=[p for p in fps[ref].Pads() if p.GetNumber()==i and (layer is None or p.IsOnLayer(layer))]
     assert len(q)==1,(ref,i,layer);return xy(q[0].GetPosition())
+def u2(num, rear=False):
+    q=sorted((xy(p.GetPosition()) for p in fps['U1'].Pads() if p.GetNumber()==num), key=lambda q:q[1])
+    assert len(q)==2
+    return q[int(rear)]
 def wire(net,lay,*points,width=.24):
     for p,q in zip(points,points[1:]):
         if p==q:continue
@@ -35,29 +39,40 @@ def via(net,pt):
     t=k.PCB_VIA(b);t.SetPosition(v(*pt));t.SetViaType(k.VIATYPE_THROUGH);t.SetLayerPair(k.F_Cu,k.B_Cu)
     t.SetWidth(k.FromMM(.64));t.SetDrill(k.FromMM(.30));t.SetNet(nets[net]);b.Add(t)
 F,B=k.F_Cu,k.B_Cu
-m=replace('U1','RP2350SS_FG16_Trim33_Parallel','RP2350SS FG16 Trim 33.13 mm',(53.25,36.40))
+m=replace('U1','RP2350SS_FG16_Trim33_Reversible','RP2350SS FG16 Trim 33.13 mm',(53.25,36.40))
 pinmap={'L01':'col_6','R02':'col_5','L03':'col_4','L04':'col_3','L05':'col_2','L07':'GND','R06':'col_1',
         'R01':'VCC','L13':'data','R07':'row_1','R09':'row_2','R11':'row_3','R13':'row_4'}
 with (here/'interface.csv').open() as fp:
     module_net={r['Carrier pad']:r['Module net'] for r in csv.DictReader(fp)}
 for pad in m.Pads():
     pn=pad.GetNumber()
+    if not pn:continue
     name=pinmap.get(pn,f'unconnected-(U1-{module_net[pn]}-Pad{pn})')
     if name not in nets:
         net=k.NETINFO_ITEM(b,name);b.Add(net);nets[name]=net
     pad.SetNet(nets[name])
-assert len(m.Pads())==26
+assert len(m.Pads())==52
 m.Reference().SetVisible(False)
-for ref in ('JP1','JP2','JP3','JP4'):b.RemoveNative(fps.pop(ref))
+# Four open solder bridges. Select the pair on the jack's fitted face.
+for ref, ctr in {'JP1':(49.65,73.116786),'JP2':(49.65,77.516786),
+                 'JP3':(49.65,77.516786),'JP4':(49.65,73.116786)}.items():
+    f=fps[ref]
+    f.SetOrientationDegrees(0)
+    f.SetPosition(v(*ctr))
+    one=next(p for p in f.Pads() if p.GetNumber()=='1')
+    if one.GetPosition().x>f.GetPosition().x:
+        f.SetOrientationDegrees(180)
+    if ref in ('JP2','JP4'):
+        one.SetNet(nets['jumper_sleeve' if ref=='JP2' else 'jumper_tip'])
 j=replace('J1','TRRS_MJ-4PP-9_Reversible','MJ-4PP-9',(34.881,75.316786))
 desc=j.GetField(k.FIELD_T_DESCRIPTION)
 if desc:desc.SetText('Audio Jack, 4 Poles (TRRS)')
-jmap={'R1':'data','R2':'VCC','T':'GND','S':'GND'}
+jmap={'R1':'data','R2':'unconnected-(J1-PadR2)','T':'jumper_tip','S':'jumper_sleeve'}
 for pad in j.Pads():
     if pad.GetNumber():pad.SetNet(nets[jmap[pad.GetNumber()]])
 for lay in (k.F_SilkS,k.B_SilkS):
-    note=k.PCB_TEXT(b);note.SetLayer(lay);note.SetPosition(v(42.2,81.8))
-    note.SetText('TRRS GDVG');note.SetTextSize(v(.85,.85));note.SetTextThickness(k.FromMM(.14))
+    note=k.PCB_TEXT(b);note.SetLayer(lay);note.SetPosition(v(43.4,83.5))
+    note.SetText('TRRS VD-G / '+('JP1+JP2' if lay==k.F_SilkS else 'JP3+JP4'));note.SetTextSize(v(.85,.85));note.SetTextThickness(k.FromMM(.14))
     note.SetMirrored(lay==k.B_SilkS);b.Add(note)
 # The original switch and diode geometries are unchanged. Transfer legacy
 # graphics that clip soldermask to the matching fabrication layer.
@@ -85,7 +100,7 @@ for f in b.GetFootprints():
                 ls=pd.GetLayerSet()
                 for layer in (k.F_Mask,k.B_Mask,k.F_Paste,k.B_Paste):ls.RemoveLayer(layer)
                 pd.SetLayerSet(ls)
-    if f.GetReference() in ('SW1','D1','H1'):
+    if f.GetReference() in ('SW1','D1','JP1','H1'):
         legacy_fps[fpname]=f
 if a.refresh_footprints:
     plugin=k.PCB_IO_KICAD_SEXPR()
