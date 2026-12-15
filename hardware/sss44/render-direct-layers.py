@@ -31,6 +31,8 @@ def top_parts(rear=False):
             out.append(f'<rect class="trrs-body" x="{lx}" y="{ty}" width="{rx-lx}" height="{by-ty}" fill="#b99c68" fill-opacity=".29" stroke="#b99c68" stroke-width=".20"><title>J1 · MJ-4PP-9 · same position on both faces · populate one</title></rect>')
             out.append(r.txt(lx+2.5,ty-.65,'J1 · MJ-4PP-9',.67,'#ffeac0',anchor='start',bold=True,halo=r.BOARD))
             out.append(r.txt(lx+2.5,by+1.5,'T / R1 / R2 / S:  VCC / DATA / NC / GND',.53,'#ffeac0',anchor='start',halo=r.BOARD))
+            pick='RIGHT DESK: CLOSE JP3 + JP4' if rear else 'LEFT DESK: CLOSE JP1 + JP2'
+            out.append(r.txt(lx+3,by+5.6,pick,.84,'#ffeac0',anchor='start',bold=True,halo=r.BOARD))
         elif n=='U1':
             fl=k.B_Fab if rear else k.F_Fab
             x,y=(x-2.54,y+1.27) if rear else (x,y)
@@ -110,7 +112,7 @@ doc=[f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="9600
      r.txt(m,6.1,'sss44 / RP2350SS FG16',3.65,'#142d2a',anchor='start',bold=True),
      r.txt(m,10.2,'ROUTED PROTOTYPE · PCB FIT / POWER TEST PENDING · PCB '+blob,1.65,'#805128',anchor='start',bold=True),
      r.txt(m,13.3,'All views from front · 16 × 33.13 mm module · 26 holes per face · CAD views from front · rear assembly shown through PCB',1.35,'#33564d',anchor='start')]
-for i,(name,act) in enumerate((('Front Assembly',layers),('Rear Assembly · projection',layers),('A · F.Cu',(k.F_Cu,)),('B · B.Cu',(k.B_Cu,)))):
+for i,(name,act) in enumerate((('Front Assembly · LEFT desk side',layers),('Rear Assembly · RIGHT desk side',layers),('A · F.Cu',(k.F_Cu,)),('B · B.Cu',(k.B_Cu,)))):
     x=m+i*(d.w+gap)
     doc.extend((r.txt(x+d.w/2,18.65,name,2.12,'#142d2a',bold=True),
                 f'<g transform="translate({x} {top}) translate({-d.x} {-d.y})">{panel(i<2,act,i==1)}</g>'))

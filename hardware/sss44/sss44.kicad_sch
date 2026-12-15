@@ -7662,4 +7662,4 @@
 		)
 	)
 	(embedded_fonts no)
-(text "TRRS: close JP1+JP2 (front) OR JP3+JP4 (back), never both." (at 218.44 167.64 0) (effects (font (size 1.27 1.27))) (uuid "e08674ed-eb33-558d-8470-6a97e8bac121")))
+(text "TRRS: desk side only. LEFT (F): JP1+JP2. RIGHT (B): JP3+JP4." (at 218.44 167.64 0) (effects (font (size 1.27 1.27))) (uuid "e08674ed-eb33-558d-8470-6a97e8bac121")))

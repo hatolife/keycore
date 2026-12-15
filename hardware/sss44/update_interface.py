@@ -105,7 +105,7 @@ ncs='\n'.join(f'(no_connect (at {ix+x:.2f} {iy-y:.2f}) (uuid "{uid(k+"-nc")}"))'
 edits=[(lib.lo,lib.hi,sym(libid)),(inst.lo,inst.hi,inst_text+'\n'+ncs)]+[(it.lo,it.hi,'') for it in removed_ncs]
 # Preserve old SS44's TRRS and solder-bridge nets. Insert an assembly
 # note without selecting either face electrically on the schematic.
-edits.append((tree.hi-1,tree.hi-1,f'(text "TRRS: close JP1+JP2 (front) OR JP3+JP4 (back), never both." (at 218.44 167.64 0) (effects (font (size 1.27 1.27))) (uuid "{uid("J1-FACE-NOTE")}"))'))
+edits.append((tree.hi-1,tree.hi-1,f'(text "TRRS: desk side only. LEFT (F): JP1+JP2. RIGHT (B): JP3+JP4." (at 218.44 167.64 0) (effects (font (size 1.27 1.27))) (uuid "{uid("J1-FACE-NOTE")}"))'))
 # Two bridges on the populated face: exchange the legacy GND selectors'
 # physical-slot labels, retaining their UUIDs and symbol/footprint identity.
 for n in tree.children('global_label'):

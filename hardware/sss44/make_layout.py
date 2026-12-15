@@ -70,10 +70,21 @@ if desc:desc.SetText('Audio Jack, 4 Poles (TRRS)')
 jmap={'R1':'data','R2':'unconnected-(J1-PadR2)','T':'jumper_tip','S':'jumper_sleeve'}
 for pad in j.Pads():
     if pad.GetNumber():pad.SetNet(nets[jmap[pad.GetNumber()]])
-for lay in (k.F_SilkS,k.B_SilkS):
-    note=k.PCB_TEXT(b);note.SetLayer(lay);note.SetPosition(v(43.4,83.5))
-    note.SetText('TRRS VD-G / '+('JP1+JP2' if lay==k.F_SilkS else 'JP3+JP4'));note.SetTextSize(v(.85,.85));note.SetTextThickness(k.FromMM(.14))
-    note.SetMirrored(lay==k.B_SilkS);b.Add(note)
+# Physical silkscreen reads upright from the desk side of each half.
+# The TRRS jack and both solder bridges are populated on that same face.
+def desk_silk(side, hand, top, bottom):
+    rear=(side==k.B_SilkS)
+    def label(tx,x,y,size):
+        t=k.PCB_TEXT(b);t.SetLayer(side);t.SetPosition(v(x,y))
+        t.SetText(tx);t.SetTextSize(v(size,size));t.SetTextThickness(k.FromMM(.14))
+        t.SetMirrored(rear);b.Add(t)
+    label(hand+' DESK: CLOSE '+str(top)+'+'+str(bottom),44.5,83.5,.86)
+    for ref in (top,bottom):
+        _,y=xy(fps['JP'+str(ref)].GetPosition())
+        label('JP'+str(ref),53.15,y,.92)
+    label('TRRS VD-G',42.0,86.4,.86)
+desk_silk(k.F_SilkS,'LEFT',1,2)
+desk_silk(k.B_SilkS,'RIGHT',3,4)
 # The original switch and diode geometries are unchanged. Transfer legacy
 # graphics that clip soldermask to the matching fabrication layer.
 legacy_fps={}
