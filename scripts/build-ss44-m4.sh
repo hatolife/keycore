@@ -2,7 +2,7 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 # M4受入候補は入力拡張・可変長履歴・独立スタックを同時に有効化する。
-# 初期版の既定構成は変更せず、実行時計測は利用者が選択する。
+# 初期版の既定構成は変更せず、RP2040専用の詳細計測は0118で凍結。
 if [ "$#" -ne 0 ]; then
 	printf 'Usage: sh scripts/build-ss44-m4.sh\n' >&2
 	exit 2

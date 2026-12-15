@@ -7,6 +7,11 @@ case "$mode" in
 	minimal|integrated) set -- -DENABLE_OATH_APP=OFF -DENABLE_OTP_APP=OFF -DFORCE_BUTTON_WAIT=ON -DDEBUG_APDU=0 ;;
 	*) printf 'Usage: %s [baseline|minimal|integrated]\n' "$0" >&2; exit 2 ;;
 esac
+# 凍結した詳細計測・故障注入の指定を通常版に読み替えない。
+if [ "${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}" != 0 ] || [ "${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES+x}" = x ]; then
+	printf 'RP2040 runtime memory evaluation is frozen (0118)\n' >&2
+	exit 2
+fi
 board=pico
 name="pico-$mode"
 # 外部ボードは通常のPico試作版とは別の出力先にする。
@@ -71,20 +76,15 @@ case "$ss44_compact" in
 		name="$name-compact-history" ;;
 	*) printf 'Invalid KEYCORE_SS44_COMPACT_HISTORY_PREVIEW\n' >&2; exit 2 ;;
 esac
-# 未評価のROSCはPico 1とSS44の明示評価版だけに接続する。
+# 単体のROSC評価は凍結。共通DRBGの供給・異常時停止を必要とする読取り専用Pico NCMに限る。
 entropy_eval=${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}
 case "$entropy_eval" in
 	0) ;;
-	1) [ "$mode" = minimal ] || [ "$mode" = integrated ] || { printf 'Entropy evaluation requires minimal or integrated mode\n' >&2; exit 2; }
-		[ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] || { printf 'Entropy evaluation requires no reserved Flash\n' >&2; exit 2; }
-		if [ -n "${KEYCORE_BOARD_DIR:-}" ]; then
-			[ "$board" = waveshare_rp2040_zero ] && [ "$KEYCORE_BOARD_DIR" = "$root/keyboards/ss44" ] && [ "${KEYCORE_SPLIT_RAW_EVIDENCE:-0}" = 1 ] || { printf 'Entropy evaluation requires the SS44 split v2 board\n' >&2; exit 2; }
-		else
-			[ "$board" = pico ] || { printf 'Entropy evaluation requires Pico 1\n' >&2; exit 2; }
-		fi
+	1) [ "$mode" = integrated ] && [ "$board" = pico ] && [ -z "${KEYCORE_BOARD_DIR:-}" ] &&
+		[ "${KEYCORE_MANAGER_NCM_PREVIEW:-0}" = 1 ] && [ "${KEYCORE_RESERVE_KEYMAP_FLASH:-0}" = 0 ] ||
+		{ printf 'Standalone RP2040 entropy evaluation is frozen (0118)\n' >&2; exit 2; }
 		set -- "$@" -DKEYCORE_ENTROPY_EXPERIMENTAL_ROSC=ON
-		name="$name-entropy-evaluation"
-		;;
+		name="$name-entropy-evaluation" ;;
 	*) printf 'Invalid KEYCORE_ENTROPY_EXPERIMENTAL_ROSC\n' >&2; exit 2 ;;
 esac
 # 外部分割ボードの生入力証拠版は通常版と別出力にする。
@@ -263,14 +263,6 @@ case "$stack_eval" in
 		name="$name-stack16-8" ;;
 	*) printf 'Invalid KEYCORE_RUNTIME_STACK_EVALUATION\n' >&2; exit 2 ;;
 esac
-# 実行時計測は拡張スタックを確保した隔離評価版だけに接続する。
-memory_eval=${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}
-case "$memory_eval" in
-	0) ;;
-	1) [ "$stack_eval" = 1 ] || { printf 'Runtime memory evaluation requires extended stacks\n' >&2; exit 2; }
-		name="$name-memory-evaluation" ;;
-	*) printf 'Invalid KEYCORE_RUNTIME_MEMORY_EVALUATION\n' >&2; exit 2 ;;
-esac
 # 前回のCMakeキャッシュや生成物を再利用しない。
 mkdir -p "$root/build"
 run=$(mktemp -d "$root/build/$name.XXXXXX")
@@ -332,15 +324,12 @@ fi
 if [ "$usb_completion" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_USB_COMPLETION=ON; fi
 if [ "$ram_config" = 1 ] || [ "$ss44_presence" = 1 ]; then python3 "$root/scripts/stage-ss44-ram.py" "$source"; fi
 if [ "$write_save" = 1 ]; then set -- "$@" -DKEYCORE_EXPERIMENTAL_SAVE_WRITE=ON; fi
-# GCCの関数単位フレーム情報を明示評価時だけ生成する。実行時ピークとは別に扱う。
-if [ "$memory_eval" = 1 ]; then
-	python3 "$root/scripts/stage-runtime-oom.py" "$source"
-	python3 "$root/scripts/stage-runtime-memory.py" "$source"
-	set -- "$@" "-DKEYCORE_RUNTIME_HEAP_BUDGET_BYTES=${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES-270336}"
-elif [ "${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES+x}" = x ]; then
-	printf 'Heap budget requires runtime memory evaluation\n' >&2
-	exit 2
+# 独立スタック版は詳細計測に依存せず、検証済みの失敗処理と固定USB領域を使う。
+if [ "$stack_eval" = 1 ]; then
+	python3 "$root/scripts/stage-runtime-oom.py" "$source" --recoverable
+	python3 "$root/scripts/stage-runtime-tinycbor.py" "$source"
 fi
+# GCCの関数単位フレーム情報を明示評価時だけ生成する。実行時ピークとは別に扱う。
 stack_report=${KEYCORE_STACK_USAGE_REPORT:-0}
 case "$stack_report" in
 	0) ;;
@@ -389,23 +378,11 @@ if [ "$stack_eval" = 1 ]; then
 	for hook in __wrap___malloc_lock __wrap___malloc_unlock; do
 		grep -q "<$hook>" "$run/runtime-memory-malloc.txt" || { printf 'Runtime memory malloc hook not linked: %s\n' "$hook" >&2; exit 1; }
 	done
-fi
-if [ "$memory_eval" = 1 ]; then
-	# 評価版のELFはデバッガーから数値を確認するために保存する。
-	arm-none-eabi-objdump -d --disassemble=_sbrk_r "$build/pico_fido.elf" > "$out/runtime-memory-sbrk.txt"
-	grep -q '<__wrap__sbrk>' "$out/runtime-memory-sbrk.txt" || { printf 'Runtime memory sbrk wrapper not linked\n' >&2; exit 1; }
-	cat "$run/runtime-memory-malloc.txt" >> "$out/runtime-memory-sbrk.txt"
 	for fn in cbor_make_credential cbor_get_assertion credential_load cmd_authenticate cbor_config cbor_client_pin _cbor_value_dup_string; do
-		arm-none-eabi-objdump -d --disassemble="$fn" "$build/pico_fido.elf" > "$run/runtime-memory-call.txt"
-		grep -q '<keycore_runtime_try_calloc>' "$run/runtime-memory-call.txt" || { printf 'Recoverable allocation not linked: %s\n' "$fn" >&2; exit 1; }
-		cat "$run/runtime-memory-call.txt" >> "$out/runtime-memory-sbrk.txt"
+		arm-none-eabi-objdump -d --disassemble="$fn" "$build/pico_fido.elf" > "$run/runtime-oom-call.txt"
+		grep -q '<keycore_runtime_try_calloc>' "$run/runtime-oom-call.txt" || { printf 'Recoverable allocation not linked: %s\n' "$fn" >&2; exit 1; }
 	done
-	cp "$build/pico_fido.elf" "$out/runtime-memory.elf"
-else
-	rm -f "$out/runtime-memory.elf" "$out/runtime-memory-sbrk.txt"
-fi
-# 非計測版も独立スタック境界を生成後に再検査できるようELFを保持する。
-if [ "$stack_eval" = 1 ] && [ "$memory_eval" = 0 ]; then
+	# 独立スタック境界を生成後に再検査できるようELFを保持する。
 	cp "$build/pico_fido.elf" "$out/firmware.elf"
 else
 	rm -f "$out/firmware.elf"

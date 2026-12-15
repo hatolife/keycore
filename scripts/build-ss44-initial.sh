@@ -11,8 +11,12 @@ compact=${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}
 case "$compact" in 0) ;; 1) suffix="$suffix-compact-history" ;; *) exit 2 ;; esac
 stack_eval=${KEYCORE_RUNTIME_STACK_EVALUATION:-0}
 case "$stack_eval" in 0) ;; 1) suffix="$suffix-stack16-8" ;; *) exit 2 ;; esac
-memory_eval=${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}
-case "$memory_eval" in 0) ;; 1) [ "$stack_eval" = 1 ] || exit 2; suffix="$suffix-memory-evaluation" ;; *) exit 2 ;; esac
+# 出力ファイルを消去する前に、凍結済みの指定を拒否する。
+if [ "${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}" != 0 ] || [ "${KEYCORE_RUNTIME_HEAP_BUDGET_BYTES+x}" = x ] ||
+	[ "${KEYCORE_ENTROPY_EXPERIMENTAL_ROSC:-0}" != 0 ]; then
+	printf 'SS44 RP2040-specific evaluation is frozen (0118)\n' >&2
+	exit 2
+fi
 out="$root/build/external-waveshare_rp2040_zero-integrated-unified$suffix-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
 # 同一構成の別ビルドが検査中の成果物を削除・上書きしないよう、出力ディレクトリをロックする。
 command -v flock >/dev/null 2>&1 || { printf 'SS44 build requires flock (util-linux)\n' >&2; exit 1; }

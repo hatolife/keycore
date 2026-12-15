@@ -62,10 +62,12 @@ function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetad
 			if(item.kind==='fido-pin'||item.kind==='manager-pin'){disclosure.append(element('div',item.pin_configured===null?'PIN設定状態不明':item.pin_configured?'PIN設定あり':'PIN設定なし'));}
 			if(item.comment){disclosure.append(element('div',`メモ: ${item.comment}`));}
 			if(typeof onMetadataChange==='function'&&['fido2-discoverable','fido2-nondiscoverable','u2f'].includes(item.kind)){
+				disclosure.append(element('div',`台帳ID: ${item.id}`));
+				disclosure.append(element('p','同じ名前でも別の登録があります。メモ・表示ラベルだけを変更します。PIN、秘密鍵、復旧コードは入力しないでください。'));
 				const label=doc.createElement('input'), comment=doc.createElement('input');
 				label.type=comment.type='text';
 				label.setAttribute('aria-label','表示ラベル');comment.setAttribute('aria-label','メモ');
-				label.autocomplete=comment.autocomplete='off';
+				label.autocomplete=comment.autocomplete='off';label.spellcheck=comment.spellcheck=false;
 				label.value=item.display_label||'';comment.value=item.comment||'';
 				const button=element('button','付加情報を更新');button.type='button';
 				const status=element('div','');status.setAttribute('role','status');

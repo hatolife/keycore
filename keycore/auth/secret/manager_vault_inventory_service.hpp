@@ -18,6 +18,7 @@ template<std::size_t Capacity,class Record> class InventoryService {
 	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && access_.mode()==ManagerMode::Secure && p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation(); }
 public:
 	InventoryService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Record& record):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),record_(record){}
+	bool permitResponse(ManagerHttpPeer p,std::uint32_t) const{ return peer(p); }
 	InventoryService(const InventoryService&)=delete;
 	InventoryService& operator=(const InventoryService&)=delete;
 	// 平文の返却先は内部の一時バッファに限定し、事後の失効も含めて失敗時に消去する。
