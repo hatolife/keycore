@@ -4,7 +4,7 @@
 	(generator_version "10.0")
 	(uuid "6f1bcd2c-39cd-4f52-9e52-2f10394043be")
 	(paper "A4")
-(title_block (title "sss44 – RP2350SS FG16") (comment 1 "Prototype schematic; not approved for PCB fabrication"))
+(title_block (title "sss44 – RP2350SS FG16 Trim 33.13 mm") (comment 1 "Prototype schematic; 33.13 mm trim; physical fit not verified"))
 	(lib_symbols
 		(symbol "Connector_Audio:AudioJack4"
 			(exclude_from_sim no)
@@ -753,13 +753,13 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "SSS44:RP2350SS_FG16" (pin_names (offset 0.65)) (exclude_from_sim no) (in_bom yes) (on_board yes)
+		(symbol "SSS44:RP2350SS_FG16_Trim33" (pin_names (offset 0.65)) (exclude_from_sim no) (in_bom yes) (on_board yes)
       (property "Reference" "U" (at 0 17.78 0) (effects (font (size 1.27 1.27))))
-      (property "Value" "RP2350SS FG 16 mm" (at 0 15.24 0) (effects (font (size 1.27 1.27))))
-      (property "Footprint" "SSS44:RP2350SS_FG16_ParallelReference" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+      (property "Value" "RP2350SS FG16 Trim 33.13 mm" (at 0 15.24 0) (effects (font (size 1.27 1.27))))
+      (property "Footprint" "SSS44:RP2350SS_FG16_Trim33_Parallel" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
       (property "Description" "FG16 module; parallel footprint is a reference, not an approved SSS44 socket" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-      (symbol "RP2350SS_FG16_0_1" (rectangle (start -10.16 12.7) (end 10.16 -20.32) (stroke (width 0) (type default)) (fill (type background))))
-      (symbol "RP2350SS_FG16_1_1" (pin bidirectional line (at 12.7 10.16 180) (length 2.54) (name "GP0" (effects (font (size 1 1)))) (number "L01" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 7.62 180) (length 2.54) (name "GP1" (effects (font (size 1 1)))) (number "L02" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 5.08 180) (length 2.54) (name "GP2" (effects (font (size 1 1)))) (number "L03" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 2.54 180) (length 2.54) (name "GP3" (effects (font (size 1 1)))) (number "L04" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 0 180) (length 2.54) (name "GP4" (effects (font (size 1 1)))) (number "L05" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -2.54 180) (length 2.54) (name "GP5" (effects (font (size 1 1)))) (number "L08" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -5.08 180) (length 2.54) (name "GP6" (effects (font (size 1 1)))) (number "L09" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -7.62 180) (length 2.54) (name "GP7" (effects (font (size 1 1)))) (number "L10" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -10.16 180) (length 2.54) (name "GP8" (effects (font (size 1 1)))) (number "L11" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 5.08 -15.24 90) (length 2.54) (name "GP9" (effects (font (size 1 1)))) (number "L12" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 2.54 -15.24 90) (length 2.54) (name "GP10" (effects (font (size 1 1)))) (number "L13" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 0 -15.24 90) (length 2.54) (name "GP11" (effects (font (size 1 1)))) (number "L14" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -2.54 -15.24 90) (length 2.54) (name "GP12" (effects (font (size 1 1)))) (number "L15" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -5.08 -15.24 90) (length 2.54) (name "GP13" (effects (font (size 1 1)))) (number "L16" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -10.16 0) (length 2.54) (name "GP14" (effects (font (size 1 1)))) (number "R14" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -7.62 0) (length 2.54) (name "GP15" (effects (font (size 1 1)))) (number "R13" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -5.08 0) (length 2.54) (name "GP26" (effects (font (size 1 1)))) (number "R05" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -2.54 0) (length 2.54) (name "GP27" (effects (font (size 1 1)))) (number "R04" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 0 0) (length 2.54) (name "GP28" (effects (font (size 1 1)))) (number "R03" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 2.54 0) (length 2.54) (name "GP29" (effects (font (size 1 1)))) (number "R02" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 5.08 0) (length 2.54) (name "3V3" (effects (font (size 1 1)))) (number "L06" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 7.62 0) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "L07" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 10.16 0) (length 2.54) (name "5V_SYS" (effects (font (size 1 1)))) (number "R01" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -10.16 -22.86 90) (length 2.54) (name "GP24" (effects (font (size 1 1)))) (number "R06" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -7.62 -22.86 90) (length 2.54) (name "GP23" (effects (font (size 1 1)))) (number "R07" (effects (font (size 0.85 0.85))))) (pin passive line (at -5.08 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R08" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -2.54 -22.86 90) (length 2.54) (name "GP22" (effects (font (size 1 1)))) (number "R09" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 0.0 -22.86 90) (length 2.54) (name "GP19" (effects (font (size 1 1)))) (number "R10" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 2.54 -22.86 90) (length 2.54) (name "GP18" (effects (font (size 1 1)))) (number "R11" (effects (font (size 0.85 0.85))))) (pin passive line (at 5.08 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R12" (effects (font (size 0.85 0.85))))) (pin passive line (at 7.62 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R15" (effects (font (size 0.85 0.85))))) (pin passive line (at 10.16 -22.86 90) (length 2.54) (name "3V3" (effects (font (size 1 1)))) (number "R16" (effects (font (size 0.85 0.85)))))))
+      (symbol "RP2350SS_FG16_Trim33_0_1" (rectangle (start -10.16 12.7) (end 10.16 -20.32) (stroke (width 0) (type default)) (fill (type background))))
+      (symbol "RP2350SS_FG16_Trim33_1_1" (pin bidirectional line (at 12.7 10.16 180) (length 2.54) (name "GP0" (effects (font (size 1 1)))) (number "L01" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 7.62 180) (length 2.54) (name "GP1" (effects (font (size 1 1)))) (number "L02" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 5.08 180) (length 2.54) (name "GP2" (effects (font (size 1 1)))) (number "L03" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 2.54 180) (length 2.54) (name "GP3" (effects (font (size 1 1)))) (number "L04" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 0 180) (length 2.54) (name "GP4" (effects (font (size 1 1)))) (number "L05" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -2.54 180) (length 2.54) (name "GP5" (effects (font (size 1 1)))) (number "L08" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -5.08 180) (length 2.54) (name "GP6" (effects (font (size 1 1)))) (number "L09" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -7.62 180) (length 2.54) (name "GP7" (effects (font (size 1 1)))) (number "L10" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -10.16 180) (length 2.54) (name "GP8" (effects (font (size 1 1)))) (number "L11" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 5.08 -15.24 90) (length 2.54) (name "GP9" (effects (font (size 1 1)))) (number "L12" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 2.54 -15.24 90) (length 2.54) (name "GP10" (effects (font (size 1 1)))) (number "L13" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -7.62 0) (length 2.54) (name "GP15" (effects (font (size 1 1)))) (number "R13" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -5.08 0) (length 2.54) (name "GP26" (effects (font (size 1 1)))) (number "R05" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -2.54 0) (length 2.54) (name "GP27" (effects (font (size 1 1)))) (number "R04" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 0 0) (length 2.54) (name "GP28" (effects (font (size 1 1)))) (number "R03" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 2.54 0) (length 2.54) (name "GP29" (effects (font (size 1 1)))) (number "R02" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 5.08 0) (length 2.54) (name "3V3" (effects (font (size 1 1)))) (number "L06" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 7.62 0) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "L07" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 10.16 0) (length 2.54) (name "5V_SYS" (effects (font (size 1 1)))) (number "R01" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -10.16 -22.86 90) (length 2.54) (name "GP24" (effects (font (size 1 1)))) (number "R06" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -7.62 -22.86 90) (length 2.54) (name "GP23" (effects (font (size 1 1)))) (number "R07" (effects (font (size 0.85 0.85))))) (pin passive line (at -5.08 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R08" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -2.54 -22.86 90) (length 2.54) (name "GP22" (effects (font (size 1 1)))) (number "R09" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 0.0 -22.86 90) (length 2.54) (name "GP19" (effects (font (size 1 1)))) (number "R10" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 2.54 -22.86 90) (length 2.54) (name "GP18" (effects (font (size 1 1)))) (number "R11" (effects (font (size 0.85 0.85))))) (pin passive line (at 5.08 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R12" (effects (font (size 0.85 0.85)))))))
 		(symbol "power:GND"
 			(power global)
 			(pin_numbers
@@ -1358,26 +1358,17 @@
 		(at 242.57 85.09)
 		(uuid "2eb4d1f6-3730-415f-8faf-142064da7a89")
 	)
-	(no_connect
-		(at 217.17 90.17)
-		(uuid "3cc763e4-112b-4f1d-87b4-4f08c258ba75")
-	)
+	
 	(no_connect
 		(at 234.95 95.25)
 		(uuid "4aa9cfa1-25c0-4fa8-9a1c-972d2d3b5487")
 	)
-	(no_connect
-		(at 224.79 95.25)
-		(uuid "8b3a4673-7fbd-4e93-a652-d4bcbba16c85")
-	)
+	
 	(no_connect
 		(at 242.57 87.63)
 		(uuid "ac08847b-dc31-44d9-b393-766e9f36287b")
 	)
-	(no_connect
-		(at 227.33 95.25)
-		(uuid "ad0c0f1e-f1d3-457f-86ed-c01e3e05aefd")
-	)
+	
 	(no_connect
 		(at 254 137.16)
 		(uuid "dde5da4f-7f05-4de4-8837-0aca6fd8a774")
@@ -1386,10 +1377,7 @@
 		(at 242.57 90.17)
 		(uuid "e3d0b8b9-012c-4339-a715-27960a02fc70")
 	)
-	(no_connect
-		(at 229.87 95.25)
-		(uuid "fcecf7b5-9926-4a41-888c-98648240d4dc")
-	)
+	
 	(wire
 		(pts
 			(xy 219.71 44.45) (xy 219.71 38.1)
@@ -2082,7 +2070,7 @@
 			)
 		)
 	)
-	(global_label "vcc"
+	(global_label "VCC"
 		(shape input)
 		(at 217.17 69.85 180)
 		(fields_autoplaced yes)
@@ -2106,7 +2094,7 @@
 			)
 		)
 	)
-	(global_label "vcc"
+	(global_label "VCC"
 		(shape input)
 		(at 218.44 144.78 0)
 		(fields_autoplaced yes)
@@ -2178,7 +2166,7 @@
 			)
 		)
 	)
-	(global_label "gnd"
+	(global_label "GND"
 		(shape input)
 		(at 218.44 132.08 0)
 		(fields_autoplaced yes)
@@ -2226,7 +2214,7 @@
 			)
 		)
 	)
-	(global_label "vcc"
+	(global_label "VCC"
 		(shape input)
 		(at 223.52 38.1 0)
 		(fields_autoplaced yes)
@@ -2298,7 +2286,7 @@
 			)
 		)
 	)
-	(global_label "gnd"
+	(global_label "GND"
 		(shape input)
 		(at 218.44 157.48 0)
 		(fields_autoplaced yes)
@@ -2418,7 +2406,7 @@
 			)
 		)
 	)
-	(global_label "gnd"
+	(global_label "GND"
 		(shape input)
 		(at 242.57 38.1 0)
 		(fields_autoplaced yes)
@@ -2442,7 +2430,7 @@
 			)
 		)
 	)
-	(global_label "gnd"
+	(global_label "GND"
 		(shape input)
 		(at 217.17 72.39 180)
 		(fields_autoplaced yes)
@@ -2730,7 +2718,7 @@
 			)
 		)
 	)
-	(global_label "vcc"
+	(global_label "VCC"
 		(shape input)
 		(at 218.44 119.38 0)
 		(fields_autoplaced yes)
@@ -2786,7 +2774,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Jumper:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
+		(property "Footprint" "SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
 			(at 213.36 157.48 0)
 			(hide yes)
 			(show_name no)
@@ -2866,7 +2854,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 180.34 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -2946,7 +2934,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 53.34 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -3028,7 +3016,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 58.42 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -3132,7 +3120,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 83.82 127 0)
 			(hide yes)
 			(show_name no)
@@ -3236,7 +3224,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 58.42 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -3340,7 +3328,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 109.22 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -3444,7 +3432,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 185.42 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -3624,7 +3612,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 154.94 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -3706,7 +3694,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 83.82 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -3810,7 +3798,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 83.82 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -3990,7 +3978,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 180.34 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -4072,7 +4060,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 58.42 127 0)
 			(hide yes)
 			(show_name no)
@@ -4164,7 +4152,7 @@
 				)
 			)
 		)
-		(property "Value" "AudioJack4"
+		(property "Value" "WQP-PJ320D"
 			(at 246.38 130.81 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4174,7 +4162,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:TRRS_MJ-4PP-9_rev"
+		(property "Footprint" "SSS44:TRRS_PJ320D_Reversible"
 			(at 248.92 137.16 0)
 			(hide yes)
 			(show_name no)
@@ -4260,7 +4248,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 78.74 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -4340,7 +4328,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 104.14 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -4422,7 +4410,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 134.62 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -4526,7 +4514,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 109.22 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -4628,7 +4616,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 154.94 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -4677,7 +4665,7 @@
 		)
 	)
 	(symbol
-		(lib_id "SSS44:RP2350SS_FG16")
+		(lib_id "SSS44:RP2350SS_FG16_Trim33")
 		(at 229.87 80.01 0)
 		(unit 1)
 		(body_style 1)
@@ -4698,7 +4686,7 @@
 				)
 			)
 		)
-		(property "Value" "RP2350SS FG 16 mm"
+		(property "Value" "RP2350SS FG16 Trim 33.13 mm"
 			(at 229.87 64.77 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4708,7 +4696,7 @@
 				)
 			)
 		)
-		(property "Footprint" "SSS44:RP2350SS_FG16_ParallelReference"
+		(property "Footprint" "SSS44:RP2350SS_FG16_Trim33_Parallel"
 			(at 229.87 64.77 0)
 			(hide yes)
 			(show_name no)
@@ -4744,9 +4732,7 @@
 		(pin "L09"
 			(uuid "88e40402-88ad-41aa-a857-ff78a4a97e3d")
 		)
-		(pin "L14"
-			(uuid "97622369-146e-46d0-8f9f-e703f3905f79")
-		)
+		
 		(pin "L01"
 			(uuid "c5e6a1b1-c50a-4fb2-a1f7-546188b5c616")
 		)
@@ -4762,12 +4748,8 @@
 		(pin "L11"
 			(uuid "23692802-9724-4354-96f1-175eeb58e65d")
 		)
-		(pin "L15"
-			(uuid "99593c5d-1a48-4a24-8ac2-242158783968")
-		)
-		(pin "R14"
-			(uuid "32f140bd-c5db-46fb-8648-e96da5d6c2ba")
-		)
+		
+		
 		(pin "R13"
 			(uuid "ad924339-b3a7-4e05-ad4d-60ed414d4845")
 		)
@@ -4789,9 +4771,7 @@
 		(pin "R03"
 			(uuid "2592e5a8-d1fb-439b-bfdb-440d6000802d")
 		)
-		(pin "L16"
-			(uuid "0dd765fa-9f4a-498b-a36d-9bf221f15a8b")
-		)
+		
 		(pin "L02"
 			(uuid "e9e67de5-9875-4a8c-ada0-a782729915a0")
 		)
@@ -4825,9 +4805,7 @@
 (pin "R09" (uuid "3829ad84-8dd3-5d57-81c9-ef659af9ec71"))
 (pin "R10" (uuid "7b07d59f-e5fe-51d9-943f-76111776979b"))
 (pin "R11" (uuid "ff02275e-5b81-5303-9f74-59a160003fda"))
-(pin "R12" (uuid "bb2e0408-75a7-5599-b939-1995e07f293e"))
-(pin "R15" (uuid "495e4c3b-5faf-51ca-8cd6-9f62fedf598d"))
-(pin "R16" (uuid "09270500-693e-5800-aa68-247c04963d1d")))
+(pin "R12" (uuid "bb2e0408-75a7-5599-b939-1995e07f293e")))
 (no_connect (at 219.71 102.87) (uuid "eb97798b-26a4-5ce5-9772-79112bc052dd"))
 (no_connect (at 222.25 102.87) (uuid "491b446c-ae95-5cba-b52a-abd5803e93d3"))
 (no_connect (at 224.79 102.87) (uuid "2a474ae1-85b1-5e55-a113-b7b451e96ed3"))
@@ -4835,8 +4813,6 @@
 (no_connect (at 229.87 102.87) (uuid "181193bf-57d4-5923-80ba-c4a22b350fbe"))
 (no_connect (at 232.41 102.87) (uuid "8b948ab0-50e9-546b-ae8c-67bf0a85efb2"))
 (no_connect (at 234.95 102.87) (uuid "160a353d-4b76-52ea-8cdc-dd4e42375cac"))
-(no_connect (at 237.49 102.87) (uuid "a5455741-3701-5c98-8d5c-148cef96684b"))
-(no_connect (at 240.03 102.87) (uuid "d68835ec-5995-52fd-8ea5-3c70cf8ae85b"))
 	(symbol
 		(lib_id "Switch:SW_Push")
 		(at 129.54 97.79 0)
@@ -4869,7 +4845,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 129.54 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -4948,7 +4924,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Jumper:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
+		(property "Footprint" "SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
 			(at 213.36 144.78 0)
 			(hide yes)
 			(show_name no)
@@ -5028,7 +5004,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 53.34 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -5108,7 +5084,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 104.14 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -5188,7 +5164,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 78.74 118.11 0)
 			(hide yes)
 			(show_name no)
@@ -5270,7 +5246,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 185.42 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -5374,7 +5350,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 109.22 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -5476,7 +5452,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 53.34 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -5556,7 +5532,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 78.74 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -5638,7 +5614,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 134.62 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -5740,7 +5716,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 78.74 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -5820,7 +5796,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 53.34 118.11 0)
 			(hide yes)
 			(show_name no)
@@ -5902,7 +5878,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 160.02 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -6004,7 +5980,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 104.14 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -6084,7 +6060,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 129.54 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -6164,7 +6140,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 129.54 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -6246,7 +6222,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 185.42 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -6350,7 +6326,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 134.62 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -6454,7 +6430,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 134.62 127 0)
 			(hide yes)
 			(show_name no)
@@ -6556,7 +6532,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 180.34 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -6636,7 +6612,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 154.94 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -6718,7 +6694,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 58.42 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -6820,7 +6796,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 104.14 118.11 0)
 			(hide yes)
 			(show_name no)
@@ -6900,7 +6876,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Jumper:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
+		(property "Footprint" "SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
 			(at 213.36 119.38 0)
 			(hide yes)
 			(show_name no)
@@ -6982,7 +6958,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 160.02 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -7164,7 +7140,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 83.82 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -7268,7 +7244,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 160.02 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -7448,7 +7424,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Jumper:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
+		(property "Footprint" "SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
 			(at 213.36 132.08 0)
 			(hide yes)
 			(show_name no)
@@ -7528,7 +7504,7 @@
 				)
 			)
 		)
-		(property "Footprint" "_Library:CherryMX_Solder_1u_rev"
+		(property "Footprint" "SSS44:CherryMX_Solder_1u_rev"
 			(at 129.54 118.11 0)
 			(hide yes)
 			(show_name no)
@@ -7610,7 +7586,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "_Library:Diode_TH_SMD_rev"
+		(property "Footprint" "SSS44:Diode_TH_SMD_rev"
 			(at 109.22 127 0)
 			(hide yes)
 			(show_name no)

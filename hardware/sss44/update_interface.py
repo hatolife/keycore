@@ -21,17 +21,20 @@ for fp in module.GetFootprints():
         key=('L' if r=='J2' else 'R')+f'{n:02}'
         locations[key]=(r,n,pd.GetNetname(),xy(pd.GetPosition()),xy(pd.GetDrillSize()))
 assert len(locations)==32
+cut_y=33.13
+locations={key:value for key,value in locations.items() if value[3][1] < 50.+cut_y}
+assert len(locations)==26
 origin=(57.4,50.)
 def normal(pt):return tuple(round(x-y,6) for x,y in zip(pt,origin))
 for key,(head,n,net,pt,drill) in locations.items():
     assert normal(pt)==((-7. if head=='J2' else 7.),round(1.38+2.54*(n-1),6))
     assert drill==(1.,1.)
 gp={v[2]:key for key,v in locations.items() if v[2].startswith('GP')}
-oldmap={str(n):gp['GP'+str(n)] for n in (*range(16),26,27,28,29)}
+oldmap={str(n):gp['GP'+str(n)] for n in (*range(11),15,26,27,28,29)}
 oldmap.update({'30':'L06','31':'L07','32':'R01'})
-assert len(oldmap)==23
+assert len(oldmap)==19
 extra=sorted(locations.keys()-set(oldmap.values()))
-assert len(extra)==9
+assert len(extra)==7
 
 class Node:
     def __init__(self,lo,items): self.lo=lo;self.items=items
@@ -51,9 +54,9 @@ def parse(i):
     return n,i+1
 tree,i=parse(0); assert i==len(tokens)
 old_id='"isw-kbd-lib_symbols:RP2040-Zero"'
-sid='RP2350SS_FG16'
+sid='RP2350SS_FG16_Trim33'
 libid='SSS44:'+sid
-footprint='RP2350SS_FG16_ParallelReference'
+footprint='RP2350SS_FG16_Trim33_Parallel'
 lib=next(n for n in tree.find('lib_symbols').children('symbol') if n.items[1]==old_id)
 inst=next(n for n in tree.children('symbol') if n.val('lib_id')==old_id)
 sub=next(n for n in lib.children('symbol') if n.items[1]=='"RP2040-Zero_1_1"')
@@ -63,9 +66,17 @@ def pin(num,at,typ):
 pins=[]
 for item in sub.children('pin'):
     old=item.val('number').strip('"')
+    if old not in oldmap:continue
     num=oldmap[old]
     typ='bidirectional' if locations[num][2].startswith('GP') else 'passive'
     pins.append(pin(num,item.find('at').items[1:],typ))
+# Delete the explicit NC markers belonging to the four removed legacy pins.
+ix,iy,rotation=map(float,inst.find('at').items[1:]); assert rotation==0.
+removed={(round(ix+float(it.find('at').items[1]),2),
+          round(iy-float(it.find('at').items[2]),2)) for it in sub.children('pin')
+         if it.val('number').strip('"') not in oldmap}
+removed_ncs=[it for it in tree.children('no_connect') if tuple(map(float,it.find('at').items[1:])) in removed]
+assert len(removed_ncs)==len(removed)==4
 extra_anchors={}
 for i,num in enumerate(extra):
     px=round((i-4)*2.54,2)
@@ -74,41 +85,54 @@ for i,num in enumerate(extra):
 def sym(name):
     return f'''(symbol "{name}" (pin_names (offset 0.65)) (exclude_from_sim no) (in_bom yes) (on_board yes)
       (property "Reference" "U" (at 0 17.78 0) (effects (font (size 1.27 1.27))))
-      (property "Value" "RP2350SS FG 16 mm" (at 0 15.24 0) (effects (font (size 1.27 1.27))))
+      (property "Value" "RP2350SS FG16 Trim 33.13 mm" (at 0 15.24 0) (effects (font (size 1.27 1.27))))
       (property "Footprint" "SSS44:{footprint}" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
       (property "Description" "FG16 module; parallel footprint is a reference, not an approved SSS44 socket" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
       (symbol "{sid}_0_1" (rectangle (start -10.16 12.7) (end 10.16 -20.32) (stroke (width 0) (type default)) (fill (type background))))
       (symbol "{sid}_1_1" {' '.join(pins)}))'''
 # Preserve the SS44 wires, their anchors, existing NC markers and instance UUIDs.
 ix,iy,rotation=map(float,inst.find('at').items[1:]); assert rotation==0.
-inst_text=inst.text().replace(old_id,f'"{libid}"').replace('"RP2040-Zero"','"RP2350SS FG 16 mm"').replace('"_Library:RP2040-Zero-THT_rev"',f'"SSS44:{footprint}"')
+inst_text=inst.text().replace(old_id,f'"{libid}"').replace('"RP2040-Zero"','"RP2350SS FG16 Trim 33.13 mm"').replace('"_Library:RP2040-Zero-THT_rev"',f'"SSS44:{footprint}"')
+for entry in inst.children('pin'):
+    if entry.items[1].strip('"') not in oldmap:
+        inst_text=inst_text.replace(entry.text(),'')
 inst_text=re.sub(r'\(pin "(\d+)"',lambda m:'(pin "'+oldmap[m[1]]+'"',inst_text)
 def uid(name):return str(uuid.uuid5(uuid.NAMESPACE_URL,'https://github.com/hatolife/keycore/sss44/interface/'+name))
 inst_text=inst_text[:-1]+''.join(f'\n(pin "{k}" (uuid "{uid(k)}"))' for k in extra)+')'
 ncs='\n'.join(f'(no_connect (at {ix+x:.2f} {iy-y:.2f}) (uuid "{uid(k+"-nc")}"))' for k,(x,y) in extra_anchors.items())
-edits=[(lib.lo,lib.hi,sym(libid)),(inst.lo,inst.hi,inst_text+'\n'+ncs)]
+edits=[(lib.lo,lib.hi,sym(libid)),(inst.lo,inst.hi,inst_text+'\n'+ncs)]+[(it.lo,it.hi,'') for it in removed_ncs]
 out=src
 for lo,hi,change in sorted(edits,reverse=True):out=out[:lo]+change+out[hi:]
-out=out.replace('(project "ss44"','(project "sss44"').replace('(paper "A4")','(paper "A4")\n(title_block (title "sss44 – RP2350SS FG16") (comment 1 "Prototype schematic; not approved for PCB fabrication"))')
+jack=next(n for n in tree.children('symbol') if n.val('lib_id')=='"Connector_Audio:AudioJack4"')
+old=jack.text()
+out=out.replace(old,old.replace('"AudioJack4"','"WQP-PJ320D"').replace('"_Library:TRRS_MJ-4PP-9_rev"','"SSS44:TRRS_PJ320D_Reversible"'))
+out=out.replace('"_Library:CherryMX_Solder_1u_rev"','"SSS44:CherryMX_Solder_1u_rev"').replace('"_Library:Diode_TH_SMD_rev"','"SSS44:Diode_TH_SMD_rev"').replace('"Jumper:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"','"SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"')
+out=out.replace('(global_label "gnd"','(global_label "GND"').replace('(global_label "vcc"','(global_label "VCC"')
+out=out.replace('(project "ss44"','(project "sss44"').replace('(paper "A4")','(paper "A4")\n(title_block (title "sss44 – RP2350SS FG16 Trim 33.13 mm") (comment 1 "Prototype schematic; 33.13 mm trim; physical fit not verified"))')
 (a.out/'sss44.kicad_sch').write_text(out)
 (a.out/'SSS44.kicad_sym').write_text(f'(kicad_symbol_lib (version 20241209) (generator "eeschema")\n{sym(sid)}\n)\n')
 
 # Module front view: USB side y=0.  Footprint is only a parallel-mount
 # alignment reference; a perpendicular assembly needs its own connector layout.
 fpdir=a.out/'SSS44.pretty'; fpdir.mkdir(exist_ok=True)
-s=[f'(footprint "{footprint}" (version 20241229) (generator "pcbnew") (layer "F.Cu") (descr "FG16 parallel mating reference only; not a legacy SS44 or vertical-mount footprint") (attr through_hole)',
+s=[f'(footprint "{footprint}" (version 20241229) (generator "pcbnew") (layer "F.Cu") (descr "FG16 33.13 mm cut envelope for parallel mounting only") (attr through_hole)',
    '(property "Reference" "U" (at 0 -1.5) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))',
-   '(property "Value" "RP2350SS FG16" (at 0 41.7) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))',
+   '(property "Value" "RP2350SS FG16 Trim 33.13 mm" (at 0 34.0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))',
    '(fp_text user "USB EDGE" (at 0 8.4) (layer "F.Fab") (effects (font (size 0.9 0.9) (thickness 0.15))))',
-   '(fp_rect (start -8.25 -0.25) (end 8.25 41.03) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))']
+   '(fp_rect (start -8.25 -0.25) (end 8.25 33.38) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))']
 for sh in module.GetDrawings():
     if sh.GetLayer()!=k.Edge_Cuts:continue
     m=lambda q:' '.join(map(str,normal(xy(q))))
     beg,end=m(sh.GetStart()),m(sh.GetEnd())
+    if min(sh.GetStart().y,sh.GetEnd().y)/1e6 >= 50+cut_y:continue
+    if max(sh.GetStart().y,sh.GetEnd().y)/1e6 > 50+cut_y:
+        ax,ay=normal(xy(sh.GetStart())); bx,by=normal(xy(sh.GetEnd())); assert ax==bx
+        beg=f'{ax} {min(ay,cut_y)}'; end=f'{bx} {min(by,cut_y)}'
     if sh.GetShape()==k.SHAPE_T_ARC: e=f'fp_arc (start {beg}) (mid {m(sh.GetArcMid())}) (end {end})'
     elif sh.GetShape()==k.SHAPE_T_SEGMENT:e=f'fp_line (start {beg}) (end {end})'
     else: raise ValueError(sh.GetShapeStr())
     s.append(f'({e} (stroke (width 0.1) (type default)) (layer "F.Fab"))')
+s.append('(fp_line (start -8 33.13) (end 8 33.13) (stroke (width 0.1) (type default)) (layer "F.Fab"))')
 for num,(head,n,net,pt,drill) in sorted(locations.items()):
     x,y=normal(pt)
     shape='roundrect' if n==1 else 'circle'
@@ -117,7 +141,7 @@ for num,(head,n,net,pt,drill) in sorted(locations.items()):
 (fpdir/(footprint+'.kicad_mod')).write_text('\n'.join(s)+'\n)\n')
 (a.out/'sym-lib-table').write_text('(sym_lib_table\n  (version 7)\n  (lib (name "SSS44")(type "KiCad")(uri "${KIPRJMOD}/SSS44.kicad_sym")(options "")(descr "SSS44 local interface"))\n)\n')
 (a.out/'fp-lib-table').write_text('(fp_lib_table\n  (version 7)\n  (lib (name "SSS44")(type "KiCad")(uri "${KIPRJMOD}/SSS44.pretty")(options "")(descr "SSS44 local interface"))\n)\n')
-(a.out/'sss44.kicad_pro').write_text('{"meta":{"filename":"sss44.kicad_pro","version":1}}\n')
+if not (a.out/'sss44.kicad_pro').exists():(a.out/'sss44.kicad_pro').write_text('{"meta":{"filename":"sss44.kicad_pro","version":1}}\n')
 roles={'GP28':'ROW0','GP27':'ROW1','GP26':'ROW2','GP15':'ROW3','GP5':'COL0','GP4':'COL1','GP3':'COL2','GP2':'COL3','GP1':'COL4','GP0':'COL5','GP29':'SPLIT_DATA'}
 with (a.out/'interface.csv').open('w',newline='') as f:
     w=csv.writer(f,lineterminator='\n')

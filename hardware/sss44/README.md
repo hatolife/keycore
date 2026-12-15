@@ -1,31 +1,30 @@
-# sss44 / RP2350SS FG16
+# sss44 / RP2350SS FG16 33.13 mm
 
-**配置・配線に進むための回路図と配置案。製造用PCBではありません。**
+[KiCad](sss44.kicad_pro) · [回路図](sss44.kicad_sch) / [回路図SVG](schematic/sss44.svg) · [PCB](sss44.kicad_pcb) · [全層SVG](sss44-direct-layers.svg) / [高解像度PNG](sss44-direct-layers.png)
 
-[PCB配置案](sss44.kicad_pcb) · [全層SVG](sss44-direct-layers.svg) · [高解像度PNG](sss44-direct-layers.png)
+**16 × 33.13 mmに短縮したRP2350SSを平行に載せる2層キャリア。** 片側22キー、既存SS44のキー位置・130 × 80 mm外形・M2穴を保持。マトリクス、TRRS、電源、GNDを配線し、F.Cu/B.CuともGNDベタを保存済み。KiCad 10でDRC・未接続・回路図との不一致・ERCはいずれも0件。実物の取り付けと電源試験は未実施。
 
-RP2350SSと同じ横並びで、Top Assembly → F.Cu → B.Cu。sss44は2層なので内層パネルはありません。旧SS44の外形と22キー座標を保持し、モジュールとTRRSを干渉検討用に仮置きしました。画像の銅箔は旧SS44由来のマトリクス部分のみです。モジュール・TRRSへの引き回し、電源/GND、ベタはこれからです。垂直実装は未確定で、図は平行配置の検討案です。
+## 切断済みモジュールの接続
 
-画像は `/usr/bin/python3 render-direct-layers.py --png` で同じSVG・PNG名に更新します。PNGはSVGから幅7200 pxで生成。配置案は `/usr/bin/python3 make_placement.py <旧SS44のPCB> sss44.kicad_pcb` で再生成できます。生成物は発注に使わないでください。
+- [26端子表](interface.csv)。先端をUSB側とし、J2/J3各1〜13、列間14.00 mm、ピッチ2.54 mm。切断位置33.13 mmに対し最後の使用穴中心は31.86 mm。SS44の既存GPIO割り当ては変えない。
+- 行GP28/27/26/15、列GP5/4/3/2/1/0、左右通信GP29、GND、5V_SYSの13接続。切断で失うGP11〜14とテール側GND/3V3にはキャリアを接続しない。モジュール側のBOOTSEL/RESETスイッチと外部SWD端子も失うため、書き込みと起動を確認してから切断する。
+- フットプリントは平行載せ用。垂直実装や旧RP2040-Zeroへの直挿し用ではない。USBプラグ、隣接MXスイッチ、ソケット樹脂、はんだを実測。モジュール端と14 mm想定MX本体の横方向余裕は公称0.30 mm。2.54 mm幅のヘッダ樹脂では約0.03 mmしかなく、一般的な樹脂付きソケットを無条件には使わない。左右で表裏を変える場合は、ピン対応、部品面の逃げ、USBの向きを実物で照合する。
 
-- [回路図](sss44.kicad_sch)・[KiCadプロジェクト](sss44.kicad_pro)・[32端子表](interface.csv)。
-- 既存SS44の[回路図](https://github.com/xcd0/ss44/blob/61bdc9b3fd239002eb4dedea45d7afe25db5b413/ss44_pcb/ss44/ss44.kicad_sch)（blob `53aae60`）をベースに、U1を[FG 16 mm全長版](../rp2350ss/16mm/)（PCB blob `20870f1`）へ置換。スイッチ22個、COL2ROW、TRRS、電源・GNDジャンパーと信号ネットを継承。旧SSS44の編集可能な初版はリポジトリにないため、画像から配線を復元していない。
-- [平行挿しの参考フットプリント](SSS44.pretty/RP2350SS_FG16_ParallelReference.kicad_mod)は**モジュールを部品面から見た**実穴位置。USB側がY=0、行ピッチ2.54 mm、左右列間14.00 mm。LnnはモジュールJ2、RnnはJ3を示す。裏側からは左右が反転する。旧SS44のRP2040-Zero用配線・フットプリントへの直挿し不可。垂直実装側の接点・固定・逃げは別途治具で確定する。
-- 既存キー位置・輪郭・M2穴を引き継ぐときは、元の[SS44 PCB](https://github.com/xcd0/ss44/blob/61bdc9b3fd239002eb4dedea45d7afe25db5b413/ss44_pcb/ss44/ss44.kicad_pcb)（blob `3647d10`）を参照。**今回の回路図を既存SS44 PCBに直接「回路図から更新」しない。** 新規キャリアで配置・配線する。
+## TRRSと初回通電
 
-## 左右基板と電源の注意
+- J1はKiCad標準 Jack_3.5mm_PJ320D_Horizontal の穴・ランドを利用した表裏選択式のWQP-PJ320Dフットプリント。表か裏の片面だけに取り付ける。旧MJ-4PP-9系と互換とみなさない。発注前に現物の外形・位置決めピン・端子割り当て・接点定格を確認する。
+- 無通電でTip=5V_SYS、Ring1=GP29、Ring2=未接続、Sleeve=GNDを確認し、該当するジャンパー二つだけを閉じる。5V_SYS/GNDが短絡していないことを確認後、USBは片側一系統のみ。通電挿抜・両側USBは未検証。左右負荷と電圧降下は実測する。
+- キャリアのCAD確認とモジュールの切断公差、USBプラグの逃げ、TRRS給電、RP2350用ファームウェアの実機確認は別。量産や発注の承認ではない。
 
-- 1線半二重はGP29（J3.2）。TRRSのR2はNC。Tip／Sleeveは従来ジャンパー選択式のため、左右とも実装方向に応じて無通電で実端子の導通を確認し、Tip=5V_SYS、Sleeve=GNDとなる組だけ使用。通電中の抜き差しは禁止。
-- 初回は両側のUSB給電を同時につながない。1系統だけで試し、逆給電やVBUS検出、左右電流・電圧を実測してから常用を決める。5V_SYS経路の許容電流は未確定。LED・外部負荷の追加や3V3の外部給電を前提としない。
-- 旧SS44の行列GPIOを保持するが、これは物理ピン割当の互換性。RP2350用生成、VBUS検出、片側起動と左右同一ファームウェアは別途実機検証する。
+## 更新
 
-## 再生成・検証
+旧SS44は [xcd0/ss44 の固定版](https://github.com/xcd0/ss44/tree/61bdc9b3fd239002eb4dedea45d7afe25db5b413/ss44_pcb/ss44)（PCB blob 3647d10 / 回路図 blob 53aae60）。モジュールの基準は [FG16](../rp2350ss/16mm/) の PCB blob 20870f1。マトリクス銅箔とスイッチ・ダイオード・M2穴は元PCBから継承。コネクタ近傍の接続は route_waypoints.py に記した手配線。
 
-KiCad 10のpcbnew Python環境で、正本のSS44回路図とRP2350SS FG16基板を引数に渡す。
+    /usr/bin/python3 update_interface.py <旧SS44.kicad_sch> <FG16全長PCB> .
+    /usr/bin/python3 make_layout.py <旧SS44.kicad_pcb> sss44.kicad_pcb
+    kicad-cli pcb drc --refill-zones --save-board --schematic-parity --exit-code-violations -o /tmp/sss44-drc.rpt sss44.kicad_pcb
+    kicad-cli sch erc --exit-code-violations -o /tmp/sss44-erc.rpt sss44.kicad_sch
+    kicad-cli sch export svg -o schematic/ sss44.kicad_sch
+    /usr/bin/python3 render-direct-layers.py --png
 
-```sh
-/usr/bin/python3 update_interface.py <ss44.kicad_sch> <rp2350ss-fg-16mm-slim3-fit.kicad_pcb> <output-dir>
-kicad-cli sch erc --format json -o erc.json sss44.kicad_sch
-```
-
-旧／新のKiCadネットリストを差分照合し、U1の端子番号以外の結線を保持。ERCエラー0（旧データは5 V出力とPWR_FLAGの競合1件）。旧SS44由来のライブラリ・ラベル関連警告112件を引き継いでいる。旧部品の編集には元リポジトリのライブラリを使う。配置案のDRCでは未接続22件、旧TRRSフットプリント周辺に短絡・開口の指摘が残っています。製造用の配線、実装・筐体検証は未完了です。
+PCB画像はこのSVGとその幅7200 px PNGだけを同名で更新。Top Assembly・F.Cu・B.Cuに、部品、パッド、配線、保存済みベタを表示。

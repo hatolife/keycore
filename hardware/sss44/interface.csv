@@ -12,9 +12,6 @@ L10,J2,10,GP7,-7.0,24.24,Reserved / NC
 L11,J2,11,GP8,-7.0,26.78,Reserved / NC
 L12,J2,12,GP9,-7.0,29.32,Reserved / NC
 L13,J2,13,GP10,-7.0,31.86,Reserved / NC
-L14,J2,14,GP11,-7.0,34.4,Reserved / NC
-L15,J2,15,GP12,-7.0,36.94,Reserved / NC
-L16,J2,16,GP13,-7.0,39.48,Reserved / NC
 R01,J3,1,5V_SYS,7.0,1.38,5V_SYS: single-source prototype only
 R02,J3,2,GP29,7.0,3.92,SPLIT_DATA
 R03,J3,3,GP28,7.0,6.46,ROW0
@@ -28,6 +25,3 @@ R10,J3,10,GP19,7.0,24.24,Reserved / NC
 R11,J3,11,GP18,7.0,26.78,Reserved / NC
 R12,J3,12,GND,7.0,29.32,Reserved / NC
 R13,J3,13,GP15,7.0,31.86,ROW3
-R14,J3,14,GP14,7.0,34.4,Reserved / NC
-R15,J3,15,GND,7.0,36.94,Reserved / NC
-R16,J3,16,3V3,7.0,39.48,Reserved / NC

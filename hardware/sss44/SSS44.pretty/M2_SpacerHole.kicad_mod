@@ -1,0 +1,66 @@
+(footprint "M2_SpacerHole"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "Mounting Hole 2.2mm, no annular, M2")
+	(tags "mounting hole 2.2mm no annular m2")
+	(property "Reference" "H1"
+		(at 0 3 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5b5202a1-fed6-4329-8995-4592ea66be5c")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "M2_SpacerHole"
+		(at 0 -3 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ac0c11bc-5049-41f7-b51b-d09a7e075cf7")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8b8922a0-8306-471f-a435-c39156297ea4")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "eae3be26-d278-422e-9cee-1e9b671f31ef")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr board_only exclude_from_pos_files exclude_from_bom)
+	(duplicate_pad_numbers_are_jumpers no)
+	(pad "" np_thru_hole circle
+		(at 0 0)
+		(size 4.4 4.4)
+		(drill 4.4)
+		(layers "*.Cu" "*.Mask")
+		(uuid "baf7e10d-80dd-4663-868d-9da0ea971f8a")
+	)
+	(embedded_fonts no)
+)
