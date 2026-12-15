@@ -1,0 +1,3 @@
+M4 / 0118: pinned public dependencies for local checks
+KeyCore main: 4545bd73ac55b3660b060c6671ca067a3390b037
+Source lock: ef3746876c08f30447296d1e42d6b7235b9de67d
