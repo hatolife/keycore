@@ -49,12 +49,16 @@ for pad in m.Pads():
 assert len(m.Pads())==26
 m.Reference().SetVisible(False)
 for ref in ('JP1','JP2','JP3','JP4'):b.RemoveNative(fps.pop(ref))
-j=replace('J1','TRRS_MJ-4PP-9_DualFace','MJ-4PP-9',(35.0,79.0))
+j=replace('J1','TRRS_MJ-4PP-9_Reversible','MJ-4PP-9',(34.881,75.316786))
 desc=j.GetField(k.FIELD_T_DESCRIPTION)
 if desc:desc.SetText('Audio Jack, 4 Poles (TRRS)')
-jmap={'R1':'data','R2':'unconnected-(J1-PadR2)','T':'VCC','S':'GND'}
+jmap={'R1':'data','R2':'VCC','T':'GND','S':'GND'}
 for pad in j.Pads():
     if pad.GetNumber():pad.SetNet(nets[jmap[pad.GetNumber()]])
+for lay in (k.F_SilkS,k.B_SilkS):
+    note=k.PCB_TEXT(b);note.SetLayer(lay);note.SetPosition(v(42.2,81.8))
+    note.SetText('TRRS GDVG');note.SetTextSize(v(.85,.85));note.SetTextThickness(k.FromMM(.14))
+    note.SetMirrored(lay==k.B_SilkS);b.Add(note)
 # The original switch and diode geometries are unchanged. Transfer legacy
 # graphics that clip soldermask to the matching fabrication layer.
 legacy_fps={}

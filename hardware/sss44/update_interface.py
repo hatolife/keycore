@@ -108,13 +108,16 @@ jp=[n for n in tree.children('symbol') if n.val('lib_id')=='"Jumper:Jumper_2_Ope
 jp_labels=[n for n in tree.children('global_label') if float(n.find('at').items[1]) in (208.28,218.44) and float(n.find('at').items[2]) in (119.38,132.08,144.78,157.48)]
 assert len(jp)==4 and len(jp_labels)==8
 edits.extend((n.lo,n.hi,'') for n in jp+jp_labels)
+# Ring 2 carries power; legacy NC mark is replaced by a global label.
+r2=next(t for t in tree.children('no_connect') if tuple(map(float,t.find('at').items[1:]))==(254.,137.16))
+edits.append((r2.lo,r2.hi,f'(global_label "VCC" (shape input) (at 254 137.16 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "{uid("J1-R2-VCC")}"))'))
 out=src
 for lo,hi,change in sorted(edits,reverse=True):out=out[:lo]+change+out[hi:]
 jack=next(n for n in tree.children('symbol') if n.val('lib_id')=='"Connector_Audio:AudioJack4"')
 old=jack.text()
-out=out.replace(old,old.replace('"AudioJack4"','"MJ-4PP-9"').replace('"_Library:TRRS_MJ-4PP-9_rev"','"SSS44:TRRS_MJ-4PP-9_DualFace"'))
+out=out.replace(old,old.replace('"AudioJack4"','"MJ-4PP-9"').replace('"_Library:TRRS_MJ-4PP-9_rev"','"SSS44:TRRS_MJ-4PP-9_Reversible"'))
 out=out.replace('"_Library:CherryMX_Solder_1u_rev"','"SSS44:CherryMX_Solder_1u_rev"').replace('"_Library:Diode_TH_SMD_rev"','"SSS44:Diode_TH_SMD_rev"').replace('"Jumper:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"','"SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"')
-out=out.replace('(global_label "jumper_tip"','(global_label "VCC"').replace('(global_label "jumper_sleeve"','(global_label "GND"')
+out=out.replace('(global_label "jumper_tip"','(global_label "GND"').replace('(global_label "jumper_sleeve"','(global_label "GND"')
 out=out.replace('(global_label "gnd"','(global_label "GND"').replace('(global_label "vcc"','(global_label "VCC"')
 out=out.replace('(project "ss44"','(project "sss44"').replace('(paper "A4")','(paper "A4")\n(title_block (title "sss44 – RP2350SS FG16 Trim 33.13 mm") (comment 1 "Prototype schematic; 33.13 mm trim; physical fit not verified"))')
 (a.out/'sss44.kicad_sch').write_text(out)

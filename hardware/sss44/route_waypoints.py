@@ -13,13 +13,11 @@ wire('row_1',B,u('R07'),(61.30,53.02),(62.17,53.89),(62.17,55.4492),(63.5,56.779
 wire('row_2',F,u('R09'),(61.45,58.10),(62.15,58.80),(62.15,70.552),(64.198,72.6),(69.638,72.6),width=.20)
 wire('row_3',F,u('R11'),(58.5,64.93),(58.5,68.7),(61.2,71.4),(61.2,90.637),(63.738,93.175),(65.538,93.175),width=.20)
 wire('row_4',B,u('R13'),(60.25,86.75),(60,87),width=.20)
-# Both TRRS mounting sites wire straight to the same contact roles. R2 has
-# no connection outside its optional alternative land.
-wire('data',F,u('L13'),(43.2,71.31),(43.2,74.85),(41.25,76.8),(41.25,88.7),width=.28)
-nc='unconnected-(J1-PadR2)'
-wire(nc,F,(38.25,76.8),(38.25,88.7))
-wire('VCC',B,u('R01'),(48.40,37.78),(47.13,39.05),(45.20,39.05),(44.35,39.90),(44.35,76.8),(44.82,77.27),(44.82,88.27),(45.25,88.7),width=.42)
-wire('VCC',B,(44.35,76.8),(45.25,76.8),width=.42)
+# J1 has one centerline. Both T/S slots are ground on either face.
+# Preserve ring numbering on the two mirror locations.
+wire('data',F,u('L13'),(45.987786,68.26),(41.131,73.116786),(41.131,77.516786),width=.28)
+wire('VCC',B,u('R01'),(48.40,37.78),(47.13,39.05),(45.20,39.05),(44.35,39.90),
+     (44.35,66.897786),(38.131,73.116786),(38.131,77.516786),width=.42)
 # Ground copper on both faces. Copper is clipped to the carrier profile by KiCad.
 for lay in (F,B):
  z=k.ZONE(b);z.SetLayer(lay);z.SetNet(nets['GND'])

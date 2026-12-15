@@ -1369,10 +1369,7 @@
 		(uuid "ac08847b-dc31-44d9-b393-766e9f36287b")
 	)
 	
-	(no_connect
-		(at 254 137.16)
-		(uuid "dde5da4f-7f05-4de4-8837-0aca6fd8a774")
-	)
+	(global_label "VCC" (shape input) (at 254 137.16 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "f3092814-457a-5305-a6cf-78a9b02e2db6"))
 	(no_connect
 		(at 242.57 90.17)
 		(uuid "e3d0b8b9-012c-4339-a715-27960a02fc70")
@@ -2219,7 +2216,7 @@
 			)
 		)
 	)
-	(global_label "VCC"
+	(global_label "GND"
 		(shape input)
 		(at 254 142.24 0)
 		(fields_autoplaced yes)
@@ -3899,7 +3896,7 @@
 				)
 			)
 		)
-		(property "Footprint" "SSS44:TRRS_MJ-4PP-9_DualFace"
+		(property "Footprint" "SSS44:TRRS_MJ-4PP-9_Reversible"
 			(at 248.92 137.16 0)
 			(hide yes)
 			(show_name no)

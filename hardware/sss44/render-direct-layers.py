@@ -24,13 +24,12 @@ def top_parts():
             out.append(f'<rect class="switch-body" x="{x-7}" y="{y-7}" width="14" height="14" rx="1" fill="#6c8996" fill-opacity=".23" stroke="#9cb6c1" stroke-width=".22"><title>{n} · MX body envelope</title></rect>')
             out.append(r.txt(x,y-4.6,n,.95,'#fcfcf3',bold=True,halo=r.BOARD))
         elif n=='J1':
-            for layer,body,sub in ((k.F_Fab,'#b99c68','front'),(k.B_Fab,'#719eac','back alternative')):
-                box=next(g for g in f.GraphicalItems() if g.GetClass()=='PCB_SHAPE' and g.GetLayer()==layer and g.GetShape()==k.SHAPE_T_RECT)
-                (lx,ty),(rx,by)=r.xy(box.GetStart()),r.xy(box.GetEnd())
-                lx,rx=sorted((lx,rx));ty,by=sorted((ty,by))
-                style='none' if layer==k.F_Fab else '.40 .29'
-                out.append(f'<rect class="trrs-body" x="{lx}" y="{ty}" width="{rx-lx}" height="{by-ty}" fill="{body}" fill-opacity=".31" stroke="{body}" stroke-width=".20" stroke-dasharray="{style}"><title>J1 · MJ-4PP-9 · {sub} · fit one only</title></rect>')
-                out.append(r.txt(lx+2.5,ty-.65,'J1 TRRS · '+sub,.64,'#ffeac0',anchor='start',bold=True,halo=r.BOARD))
+            box=next(g for g in f.GraphicalItems() if g.GetClass()=='PCB_SHAPE' and g.GetLayer()==k.F_Fab and g.GetShape()==k.SHAPE_T_RECT)
+            (lx,ty),(rx,by)=r.xy(box.GetStart()),r.xy(box.GetEnd())
+            lx,rx=sorted((lx,rx));ty,by=sorted((ty,by))
+            out.append(f'<rect class="trrs-body" x="{lx}" y="{ty}" width="{rx-lx}" height="{by-ty}" fill="#b99c68" fill-opacity=".29" stroke="#b99c68" stroke-width=".20"><title>J1 · MJ-4PP-9 · common position; install one face only · Tip GND / Ring 1 DATA / Ring 2 VCC / Sleeve GND</title></rect>')
+            out.append(r.txt(lx+2.5,ty-.65,'J1 TRRS · same F/B location',.67,'#ffeac0',anchor='start',bold=True,halo=r.BOARD))
+            out.append(r.txt(lx+2.5,by+1.7,'T / R1 / R2 / S:  GND / DATA / VCC / GND',.53,'#ffeac0',anchor='start',halo=r.BOARD))
         elif n=='U1':
             out.append(f'<rect class="module-body" x="{x-8}" y="{y}" width="16" height="33.13" fill="#203548" fill-opacity=".55" stroke="#ffdc83" stroke-width=".27" stroke-dasharray=".55 .32"><title>U1 · RP2350SS FG16 33.13 mm cut module, parallel mount</title></rect>')
             for g in f.GraphicalItems():
@@ -71,6 +70,7 @@ def pad_notes(active, top):
                 out.append(f'<circle class="pin1" cx="{x}" cy="{y-1.18}" r=".30" fill="#ffe16a" stroke="#182321" stroke-width=".10"/>')
         elif sx>=.8 or sy>=.8:
             label=r.show_net(net)
+            if ref=='J1' and n in ('T','S'):n='T/S'
             if label.startswith('Net-(D'):label=label.replace('Net-(','').replace(')','')
             out.append(r.txt(x,y+max(.76,sy*.42),n+' '+label,.43,'#f8f7e4',halo=r.BOARD))
             if top and ref.startswith('D') and n=='1':
