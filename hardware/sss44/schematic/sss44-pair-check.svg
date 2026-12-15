@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1450 740" width="1450" height="740">
+<rect width="1450" height="740" fill="#f4f7f6"/>
+<text x="48" y="69" font-family="DejaVu Sans" font-size="40" fill="#172e36" font-weight="700" text-anchor="start">SSS44  |  Combined left + right circuit</text>
+<text x="49" y="108" font-family="DejaVu Sans" font-size="20" fill="#416168" font-weight="500" text-anchor="start">Straight-through TRRS  ·  continuity check from KiCad PCB and physical contact positions</text>
+<rect x="45" y="151" width="510" height="485" rx="18" fill="#e2eeeb"/>
+<rect x="895" y="151" width="510" height="485" rx="18" fill="#e2eeeb"/>
+<text x="73" y="200" font-family="DejaVu Sans" font-size="26" fill="#172e36" font-weight="700" text-anchor="start">LEFT  ·  Front / desk side</text>
+<text x="923" y="200" font-family="DejaVu Sans" font-size="26" fill="#172e36" font-weight="700" text-anchor="start">RIGHT  ·  Rear / desk side</text>
+<text x="73" y="233" font-family="DejaVu Sans" font-size="20" fill="#172e36" font-weight="500" text-anchor="start">USB host  ·  close JP1 + JP2 only</text>
+<text x="923" y="233" font-family="DejaVu Sans" font-size="20" fill="#172e36" font-weight="500" text-anchor="start">Child  ·  close JP3 + JP4 only</text>
+<text x="725" y="208" font-family="DejaVu Sans" font-size="21" fill="#172e36" font-weight="700" text-anchor="middle">TRRS CABLE</text>
+<line x1="461" y1="299" x2="989" y2="299" stroke="#b54639" stroke-width="4" />
+<rect x="646" y="276" width="158" height="43" rx="18" fill="#f4f7f6"/>
+<text x="725" y="306" font-family="DejaVu Sans" font-size="21" fill="#b54639" font-weight="700" text-anchor="middle">Tip</text>
+<text x="73" y="306" font-family="DejaVu Sans" font-size="19" fill="#b54639" font-weight="700" text-anchor="start">J3.1  5V_SYS  → JP1</text>
+<text x="1014" y="306" font-family="DejaVu Sans" font-size="19" fill="#b54639" font-weight="700" text-anchor="start">JP3 →  J3.1  5V_SYS</text>
+<line x1="461" y1="376" x2="989" y2="376" stroke="#246eaf" stroke-width="4" />
+<rect x="646" y="353" width="158" height="43" rx="18" fill="#f4f7f6"/>
+<text x="725" y="383" font-family="DejaVu Sans" font-size="21" fill="#246eaf" font-weight="700" text-anchor="middle">Ring 1</text>
+<text x="73" y="383" font-family="DejaVu Sans" font-size="19" fill="#246eaf" font-weight="700" text-anchor="start">J2.13  GP10</text>
+<text x="1014" y="383" font-family="DejaVu Sans" font-size="19" fill="#246eaf" font-weight="700" text-anchor="start">J2.13  GP10</text>
+<line x1="461" y1="453" x2="989" y2="453" stroke="#76888c" stroke-width="4" stroke-dasharray="8 9"/>
+<rect x="646" y="430" width="158" height="43" rx="18" fill="#f4f7f6"/>
+<text x="725" y="460" font-family="DejaVu Sans" font-size="21" fill="#76888c" font-weight="700" text-anchor="middle">Ring 2</text>
+<text x="73" y="460" font-family="DejaVu Sans" font-size="19" fill="#76888c" font-weight="700" text-anchor="start">NC, no module connection</text>
+<text x="1014" y="460" font-family="DejaVu Sans" font-size="19" fill="#76888c" font-weight="700" text-anchor="start">NC, no module connection</text>
+<line x1="461" y1="530" x2="989" y2="530" stroke="#227260" stroke-width="4" />
+<rect x="646" y="507" width="158" height="43" rx="18" fill="#f4f7f6"/>
+<text x="725" y="537" font-family="DejaVu Sans" font-size="21" fill="#227260" font-weight="700" text-anchor="middle">Sleeve</text>
+<text x="73" y="537" font-family="DejaVu Sans" font-size="19" fill="#227260" font-weight="700" text-anchor="start">J2.7  GND  — JP2</text>
+<text x="1014" y="537" font-family="DejaVu Sans" font-size="19" fill="#227260" font-weight="700" text-anchor="start">JP4 —  J2.7  GND</text>
+<text x="73" y="603" font-family="DejaVu Sans" font-size="20" fill="#943827" font-weight="700" text-anchor="start">USB-C → D1 → 5V_SYS</text>
+<text x="923" y="603" font-family="DejaVu Sans" font-size="18" fill="#943827" font-weight="700" text-anchor="start">5V_SYS → U4 → 3.3 V  ·  no USB supply</text>
+<text x="48" y="684" font-family="DejaVu Sans" font-size="22" fill="#172e36" font-weight="700" text-anchor="start">PASS  |  Power, DATA and GND separate  ·  Ring 2 isolated  ·  13/13 module contacts per half</text>
+<text x="48" y="715" font-family="DejaVu Sans" font-size="18" fill="#416168" font-weight="500" text-anchor="start">CAD only. Check the actual cable and assembled halves unpowered. Never close both jumper pairs.</text>
+</svg>
