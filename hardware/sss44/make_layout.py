@@ -36,8 +36,8 @@ def via(net,pt):
     t.SetWidth(k.FromMM(.64));t.SetDrill(k.FromMM(.30));t.SetNet(nets[net]);b.Add(t)
 F,B=k.F_Cu,k.B_Cu
 m=replace('U1','RP2350SS_FG16_Trim33_Parallel','RP2350SS FG16 Trim 33.13 mm',(53.25,36.40))
-pinmap={'L01':'col_6','L02':'col_5','L03':'col_4','L04':'col_3','L05':'col_2','L07':'GND','L08':'col_1',
-        'R01':'VCC','R02':'data','R03':'row_1','R04':'row_2','R05':'row_3','R13':'row_4'}
+pinmap={'L01':'col_6','R02':'col_5','L03':'col_4','L04':'col_3','L05':'col_2','L07':'GND','R06':'col_1',
+        'R01':'VCC','L13':'data','R07':'row_1','R09':'row_2','R11':'row_3','R13':'row_4'}
 with (here/'interface.csv').open() as fp:
     module_net={r['Carrier pad']:r['Module net'] for r in csv.DictReader(fp)}
 for pad in m.Pads():
@@ -48,11 +48,11 @@ for pad in m.Pads():
     pad.SetNet(nets[name])
 assert len(m.Pads())==26
 m.Reference().SetVisible(False)
-for ref in ('JP2','JP4'):fps[ref].Move(v(-3.0,5.45))
-j=replace('J1','TRRS_PJ320D_Reversible','WQP-PJ320D',(40.881,81.816786))
+for ref in ('JP1','JP2','JP3','JP4'):b.RemoveNative(fps.pop(ref))
+j=replace('J1','TRRS_MJ-4PP-9_DualFace','MJ-4PP-9',(35.0,79.0))
 desc=j.GetField(k.FIELD_T_DESCRIPTION)
 if desc:desc.SetText('Audio Jack, 4 Poles (TRRS)')
-jmap={'R1':'data','R2':'unconnected-(J1-PadR2)','T':'jumper_tip','S':'jumper_sleeve'}
+jmap={'R1':'data','R2':'unconnected-(J1-PadR2)','T':'VCC','S':'GND'}
 for pad in j.Pads():
     if pad.GetNumber():pad.SetNet(nets[jmap[pad.GetNumber()]])
 # The original switch and diode geometries are unchanged. Transfer legacy
@@ -81,14 +81,14 @@ for f in b.GetFootprints():
                 ls=pd.GetLayerSet()
                 for layer in (k.F_Mask,k.B_Mask,k.F_Paste,k.B_Paste):ls.RemoveLayer(layer)
                 pd.SetLayerSet(ls)
-    if f.GetReference() in ('SW1','D1','JP1','H1'):
+    if f.GetReference() in ('SW1','D1','H1'):
         legacy_fps[fpname]=f
 if a.refresh_footprints:
     plugin=k.PCB_IO_KICAD_SEXPR()
     for f in legacy_fps.values():plugin.FootprintSave(str(here/'SSS44.pretty'),f)
 for item in b.GetDrawings():
     if item.GetClass()=='PCB_TEXT' and item.GetText().startswith('jumper for'):
-        item.SetLayer(k.F_Fab if item.GetLayer()==k.F_SilkS else k.B_Fab)
+        b.RemoveNative(item)
 for z in list(b.Zones()):
     if not z.GetIsRuleArea():b.RemoveNative(z)
 def bay(pt):return pt.x<62300000 and pt.y<79100000

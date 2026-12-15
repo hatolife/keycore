@@ -24,9 +24,13 @@ def top_parts():
             out.append(f'<rect class="switch-body" x="{x-7}" y="{y-7}" width="14" height="14" rx="1" fill="#6c8996" fill-opacity=".23" stroke="#9cb6c1" stroke-width=".22"><title>{n} · MX body envelope</title></rect>')
             out.append(r.txt(x,y-4.6,n,.95,'#fcfcf3',bold=True,halo=r.BOARD))
         elif n=='J1':
-            box=f.GetBoundingBox(False,False);left,top=r.xy(box.GetOrigin());width,height=r.xy(box.GetSize())
-            out.append(f'<rect class="trrs-body" x="{left}" y="{top}" width="{width}" height="{height}" fill="#8fa4ab" fill-opacity=".30" stroke="#f3bc79" stroke-width=".28" stroke-dasharray=".55 .3"><title>J1 · WQP-PJ320D TRRS</title></rect>')
-            out.append(r.txt(left+width/2,top-1.0,'J1 TRRS',.80,'#ffd38c',bold=True,halo=r.BOARD))
+            for layer,body,sub in ((k.F_Fab,'#b99c68','front'),(k.B_Fab,'#719eac','back alternative')):
+                box=next(g for g in f.GraphicalItems() if g.GetClass()=='PCB_SHAPE' and g.GetLayer()==layer and g.GetShape()==k.SHAPE_T_RECT)
+                (lx,ty),(rx,by)=r.xy(box.GetStart()),r.xy(box.GetEnd())
+                lx,rx=sorted((lx,rx));ty,by=sorted((ty,by))
+                style='none' if layer==k.F_Fab else '.40 .29'
+                out.append(f'<rect class="trrs-body" x="{lx}" y="{ty}" width="{rx-lx}" height="{by-ty}" fill="{body}" fill-opacity=".31" stroke="{body}" stroke-width=".20" stroke-dasharray="{style}"><title>J1 · MJ-4PP-9 · {sub} · fit one only</title></rect>')
+                out.append(r.txt(lx+2.5,ty-.65,'J1 TRRS · '+sub,.64,'#ffeac0',anchor='start',bold=True,halo=r.BOARD))
         elif n=='U1':
             out.append(f'<rect class="module-body" x="{x-8}" y="{y}" width="16" height="33.13" fill="#203548" fill-opacity=".55" stroke="#ffdc83" stroke-width=".27" stroke-dasharray=".55 .32"><title>U1 · RP2350SS FG16 33.13 mm cut module, parallel mount</title></rect>')
             for g in f.GraphicalItems():
@@ -100,7 +104,7 @@ doc=[f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="7200
      '<rect width="100%" height="100%" fill="#eef3f0"/>','<g font-family="DejaVu Sans,sans-serif">',
      r.txt(m,6.1,'sss44 / RP2350SS FG16',3.65,'#142d2a',anchor='start',bold=True),
      r.txt(m,10.2,'ROUTED PROTOTYPE · PCB FIT / POWER TEST PENDING · PCB '+blob,1.65,'#805128',anchor='start',bold=True),
-     r.txt(m,13.3,'All views from front · 16 × 33.13 mm cut module · Both GND pours filled · 26 carrier contacts',1.35,'#33564d',anchor='start')]
+     r.txt(m,13.3,'All views from front · 16 × 33.13 mm cut module · Both GND pours filled · 26 carrier contacts · no vias or jumpers',1.35,'#33564d',anchor='start')]
 for i,(name,act) in enumerate((('Top Assembly · F.Cu + B.Cu',layers),('A · F.Cu',(k.F_Cu,)),('B · B.Cu',(k.B_Cu,)))):
     x=m+i*(d.w+gap)
     doc.extend((r.txt(x+d.w/2,18.65,name,2.12,'#142d2a',bold=True),

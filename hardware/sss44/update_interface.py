@@ -31,7 +31,9 @@ for key,(head,n,net,pt,drill) in locations.items():
     assert drill==(1.,1.)
 gp={v[2]:key for key,v in locations.items() if v[2].startswith('GP')}
 oldmap={str(n):gp['GP'+str(n)] for n in (*range(11),15,26,27,28,29)}
-oldmap.update({'30':'L06','31':'L07','32':'R01'})
+oldmap.update({'30':'L06','31':'L07','32':'R01',
+               '28':'R07','27':'R09','26':'R11','5':'R06',
+               '29':'L13','10':'L02','1':'R02'})
 assert len(oldmap)==19
 extra=sorted(locations.keys()-set(oldmap.values()))
 assert len(extra)==7
@@ -101,12 +103,18 @@ def uid(name):return str(uuid.uuid5(uuid.NAMESPACE_URL,'https://github.com/hatol
 inst_text=inst_text[:-1]+''.join(f'\n(pin "{k}" (uuid "{uid(k)}"))' for k in extra)+')'
 ncs='\n'.join(f'(no_connect (at {ix+x:.2f} {iy-y:.2f}) (uuid "{uid(k+"-nc")}"))' for k,(x,y) in extra_anchors.items())
 edits=[(lib.lo,lib.hi,sym(libid)),(inst.lo,inst.hi,inst_text+'\n'+ncs)]+[(it.lo,it.hi,'') for it in removed_ncs]
+# JP1–JP4 each have labels attached directly to both symbol pins, no wires.
+jp=[n for n in tree.children('symbol') if n.val('lib_id')=='"Jumper:Jumper_2_Open"']
+jp_labels=[n for n in tree.children('global_label') if float(n.find('at').items[1]) in (208.28,218.44) and float(n.find('at').items[2]) in (119.38,132.08,144.78,157.48)]
+assert len(jp)==4 and len(jp_labels)==8
+edits.extend((n.lo,n.hi,'') for n in jp+jp_labels)
 out=src
 for lo,hi,change in sorted(edits,reverse=True):out=out[:lo]+change+out[hi:]
 jack=next(n for n in tree.children('symbol') if n.val('lib_id')=='"Connector_Audio:AudioJack4"')
 old=jack.text()
-out=out.replace(old,old.replace('"AudioJack4"','"WQP-PJ320D"').replace('"_Library:TRRS_MJ-4PP-9_rev"','"SSS44:TRRS_PJ320D_Reversible"'))
+out=out.replace(old,old.replace('"AudioJack4"','"MJ-4PP-9"').replace('"_Library:TRRS_MJ-4PP-9_rev"','"SSS44:TRRS_MJ-4PP-9_DualFace"'))
 out=out.replace('"_Library:CherryMX_Solder_1u_rev"','"SSS44:CherryMX_Solder_1u_rev"').replace('"_Library:Diode_TH_SMD_rev"','"SSS44:Diode_TH_SMD_rev"').replace('"Jumper:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"','"SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"')
+out=out.replace('(global_label "jumper_tip"','(global_label "VCC"').replace('(global_label "jumper_sleeve"','(global_label "GND"')
 out=out.replace('(global_label "gnd"','(global_label "GND"').replace('(global_label "vcc"','(global_label "VCC"')
 out=out.replace('(project "ss44"','(project "sss44"').replace('(paper "A4")','(paper "A4")\n(title_block (title "sss44 – RP2350SS FG16 Trim 33.13 mm") (comment 1 "Prototype schematic; 33.13 mm trim; physical fit not verified"))')
 (a.out/'sss44.kicad_sch').write_text(out)
@@ -142,7 +150,7 @@ for num,(head,n,net,pt,drill) in sorted(locations.items()):
 (a.out/'sym-lib-table').write_text('(sym_lib_table\n  (version 7)\n  (lib (name "SSS44")(type "KiCad")(uri "${KIPRJMOD}/SSS44.kicad_sym")(options "")(descr "SSS44 local interface"))\n)\n')
 (a.out/'fp-lib-table').write_text('(fp_lib_table\n  (version 7)\n  (lib (name "SSS44")(type "KiCad")(uri "${KIPRJMOD}/SSS44.pretty")(options "")(descr "SSS44 local interface"))\n)\n')
 if not (a.out/'sss44.kicad_pro').exists():(a.out/'sss44.kicad_pro').write_text('{"meta":{"filename":"sss44.kicad_pro","version":1}}\n')
-roles={'GP28':'ROW0','GP27':'ROW1','GP26':'ROW2','GP15':'ROW3','GP5':'COL0','GP4':'COL1','GP3':'COL2','GP2':'COL3','GP1':'COL4','GP0':'COL5','GP29':'SPLIT_DATA'}
+roles={'GP23':'ROW0','GP22':'ROW1','GP18':'ROW2','GP15':'ROW3','GP24':'COL0','GP4':'COL1','GP3':'COL2','GP2':'COL3','GP29':'COL4','GP0':'COL5','GP10':'SPLIT_DATA'}
 with (a.out/'interface.csv').open('w',newline='') as f:
     w=csv.writer(f,lineterminator='\n')
     w.writerow(['Carrier pad','Module header','Module pin','Module net','X mm','Y mm from USB edge','SSS44 reference use'])

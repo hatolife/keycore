@@ -759,7 +759,7 @@
       (property "Footprint" "SSS44:RP2350SS_FG16_Trim33_Parallel" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
       (property "Description" "FG16 module; parallel footprint is a reference, not an approved SSS44 socket" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
       (symbol "RP2350SS_FG16_Trim33_0_1" (rectangle (start -10.16 12.7) (end 10.16 -20.32) (stroke (width 0) (type default)) (fill (type background))))
-      (symbol "RP2350SS_FG16_Trim33_1_1" (pin bidirectional line (at 12.7 10.16 180) (length 2.54) (name "GP0" (effects (font (size 1 1)))) (number "L01" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 7.62 180) (length 2.54) (name "GP1" (effects (font (size 1 1)))) (number "L02" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 5.08 180) (length 2.54) (name "GP2" (effects (font (size 1 1)))) (number "L03" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 2.54 180) (length 2.54) (name "GP3" (effects (font (size 1 1)))) (number "L04" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 0 180) (length 2.54) (name "GP4" (effects (font (size 1 1)))) (number "L05" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -2.54 180) (length 2.54) (name "GP5" (effects (font (size 1 1)))) (number "L08" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -5.08 180) (length 2.54) (name "GP6" (effects (font (size 1 1)))) (number "L09" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -7.62 180) (length 2.54) (name "GP7" (effects (font (size 1 1)))) (number "L10" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -10.16 180) (length 2.54) (name "GP8" (effects (font (size 1 1)))) (number "L11" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 5.08 -15.24 90) (length 2.54) (name "GP9" (effects (font (size 1 1)))) (number "L12" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 2.54 -15.24 90) (length 2.54) (name "GP10" (effects (font (size 1 1)))) (number "L13" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -7.62 0) (length 2.54) (name "GP15" (effects (font (size 1 1)))) (number "R13" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -5.08 0) (length 2.54) (name "GP26" (effects (font (size 1 1)))) (number "R05" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -2.54 0) (length 2.54) (name "GP27" (effects (font (size 1 1)))) (number "R04" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 0 0) (length 2.54) (name "GP28" (effects (font (size 1 1)))) (number "R03" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 2.54 0) (length 2.54) (name "GP29" (effects (font (size 1 1)))) (number "R02" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 5.08 0) (length 2.54) (name "3V3" (effects (font (size 1 1)))) (number "L06" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 7.62 0) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "L07" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 10.16 0) (length 2.54) (name "5V_SYS" (effects (font (size 1 1)))) (number "R01" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -10.16 -22.86 90) (length 2.54) (name "GP24" (effects (font (size 1 1)))) (number "R06" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -7.62 -22.86 90) (length 2.54) (name "GP23" (effects (font (size 1 1)))) (number "R07" (effects (font (size 0.85 0.85))))) (pin passive line (at -5.08 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R08" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -2.54 -22.86 90) (length 2.54) (name "GP22" (effects (font (size 1 1)))) (number "R09" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 0.0 -22.86 90) (length 2.54) (name "GP19" (effects (font (size 1 1)))) (number "R10" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 2.54 -22.86 90) (length 2.54) (name "GP18" (effects (font (size 1 1)))) (number "R11" (effects (font (size 0.85 0.85))))) (pin passive line (at 5.08 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R12" (effects (font (size 0.85 0.85)))))))
+      (symbol "RP2350SS_FG16_Trim33_1_1" (pin bidirectional line (at 12.7 10.16 180) (length 2.54) (name "GP0" (effects (font (size 1 1)))) (number "L01" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 7.62 180) (length 2.54) (name "GP29" (effects (font (size 1 1)))) (number "R02" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 5.08 180) (length 2.54) (name "GP2" (effects (font (size 1 1)))) (number "L03" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 2.54 180) (length 2.54) (name "GP3" (effects (font (size 1 1)))) (number "L04" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 0 180) (length 2.54) (name "GP4" (effects (font (size 1 1)))) (number "L05" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -2.54 180) (length 2.54) (name "GP24" (effects (font (size 1 1)))) (number "R06" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -5.08 180) (length 2.54) (name "GP6" (effects (font (size 1 1)))) (number "L09" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -7.62 180) (length 2.54) (name "GP7" (effects (font (size 1 1)))) (number "L10" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 12.7 -10.16 180) (length 2.54) (name "GP8" (effects (font (size 1 1)))) (number "L11" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 5.08 -15.24 90) (length 2.54) (name "GP9" (effects (font (size 1 1)))) (number "L12" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 2.54 -15.24 90) (length 2.54) (name "GP1" (effects (font (size 1 1)))) (number "L02" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -7.62 0) (length 2.54) (name "GP15" (effects (font (size 1 1)))) (number "R13" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -5.08 0) (length 2.54) (name "GP18" (effects (font (size 1 1)))) (number "R11" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 -2.54 0) (length 2.54) (name "GP22" (effects (font (size 1 1)))) (number "R09" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 0 0) (length 2.54) (name "GP23" (effects (font (size 1 1)))) (number "R07" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -12.7 2.54 0) (length 2.54) (name "GP10" (effects (font (size 1 1)))) (number "L13" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 5.08 0) (length 2.54) (name "3V3" (effects (font (size 1 1)))) (number "L06" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 7.62 0) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "L07" (effects (font (size 0.85 0.85))))) (pin passive line (at -12.7 10.16 0) (length 2.54) (name "5V_SYS" (effects (font (size 1 1)))) (number "R01" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -10.16 -22.86 90) (length 2.54) (name "GP5" (effects (font (size 1 1)))) (number "L08" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -7.62 -22.86 90) (length 2.54) (name "GP28" (effects (font (size 1 1)))) (number "R03" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -5.08 -22.86 90) (length 2.54) (name "GP27" (effects (font (size 1 1)))) (number "R04" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at -2.54 -22.86 90) (length 2.54) (name "GP26" (effects (font (size 1 1)))) (number "R05" (effects (font (size 0.85 0.85))))) (pin passive line (at 0.0 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R08" (effects (font (size 0.85 0.85))))) (pin bidirectional line (at 2.54 -22.86 90) (length 2.54) (name "GP19" (effects (font (size 1 1)))) (number "R10" (effects (font (size 0.85 0.85))))) (pin passive line (at 5.08 -22.86 90) (length 2.54) (name "GND" (effects (font (size 1 1)))) (number "R12" (effects (font (size 0.85 0.85)))))))
 		(symbol "power:GND"
 			(power global)
 			(pin_numbers
@@ -1878,30 +1878,7 @@
 		)
 		(uuid "f49959e2-e177-4b2d-8f1e-4d8c671d3e24")
 	)
-	(global_label "jumper_sleeve"
-		(shape input)
-		(at 208.28 144.78 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "0315478b-dcc5-4af3-b4bd-2b97bf2174ac")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 191.9296 144.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-	)
+	
 	(global_label "row_1"
 		(shape input)
 		(at 217.17 80.01 180)
@@ -2094,30 +2071,7 @@
 			)
 		)
 	)
-	(global_label "VCC"
-		(shape input)
-		(at 218.44 144.78 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "4271ff2b-05f3-490a-a40c-5e253d263d65")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 224.57 144.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
+	
 	(global_label "row_3"
 		(shape input)
 		(at 217.17 85.09 180)
@@ -2142,54 +2096,8 @@
 			)
 		)
 	)
-	(global_label "jumper_tip"
-		(shape input)
-		(at 208.28 119.38 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "4a193aa6-8957-4e47-bef0-229551cb0cf2")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 195.3768 119.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-	)
-	(global_label "GND"
-		(shape input)
-		(at 218.44 132.08 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "4f42554e-3101-4ef7-a52e-5fb2e2df488a")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 224.8722 132.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
+	
+	
 	(global_label "data"
 		(shape input)
 		(at 217.17 77.47 180)
@@ -2286,30 +2194,7 @@
 			)
 		)
 	)
-	(global_label "GND"
-		(shape input)
-		(at 218.44 157.48 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "6bba9c98-f955-4e69-a8c1-18d813989674")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 224.8722 157.48 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
+	
 	(global_label "col_4"
 		(shape input)
 		(at 124.46 34.29 90)
@@ -2334,7 +2219,7 @@
 			)
 		)
 	)
-	(global_label "jumper_tip"
+	(global_label "VCC"
 		(shape input)
 		(at 254 142.24 0)
 		(fields_autoplaced yes)
@@ -2454,54 +2339,8 @@
 			)
 		)
 	)
-	(global_label "jumper_sleeve"
-		(shape input)
-		(at 208.28 157.48 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "ad1ca8c1-583d-4681-9a92-a5cb0af11ff9")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 191.9296 157.48 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-	)
-	(global_label "jumper_tip"
-		(shape input)
-		(at 208.28 132.08 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "b75c6523-8e91-4d2b-b240-9d6bfdf4e6b8")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 195.3768 132.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-	)
+	
+	
 	(global_label "col_1"
 		(shape input)
 		(at 242.57 82.55 0)
@@ -2598,7 +2437,7 @@
 			)
 		)
 	)
-	(global_label "jumper_sleeve"
+	(global_label "GND"
 		(shape input)
 		(at 254 134.62 0)
 		(fields_autoplaced yes)
@@ -2718,110 +2557,8 @@
 			)
 		)
 	)
-	(global_label "VCC"
-		(shape input)
-		(at 218.44 119.38 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "fe5d2f32-1d67-4ffd-a7b6-5ed7213a1dd7")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 224.57 119.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Jumper:Jumper_2_Open")
-		(at 213.36 157.48 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "0c7198c3-4594-48d1-8a5b-44fbd8565333")
-		(property "Reference" "JP4"
-			(at 213.36 151.13 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "Jumper_2_Open"
-			(at 213.36 153.67 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
-			(at 213.36 157.48 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 213.36 157.48 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Jumper, 2-pole, open"
-			(at 213.36 157.48 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "742ad66a-4dba-48fa-95ca-850245b74d6a")
-		)
-		(pin "2"
-			(uuid "8521c3a0-c970-4bce-8f11-69f6ecc97796")
-		)
-		(instances
-			(project "sss44"
-				(path "/6f1bcd2c-39cd-4f52-9e52-2f10394043be"
-					(reference "JP4")
-					(unit 1)
-				)
-			)
-		)
-	)
+	
+	
 	(symbol
 		(lib_id "Switch:SW_Push")
 		(at 180.34 97.79 0)
@@ -4152,7 +3889,7 @@
 				)
 			)
 		)
-		(property "Value" "WQP-PJ320D"
+		(property "Value" "MJ-4PP-9"
 			(at 246.38 130.81 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4162,7 +3899,7 @@
 				)
 			)
 		)
-		(property "Footprint" "SSS44:TRRS_PJ320D_Reversible"
+		(property "Footprint" "SSS44:TRRS_MJ-4PP-9_DualFace"
 			(at 248.92 137.16 0)
 			(hide yes)
 			(show_name no)
@@ -4736,13 +4473,13 @@
 		(pin "L01"
 			(uuid "c5e6a1b1-c50a-4fb2-a1f7-546188b5c616")
 		)
-		(pin "L08"
+		(pin "R06"
 			(uuid "f1c3cbaf-d45f-47a0-ad05-3327056a14c7")
 		)
 		(pin "L03"
 			(uuid "3217042b-bd10-4855-a54a-b585f7dfd4a5")
 		)
-		(pin "L13"
+		(pin "L02"
 			(uuid "b9496599-b0a6-4e8b-8738-c1686e467ec9")
 		)
 		(pin "L11"
@@ -4756,10 +4493,10 @@
 		(pin "L12"
 			(uuid "a60a0ca2-cb99-41cf-93a9-4e6286b9379b")
 		)
-		(pin "R04"
+		(pin "R09"
 			(uuid "86b76e5a-7af0-419e-b79e-f1c5053c30fb")
 		)
-		(pin "R05"
+		(pin "R11"
 			(uuid "6ecae25a-e6c9-4114-b45f-a394fe91fbc6")
 		)
 		(pin "L05"
@@ -4768,14 +4505,14 @@
 		(pin "L10"
 			(uuid "cee8fa00-0e59-4f30-a3e5-9803f04624c6")
 		)
-		(pin "R03"
+		(pin "R07"
 			(uuid "2592e5a8-d1fb-439b-bfdb-440d6000802d")
 		)
 		
-		(pin "L02"
+		(pin "R02"
 			(uuid "e9e67de5-9875-4a8c-ada0-a782729915a0")
 		)
-		(pin "R02"
+		(pin "L13"
 			(uuid "55ddb058-e3d7-4c30-af64-60a770804124")
 		)
 		(pin "L06"
@@ -4799,19 +4536,19 @@
 			)
 		)
 	
-(pin "R06" (uuid "5b1ee285-a44e-5113-a1f8-20f13db18173"))
-(pin "R07" (uuid "47c19d0e-4bb2-5bc3-a7e6-b98e2f3e6f12"))
+(pin "L08" (uuid "7ce8736f-b0ba-5692-bf4b-37920a9f41a8"))
+(pin "R03" (uuid "5a62bea3-8774-5a76-a56e-250ab4107ed9"))
+(pin "R04" (uuid "61b0a650-d105-5f9b-865f-bcab2ab9d12e"))
+(pin "R05" (uuid "6e03c003-4aa6-5985-a85b-f3ae949d8132"))
 (pin "R08" (uuid "a8911399-97a7-588b-91d8-181ca5bb374c"))
-(pin "R09" (uuid "3829ad84-8dd3-5d57-81c9-ef659af9ec71"))
 (pin "R10" (uuid "7b07d59f-e5fe-51d9-943f-76111776979b"))
-(pin "R11" (uuid "ff02275e-5b81-5303-9f74-59a160003fda"))
 (pin "R12" (uuid "bb2e0408-75a7-5599-b939-1995e07f293e")))
-(no_connect (at 219.71 102.87) (uuid "eb97798b-26a4-5ce5-9772-79112bc052dd"))
-(no_connect (at 222.25 102.87) (uuid "491b446c-ae95-5cba-b52a-abd5803e93d3"))
-(no_connect (at 224.79 102.87) (uuid "2a474ae1-85b1-5e55-a113-b7b451e96ed3"))
-(no_connect (at 227.33 102.87) (uuid "d39ae34e-1a79-519e-b4dd-dbad3da42fac"))
-(no_connect (at 229.87 102.87) (uuid "181193bf-57d4-5923-80ba-c4a22b350fbe"))
-(no_connect (at 232.41 102.87) (uuid "8b948ab0-50e9-546b-ae8c-67bf0a85efb2"))
+(no_connect (at 219.71 102.87) (uuid "529f7192-a33f-5083-9127-be96f9a21dab"))
+(no_connect (at 222.25 102.87) (uuid "d31fd0aa-7ba7-59f8-8d4b-dec1f06fbb32"))
+(no_connect (at 224.79 102.87) (uuid "a671f105-b964-5966-aeb3-b93b36f92467"))
+(no_connect (at 227.33 102.87) (uuid "485ba1f9-cdee-59eb-82ec-7fd5d639e99d"))
+(no_connect (at 229.87 102.87) (uuid "2a474ae1-85b1-5e55-a113-b7b451e96ed3"))
+(no_connect (at 232.41 102.87) (uuid "181193bf-57d4-5923-80ba-c4a22b350fbe"))
 (no_connect (at 234.95 102.87) (uuid "160a353d-4b76-52ea-8cdc-dd4e42375cac"))
 	(symbol
 		(lib_id "Switch:SW_Push")
@@ -4893,85 +4630,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "Jumper:Jumper_2_Open")
-		(at 213.36 144.78 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "77b277e2-6273-43f3-902a-6f46f1ba3323")
-		(property "Reference" "JP3"
-			(at 213.36 138.938 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "Jumper_2_Open"
-			(at 213.36 140.97 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
-			(at 213.36 144.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 213.36 144.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Jumper, 2-pole, open"
-			(at 213.36 144.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "cbe2b41f-280e-40b0-9c9e-f4227682b0a0")
-		)
-		(pin "2"
-			(uuid "309361e2-62ca-426d-ac0f-3d92c6b6b2a2")
-		)
-		(instances
-			(project "sss44"
-				(path "/6f1bcd2c-39cd-4f52-9e52-2f10394043be"
-					(reference "JP3")
-					(unit 1)
-				)
-			)
-		)
-	)
+	
 	(symbol
 		(lib_id "Switch:SW_Push")
 		(at 53.34 72.39 0)
@@ -6844,86 +6503,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "Jumper:Jumper_2_Open")
-		(at 213.36 119.38 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "c9f54df3-5bc4-4c8e-a639-93872e90195c")
-		(property "Reference" "JP1"
-			(at 213.36 113.03 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "Jumper_2_Open"
-			(at 213.36 115.57 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
-			(at 213.36 119.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 213.36 119.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Jumper, 2-pole, open"
-			(at 213.36 119.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "6d3d9c91-ec45-48a0-8f72-51d35c9468fc")
-		)
-		(pin "2"
-			(uuid "ba6c5c57-6ab5-45d5-abb7-aeed065dbc59")
-		)
-		(instances
-			(project "sss44"
-				(path "/6f1bcd2c-39cd-4f52-9e52-2f10394043be"
-					(reference "JP1")
-					(unit 1)
-				)
-			)
-		)
-	)
+	
 	(symbol
 		(lib_id "Device:D")
 		(at 160.02 101.6 90)
@@ -7392,86 +6972,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "Jumper:Jumper_2_Open")
-		(at 213.36 132.08 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "f7045eaa-1372-47d1-87cc-f9ab27be84b1")
-		(property "Reference" "JP2"
-			(at 213.36 125.73 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "Jumper_2_Open"
-			(at 213.36 128.27 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "SSS44:SolderJumper-2_P1.3mm_Open_TrianglePad1.0x1.5mm"
-			(at 213.36 132.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 213.36 132.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Jumper, 2-pole, open"
-			(at 213.36 132.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "65b20126-5f90-459a-9a70-30c54ca07237")
-		)
-		(pin "2"
-			(uuid "456da3d8-5f10-4b05-bb72-aa53ec85f91f")
-		)
-		(instances
-			(project "sss44"
-				(path "/6f1bcd2c-39cd-4f52-9e52-2f10394043be"
-					(reference "JP2")
-					(unit 1)
-				)
-			)
-		)
-	)
+	
 	(symbol
 		(lib_id "Switch:SW_Push")
 		(at 129.54 123.19 0)
