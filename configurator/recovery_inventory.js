@@ -2,7 +2,9 @@
 function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetadataChange=null){
 	root.replaceChildren();
 	if(inventory===null){ return; }
-	if(![1,2,3].includes(inventory.version)||!Array.isArray(inventory.items)||inventory.items.length>1024){ throw new Error('invalid recovery inventory'); }
+	// 個体対応表付き台帳は、復旧HTML内の読取り専用表示に限定する。
+	if(inventory.version===4&&(onRecoveryChange||onMetadataChange||!inventory.device_ids)){throw new Error('read-only recovery inventory');}
+	if(![1,2,3,4].includes(inventory.version)||!Array.isArray(inventory.items)||inventory.items.length>1024){ throw new Error('invalid recovery inventory'); }
 	const states={pending:'未対応',registered:'再登録済み（申告）','old-registration-removed':'旧登録削除確認（申告）',deferred:'保留','not-required':'対象外'};
 	const presence={present:'取得時に存在',removed:'削除の記録あり',unknown:'不明'};
 	const sources={device:'認証器',user:'利用者',backup:'バックアップ',host:'ホスト'};
@@ -29,7 +31,7 @@ function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetad
 	controls.append(element('span','並べ替え: '),sort,direction);section.append(controls);
 	const format=new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});
 	const items=new Map(inventory.items.map(i=>[i.id,i]));
-	const links=inventory.version===3?inventory.replacements:{};
+	const links=inventory.version>=3?inventory.replacements:{};
 	const incoming=new Map(Object.entries(links).map(([a,b])=>[b,a]));
 	function renderRows(){
 		body.replaceChildren();
@@ -47,7 +49,8 @@ function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetad
 			const append=value=>row.append(element('td',value||'不明'));
 			append([item.service,item.rp_id].filter(Boolean).join(' / '));
 			append(item.account);
-			append(`${item.kind} / ${item.device}`);
+			const id=inventory.version===4?' / 個体ID: '+(inventory.device_ids[item.id]||'不明'):'';
+			append(item.kind+' / '+item.device+id);
 			append(`${sources[item.source]} / ${presence[item.presence]}`);
 			const detail=row.insertCell();
 			const disclosure=doc.createElement('details');

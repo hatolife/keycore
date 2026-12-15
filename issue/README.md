@@ -100,8 +100,8 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0028](0028-manager-authentication.md) | M4 | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録/復旧HTTP/UI・予約付き再認証のホスト合格。個体鍵保存参照実装を追加。製品アンカー/操作発行残り。 | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | M1/M2/M3 | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | M5 | RP2350 TRNG移行と共通乱数処理の受入 | 未着手 | RP2040固有の追加エントロピー作業を凍結。M5でTRNGと共通乱数処理を受入。 | [0090](0090-rp2350-expansion.md) |
-| [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | KCH/KCE・固定OpenPGP.js/GnuPG・復旧HTML/CSP・混合パスフレーズ経路分離合格。転送入力所有権・実OpenPGP復号GUI連携を検証。明示鍵パスフレーズのagentキャッシュ依存を修正・検証。単回AES-GCM評価転送の実暗号相互運用・Linux Chromium実file://合格。Windows・製品鍵配信/転送残り。 | [0024](0024-local-management.md) |
-| [0032](0032-credential-inventory.md) | M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 認証付き復元/出力、v4三言語評価・CM照合・保存/編集/復元/再鍵化/再照合/新規取込み・再取得候補合格。認証済み製品サービス・実保存/復旧統合残り。 | [0031](0031-encrypted-backup.md) |
+| [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 固定OpenPGP.js・GnuPGと配布用HTMLのv4相互運用、混合経路、履歴転送のLinux試験合格。Windows・製品鍵配信/転送残り。 | [0024](0024-local-management.md) |
+| [0032](0032-credential-inventory.md) | M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | 配布用復旧HTMLのv4取得・個体別表示・暗号化進捗・再出力合格。認証済みCMと保存世代に拘束した台帳サービス結合残り。 | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 作業中 | HTTP/TLS鍵失効・用途限定解除世代・履歴復元画面の終了時参照破棄を局所検証。製品統合・実機残り。 | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | M3/M4 | キーボード設定の世代管理・試験適用・復元 (D) | 完了 | 基本履歴管理・差分表示・RAM試験適用/復帰・ホスト/ARM完了。v2拡張0082、実ブラウザ0022、実機0067/0072/0073。 | [0024](0024-local-management.md) |
 | [0035](0035-selective-backup.md) | M4 | バックアップの対象範囲選択・部分インポート (D/G) | 作業中 | KCH/KCE復元・差分UI・OpenPGP転送準備・Secure選択Routerを検証。ファイル選択・実OpenPGP復号・復元予約GUI結合を検証。復元対象拘束・上書き/追加/全履歴復元の事前バックアップ照合を検証。単回AES-GCM評価転送の実暗号相互運用合格。製品鍵配信/全履歴転送・製品画面/配線・実機残り。 | [0031](0031-encrypted-backup.md) |
@@ -145,7 +145,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0073](0073-runtime-memory-hardware.md) | M4 | 初期構成の実行時RAM・安定性評価 | 完了 | 詳細容量評価を凍結。基本安定性・既知リスクは0113へ集約。RP2350評価は0050。実機未検証。 | [0113](0113-m4-hardware-acceptance.md) |
 | [0074](0074-secret-memory-hardware.md) | M4 | 秘密情報寿命・消去の実機評価 | 完了 | 実機試験項目を0113に集約し管理上完了。実機未実施・未合格。 | [0113](0113-m4-hardware-acceptance.md) |
 | [0075](0075-keyboard-repository-policy.md) | M2/M3 | サンプルキーボードと利用者のFork運用方針 | 完了 | 管理方針を確定しREADME・開発規約・移管計画に記録 | [0051](0051-repository-layout.md) |
-| [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | 既存失効支援・暗号化進捗、v4三言語評価・個体別UI・参照Store・CM照合・保存/編集/復元/再鍵化/再照合/新規取込み・再取得候補合格。製品接続・実暗号化v4復旧残り。 | [0032](0032-credential-inventory.md) |
+| [0076](0076-lost-device-revocation.md) | M4 | 盗難・紛失時の認証情報無効化支援（将来拡張） | 作業中 | 配布用HTMLでv4の実暗号化復旧・個体別候補・進捗保存・再読込み合格。認証済み個体ID供給と台帳の保存世代結合は0032と継続。 | [0032](0032-credential-inventory.md) |
 | [0077](0077-combo-module.md) | M4 | Comboモジュール（初期実装後） | 完了 | 選択式Combo・設定/Vial限定移行・境界回帰・評価ARM完了。追加挙動は非採用、製品統合0101・実機0113へ。 | [0089](0089-expansion.md) |
 | [0078](0078-macro-module.md) | M4 | Macroモジュール（初期実装後） | 完了 | 複数マクロ・定型文・繰返し実装、ホスト検証・ARM生成・資源評価完了。実機受入は0113。 | [0089](0089-expansion.md) |
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCH v2・Vial限定変換・ホスト評価完了。ロックは非採用、実機受入は0113。 | [0089](0089-expansion.md) |
@@ -187,4 +187,4 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | LX表面化・内層禁止領域・C18容量・GND接続候補を反映。正式ランド・電源帰還・全配線・DPD採否・ERC/DRCは未完了。 | [0083](0083-rp2350-board.md) |
 | [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | step43（全結線）作業中。①は凍結（0116-166）。④本命。J3並び替え（0116-201）に続き、J2/J3の中段にGND・3V3を移すピン配置（P30、0116-207）を利用者承認によりP29とともに既定化し、ネットリスト案・回路図・READMEを更新。GNDの未接続はC14.2の1パッド（R2.2は利用者案で解消）。上下のIn1ゾーンは切断線近くのGND viaからIn1の短い線2本で接続。残: C14.2（利用者案: U1周りを1 mm弱下げ、C6/R5を右へ寄せてVREG_LXをC4の右へ通し、C4.2とC14.2をA層で結ぶ）、C9配置、C/D入れ替え（保留）。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0117](0117-rp2350ss-schematic.md) | M5/M6 | RP2350ss 回路図（部品間を配線でつないだ図）の作成 | 作業中 | 6シートの配線図SVGと接続検証を作成し、現行RGB端子接続案と全端子・全ネットで一致。KiCad回路図(.kicad_sch)を生成しKiCadネットリストで照合合格（2026-12-12）。メーカー資料との端子名照合、ERCは未完了。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
-| [0118](0118-m4-remaining.md) | M4 | M4 残作業（凍結機能整理・難易度順実装） | 作業中 | 物理キー補助収集・追加割当監査・lwIP詳細観測を凍結、TinyCBOR試験分離。0076 v4評価・個体別UI・参照Store・照合/保存/再鍵化/再照合/取得候補合格。凍結残り・16票・最終回帰を継続。 | [0089](0089-expansion.md) |
+| [0118](0118-m4-remaining.md) | M4 | M4 残作業（凍結機能整理・難易度順実装） | 作業中 | 凍結整理の一部と0076 v4配布復旧HTMLの実暗号化を検証。認証済み保存結合・凍結残り・後続票・最終回帰を継続。 | [0089](0089-expansion.md) |

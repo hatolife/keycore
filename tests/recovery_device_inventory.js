@@ -20,11 +20,23 @@ function check(){
 	assert.equal(result.device_ids[C],undefined);
 	assert.throws(()=>backup.decodeInventory(data));
 	assert.throws(()=>backup.decodeInventory(data,true));
-	assert.throws(()=>backup.decode(bytes({version:1,sections:{inventory:d}})));
+	const document=bytes({version:1,sections:{inventory:d}});
+	assert.throws(()=>backup.decode(document));
+	assert.throws(()=>backup.decode(document,true));
+	const offline=backup.offline.decode(document);
+	assert.ok(Object.isFrozen(offline.sections.inventory.device_ids));
+	assert.deepEqual(backup.offline.select(offline,['inventory']),document);
+	assert.throws(()=>backup.select(offline,['inventory']));
+	assert.throws(()=>backup.select(offline,['inventory'],null,true));
+	assert.throws(()=>backup.offline.select(JSON.parse(JSON.stringify(offline)),['inventory']));
+	const legacy=backup.decode(bytes({version:1,sections:{inventory:doc(3)}}));
+	assert.throws(()=>backup.offline.select(legacy,['inventory']));
+	assert.throws(()=>backup.offline.decode(bytes({version:1,sections:{inventory:d,other:{}}})));
 	assert.equal(backup.decodeInventoryEvaluation(bytes(doc(4,{}))).version,4);
 	assert.equal(backup.decodeInventoryEvaluation(bytes(doc(4,{[A]:id,[B]:other}))).device_ids[B],other);
 	for(const mapping of [[],null,{['9'.repeat(32)]:id},{[A]:'kc1-'+'0'.repeat(32)},{[A]:id.toUpperCase()},{[A]:id+'\n'},{[A]:null},{[A]:'0'.repeat(32)},{[A]:'kc2-'+id.slice(4)}]){
 		assert.throws(()=>backup.decodeInventoryEvaluation(bytes(doc(4,mapping))));
+		assert.throws(()=>backup.offline.decode(bytes({version:1,sections:{inventory:doc(4,mapping)}})));
 	}
 	for(const value of [{...d,version:3},{...d,device_ids:undefined},{...d,replacements:{[A]:B,[B]:A}},{...d,extra:true}]){
 		assert.throws(()=>backup.decodeInventoryEvaluation(bytes(value)));

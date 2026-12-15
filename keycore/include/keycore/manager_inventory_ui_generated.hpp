@@ -74,7 +74,7 @@ const RecoveryBackup=(()=>{
 	const SOURCES=['device','user','backup','host'];
 	const TIMES=['created_at','registered_at','first_seen_at','last_verified_at','replaced_at','deleted_at','last_used_at'];
 	const STATES=['pending','registered','old-registration-removed','deferred','not-required'];
-	const accepted=new WeakSet();
+	const accepted=new WeakSet(),offlineAccepted=new WeakSet();
 	const fail=()=>{throw Error('バックアップの形式・内容が不正です。');};
 	const bytes=value=>new TextEncoder().encode(JSON.stringify(value));
 	const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -246,14 +246,17 @@ const RecoveryBackup=(()=>{
 	function decodeInventory(data){return decodeInventoryInternal(data,false);}
 	// 評価用の明示入口。通常のManager・バックアップ読取りから呼ばない。
 	function decodeInventoryEvaluation(data){return decodeInventoryInternal(data,true);}
-	function decodeDocument(data){
+	// 復旧HTMLの参照・再暗号化だけにv4を許可し、通常経路に検証済み判定を流用しない。
+	function decodeDocumentInternal(data,offline){
 		if(!(data instanceof Uint8Array)||!data.length||data.length>MAX_BYTES){fail();}
 		let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch(_){fail();}
 		const doc=strictJson(text);fields(doc,['version','sections']);const sections=doc.sections;
 		if(doc.version!==1||!object(sections)||!Object.keys(sections).length||Object.keys(sections).some(k=>!KINDS.includes(k))||(Object.hasOwn(sections,'keyboard')&&Object.hasOwn(sections,'revision'))){fail();}
-		for(const [kind,value] of Object.entries(sections)){if(kind==='inventory'){inventory(value);}else if(value?.version===2){deviceHistory(value,kind==='revision');}else{history(value,kind==='revision');}}
-		freeze(doc);accepted.add(doc);return doc;
+		for(const [kind,value] of Object.entries(sections)){if(kind==='inventory'){inventory(value,offline);}else if(value?.version===2){deviceHistory(value,kind==='revision');}else{history(value,kind==='revision');}}
+		freeze(doc);(offline?offlineAccepted:accepted).add(doc);return doc;
 	}
+	function decodeDocument(data){return decodeDocumentInternal(data,false);}
+	function decodeOffline(data){return decodeDocumentInternal(data,true);}
 	// 全履歴の検証後に指定IDの64B管理情報とKCHIだけをKCEとして取り出す。
 	function extractDeviceEntry(doc,id){
 		if(!integer(id,1,0xffffffff)){fail();}
@@ -274,20 +277,27 @@ const RecoveryBackup=(()=>{
 		}finally{data.fill(0);out.fill(0);}
 	}
 	// 検証済み文書からのみ部分抽出する。出力は暗号化処理へ渡す内部バッファであり、平文ファイルとして公開しない。
-	function select(doc,kinds,entryId=null){
-		if(!accepted.has(doc)||!Array.isArray(kinds)||!kinds.length||new Set(kinds).size!==kinds.length||kinds.some(k=>typeof k!=='string'||!Object.hasOwn(doc.sections,k))){fail();}
+	function selectInternal(doc,kinds,entryId,offline){
+		if(!(offline?offlineAccepted:accepted).has(doc)||!Array.isArray(kinds)||!kinds.length||new Set(kinds).size!==kinds.length||kinds.some(k=>typeof k!=='string'||!Object.hasOwn(doc.sections,k))){fail();}
 		if(entryId!==null&&(!kinds.includes('keyboard')||doc.sections.keyboard.version!==2)){fail();}
 		const sections=Object.create(null);
 		for(const k of kinds){if(k==='keyboard'&&entryId!==null){sections.revision=extractDeviceEntry(doc.sections[k],entryId);}else{sections[k]=doc.sections[k];}}
-		const result=bytes({version:1,sections});decodeDocument(result);return result;
+		const result=bytes({version:1,sections});
+		try{decodeDocumentInternal(result,offline);return result;}
+		catch(error){result.fill(0);throw error;}
 	}
-	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,decodeInventoryEvaluation,select,keymap:image,deviceHistory});
+	function select(doc,kinds,entryId=null){return selectInternal(doc,kinds,entryId,false);}
+	function selectOffline(doc,kinds,entryId=null){return selectInternal(doc,kinds,entryId,true);}
+	const offline=Object.freeze({decode:decodeOffline,select:selectOffline});
+	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,decodeInventoryEvaluation,select,keymap:image,deviceHistory,offline});
 })();
 // 検証・復号済みの台帳を受け取り、表示と編集要求の通知を行う。通信・保存・復号は行わない。
 function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetadataChange=null){
 	root.replaceChildren();
 	if(inventory===null){ return; }
-	if(![1,2,3].includes(inventory.version)||!Array.isArray(inventory.items)||inventory.items.length>1024){ throw new Error('invalid recovery inventory'); }
+	// 個体対応表付き台帳は、復旧HTML内の読取り専用表示に限定する。
+	if(inventory.version===4&&(onRecoveryChange||onMetadataChange||!inventory.device_ids)){throw new Error('read-only recovery inventory');}
+	if(![1,2,3,4].includes(inventory.version)||!Array.isArray(inventory.items)||inventory.items.length>1024){ throw new Error('invalid recovery inventory'); }
 	const states={pending:'未対応',registered:'再登録済み（申告）','old-registration-removed':'旧登録削除確認（申告）',deferred:'保留','not-required':'対象外'};
 	const presence={present:'取得時に存在',removed:'削除の記録あり',unknown:'不明'};
 	const sources={device:'認証器',user:'利用者',backup:'バックアップ',host:'ホスト'};
@@ -314,7 +324,7 @@ function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetad
 	controls.append(element('span','並べ替え: '),sort,direction);section.append(controls);
 	const format=new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});
 	const items=new Map(inventory.items.map(i=>[i.id,i]));
-	const links=inventory.version===3?inventory.replacements:{};
+	const links=inventory.version>=3?inventory.replacements:{};
 	const incoming=new Map(Object.entries(links).map(([a,b])=>[b,a]));
 	function renderRows(){
 		body.replaceChildren();
@@ -332,7 +342,8 @@ function renderRecoveryInventory(root, inventory, onRecoveryChange=null, onMetad
 			const append=value=>row.append(element('td',value||'不明'));
 			append([item.service,item.rp_id].filter(Boolean).join(' / '));
 			append(item.account);
-			append(`${item.kind} / ${item.device}`);
+			const id=inventory.version===4?' / 個体ID: '+(inventory.device_ids[item.id]||'不明'):'';
+			append(item.kind+' / '+item.device+id);
 			append(`${sources[item.source]} / ${presence[item.presence]}`);
 			const detail=row.insertCell();
 			const disclosure=doc.createElement('details');
@@ -485,5 +496,5 @@ const editor=mountOwner(document.getElementById('editor'),csrf,{openInventory:cl
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="1ta33zYtgWEZ86th+z3bsiTMLhtmWYxOvxjqJaUVcpI=";
+static constexpr char hash[]="RRhhAbPUTOBzy0iW7gCGAkBuB/URgA9/zDGym1xpoxk=";
 }}

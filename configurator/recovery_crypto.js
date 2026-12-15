@@ -114,5 +114,10 @@ const RecoveryCrypto=(()=>{
 		try{key=await readOne(privateData,true);if(key.isDecrypted()){fail();}const info=await inspectPublic(data);if(info.fingerprint!==key.getFingerprint().toUpperCase()){fail();}return {...generated,fingerprint:info.fingerprint};}
 		finally{data.fill(0);privateData.fill(0);if(key){key.clearPrivateParams();}}
 	}
-	return Object.freeze({MAX_CIPHER,MAX_KEY,envelope,inspectPublic,encrypt,decrypt,prepareHistoryRestoreTransfer,encryptProgress,decryptProgress,generate});
+	// 製品の転送・復元には使わない。完全性検証後も台帳だけから本人性は認定しない。
+	const offline=Object.freeze({MAX_CIPHER,MAX_KEY,inspectPublic,encryptProgress,decryptProgress,generate,
+		encrypt:(plain,recipients=[],passphrase=null)=>encryptPayload(plain,recipients,passphrase,RecoveryBackup.offline.decode),
+		decrypt:(cipher,method,passphrase,keyData=null)=>decryptPayload(cipher,method,passphrase,keyData,RecoveryBackup.offline.decode)
+	});
+	return Object.freeze({MAX_CIPHER,MAX_KEY,envelope,inspectPublic,encrypt,decrypt,prepareHistoryRestoreTransfer,encryptProgress,decryptProgress,generate,offline});
 })();
