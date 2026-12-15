@@ -109,3 +109,9 @@ RP2350への移行で不要になるRP2040固有作業を凍結し、M4を非実
 ## 2026-12-16 0076 復旧HTML
 
 固定版上流5ツリーとMbed TLS・lwIPの固定リビジョンを照合。実Python生成器の同期と索引検査を実行。Linuxの配布用HTMLで[個体別台帳と暗号化進捗](0076-lost-device-revocation.md)の入出力、GnuPG相互運用を確認。認証済み本体での台帳作成・保存は継続。保護機能の有効化条件を変更しない。
+
+## 2026-12-16 ローカル全体回帰
+
+- 全対象ソース1,070ファイルをGit blob照合。Chromiumの固定絶対パスを使っていた13試験にも既存の `KEYCORE_CHROMIUM` 指定を適用し、未指定時の動作を維持。配布用HTML以外を含む画面試験を実ブラウザーで実行。
+- GCC 14/Clang 19 のASan・UBSanで本体140、SS44通常41、拡張48がそれぞれ全件合格（計458件）。実行環境の制約でLeakSanitizerのみ初期化不能のため `ASAN_OPTIONS=detect_leaks=0`。リーク検査は未評価。
+- 一括試験はGnuPGの鍵処理で失敗したため、その後の各試験を独立実行。標準スクリプトのC++構成後の125コマンドのうち120合格。秘密鍵作成・取込みにagentソケットを要する `recovery_crypto.js` 全モード、`test_backup_packets.py`、`test_backup_openpgp.py`、`test_backup_mixed.py`、`test_history_backup_crypto.py` の5件は未合格。復元専用モード、パスフレーズ試験、実ChromiumとGnuPGの暗号化相互運用は別に合格。全体合格・Windows受入・実機受入とはしない。

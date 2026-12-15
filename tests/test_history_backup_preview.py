@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # 復旧画面で個別世代を選択し、選択変更後の遅延出力を破棄することを検証する。
+import os
 import base64
 import json
 from playwright.sync_api import sync_playwright
@@ -11,7 +12,7 @@ def main():
 	_, whole, single = fixture()
 	backup = json.loads(export_device_history('keyboard',whole))
 	with sync_playwright() as playwright:
-		browser=playwright.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+		browser=playwright.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 		page=browser.new_page()
 		page.set_content('<main></main>')
 		for name in ('kckm.js','backup_document.js','recovery_preview.js'):

@@ -1,3 +1,4 @@
+import os
 import json
 import unittest
 from pathlib import Path
@@ -10,7 +11,7 @@ class KeyLayoutTest(unittest.TestCase):
 	def setUp(self):
 		self.pw=sync_playwright().start()
 		self.addCleanup(self.pw.stop)
-		self.browser=self.pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+		self.browser=self.pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 		self.addCleanup(self.browser.close)
 		self.page=self.browser.new_page()
 		self.page.set_content('''<input id="layout-file" type="file"><button id="layout-reset">reset</button><p id="layout-status"></p><label id="layout-control"><select id="layout-mode"><option value="physical">physical</option><option value="id">id</option></select></label><p id="layout-note"></p><div id="keys"></div>''')
