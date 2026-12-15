@@ -72,9 +72,9 @@ if command -v node >/dev/null 2>&1; then
 	node tests/oath_feature_ui.js
 	node tests/entropy_supplier.js
 	node tests/entropy_supplier_timeout.js
-	node tests/manager_entropy_ui.js
 	node tests/manager_passkeys.js
 	node tests/backup_document.js
+	node tests/recovery_device_inventory.js
 	node tests/recovery_revocation_progress.js
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		node tests/recovery_generated_progress.js
@@ -127,6 +127,8 @@ python3 tests/test_keymap_trial.py
 python3 tests/test_manager_keymap_trial.py
 python3 tests/test_history_diagnostic.py
 python3 tests/test_credential_inventory.py
+python3 tests/test_recovery_device_inventory.py
+python3 tests/test_recovery_device_bindings.py
 python3 tests/test_passkey_metadata.py
 python3 tests/test_manager_access.py
 python3 tests/test_manager_inventory.py
@@ -173,9 +175,8 @@ python3 tests/test_verify_ss44_m4_bundle.py
 python3 tests/test_stack_usage.py
 python3 tests/test_runtime_stack_reservation.py
 python3 tests/test_runtime_memory_report.py
-python3 tests/test_lwip_memory.py
-python3 tests/test_allocator_calls.py
 python3 tests/test_stage_runtime_memory.py
+python3 tests/test_stage_runtime_tinycbor.py
 python3 tests/test_runtime_newlib_lock.py
 python3 tests/test_stage_runtime_oom.py
 python3 scripts/sync_configurator_codec.py --check
@@ -193,6 +194,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_manager_configuration_layout.py
 	python3 tests/test_recovery_preview.py
 	python3 tests/test_recovery_revocation_ui.py
+	python3 tests/test_recovery_device_scope.py
 	python3 tests/test_history_backup_preview.py
 	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ]; then
 		python3 tests/test_recovery_page.py

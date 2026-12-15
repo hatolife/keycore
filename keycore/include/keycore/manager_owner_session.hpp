@@ -39,6 +39,7 @@ public:
 	explicit ManagerOwnerSession(ManagerAccess& access):access_(access){}
 	ManagerOwnerSession(const ManagerOwnerSession&)=delete;
 	ManagerOwnerSession& operator=(const ManagerOwnerSession&)=delete;
+	bool usesAccess(const ManagerAccess& access) const{ return &access_==&access; }
 	void lock(){ sessionId_=0; ownerChannel_=0; opened_=activity_=0; attempt_={}; grant_={}; }
 	// 単調ミリ秒時計を使用し、少なくとも2^31ms未満の間隔で呼び出す。
 	void poll(std::uint32_t now){

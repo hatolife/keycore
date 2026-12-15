@@ -61,6 +61,17 @@ const RecoveryRevocationProgress=(()=>{
 	}
 	return Object.freeze({MAX_BYTES,decode,encode,restore});
 })();
+// 個体IDがある記録は表示名を無視してまとめる。不明記録を既知個体に混ぜない。
+function recoveryDeviceGroups(inventory){
+	const groups=new Map(),v4=inventory.version===4;
+	for(const item of inventory.items){
+		const id=v4&&Object.hasOwn(inventory.device_ids,item.id)?inventory.device_ids[item.id]:null;
+		const key=v4?(id?'id:'+id:'name:'+item.device):item.device;
+		if(!groups.has(key)){groups.set(key,{id,names:new Set(),items:[]});}
+		const group=groups.get(key);group.names.add(item.device);group.items.push(item);
+	}
+	return groups;
+}
 // 復号・形式検証済みの台帳から、手動失効の対応一覧を作成する。実サービスへの操作は行わない。
 function renderRecoveryRevocation(root, inventory, adapter=null){
 	root.replaceChildren();
@@ -76,24 +87,27 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 	const github=['GitHub','https://github.com/settings/security','https://docs.github.com/en/authentication/authenticating-with-a-passkey/managing-your-passkeys'];
 	const official=new Map([['google.com',google],['accounts.google.com',google],['github.com',github]]);
 	function officialLink(label,url){const a=element('a',label+'（'+new URL(url).hostname+'）');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';return a;}
-	const devices=[...new Set(inventory.items.map(i=>i.device))];
+	const groups=recoveryDeviceGroups(inventory),v4=inventory.version===4;
 	const title=element('h3','盗難・紛失時の対応一覧');
-	const warning=element('p','台帳は過去の記録です。最終確認日時が新しくても未収録のパスキー・non-discoverable・U2F等があり得ます。同じ機器名の別個体は区別できません。登録先・対象鍵・代替認証手段をサービス側で照合してください。');
-	const select=doc.createElement('select');select.setAttribute('aria-label','紛失機器の表示名');
-	const none=element('option','機器名を選択');none.value='';select.append(none);
-	for(const device of devices){const option=element('option',device);option.value=device;select.append(option);}
+	const warning=element('p','台帳は過去の記録です。最終確認日時が新しくても未収録のパスキー・non-discoverable・U2F等があり得ます。'+(v4?'個体IDは台帳上の記録であり、本人性を証明しません。個体ID不明の記録は同じ機器名でも既知個体に含めません。':'同じ機器名の別個体は区別できません。')+'登録先・対象鍵・代替認証手段をサービス側で照合してください。');
+	const select=doc.createElement('select');select.setAttribute('aria-label',v4?'紛失機器の個体IDまたは表示名':'紛失機器の表示名');
+	const none=element('option',v4?'個体IDまたは不明機器名を選択':'機器名を選択');none.value='';select.append(none);
+	for(const [key,group] of groups){
+		const names=[...group.names].join(' / '),label=v4?(group.id?'個体ID: '+group.id:'個体ID不明')+' / 機器名: '+names:names;
+		const option=element('option',label);option.value=key;select.append(option);
+	}
 	const scope=doc.createElement('div'), body=doc.createElement('div');
 	const filter=doc.createElement('input'),filterLabel=element('label','');filter.type='checkbox';filterLabel.hidden=true;
 	filterLabel.append(filter,doc.createTextNode('失効確認済みを隠す'));
 	root.append(title,warning,element('p','本体の初期化・削除だけではサービス側の失効になりません。確認済みリンクだけを候補として表示します。登録先とアカウントを確認してから利用者自身で開いてください。未対応の登録先は既知の公式サイトを別途開いてください。保存しない進捗は画面を閉じると操作状態を破棄します。ブラウザの完全消去は保証しません。'),select,filterLabel,scope,body);
 
 	function invalidate(){++revision;reader.cancel();if(url!==null){URL.revokeObjectURL(url);url=null;}clearOutput();}
-	function dispose(){disposed=true;invalidate();states.clear();scopes.clear();clearInputs();root.replaceChildren();}
-	// 表示名は個体識別子ではないため、候補の絞り込みを台帳ID単位で行う。
+	function dispose(){disposed=true;invalidate();states.clear();scopes.clear();groups.clear();clearInputs();root.replaceChildren();}
+	// 個体ごとの表示範囲を台帳ID単位で保持する。個体ID不明の候補も手動で選択できる。
 	function showScope(){
 		scope.replaceChildren();
-		const device=select.value;if(!device){return;}
-		const items=inventory.items.filter(i=>i.device===device);
+		const device=select.value,group=groups.get(device);if(!group){return;}
+		const items=group.items;
 		if(!scopes.has(device)){scopes.set(device,new Set(items.map(i=>i.id)));}
 		const selected=scopes.get(device), details=doc.createElement('details'), summary=element('summary',''), list=doc.createElement('div');
 		const update=()=>{summary.textContent='対象候補の絞り込み（'+selected.size+' / '+items.length+'件表示）';show();};
@@ -109,14 +123,14 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 		}
 		all.onclick=()=>{if(!live()){return;}for(const [id,check] of checks){selected.add(id);check.checked=true;}update();};
 		none.onclick=()=>{if(!live()){return;}selected.clear();for(const [,check] of checks){check.checked=false;}update();};
-		details.append(summary,element('p','表示だけを絞り込みます。同名の機器を自動識別するものではありません。非表示項目の記録済み進捗も暗号化保存の対象になります。'),all,none,list);
+		details.append(summary,element('p','表示だけを絞り込みます。'+(group.id?'台帳の個体IDによる分類です。対象登録をサービス側で照合してください。':'同名の機器を自動識別するものではありません。')+'非表示項目の記録済み進捗も暗号化保存の対象になります。'),all,none,list);
 		scope.append(details);update();
 	}
 	function show(){
 		body.replaceChildren();
-		if(!select.value){return;}
-		const selected=scopes.get(select.value);
-		const scoped=inventory.items.filter(i=>i.device===select.value&&selected&&selected.has(i.id));
+		const device=select.value,group=groups.get(device);if(!group){return;}
+		const selected=scopes.get(device);
+		const scoped=group.items.filter(i=>selected&&selected.has(i.id));
 		const items=filter.checked?scoped.filter(i=>states.get(i.id)!=='confirmed'):scoped;
 		if(!items.length){body.append(element('p',scoped.length?'絞り込み対象はすべて失効確認済み（利用者申告）です。':'表示対象の候補がありません。'));return;}
 		const table=doc.createElement('table'), head=table.createTHead().insertRow(), rows=table.createTBody();
@@ -125,6 +139,7 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 			const row=rows.insertRow(), pin=pins.has(item.kind), state=states.get(item.id)||'pending';
 			row.append(element('td',[item.service,item.rp_id,item.account].filter(Boolean).join(' / ')||'不明'));
 			const detail=row.insertCell();detail.append(element('div',item.kind+' / '+(item.display_label||'ラベル不明')),element('div','台帳ID: '+item.id));
+			if(v4){detail.append(element('div','機器名: '+item.device),element('div','個体ID: '+(group.id||'不明')));}
 			for(const [key,label] of [['registered_at','登録日時'],['last_verified_at','最終確認']]){const t=item.times[key];detail.append(element('div',label+': '+(t===null?'不明':t.value+' / '+t.confidence)));}
 			detail.append(element('div','台帳上の存在状態: '+item.presence+'（現在の状態ではありません）'));
 			const guidance=passkeys.has(item.kind)?'代替認証でログインし、必要なら新しい鍵を登録する。対象個体の登録だけを照合・削除し、他の鍵を残したまま旧登録が無効になったことを確認する。':pin?'本体用PINはサービス側の登録ではありません。紛失機器の各登録先で失効を行ってください。':'代替認証・復旧手段を確保し、サービス側で旧OTPシードを失効・再発行する。新しい設定で認証でき、旧設定が使えないことを確認する。';
@@ -140,7 +155,7 @@ function renderRecoveryRevocation(root, inventory, adapter=null){
 			const result=element('div','');result.setAttribute('aria-live','polite');
 			choice.onchange=()=>{ack.checked=false;result.textContent='';};
 			apply.onclick=()=>{
-				if(disposed||!root.contains(apply)||select.value!==item.device){return;}
+				if(disposed||!root.contains(apply)||select.value!==device){return;}
 				const next=choice.value;
 				if(!Object.hasOwn(labels,next)||(next==='confirmed'&&(pin||!ack.checked))){result.textContent='サービス側の確認が必要です。';return;}
 				if(next==='pending'){states.delete(item.id);}else{states.set(item.id,next);}invalidate();if(filter.checked&&next==='confirmed'){show();filter.focus();return;}current.textContent=labels[next];ack.checked=false;result.textContent='利用者申告を記録しました。';

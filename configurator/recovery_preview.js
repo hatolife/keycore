@@ -11,7 +11,7 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClea
 		clear();
 		try{
 			if(disposed){throw Error('復旧画面は終了しました。');}
-			current=RecoveryBackup.decode(plaintext);
+			current=RecoveryBackup.offline.decode(plaintext);
 			render();
 		}catch(_){clear();throw Error('復旧文書を表示できません。');}
 		finally{if(plaintext instanceof Uint8Array){plaintext.fill(0);}}
@@ -68,7 +68,7 @@ function createRecoveryPreview(root, encryptSelection, publishCiphertext, onClea
 			const valid=()=>live()&&selection===selectionEpoch;
 			status.textContent='暗号化中';let plain=null,cipher=null;
 			try{
-				plain=RecoveryBackup.select(source,kinds,entryId);pending=plain;update();
+				plain=RecoveryBackup.offline.select(source,kinds,entryId);pending=plain;update();
 				cipher=await encryptSelection(plain);
 				if(!(cipher instanceof Uint8Array)||!cipher.length||cipher.length>3*1024*1024||cipher.buffer===plain.buffer){throw Error('invalid ciphertext');}
 				// 出力先は同期的に暗号文をコピーする契約とする。

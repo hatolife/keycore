@@ -7,7 +7,7 @@ const RecoveryBackup=(()=>{
 	const SOURCES=['device','user','backup','host'];
 	const TIMES=['created_at','registered_at','first_seen_at','last_verified_at','replaced_at','deleted_at','last_used_at'];
 	const STATES=['pending','registered','old-registration-removed','deferred','not-required'];
-	const accepted=new WeakSet();
+	const accepted=new WeakSet(),offlineAccepted=new WeakSet();
 	const fail=()=>{throw Error('バックアップの形式・内容が不正です。');};
 	const bytes=value=>new TextEncoder().encode(JSON.stringify(value));
 	const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -58,9 +58,10 @@ const RecoveryBackup=(()=>{
 		if(t===null){return;}fields(t,['value','precision','source','confidence']);
 		if(!SOURCES.includes(t.source)||!['verified','reported','estimated'].includes(t.confidence)||!['day','second'].includes(t.precision)){fail();}validDate(t.value,t.precision==='second');
 	}
-	function inventory(doc){
-		fields(doc,doc?.version===3?['version','items','replacements']:['version','items']);
-		if(![1,2,3].includes(doc.version)||!Array.isArray(doc.items)||doc.items.length>1024||bytes(doc).length>MAX_INVENTORY){fail();}
+	function inventory(doc,allowV4=false){
+		if(doc?.version===4&&!allowV4){fail();}
+		fields(doc,doc?.version===4?['version','items','replacements','device_ids']:doc?.version===3?['version','items','replacements']:['version','items']);
+		if(![1,2,3,4].includes(doc.version)||!Array.isArray(doc.items)||doc.items.length>1024||bytes(doc).length>MAX_INVENTORY){fail();}
 		const names=['id','kind','device','service','rp_id','account','comment','source','presence','pin_configured','recovery','times'];
 		if(doc.version>=2){names.push('display_label');}const items=new Map();
 		for(const i of doc.items){
@@ -72,7 +73,11 @@ const RecoveryBackup=(()=>{
 			if(['fido-pin','manager-pin'].includes(i.kind)){if(i.rp_id||i.account||(i.pin_configured!==null&&typeof i.pin_configured!=='boolean')){fail();}}else if(i.pin_configured!==null){fail();}
 			fields(i.times,TIMES);for(const t of Object.values(i.times)){validateTime(t);}
 		}
-		if(doc.version!==3){return;}
+		if(doc.version===4){
+			const mapping=doc.device_ids;if(!object(mapping)||Object.keys(mapping).length>items.size){fail();}
+			for(const [key,id] of Object.entries(mapping)){if(!items.has(key)||typeof id!=='string'||id.length!==36||!/^kc1-[0-9a-f]{32}$/.test(id)||id==='kc1-'+'0'.repeat(32)){fail();}}
+		}
+		if(doc.version<3){return;}
 		const links=doc.replacements;if(!object(links)||Object.keys(links).length>items.size){fail();}const seen=new Set();
 		for(const [old,next] of Object.entries(links)){
 			if(typeof next!=='string'||old===next||!items.has(old)||!items.has(next)||seen.has(next)){fail();}seen.add(next);
@@ -166,19 +171,25 @@ const RecoveryBackup=(()=>{
 	}
 	function freeze(value){if(value!==null&&typeof value==='object'){for(const v of Object.values(value)){freeze(v);}Object.freeze(value);}return value;}
 	// 本体Secure台帳の読み取りにも同じ厳格な形式検査を使用する。
-	function decodeInventory(data){
+	function decodeInventoryInternal(data,allowV4){
 		if(!(data instanceof Uint8Array)||!data.length||data.length>MAX_INVENTORY){fail();}
 		let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch(_){fail();}
-		const doc=strictJson(text);inventory(doc);return freeze(doc);
+		const doc=strictJson(text);inventory(doc,allowV4);return freeze(doc);
 	}
-	function decodeDocument(data){
+	function decodeInventory(data){return decodeInventoryInternal(data,false);}
+	// 評価用の明示入口。通常のManager・バックアップ読取りから呼ばない。
+	function decodeInventoryEvaluation(data){return decodeInventoryInternal(data,true);}
+	// 復旧HTMLの参照・再暗号化だけにv4を許可し、通常経路に検証済み判定を流用しない。
+	function decodeDocumentInternal(data,offline){
 		if(!(data instanceof Uint8Array)||!data.length||data.length>MAX_BYTES){fail();}
 		let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch(_){fail();}
 		const doc=strictJson(text);fields(doc,['version','sections']);const sections=doc.sections;
 		if(doc.version!==1||!object(sections)||!Object.keys(sections).length||Object.keys(sections).some(k=>!KINDS.includes(k))||(Object.hasOwn(sections,'keyboard')&&Object.hasOwn(sections,'revision'))){fail();}
-		for(const [kind,value] of Object.entries(sections)){if(kind==='inventory'){inventory(value);}else if(value?.version===2){deviceHistory(value,kind==='revision');}else{history(value,kind==='revision');}}
-		freeze(doc);accepted.add(doc);return doc;
+		for(const [kind,value] of Object.entries(sections)){if(kind==='inventory'){inventory(value,offline);}else if(value?.version===2){deviceHistory(value,kind==='revision');}else{history(value,kind==='revision');}}
+		freeze(doc);(offline?offlineAccepted:accepted).add(doc);return doc;
 	}
+	function decodeDocument(data){return decodeDocumentInternal(data,false);}
+	function decodeOffline(data){return decodeDocumentInternal(data,true);}
 	// 全履歴の検証後に指定IDの64B管理情報とKCHIだけをKCEとして取り出す。
 	function extractDeviceEntry(doc,id){
 		if(!integer(id,1,0xffffffff)){fail();}
@@ -199,12 +210,17 @@ const RecoveryBackup=(()=>{
 		}finally{data.fill(0);out.fill(0);}
 	}
 	// 検証済み文書からのみ部分抽出する。出力は暗号化処理へ渡す内部バッファであり、平文ファイルとして公開しない。
-	function select(doc,kinds,entryId=null){
-		if(!accepted.has(doc)||!Array.isArray(kinds)||!kinds.length||new Set(kinds).size!==kinds.length||kinds.some(k=>typeof k!=='string'||!Object.hasOwn(doc.sections,k))){fail();}
+	function selectInternal(doc,kinds,entryId,offline){
+		if(!(offline?offlineAccepted:accepted).has(doc)||!Array.isArray(kinds)||!kinds.length||new Set(kinds).size!==kinds.length||kinds.some(k=>typeof k!=='string'||!Object.hasOwn(doc.sections,k))){fail();}
 		if(entryId!==null&&(!kinds.includes('keyboard')||doc.sections.keyboard.version!==2)){fail();}
 		const sections=Object.create(null);
 		for(const k of kinds){if(k==='keyboard'&&entryId!==null){sections.revision=extractDeviceEntry(doc.sections[k],entryId);}else{sections[k]=doc.sections[k];}}
-		const result=bytes({version:1,sections});decodeDocument(result);return result;
+		const result=bytes({version:1,sections});
+		try{decodeDocumentInternal(result,offline);return result;}
+		catch(error){result.fill(0);throw error;}
 	}
-	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,select,keymap:image,deviceHistory});
+	function select(doc,kinds,entryId=null){return selectInternal(doc,kinds,entryId,false);}
+	function selectOffline(doc,kinds,entryId=null){return selectInternal(doc,kinds,entryId,true);}
+	const offline=Object.freeze({decode:decodeOffline,select:selectOffline});
+	return Object.freeze({MAX_BYTES,decode:decodeDocument,decodeInventory,decodeInventoryEvaluation,select,keymap:image,deviceHistory,offline});
 })();

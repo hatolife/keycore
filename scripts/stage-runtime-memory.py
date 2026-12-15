@@ -2,6 +2,7 @@
 """固定上流の評価用RAM計測フックをステージ済みソースに接続する。"""
 import argparse
 from pathlib import Path
+import runpy
 import sys
 
 
@@ -16,22 +17,11 @@ RECOVERABLE_CALLOC = {
 }
 
 
-# 固定TinyCBORの文字列複製はNULLを既存のCborErrorOutOfMemoryとして返す。
-TINYCBOR_DUP = 'pico-keys-sdk/third-party/tinycbor/src/cborparser_dup_string.c'
-TINYCBOR_PATCHES = (
-	('#include "memory.h"', '#include "memory.h"\n#if defined(CBOR_CUSTOM_ALLOC_INCLUDE)\n#error KeyCore runtime evaluation requires the default TinyCBOR allocator\n#endif\n#include <stddef.h>\nextern void* keycore_runtime_try_calloc(size_t count,size_t size);'),
-	('    tmpbuf = cbor_malloc(*buflen);', '    tmpbuf = keycore_runtime_try_calloc(1, *buflen);'),
-)
-
-
-def patch_tinycbor_dup(text):
-	if 'keycore_runtime_try_calloc' in text:
-		raise ValueError('TinyCBOR allocation hook already present')
-	for old,new in TINYCBOR_PATCHES:
-		if text.count(old)!=1:
-			raise ValueError('Unexpected TinyCBOR allocation site')
-		text = text.replace(old,new,1)
-	return text
+# 割当失敗試験用の共通フックは評価専用計測から分離する。
+_TINYCBOR = runpy.run_path(str(Path(__file__).with_name('stage-runtime-tinycbor.py')))
+TINYCBOR_DUP = _TINYCBOR['TINYCBOR_DUP']
+TINYCBOR_PATCHES = _TINYCBOR['TINYCBOR_PATCHES']
+patch_tinycbor_dup = _TINYCBOR['patch_tinycbor_dup']
 
 
 def stage(root):

@@ -55,4 +55,4 @@ function bindRecoveryPage(adapter){
 	text('startup','オフライン暗号機能を有効にしました。');update();
 }
 // WebCryptoが利用できない環境では操作を有効にしない。
-if(isSecureContext&&globalThis.crypto?.subtle&&typeof openpgp==='object'&&typeof RecoveryCrypto==='object'){bindRecoveryPage(RecoveryCrypto);}
+if(isSecureContext&&globalThis.crypto?.subtle&&typeof openpgp==='object'&&typeof RecoveryCrypto==='object'){bindRecoveryPage(RecoveryCrypto.offline);}

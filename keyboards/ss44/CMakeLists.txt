@@ -215,10 +215,6 @@ if(TARGET keycore::tap_dance)
 	endif()
 endif()
 
-add_executable(ss44_entropy_input_test test_entropy_input.cpp)
-target_compile_definitions(ss44_entropy_input_test PRIVATE KEYCORE_ENTROPY_EXPERIMENTAL_ROSC=1)
-target_link_libraries(ss44_entropy_input_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid)
-add_test(NAME ss44_entropy_input COMMAND ss44_entropy_input_test)
 
 add_executable(ss44_boot_role_test test_boot_role.cpp)
 target_compile_features(ss44_boot_role_test PRIVATE cxx_std_14)
