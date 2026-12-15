@@ -4,6 +4,8 @@
 
 ## 3Dモデル
 
+[設計チャットの高精細STL・生成コード・検証結果を含む元ZIP](ss44-unibody-fasteners.20261215.zip)。以下はGitHubで確認しやすくした閲覧用STLです。
+
 [全体STL](overlap_assembly.stl) · [下板なしSTL](overlap_bottom_open.stl) · [トッププレート](overlap_top_plate.stl) · [メインPCB](overlap_carrier.stl) · [ボトムプレート](overlap_bottom_plate.stl)
 
 ![上面](top_view.png)
