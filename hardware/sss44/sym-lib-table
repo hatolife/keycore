@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "SSS44")(type "KiCad")(uri "${KIPRJMOD}/SSS44.kicad_sym")(options "")(descr "SSS44 local interface"))
+)

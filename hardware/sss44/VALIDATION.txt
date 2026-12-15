@@ -1,0 +1,7 @@
+KiCad 10.0.8 – SSS44 FG16 interface reference
+SS44 original schematic: 53aae606aa11d8ff9f2fbefa17e2e463987d4209
+RP2350SS FG16 source PCB: 20870f177cb1ab19147fe62f43749e72c4f1f77c
+Legacy/new netlists: unchanged connected network endpoints after the U1 module pin renumbering; 22 switches and switching diodes kept.
+Module symbol and KiCad-loaded reference footprint have matching 32 pad numbers, 14.00 mm row spacing, 2.54 mm in-row pitch, 1.00 mm drills.
+ERC: 0 errors, 112 inherited warnings (53 symbol-library, 49 footprint-library, 8 similar power label, 2 multiple net names).
+PCB routing, mechanical assembly, hardware/firmware acceptance and fabrication: not verified.
