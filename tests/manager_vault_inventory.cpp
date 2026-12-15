@@ -2,6 +2,7 @@
 #include "manager_inventory_rekey.hpp"
 #include "manager_inventory_association.hpp"
 #include "manager_inventory_export.hpp"
+#include "manager_bound_metadata.hpp"
 #include "recovery_device_id_store.hpp"
 #include <string>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
@@ -294,7 +295,7 @@ struct AssociationProvider {
 };
 using AssociationDevice=RecoveryDeviceIdAnchoredStore<Page,Flash,Auth,Anchor,Virgin>;
 }
-void testAssociation(bool emit=false){
+void testAssociation(bool emit=false,bool interactive=false){
 	using Service=ManagerRecoveryAssociation<Capacity,Inventory,AssociationProvider,AssociationDevice>;
 	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
 	std::array<std::uint8_t,32> device; device.fill('d');
@@ -410,7 +411,68 @@ void testAssociation(bool emit=false){
 	CHECK(section.find("\"device_ids\"")!=std::string::npos && section.find("kc1-00112233445566778899aabbccddeeff")!=std::string::npos);
 	CHECK(anchor.current.revision==2 && idAnchor.current.revision==1);
 	// 固定の架空データだけをNode試験の非公開パイプに返す。
-	if(emit){ std::cout<<section; }
+	if(emit){ std::cout<<section; return; }
+	auto alive=[&](ManagerHttpPeer p){ return connected && p.channel==1 && p.connection>0; };
+	using Bound=ManagerBoundMetadata<Capacity,Inventory,AssociationProvider,AssociationDevice,decltype(alive)>;
+	using S=ManagerHttpStatus;
+	Bound editor(access,owner,coordinator,lifecycle,cm,provider,inventory,recovery,alive,vault,device,associationText("renamed"));
+	ManagerInventoryHttpRoute<Capacity,Bound,decltype(now),Aead,Rng> route(access,owner,lifecycle,editor,now,aead,rng);
+	const ManagerHttpRoute routes[]={route.route()}; ManagerHttpRouter<1> router(access,routes);
+	std::array<std::uint8_t,Capacity+4> output{}; std::size_t written=0; flash.budget=Bytes;
+	auto dispatch=[&](bool edit,const std::string& data){
+		const auto path=edit?"/api/v1/inventory-metadata-edit":"/api/v1/inventory-read";
+		++peer.connection; written=0; output.fill(0);
+		return router.dispatch({true,{path,std::strlen(path)},{data.data(),data.size()}},peer,t,output.data(),output.size(),written);
+	};
+	auto finish=[&](bool ok){ return router.responseComplete(peer.connection,ok,t); };
+	auto request=[&](bool edit,const std::string& data){
+		const auto status=dispatch(edit,data);
+		if(status==S::Ok){ CHECK(router.permit(peer,t) && finish(true)); }else{ finish(true); }
+		return status;
+	};
+	auto read=[&](){
+		if(!lifecycle.managerLease(1,t)){ unlock(); }
+		CHECK(request(false,"")==S::Ok && written>4 && output[0]==anchor.current.revision);
+		const std::string doc(reinterpret_cast<const char*>(output.data()+4),written-4);
+		for(const auto key:{"bindings","key_check","device_ids","kc1-"}){ CHECK(doc.find(key)==std::string::npos); }
+		return doc;
+	};
+	std::string edit(40,'\0'); edit[0]=2; edit.replace(4,32,32,'1'); edit[36]=4; edit[38]=4; edit+="notework";
+	CHECK(request(true,edit)==S::Denied);
+	read(); auto stale=edit; stale[0]=1; CHECK(request(true,stale)==S::Conflict && request(true,edit)==S::Denied);
+	read(); grant(); CHECK(request(true,edit)==S::Denied);
+	read(); unlock(); CHECK(request(true,edit)==S::Denied);
+	read(); ++provider.catalog.revision; CHECK(request(true,edit)==S::Denied);
+	read(); provider.mismatch=true; CHECK(request(true,edit)==S::Denied); provider.mismatch=false;
+	read(); provider.repeat=true; CHECK(request(true,edit)==S::Denied); provider.repeat=false;
+	read(); provider.changed=true; CHECK(request(true,edit)==S::Denied); provider.changed=false;
+	read(); auto wrongRow=edit; wrongRow[4]='2'; CHECK(request(true,wrongRow)==S::Denied);
+	read(); auto full=edit; full[36]=40; full.append(36,'a'); CHECK(request(true,full)==S::Failed);
+	unlock(); CHECK(dispatch(false,"")==S::Ok); provider.invalidate(); CHECK(!router.permit(peer,t) && !finish(true)); grant();
+	CHECK(anchor.current.revision==2);
+	if(interactive){
+		// 合成データを使う実ブラウザー試験専用。外部接続・任意経路・資格情報を受け付けない。
+		unlock(); char type;
+		while(std::cin.get(type)){
+			if(type=='Q'){ break; }
+			CHECK(type=='R'||type=='E');
+			std::uint8_t bytes[2]{}; CHECK(std::cin.read(reinterpret_cast<char*>(bytes),2));
+			const auto length=unsigned(bytes[0])+256u*bytes[1]; CHECK(length<=2600 && (type=='E'||!length));
+			std::string data(length,0); if(length){ CHECK(std::cin.read(&data[0],length)); }
+			flash.budget=Bytes; const auto status=request(type=='E',data);
+			CHECK(status==S::Ok && written<=output.size());
+			std::cout.put(static_cast<char>(written&255)); std::cout.put(static_cast<char>(written>>8));
+			std::cout.write(reinterpret_cast<const char*>(output.data()),written); std::cout.flush();
+		}
+		CHECK(anchor.current.revision==3);
+	}else{
+		read(); CHECK(request(true,edit)==S::Ok && !written && request(true,edit)==S::Denied);
+		const auto view=read(); CHECK(view.find("\"display_label\":\"work\"")!=std::string::npos && view.find("\"comment\":\"note\"")!=std::string::npos);
+	}
+	CHECK(anchor.current.revision==3 && inventory.load(loaded,n,revision,dek,aead,validator,yes) && revision==3);
+	CHECK(InventoryMetadataValidator(id.data(),true).transition(reinterpret_cast<const std::uint8_t*>(result.data()),result.size(),loaded.data(),n));
+	CHECK(store.load(plain,generation,dek,aead,yes) && store.decode(records,plain) && generation==3);
+	CHECK(records[1].size==sizeof(unrelated) && !std::memcmp(records[1].data,unrelated,sizeof(unrelated)));
 }
 void testInventoryRekey(){
 	using Images=VaultTransitionImages<N>; using Policy=VaultInventoryRekeyPolicy<N,2,Capacity,1>;
@@ -444,6 +506,7 @@ void testInventoryRekey(){
 }
 int main(int argc,char** argv){
 	if(argc==2 && !std::strcmp(argv[1],"--synthetic-inventory")){ testAssociation(true); return 0; }
+	if(argc==2 && !std::strcmp(argv[1],"--bound-ui")){ testAssociation(false,true); return 0; }
 	if(argc!=1){ return 2; }
 	testInventory(); testService(); testRoute(); testKeyGuard(); testPairedService(); testAssociation(); testInventoryRekey();
 	std::cout<<"vault inventory PASS\n";

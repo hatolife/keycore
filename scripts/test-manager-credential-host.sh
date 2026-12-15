@@ -22,6 +22,9 @@ for cxx in g++ clang++; do
 		elif [ "$test" = manager_vault_inventory ] && [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ] && command -v node >/dev/null 2>&1; then
 			node "$root/tests/recovery_generated_progress.js" --native "$work/test"
 		fi
+		if [ "$test" = manager_vault_inventory ] && [ -n "${KEYCORE_CHROMIUM:-}" ]; then
+			KEYCORE_BOUND_METADATA_TEST="$work/test" python3 "$root/tests/test_manager_inventory_ui.py" -k native_bound_metadata
+		fi
 	done
 	for test in oath_vault_record oath_anchored_registry; do
 		"$cxx" -DKEYCORE_VAULT_TEST_MBEDTLS=1 -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/include" -I"$root/keycore/auth/secret" -I"$root/keycore/auth/oath" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -o "$work/oath-vault"

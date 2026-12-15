@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import unittest
+import subprocess
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +79,55 @@ class InventoryManagerUiTest(unittest.TestCase):
 			return [stale.status,bad.status,await invalid.refresh(),await leaked.refresh(),calls.length];
 		}''')
 		self.assertEqual(result,['denied','denied',None,None,2])
+
+	@unittest.skipUnless(os.environ.get('KEYCORE_BOUND_METADATA_TEST'), 'requires the Mbed TLS test executable')
+	def test_native_bound_metadata(self):
+		# 通信部分だけを無通信のパイプに差し替え、認証済みの本体ルート・保存庫・個体照合はC++で処理する。
+		with subprocess.Popen([os.environ['KEYCORE_BOUND_METADATA_TEST'], '--bound-ui'], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as worker:
+			calls=[]
+			def exchange(route, body):
+				cmd={'/api/v1/inventory-read':b'R','/api/v1/inventory-metadata-edit':b'E'}[route]
+				calls.append(cmd)
+				self.assertLessEqual(len(body),2600)
+				worker.stdin.write(cmd+len(body).to_bytes(2,'little')+bytes(body))
+				worker.stdin.flush()
+				prefix=worker.stdout.read(2)
+				self.assertEqual(len(prefix),2)
+				size=int.from_bytes(prefix,'little')
+				self.assertLessEqual(size,4100)
+				raw=worker.stdout.read(size)
+				self.assertEqual(len(raw),size)
+				return list(raw)
+			try:
+				self.page.expose_function('nativeExchange', exchange)
+				self.page.evaluate('''()=>{
+					window.ui.clear();
+					window.client=createInventoryManager(async(path,body)=>new Uint8Array(await nativeExchange(path,Array.from(body))),RecoveryBackup.decodeInventory);
+					window.ui=mountInventoryManager(document.getElementById('manager'),client);
+				}''')
+				self.load()
+				self.page.locator('summary').first.click()
+				self.assertIn('台帳ID: '+'1'*32,self.page.locator('details').inner_text())
+				self.assertIn('作成日時: 不明',self.page.locator('details').inner_text())
+				self.assertIn('登録日時: 不明',self.page.locator('details').inner_text())
+				self.assertIn('2026-12-03T00:00:00Z',self.page.locator('details').inner_text())
+				self.page.get_by_label('メモ',exact=True).fill('note')
+				self.page.get_by_label('表示ラベル',exact=True).fill('work')
+				self.page.get_by_role('button',name='付加情報を更新').click()
+				self.page.get_by_text('保存しました。',exact=True).wait_for()
+				self.assertEqual(self.page.locator('summary').inner_text(),'work')
+				self.page.locator('summary').click()
+				self.assertEqual(self.page.get_by_label('メモ',exact=True).input_value(),'note')
+				self.assertNotIn('kc1-',self.page.locator('main').inner_text())
+				self.assertEqual(calls,[b'R',b'E',b'R'])
+				self.page.evaluate('ui.clear()')
+				self.assertEqual(self.page.locator('main').inner_text(),'')
+				worker.stdin.write(b'Q')
+				worker.stdin.flush()
+				self.assertEqual(worker.wait(timeout=10),0)
+			finally:
+				if worker.poll() is None:
+					worker.kill()
 
 	def test_generated_secure_pages(self):
 		import hashlib
