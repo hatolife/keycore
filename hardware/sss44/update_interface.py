@@ -89,8 +89,8 @@ ncs='\n'.join(f'(no_connect (at {ix+x:.2f} {iy-y:.2f}) (uuid "{uid(k+"-nc")}"))'
 edits=[(lib.lo,lib.hi,sym(libid)),(inst.lo,inst.hi,inst_text+'\n'+ncs)]
 out=src
 for lo,hi,change in sorted(edits,reverse=True):out=out[:lo]+change+out[hi:]
-out=out.replace('(project "ss44"','(project "sss44-interface"').replace('(paper "A4")','(paper "A4")\n(title_block (title "SSS44 – RP2350SS FG16 interface reference") (comment 1 "Prototype schematic; not approved for PCB fabrication"))')
-(a.out/'sss44-interface.kicad_sch').write_text(out)
+out=out.replace('(project "ss44"','(project "sss44"').replace('(paper "A4")','(paper "A4")\n(title_block (title "sss44 – RP2350SS FG16") (comment 1 "Prototype schematic; not approved for PCB fabrication"))')
+(a.out/'sss44.kicad_sch').write_text(out)
 (a.out/'SSS44.kicad_sym').write_text(f'(kicad_symbol_lib (version 20241209) (generator "eeschema")\n{sym(sid)}\n)\n')
 
 # Module front view: USB side y=0.  Footprint is only a parallel-mount
@@ -117,7 +117,7 @@ for num,(head,n,net,pt,drill) in sorted(locations.items()):
 (fpdir/(footprint+'.kicad_mod')).write_text('\n'.join(s)+'\n)\n')
 (a.out/'sym-lib-table').write_text('(sym_lib_table\n  (version 7)\n  (lib (name "SSS44")(type "KiCad")(uri "${KIPRJMOD}/SSS44.kicad_sym")(options "")(descr "SSS44 local interface"))\n)\n')
 (a.out/'fp-lib-table').write_text('(fp_lib_table\n  (version 7)\n  (lib (name "SSS44")(type "KiCad")(uri "${KIPRJMOD}/SSS44.pretty")(options "")(descr "SSS44 local interface"))\n)\n')
-(a.out/'sss44-interface.kicad_pro').write_text('{"meta":{"filename":"sss44-interface.kicad_pro","version":1}}\n')
+(a.out/'sss44.kicad_pro').write_text('{"meta":{"filename":"sss44.kicad_pro","version":1}}\n')
 roles={'GP28':'ROW0','GP27':'ROW1','GP26':'ROW2','GP15':'ROW3','GP5':'COL0','GP4':'COL1','GP3':'COL2','GP2':'COL3','GP1':'COL4','GP0':'COL5','GP29':'SPLIT_DATA'}
 with (a.out/'interface.csv').open('w',newline='') as f:
     w=csv.writer(f,lineterminator='\n')

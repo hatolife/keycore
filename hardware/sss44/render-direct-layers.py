@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Render the sss44 carrier draft like the RP2350SS layer overview."""
+import argparse,csv,importlib.util,math,subprocess,xml.etree.ElementTree as ET
+from hashlib import sha1
+from html import escape
+from pathlib import Path
+import pcbnew as k
+here=Path(__file__).resolve().parent
+spec=importlib.util.spec_from_file_location('rp_format',here.parent/'rp2350ss'/'render-direct-labels.py')
+r=importlib.util.module_from_spec(spec);spec.loader.exec_module(r)
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--png',action='store_true');a=p.parse_args()
+pcb=here/'sss44.kicad_pcb';d=r.Drawing(pcb)
+raw=pcb.read_bytes();blob=sha1(f'blob {len(raw)}\0'.encode()+raw).hexdigest()[:7]
+layers=(k.F_Cu,k.B_Cu)
+assert d.board.GetCopperLayerCount()==2
+assert not any(not z.GetIsRuleArea() for z in d.board.Zones())
+pins={z['Carrier pad']:z['Module net'] for z in csv.DictReader((here/'interface.csv').open())}
+def top_parts():
+    out=[]
+    for f in d.fps:
+        n=f.GetReference();x,y=r.xy(f.GetPosition())
+        if n.startswith('SW'):
+            # Show the nominal MX switch housing without obscuring its pads.
+            out.append(f'<rect class="switch-body" x="{x-7}" y="{y-7}" width="14" height="14" rx="1" fill="#6c8996" fill-opacity=".23" stroke="#9cb6c1" stroke-width=".22"><title>{n} · MX body envelope</title></rect>')
+            out.append(r.txt(x,y-4.6,n,.95,'#fcfcf3',bold=True,halo=r.BOARD))
+        elif n=='J1':
+            box=f.GetBoundingBox(False,False);left,top=r.xy(box.GetOrigin());width,height=r.xy(box.GetSize())
+            out.append(f'<rect class="trrs-body" x="{left}" y="{top}" width="{width}" height="{height}" fill="#8fa4ab" fill-opacity=".30" stroke="#f3bc79" stroke-width=".28" stroke-dasharray=".55 .3"><title>J1 · moved TRRS envelope</title></rect>')
+            out.append(r.txt(left+width/2,top-1.0,'J1 TRRS',.80,'#ffd38c',bold=True,halo=r.BOARD))
+        elif n=='U1':
+            out.append(f'<rect class="module-body" x="{x-8}" y="{y}" width="16" height="40.78" fill="#203548" fill-opacity=".55" stroke="#ffdc83" stroke-width=".27" stroke-dasharray=".55 .32"><title>U1 · RP2350SS FG16 parallel-mount candidate</title></rect>')
+            for g in f.GraphicalItems():
+                if g.GetClass()!='PCB_SHAPE' or g.GetLayer()!=k.F_Fab:continue
+                if g.GetShape()==k.SHAPE_T_SEGMENT:out.append(r.line(r.xy(g.GetStart()),r.xy(g.GetEnd()),'#a8c2c9',.18))
+                elif g.GetShape()==k.SHAPE_T_ARC:
+                    a1,m,b1=(r.xy(q) for q in (g.GetStart(),g.GetArcMid(),g.GetEnd()))
+                    out.extend((r.line(a1,m,'#a8c2c9',.18),r.line(m,b1,'#a8c2c9',.18)))
+            out.append(r.txt(x,y+4.2,'USB ↑',1.0,'#ffe16a',bold=True))
+            out.append(r.txt(x,y+22.0,'U1',1.45,'#e6f8f8',bold=True))
+            out.append(r.txt(x,y+24.0,'RP2350SS',1.0,'#e6f8f8',bold=True))
+            out.append(r.txt(x,y+25.5,'FG16',.9,'#e6f8f8'))
+        elif n.startswith(('D','JP')):
+            box=f.GetBoundingBox(False,False)
+            x,y=r.xy(box.GetOrigin())
+            out.append(r.txt(x,y-.26,n,.62,'#c6d8dc',anchor='start',bold=True,halo=r.BOARD))
+    return ''.join(out)
+def pad_notes(active, top):
+    out=[]
+    for ref,pad in d.pad_objects:
+        n=pad.GetNumber()
+        if not n or not top and not pad.IsOnLayer(active[0]):continue
+        if top and not pad.IsOnLayer(k.F_Cu):continue
+        x,y=r.xy(pad.GetPosition()); net=pad.GetNetname()
+        sx,sy=r.xy(pad.GetSize())
+        if ref=='U1':
+            # Pin text is inside the module, never over the drilled hole.
+            left=n.startswith('L'); nx=x+(1.0 if left else -1.0)
+            out.append(r.txt(nx,y+.18,n+' '+pins[n],.51,'#eefaff',anchor='start' if left else 'end',halo=r.BOARD))
+            if top and n in ('L01','R01'):
+                out.append(f'<circle class="pin1" cx="{x}" cy="{y-1.18}" r=".30" fill="#ffe16a" stroke="#182321" stroke-width=".10"/>')
+        elif top and ref.startswith('D') and n=='1':
+            out.append(r.txt(x,y+.82,'K',.53,'#ffefbc',bold=True,halo=r.BOARD))
+        elif not top and (sx>=1.3 or sy>=1.3):
+            label=r.show_net(net)
+            if label.startswith('Net-(D'):label=label.replace('Net-(','').replace(')','')
+            out.append(r.txt(x,y+max(.76,sy*.42),n+' '+label,.45,'#f8f7e4',halo=r.BOARD))
+    return ''.join(out)
+def trace_names(active):
+    out=[]
+    for lay in active:
+        best={}
+        for t in d.tracks[lay]:
+            x,y=r.xy(t.GetStart());u,v=r.xy(t.GetEnd());n=t.GetNetname()
+            l=math.hypot(u-x,v-y)
+            if l>2 and l>best.get(n,(0,))[0]:best[n]=(l,x,y,u,v)
+        for n,(l,x,y,u,v) in best.items():
+            if not n.startswith(('row_','col_')):continue
+            rot=(math.degrees(math.atan2(v-y,u-x))+90)%180-90
+            out.append(r.txt((x+u)/2,(y+v)/2,n,.60,'#fff',bold=True,angle=rot,halo=r.BOARD))
+    return ''.join(out)
+def panel(top,active):
+    layer=None if top else active[0]
+    body=f'<path class="pcb-outline" d="{d.outline}" fill="{r.BOARD}" stroke="#8caf9d" stroke-width=".22" fill-rule="evenodd"/>'
+    return body+'<g clip-path="url(#pcb)">'+(top_parts() if top else '')+d.draw_tracks(active)+d.via_shapes()+d.pads(top,layer)+trace_names(active)+pad_notes(active,top)+'</g>'+('' if top else d.keepouts(layer))
+m,gap,top=3.0,3.2,21
+w=2*m+3*d.w+2*gap;h=top+d.h+3.4
+doc=[f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="7200" height="{7200*h/w:.0f}" role="img">',
+     '<title>sss44 direct layers – placement draft</title>',
+     '<desc>Two copper layers and top assembly. Original matrix copper retained where safe to show; module and TRRS fanout is unfinished. Not for fabrication.</desc>',
+     f'<defs><clipPath id="pcb"><path d="{d.outline}" fill-rule="evenodd"/></clipPath></defs>',
+     '<rect width="100%" height="100%" fill="#eef3f0"/>','<g font-family="DejaVu Sans,sans-serif">',
+     r.txt(m,6.1,'sss44 / RP2350SS FG16',3.65,'#142d2a',anchor='start',bold=True),
+     r.txt(m,10.2,'PLACEMENT DRAFT · NOT FOR FABRICATION · PCB '+blob,1.65,'#805128',anchor='start',bold=True),
+     r.txt(m,13.3,'All views from front · Matrix copper reused from SS44 · Module / TRRS fanout not routed · No saved pours',1.35,'#33564d',anchor='start')]
+for i,(name,act) in enumerate((('Top Assembly · F.Cu + B.Cu',layers),('A · F.Cu',(k.F_Cu,)),('B · B.Cu',(k.B_Cu,)))):
+    x=m+i*(d.w+gap)
+    doc.extend((r.txt(x+d.w/2,18.65,name,2.12,'#142d2a',bold=True),
+                f'<g transform="translate({x} {top}) translate({-d.x} {-d.y})">{panel(i==0,act)}</g>'))
+doc+=['</g></svg>']
+out=here/'sss44-direct-layers.svg'
+out.write_text('\n'.join(doc)+'\n');ET.parse(out)
+if a.png:subprocess.run(['inkscape',str(out),'--export-width=7200','--export-filename='+str(out.with_suffix('.png'))],check=True)
