@@ -1,0 +1,5 @@
+feet: 6
+overlap collisions []
+{'variant': 'overlap', 'module_zmin': 0.2, 'module_zmax': 1.8, 'usb_axis': 0.18, 'usb_center_from_desk': 6.78, 'plug6_5_gap': 3.53, 'plug8_gap': 2.78, 'plug10_gap': 1.78, 'button_tip_z': -1.8, 'button_to_bottom_inner_plane': 2.8, 'usb_to_top_inner_plane': 1.7, 'usb_to_bottom_inner_plane': 3.16, 'collisions': 0}
+overlap_assembly.stl 2453284 [[-120.27125828499915, -33.15053019209067, -6.6], [120.27125828499915, 67.58017543932641, 15.2]]
+overlap_bottom_open.stl 2315884 [[-120.27125828499915, -33.15053019209067, -4.6000000000000005], [120.27125828499915, 67.58017543932641, 15.2]]

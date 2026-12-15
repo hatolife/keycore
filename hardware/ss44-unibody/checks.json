@@ -1,0 +1,1742 @@
+[
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "MX_pin",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "MX_stem",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "MX_switch",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "MX_upper",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "L1",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "SW1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "SW2",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "U1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "U2",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "U3",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "U4",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "U5",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "USB_shell",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "USB_tab_-5.625_2.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "USB_tab_-5.625_6.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "USB_tab_5.625_2.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "USB_tab_5.625_6.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "USB_tongue",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "X1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_pin",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "SW1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "SW2",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "U1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "U2",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "U3",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "U4",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "U5",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "USB_shell",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "USB_tab_-5.625_2.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "USB_tab_-5.625_6.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "USB_tab_5.625_2.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "USB_tab_5.625_6.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "USB_tongue",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "X1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_stem",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "SW1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "SW2",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "U1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "U2",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "U3",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "U4",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "U5",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "USB_shell",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "USB_tab_-5.625_2.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "USB_tab_-5.625_6.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "USB_tab_5.625_2.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "USB_tab_5.625_6.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "USB_tongue",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "X1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_switch",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "SW1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "SW2",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "U1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "U2",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "U3",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "U4",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "U5",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "USB_shell",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "USB_tab_-5.625_2.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "USB_tab_-5.625_6.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "USB_tab_5.625_2.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "USB_tab_5.625_6.1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "USB_tongue",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "X1",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "MX_upper",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW1",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "SW2",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U1",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U2",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U3",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U4",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "U5",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "feet",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_plug_overmold",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_shell",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_2.1",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_-5.625_6.1",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_2.1",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tab_5.625_6.1",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "USB_tongue",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "bottom_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "X1",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "bottom_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "feet",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_plate",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "carrier",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "feet",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "bottom_screws",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "carrier",
+    "part2": "header_pins",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "carrier",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "carrier",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "carrier",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "carrier",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "carrier",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "feet",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "feet",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "feet",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "feet",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "header_pins",
+    "part2": "lower_male_threads",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "header_pins",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "header_pins",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "header_pins",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "header_pins",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "header_pins",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_male_threads",
+    "part2": "lower_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_male_threads",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_male_threads",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_male_threads",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_male_threads",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_spacers",
+    "part2": "module_PCB",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_spacers",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_spacers",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "lower_spacers",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "module_PCB",
+    "part2": "top_plate",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "module_PCB",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "module_PCB",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "top_plate",
+    "part2": "top_screws",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "top_plate",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  },
+  {
+    "variant": "overlap",
+    "part1": "top_screws",
+    "part2": "upper_spacers",
+    "intersection_mm3": 0.0
+  }
+]

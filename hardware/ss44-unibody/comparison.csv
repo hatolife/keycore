@@ -1,0 +1,2 @@
+variant,module_zmin,module_zmax,usb_axis,usb_center_from_desk,plug6_5_gap,plug8_gap,plug10_gap,button_tip_z,button_to_bottom_inner_plane,usb_to_top_inner_plane,usb_to_bottom_inner_plane,collisions
+overlap,0.2,1.8,0.18,6.78,3.53,2.78,1.78,-1.8,2.8,1.7,3.16,0
