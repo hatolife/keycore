@@ -21,9 +21,7 @@
 #include <physical_presence_bridge.h>
 #endif
 #ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-#ifndef SS44_SPLIT_RAW_EVIDENCE
-#error SS44 entropy evaluation requires split v2 raw release evidence
-#endif
+#error SS44 entropy evaluation is frozen (0118)
 #endif
 #ifdef SS44_RAM_CONFIG_PREVIEW
 #ifndef SS44_SPLIT_RAW_EVIDENCE
@@ -39,9 +37,6 @@
 #ifdef SS44_APPROVAL_SAVE_PREVIEW
 #ifndef KEYCORE_RESERVED_FLASH_PORT
 #error SS44 approval save requires reserved Flash
-#endif
-#ifdef KEYCORE_ENTROPY_EXPERIMENTAL_ROSC
-#error SS44 approval save and experimental entropy evaluation require separate builds
 #endif
 #include "approval_feature.hpp"
 #include <flash/staged_reserved_port.hpp>

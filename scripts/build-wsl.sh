@@ -3,12 +3,11 @@ set -eu
 
 usage(){
 	cat <<'USAGE'
-Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all|m4|m4-memory]
+Usage: sh build-wsl.sh [--repo DIR] [--install-deps] [--jobs N] [setup|basic|all|m4]
   setup          固定依存とホストツールのみ構築する。
   basic          Pico minimal/integrated、SS44共通UF2と比較用master/slaveを生成する（既定）。
   all            basicにPico通常キー承認・分割、SS44予約/v2/48KiB、Manager NCM評価版、SS44初期統合版を追加する。
   m4             SS44のM4全入力拡張・可変長履歴評価版のみ生成する。
-  m4-memory      M4の実行時RAM計測版のみ生成する。
   --repo DIR     KeyCoreの既存作業ツリーを指定する。
   --install-deps aptでビルド依存を導入する（sudoを使用する）。
   --jobs N       CMake/Ninjaの最大並列数を指定する。
@@ -28,7 +27,7 @@ main(){
 			--repo) [ "$#" -ge 2 ] || fail '--repo requires a directory'; repo=$2; shift ;;
 			--install-deps) install_deps=1 ;;
 			--jobs) [ "$#" -ge 2 ] || fail '--jobs requires a number'; case "$2" in ''|*[!0-9]*) fail 'Invalid jobs' ;; esac; [ "$2" -gt 0 ] || fail 'Invalid jobs'; export CMAKE_BUILD_PARALLEL_LEVEL="$2"; shift ;;
-			setup|basic|all|m4|m4-memory) [ "$mode_set" = 0 ] || fail 'Specify only one build mode'; mode=$1; mode_set=1 ;;
+			setup|basic|all|m4) [ "$mode_set" = 0 ] || fail 'Specify only one build mode'; mode=$1; mode_set=1 ;;
 			*) usage >&2; fail "Unknown argument: $1" ;;
 		esac
 		shift
@@ -57,7 +56,7 @@ main(){
 		command -v "$cmd" >/dev/null 2>&1 || fail "Missing tool: $cmd (see --install-deps)"
 	done
 	case "$mode" in
-		all|m4|m4-memory) command -v flock >/dev/null 2>&1 || fail 'Missing tool: flock (see --install-deps)' ;;
+		all|m4) command -v flock >/dev/null 2>&1 || fail 'Missing tool: flock (see --install-deps)' ;;
 	esac
 	# 呼び出し元の実験構成を引き継がず、既知のビルド構成を生成する。
 	unset KEYCORE_PICO_FIDO_LOCAL_PRESENCE KEYCORE_RUNTIME_STACK_EVALUATION KEYCORE_RUNTIME_MEMORY_EVALUATION KEYCORE_STACK_USAGE_REPORT KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW KEYCORE_SS44_COMPACT_HISTORY_PREVIEW KEYCORE_SS44_MANAGER_NCM_PREVIEW KEYCORE_BOARD_DIR KEYCORE_PICO_BOARD KEYCORE_SS44_UNIFIED KEYCORE_SS44_NKRO_PREVIEW KEYCORE_SS44_COMBO_MACRO_PREVIEW KEYCORE_ENTROPY_EXPERIMENTAL_ROSC KEYCORE_SPLIT_RAW_EVIDENCE KEYCORE_EXTERNAL_RAM_CONFIG KEYCORE_EXTERNAL_FLASH_RESTORE KEYCORE_SS44_CONFIG_APPROVAL_STYLE KEYCORE_SS44_CONFIG_APPROVAL_SOURCE KEYCORE_SS44_APPROVAL_SAVE_PREVIEW KEYCORE_SS44_CONFIG_NOTICE KEYCORE_SS44_TAP_DANCE_PREVIEW KEYCORE_SS44_HISTORY48_PREVIEW KEYCORE_SS44_FIDO_LOCAL_PRESENCE KEYCORE_EXPERIMENTAL_RESERVED_PORT KEYCORE_EXPERIMENTAL_USB_COMPLETION KEYCORE_EXPERIMENTAL_SAVE_WRITE KEYCORE_MANAGER_NCM_PREVIEW KEYCORE_MANAGER_NCM_AUTO_START KEYCORE_MANAGER_NCM_GPIO_DIAGNOSTIC KEYCORE_RESERVE_KEYMAP_FLASH
@@ -91,13 +90,10 @@ main(){
 	[ -x build/pioasm-install/bin/pioasm ] || fail 'pioasm installation failed'
 	[ -f build/pioasm-install/lib/cmake/pioasm/pioasmConfig.cmake ] || fail 'pioasm CMake package is missing'
 	if [ "$mode" = setup ]; then step 'Host tools ready'; return 0; fi
-	if [ "$mode" = m4 ] || [ "$mode" = m4-memory ]; then
-		memory=0
-		suffix=
-		if [ "$mode" = m4-memory ]; then memory=1; suffix=-memory-evaluation; fi
-		step "SS44 M4 unified ($mode, evaluation only)"
-		KEYCORE_RUNTIME_MEMORY_EVALUATION="$memory" sh scripts/build-ss44-m4.sh
-		m4="build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8$suffix-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
+	if [ "$mode" = m4 ]; then
+		step 'SS44 M4 unified (evaluation only)'
+		sh scripts/build-ss44-m4.sh
+		m4="build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
 		set -- "$m4/pico_fido.uf2"
 	else
 		step 'Pico minimal / integrated'
@@ -169,26 +165,19 @@ collect_uf2(){ (
 			build/external-waveshare_rp2040_zero-integrated-reserved-split-v2-ram-restore-approval-save-tap-dance-history48/pico_fido.uf2) name=keycore-ss44-master-history48-experimental.uf2 ;;
 			build/external-waveshare_rp2040_zero-integrated-unified-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-initial-unified-evaluation.uf2 ;;
 			build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-m4-unified-evaluation.uf2 ;;
-			build/external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-memory-evaluation-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm/pico_fido.uf2) name=keycore-ss44-m4-unified-memory-evaluation.uf2 ;;
 			build/pico-integrated-entropy-evaluation-manager-ncm-preview/pico_fido.uf2) name=keycore-pico-manager-ncm-entropy-evaluation.uf2 ;;
 			*) fail "Unknown UF2 configuration: $uf2" ;;
 		esac
 		[ ! -e "$stage/$name" ] || fail "Duplicate UF2 output: $name"
 		cp "$uf2" "$stage/$name"
 		cmp -s "$uf2" "$stage/$name" || fail "UF2 copy verification failed: $name"
-		if [ "$name" = keycore-ss44-m4-unified-evaluation.uf2 ] || [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
+		if [ "$name" = keycore-ss44-m4-unified-evaluation.uf2 ]; then
 			# 生成元のコミットと今回のビルド対象を照合する。
 			[ -s "${uf2%/*}/keycore-commit.txt" ] || fail 'Missing M4 build revision'
 			[ "$(cat "${uf2%/*}/keycore-commit.txt")" = "$revision" ] || fail 'M4 build revision mismatch'
 			# 実機検証に必要な診断資料も同じ生成元から集約する。
-			reports='history48-manifest.json size.json elf-size.json stack-usage.json source-revisions.txt'
-			if [ "$name" = keycore-ss44-m4-unified-memory-evaluation.uf2 ]; then
-				reports="$reports runtime-memory.elf runtime-memory-sbrk.txt"
-				elf=runtime-memory.elf
-			else
-				reports="$reports firmware.elf"
-				elf=firmware.elf
-			fi
+			reports='history48-manifest.json size.json elf-size.json stack-usage.json source-revisions.txt firmware.elf'
+			elf=firmware.elf
 			for report in $reports; do
 				source="${uf2%/*}/$report"
 				[ -s "$source" ] || fail "Missing or empty M4 report: $source"
@@ -210,8 +199,7 @@ collect_uf2(){ (
 	(
 		cd "$stage"
 		if [ -f history48-manifest.json ]; then
-			set -- ./*.uf2 ./history48-manifest.json ./size.json ./elf-size.json ./stack-usage.json ./source-revisions.txt
-			if [ -f runtime-memory.elf ]; then set -- "$@" ./runtime-memory.elf ./runtime-memory-sbrk.txt; else set -- "$@" ./firmware.elf; fi
+			set -- ./*.uf2 ./history48-manifest.json ./size.json ./elf-size.json ./stack-usage.json ./source-revisions.txt ./firmware.elf
 			sha256sum "$@" > SHA256SUMS
 		else
 			sha256sum ./*.uf2 > SHA256SUMS

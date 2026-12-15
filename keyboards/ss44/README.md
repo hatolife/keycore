@@ -290,12 +290,6 @@ core1 16KiB/core0 8KiBをリンカーで独立予約する評価案。Flash48KiB
 
 追記: 修正版のARM生成は4構成すべて成功し、SHA256・新リンカー境界（core0=8192B/core1=16384B）・SS44のFlash予約境界を照合済み。詳細は[0050](../../issue/0050-runtime-memory.md)。SS44のヒープアドレス範囲24912B。実機評価・製品既定化は未完了。
 
-### 実行時RAM計測版（隔離評価専用）
+### 実行時の基本安全性
 
-通常構成と区別するため、既存16/8KiB拡張スタック評価に `KEYCORE_RUNTIME_MEMORY_EVALUATION=1` を追加する。全入力拡張の生成例:
-
-```sh
-KEYCORE_RUNTIME_STACK_EVALUATION=1 KEYCORE_RUNTIME_MEMORY_EVALUATION=1 KEYCORE_STACK_USAGE_REPORT=1 KEYCORE_SS44_NKRO_PREVIEW=1 KEYCORE_SS44_COMBO_MACRO_PREVIEW=1 KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW=1 KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1 sh scripts/build-ss44-initial.sh
-```
-
-[生成物47878452323](https://github.com/hatolife/keycore/actions/runs/47878452323) はUF2/ELF/リンカー境界/関数スタックレポート/_sbrk_r逆アセンブルを含む。デバッガーを接続し両コア停止後、対応ELFのシンボルで `p keycore_runtime_memory` を確認する。生RAMのダンプや秘密を出力しない。stack[0/1] のpeak/capacity/samples/launches/invalid/bottom_touchedとheapのcurrent/peak/capacity/requests/failed/invalidを観測する。MPUが有効なら保護を維持しスタック計測を拒否する。実行時の値は未取得。ヒープ範囲24828Bを実行時空き容量とみなさない。実資格情報を使わない。通常版への既定化は保留。
+RP2040専用の詳細RAM計測版は[0118](../../issue/0118-m4-remaining.md)で凍結。`sh scripts/build-ss44-m4.sh` はcore0 8KiB/core1 16KiB、Newlib排他、既知の割当失敗対策を維持する。ELFの境界や関数単体の静的スタック情報だけで安定性を判定しない。[0113](../../issue/0113-m4-hardware-acceptance.md)で対象実機の合成データによる基本負荷・再接続・保存を確認する。

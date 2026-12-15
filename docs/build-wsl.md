@@ -38,7 +38,6 @@ sh scripts/build-wsl.sh
 sh scripts/build-wsl.sh setup
 sh scripts/build-wsl.sh all
 sh scripts/build-wsl.sh m4
-sh scripts/build-wsl.sh m4-memory
 sh scripts/build-wsl.sh --jobs 8 basic
 ```
 
@@ -48,13 +47,12 @@ sh scripts/build-wsl.sh --jobs 8 basic
 | `basic`（既定） | setupに加え、Pico minimal/integrated、SS44共通UF2と比較用master/slaveの計5 UF2生成 |
 | `all` | basicに加え、Pico左右分割、SS44予約領域/v2/48KiB履歴、Manager NCM評価版、SS44初期統合版、Pico通常キー承認評価版の計13 UF2生成 |
 | `m4` | setupに加え、SS44全入力拡張・可変長履歴・独立スタックの左右共通評価UF2を1件生成 |
-| `m4-memory` | M4の実行時RAM計測版を1件生成 |
 
 リポジトリ外に保存した場合は `sh /path/to/build-wsl.sh --repo ~/work/keycore basic` でも実行できる。`--install-deps` 指定時だけsudo/aptを実行する。途中の失敗で停止し、上流ソースの改変、Gitの自動更新、実機書込みは行わない。`all` は比較専用baselineとホスト試験を含まない。生成されたUF2のSHA-256とKeyCoreコミットは `build/wsl-SHA256SUMS` と `build/wsl-keycore-commit.txt` に保存する（最後の成功時の記録）。実験版は評価専用であり、通常の認証器への書込みには使用しない。
 
 ### UF2の集約先
 
-`basic` / `all` / `m4` / `m4-memory` のビルド・既存検査がすべて成功すると、今回のUF2だけを `build/uf2/<JST日時>.<短縮コミットSHA>/` にコピーする。`build/uf2/latest/` は最後に集約が成功したディレクトリを指す。過去の成果物は保持し、`setup` では更新しない。
+`basic` / `all` / `m4` のビルド・既存検査がすべて成功すると、今回のUF2だけを `build/uf2/<JST日時>.<短縮コミットSHA>/` にコピーする。`build/uf2/latest/` は最後に集約が成功したディレクトリを指す。過去の成果物は保持し、`setup` では更新しない。
 
 ```sh
 ls -l build/uf2/latest/
@@ -78,9 +76,8 @@ explorer.exe "$(wslpath -w "$(readlink -f build/uf2/latest)")"
 | all追加 | `keycore-ss44-initial-unified-evaluation.uf2` |
 | all追加 | `keycore-pico-manager-ncm-entropy-evaluation.uf2` |
 | m4 | `keycore-ss44-m4-unified-evaluation.uf2` |
-| m4-memory | `keycore-ss44-m4-unified-memory-evaluation.uf2` |
 
-`m4` と `m4-memory` は既存の `all` の13構成とは別の明示評価モード。`m4-memory` は0050/0073の実行時RAM計測用で、通常M4版とは別名で出力する。両モードでリンク済みELFの8/16KiBスタック予約・非重複・非空ヒープ範囲を必須検査する（実行時の安全余裕は保証しない）。`history48-manifest.json`・`size.json`・`elf-size.json`・`stack-usage.json`・`source-revisions.txt` も集約し、コピー後にKCH v2更新境界を検査する。`m4` では `firmware.elf`、`m4-memory` では `runtime-memory.elf` と `runtime-memory-sbrk.txt` も集約する。両モードでコピーしたELFとUF2の資源報告を再生成し添付レポートと照合する。生成元コミットがビルド開始時と異なる場合、およびビルド中・集約中のHEAD変更も拒否する。すべての集約資料とUF2をSHA256SUMSに記録し、欠落・不一致時はlatestを更新しない。通常版の既定や認証・保護条件は変更しない。M4の実機書込み前には対象構成・保存形式の互換性を確認する。
+`m4` は `all` の13構成とは別の明示評価モード。リンク済み `firmware.elf` の8/16KiBスタック予約・非重複・非空ヒープ範囲とUF2との一致を必須検査する（実行時の安全余裕は保証しない）。`history48-manifest.json`・`size.json`・`elf-size.json`・`stack-usage.json`・`source-revisions.txt` とELF、UF2を同じ `SHA256SUMS` に収める。コピー後にKCH v2更新境界と資源報告を再検査し、欠落や不一致、生成中のHEAD変更時は `latest` を更新しない。通常版の既定・認証条件を変更せず、書込み前に構成と保存形式の互換性を確認する。RP2040専用の詳細RAM計測版は[0118](../issue/0118-m4-remaining.md)で凍結した。
 
 同じ構成のSS44生成を重ねて実行すると、後から始めた生成は成果物に触れずに終了する。`flock`（util-linux）で出力先をロックするため、エラーが出たら先行ビルドの終了後にやり直す。
 

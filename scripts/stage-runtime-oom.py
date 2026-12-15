@@ -159,7 +159,35 @@ def usb_patches(usb):
 	}
 
 
-def stage(root, static_usb=True):
+# 直接の確保失敗を検証済みの呼出しに限定する。SDK全体のpanicを無効にしない。
+RECOVERABLE_CALLOC = {
+	'src/fido/cbor_make_credential.c': ('    aut_data = (uint8_t *) calloc(1, aut_data_size);',),
+	'src/fido/cbor_get_assertion.c': ('                uint8_t *new_datax = (uint8_t *)calloc(1, len);', '    aut_data = (uint8_t *) calloc(1, aut_data_size);'),
+	'src/fido/credential.c': ('    copy_cred_id = (uint8_t *)calloc(1, cred_id_len);', '    cred->id.data = (uint8_t *) calloc(1, cred_id_len);'),
+	'src/fido/cmd_authenticate.c': ('    uint8_t *tmp_kh = (uint8_t *) calloc(1, req->keyHandleLen);',),
+	'src/fido/cbor_config.c': ('    uint8_t *verify_payload = (uint8_t *) calloc(1, 32 + 1 + 1 + raw_subpara_len);', '        uint8_t *dataf = (uint8_t *) calloc(1, 2 + minPinLengthRPIDs_len * RP_ID_HASH_LEN);'),
+	'src/fido/cbor_client_pin.c': ('                minpin_update = (uint8_t *)calloc(1, size);',),
+}
+
+
+def bind_recoverable(root, outputs):
+	for name, allocations in RECOVERABLE_CALLOC.items():
+		path = root / name
+		text = outputs.get(path)
+		if text is None:
+			text = path.read_text(encoding='utf-8')
+		include = '#include "picokeys.h"'
+		if text.count(include) != 1 or 'keycore_runtime_try_calloc' in text:
+			raise ValueError('Unexpected recoverable allocation declaration: '+name)
+		text = text.replace(include, include+'\n#include <stddef.h>\nextern void* keycore_runtime_try_calloc(size_t count,size_t size);', 1)
+		for old in allocations:
+			if text.count(old) != 1:
+				raise ValueError('Unexpected recoverable allocation site: '+name)
+			text = text.replace(old, old.replace('calloc(', 'keycore_runtime_try_calloc('), 1)
+		outputs[path] = text
+
+
+def stage(root, static_usb=True, recoverable=False):
 	# 全ての置換条件が成立するまで書き込まない。
 	outputs = {}
 	patches = dict(PATCHES)
@@ -177,6 +205,10 @@ def stage(root, static_usb=True):
 				raise ValueError('Unexpected or already patched allocation site: ' + name)
 			text = text.replace(old, new, 1)
 		outputs[path] = text
+	if recoverable:
+		if not static_usb:
+			raise ValueError('Firmware allocation recovery requires static USB')
+		bind_recoverable(root, outputs)
 	for path, text in outputs.items():
 		path.write_text(text, encoding='utf-8')
 
@@ -185,9 +217,10 @@ def main():
 	p = argparse.ArgumentParser(description=__doc__)
 	p.add_argument('stage', type=Path)
 	p.add_argument('--host', action='store_true', help='Local emulator only; retain host USB allocation')
+	p.add_argument('--recoverable', action='store_true', help='Use guarded firmware allocations with the independent-stack linker')
 	a = p.parse_args()
 	try:
-		stage(a.stage, static_usb=not a.host)
+		stage(a.stage, static_usb=not a.host, recoverable=a.recoverable)
 	except (OSError, ValueError) as e:
 		print(e, file=sys.stderr)
 		return 1

@@ -151,7 +151,7 @@ Eは対応製品配線・Flash領域検査・復旧手段を確認した試験�
 
 - 人: BOOTSEL書込み・USB/TRRS（TRRSは電源OFFのみ）、物理承認、全キー/同時押し、LED/波形観測、制御電断。物理承認はホストから代行しない。
 - 既存ツール/今後の自動化: UF2ハッシュ、デバイス列挙、HTTP接続性、Board ID・設定の読戻し、合成設定の差分、期待HIDイベント、CTAP試験、時間測定、結果集計。各インターフェースが実装済みであることを確認してから自動化する。
-- RAM計測は0073の対応ELFで両コア停止後に `source scripts/runtime-memory-capture.gdb`、`keycore-memory-json` を実行し、数値JSONだけを `python3 scripts/runtime-memory-report.py snapshot.json elf-size.json` で検査する。計測値の成功は長時間試験・製品安全性の証明ではない。
+- RP2040専用の詳細RAM計測版は0118で凍結。基本安定性・再接続・保存の受入結果は[0113](../issue/0113-m4-hardware-acceptance.md)に集約する。
 
 ### 別枠の受入（短時間確認で置換しない）
 
