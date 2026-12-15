@@ -21,6 +21,8 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::Save: op=ManagerOperation::SaveKeymap; return true;
 		case ManagerWriteKind::ProtectedSetting: op=ManagerOperation::ChangeProtectedSetting; return true;
 		case ManagerWriteKind::DeletePasskey: op=ManagerOperation::DeletePasskey; return true;
+		case ManagerWriteKind::ExportInventory: op=ManagerOperation::ExportBackup; return true;
+		case ManagerWriteKind::AssociateRecoveryDevice: op=ManagerOperation::AssociateRecoveryDevice; return true;
 		case ManagerWriteKind::EditPasskeyMetadata: op=ManagerOperation::EditPasskeyMetadata; return true;
 		case ManagerWriteKind::Reset: op=ManagerOperation::FactoryReset; return true;
 		case ManagerWriteKind::RegisterOtp: op=ManagerOperation::RegisterOtp; return true;
@@ -57,6 +59,7 @@ class ManagerWriteCoordinator {
 	}
 public:
 	ManagerWriteCoordinator(ManagerAccess& access,ManagerOwnerSession& owner):access_(access),owner_(owner){}
+	bool usesOwner(const ManagerAccess& access,const ManagerOwnerSession& owner) const{ return &access_==&access && &owner_==&owner; }
 	bool usesAccess(const ManagerAccess& access) const{ return &access_==&access; }
 	bool reserve(const ManagerWriteTarget& t,ManagerTransport transport,std::uint32_t now){
 		ManagerOperation op{};

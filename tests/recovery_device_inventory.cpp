@@ -1,4 +1,5 @@
 #include "manager_inventory_schema.hpp"
+#include "manager_inventory_association.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -46,6 +47,26 @@ void testAssociation(){
 	CHECK(match(replace(s,"\"device\":\"same\"","\"device\":\"renamed\""),a,current)==R::Match);
 	for(char v:{'1','2','3'}){ CHECK(match(doc(v),a,current)==R::Missing); }
 }
+void testOverlay(){
+	using namespace recovery_inventory_detail;
+	RecoveryDeviceId recovery; CHECK(decodeRecoveryDeviceId(recovery,id,36));
+	Id selected{}; std::memcpy(selected.data(),a,32);
+	InventoryMetadataValidator valid(nullptr,true); std::size_t size=0;
+	for(char v:{'1','2','3','4'}){
+		const auto prior=std::string("{")+pair(b,other)+"}",links="{"+pair(a,b)+"}";
+		const auto input=replace(doc(v,prior,links),"\"u2f\"","\"fido2-discoverable\"");
+		SecretBuffer<64> small; SecretBuffer<4096> output,again;
+		CHECK(!associate(small,size,ptr(input),input.size(),selected,recovery) && !size);
+		CHECK(associate(output,size,ptr(input),input.size(),selected,recovery) && valid.valid(output.data(),size));
+		const auto joined="{"+(v=='4'?pair(b,other)+",":"")+pair(a,id)+"}";
+		const auto expected=replace(doc('4',joined,v>='3'?links:"{}"),"\"u2f\"","\"fido2-discoverable\"");
+		CHECK(size==expected.size() && !std::memcmp(output.data(),expected.data(),size));
+		CHECK(!associate(again,size,ptr(expected),expected.size(),selected,recovery) && !size);
+		for(const auto& bad:{doc(v),replace(input,"\"device\",\"presence\"","\"user\",\"presence\""),replace(input,"\"present\"","\"removed\"")}){
+			CHECK(!associate(output,size,ptr(bad),bad.size(),selected,recovery) && !size);
+		}
+	}
+}
 void testEdit(){
 	InventoryMetadataValidator eval(a,true),legacy(a);
 	const auto before=doc('4',"{"+pair(a,id)+"}","{"+pair(a,b)+"}");
@@ -59,4 +80,4 @@ void testEdit(){
 	CHECK(!legacy.plan(out,n,ptr(before),before.size(),ptr(note),note.size(),nullptr,0) && !n);
 }
 }
-int main(){ testSchema(); testAssociation(); testEdit(); std::cout<<"Recovery device inventory C++ PASS\n"; }
+int main(){ testSchema(); testAssociation(); testOverlay(); testEdit(); std::cout<<"Recovery device inventory C++ PASS\n"; }

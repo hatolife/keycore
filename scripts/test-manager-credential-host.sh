@@ -19,6 +19,8 @@ for cxx in g++ clang++; do
 		"$work/test"
 		if [ "$test" = manager_history_transfer ] && command -v node >/dev/null 2>&1; then
 			node "$root/tests/manager_history_transfer.js" --native "$work/test"
+		elif [ "$test" = manager_vault_inventory ] && [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ] && command -v node >/dev/null 2>&1; then
+			node "$root/tests/recovery_generated_progress.js" --native "$work/test"
 		fi
 	done
 	for test in oath_vault_record oath_anchored_registry; do

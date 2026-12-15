@@ -15,6 +15,9 @@ template<class Provider> class ManagerCmSession {
 	bool peerAllowed(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
 public:
 	ManagerCmSession(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,Provider& provider):access_(access),owner_(owner),coordinator_(coordinator),provider_(provider){}
+	bool usesContext(const ManagerAccess& access,const ManagerOwnerSession& owner,const ManagerWriteCoordinator& coordinator,const Provider& provider) const{
+		return &access_==&access && &owner_==&owner && &coordinator_==&coordinator && &provider_==&provider;
+	}
 	ManagerCmSession(const ManagerCmSession&)=delete;
 	ManagerCmSession& operator=(const ManagerCmSession&)=delete;
 	~ManagerCmSession(){ invalidate(); }
@@ -47,6 +50,11 @@ public:
 	// Providerの検証コールバック中は破壊的な失効処理をせず、生存性だけを検査する。
 	bool stillAuthorized(std::uint32_t session,std::uint64_t grant,std::uint32_t now){
 		return lease_ && fido_ && fido_==coordinator_.fidoGeneration() && session && session==session_ && grant && grant==grant_ && peerAllowed(peer_) && owner_.sessionId(peer_.channel,now)==session_ && now-last_<0x80000000u && now-opened_<120000u && provider_.grant()==grant_;
+	}
+	// 論理チャネルと内部発行の認可番号を固定。Providerのgrant値が再利用されても別の認可に移らない。
+	bool stillAuthorizedLease(const ManagerHttpPeer& p,std::uint32_t session,std::uint64_t lease,std::uint64_t grant,std::uint32_t now){
+		return lease && lease_==lease && p.connection &&
+			p.channel==peer_.channel && peerAllowed(p) && stillAuthorized(session,grant,now);
 	}
 	// Backend内部では外部からgrantを受け取らず、同じ所有者セッションの有効なCM権限だけを取得する。
 	std::uint64_t grantFor(std::uint32_t session,std::uint32_t now){ poll(now); if(!session || session!=session_){ return 0; } return grant_; }

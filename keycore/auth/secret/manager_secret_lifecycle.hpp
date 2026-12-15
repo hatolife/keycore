@@ -16,6 +16,7 @@ class ManagerSecretLifecycle {
 	void clearFeature(){ feature_.lock(); featureChannel_=0; featureLease_=0; }
 public:
 	ManagerSecretLifecycle(ManagerAccess& access,ManagerOwnerSession& session):access_(access),session_(session){}
+	bool usesOwner(const ManagerAccess& access,const ManagerOwnerSession& owner) const{ return &access_==&access && &session_==&owner; }
 	ManagerSecretLifecycle(const ManagerSecretLifecycle&)=delete;
 	ManagerSecretLifecycle& operator=(const ManagerSecretLifecycle&)=delete;
 	void lockAll(){ clearManager(); clearFeature(); session_.lock(); }

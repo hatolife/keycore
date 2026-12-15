@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: 凍結整理の一部と0076 v4配布復旧HTMLの実暗号化を検証。認証済み保存結合・凍結残り・後続票・最終回帰を継続。
+進捗: 0076の非実機分を完了。0027以降、凍結整理・全体回帰・ARM受入候補の照合は継続。
 
 ## 現行方針（2026-12-11 利用者指示）
 
@@ -33,7 +33,7 @@ RP2350への移行で不要になるRP2040固有作業を凍結し、M4を非実
 
 ## 残作業の実装順（固定）
 
-- [ ] 1. [0076](0076-lost-device-revocation.md) 安定個体IDと復旧UIの結合
+- [x] 1. [0076](0076-lost-device-revocation.md) 安定個体IDと復旧UIの結合
 - [ ] 2. [0027](0027-passkey-metadata.md) 認証済み台帳・GUI・保存の結合
 - [ ] 3. [0082](0082-history-capacity.md) 製品既定化・履歴復元
 - [ ] 4. [0100](0100-presence-expansion.md) 追加物理承認の製品接続
@@ -115,3 +115,8 @@ RP2350への移行で不要になるRP2040固有作業を凍結し、M4を非実
 - 全対象ソース1,070ファイルをGit blob照合。Chromiumの固定絶対パスを使っていた13試験にも既存の `KEYCORE_CHROMIUM` 指定を適用し、未指定時の動作を維持。配布用HTML以外を含む画面試験を実ブラウザーで実行。
 - GCC 14/Clang 19 のASan・UBSanで本体140、SS44通常41、拡張48がそれぞれ全件合格（計458件）。実行環境の制約でLeakSanitizerのみ初期化不能のため `ASAN_OPTIONS=detect_leaks=0`。リーク検査は未評価。
 - 一括試験はGnuPGの鍵処理で失敗したため、その後の各試験を独立実行。標準スクリプトのC++構成後の125コマンドのうち120合格。秘密鍵作成・取込みにagentソケットを要する `recovery_crypto.js` 全モード、`test_backup_packets.py`、`test_backup_openpgp.py`、`test_backup_mixed.py`、`test_history_backup_crypto.py` の5件は未合格。復元専用モード、パスフレーズ試験、実ChromiumとGnuPGの暗号化相互運用は別に合格。全体合格・Windows受入・実機受入とはしない。
+
+## 2026-12-16 0076の非実機分
+
+- [0076](0076-lost-device-revocation.md)の安定個体IDと配布用復旧HTMLの結合を確認。別個体を自動で推定せず、機密機能の製品有効化条件を維持する。
+- Mbed TLS実装のOATH・所有者認証/保存・Manager TLS/クライアント試験を実行。SDK固定設定の割当失敗試験はLSanが環境で動作せず、LSanのみを除いたGCC/Clang ASan・UBSanのOTP・台帳・MPI試験に合格。通常スクリプトのLSanを弱めていない。
