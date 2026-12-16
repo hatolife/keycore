@@ -1,4 +1,6 @@
 #include "manager_lwip_https.hpp"
+#include "manager_protected_presence.hpp"
+#include "manager_http_enrollment.hpp"
 #include "manager_tls_mbedtls.hpp"
 #include "manager_lwip_identity_service.hpp"
 #include "manager_lwip_product_runtime.hpp"
@@ -66,6 +68,8 @@ struct Identity {
 	~Identity(){ mbedtls_pk_free(&key); mbedtls_x509_crt_free(&cert); }
 };
 struct CredentialStore {
+	// この試験の所有者は登録済み。初期登録での上書きは不可。
+	template<class Guard> EnrollmentCommit commitInitial(const InitialOwnerRecord&,Guard){ return EnrollmentCommit::Conflict; }
 	RecoverySnapshot record{};
 	EnrollmentStoreState initialState(){ return validRecoverySnapshot(record,8)?EnrollmentStoreState::Occupied:EnrollmentStoreState::Unavailable; }
 	// TLS結合試験用RAMストア。永続比較交換は別のペアFlash試験で検証する。
@@ -93,12 +97,43 @@ struct Fixture {
 	SecretBuffer<32> originalRecovery;
 	ManagerRecovery<CredentialStore,VaultMbedTlsAead> recovery{access,store,aead,8,owner};
 	ManagerHttpRecovery<decltype(recovery),CredentialStore,Fixture> recoveryRoute{access,coordinator,secrets,recovery,store,*this,ManagerKdfMin};
-	const ManagerHttpRoute routes[3]={ownerRoute.route(),vaultRoute.route(),recoveryRoute.route()}; ManagerHttpRouter<3> router{access,routes};
-	ManagerHttpChannel<> channel{access,"keycore.test","http://keycore.test","https://keycore.test",1024,[](void* ctx,std::uint64_t id){ auto& f=*static_cast<Fixture*>(ctx); ++f.retired; if(f.secureRoutes){ f.router.channelClosed(id,f.now); f.logical=0; } },this};
+	// 試験ごとに固有のMAC鍵と独立した記録領域を使う。実機用アンカーではない。
+	IdentityFlash policyFlash;
+	IdentityAuth policyAuth;
+	IdentityAnchor policyAnchor;
+	bool virgin=true,booting=true,blockedPresence=false;
+	std::uint32_t bootHold=0;
+	struct Virgin { bool& flag; bool operator()() const{ return flag; } };
+	using PolicyStore=ss44::FidoPresenceAnchoredStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,Virgin>;
+	ManagerOwnerAnchoredLog<16,256,IdentityFlash,IdentityAuth,IdentityAnchor> policyLog{policyFlash,policyAuth,policyAnchor};
+	PolicyStore policyStore{policyLog,Virgin{virgin}};
+	bool secureReady(){ return secureRoutes && !booting && allow && trust==1 && !blockedPresence; }
+	std::uint32_t settingKeys(){ return ss44::ConfigApprovalKeys; }
+	bool idle(std::uint32_t){ return secureReady(); }
+	bool bootPermitted(){ return booting; }
+	void stopPresence(){ blockedPresence=true; }
+	static bool acceptPresence(const ss44::FidoPresenceConfig& p){ return p.valid(ss44::ConfigApprovalKeys) && p.withinReservedKeys(ss44::FidoCaptureMask); }
+	static bool applyPresence(const ss44::FidoPresenceConfig& p){ return acceptPresence(p) && p.presence.holdMs==1400; }
+	bool configureAtBoot(const ss44::FidoPresenceConfig& p){ if(!booting || !blockedPresence || !acceptPresence(p)){ return false; } bootHold=p.presence.holdMs; blockedPresence=false; return true; }
+	using Policy=ss44::ManagerProtectedPresence<PolicyStore,Fixture>;
+	Policy policy{access,owner,coordinator,policyStore,*this,applyPresence,acceptPresence};
+	bool presenceProductReady(){ return policy.ready(); }
+	struct Ui:ManagerHttpOwnerUi { static constexpr bool PresenceEnabled=true; };
+	ManagerEnrollment<CredentialStore,VaultMbedTlsAead> enrollment{access,store,aead,8};
+	ManagerHttpEnrollment<decltype(enrollment),CredentialStore,Fixture> enrollmentRoute{access,owner,coordinator,enrollment,store,*this,ManagerKdfMin};
+	ManagerHttpProductOwnerPage<Fixture,Ui> page{access,*this,enrollmentRoute.route(),ownerRoute.route(),vaultRoute.route(),recoveryRoute.route(),{},{},{},{},policy.route()};
+	ManagerHttpChannel<> channel{access,"keycore.test","http://keycore.test","https://keycore.test",1024,[](void* ctx,std::uint64_t id){ auto& f=*static_cast<Fixture*>(ctx); ++f.retired; if(f.secureRoutes){ f.page.channelClosed(id); f.logical=0; } },this};
 	ManagerHttpExchange<> exchange{channel}; ManagerUsbHttp<5120,5120,113> port{access,exchange,&management};
 	ManagerLwipHttps<decltype(port),Fixture,ManagerTlsMbedTls,Bio,73> https{port,*this,tls,management};
 	Fixture(Random& r,Identity& i,bool secure=false):rng(r),identity(i),secureRoutes(secure){
 		ManagerTlsRegistration registration{1,1,{}}; CHECK(managerCertificateFingerprint(identity.cert,registration.fingerprint) && identityGate.activate(registration,true,identity.cert,identity.key,mbedtls_ctr_drbg_random,&rng.rng));
+		if(secureRoutes){
+			CHECK(random(policyAuth.key.data(),policyAuth.key.size()));
+			CHECK(policyStore.provisionDefault(settingKeys(),[](){return true;})==OwnerLogWrite::Saved);
+			virgin=false;
+			CHECK(policy.restoreAtBoot() && !blockedPresence && bootHold==1000);
+		}
+		booting=false;
 		management.ip_addr.addr=1; CHECK(https.sync(1,true) && access.select(ManagerMode::Secure,true)); poll();
 		if(secureRoutes){
 			auto& record=store.record; record.binding.generation=1; record.binding.vault.fill(0x35); record.owner.attempts=record.owner.recoveryAttempts={1,1,8};
@@ -116,10 +151,10 @@ struct Fixture {
 	std::uint32_t trustGeneration() const{ return trust; }
 	bool startTls(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ CHECK(g==trust && g); return identityService.startTls(t,b,g); }
 	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
-	bool render(const ManagerHttpRequest& req,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){ CHECK(p.transport==ManagerTransport::VerifiedHttps); if(secureRoutes){ if(!router.beginUi(p)){ return false; } logical=p.channel; } token=csrf; if(secureRoutes){ return ManagerHttpOwnerUi::render(req,access,p.transport,p.usbManagement,p.channel,p.generation,csrf,out,cap,n,tail)==ManagerUiResult::Ok; } if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,token.size(),nullptr,out,cap,n) || token.size()>cap-n){ return false; } std::memcpy(out+n,token.data(),token.size()); n+=token.size(); return true; }
-	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); ++calls; if(secureRoutes){ return router.dispatch(r,p,time,out,cap,n); } std::memcpy(out,"abc",3); n=3; return ManagerHttpStatus::Ok; }
-	bool permit(const ManagerHttpPeer& p){ CHECK(p.transport==ManagerTransport::VerifiedHttps); return allow && (!secureRoutes || router.permit(p,now)); }
-	void responseComplete(std::uint64_t id,bool ok){ if(secureRoutes){ router.responseComplete(id,ok,now); } if(ok){ ++success; }else{ ++failure; } }
+	bool render(const ManagerHttpRequest& req,const ManagerHttpPeer& p,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView* tail){ CHECK(p.transport==ManagerTransport::VerifiedHttps); token=csrf; if(secureRoutes){ if(!page.render(req,p,csrf,out,cap,n,tail)){ return false; } logical=p.channel; return true; } if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,token.size(),nullptr,out,cap,n) || token.size()>cap-n){ return false; } std::memcpy(out+n,token.data(),token.size()); n+=token.size(); return true; }
+	ManagerHttpStatus api(const ManagerHttpRequest& r,const ManagerHttpPeer& p,std::uint32_t time,std::uint8_t* out,std::size_t cap,std::size_t& n){ CHECK(r.post && p.transport==ManagerTransport::VerifiedHttps && cap>=3); ++calls; if(secureRoutes){ return page.api(r,p,time,out,cap,n); } std::memcpy(out,"abc",3); n=3; return ManagerHttpStatus::Ok; }
+	bool permit(const ManagerHttpPeer& p){ CHECK(p.transport==ManagerTransport::VerifiedHttps); return allow && (!secureRoutes || page.permit(p)); }
+	void responseComplete(std::uint64_t id,bool ok){ if(secureRoutes){ page.responseComplete(id,ok); } if(ok){ ++success; }else{ ++failure; } }
 	void poll(){ https.poll(1,true); if(secureRoutes){ recoveryRoute.advance(); } }
 	void accept(){ CHECK(listener && !::connected && wire.empty() && !inbound && !unacked); ::connected=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,::connected,ERR_OK)==ERR_OK); ingress=nullptr; }
 };
@@ -163,6 +198,58 @@ void exchange(Random& rng,Identity& identity){
 	Fixture f(rng,identity); std::string csrf; f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); CHECK(!f.success); const auto resp=request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n"); CHECK(resp.find("200 OK")!=std::string::npos && resp.size()>=32 && f.token.size()==32 && f.retired==0); csrf=resp.substr(resp.size()-32); CHECK(csrf==f.token); }
 	f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); const auto resp=request(f,c,"POST /api/v1/test HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"); CHECK(resp.substr(resp.size()-3)=="abc" && f.calls==1 && f.success==2 && f.retired==0); }
 	CHECK(blocked>0);
+}
+// SS44の保護方針を実TLSの別TCP接続で予約・再認証し、配送後だけ模擬Flashへ確定する。
+void testPresenceTls(Random& rng,Identity& identity){
+	using namespace ss44;
+	for(unsigned scenario=0;scenario<3;++scenario){
+		Fixture f(rng,identity,true);
+		std::string csrf;
+		f.accept();
+		{
+			Client c(f,identity.cert,"keycore.test"); handshake(f,c);
+			CHECK(request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n").find("200 OK")!=std::string::npos);
+			csrf=f.token;
+		}
+	auto post=[&](const char* path,const std::string& body){ f.accept(); Client c(f,identity.cert,"keycore.test"); handshake(f,c); return request(f,c,std::string("POST /api/v1/")+path+" HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: "+std::to_string(body.size())+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"+body); };
+		auto body=[](const std::string& reply){
+			const auto at=reply.find("\r\n\r\n"); CHECK(reply.find("200 OK")!=std::string::npos && at!=std::string::npos);
+			return reply.substr(at+4);
+		};
+		CHECK(post("fido-presence-read","").find("403 Forbidden")!=std::string::npos);
+		auto login=body(post("owner-login-begin","")); CHECK(login.size()==4);
+		CHECK(post("owner-authenticate",login+"test passphrase").find("200 OK")!=std::string::npos);
+		auto record=body(post("fido-presence-read",""));
+		FidoPresenceConfig next;
+		CHECK(decodeFidoPresence(next,reinterpret_cast<const std::uint8_t*>(record.data()),record.size(),ConfigApprovalKeys));
+		CHECK(next.presence.holdMs==1000 && f.policyAnchor.current.revision==1);
+		next.presence.holdMs=1400; next.input=FidoInputPolicy::SuppressOnSuccess;
+		FidoPresenceRecord data{};
+		CHECK(encodeFidoPresence(data,next,ConfigApprovalKeys));
+		record.assign(reinterpret_cast<const char*>(data.data()),data.size());
+		auto id=body(post("fido-presence-prepare",record)); CHECK(id.size()==8);
+		CHECK(post("fido-presence-cancel",id).find("200 OK")!=std::string::npos);
+		CHECK(post("fido-presence-commit",id).find("403 Forbidden")!=std::string::npos);
+		id=body(post("fido-presence-prepare",record)); CHECK(id.size()==8);
+		const auto auth=body(post("fido-presence-auth-begin",id)); CHECK(auth.size()==4);
+		CHECK(post("owner-authenticate",auth+"test passphrase").find("200 OK")!=std::string::npos);
+		CHECK(body(post("fido-presence-commit",id))==std::string(1,1));
+		CHECK(f.policyAnchor.current.revision==1 && f.coordinator.writeActive());
+		if(scenario==1){ ++f.trust; }
+		if(scenario==2){ f.policyAnchor.result=OwnerAnchorWrite::Uncertain; }
+		CHECK(f.policy.advance()==(scenario==0));
+		CHECK(!f.coordinator.writeActive() && f.policyAnchor.current.revision==(scenario==0?2u:1u));
+		CHECK(f.policy.faulted()==(scenario==2) && f.blockedPresence==(scenario==2));
+		if(scenario==0){
+			CHECK(f.access.mode()==ManagerMode::Restricted && !f.policy.advance());
+			CHECK(f.policyStore.load(next,ConfigApprovalKeys,[](){return true;}));
+			CHECK(next.presence.holdMs==1400 && next.input==FidoInputPolicy::SuppressOnSuccess);
+			ManagerAccess fresh{{false,true,false}}; ManagerOwnerSession owner{fresh}; ManagerWriteCoordinator coord{fresh,owner};
+			Fixture::Policy restored(fresh,owner,coord,f.policyStore,f,Fixture::applyPresence,Fixture::acceptPresence);
+			f.booting=true; CHECK(restored.restoreAtBoot() && !f.blockedPresence && f.bootHold==1400);
+			CHECK(!restored.restoreAtBoot());
+		}
+	}
 }
 void testOwnerVault(Random& rng,Identity& identity){
 	Fixture f(rng,identity,true); std::string csrf;
@@ -508,4 +595,4 @@ template<bool Oath,bool Restore=false> void testStoredProduct(Random& rng,Identi
 }
 
 }
-int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); testStoredProduct<false,true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
+int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testPresenceTls(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); testStoredProduct<false,true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }

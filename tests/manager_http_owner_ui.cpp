@@ -85,6 +85,27 @@ template<bool Full> void testInventoryPage(){
 }
 // 評価用UI型でのみ単一履歴復元を選択する。製品画面や実復号Portの完成を意味しない。
 struct HistoryRestoreEvalUi:ManagerHttpOwnerUi { static constexpr bool HistoryRestoreEnabled=true; };
+struct PolicyUi:ManagerHttpOwnerUi { static constexpr bool PresenceEnabled=true; };
+struct PolicyPort:Port { bool ready=false; bool presenceProductReady(){ return ready; } };
+void testProtectedPolicyPage(){
+	ManagerAccess access({true,true,false}); PolicyPort port; Route enroll,auth,vault,recover,policy;
+	using Page=ManagerHttpProductOwnerPage<PolicyPort,PolicyUi>;
+	CHECK(access.select(M::Secure,true)); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,1}; std::size_t n=0;
+	const char* paths[]={"/api/v1/fido-presence-read","/api/v1/fido-presence-prepare","/api/v1/fido-presence-auth-begin","/api/v1/fido-presence-commit","/api/v1/fido-presence-cancel"};
+	auto call=[&](auto& page,const char* path){ ++peer.connection; return page.api({true,{path,std::strlen(path)},{}},peer,5,nullptr,0,n); };
+	Page page(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},{},policy.route());
+	CHECK(call(page,paths[0])==H::Denied); port.ready=true;
+	auto partial=policy.route(); partial.matches=[](const ManagerHttpRequest& r){ return !r.path.equals("/api/v1/fido-presence-auth-begin"); };
+	Page incomplete(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},{},partial);
+	CHECK(call(incomplete,paths[0])==H::Denied);
+	ManagerHttpSecureOwnerPage<PolicyPort,PolicyUi> normal(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},{},policy.route());
+	CHECK(call(normal,paths[0])==H::NotFound); normal.responseComplete(peer.connection,true); CHECK(!policy.calls);
+	for(const auto* path:paths){ CHECK(call(page,path)==H::Ok && page.permit(peer)); page.responseComplete(peer.connection,true); }
+	CHECK(policy.calls==5 && !enroll.calls && !auth.calls && !vault.calls && !recover.calls);
+	CHECK(call(page,"/api/v1/fido-presence-raw")==H::NotFound); page.responseComplete(peer.connection,true);
+	CHECK(call(page,paths[0])==H::Ok); port.ready=false; CHECK(!page.permit(peer)); port.ready=true; CHECK(!page.permit(peer)); page.responseComplete(peer.connection,true);
+	CHECK(policy.failed==1); peer.transport=T::Http; CHECK(call(page,paths[0])==H::Denied);
+}
 void testHistoryRestorePage(){
 	ManagerAccess access({true,true,false}); Port port; Route enroll,auth,vault,recover,restore;
 	using Page=ManagerHttpSecureOwnerPage<Port,HistoryRestoreEvalUi>;
@@ -105,4 +126,4 @@ void testHistoryRestorePage(){
 	peer.transport=T::Http; CHECK(call(page,paths[0])==H::Denied); peer.transport=T::VerifiedHttps;
 	CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call(page,paths[0])==H::Denied && restore.calls==6);
 }
-int main(int argc,char** argv){ const bool emit=argc==2 && std::string(argv[1])=="--response"; testPage(emit); if(!emit){ testPasskeyPage<false>(); testPasskeyPage<true>(); testInventoryPage<false>(); testInventoryPage<true>(); testHistoryRestorePage(); std::cout<<"secure owner page PASS\n"; } }
+int main(int argc,char** argv){ const bool emit=argc==2 && std::string(argv[1])=="--response"; testPage(emit); if(!emit){ testPasskeyPage<false>(); testPasskeyPage<true>(); testInventoryPage<false>(); testInventoryPage<true>(); testHistoryRestorePage(); testProtectedPolicyPage(); std::cout<<"secure owner page PASS\n"; } }
