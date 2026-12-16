@@ -21,7 +21,7 @@ template<class Lifecycle> class OathManagerReservation {
 	ManagerHttpPeer peer_{}; ManagerWriteTarget target_{}; OathManagerRequest request_{};
 	SecretBuffer<OathRecordBytes> record_;
 	std::uint32_t session_=0; std::uint64_t lease_=0,fido_=0; bool busy_=false,revoked_=false;
-	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && p.usbManagement && p.channel && p.connection && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
+	bool peer(const ManagerHttpPeer& p) const{ return owner_.usesAccess(access_) && coordinator_.usesOwner(access_,owner_) && lifecycle_.usesOwner(access_,owner_) && p.usbManagement && p.channel && p.connection && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
 	bool same(const ManagerHttpPeer& p) const{ return peer(p) && p.channel==peer_.channel && p.generation==peer_.generation; }
 	bool live(std::uint32_t now){ return !revoked_ && target_.target && same(peer_) && session_ && owner_.sessionId(peer_.channel,now)==session_ && lease_ && lifecycle_.managerLease(peer_.channel,now)==lease_ && fido_ && coordinator_.fidoGeneration()==fido_; }
 	void clear(){ record_.clear(); peer_={}; target_={}; request_={}; session_=0; lease_=fido_=0; revoked_=false; }
