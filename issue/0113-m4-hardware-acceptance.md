@@ -156,3 +156,12 @@
 - NKRO・Combo/Macro・One Shot/Override・可変長履歴・独立スタックを指定。artifact `16944237400`、ZIP `8858351eca60cfd4388fc6917812f462ad553489459940517531571ff0eccab5`、UF2 `8b33fb11b11093331780fa22680d92e099d3f1120dbbe41eab62d98f2043bb76`、ELF `2f3635d60062e0cfe2ccd73fbca8f2b362eb751606a9b70b59a6eaf926c3e8f4`。独立検査で3,108ブロック、Flash 795,648/999,424 B、静的RAM 237,788/270,336 B、core0/1予約8/16 KiBを確認。通常既定の変更ではない。
 - [ ] 上の検証候補で空領域・旧形式の移行、承認拒否、電断復旧、左右USB、履歴・プロファイル、実行時高水位を架空データの実機で測定。未実施。既存の利用者データに対する自動移行は禁止。
 - [ ] 0027: 独立アンカーと製品CM/保存が成立後に対象コミット・UF2・基板を記録し、同名アカウント、別個体、失効、再登録と保存後の再接続、台帳不調でも通常認証が維持されることを検証。現在の候補はこの機密サービスを提供しない。
+
+## 2026-12-16 計測分離後の再生成（上の評価UF2を置換、実機未実施）
+
+対象main `69e963d998770d882a939e671dc9ba942a06c7a5`。両SS44の生成元アーカイブでビルド関連476ファイルのGit blobを照合。共有生成ブランチ固有の別要求は維持し、生成選択はmainのスクリプトで制限。以下は検査用であり本体への書込み指示ではない。
+
+- [M4候補](https://github.com/hatolife/keycore/actions/runs/49678743919) 生成 `3b3fc06c6b93a2b80b8804d4ade330966fc30515`、artifact 16943289536。ZIP `6ee51e67db1009a2cd14e748bb47561ea4d7a7e8008e07b29a1a47157dd13755`、UF2 `5109b5262612658f1c75499554f9eb208d88e29a9a0354c3f5b2f1f0da22685b`、ELF `c16ec7cddcbc2f537e1b9d35db1928cd67744be8621d598e60997653aacb770c`。KCH v2、全入力拡張、独立スタック。UF2/ELF再照合で3,017ブロック、Flash 772,352/999,424 B、静的RAM 244,308/270,336 B、core0/1予約8/16 KiB。前候補から静的RAMは6,520 B増。固定USB等を含み、未配置26,028 Bは実行時余裕ではない。
+- [従来SS44](https://github.com/hatolife/keycore/actions/runs/49679249107) 生成 `b5a3f9a778e951c96aef9ff90a45354b2c625d9d`、artifact 16945906533。ZIP `e8018fcb54c07b55c1c52b981a591a1fe616a845634835d9bd2257e5a3d93b1f`、UF2 `36ce4892efaec2793f26529f149ec988c4e438d84cb46546ec307ee97e93fe96`。KCH v1 manifest・3,060ブロック、Flash 783,360/999,424 Bを再照合。添付報告の静的RAM 225,556 B（ELF再計測なし）。
+- [Pico Basic NCM試作](https://github.com/hatolife/keycore/actions/runs/49679249058) 同じ生成SHA、artifact 16944029009、UF2 `da9c1b3e7c5f7f9ac8ba388e05223049fc57b3a61d0b95bef3c06b07292a3af5`。ZIP・UF2・Flash 563,968/1,048,576 BとNCM用乱数選択を照合。SS44用ではない。
+- [ ] M4候補の実機受入でUSB、左右、割当失敗、履歴移行・復帰、電断、基本安定性を確認。前候補の値やホスト結果を流用しない。

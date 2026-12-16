@@ -9,6 +9,8 @@ from threading import Lock, Thread
 
 from playwright.sync_api import expect, sync_playwright
 
+from test_import_vial_complete import example, convert_complete
+
 
 def exercise(executable):
     lock = Lock()
@@ -18,7 +20,7 @@ def exercise(executable):
             pass
 
         def forward(self):
-            if not (self.path == '/history' or self.path.startswith('/api/v1/')):
+            if not (self.path in ('/', '/history') or self.path.startswith('/api/v1/')):
                 self.send_error(404)
                 return
             original = {name: self.headers[name] for name in ('Host', 'Origin', 'Content-Type', 'Content-Length', 'X-KeyCore-CSRF') if self.headers[name] is not None}
@@ -69,6 +71,7 @@ def exercise(executable):
                     context = browser.new_context()
                     context.route('**/*', lambda route: route.continue_() if route.request.url.startswith(origin + '/') else route.abort())
                     page = context.new_page()
+                    page.set_default_timeout(5000)
                     button = lambda name: page.get_by_role('button', name=name, exact=True)
                     read = button('一覧を読込む')
                     reserve = button('操作を予約')
@@ -139,6 +142,62 @@ def exercise(executable):
                     expect(page.locator('li').filter(has_text='Travel [現用]')).to_have_count(1)
                     assert read_image() == expected_image
                     assert control(b'operations') == previous
+                    # Vialの全拡張入り設定を通常の編集画面で読み込み、旧プロファイルを保持する。
+                    imported, report = convert_complete(example())
+                    assert imported != expected_image and all(report['converted_extensions'].values())
+                    button('設定編集に戻る').click()
+                    page.wait_for_url(origin + '/', timeout=5000)
+                    button('現用設定を読み込む').click()
+                    button('インポート').click()
+                    upload = page.locator('input[type=file]')
+                    load = button('KCHIを編集候補に読み込む')
+                    edit = button('変更を予約')
+                    ram = button('物理承認後にRAM適用')
+                    flash = button('物理承認後にFlash保存')
+                    expect(load).to_be_enabled(timeout=5000)
+
+                    def import_image(image):
+                        upload.set_input_files({'name': 'layout.kchi', 'mimeType': 'application/octet-stream', 'buffer': image})
+                        load.click()
+
+                    import_image(imported[:-1] + b'\x01')
+                    expect(page.get_by_text('KCHIが不正です。', exact=True)).to_be_visible()
+                    expect(edit).to_be_disabled()
+                    assert read_image() == expected_image and control(b'operations') == previous
+                    import_image(imported)
+                    expect(page.get_by_text('KCHI読込み済み（未適用）。', exact=True)).to_be_visible()
+                    edit.click()
+                    expect(ram).to_be_enabled(timeout=5000)
+                    button('予約を取消').click()
+                    expect(edit).to_be_enabled(timeout=5000)
+                    assert read_image() == expected_image and control(b'operations') == previous
+                    edit.click()
+                    expect(ram).to_be_enabled(timeout=5000)
+                    assert control(b'approve') == b'ok'
+                    ram.click()
+                    expect(page.get_by_text('RAM適用・読戻し一致。Flashには保存していません。', exact=True)).to_be_visible()
+                    assert read_image() == imported and control(b'operations') == previous
+                    button('Flash保存を予約').click()
+                    expect(flash).to_be_enabled(timeout=5000)
+                    assert control(b'approve') == b'ok'
+                    flash.click()
+                    check = button('保存結果を確認')
+                    expect(check).to_be_enabled(timeout=5000)
+                    check.click()
+                    expect(page.get_by_text('Flash保存完了。', exact=True)).to_be_visible()
+                    persisted = control(b'operations')
+                    assert int(persisted) > int(previous)
+                    assert control(b'reboot') == b'ok'
+                    page.goto(origin + '/history')
+                    refresh()
+                    assert read_image() == imported and control(b'operations') == persisted
+                    # 元と移行先を往復し、履歴編集でKCKM/KCTD/KCIXが混ざらないことを確認する。
+                    for profile, image in [('1', expected_image), (selected_id, imported)]:
+                        action.select_option('3')
+                        target.select_option(profile, timeout=5000)
+                        prepare(3)
+                        save()
+                        assert read_image() == image
                     browser.close()
             finally:
                 server.shutdown()
@@ -151,7 +210,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
     exercise(parser.parse_args().executable)
-    print('SS44 Chromium loopback history migration/profile/reboot PASS (simulated device)')
+    print('SS44 Chromium loopback history/Vial/approval/profile/reboot PASS (simulated device)')
 
 
 if __name__ == '__main__':
