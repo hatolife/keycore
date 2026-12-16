@@ -59,6 +59,11 @@ public:
 		if(!grant(header_,static_cast<const SecretBuffer<32>&>(key_)) || !poll(clock(),permit) || id_!=id){ cancel(); return 0; }
 		failure.ok=true; return id;
 	}
+	// 送信の各断片直前に同じ発行・接続・承認を再確認する。ACK前には復号を許可しない。
+	template<class Permit> bool delivering(std::uint64_t id,const ManagerHttpPeer& p,std::uint32_t now,Permit permit){
+		return !busy_ && phase_==Phase::Delivery && id && id==id_ && p.connection==connection_ && samePeer(p) &&
+			poll(now,permit) && phase_==Phase::Delivery && id==id_ && p.connection==connection_ && samePeer(p);
+	}
 	// 発行応答の配送完了だけを受理する。別TCP要求の応答を鍵有効化に流用しない。
 	template<class Clock,class Permit> bool delivered(std::uint64_t id,const ManagerHttpPeer& peer,bool success,Clock clock,Permit permit){
 		if(busy_ || phase_!=Phase::Delivery || !id || id!=id_ || peer.connection!=connection_){ return false; }

@@ -162,6 +162,14 @@ KCH v2起動判定では新領域が両方未確定の場合だけ旧8KiBを調�
 
 KEYCORE_SS44_COMPACT_HISTORY_PREVIEW=1の明示評価版では新ストアとKCHI v2のNCMを選択する。通常版は従来の保存形式を維持する。履歴診断source=4は旧KCH v1、5はKCH v2、6は旧8KiB（新ストアによる読出し）。op23はsource=5に限定し、改訂u32 LE（offset4）、使用量u32 LE（offset8）、容量20192B（offset12）を返す。履歴準備要求48Bのkind=7は移行、8は復帰。offset0の改訂とoffset4のkind以外は0とし、既存の物理承認・確定処理を使用する。KCHI v1/v2両対応の画面では全入力設定を保持して編集・差分表示・試験適用する。Vial拡張直接変換・バックアップ・実機評価は未完了。
 
+## 履歴復元の単回転送鍵（Secure評価）
+
+復元経路・`HistoryGrantEnabled`・発行Portを明示した個体認証済みHTTPS専用。通常版では登録しない。保存先の事前照合には履歴専用の操作再認証、復元候補には照合済みの退避証明が必要。両方とも本体側の確定対象を使用し、同じ対象番号の台帳再認証で代用できない。
+
+`POST /api/v1/history-restore-grant` 本文は16 B。用途 (1: 復元候補、2: 退避した1件、3: 退避した全履歴)、全置換 (0/1)、予約0×2、現用改訂・置換先ID・平文サイズ（各u32 LE）。個体・チャネル・世代・所有者は信頼済み経路で確定する。長さは単一KCE 2,032/3,152 Bまたは全体KCH 20,192 Bに限る。
+
+応答96 BはKRT v1ヘッダー64 B（新規nonceを含む）と一回のAES-256-GCM転送専用の乱数鍵32 B。保存庫・復旧・OpenPGP鍵と独立し、キャッシュ/記録/自動再送は禁止。送信中も許可を確認し、同じ要求の配送完了までは使用不可。30秒の期限、FIDO割込み・信頼失効・切断・認証不一致・使用後は破棄する。ブラウザーの `historyTransferGrantRequest` にはOrigin/CSRFと個体確認を行う既存のHTTPS送信処理だけを渡す。復号・確定・物理承認は発行とは別に検査する。
+
 ## Secure初回所有者登録の内部HTTP契約（ホスト評価）
 
 既存のManagerHttpRouterに追加できるManagerHttpEnrollmentは未登録の所有者ストアと同一Enrollmentインスタンスを専有し、同一ManagerWriteCoordinator、検証済みHTTPS論理チャネル、信頼済み時刻・乱数・Flash実行区間を受け取る。HTTP本文のフラグを許可証拠に使わない。製品ルートは未登録。

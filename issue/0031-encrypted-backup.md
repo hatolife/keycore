@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 固定OpenPGP.js・GnuPGと配布用HTMLのv4相互運用、混合経路、履歴転送のLinux試験合格。Windows・製品鍵配信/転送残り。
+進捗: 履歴復元のHTTPS単回鍵配送、実AES-GCMとSS44の往復、Linux file://とGnuPG双方向に合格。Windows、製品鍵の配備と保護Storeは別。
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -367,3 +367,9 @@ GnuPG 2.4.7の公開鍵暗号化と、固定OpenPGP.js 6.3.3を収録したChrom
 ## 2026-12-16 全履歴の復旧用ファイル再照合
 
 [0035](0035-selective-backup.md)にファイル再選択、暗号化した全履歴の分割転送と回帰を記録。Linuxの実Chromiumで単一追加、全履歴の明示的な復帰、file://でのOpenPGP.jsとGnuPG公開鍵暗号化→Chromiumを再確認。Windows、製品用の鍵配信・信頼済み保存と混同しない。
+
+## 2026-12-16 履歴転送鍵とHTTPSの配送確認
+
+- [HTTP契約](../docs/configuration.md) と復元専用の明示選択ルートを追加。履歴専用の再認証と、既存の退避証明が許可する対象だけに発行。受信側の指定による権限上書き、台帳・履歴間の再認証流用、ACK前・失効後の利用、同じ転送の再利用を拒否する。通常構成のルート数・公開範囲は不変。
+- 実Mbed TLS・登録署名/保護済み個体の再読込み・PageService/Runtime上で、単回鍵と2,032 Bの認証暗号付き復元、プレビュー、再認証、物理承認、配送完了待ちと確定時の失効を確認。この経路の台帳外データと保存先は模擬。別途、Chromium → 同じ鍵発行Router → 単一追加/全履歴復帰 → 実SS44保存型と模擬Flashで暗号往復。GCC/Clang・ASan/UBSan、ARMオブジェクト、固定Mbed TLS/lwIPを確認。
+- 合成データのみのWindows確認セットを用意。生成HTMLのSHA-256は `ece3b32ec516bef0cbd1a6d5ce128f26bc92e312fea130ba1de5734942a53fef`。Linux Chromium 156.0.8078.79をオフラインにして、誤入力拒否、復号、台帳のみの再暗号化・再読込みと内容一致を確認。ネイティブWindowsの受入、正式配布と実製品の信頼根配備は未判定。

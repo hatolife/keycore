@@ -15,6 +15,7 @@
 #include <manager_http_history_whole.hpp>
 #if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
 #include <manager_history_transfer.hpp>
+#include <manager_http_history_grant.hpp>
 #include <manager_vault_mbedtls.hpp>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
@@ -1249,7 +1250,6 @@ int browserRestoreFixture(){
 	std::uint32_t trust=1; crypto.transferTrust=&trust; crypto.transferTrustGeneration=trust;
 	auto clock=[&](){return crypto.now;};
 	ManagerHttpWholeHistoryRestore<Approval,RestoreCryptoPort> route(restore,access,owner,crypto);
-	const ManagerHttpRoute routes[]={route.route()}; ManagerHttpRouter<1> router(access,routes);
 	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,1};
 	auto login=owner.beginLogin(peer.channel,peer.transport,clock()); CHECK(login && owner.complete(peer.channel,login,true,clock()));
 	crypto.expected={device,peer.channel,peer.generation,owner.sessionId(peer.channel,clock()),1,0,false};
@@ -1260,15 +1260,20 @@ int browserRestoreFixture(){
 	mbedtls_entropy_context entropy; mbedtls_entropy_init(&entropy);
 	mbedtls_ctr_drbg_context random; mbedtls_ctr_drbg_init(&random);
 	CHECK(!mbedtls_ctr_drbg_seed(&random,mbedtls_entropy_func,&entropy,nullptr,0));
-	const auto rng=[&](std::uint8_t* out,std::size_t n){return !mbedtls_ctr_drbg_random(&random,out,n);};
-	auto issue=[&](Purpose purpose,std::size_t n){
-		++peer.connection;
-		auto id=transfer.issue(peer,crypto.expected,purpose,n,clock,permit,rng,[&](const auto& h,const auto& key){
-			SecretBuffer<96> reply; std::copy(h.begin(),h.end(),reply.data()); std::copy_n(key.data(),key.size(),reply.data()+64);
-			send(reply.data(),reply.size());return true;
-		});
-		CHECK(id && transfer.delivered(id,peer,true,clock,permit));
-	};
+	struct GrantPort {
+		ManagerHistoryRestoreBackupGuard<Approval>& guard; RestoreCryptoPort& crypto;
+		mbedtls_ctr_drbg_context& drbg;
+		std::uint32_t clock(){ return crypto.clock(); }
+		bool random(std::uint8_t* out,std::size_t n){ return !mbedtls_ctr_drbg_random(&drbg,out,n); }
+		bool approved(const ManagerHttpPeer& p,Purpose purpose,std::size_t n,ManagerHistoryRestoreContext& out){
+			if(!guard.transferContext(p,purpose!=Purpose::Incoming,clock(),[&](){ return crypto.transferAllowed(crypto.expected); },out) ||
+				!(out==crypto.expected)){ return false; }
+			if(purpose==Purpose::PreviousHistory){ return !out.destination && n==ManagerHistoryTransfer::WholeBytes; }
+			return purpose==Purpose::Incoming && crypto.restoreAllowed(out) && n==(out.whole?ManagerHistoryTransfer::WholeBytes:3152);
+		}
+	} grantPort{guard,crypto,random};
+	ManagerHttpHistoryGrant<GrantPort> grant(transfer,grantPort);
+	const ManagerHttpRoute routes[]={route.route(),grant.route()}; ManagerHttpRouter<2> router(access,routes);
 	auto wholeImage=[&](){ Fixture boot(p); CHECK(boot.boot(p)==S::CompactV2); return boot.current; };
 	const auto old=wholeImage();
 	Approval::HistoryPayload scratch{}; static_assert(sizeof(scratch)==ManagerHistoryTransfer::WholeBytes,"KCH size");
@@ -1284,7 +1289,14 @@ int browserRestoreFixture(){
 			const auto image=wholeImage(); send(image.data(),image.size());
 		}else if(command=="prior"){
 			const auto a=guard.beginWhole(peer,f.store.revision(),crypto.expected.whole,clock());
-			CHECK(a && owner.complete(peer.channel,a,true,clock())); issue(Purpose::PreviousHistory,scratch.size());
+			CHECK(a);
+			ManagerHistoryRestoreContext ignored{}; CHECK(!grantPort.approved(peer,Purpose::PreviousHistory,scratch.size(),ignored));
+			CHECK(owner.complete(peer.channel,a,true,clock()));
+			CHECK(grantPort.approved(peer,Purpose::PreviousHistory,scratch.size(),ignored));
+			crypto.trusted=false; CHECK(!grantPort.approved(peer,Purpose::PreviousHistory,scratch.size(),ignored) && !ignored.valid());
+			crypto.trusted=true; CHECK(!grantPort.approved(peer,Purpose::PreviousHistory,scratch.size(),ignored));
+			const auto renewed=guard.beginWhole(peer,f.store.revision(),crypto.expected.whole,clock());
+			CHECK(renewed && owner.complete(peer.channel,renewed,true,clock())); ack();
 		}else if(command=="prove" || command=="reject"){
 			const auto ops=p.operations;
 			bool ok=guard.verifyWhole(peer,clock,yes,[&](auto visit){
@@ -1292,8 +1304,6 @@ int browserRestoreFixture(){
 			});
 			CHECK(ok==(command=="prove") && confirmed()==ok && p.operations==ops);
 			CHECK(std::all_of(scratch.begin(),scratch.end(),[](auto v){return !v;})); ack();
-		}else if(command=="incoming"){
-			CHECK(confirmed()); issue(Purpose::Incoming,crypto.expected.whole?scratch.size():3152);
 		}else if(command=="authenticate"){
 			CHECK(n==4 && owner.complete(peer.channel,imageRead32(data.data()),true,clock())); ack();
 		}else if(command=="physical"){
@@ -1309,12 +1319,13 @@ int browserRestoreFixture(){
 			CHECK(std::all_of(scratch.begin(),scratch.end(),[](auto v){return !v;})); ack(); break;
 		}else{
 			const auto before=p.operations;
-			CHECK(command=="whole" || command=="prepare" || command=="auth-begin" || command=="cancel" || command=="commit" || command=="status");
+			CHECK(command=="grant" || command=="whole" || command=="prepare" || command=="auth-begin" || command=="cancel" || command=="commit" || command=="status");
 			const std::string path="/api/v1/history-restore-"+command; ++peer.connection;
 			std::array<std::uint8_t,832> out{}; std::size_t used=0;
 			CHECK(router.dispatch({true,{path.data(),path.size()},{reinterpret_cast<const char*>(data.data()),data.size()}},peer,clock(),out.data(),out.size(),used)==ManagerHttpStatus::Ok);
 			if(command!="status"){ CHECK(p.operations==before); }
-			send(out.data(),used);CHECK(router.responseComplete(peer.connection,true,clock()));
+			CHECK(router.permit(peer,clock())); send(out.data(),used);CHECK(router.responseComplete(peer.connection,true,clock()));
+			mbedtls_platform_zeroize(out.data(),out.size());
 			if(command=="commit"){ for(unsigned i=0;i<110 && restore.pending();++i){route.advance(yes);} }
 		}
 	}

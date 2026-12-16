@@ -70,8 +70,12 @@ def exercise(executable):
                         const context={device:0x123456789abcdef0n,channel:1n,generation,session,revision,destination:0,whole};
                         return createHistoryTransferClient({context,isCurrent:s=>s.revision===revision&&s.whole===whole,
                             requestGrant:async(scope,purpose,n)=>{
-                                const grant=await request(purpose===3?'prior':'incoming');grants.push(grant);
-                                return grant;
+                                if(purpose===3)await request('prior');
+                                const grant=await historyTransferGrantRequest(async(path,body)=>{
+                                    if(path!=='/api/v1/history-restore-grant')throw Error('Unexpected grant path');
+                                    return request('grant',body);
+                                })(scope,purpose,n);
+                                grants.push(grant);return grant;
                             }});
                     }
                     const complete=async(cipher,revision,encryptEntry)=>RecoveryCrypto.prepareHistoryRestoreTransfer({

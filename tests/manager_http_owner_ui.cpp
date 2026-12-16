@@ -127,6 +127,12 @@ template<bool Full> void testInventoryPage(){
 }
 // 評価用UI型でのみ単一履歴復元を選択する。製品画面や実復号Portの完成を意味しない。
 struct HistoryRestoreEvalUi:ManagerHttpOwnerUi { static constexpr bool HistoryRestoreEnabled=true; };
+struct GrantEvalUi:HistoryRestoreEvalUi { static constexpr bool HistoryGrantEnabled=true; };
+struct GrantPort:Port {
+	bool authority=false;
+	bool historyRestoreProductReady(){ return true; }
+	bool historyGrantReady(){ return authority; }
+};
 struct PolicyUi:ManagerHttpOwnerUi { static constexpr bool PresenceEnabled=true; };
 struct PolicyPort:Port { bool ready=false; bool presenceProductReady(){ return ready; } };
 void testProtectedPolicyPage(){
@@ -159,6 +165,22 @@ void testHistoryRestorePage(){
 	Page incomplete(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},partial); CHECK(call(incomplete,paths[0])==H::Denied);
 	ManagerHttpSecureOwnerPage<Port> normal(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},restore.route()); CHECK(call(normal,paths[0])==H::NotFound); normal.responseComplete(peer.connection,true); CHECK(!restore.calls);
 	Page page(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},restore.route());
+	const char* grantPath="/api/v1/history-restore-grant";
+	CHECK(call(page,grantPath)==H::NotFound); page.responseComplete(peer.connection,true);
+	CHECK(call(normal,grantPath)==H::NotFound); normal.responseComplete(peer.connection,true);
+	{
+		GrantPort trusted; Route grant;
+		using Granted=ManagerHttpProductOwnerPage<GrantPort,GrantEvalUi>;
+		Granted missingGrant(access,trusted,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},restore.route());
+		Granted selected(access,trusted,enroll.route(),auth.route(),vault.route(),recover.route(),{},{},{},restore.route(),{},{},{},grant.route());
+		CHECK(call(selected,grantPath)==H::Denied && !grant.calls);
+		trusted.authority=true; CHECK(call(missingGrant,grantPath)==H::Denied);
+		CHECK(call(selected,grantPath)==H::Ok && selected.permit(peer));
+		trusted.authority=false; CHECK(!selected.permit(peer)); trusted.authority=true; CHECK(!selected.permit(peer));
+		selected.responseComplete(peer.connection,true); CHECK(grant.failed==1);
+		CHECK(call(selected,"/api/v1/history-restore-key")==H::NotFound); selected.responseComplete(peer.connection,true);
+		CHECK(grant.calls==1 && !restore.calls);
+	}
 	for(const auto* path:paths){ CHECK(call(page,path)==H::Ok && page.permit(peer)); page.responseComplete(peer.connection,true); }
 	CHECK(restore.calls==5 && !enroll.calls && !auth.calls && !vault.calls && !recover.calls);
 	CHECK(call(page,"/api/v1/history-restore-raw")==H::NotFound); page.responseComplete(peer.connection,true); CHECK(call(page,paths[0],false)==H::Denied);

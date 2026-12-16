@@ -15,6 +15,8 @@
 #include "manager_tls_registration_proof.hpp"
 #include "manager_http_route.hpp"
 #include "manager_http_history_restore.hpp"
+#include "manager_http_history_grant.hpp"
+#include "manager_history_restore_backup_guard.hpp"
 #include "bound_registry_records.hpp"
 #include "vault_key.hpp"
 #include "manager_vault_snapshot.hpp"
@@ -399,6 +401,7 @@ void testDeliveryRevoked(Random& rng,Identity& identity){
 template<bool Oath,bool Restore> struct ProductUi {
 	static constexpr bool OathEnabled=Oath;
 	static constexpr bool HistoryRestoreEnabled=Restore;
+	static constexpr bool HistoryGrantEnabled=Restore;
 	static ManagerUiResult render(const ManagerHttpRequest&,ManagerAccess&,ManagerTransport,bool,std::uint64_t,std::uint32_t,const char* csrf,char* out,std::size_t cap,std::size_t& n,ManagerHttpView*){
 		const auto size=std::strlen(csrf);
 		if(!ManagerHttpResponse::header(ManagerHttpStatus::Ok,size,nullptr,out,cap,n) || size>cap-n){ return ManagerUiResult::TooSmall; }
@@ -479,7 +482,8 @@ struct ProductOathFixture {
 
 // 通信の配送境界だけを評価する。暗号文の完全性・実SS44履歴は別の結合試験で検証する。
 struct ProductRestoreStore {
-	using HistoryPayload=std::array<std::uint8_t,1>;
+	using HistoryPayload=std::array<std::uint8_t,2032>;
+	using CommittedEntry=HistoryPayload;
 	enum class Result { Idle,Pending,Saved,Unchanged,Denied,Busy,Invalid,StorageError,Aborted,Conflict,CommitUncertain };
 	struct ImportPreview {
 		struct Entry { HistoryResizeEntry info{}; std::array<std::uint8_t,32> name{}; std::size_t nameLength=0; };
@@ -489,12 +493,16 @@ struct ProductRestoreStore {
 		std::uint32_t revision=0;
 		std::size_t beforeCount=0,afterCount=0,beforeBytes=0,afterBytes=0;
 	};
-	std::uint32_t revision=1;
+	std::uint32_t current=1;
+	std::uint32_t revision() const{ return current; }
+	template<class Guard> bool matchesCommittedHistory(const HistoryResizeContext& ctx,const std::array<std::uint8_t,1>& backup,Guard permit){
+		return permit() && ctx.revision==current && backup[0]==current;
+	}
 	unsigned writes=0;
 	bool staged=false;
 	void cancelHistory(){ staged=false; }
 	template<class Guard> HistoryImportStatus prepareHistoryImport(const HistoryResizeContext& ctx,const HistoryPayload& image,std::uint32_t destination,ImportPreview& preview,std::uint64_t& id,Guard permitted){
-		CHECK(ctx.revision==revision && image[0]==42 && !destination && permitted()); preview.revision=revision; id=1; return HistoryImportStatus::Ready;
+		CHECK(ctx.revision==current && image[0]==42 && !destination && permitted()); preview.revision=current; id=1; return HistoryImportStatus::Ready;
 	}
 	template<class Guard> Result confirmHistoryImport(const HistoryResizeContext&,std::uint64_t id,bool confirmed,Guard permitted){
 		CHECK(id==1 && confirmed && permitted() && !staged); staged=true; return Result::Pending;
@@ -502,10 +510,13 @@ struct ProductRestoreStore {
 	template<class Guard,class NoApply> Result advanceHistory(Guard permitted,NoApply activate){
 		CHECK(staged && !activate().allowed);
 		if(!permitted()){ staged=false; return Result::Aborted; }
-		staged=false; ++writes; ++revision; return Result::Saved;
+		staged=false; ++writes; ++current; return Result::Saved;
 	}
 };
-struct ProductRestoreFixture {
+template<class IdentityPort> struct ProductRestoreFixture {
+	Random& rng;
+	IdentityPort& identity;
+	const std::uint32_t trust;
 	static constexpr std::uint64_t Device=42;
 	ManagerOwnerSession owner;
 	ManagerWriteCoordinator coordinator;
@@ -514,11 +525,28 @@ struct ProductRestoreFixture {
 	unsigned permissionChecks=0;
 	ManagerHistoryBackupRestore<ProductRestoreStore> restore;
 	ManagerHttpHistoryRestore<ProductRestoreStore,ProductRestoreFixture> route;
-	explicit ProductRestoreFixture(ManagerAccess& access):owner(access),coordinator(access,owner),restore(store,access,coordinator,Device),route(restore,access,owner,*this){}
+	ManagerHistoryTransfer transfer;
+	ManagerHistoryRestoreBackupGuard<ProductRestoreStore> proof;
+	ManagerHttpHistoryGrant<ProductRestoreFixture> grant;
+	explicit ProductRestoreFixture(ManagerAccess& access,Random& random,IdentityPort& source):
+		rng(random),identity(source),trust(source.trustGeneration()),owner(access),coordinator(access,owner),
+		restore(store,access,coordinator,Device),route(restore,access,owner,*this),transfer(access,owner,coordinator,Device),
+		proof(store,access,owner,coordinator,Device),grant(transfer,*this){}
 	std::uint32_t clock(){ return 1; }
-	bool restoreAllowed(const ManagerHistoryRestoreContext& ctx){ return ctx.valid() && ctx.device==Device && ctx.revision==store.revision && !ctx.destination; }
+	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
+	bool trusted(){ return trust && identity.trustGeneration()==trust; }
+	bool restoreAllowed(const ManagerHistoryRestoreContext& ctx){
+		return proof.allowed(ctx,clock(),[&](){ return trusted(); });
+	}
+	bool approved(const ManagerHttpPeer& p,HistoryTransferPurpose purpose,std::size_t n,ManagerHistoryRestoreContext& out){
+		return purpose==HistoryTransferPurpose::Incoming && n==2032 &&
+			proof.transferContext(p,false,clock(),[&](){ return trusted(); },out) && !out.destination && !out.whole;
+	}
 	template<class Visit> bool decryptSingle(const ManagerHistoryRestoreContext& ctx,const std::uint8_t* bytes,std::size_t size,Visit visit){
-		return restoreAllowed(ctx) && size==1 && bytes[0]==0xc3 && visit(ProductRestoreStore::HistoryPayload{{42}});
+		VaultMbedTlsAead aead; ProductRestoreStore::HistoryPayload scratch{};
+		const bool ok=transfer.open(ctx,HistoryTransferPurpose::Incoming,bytes,size,scratch,[&](){return clock();},
+			[&](const auto& c){return restoreAllowed(c);},aead,visit);
+		CHECK(std::all_of(scratch.begin(),scratch.end(),[](auto b){return !b;})); return ok;
 	}
 };
 template<class IdentityPort,bool Oath,bool Restore> struct ProductFixture {
@@ -528,12 +556,14 @@ template<class IdentityPort,bool Oath,bool Restore> struct ProductFixture {
 	ManagerAccess access{{false,true,false}};
 	ProductRouteProbe enroll,auth,vault,recover;
 	ProductOathFixture oath{access};
-	ProductRestoreFixture history{access};
+	IdentityPort& source;
+	ProductRestoreFixture<IdentityPort> history{access,rng,source};
 	std::uint32_t clock(){ return 1; }
 	bool random(std::uint8_t* p,std::size_t n){ return mbedtls_ctr_drbg_random(&rng.rng,p,n)==0; }
 	bool secureReady(){ return true; }
 	bool oathProductReady(){ return oath.store.generation!=0; }
 	bool historyRestoreProductReady(){ return Restore; }
+	bool historyGrantReady(){ return Restore && history.trusted(); }
 	// Basic経路はこの構成では選択できない。
 	bool render(const ManagerHttpRequest&,const ManagerHttpPeer&,const char*,char*,std::size_t,std::size_t&,ManagerHttpView*){ CHECK(false); return false; }
 	ManagerHttpStatus api(const ManagerHttpRequest&,const ManagerHttpPeer&,std::uint32_t,std::uint8_t*,std::size_t,std::size_t&){ CHECK(false); return ManagerHttpStatus::Denied; }
@@ -541,9 +571,9 @@ template<class IdentityPort,bool Oath,bool Restore> struct ProductFixture {
 	void responseComplete(std::uint64_t,bool){ CHECK(false); }
 	void channelClosed(std::uint64_t){ CHECK(false); }
 	using Page=ManagerHttpProductOwnerPage<ProductFixture,ProductUi<Oath,Restore>>;
-	Page page{access,*this,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route.route(),{},{},history.route.route()};
+	Page page{access,*this,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route.route(),{},{},history.route.route(),{},{},{},history.grant.route()};
 	ManagerLwipProductRuntime<ProductFixture,Page,IdentityPort,Bio,5120,5120,113,73> runtime;
-	ProductFixture(Random& r,IdentityPort& identity):rng(r),tls(identity.tls()),runtime(access,*this,page,identity,management,"keycore.test","http://keycore.test","https://keycore.test",1024){
+	ProductFixture(Random& r,IdentityPort& identity):rng(r),tls(identity.tls()),source(identity),runtime(access,*this,page,identity,management,"keycore.test","http://keycore.test","https://keycore.test",4096){
 		management.ip_addr.addr=1; if(Oath){ oath.provision(); } poll(); CHECK(access.select(ManagerMode::Secure,true)); poll(); CHECK(listener);
 	}
 	void poll(){
@@ -603,8 +633,23 @@ template<bool Oath,bool Restore=false,bool TimeLoss=false> void testStoredProduc
 		const auto login=h.owner.beginLogin(channel,ManagerTransport::VerifiedHttps,1);
 		CHECK(login && h.owner.complete(channel,login,true,1));
 		for(unsigned attempt=1;attempt<=3;++attempt){
-			const auto beforeWrites=h.store.writes,beforeRevision=h.store.revision,beforeChecks=h.permissionChecks;
-			input[0]=static_cast<char>(beforeRevision);
+			const auto beforeWrites=h.store.writes,beforeRevision=h.store.revision(),beforeChecks=h.permissionChecks;
+			h.proof.cancel();
+			std::string query(16,'\0'); query[0]=1; query[4]=static_cast<char>(beforeRevision); query[12]=static_cast<char>(0xf0); query[13]=7;
+			CHECK(postDelivered("history-restore-grant",query).find("403 Forbidden")!=std::string::npos);
+			// 認証と退避ファイルの読出しのみ模擬。承認・保存世代・個体信頼・TLS・単回鍵・GCMは実装を通す。
+			const auto check=h.proof.beginWhole(f.auth.peer,beforeRevision,false,1);
+			CHECK(check && h.owner.complete(channel,check,true,1));
+			CHECK(h.proof.verifyWhole(f.auth.peer,[](){return 1;},[&](){return h.trusted();},[&](auto visit){
+				return visit(std::array<std::uint8_t,1>{{static_cast<std::uint8_t>(beforeRevision)}});
+			}));
+			auto grant=body(postDelivered("history-restore-grant",query)); CHECK(grant.size()==96);
+			CHECK(grant.compare(1,3,"KRT")==0 && grant[5]==1 && grant[6]==0 && grant[32]==static_cast<char>(beforeRevision));
+			input.assign(8+64+2032+16,'\0'); input[0]=static_cast<char>(beforeRevision);
+			auto* cipher=reinterpret_cast<std::uint8_t*>(&input[8]); auto* raw=reinterpret_cast<std::uint8_t*>(&grant[0]);
+			std::copy_n(raw,64,cipher); ProductRestoreStore::HistoryPayload plain{{42}};
+			CHECK(aead.seal(raw+64,raw+52,raw,64,plain.data(),plain.size(),cipher+64,cipher+64+plain.size()));
+			mbedtls_platform_zeroize(raw,grant.size()); mbedtls_platform_zeroize(plain.data(),plain.size());
 			const auto preview=body(postDelivered("history-restore-prepare",input));
 			CHECK(preview.size()==32 && preview.compare(0,4,"KCRP")==0);
 			const auto id=preview.substr(8,8);
@@ -635,7 +680,7 @@ template<bool Oath,bool Restore=false,bool TimeLoss=false> void testStoredProduc
 					if(n>0){ reply.append(reinterpret_cast<const char*>(data),static_cast<std::size_t>(n)); }
 					else{ CHECK(Client::pending(n) || n==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY); closed=n==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY; }
 					f.poll();
-					CHECK(h.store.writes==beforeWrites && h.store.revision==beforeRevision && h.permissionChecks==beforeChecks);
+					CHECK(h.store.writes==beforeWrites && h.store.revision()==beforeRevision && h.permissionChecks==beforeChecks);
 					// 模擬TCP窓のため、HTTP本文を読めた時点で最後のACKを止める。
 					if(!reply.empty() && reply.back()==1){ break; }
 				}
@@ -651,7 +696,7 @@ template<bool Oath,bool Restore=false,bool TimeLoss=false> void testStoredProduc
 			}
 			CHECK(!connected && !h.restore.pending() && !h.store.staged && !h.coordinator.writeActive());
 			const unsigned saved=attempt==1?1:0;
-			CHECK(h.store.writes==beforeWrites+saved && h.store.revision==beforeRevision+saved);
+			CHECK(h.store.writes==beforeWrites+saved && h.store.revision()==beforeRevision+saved);
 			if(revoke){
 				CHECK(!listener && !h.owner.sessionId(channel,1) && h.permissionChecks==beforeChecks);
 			}else{

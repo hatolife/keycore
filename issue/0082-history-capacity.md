@@ -401,3 +401,7 @@ KCH v1/v2の各4シナリオ（未出力・UF2のみ・manifestのみ・両方�
 - `tests/test_ss44_compact_history_browser.py` は旧形式から移行・複製後、生成済み画面の正規の終了操作で設定編集へ移り、`convert_complete` で変換したCombo、Macro、One Shot、Override、Tap Dance入りKCHI v2を読み込む。実HTTPとC++のMaster/Coordinator、模擬Flashを使用。キー入力そのものは模擬。
 - 同サイズの不正画像、予約取消、RAM適用まではFlashへの追加操作なし。RAM用と保存用に別々に承認し、保存結果を照会してから再起動。旧・新プロファイルの往復後も各3072 Bが一致。Chromium 156でGCC・Clang各合格。Vialブラウザー5件、履歴復元画面4件、該当Node 7本、CMake選択と生成同期も合格。
 - [0113](0113-m4-hardware-acceptance.md)に現行・M4候補の生成結果を記録。KCH/KCE復元・Web Crypto転送は個別に回帰済み。製品鍵での暗号化転送は0031/0035。0089の受入条件を維持し、既存保存形式を無断で既定変更しない。
+
+## 2026-12-16 個体信頼・転送経路
+
+[0031](0031-encrypted-backup.md)で個体証明書・署名済み登録と実TLSから、復元単回鍵の発行・配送・失効・確定の評価を実施。全履歴・単一追加はChromiumとSS44保存型、模擬Flashで確認。製品用の鍵配備、0113での実Flash・左右・USB・電断受入を省略せず、既定設定は変更しない。
