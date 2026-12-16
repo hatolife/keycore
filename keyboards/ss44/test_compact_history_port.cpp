@@ -1100,6 +1100,106 @@ int browserHistoryFixture(const std::string& host){
 	return 0;
 }
 
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+// 合成Flashとブラウザだけを標準入出力で接続する。TLS・物理ボタンの動作や製品鍵発行の試験ではない。
+int browserRestoreFixture(){
+	using Purpose=HistoryTransferPurpose;
+	constexpr std::uint64_t device=0x123456789abcdef0ull;
+	Port p; ApprovalFixture f(p); CHECK(f.boot(p,device)); auto yes=[](){return true;};
+	CHECK(f.map.set(0,22,key(4))); f.scan(0); f.scan(5); CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHistoryRestoreBackupGuard<Approval> guard(f.store,access,owner,coordinator,device);
+	ManagerHistoryBackupRestore<Approval> restore(f.store,access,coordinator,device);
+	ManagerHistoryTransfer transfer(access,owner,coordinator,device); VaultMbedTlsAead aead;
+	RestoreCryptoPort crypto; crypto.backupGuard=&guard; crypto.transfer=&transfer;
+	std::uint32_t trust=1; crypto.transferTrust=&trust; crypto.transferTrustGeneration=trust;
+	auto clock=[&](){return crypto.now;};
+	ManagerHttpHistoryRestore<Approval,RestoreCryptoPort> route(restore,access,owner,crypto);
+	const ManagerHttpRoute routes[]={route.route()}; ManagerHttpRouter<1> router(access,routes);
+	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,1};
+	auto login=owner.beginLogin(peer.channel,peer.transport,clock()); CHECK(login && owner.complete(peer.channel,login,true,clock()));
+	crypto.expected={device,peer.channel,peer.generation,owner.sessionId(peer.channel,clock()),1,0,false};
+	auto permit=[&](const ManagerHistoryRestoreContext& context){return crypto.transferAllowed(context) && context.revision==f.store.revision();};
+	auto confirmed=[&](){return permit(crypto.expected) && crypto.restoreAllowed(crypto.expected);};
+	auto send=[](const std::uint8_t* data,std::size_t n){ std::cout<<n<<'\n'; if(n){ std::cout.write(reinterpret_cast<const char*>(data),n); } std::cout.flush(); CHECK(std::cout); };
+	auto ack=[&](){ send(nullptr,0); };
+	mbedtls_entropy_context entropy; mbedtls_entropy_init(&entropy);
+	mbedtls_ctr_drbg_context random; mbedtls_ctr_drbg_init(&random);
+	CHECK(!mbedtls_ctr_drbg_seed(&random,mbedtls_entropy_func,&entropy,nullptr,0));
+	const auto rng=[&](std::uint8_t* out,std::size_t n){return !mbedtls_ctr_drbg_random(&random,out,n);};
+	auto issue=[&](Purpose purpose,std::size_t n){
+		++peer.connection;
+		auto id=transfer.issue(peer,crypto.expected,purpose,n,clock,permit,rng,[&](const auto& h,const auto& key){
+			SecretBuffer<96> reply; std::copy(h.begin(),h.end(),reply.data()); std::copy_n(key.data(),key.size(),reply.data()+64);
+			send(reply.data(),reply.size());return true;
+		});
+		CHECK(id && transfer.delivered(id,peer,true,clock,permit));
+	};
+	auto wholeImage=[&](){ Fixture boot(p); CHECK(boot.boot(p)==S::CompactV2); return boot.current; };
+	const auto old=wholeImage();
+	Approval::HistoryPayload scratch{}; static_assert(sizeof(scratch)==ManagerHistoryTransfer::WholeBytes,"KCH size");
+	const auto before=p.operations; unsigned approved=0;
+	std::uint64_t wholeId=0;
+	std::string command;
+	while(std::getline(std::cin,command)){
+		const auto split=command.find(' '); CHECK(split!=std::string::npos && split<32 && command.size()<40);
+		auto n=std::stoul(command.substr(split+1)); CHECK(n<=20272); command.resize(split);
+		std::vector<std::uint8_t> data(n); if(n){ CHECK(std::cin.read(reinterpret_cast<char*>(data.data()),n)); }
+		if(command=="session"){
+			std::array<std::uint8_t,8> ids{}; imageWrite32(ids.data(),peer.generation); imageWrite32(ids.data()+4,crypto.expected.session); send(ids.data(),ids.size());
+		}else if(command=="snapshot"){
+			const auto image=wholeImage(); send(image.data(),image.size());
+		}else if(command=="prior"){
+			const auto a=guard.beginWhole(peer,f.store.revision(),crypto.expected.whole,clock());
+			CHECK(a && owner.complete(peer.channel,a,true,clock())); issue(Purpose::PreviousHistory,scratch.size());
+		}else if(command=="prove" || command=="reject"){
+			const auto ops=p.operations;
+			bool ok=guard.verifyWhole(peer,clock,yes,[&](auto visit){
+				return transfer.open(crypto.expected,Purpose::PreviousHistory,data.data(),data.size(),scratch,clock,permit,aead,visit);
+			});
+			CHECK(ok==(command=="prove") && confirmed()==ok && p.operations==ops);
+			CHECK(std::all_of(scratch.begin(),scratch.end(),[](auto v){return !v;})); ack();
+		}else if(command=="incoming"){
+			CHECK(confirmed()); issue(Purpose::Incoming,crypto.expected.whole?scratch.size():3152);
+		}else if(command=="authenticate"){
+			CHECK(n==4 && owner.complete(peer.channel,imageRead32(data.data()),true,clock())); ack();
+		}else if(command=="physical"){
+			CHECK(coordinator.physical(++approved,clock()));ack();
+		}else if(command=="readback"){
+			CHECK(f.store.revision()==2 && !restore.pending() && !coordinator.writeActive() && approved==1);
+			Approval::CommittedEntry entry{};
+			CHECK(f.store.readCommittedHistoryEntry({device,1,2},2,entry,yes));send(entry.data(),entry.size());
+			crypto.expected.revision=2; crypto.expected.whole=true;
+		}else if(command=="whole-prepare"){
+			CHECK(confirmed() && crypto.expected.whole);
+			const auto ops=p.operations; ManagerHistoryBackupRestore<Approval>::Preview view{};
+			CHECK(transfer.open(crypto.expected,Purpose::Incoming,data.data(),data.size(),scratch,clock,permit,aead,[&](const auto& image){
+				return restore.prepareWhole(peer,2,image,view,wholeId,clock,confirmed)==HistoryImportStatus::Ready;
+			}));
+			CHECK(view.beforeCount==2 && view.afterCount==1 && wholeId && p.operations==ops);
+			CHECK(std::all_of(scratch.begin(),scratch.end(),[](auto v){return !v;})); ack();
+		}else if(command=="whole-commit"){
+			const auto a=restore.beginReauth(peer,wholeId,clock());
+			CHECK(a && owner.complete(peer.channel,a,true,clock()) && coordinator.physical(++approved,clock()));
+			CHECK(restore.confirm(peer,wholeId,true,clock,confirmed)==StagedStoreResult::Pending);
+			for(unsigned i=0;i<110 && restore.pending();++i){restore.advance(clock,confirmed);}
+			CHECK(f.store.revision()==3 && !restore.pending() && approved==2 && !coordinator.writeActive() && p.entries==p.leaves);
+			auto restored=wholeImage(); imageWrite32(restored.data()+8,1); CHECK(restored==old);
+			ack(); break;
+		}else{
+			CHECK(command=="prepare" || command=="auth-begin" || command=="cancel" || command=="commit" || command=="status");
+			const std::string path="/api/v1/history-restore-"+command; ++peer.connection;
+			std::array<std::uint8_t,832> out{}; std::size_t used=0;
+			CHECK(router.dispatch({true,{path.data(),path.size()},{reinterpret_cast<const char*>(data.data()),data.size()}},peer,clock(),out.data(),out.size(),used)==ManagerHttpStatus::Ok);
+			if(command!="status"){ CHECK(p.operations==before); }
+			send(out.data(),used);CHECK(router.responseComplete(peer.connection,true,clock()));
+			if(command=="commit"){ for(unsigned i=0;i<110 && restore.pending();++i){route.advance(yes);} }
+		}
+	}
+	mbedtls_ctr_drbg_free(&random); mbedtls_entropy_free(&entropy);return f.store.revision()==3?0:1;
+}
+#endif
+
 // PCの合成バックアップを実機用Codecで検証する。通常のホスト試験は維持する。
 int verifyBackup(bool single){
 	Keymap actions=defaultKeymap(); DynamicKeymap map(actions.data(),KeyCount,Layers); Codec codec(map,Reserved); InputExtensionsConfig scratch{};
@@ -1113,4 +1213,8 @@ int verifyBackup(bool single){
 	}
 	std::cout.write(reinterpret_cast<const char*>(out.data()),out.size()); return std::cout?0:1;
 }
-int main(int argc,char** argv){ if(argc==3 && !std::strcmp(argv[1],"--browser-fixture")){ return browserHistoryFixture(argv[2]); } if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }
+int main(int argc,char** argv){
+#if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
+	if(argc==2 && !std::strcmp(argv[1],"--restore-fixture")){return browserRestoreFixture();}
+#endif
+	if(argc==3 && !std::strcmp(argv[1],"--browser-fixture")){ return browserHistoryFixture(argv[2]); } if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }

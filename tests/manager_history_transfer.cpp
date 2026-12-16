@@ -37,8 +37,30 @@ template<std::size_t N> bool open(Fixture& f,const std::array<std::uint8_t,N+80>
 	const bool ok=f.transfer.open(f.context,purpose,image.data(),image.size(),scratch,f.clock(),f.permit(),aead,[&](const auto& b){++calls; CHECK(b==plain<N>()); return true;});
 	CHECK(std::all_of(scratch.begin(),scratch.end(),[](std::uint8_t b){return !b;})); return ok;
 }
+void testWhole(){
+	constexpr std::size_t N=ManagerHistoryTransfer::WholeBytes;
+	Fixture f; unsigned calls=0;
+	CHECK(!f.issue(N,Purpose::PreviousHistory));
+	f.context.destination=0;
+	CHECK(!f.issue(N) && !f.issue(3152,Purpose::PreviousEntry));
+	auto id=f.issue(N,Purpose::PreviousHistory); CHECK(id && f.ack(id)); const auto backup=seal<N>(f);
+	CHECK(!open<N>(f,backup,calls) && open<N>(f,backup,calls,Purpose::PreviousHistory) && calls==1);
+	f.context.whole=true;
+	CHECK(!f.issue(3152) && !f.issue(N,Purpose::PreviousEntry));
+	id=f.issue(N,Purpose::PreviousHistory); CHECK(id && f.ack(id)); CHECK(!open<N>(f,backup,calls,Purpose::PreviousHistory));
+	id=f.issue(N); CHECK(id && f.ack(id)); auto image=seal<N>(f);
+	CHECK(open<N>(f,image,calls) && !open<N>(f,image,calls) && calls==2);
+	for(std::size_t i:{6u,64u,20191u,20271u}){
+		id=f.issue(N); CHECK(id && f.ack(id)); image=seal<N>(f); image[i]^=1;
+		CHECK(!open<N>(f,image,calls) && calls==2);
+	}
+	f.context.destination=2; CHECK(!f.issue(N) && !f.issue(N,Purpose::PreviousHistory));
+}
 void testLifecycle(){
 	Fixture f; unsigned calls=0;
+	ManagerOwnerSession foreign(f.access); ManagerWriteCoordinator other(f.access,foreign);
+	ManagerHistoryTransfer mismatch(f.access,f.owner,other,Fixture::Device);
+	CHECK(!mismatch.issue(f.peer,f.context,Purpose::Incoming,2032,f.clock(),f.permit(),f.rng(),f.deliver()) && !f.grants);
 	f.peer.transport=ManagerTransport::Http; CHECK(!f.issue() && !f.grants); f.peer.transport=ManagerTransport::VerifiedHttps;
 	f.trusted=false; CHECK(!f.issue() && !f.grants); f.trusted=true;
 	CHECK(!f.issue(0) && !f.issue(20192));
@@ -73,4 +95,4 @@ int exchange(const char* mode){
 	if(!std::strcmp(mode,"--open")){ std::array<std::uint8_t,3232> image{}; std::cin.read(reinterpret_cast<char*>(image.data()),image.size()); CHECK(std::cin.gcount()==static_cast<std::streamsize>(image.size()) && std::cin.peek()==EOF); unsigned calls=0; CHECK(open<3152>(f,image,calls) && calls==1); return 0; }
 	return 2;
 }
-int main(int argc,char** argv){ if(argc==2){return exchange(argv[1]);} if(argc!=1){return 2;} testLifecycle(); testBinding<2032>(); testBinding<3152>(); std::cout<<"History transfer PASS\n"; }
+int main(int argc,char** argv){ if(argc==2){return exchange(argv[1]);} if(argc!=1){return 2;} testLifecycle(); testWhole(); testBinding<2032>(); testBinding<3152>(); std::cout<<"History transfer PASS\n"; }

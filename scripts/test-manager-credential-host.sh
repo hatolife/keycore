@@ -41,4 +41,7 @@ for cxx in g++ clang++; do
 		-DKEYCORE_SS44_HISTORY_TEST_MBEDCRYPTO="$MBEDCRYPTO_LIB"
 	cmake --build "$ss44_work" --target ss44_compact_history_port_test
 	ctest --test-dir "$ss44_work" --output-on-failure --no-tests=error -R '^ss44_compact_history_port$'
+	if [ -n "${KEYCORE_OPENPGP_PACKAGE:-}" ] && [ -n "${KEYCORE_CHROMIUM:-}" ]; then
+		python3 "$root/tests/test_ss44_restore_transfer.py" "$ss44_work/ss44_compact_history_port_test"
+	fi
 done
