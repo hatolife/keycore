@@ -6,12 +6,12 @@
 #include <algorithm>
 #include <array>
 namespace keycore {
-// 評価用の単一世代転送。暗号化バックアップファイルの形式とは独立し、製品の鍵配信経路を登録しない。
+// 評価用の単一世代/全履歴転送。暗号化バックアップファイルの形式とは独立し、製品の鍵配信経路を登録しない。
 // 信頼済みHTTPS応答の内部処理だけがgrantを同期的に借用する。鍵・平文のポインタ保持は禁止する。
-enum class HistoryTransferPurpose:std::uint8_t { Incoming=1,PreviousEntry=2 };
+enum class HistoryTransferPurpose:std::uint8_t { Incoming=1,PreviousEntry=2,PreviousHistory=3 };
 class ManagerHistoryTransfer {
 public:
-	static constexpr std::size_t HeaderBytes=64,TagBytes=16,GrantBytes=96;
+	static constexpr std::size_t HeaderBytes=64,TagBytes=16,GrantBytes=96,WholeBytes=20192;
 	using Header=std::array<std::uint8_t,HeaderBytes>;
 private:
 	enum class Phase { Empty,Delivery,Ready,Using };
@@ -29,9 +29,15 @@ private:
 	struct Failure { ManagerHistoryTransfer& self; bool ok=false; ~Failure(){ if(!ok){ self.cancel(); } } };
 	static bool nonzero(const std::uint8_t* p,std::size_t n){ std::uint8_t v=0; for(std::size_t i=0;i<n;++i){ v|=p[i]; } return v!=0; }
 	static void put(std::uint8_t* p,std::uint64_t value,unsigned n){ for(unsigned i=0;i<n;++i){ p[i]=static_cast<std::uint8_t>(value>>(8*i)); } }
-	static bool supported(const ManagerHistoryRestoreContext& c,HistoryTransferPurpose purpose,std::size_t n){ return c.valid() && !c.whole && (n==2032 || n==3152) && (purpose==HistoryTransferPurpose::Incoming || (purpose==HistoryTransferPurpose::PreviousEntry && c.destination)); }
+	static bool supported(const ManagerHistoryRestoreContext& c,HistoryTransferPurpose purpose,std::size_t n){
+		if(!c.valid()){ return false; }
+		// 追加と全置換の事前証明は全履歴。単一上書きの証明との相互流用を許可しない。
+		if(purpose==HistoryTransferPurpose::PreviousHistory){ return !c.destination && n==WholeBytes; }
+		if(c.whole){ return purpose==HistoryTransferPurpose::Incoming && n==WholeBytes; }
+		return (n==2032 || n==3152) && (purpose==HistoryTransferPurpose::Incoming || (purpose==HistoryTransferPurpose::PreviousEntry && c.destination));
+	}
 	bool samePeer(const ManagerHttpPeer& p) const{ return p.connection && p.channel==context_.channel && p.generation==context_.generation && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps; }
-	bool live(std::uint32_t now){ return phase_!=Phase::Empty && context_.device==device_ && access_.mode()==ManagerMode::Secure && access_.generation()==context_.generation && owner_.sessionId(context_.channel,now)==context_.session && coordinator_.usesAccess(access_) && coordinator_.fidoGeneration()==fido_ && now-started_<30000u; }
+	bool live(std::uint32_t now){ return phase_!=Phase::Empty && context_.device==device_ && access_.mode()==ManagerMode::Secure && access_.generation()==context_.generation && owner_.sessionId(context_.channel,now)==context_.session && coordinator_.usesOwner(access_,owner_) && coordinator_.fidoGeneration()==fido_ && now-started_<30000u; }
 	static Header encode(const ManagerHistoryRestoreContext& c,HistoryTransferPurpose purpose,std::size_t length,std::uint64_t id){
 		Header h{{0x80,'K','R','T',1,static_cast<std::uint8_t>(purpose),static_cast<std::uint8_t>(c.whole),0}};
 		put(h.data()+8,c.device,8); put(h.data()+16,c.channel,8); put(h.data()+24,c.generation,4); put(h.data()+28,c.session,4); put(h.data()+32,c.revision,4); put(h.data()+36,c.destination,4); put(h.data()+40,length,4); put(h.data()+44,id,8); return h;
@@ -63,7 +69,7 @@ public:
 	}
 	// 認証タグ検証後のみ平文を一度借用させる。成功・失敗・失効時に鍵と作業領域を消去する。
 	template<std::size_t N,class Clock,class Permit,class Aead,class Visit> bool open(const ManagerHistoryRestoreContext& context,HistoryTransferPurpose purpose,const std::uint8_t* image,std::size_t size,std::array<std::uint8_t,N>& scratch,Clock clock,Permit permit,Aead& aead,Visit visit){
-		static_assert(N==2032 || N==3152,"unsupported history transfer size");
+		static_assert(N==2032 || N==3152 || N==WholeBytes,"unsupported history transfer size");
 		if(busy_){ return false; }
 		if(image && size){ const auto a=reinterpret_cast<std::uintptr_t>(scratch.data()),b=reinterpret_cast<std::uintptr_t>(image); if(b>=a?b-a<N:a-b<size){ return false; } }
 		busy_=true; Busy busy{busy_};

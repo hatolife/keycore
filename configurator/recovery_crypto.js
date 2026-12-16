@@ -79,29 +79,35 @@ const RecoveryCrypto=(()=>{
 	// バックアップと進捗の形式検査を独立させる。任意平文の暗号化APIを公開しない。
 	function encrypt(plain,recipients=[],passphrase=null){return encryptPayload(plain,recipients,passphrase,RecoveryBackup.decode);}
 	function decrypt(cipher,method,passphrase,keyData=null){return decryptPayload(cipher,method,passphrase,keyData,RecoveryBackup.decode);}
-	// バックアップ全体を検証し、明示選択した本体KCEだけを信頼済み転送処理へ借用させる。
+	// バックアップ全体を検証し、明示選択した本体KCEまたは全履歴KCHだけを信頼済み転送処理へ借用させる。
 	// isCurrentは接続個体・改訂・事前バックアップの確認を担当する。encryptEntryは個体に拘束した暗号化転送の実装であり、この関数はその暗号方式を定義しない。
-	async function prepareHistoryRestoreTransfer({cipher,method,passphrase,keyData=null,entryId,revision,destination,isCurrent,encryptEntry}){
+	async function prepareHistoryRestoreTransfer({cipher,method,passphrase,keyData=null,entryId,revision,destination,whole=false,isCurrent,encryptEntry}){
 		const uint32=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff;
-		if(!uint32(entryId)||!entryId||!uint32(revision)||!revision||!uint32(destination)||typeof isCurrent!=='function'||typeof encryptEntry!=='function'){fail();}
+		if(typeof whole!=='boolean'||(whole?(entryId!==undefined||destination!==0):(!uint32(entryId)||!entryId))||!uint32(revision)||!revision||!uint32(destination)||typeof isCurrent!=='function'||typeof encryptEntry!=='function'){fail();}
 		const current=()=>{if(isCurrent(revision,destination)!==true){fail();}};
 		let plain=null,selected=null,entry=null,transfer=null;
 		try{
 			current();plain=await decrypt(cipher,method,passphrase,keyData);current();
 			const doc=RecoveryBackup.decode(plain);let section;
-			if(doc.sections.keyboard?.version===2){selected=RecoveryBackup.select(doc,['keyboard'],entryId);section=RecoveryBackup.decode(selected).sections.revision;}
+			if(whole){
+				section=doc.sections.keyboard;
+				if(section?.version!==2||!RecoveryBackup.deviceHistory(section,false).items.length){fail();}
+			}else if(doc.sections.keyboard?.version===2){selected=RecoveryBackup.select(doc,['keyboard'],entryId);section=RecoveryBackup.decode(selected).sections.revision;}
 			else if(doc.sections.revision?.version===2){section=doc.sections.revision;}
 			else{fail();}
-			const info=RecoveryBackup.deviceHistory(section,true);
-			if(info.items.length!==1||info.items[0].id!==entryId){fail();}
+			if(!whole){
+				const info=RecoveryBackup.deviceHistory(section,true);
+				if(info.items.length!==1||info.items[0].id!==entryId){fail();}
+			}
 			entry=Uint8Array.from(atob(section.image),c=>c.charCodeAt(0));
+			if(whole&&entry.length!==20192){fail();}
 			plain.fill(0);if(selected){selected.fill(0);}current();
 			transfer=await encryptEntry(entry,revision,destination);
 			// 呼出し元が所有する入力を転送結果として返さず、失敗時にも消去しない。
 			if(transfer instanceof Uint8Array&&(transfer.buffer===cipher.buffer||(keyData instanceof Uint8Array&&transfer.buffer===keyData.buffer))){transfer=null;fail();}
 			current();
 			// 転送形式の完全性は製品側復号器の責務。長さと借用元との重複のみをここで検査する。
-			if(!(transfer instanceof Uint8Array)||!transfer.length||transfer.length>8192||!(transfer[0]&128)||transfer.buffer===entry.buffer||transfer.buffer===plain.buffer||(selected&&transfer.buffer===selected.buffer)){fail();}
+			if(!(transfer instanceof Uint8Array)||!transfer.length||(whole?transfer.length!==20272:transfer.length>8192)||!(transfer[0]&128)||transfer.buffer===entry.buffer||transfer.buffer===plain.buffer||(selected&&transfer.buffer===selected.buffer)){fail();}
 			const out=transfer;transfer=null;return out;
 		}finally{for(const b of [plain,selected,entry,transfer]){if(b instanceof Uint8Array){b.fill(0);}}}
 	}

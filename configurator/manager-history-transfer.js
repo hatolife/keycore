@@ -7,9 +7,10 @@ function createHistoryTransferEncryptor(grant,context,purpose,isCurrent,cryptoPr
 	const clear=()=>{active=false;grant.fill(0);};
 	const uint32=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff;
 	try{
-		if(grant.length!==96||!context||context.whole!==false||typeof context.device!=='bigint'||typeof context.channel!=='bigint'||!context.device||!context.channel||!uint32(context.generation)||!context.generation||!uint32(context.session)||!context.session||!uint32(context.revision)||!context.revision||!uint32(context.destination)||![1,2].includes(purpose)||(purpose===2&&!context.destination)||typeof isCurrent!=='function'||!cryptoProvider?.subtle){fail();}
-		header=grant.slice(0,64);const v=new DataView(header.buffer);
-		if(header[0]!==128||header[1]!==75||header[2]!==82||header[3]!==84||header[4]!==1||header[5]!==purpose||header[6]||header[7]||v.getBigUint64(8,true)!==context.device||v.getBigUint64(16,true)!==context.channel||v.getUint32(24,true)!==context.generation||v.getUint32(28,true)!==context.session||v.getUint32(32,true)!==context.revision||v.getUint32(36,true)!==context.destination||![2032,3152].includes(v.getUint32(40,true))||!v.getBigUint64(44,true)||!header.subarray(52).some(x=>x)||!grant.subarray(64).some(x=>x)||isCurrent()!==true){fail();}
+		if(grant.length!==96||!context||typeof context.whole!=='boolean'||(context.whole&&context.destination!==0)||typeof context.device!=='bigint'||typeof context.channel!=='bigint'||!context.device||!context.channel||!uint32(context.generation)||!context.generation||!uint32(context.session)||!context.session||!uint32(context.revision)||!context.revision||!uint32(context.destination)||![1,2,3].includes(purpose)||(purpose===2&&!context.destination)||(purpose===3&&context.destination)||typeof isCurrent!=='function'||!cryptoProvider?.subtle){fail();}
+		header=Uint8Array.from(grant.subarray(0,64));const v=new DataView(header.buffer);
+		const lengths=context.whole||purpose===3?[20192]:[2032,3152];
+		if(header[0]!==128||header[1]!==75||header[2]!==82||header[3]!==84||header[4]!==1||header[5]!==purpose||header[6]!==Number(context.whole)||header[7]||v.getBigUint64(8,true)!==context.device||v.getBigUint64(16,true)!==context.channel||v.getUint32(24,true)!==context.generation||v.getUint32(28,true)!==context.session||v.getUint32(32,true)!==context.revision||v.getUint32(36,true)!==context.destination||!lengths.includes(v.getUint32(40,true))||!v.getBigUint64(44,true)||!header.subarray(52).some(x=>x)||!grant.subarray(64).some(x=>x)||isCurrent()!==true){fail();}
 	}catch(e){clear();throw e;}
 	const length=new DataView(header.buffer).getUint32(40,true);let used=false;
 	async function seal(entry){
@@ -25,4 +26,36 @@ function createHistoryTransferEncryptor(grant,context,purpose,isCurrent,cryptoPr
 	}
 	return {seal,clear};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={createHistoryTransferEncryptor};}
+// isCurrent と requestGrant は認証済み接続の所有者が与える。応答の値で接続状態を更新しない。
+// 復号・対象決定が済むまで鍵を要求せず、発行待ちの失効や画面終了も検査する。
+function createHistoryTransferClient({context,isCurrent,requestGrant,cryptoProvider=globalThis.crypto}){
+	if(!context||typeof isCurrent!=='function'||typeof requestGrant!=='function')throw Error('History transfer unavailable');
+	const scope=Object.freeze({...context});
+	let active=true,busy=false,encryptor=null;
+	const current=()=>active&&isCurrent(scope)===true;
+	function clear(){active=false;encryptor?.clear();}
+	async function send(entry,revision,destination,purpose){
+		if(busy||!(entry instanceof Uint8Array)||scope.revision!==revision||scope.destination!==destination||!current())throw Error('Stale history transfer');
+		const n=entry.length;
+		if(!(scope.whole||purpose===3?n===20192:n===2032||n===3152))throw Error('Invalid history image');
+		busy=true;
+		let grant=null,output=null;
+		try{
+			grant=await requestGrant(scope,purpose,n);
+			if(!(grant instanceof Uint8Array)||grant.buffer===entry.buffer||!current())throw Error('Stale history grant');
+			encryptor=createHistoryTransferEncryptor(grant,scope,purpose,current,cryptoProvider);
+			output=await encryptor.seal(entry);
+			if(!current())throw Error('Stale history transfer');
+			const result=output;output=null;return result;
+		}finally{
+			if(grant instanceof Uint8Array&&grant.buffer!==entry.buffer)grant.fill(0);
+			if(output)output.fill(0);
+			encryptor?.clear();encryptor=null;busy=false;
+		}
+	}
+	return Object.freeze({clear,
+		encryptEntry:(b,r,d)=>send(b,r,d,1),
+		encryptPrevious:(b,r,d)=>send(b,r,d,scope.destination?2:3)
+	});
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={createHistoryTransferEncryptor,createHistoryTransferClient};}

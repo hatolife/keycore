@@ -174,6 +174,76 @@ def add_owned_buffer_cleanup(stage):
                  '    CTAPHID_FRAME frame = {0};\n    CTAPHID_FRAME *resp = &frame;')
 
 
+# HIDの生バッファを所有するUSBタスクだけが消去する。借用中の処理コアや
+# APDU GET RESPONSEの継続領域には、送信完了通知が来ても触れない。
+HID_LIFETIME = '''static bool keycore_hid_borrowed = false;
+static bool keycore_hid_assembled = false;
+extern bool keycore_apdu_response_pending(void);
+static void keycore_hid_discard_input(void) {
+    if (keycore_hid_borrowed) {
+        return;
+    }
+    if (ctap_req) {
+        if (FRAME_TYPE(ctap_req) == TYPE_INIT) {
+            mbedtls_platform_zeroize(ctap_req->init.data, sizeof(ctap_req->init.data));
+        } else {
+            mbedtls_platform_zeroize(ctap_req->cont.data, sizeof(ctap_req->cont.data));
+        }
+    }
+    if (keycore_hid_assembled && !msg_packet.len) {
+        mbedtls_platform_zeroize(msg_packet.data, sizeof(msg_packet.data));
+        keycore_hid_assembled = false;
+    }
+}
+static void keycore_hid_input_processed(int result) {
+    if (msg_packet.len) {
+        keycore_hid_assembled = true;
+    }
+    if (result > 0) {
+        keycore_hid_borrowed = true;
+    }
+    keycore_hid_discard_input();
+}
+static void keycore_hid_owner_returned(void) {
+    keycore_hid_borrowed = false;
+    keycore_hid_discard_input();
+}
+static void keycore_hid_output_complete(bool acknowledged, bool keepalive, uint16_t remaining) {
+    if (acknowledged && !keepalive && !remaining && !keycore_hid_borrowed &&
+        !keycore_apdu_response_pending()) {
+        mbedtls_platform_zeroize(hid_tx[ITF_HID_CTAP].buffer, sizeof(hid_tx[ITF_HID_CTAP].buffer));
+    }
+}
+'''
+
+
+def add_hid_lifetime(stage):
+    sdk = stage / 'pico-keys-sdk/src'
+    apdu = sdk / 'apdu.c'
+    flag = 'static bool response_pending = false;'
+    replace_once(apdu, flag, flag + '\nbool keycore_apdu_response_pending(void);\n'
+                 'bool keycore_apdu_response_pending(void) { return response_pending; }')
+    path = sdk / 'usb/hid/hid.c'
+    marker = 'CTAPHID_FRAME *ctap_req = NULL, *ctap_resp = NULL;'
+    replace_once(path, marker, '#include <mbedtls/platform_util.h>\n' + marker + '\n' + HID_LIFETIME)
+    old = 'memcpy(&last_req, ctap_req, sizeof(CTAPHID_FRAME));'
+    text = path.read_text()
+    if text.count(old) != 2:
+        raise RuntimeError(f'Unexpected request frame tracking: {path}')
+    # 上流が後で参照するのはCIDのみ。旧要求本文の複製を作らない。
+    path.write_text(text.replace(old, 'last_req.cid = ctap_req->cid;'))
+    received = '            int proc_pkt = driver_process_usb_packet_hid(bufsize);'
+    replace_once(path, received, received + '\n            keycore_hid_input_processed(proc_pkt);')
+    timeout = '        ctap_error(CTAP1_ERR_MSG_TIMEOUT);\n        last_packet_time = 0;\n        msg_packet.len = msg_packet.current_len = 0;'
+    replace_once(path, timeout, timeout + '\n        keycore_hid_discard_input();')
+    finished = '            driver_exec_finished_hid(finished_data_size);'
+    replace_once(path, finished, '            keycore_hid_owner_returned();\n' + finished)
+    ack = '        CTAPHID_FRAME *req = (CTAPHID_FRAME *) report;'
+    replace_once(path, ack, ack + '\n        const bool acknowledged = last_write_result[instance] == WRITE_PENDING;')
+    empty = '        if (hid_tx[ITF_HID_CTAP].r_ptr >= hid_tx[ITF_HID_CTAP].w_ptr) {'
+    replace_once(path, empty, empty + '\n            keycore_hid_output_complete(acknowledged, FRAME_TYPE(req) == TYPE_INIT && req->init.cmd == CTAPHID_KEEPALIVE, send_buffer_size[instance]);')
+
+
 # 継続中の認証情報は処理スレッドだけが解放する。割込み・USB側で借用中の領域を直接触らない。
 ASSERTION_EXPIRY = '''bool keycore_assertion_pending(void);
 bool keycore_assertion_pending(void) {
@@ -253,6 +323,7 @@ def prepare(source, stage, integrated, manager_ncm=False):
     add_credential_secret_cleanup(stage)
     add_remaining_secret_cleanup(stage)
     add_owned_buffer_cleanup(stage)
+    add_hid_lifetime(stage)
     add_assertion_expiry(stage)
     sdk = stage / 'pico-keys-sdk'
     fix_usb_bcd(sdk)
