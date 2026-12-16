@@ -60,7 +60,7 @@ async function testCmHttp(){
 	assert.equal(await client.authenticate('12345678'),true);assert.ok(body.every(x=>x===0));
 	for(const value of ['denied','oversize']){mode=value;assert.equal(await client.authenticate('12345678'),false);assert.ok(body.every(x=>x===0));}
 	mode='delay';const pending=client.authenticate('12345678');while(!resume){await Promise.resolve();}
-	assert.equal(await client.authenticate('12345678'),false);client.invalidate();assert.equal(options.signal.aborted,true);resume();assert.equal(await pending,false);assert.ok(body.every(x=>x===0));assert.equal(calls,4);
+	assert.equal(await client.authenticate('12345678'),false);assert.ok(body.every(x=>x===0));client.invalidate();assert.equal(options.signal.aborted,true);resume();assert.equal(await pending,false);assert.ok(body.every(x=>x===0));assert.equal(calls,4);
 	await assert.rejects(()=>request('/api/v1/raw-ctap',new Uint8Array(0)));assert.equal(calls,4);
 }
 // 生成されたSecureページを実行し、所有者操作との排他・再認証・物理承認を確認する。
@@ -156,6 +156,22 @@ async function test(){
 		while(!resume){await Promise.resolve();}
 		client.invalidate();resume(true);assert.equal((await pending).status,'denied');
 		assert.ok(!f.calls.includes('delete-commit'));
+	}
+	{
+		let resume,bytes;
+		const request=async(_path,body)=>{bytes=body;await new Promise(resolve=>{resume=resolve;});return new Uint8Array();};
+		const client=createPasskeyManager(request,async()=>true,async()=>true);
+		const task=client.authenticate('1234');
+		assert.ok(bytes.some(x=>x!==0));client.invalidate();
+		assert.ok(bytes.every(x=>x===0));resume();assert.equal(await task,false);
+	}
+	{
+		const f=fixture(),buffers=[];
+		const client=createPasskeyManager(async(path,body)=>{
+			const value=await f.request(path,body);buffers.push(value);return value;
+		},async()=>true,async()=>true);
+		assert.ok(await client.refresh());
+		assert.ok(buffers.length>1&&buffers.every(b=>b.every(byte=>byte===0)));
 	}
 	console.log('manager passkey client tests PASS');
 }

@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 
 spec = importlib.util.spec_from_file_location('prepare', Path(__file__).resolve().parents[1] / 'scripts/prepare-firmware.py')
@@ -9,6 +10,42 @@ spec.loader.exec_module(module)
 
 
 class PrepareTest(unittest.TestCase):
+    def test_assertion_owner_idle(self):
+        # 模擬単調時計と所有スレッドのキュー。実際にステージへ注入するコードを使う。
+        harness = r'''
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stddef.h>
+#define PICO_PLATFORM 1
+#define STATEFUL_WALK_IDLE_MS 30000u
+static uint32_t now, timerx, held, waits, blocking, incoming;
+static int usb_to_card_q;
+static uint8_t sample, *datax, numberOfCredentialsx;
+static uint32_t board_millis(void) { return now; }
+static void reset_gna_state(void) { ++held; datax=NULL; numberOfCredentialsx=0; }
+static void sleep_ms(unsigned n) { now+=n; ++waits; assert(waits<4); }
+static bool queue_try_remove(int *q, uint32_t *m) { (void)q; *m=incoming; return incoming!=0; }
+static void queue_remove_blocking(int *q, uint32_t *m) { (void)q; ++blocking; *m=10; }
+''' + module.ASSERTION_EXPIRY + module.ASSERTION_WAIT + r'''
+int main(void) {
+    assert(keycore_cbor_wait()==10 && !waits && !held);
+    timerx=UINT32_MAX-10; now=timerx+29999u; datax=&sample; numberOfCredentialsx=2;
+    incoming=42; assert(keycore_cbor_wait()==42 && !waits && !held && datax);
+    incoming=0; assert(keycore_cbor_wait()==10 && waits==1 && held==1 && !datax);
+    assert(keycore_cbor_wait()==10 && waits==1 && held==1 && blocking==3);
+    timerx=0; now=30000; datax=&sample; incoming=7;
+    assert(!keycore_assertion_pending() && held==2 && !datax);
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'owner.c'
+            src.write_text(harness)
+            for compiler in ('gcc', 'clang'):
+                out = Path(tmp) / compiler
+                subprocess.run([compiler, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', str(src), '-o', str(out)], check=True)
+                subprocess.run([str(out)], check=True, timeout=5)
+
     def test_modes(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / 'upstream'
@@ -81,6 +118,13 @@ int button_wait(void) {
                 else:
                     files['src/fido/' + filename] += '    uint8_t ext[512] = {0};\n    if (datax) {\n        free(datax);\n    }\n'
                 files['src/fido/' + filename] += 'err:\n    if (aut_data) {\n        free(aut_data);\n    }\n    return 0;\n}\n'
+            files['src/fido/cbor_get_assertion.c'] += 'int cbor_get_next_assertion(const uint8_t *data, size_t len) {\n}\n'
+            files['src/fido/cbor.c'] = '''void *cbor_thread(void *arg);
+        uint32_t m;
+        queue_remove_blocking(&usb_to_card_q, &m);
+        uint32_t flag = m + 1;
+        queue_add_blocking(&card_to_usb_q, &flag);
+'''
             files['src/fido/fido.c'] = '''#include "crypto_utils.h"
     uint8_t hmac[32], d[32];
     uint8_t outk[67] = { 0 };
@@ -116,6 +160,10 @@ int button_wait(void) {
                         self.assertIn('if (!aut_data)', text)
                 assertion = (stage / 'src/fido/cbor_get_assertion.c').read_text()
                 self.assertIn('mbedtls_platform_zeroize(datax, lenx);', assertion)
+                self.assertIn(module.ASSERTION_EXPIRY, assertion)
+                cbor = (stage / 'src/fido/cbor.c').read_text()
+                self.assertIn(module.ASSERTION_WAIT, cbor)
+                self.assertLess(cbor.index('reset_gna_state();'), cbor.index('queue_add_blocking('))
                 credential = (stage / 'src/fido/credential.c').read_text()
                 self.assertIn('!cred->extensions.credBlob.nofree', credential)
                 button = (stage / 'pico-keys-sdk/src/button.c').read_text()

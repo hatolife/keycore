@@ -165,3 +165,8 @@
 - [従来SS44](https://github.com/hatolife/keycore/actions/runs/49679249107) 生成 `b5a3f9a778e951c96aef9ff90a45354b2c625d9d`、artifact 16945906533。ZIP `e8018fcb54c07b55c1c52b981a591a1fe616a845634835d9bd2257e5a3d93b1f`、UF2 `36ce4892efaec2793f26529f149ec988c4e438d84cb46546ec307ee97e93fe96`。KCH v1 manifest・3,060ブロック、Flash 783,360/999,424 Bを再照合。添付報告の静的RAM 225,556 B（ELF再計測なし）。
 - [Pico Basic NCM試作](https://github.com/hatolife/keycore/actions/runs/49679249058) 同じ生成SHA、artifact 16944029009、UF2 `da9c1b3e7c5f7f9ac8ba388e05223049fc57b3a61d0b95bef3c06b07292a3af5`。ZIP・UF2・Flash 563,968/1,048,576 BとNCM用乱数選択を照合。SS44用ではない。
 - [ ] M4候補の実機受入でUSB、左右、割当失敗、履歴移行・復帰、電断、基本安定性を確認。前候補の値やホスト結果を流用しない。
+
+## 2026-12-16 追加受入（0021・0026・0032・0033）
+
+- 一時的な継続認証中に限る所有コア待機のタイミング・USB/左右走査・切断、期限前の継続成功と期限後の再要求を確認。値そのものを記録しない。
+- 分離した評価構成では通常入力とOATHの排他・解除・転送中断、認証済みの他個体との混同防止、管理画面の失効を確認。実アンカーを要する製品有効化は0114。

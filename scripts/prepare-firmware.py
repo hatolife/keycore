@@ -174,6 +174,58 @@ def add_owned_buffer_cleanup(stage):
                  '    CTAPHID_FRAME frame = {0};\n    CTAPHID_FRAME *resp = &frame;')
 
 
+# 継続中の認証情報は処理スレッドだけが解放する。割込み・USB側で借用中の領域を直接触らない。
+ASSERTION_EXPIRY = '''bool keycore_assertion_pending(void);
+bool keycore_assertion_pending(void) {
+    if (datax == NULL && numberOfCredentialsx == 0) {
+        return false;
+    }
+    if ((uint32_t)(board_millis() - timerx) >= STATEFUL_WALK_IDLE_MS) {
+        reset_gna_state();
+        return false;
+    }
+    return true;
+}
+'''
+
+ASSERTION_WAIT = '''extern bool keycore_assertion_pending(void);
+#if defined(ENABLE_EMULATION) && !defined(_WIN32)
+#include <unistd.h>
+#endif
+static uint32_t keycore_cbor_wait(void) {
+    uint32_t message;
+#if defined(PICO_PLATFORM) || (defined(ENABLE_EMULATION) && !defined(_WIN32))
+    while (keycore_assertion_pending()) {
+        if (queue_try_remove(&usb_to_card_q, &message)) {
+            return message;
+        }
+#if defined(PICO_PLATFORM)
+        sleep_ms(1);
+#else
+        usleep(1000);
+#endif
+    }
+#endif
+    queue_remove_blocking(&usb_to_card_q, &message);
+    return message;
+}
+'''
+
+
+def add_assertion_expiry(stage):
+    path = stage / 'src/fido/cbor_get_assertion.c'
+    first = 'int cbor_get_next_assertion(const uint8_t *data, size_t len) {'
+    replace_once(path, first, ASSERTION_EXPIRY + '\n' + first)
+    path = stage / 'src/fido/cbor.c'
+    anchor = 'void *cbor_thread(void *arg);'
+    replace_once(path, anchor, ASSERTION_WAIT + '\n' + anchor)
+    # EV_EXIT応答で所有コアが停止される前に、保持中の継続状態を終わらせる。
+    replace_once(path, '        uint32_t m;\n        queue_remove_blocking(&usb_to_card_q, &m);\n        uint32_t flag = m + 1;',
+                 '        uint32_t m = keycore_cbor_wait();\n'
+                 '        if (m == EV_EXIT) {\n            reset_gna_state();\n        }\n'
+                 '        uint32_t flag = m + 1;')
+
+
 def fix_usb_bcd(sdk):
     # BOSを提供しない構成ではUSB 2.00を宣言する。
     desc = sdk / 'src/usb/usb_descriptors.c'
@@ -201,6 +253,7 @@ def prepare(source, stage, integrated, manager_ncm=False):
     add_credential_secret_cleanup(stage)
     add_remaining_secret_cleanup(stage)
     add_owned_buffer_cleanup(stage)
+    add_assertion_expiry(stage)
     sdk = stage / 'pico-keys-sdk'
     fix_usb_bcd(sdk)
     button = sdk / 'src/button.c'
