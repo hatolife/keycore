@@ -47,6 +47,19 @@ template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class Manage
 	template<class U> static constexpr auto inventoryEnabled(int)->decltype(U::InventoryEnabled){ return U::InventoryEnabled; }
 	template<class U> static constexpr bool inventoryEnabled(long){ return false; }
 	static constexpr bool InventoryEnabled=inventoryEnabled<Ui>(0);
+	static bool inventoryAction(const ManagerHttpRequest& r){
+		return r.post && (r.path.equals("/api/v1/inventory-import-prepare") || r.path.equals("/api/v1/inventory-recheck-prepare") ||
+			r.path.equals("/api/v1/inventory-action-auth-begin") || r.path.equals("/api/v1/inventory-action-cancel") ||
+			r.path.equals("/api/v1/inventory-action-commit"));
+	}
+	static ManagerHttpRoute inventoryActionRoute(ManagerHttpRoute r){
+		const char* paths[]={"/api/v1/inventory-import-prepare","/api/v1/inventory-recheck-prepare","/api/v1/inventory-action-auth-begin",
+			"/api/v1/inventory-action-cancel","/api/v1/inventory-action-commit"};
+		return restrictRoute(r,inventoryAction,paths,5);
+	}
+	template<class U> static constexpr auto inventoryActions(int)->decltype(U::InventoryActionsEnabled){ return U::InventoryActionsEnabled; }
+	template<class U> static constexpr bool inventoryActions(long){ return false; }
+	static constexpr bool InventoryActionsEnabled=inventoryActions<Ui>(0);
 	// 復元は暗号化転送Portを明示接続した選択構成だけに限定する。
 	static bool historyRestore(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/history-restore-prepare") || r.path.equals("/api/v1/history-restore-auth-begin") || r.path.equals("/api/v1/history-restore-commit") || r.path.equals("/api/v1/history-restore-status") || r.path.equals("/api/v1/history-restore-cancel")); }
 	// 全履歴の作業領域と復号経路がある明示評価構成だけを対象にする。通常製品の公開範囲は変えない。
@@ -72,8 +85,10 @@ template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class Manage
 	template<class U> static constexpr auto presenceEnabled(int)->decltype(U::PresenceEnabled){ return U::PresenceEnabled; }
 	template<class U> static constexpr bool presenceEnabled(long){ return false; }
 	static constexpr bool PresenceEnabled=Product && presenceEnabled<Ui>(0);
-	const ManagerHttpRoute routes_[9];
-	ManagerHttpRouter<9> router_;
+	// 通常構成のRAMは増やさず、生成時だけ明示された評価用経路を追加する。
+	static constexpr std::size_t RouteCount=InventoryActionsEnabled?10:9;
+	ManagerHttpRoute routes_[RouteCount];
+	ManagerHttpRouter<RouteCount> router_;
 	// 製品Portは評価用の単なるSecureフラグとは別に、採用済み保護基盤の準備状態を供給する。
 	// 所有者の一時的なロック状態とは別の判定で、鍵や保護ストア失効時には直ちに偽となること。
 	bool oathProductReady(std::true_type){ return port_.oathProductReady(); }
@@ -84,11 +99,13 @@ template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class Manage
 	bool passkeysProductReady(std::false_type){ return true; }
 	bool presenceProductReady(std::true_type){ return port_.presenceProductReady(); }
 	bool presenceProductReady(std::false_type){ return true; }
-	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && (!HistoryRestoreEnabled || routes_[7].context) && (!PresenceEnabled || routes_[8].context) && access_.mode()==ManagerMode::Secure && port_.secureReady() && passkeysProductReady(std::integral_constant<bool,Product && PasskeysEnabled>{}) && oathProductReady(std::integral_constant<bool,Product && Ui::OathEnabled>{}) && historyRestoreProductReady(std::integral_constant<bool,Product && HistoryRestoreEnabled>{}) && presenceProductReady(std::integral_constant<bool,PresenceEnabled>{}); }
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && (!InventoryActionsEnabled || (!Product && InventoryEnabled && PasskeysEnabled && routes_[RouteCount-1].context)) && (!HistoryRestoreEnabled || routes_[7].context) && (!PresenceEnabled || routes_[8].context) && access_.mode()==ManagerMode::Secure && port_.secureReady() && passkeysProductReady(std::integral_constant<bool,Product && PasskeysEnabled>{}) && oathProductReady(std::integral_constant<bool,Product && Ui::OathEnabled>{}) && historyRestoreProductReady(std::integral_constant<bool,Product && HistoryRestoreEnabled>{}) && presenceProductReady(std::integral_constant<bool,PresenceEnabled>{}); }
 	bool allowed(const ManagerHttpPeer& p){ return p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}) && ready(); }
 public:
 	static constexpr bool ProductPage=Product;
-	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={},ManagerHttpRoute records={},ManagerHttpRoute restore={},ManagerHttpRoute policy={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{},InventoryEnabled?inventoryRoute(records):ManagerHttpRoute{},HistoryRestoreEnabled?historyRestoreRoute(restore):ManagerHttpRoute{},PresenceEnabled?presenceRoute(policy):ManagerHttpRoute{}},router_(access,routes_){}
+	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={},ManagerHttpRoute records={},ManagerHttpRoute restore={},ManagerHttpRoute policy={},ManagerHttpRoute actions={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{},InventoryEnabled?inventoryRoute(records):ManagerHttpRoute{},HistoryRestoreEnabled?historyRestoreRoute(restore):ManagerHttpRoute{},PresenceEnabled?presenceRoute(policy):ManagerHttpRoute{}},router_(access,routes_){
+		if(InventoryActionsEnabled && !Product){ routes_[RouteCount-1]=inventoryActionRoute(actions); }
+	}
 	ManagerHttpSecureOwnerPage(const ManagerHttpSecureOwnerPage&)=delete;
 	ManagerHttpSecureOwnerPage& operator=(const ManagerHttpSecureOwnerPage&)=delete;
 	std::uint32_t clock(){ return port_.clock(); }

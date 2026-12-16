@@ -12,10 +12,13 @@ def generate(root, oath=False, passkeys=False, inventory=False):
 		names += ('manager-passkeys.js',)
 	if inventory:
 		names += ('backup_document.js', 'recovery_inventory.js', 'manager-inventory.js')
+		if passkeys:
+			names += ('manager-inventory-actions.js',)
 	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in names)
 	if inventory:
 		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,inventoryRoot=document.getElementById('inventory');\n"
-		options = ["openInventory:close=>mountInventoryPanel(inventoryRoot,csrf,close)"]
+		inventory_actions = ",mountInventoryActions" if passkeys else ""
+		options = [f"openInventory:close=>mountInventoryPanel(inventoryRoot,csrf,close{inventory_actions})"]
 		if passkeys:
 			script += "const passkeyRoot=document.getElementById('passkeys');\n"
 			options.append("openPasskeys:close=>mountPasskeyPanel(passkeyRoot,csrf,close)")

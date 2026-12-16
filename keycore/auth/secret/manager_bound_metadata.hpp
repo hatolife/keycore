@@ -80,6 +80,15 @@ public:
 		record_(record),store_(store),live_(live),vault_(vault),device_(device),name_(name){}
 	ManagerBoundMetadata(const ManagerBoundMetadata&)=delete;
 	ManagerBoundMetadata& operator=(const ManagerBoundMetadata&)=delete;
+	bool viewCurrent(ManagerHttpPeer peer,std::uint32_t generation,std::uint32_t now){
+		return generation && generation==last_.generation && peer.usbManagement && peer.transport==ManagerTransport::VerifiedHttps &&
+			sameContext() && current(last_,peer,now);
+	}
+	template<class Service> bool consumeSelection(Service& service,const ManagerWriteTarget& target,ManagerHttpPeer peer,std::uint32_t generation,std::uint32_t now){
+		const bool ready=editable_; editable_=false;
+		return ready && viewCurrent(peer,generation,now) && service.reserved(target,now) &&
+			service.matchesView(last_,target,lifecycle_,cm_,record_,store_,vault_,device_,name_);
+	}
 	bool permitResponse(ManagerHttpPeer p,std::uint32_t now){
 		return p.connection==last_.peer.connection && current(last_,p,now);
 	}

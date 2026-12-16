@@ -109,6 +109,26 @@ private:
 		return target;
 	}
 public:
+	// 読み出した公開台帳と同じ保護Store・認証世代・CM一覧への予約だけを操作する。
+	template<class View> bool matchesView(const View& v,const ManagerWriteTarget& target,const ManagerSecretLifecycle& lifecycle,
+		const ManagerCmSession<Provider>& cm,const Record& record,const DeviceStore& store,const std::array<std::uint8_t,16>& vault,
+		const std::array<std::uint8_t,32>& device,const ManagerPasskeyText& name){
+		const auto& s=pending_;
+		return sameContext() && &lifecycle_==&lifecycle && &cm_==&cm && &record_==&record && &store_==&store &&
+			vault_==vault && device_==device && name_==name && target.target && s.target==target &&
+			s.peer.channel==v.peer.channel && s.peer.generation==v.peer.generation && v.generation==s.generation &&
+			s.session==v.session && s.unlock==v.unlock && s.lease==v.lease && s.grant==v.grant && s.info==v.catalog;
+	}
+	bool reserved(const ManagerWriteTarget& target,std::uint32_t now){
+		poll(now); return target.target && pending_.target==target;
+	}
+	std::uint32_t beginReauth(const ManagerWriteTarget& target,std::uint32_t now){
+		return reserved(target,now)?coordinator_.beginReauth(target,now):0;
+	}
+	bool awaiting(const ManagerWriteTarget& target,std::uint32_t attempt,std::uint32_t now){
+		return reserved(target,now) && owner_.pendingAttempt(target.channel,attempt,now);
+	}
+	void discard(const ManagerWriteTarget& target){ if(target.target && pending_.target==target){ cancel(); } }
 	// 明示選択を予約に固定。個別の再認証と新しい物理承認は共通Coordinatorで別途取得する。
 	ManagerWriteTarget prepare(ManagerHttpPeer peer,std::uint32_t generation,const Id& id,ManagerPasskeyInfo info,
 		std::uint32_t index,bool confirmed,std::uint32_t now){

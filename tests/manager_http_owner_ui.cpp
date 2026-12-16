@@ -62,7 +62,7 @@ template<bool Oath> void testPasskeyPage(){
 }
 // 台帳の選択構成でも未選択経路と不完全な登録を拒否する。
 template<bool Full> void testInventoryPage(){
-	ManagerAccess access({true,true,false}); Port port; Route enroll,auth,vault,recover,oath,passkeys,inventory;
+	ManagerAccess access({true,true,false}); Port port; Route enroll,auth,vault,recover,oath,passkeys,inventory,actions;
 	using Page=ManagerHttpSecureOwnerPage<Port,ManagerHttpInventoryUi<Full>>;
 	CHECK(access.select(M::Secure,true)); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,1};
 	const char csrf[]="0123456789abcdef0123456789abcdef"; std::array<char,5120> prefix{}; ManagerHttpView tail{}; std::size_t n=0;
@@ -73,7 +73,15 @@ template<bool Full> void testInventoryPage(){
 	Page incomplete(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),partial); CHECK(!render(incomplete) && !n);
 	ManagerHttpSecureOwnerPage<Port> normal(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),inventory.route());
 	const char* read="/api/v1/inventory-read"; CHECK(normal.api({true,{read,std::strlen(read)},{}},peer,5,nullptr,0,n)==H::NotFound && !inventory.calls); normal.responseComplete(peer.connection,true); ++peer.connection;
-	Page page(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),inventory.route());
+	if(Full){
+		Page missingActions(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),inventory.route());
+		CHECK(!render(missingActions) && !n);
+		auto partialActions=actions.route();
+		partialActions.matches=[](const ManagerHttpRequest& r){ return !r.path.equals("/api/v1/inventory-action-cancel"); };
+		Page partialPage(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),inventory.route(),{},{},partialActions);
+		CHECK(!render(partialPage) && !n);
+	}
+	Page page(access,port,enroll.route(),auth.route(),vault.route(),recover.route(),oath.route(),passkeys.route(),inventory.route(),{},{},actions.route());
 	CHECK(render(page) && n<5120 && tail.size && page.permit(peer)); CHECK(std::string(tail.data,tail.size).find("mountInventoryPanel")!=std::string::npos); page.responseComplete(peer.connection,true);
 	auto call=[&](const char* path){ ++peer.connection; return page.api({true,{path,std::strlen(path)},{}},peer,5,nullptr,0,n); };
 	CHECK(call(read)==H::Ok && page.permit(peer)); page.responseComplete(peer.connection,true);
@@ -81,7 +89,12 @@ template<bool Full> void testInventoryPage(){
 	CHECK(call("/api/v1/inventory-export")==H::NotFound); page.responseComplete(peer.connection,true);
 	CHECK(call("/api/v1/passkeys-open")== (Full?H::Ok:H::NotFound)); page.responseComplete(peer.connection,true);
 	CHECK(call("/api/v1/oath-list")== (Full?H::Ok:H::NotFound)); page.responseComplete(peer.connection,true);
-	page.channelClosed(1); CHECK(inventory.closed==1); CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call(read)==H::Denied);
+	for(const auto path:{"/api/v1/inventory-import-prepare","/api/v1/inventory-recheck-prepare","/api/v1/inventory-action-auth-begin","/api/v1/inventory-action-commit","/api/v1/inventory-action-cancel"}){
+		CHECK(call(path)==(Full?H::Ok:H::NotFound)); page.responseComplete(peer.connection,true);
+	}
+	CHECK(actions.calls==(Full?5u:0u));
+	CHECK(call("/api/v1/inventory-action-physical")==H::NotFound); page.responseComplete(peer.connection,true);
+	page.channelClosed(1); CHECK(actions.closed==(Full?1u:0u)); CHECK(inventory.closed==1); CHECK(access.select(M::Basic,true)); peer.generation=access.generation(); CHECK(call(read)==H::Denied);
 }
 // 評価用UI型でのみ単一履歴復元を選択する。製品画面や実復号Portの完成を意味しない。
 struct HistoryRestoreEvalUi:ManagerHttpOwnerUi { static constexpr bool HistoryRestoreEnabled=true; };

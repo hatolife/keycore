@@ -64,28 +64,42 @@ function mountInventoryManager(root,client,render=renderRecoveryInventory,onBusy
 	return {clear};
 }
 // 本体の限定台帳経路へ接続する。再送せず、終了時に通信を中止する。
-function createInventoryHttpRequest(csrf){
+function createInventoryHttpRequest(csrf,actions=false){
 	if(globalThis.location?.protocol!=='https:'||!globalThis.isSecureContext||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)){throw Error('Secure Manager required');}
+	const formats=actions===true?new Map([
+		['/api/v1/inventory-import-prepare',[17,8]],['/api/v1/inventory-recheck-prepare',[37,8]],
+		['/api/v1/inventory-action-auth-begin',[8,4]],['/api/v1/inventory-action-cancel',[8,0]],['/api/v1/inventory-action-commit',[8,0]],
+	]):null;
 	let pending=null;
 	async function request(path,body){
+		const format=formats?.get(path);
 		const read=path==='/api/v1/inventory-read',edit=path==='/api/v1/inventory-metadata-edit';
-		if(pending||!(body instanceof Uint8Array)||!(read&&body.length===0||edit&&body.length>=40&&body.length<=2600)){throw Error('Invalid request');}
+		if(pending||!(body instanceof Uint8Array)||!(read&&body.length===0||edit&&body.length>=40&&body.length<=2600||format&&body.length===format[0])){throw Error('Invalid request');}
 		const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),120000);
 		try{
 			const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 			const length=r.headers.get('Content-Length'),size=Number(length);
-			if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||!(read&&size>=5&&size<=4100||edit&&size===0)){throw Error('Invalid response');}
+			if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||!(read&&size>=5&&size<=4100||edit&&size===0||format&&size===format[1])){throw Error('Invalid response');}
 			const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||data.length!==size){data.fill(0);throw Error('Invalid response');}return data;
 		}finally{clearTimeout(timer);pending=null;body.fill(0);}
 	}
 	request.abort=()=>{if(pending)pending.abort();};return request;
 }
 // 台帳を閉じるまで所有者操作と他の機能画面を停止する。
-function mountInventoryPanel(root,csrf,onClose){
+function mountInventoryPanel(root,csrf,onClose,openActions=null){
 	const doc=root.ownerDocument,close=doc.createElement('button'),content=doc.createElement('div');close.type='button';close.textContent='所有者画面に戻る';let active=true;
 	const client=createInventoryManager(createInventoryHttpRequest(csrf),RecoveryBackup.decodeInventory);
-	const manager=mountInventoryManager(content,client,renderRecoveryInventory,busy=>{close.disabled=busy;});
+	const actions=doc.createElement('button');actions.type='button';actions.textContent='本体のパスキーを台帳に取り込む・再照合する';
+	const setBusy=busy=>{close.disabled=actions.disabled=busy;};
+	let manager=mountInventoryManager(content,client,renderRecoveryInventory,setBusy);
 	root.replaceChildren(close,content);close.onclick=()=>{if(active&&!close.disabled)onClose();};
+	if(typeof openActions==='function'){
+		root.insertBefore(actions,content);
+		actions.onclick=()=>{
+			if(!active||actions.disabled||!root.contains(actions)){return;}
+			manager.clear();actions.remove();manager=openActions(content,csrf,setBusy);
+		};
+	}
 	return {clear(){active=false;manager.clear();root.replaceChildren();}};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createInventoryManager,mountInventoryManager,createInventoryHttpRequest,mountInventoryPanel};}

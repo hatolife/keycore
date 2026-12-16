@@ -5,6 +5,7 @@
 #include <keycore/manager_http_passkey_route.hpp>
 #include "manager_inventory_export.hpp"
 #include "manager_bound_metadata.hpp"
+#include "manager_inventory_action_route.hpp"
 #include "recovery_device_id_store.hpp"
 #include <string>
 #ifdef KEYCORE_VAULT_TEST_MBEDTLS
@@ -275,7 +276,13 @@ ManagerPasskeyText associationText(const char* s){
 	std::memcpy(value.data,s,value.size); return value;
 }
 struct AssociationProvider {
-	template<class Verify> bool erase(std::uint64_t,std::uint64_t,std::uint32_t,Verify){ CHECK(false); return false; }
+	bool allowSyntheticRemoval=false;
+	template<class Verify> bool erase(std::uint64_t grant,std::uint64_t revision,std::uint32_t index,Verify verify){
+		CHECK(allowSyntheticRemoval);
+		if(catalog.existing!=1 || !grant || grant!=active || revision!=catalog.revision || index ||
+			!withRecord(grant,index,verify) || grant!=active || revision!=catalog.revision){ return false; }
+		allowSyntheticRemoval=false; catalog={revision+1,0,8}; return true;
+	}
 	bool repeat=false,changed=false,mismatch=false,expire=false;
 	std::uint64_t active=0;
 	ManagerPasskeyInfo catalog{9,1,7};
@@ -298,7 +305,7 @@ struct AssociationProvider {
 };
 using AssociationDevice=RecoveryDeviceIdAnchoredStore<Page,Flash,Auth,Anchor,Virgin>;
 }
-void testAssociation(bool emit=false,bool interactive=false,bool importing=false){
+void testAssociation(bool emit=false,bool interactive=false,bool importing=false,bool actions=false){
 	using Service=ManagerRecoveryAssociation<Capacity,Inventory,AssociationProvider,AssociationDevice>;
 	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
 	std::array<std::uint8_t,32> device; device.fill('d');
@@ -358,6 +365,114 @@ void testAssociation(bool emit=false,bool interactive=false,bool importing=false
 		using Backend=ManagerCmBackend<AssociationProvider,decltype(now),ManagerCmIdentity>;
 		Backend backend(cm,provider,now,digest); ManagerPasskeys<Backend> passkeys(access,owner,coordinator,backend);
 		ManagerPasskeyHttpRoute<Backend,decltype(cm)> route(access,owner,passkeys,cm);
+		if(actions){
+			using S=ManagerHttpStatus;
+			auto live=[&](ManagerHttpPeer p){ return connected && p.channel==1 && p.connection>0; };
+			using Bound=ManagerBoundMetadata<Capacity,Inventory,AssociationProvider,AssociationDevice,decltype(live)>;
+			Bound metadata(access,owner,coordinator,lifecycle,cm,provider,inventory,recovery,live,vault,device,associationText("local-1"));
+			ManagerInventoryHttpRoute<Capacity,Bound,decltype(now),Aead,Rng> editor(access,owner,lifecycle,metadata,now,aead,rng);
+			ManagerInventoryActionRoute<Service,Bound,decltype(route),decltype(now),Aead,Rng> action(service,metadata,route,now,aead,rng);
+			const ManagerHttpRoute routes[]={route.route(),editor.route(),action.route()}; ManagerHttpRouter<3> router(access,routes);
+			std::array<std::uint8_t,1032> response{}; std::size_t written=0;
+			auto send=[&](const char* path,const std::string& data,bool deliver=true){
+				response.fill(0); written=0; ++peer.connection; flash.budget=Bytes;
+				const auto result=router.dispatch({true,{path,std::strlen(path)},{data.data(),data.size()}},peer,t,response.data(),response.size(),written);
+				if(result==S::Ok){ CHECK(router.permit(peer,t)); }
+				const auto ok=router.responseComplete(peer.connection,deliver,t);
+				if(result==S::Ok){ CHECK(ok==deliver); }
+				return result;
+			};
+			auto body=[&](){ return std::string(reinterpret_cast<const char*>(response.data()),written); };
+			auto authenticate=[&](const std::string& proof){
+				CHECK(proof.size()==4);
+				std::uint32_t attempt=0; for(unsigned i=0;i<4;++i){ attempt|=std::uint32_t(static_cast<unsigned char>(proof[i]))<<(8*i); }
+				const auto lock=coordinator.beginAuthentication(peer.channel,peer.transport,attempt,t);
+				CHECK(lock && owner.complete(1,attempt,true,t) && coordinator.finishAuthentication(lock,true));
+			};
+			auto touch=[&](){ const auto active=coordinator.physicalTarget(t); CHECK(active.target && coordinator.physicalFor(active,++event,t)); };
+			if(interactive){
+				// 試験専用の独立した本体操作。HTTPで物理承認やプロバイダーの状態を変更しない。
+				provider.allowSyntheticRemoval=true;
+				std::string line;
+				while(std::getline(std::cin,line)){
+					if(line=="end"){ CHECK(!coordinator.physicalTarget(t).target && anchor.current.revision==4); return; }
+					if(line=="touch"){ touch(); continue; }
+					if(line=="found"){ CHECK(!provider.allowSyntheticRemoval && provider.catalog.existing==0 && anchor.current.revision==3); provider.catalog={11,1,7}; continue; }
+					const auto space=line.find(' '); CHECK(space<58 && line.size()<=64);
+					const auto path=line.substr(0,space); const auto n=std::stoul(line.substr(space+1)); CHECK(n<=63);
+					std::string data(n,0); if(n){ CHECK(std::cin.read(&data[0],n)); }
+					if(path=="/api/v1/owner-authenticate"){
+						authenticate(data); std::cout<<"0\n"<<std::flush; continue;
+					}
+					if(path=="/api/v1/passkeys-cm-authenticate"){ CHECK(data.size()==1 && data[0]==1); }
+					const auto status=send(path.c_str(),data);
+					if(status!=S::Ok){ std::cout<<"-1\n"<<std::flush; continue; }
+					std::cout<<written<<'\n'; if(written){ std::cout.write(reinterpret_cast<const char*>(response.data()),written); }
+					std::cout.flush();
+				}
+				CHECK(false);
+			}
+			const auto read="/api/v1/inventory-read",prepare="/api/v1/inventory-import-prepare",begin="/api/v1/inventory-action-auth-begin";
+			const auto save="/api/v1/inventory-action-commit",cancel="/api/v1/inventory-action-cancel";
+			auto select=[&](){
+				if(!lifecycle.managerLease(1,t)){ unlock(); }
+				CHECK(send("/api/v1/passkeys-open","")==S::Ok && written==16);
+				const auto row=body().substr(0,8)+std::string(4,0);
+				CHECK(send("/api/v1/passkeys-read",row)==S::Ok && written>8);
+				CHECK(send(read,"")==S::Ok && written>4);
+				return body().substr(0,4)+row+char(1);
+			};
+			auto query=select(); const auto valid=query;
+			CHECK(send(prepare,query+"!")==S::Invalid);
+			query.back()=0; CHECK(send(prepare,query)==S::Invalid);
+			query=valid; ++query[0]; CHECK(send(prepare,query)==S::Denied);
+			CHECK(send(prepare,valid,false)==S::Ok && !coordinator.physicalTarget(t).target);
+			CHECK(send(prepare,valid)==S::Denied);
+			auto reserveRow=[&](){
+				const auto q=select();
+				CHECK(send(prepare,q)==S::Ok && written==8);
+				const auto target=body(); CHECK(send(prepare,q)==S::Busy);
+				return target;
+			};
+			auto target=reserveRow();
+			auto otherTarget=target; otherTarget[0]^=1;
+			CHECK(send(begin,otherTarget)==S::Denied);
+			CHECK(send(cancel,target)==S::Ok && send(save,target)==S::Denied);
+			target=reserveRow(); CHECK(send(begin,target,false)==S::Ok && !coordinator.physicalTarget(t).target);
+			target=reserveRow(); CHECK(send(begin,target)==S::Ok); authenticate(body());
+			CHECK(send(save,target)==S::Denied && anchor.current.revision==1);
+			target=reserveRow(); CHECK(send(begin,target)==S::Ok); authenticate(body()); touch();
+			provider.mismatch=true;
+			CHECK(send(save,target)==S::Denied && anchor.current.revision==1); provider.mismatch=false;
+			target=reserveRow(); CHECK(send(begin,target)==S::Ok); authenticate(body());
+			lifecycle.lockManager(); CHECK(send(save,target)==S::Denied && !coordinator.physicalTarget(t).target);
+			target=reserveRow(); t+=30001;
+			CHECK(send(begin,target)==S::Denied && !coordinator.physicalTarget(t).target && anchor.current.revision==1);
+			target=reserveRow(); CHECK(send(begin,target)==S::Ok); authenticate(body()); touch();
+			CHECK(send(save,target)==S::Ok && written==0 && anchor.current.revision==2);
+			CHECK(send(save,target)==S::Denied);
+			CHECK(send(read,"")==S::Ok && body().find("example.invalid")!=std::string::npos && body().find("device_ids")==std::string::npos);
+			const auto start=body().find("\"id\":\""); CHECK(start!=std::string::npos);
+			const auto item=body().substr(start+6,32);
+			provider.catalog={10,0,8};
+			auto check=[&](){
+				CHECK(send(read,"")==S::Ok);
+				const auto request=body().substr(0,4)+item+char(1);
+				CHECK(send("/api/v1/inventory-recheck-prepare",request)==S::Ok);
+				const auto token=body(); CHECK(send(begin,token)==S::Ok); authenticate(body()); touch();
+				CHECK(send(save,token)==S::Ok && send(read,"")==S::Ok);
+				return body();
+			};
+			CHECK(check().find("\"unknown\"")!=std::string::npos && anchor.current.revision==3);
+			provider.catalog={11,1,7};
+			CHECK(check().find("\"present\"")!=std::string::npos && anchor.current.revision==4);
+			const auto current=body().substr(0,4)+item+char(1);
+			CHECK(send("/api/v1/inventory-recheck-prepare",current)==S::Ok);
+			target=body(); CHECK(send(begin,target)==S::Ok);
+			router.channelClosed(peer.channel,t);
+			CHECK(!coordinator.physicalTarget(t).target && send(save,target)==S::Denied && anchor.current.revision==4);
+			return;
+		}
 		std::uint8_t out[1032]{}; std::size_t size=0; char row[12]{};
 		auto call=[&](const char* path,const char* data,std::size_t n){
 			CHECK(route.dispatch({true,{path,std::strlen(path)},{data,n}},peer,t,out,sizeof(out),size)==ManagerHttpStatus::Ok);
@@ -574,8 +689,9 @@ void testInventoryRekey(){
 }
 int main(int argc,char** argv){
 	if(argc==2 && !std::strcmp(argv[1],"--synthetic-inventory")){ testAssociation(true); return 0; }
+	if(argc==2 && !std::strcmp(argv[1],"--actions-ui")){ testAssociation(false,true,true,true); return 0; }
 	if(argc==2 && !std::strcmp(argv[1],"--bound-ui")){ testAssociation(false,true); return 0; }
 	if(argc!=1){ return 2; }
-	testInventory(); testService(); testRoute(); testKeyGuard(); testPairedService(); testAssociation(); testAssociation(false,false,true); testInventoryRekey();
+	testInventory(); testService(); testRoute(); testKeyGuard(); testPairedService(); testAssociation(); testAssociation(false,false,true); testAssociation(false,false,true,true); testInventoryRekey();
 	std::cout<<"vault inventory PASS\n";
 }
