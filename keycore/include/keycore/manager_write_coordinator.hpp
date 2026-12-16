@@ -22,6 +22,8 @@ class ManagerWriteCoordinator {
 		case ManagerWriteKind::ProtectedSetting: op=ManagerOperation::ChangeProtectedSetting; return true;
 		case ManagerWriteKind::DeletePasskey: op=ManagerOperation::DeletePasskey; return true;
 		case ManagerWriteKind::ExportInventory: op=ManagerOperation::ExportBackup; return true;
+		case ManagerWriteKind::RecheckPasskeyMetadata: op=ManagerOperation::RecheckPasskeyMetadata; return true;
+		case ManagerWriteKind::ImportPasskeyMetadata: op=ManagerOperation::ImportPasskeyMetadata; return true;
 		case ManagerWriteKind::AssociateRecoveryDevice: op=ManagerOperation::AssociateRecoveryDevice; return true;
 		case ManagerWriteKind::EditPasskeyMetadata: op=ManagerOperation::EditPasskeyMetadata; return true;
 		case ManagerWriteKind::Reset: op=ManagerOperation::FactoryReset; return true;

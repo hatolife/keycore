@@ -1,5 +1,5 @@
 #pragma once
-#include "manager_inventory_cm_lookup.hpp"
+#include "manager_inventory_import.hpp"
 #include "manager_vault_inventory_service.hpp"
 #include <keycore/manager_recovery_device_id.hpp>
 #include <mbedtls/constant_time.h>
@@ -73,6 +73,7 @@ template<std::size_t Capacity,class Record,class Provider,class DeviceStore> cla
 		std::uint64_t lease,grant,unlock;
 	};
 	Selection pending_{};
+	SecretBuffer<32> importTag_;
 	bool sameContext() const{
 		return owner_.usesAccess(access_) && coordinator_.usesOwner(access_,owner_) && lifecycle_.usesOwner(access_,owner_) &&
 			cm_.usesContext(access_,owner_,coordinator_,provider_);
@@ -86,22 +87,75 @@ public:
 	ManagerRecoveryAssociation(const ManagerRecoveryAssociation&)=delete;
 	ManagerRecoveryAssociation& operator=(const ManagerRecoveryAssociation&)=delete;
 	~ManagerRecoveryAssociation(){ cancel(); }
-	void cancel(){ if(pending_.target.target){ coordinator_.cancelReservation(pending_.target); pending_={}; } }
-	// 明示選択を予約に固定。個別の再認証と新しい物理承認は共通Coordinatorで別途取得する。
-	ManagerWriteTarget prepare(ManagerHttpPeer peer,std::uint32_t generation,const Id& id,ManagerPasskeyInfo info,
+	void poll(std::uint32_t now){
+		const auto& s=pending_;
+		if(s.target.target && (!coordinator_.reservationValid(s.target,now) ||
+			!cm_.stillAuthorizedLease(s.peer,s.session,s.lease,s.grant,now) ||
+			lifecycle_.managerLease(s.peer.channel,now)!=s.unlock)){ cancel(); }
+	}
+	void channelClosed(std::uint64_t channel){ if(channel && pending_.peer.channel==channel){ cancel(); } }
+	void cancel(){ importTag_.clear(); if(pending_.target.target){ coordinator_.cancelReservation(pending_.target); pending_={}; } }
+private:
+	ManagerWriteTarget reserve(ManagerWriteKind kind,ManagerHttpPeer peer,std::uint32_t generation,const Id& id,ManagerPasskeyInfo info,
 		std::uint32_t index,bool confirmed,std::uint32_t now){
+		poll(now);
 		if(pending_.target.target || !sameContext() || !confirmed || !peer.connection || !generation || generation==0xffffffffu ||
-			!info.revision || info.existing>1024 || index>=info.existing || !recovery_inventory_detail::validId(id)){ return {}; }
+			!info.revision || info.existing>1024 || (kind!=ManagerWriteKind::RecheckPasskeyMetadata && index>=info.existing) || !recovery_inventory_detail::validId(id)){ return {}; }
 		const auto session=owner_.sessionId(peer.channel,now);
 		const auto lease=cm_.lease(peer,session,now),grant=cm_.grantFor(session,now),unlock=lifecycle_.managerLease(peer.channel,now);
 		ManagerWriteTarget target{};
-		if(!session || !lease || !grant || !unlock || !coordinator_.reserveNew(ManagerWriteKind::AssociateRecoveryDevice,peer.channel,peer.transport,now,target)){ return {}; }
+		if(!session || !lease || !grant || !unlock || !coordinator_.reserveNew(kind,peer.channel,peer.transport,now,target)){ return {}; }
 		pending_={peer,target,info,id,generation,session,index,lease,grant,unlock};
+		return target;
+	}
+public:
+	// 明示選択を予約に固定。個別の再認証と新しい物理承認は共通Coordinatorで別途取得する。
+	ManagerWriteTarget prepare(ManagerHttpPeer peer,std::uint32_t generation,const Id& id,ManagerPasskeyInfo info,
+		std::uint32_t index,bool confirmed,std::uint32_t now){
+		return reserve(ManagerWriteKind::AssociateRecoveryDevice,peer,generation,id,info,index,confirmed,now);
+	}
+	// 既知の一件だけを明示的に再照合。全件取得不能は「未確認」変更の根拠にしない。
+	template<class Clock> ManagerWriteTarget prepareRecheck(ManagerHttpPeer peer,std::uint32_t generation,const Id& id,
+		bool confirmed,Clock now){
+		poll(now());
+		if(pending_.target.target || !sameContext() || !generation || !confirmed || !peer.connection ||
+			!recovery_inventory_detail::validId(id)){ return {}; }
+		const auto session=owner_.sessionId(peer.channel,now());
+		const auto lease=cm_.lease(peer,session,now()),grant=cm_.grantFor(session,now());
+		if(!lease || !grant || !lifecycle_.managerLease(peer.channel,now())){ return {}; }
+		const auto lock=coordinator_.beginRead(now()); if(!lock){ return {}; }
+		ManagerPasskeyInfo info{}; const bool ok=provider_.info(grant,info);
+		if(!coordinator_.finishRead(lock) || !ok || !cm_.stillAuthorizedLease(peer,session,lease,grant,now())){ return {}; }
+		return reserve(ManagerWriteKind::RecheckPasskeyMetadata,peer,generation,id,info,0,true,now());
+	}
+	// 一覧で明示選択した一行だけを取り込む。本文に台帳IDやRP/アカウントを受け取らない。
+	template<class Route,class Clock,class Random> ManagerWriteTarget prepareImport(Route& route,ManagerHttpPeer peer,
+		std::uint32_t generation,std::uint64_t view,std::uint32_t index,bool confirmed,Clock now,Random& random){
+		poll(now());
+		if(pending_.target.target || !generation || !view || !confirmed || !peer.connection ||
+			!sameContext() || !route.usesCm(access_,owner_,cm_)){ return {}; }
+		const auto session=owner_.sessionId(peer.channel,now());
+		const auto lease=cm_.lease(peer,session,now()),grant=cm_.grantFor(session,now());
+		if(!lease || !grant || !lifecycle_.managerLease(peer.channel,now())){ return {}; }
+		ManagerPasskeyInfo info{}; SecretBuffer<32> tag; bool seen=false,ok=false;
+		const auto selected=route.inspectSelected(peer,view,index,now(),[&](const ManagerCmRecord& row){
+			ok=false; if(seen){ return false; }
+			seen=true; ok=recovery_inventory_detail::selection(tag,row); return ok;
+		},&info);
+		if(selected!=ManagerPasskeyResult::Ok || !seen || !ok || index>=info.existing || !cm_.stillAuthorizedLease(peer,session,lease,grant,now())){ return {}; }
+		SecretBuffer<16> bytes;
+		if(!random(bytes.data(),16) || !inventory_binding_detail::nonzero(bytes.data(),16) ||
+			!cm_.stillAuthorizedLease(peer,session,lease,grant,now())){ return {}; }
+		Id id{}; const char hex[]="0123456789abcdef";
+		for(unsigned i=0;i<16;++i){ id[i*2]=hex[bytes.data()[i]>>4]; id[i*2+1]=hex[bytes.data()[i]&15]; }
+		auto target=reserve(ManagerWriteKind::ImportPasskeyMetadata,peer,generation,id,info,index,true,now());
+		if(target.target){ std::memcpy(importTag_.data(),tag.data(),32); }
 		return target;
 	}
 	template<class Clock,class Live,class Aead,class Rng> OwnerLogWrite commit(ManagerHttpPeer peer,Clock now,Live live,Aead& aead,Rng& rng){
 		using W=OwnerLogWrite; using R=InventoryCmLookupResult;
 		const auto s=pending_; pending_={};
+		SecretBuffer<32> selected; std::memcpy(selected.data(),importTag_.data(),32); importTag_.clear();
 		if(!s.target.target){ return W::Denied; }
 		auto current=[&](){
 			return peer.channel==s.peer.channel && peer.generation==s.peer.generation && peer.transport==s.peer.transport &&
@@ -125,20 +179,28 @@ public:
 			if(!record_.load(old,n,revision,dek,aead,schema,guard)){ result=guard()?W::Failed:W::Denied; return false; }
 			if(revision!=s.generation){ result=W::Conflict; return true; }
 			if(!deriveInventoryBindingKey(key,dek,vault_)){ return false; }
-			bool seen=false,matched=false;
-			const bool visited=provider_.withRecord(s.grant,s.index,[&](const ManagerCmRecord& row){
-				if(seen){ matched=false; return false; }
-				seen=true; SecretBuffer<33> resolved;
-				auto lookup=[&](const SecretBuffer<Capacity>& image,std::size_t len){
-					return resolveInventoryCmWithRecoveryDevice(resolved,image.data(),len,key,device_,recovery,name_,row);
-				};
-				matched=guard() && lookup(old,n)==R::Unassociated &&
-					recovery_inventory_detail::associate(next,m,old.data(),n,s.id,recovery) &&
-					lookup(next,m)==R::Match && mbedtls_ct_memcmp(resolved.data(),s.id.data(),32)==0 && guard();
-				return matched;
-			});
+			if(s.target.kind==ManagerWriteKind::RecheckPasskeyMetadata){
+				if(!recovery_inventory_detail::reconcile(next,m,old.data(),n,s.id,key,device_,recovery,provider_,s.grant,before.existing,guard)){ return false; }
+			}else{
+				bool seen=false,matched=false;
+				const bool visited=provider_.withRecord(s.grant,s.index,[&](const ManagerCmRecord& row){
+					if(seen){ matched=false; return false; }
+					seen=true; SecretBuffer<33> resolved;
+					auto lookup=[&](const SecretBuffer<Capacity>& image,std::size_t len){
+						return resolveInventoryCmWithRecoveryDevice(resolved,image.data(),len,key,device_,recovery,name_,row);
+					};
+					const bool adding=s.target.kind==ManagerWriteKind::ImportPasskeyMetadata;
+					if(!guard() || lookup(old,n)!=(adding?R::Missing:R::Unassociated)){ return false; }
+					const bool generated=adding?
+						recovery_inventory_detail::importSelected(next,m,old.data(),n,s.id,key,device_,recovery,name_,row,selected):
+						recovery_inventory_detail::associate(next,m,old.data(),n,s.id,recovery);
+					matched=generated && lookup(next,m)==R::Match && mbedtls_ct_memcmp(resolved.data(),s.id.data(),32)==0 && guard();
+					return matched;
+				});
+				if(!visited || !matched){ return false; }
+			}
 			key.clear();
-			if(!visited || !matched || !guard() || !provider_.info(s.grant,after) || !(before==after) || !guard()){ return false; }
+			if(!guard() || !provider_.info(s.grant,after) || !(before==after) || !guard()){ return false; }
 			recovery_inventory_detail::Transition validator{old.data(),n,next.data(),m};
 			result=record_.replace(s.generation,next,m,dek,aead,rng,validator,guard);
 			return result==W::Saved || result==W::Conflict;

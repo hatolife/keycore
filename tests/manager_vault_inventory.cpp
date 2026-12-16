@@ -1,6 +1,8 @@
 #include <manager_http_inventory.hpp>
 #include "manager_inventory_rekey.hpp"
 #include "manager_inventory_association.hpp"
+#include "manager_cm_identity.hpp"
+#include <keycore/manager_http_passkey_route.hpp>
 #include "manager_inventory_export.hpp"
 #include "manager_bound_metadata.hpp"
 #include "recovery_device_id_store.hpp"
@@ -273,6 +275,7 @@ ManagerPasskeyText associationText(const char* s){
 	std::memcpy(value.data,s,value.size); return value;
 }
 struct AssociationProvider {
+	template<class Verify> bool erase(std::uint64_t,std::uint64_t,std::uint32_t,Verify){ CHECK(false); return false; }
 	bool repeat=false,changed=false,mismatch=false,expire=false;
 	std::uint64_t active=0;
 	ManagerPasskeyInfo catalog{9,1,7};
@@ -295,13 +298,14 @@ struct AssociationProvider {
 };
 using AssociationDevice=RecoveryDeviceIdAnchoredStore<Page,Flash,Auth,Anchor,Virgin>;
 }
-void testAssociation(bool emit=false,bool interactive=false){
+void testAssociation(bool emit=false,bool interactive=false,bool importing=false){
 	using Service=ManagerRecoveryAssociation<Capacity,Inventory,AssociationProvider,AssociationDevice>;
 	const std::array<VaultSnapshotSpec,2> specs{{{1,Capacity},{4,16}}}; std::array<std::uint8_t,16> vault; vault.fill(7);
 	std::array<std::uint8_t,32> device; device.fill('d');
 	std::string bound=beforeDoc;
 	bound.replace(bound.find("ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"),64,"862bc8483e4fbb3e880afc2d7d95a58b6b3114aea7150439b15eb8ffaf2c9409");
 	bound.replace(bound.find("10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2"),64,"7a19fd8cb21fa2c38bd9bf61dc2b99b1abb07d237f829213adf91710a76a22cb");
+	if(importing){ bound=R"json({"version":1,"inventory":{"version":1,"items":[]},"bindings":{},"key_check":null})json"; }
 	const std::uint8_t unrelated[]={4,5,6,7}; const Store::Records first{{{1,reinterpret_cast<const std::uint8_t*>(bound.data()),bound.size()},{4,unrelated,sizeof(unrelated)}}};
 	SecretBuffer<32> dek; std::memset(dek.data(),0x11,32);
 	Aead aead; Auth auth; auth.key.fill(0x42); Rng rng; Flash flash; Anchor anchor; bool virgin=true;
@@ -348,6 +352,70 @@ void testAssociation(bool emit=false,bool interactive=false){
 	RecoveryDeviceId local;
 	auto sample=[](std::uint8_t* data,std::size_t n){ for(std::size_t i=0;i<n;++i){ data[i]=static_cast<std::uint8_t>(17*i); } return true; };
 	CHECK(initializeRecoveryDeviceId(local,recovery,sample,yes) && idAnchor.current.revision==1); idVirgin=false;
+	if(importing){
+		if(!lifecycle.managerLease(1,t)){ unlock(); }
+		ManagerCmIdentity digest;
+		using Backend=ManagerCmBackend<AssociationProvider,decltype(now),ManagerCmIdentity>;
+		Backend backend(cm,provider,now,digest); ManagerPasskeys<Backend> passkeys(access,owner,coordinator,backend);
+		ManagerPasskeyHttpRoute<Backend,decltype(cm)> route(access,owner,passkeys,cm);
+		std::uint8_t out[1032]{}; std::size_t size=0; char row[12]{};
+		auto call=[&](const char* path,const char* data,std::size_t n){
+			CHECK(route.dispatch({true,{path,std::strlen(path)},{data,n}},peer,t,out,sizeof(out),size)==ManagerHttpStatus::Ok);
+			CHECK(route.permit(peer,t)); route.responseComplete(peer.connection,true,t);
+		};
+		call("/api/v1/passkeys-open",nullptr,0); CHECK(size==16);
+		std::uint64_t view=0; std::memcpy(row,out,8);
+		for(unsigned i=0;i<8;++i){ view|=std::uint64_t(out[i])<<(8*i); }
+		auto zero=[](std::uint8_t*,std::size_t){ return false; };
+		auto newId=[](std::uint8_t* data,std::size_t n){ for(std::size_t i=0;i<n;++i){ data[i]=static_cast<std::uint8_t>(i+1); } return true; };
+		auto prepare=[&](bool confirm=true){ return service.prepareImport(route,peer,expected,view,0,confirm,now,newId); };
+		CHECK(!prepare().target);
+		call("/api/v1/passkeys-read",row,sizeof(row));
+		CHECK(!prepare(false).target && !service.prepareImport(route,peer,expected,view,0,true,now,zero).target);
+		const auto canceled=prepare(); CHECK(canceled.target); service.channelClosed(1);
+		CHECK(!coordinator.reservationValid(canceled,t) && commit()==W::Denied);
+		const auto revoked=prepare(); CHECK(revoked.target); lifecycle.lockManager(); service.poll(t);
+		CHECK(!coordinator.reservationValid(revoked,t) && commit()==W::Denied);
+		auto permitImport=[&](bool physical=true){
+			if(!lifecycle.managerLease(1,t)){ unlock(); }
+			const auto target=prepare(); CHECK(target.target && target.kind==ManagerWriteKind::ImportPasskeyMetadata);
+			CHECK(!prepare().target);
+			const auto challenge=owner.beginReauth(1,ManagerOperation::ImportPasskeyMetadata,target.target,t);
+			CHECK(challenge && owner.complete(1,challenge,true,t));
+			if(physical){ CHECK(coordinator.physicalFor(target,++event,t)); }
+		};
+		permitImport(false); CHECK(commit()==W::Denied);
+		permitImport(); provider.mismatch=true; CHECK(commit()==W::Denied); provider.mismatch=false;
+		permitImport(); provider.repeat=true; CHECK(commit()==W::Denied); provider.repeat=false;
+		permitImport(); ++provider.catalog.revision; CHECK(commit()==W::Denied); --provider.catalog.revision;
+		CHECK(anchor.current.revision==1);
+		permitImport(); CHECK(commit()==W::Saved && anchor.current.revision==2 && commit()==W::Denied);
+		SecretBuffer<Capacity> data; std::size_t n=0; std::uint32_t gen=0; InventoryMetadataValidator validator(nullptr,true);
+		CHECK(inventory.load(data,n,gen,dek,aead,validator,yes) && gen==2);
+		const std::string text(reinterpret_cast<const char*>(data.data()),n);
+		CHECK(text.find("\"rp_id\":\"example.invalid\"")!=std::string::npos && text.find("\"account\":\"same\"")!=std::string::npos);
+		CHECK(text.find("\"created_at\":null")!=std::string::npos && text.find("\"registered_at\":null")!=std::string::npos);
+		CHECK(text.find("credential")==std::string::npos && text.find("\"user\"")==std::string::npos);
+		expected=2; permitImport(); CHECK(commit()==W::Denied && anchor.current.revision==2);
+		std::memcpy(id.data(),"0102030405060708090a0b0c0d0e0f10",32);
+		auto recheck=[&](){
+			if(!lifecycle.managerLease(1,t)){ unlock(); }
+			CHECK(!service.prepareRecheck(peer,expected,id,false,now).target);
+			const auto target=service.prepareRecheck(peer,expected,id,true,now); CHECK(target.target);
+			const auto challenge=owner.beginReauth(1,ManagerOperation::RecheckPasskeyMetadata,target.target,t);
+			CHECK(challenge && owner.complete(1,challenge,true,t) && coordinator.physicalFor(target,++event,t));
+			flash.budget=Bytes; return commit();
+		};
+		CHECK(recheck()==W::Denied && anchor.current.revision==2);
+		provider.catalog={10,2,6}; CHECK(recheck()==W::Denied && anchor.current.revision==2); // 2行目の取得失敗
+		provider.catalog={11,0,8}; CHECK(recheck()==W::Saved && anchor.current.revision==3);
+		CHECK(inventory.load(data,n,gen,dek,aead,validator,yes) && gen==3);
+		auto missing=text; missing.replace(missing.find("\"present\""),9,"\"unknown\"");
+		CHECK(std::string(reinterpret_cast<const char*>(data.data()),n)==missing);
+		expected=3; provider.catalog={12,1,7}; CHECK(recheck()==W::Saved && anchor.current.revision==4);
+		CHECK(inventory.load(data,n,gen,dek,aead,validator,yes) && gen==4 && std::string(reinterpret_cast<const char*>(data.data()),n)==text);
+		return;
+	}
 	approve(); connected=false; CHECK(commit()==W::Denied); connected=true;
 	approve(); peer.channel=2; CHECK(commit()==W::Denied); peer.channel=1;
 	approve(); peer.connection=0; CHECK(commit()==W::Denied); peer.connection=88;
@@ -508,6 +576,6 @@ int main(int argc,char** argv){
 	if(argc==2 && !std::strcmp(argv[1],"--synthetic-inventory")){ testAssociation(true); return 0; }
 	if(argc==2 && !std::strcmp(argv[1],"--bound-ui")){ testAssociation(false,true); return 0; }
 	if(argc!=1){ return 2; }
-	testInventory(); testService(); testRoute(); testKeyGuard(); testPairedService(); testAssociation(); testInventoryRekey();
+	testInventory(); testService(); testRoute(); testKeyGuard(); testPairedService(); testAssociation(); testAssociation(false,false,true); testInventoryRekey();
 	std::cout<<"vault inventory PASS\n";
 }
