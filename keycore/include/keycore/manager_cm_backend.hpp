@@ -21,7 +21,30 @@ template<class Provider,class Clock,class Digest> class ManagerCmBackend {
 	Clock& clock_;
 	Digest& digest_;
 	static void wipe(ManagerPasskeyRecord& r){ volatile unsigned char* p=reinterpret_cast<volatile unsigned char*>(&r); for(std::size_t i=0;i<sizeof(r);++i){ p[i]=0; } }
-	bool authorized(std::uint32_t session,std::uint64_t grant){ return grant && cm_.grantFor(session,clock_())==grant; }
+	struct Tag {
+		std::uint8_t data[32]{};
+		~Tag(){ volatile std::uint8_t* d=data; for(unsigned i=0;i<sizeof(data);++i){ d[i]=0; } }
+	};
+	std::uint64_t currentGrant(std::uint32_t session){ return cm_.usesProvider(provider_)?cm_.grantFor(session,clock_()):0; }
+	// 論理インデックスは一時的。対象のIDを単独でも照合し、別RPの重複を含めて書込み前に拒否する。
+	bool unique(std::uint32_t session,std::uint64_t grant,const ManagerPasskeyInfo& before,std::uint32_t index,Tag& selected){
+		for(std::uint32_t step=0;step<before.existing;++step){
+			const auto i=step==0?index:(step<=index?step-1:step);
+			bool seen=false,ok=false;
+			const bool read=provider_.withRecord(grant,i,[&](const ManagerCmRecord& row){
+				if(seen){ ok=false; return false; }
+				seen=true; Tag tag;
+				if(!digest_.credential(row,tag.data)){ return false; }
+				if(!step){ std::memcpy(selected.data,tag.data,32); }
+				ok=!step || std::memcmp(selected.data,tag.data,32)!=0;
+				return ok;
+			});
+			if(!read || !seen || !ok || !authorized(session,grant)){ return false; }
+		}
+		ManagerPasskeyInfo after{};
+		return info(session,after) && after==before && authorized(session,grant);
+	}
+	bool authorized(std::uint32_t session,std::uint64_t grant){ return cm_.usesProvider(provider_) && grant && cm_.grantFor(session,clock_())==grant; }
 	bool readRecord(std::uint64_t grant,std::uint32_t index,ManagerPasskeyRecord& out){
 		bool seen=false,valid=false;
 		const bool ok=provider_.withRecord(grant,index,[&](const ManagerCmRecord& raw){
@@ -39,18 +62,18 @@ public:
 	ManagerCmBackend& operator=(const ManagerCmBackend&)=delete;
 	std::uint32_t now(std::uint32_t){ return clock_(); }
 	bool info(std::uint32_t session,ManagerPasskeyInfo& out){
-		out={}; const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo candidate{};
+		out={}; const auto grant=currentGrant(session); ManagerPasskeyInfo candidate{};
 		if(!grant || !provider_.info(grant,candidate) || !candidate.revision || candidate.existing>1024 || !authorized(session,grant)){ return false; }
 		out=candidate; return true;
 	}
 	bool read(std::uint32_t session,std::uint32_t index,ManagerPasskeyRecord& out){
-		wipe(out); const auto grant=cm_.grantFor(session,clock_());
+		wipe(out); const auto grant=currentGrant(session);
 		if(!grant || !readRecord(grant,index,out) || !authorized(session,grant)){ wipe(out); return false; }
 		return true;
 	}
 	bool contains(std::uint32_t session,const std::uint8_t* identity,bool& found){
 		found=false; if(!identity){ return false; }
-		const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo before{},after{};
+		const auto grant=currentGrant(session); ManagerPasskeyInfo before{},after{};
 		if(!grant || !info(session,before)){ return false; }
 		unsigned matches=0; ManagerPasskeyRecord row{};
 		for(std::uint32_t i=0;i<before.existing;++i){
@@ -64,7 +87,7 @@ public:
 	}
 	// 台帳照合等の内部処理専用。借用行はコールバック外へ保持せず、失敗時の候補は呼出し側が破棄する。
 	template<class Visit> bool withVerifiedRecord(std::uint32_t session,const ManagerPasskeyInfo& expected,std::uint32_t index,const ManagerPasskeyRecord& selected,Visit visit){
-		const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo before{},after{};
+		const auto grant=currentGrant(session); ManagerPasskeyInfo before{},after{};
 		if(!grant || !info(session,before) || !(before==expected) || index>=before.existing || !selected.valid()){ return false; }
 		bool seen=false,valid=false;
 		const bool ok=provider_.withRecord(grant,index,[&](const ManagerCmRecord& raw){
@@ -80,13 +103,16 @@ public:
 	}
 	template<class Permit> bool erase(std::uint32_t session,std::uint64_t revision,std::uint32_t index,const std::uint8_t* identity,Permit permit){
 		if(!identity || !revision){ return false; }
-		const auto grant=cm_.grantFor(session,clock_()); ManagerPasskeyInfo before{};
+		const auto grant=currentGrant(session); ManagerPasskeyInfo before{};
 		if(!grant || !info(session,before) || before.revision!=revision || index>=before.existing){ return false; }
+		Tag selected;
+		if(!unique(session,grant,before,index,selected)){ return false; }
 		bool seen=false,approved=false;
 		const bool ok=provider_.erase(grant,revision,index,[&](const ManagerCmRecord& raw){
 			if(seen){ approved=false; return false; }
 			seen=true; ManagerPasskeyRecord candidate{};
-			approved=raw.valid() && digest_(raw,candidate.identity) && std::memcmp(candidate.identity,identity,32)==0 && cm_.stillAuthorized(session,grant,clock_()) && permit();
+			Tag current;
+			approved=digest_.credential(raw,current.data) && std::memcmp(current.data,selected.data,32)==0 && digest_(raw,candidate.identity) && std::memcmp(candidate.identity,identity,32)==0 && cm_.stillAuthorized(session,grant,clock_()) && permit();
 			wipe(candidate); return approved;
 		});
 		return ok && seen && approved && authorized(session,grant);

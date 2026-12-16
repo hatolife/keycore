@@ -68,7 +68,7 @@ template<class Backend> class ManagerPasskeys {
 	void clearSelection(){ wipe(selected_); selectedValid_=false; index_=0; }
 	void clear(){ if(pending_.target){ owner_.cancelReauth(pending_.channel,ManagerOperation::DeletePasskey,pending_.target); coordinator_.cancelReservation(pending_); } pending_={}; view_=channel_=fidoGeneration_=0; generation_=session_=opened_=0; info_={}; clearSelection(); }
 	bool peer(const ManagerPasskeyPeer& p,std::uint32_t now){
-		if(!p.usbManagement || !p.channel || p.transport!=ManagerTransport::VerifiedHttps || p.generation!=access_.generation()){ return false; }
+		if(!owner_.usesAccess(access_) || !coordinator_.usesOwner(access_,owner_) || !p.usbManagement || !p.channel || p.transport!=ManagerTransport::VerifiedHttps || p.generation!=access_.generation()){ return false; }
 		return owner_.admit(p.channel,ManagerOperation::ReadPasskeys,0,false,now);
 	}
 	bool same(const ManagerPasskeyPeer& p) const{ return view_ && p.channel==channel_ && p.generation==generation_; }
@@ -122,7 +122,8 @@ public:
 	}
 	// 0032等の信頼済み内部処理専用。表示済みの同一行だけを共有読取り排他下で借用する。
 	// visitは同期の読取り/候補生成だけを行う。別の排他を取得せず、失敗時の候補や識別子を保持しない。
-	template<class Visit> R inspectSelected(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,Visit visit){
+	template<class Visit> R inspectSelected(const ManagerPasskeyPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,Visit visit,ManagerPasskeyInfo* catalog=nullptr){
+		if(catalog){ *catalog={}; }
 		poll(now);
 		if(!peer(p,now) || !same(p) || view!=view_){ return R::Denied; }
 		if(pending_.target){ return R::Busy; }
@@ -131,6 +132,7 @@ public:
 		const bool ok=backend_.withVerifiedRecord(session_,info_,index,selected_,visit);
 		const bool finished=coordinator_.finishRead(lock); now=currentTime(now); poll(now);
 		if(!ok || !finished || !same(p) || view!=view_){ clear(); return R::Conflict; }
+		if(catalog){ *catalog=info_; }
 		return R::Ok;
 	}
 	// 削除対象は直前に表示した1件に限る。対象を選択した後で別のレコードに差し替えない。

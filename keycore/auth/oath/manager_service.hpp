@@ -48,7 +48,8 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 	}
 	void invalidateBindings(){ bindingCache_=nullptr; bindingLease_=bindingGeneration_=0; bindingAccess_=0; physical_.cancel(); }
 	bool bindingsLive(std::uint64_t lease) const{ return !Registry::SupportsBindings || (bindingCache_ && lease && bindingLease_==lease && bindingAccess_==access_.generation()); }
-	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && p.usbManagement && p.channel && p.connection && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
+	bool bound() const{ return owner_.usesAccess(access_) && coordinator_.usesOwner(access_,owner_) && lifecycle_.usesOwner(access_,owner_); }
+	bool peer(const ManagerHttpPeer& p) const{ return bound() && p.usbManagement && p.channel && p.connection && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
 	std::uint32_t now(){ return static_cast<std::uint32_t>(clock_()); }
 	void clearHidReservation(){ preparedHidId_=preparedHidUsb_=0; }
 	// Managerのルート鍵は借用中だけ使用し、OATH用鍵を全操作に共通のポリシーで供給する。
@@ -66,6 +67,7 @@ template<std::size_t N,std::size_t Slots,class Store,class Aead,class Rng,class 
 		return eligible && bindingsLive(scope.lease) && (!Registry::SupportsBindings || bindingGeneration_==binding) && scope.valid() && scope.origin==OathHidOrigin::Physical && usb==scope.usb && binding==scope.binding && layer==scope.layer && access_.mode()==ManagerMode::Secure && access_.generation()==scope.generation && coordinator_.fidoGeneration()==scope.fido && lifecycle_.featureLease(now())==scope.lease;
 	}
 public:
+	bool usesCoordinator(const ManagerWriteCoordinator& coordinator) const{ return bound() && &coordinator==&coordinator_; }
 	using Entries=std::array<OathRegistryEntry,Slots>;
 	static constexpr bool SupportsBindings=Registry::SupportsBindings;
 	static constexpr bool SupportsFeatureUnlock=SupportsBindings && KeyPolicy::SupportsFeatureUnlock;
@@ -98,13 +100,13 @@ public:
 		cancel(); lifecycle_.lockFeature(); return true;
 	}
 	void cancelPhysicalInput(){ physical_.cancel(); }
-	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n); return !pendingFeature_ && !freshPending() && coordinator_.usesAccess(access_) && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lease && bindingsLive(lease); }
+	bool physicalHidAvailable(){ const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n); return !pendingFeature_ && !freshPending() && bound() && time_.observe(current) && coordinator_.physicalOtpAvailable(n) && lease && bindingsLive(lease); }
 	// 永続割当ありの製品周期で走査前に呼ぶ。同じ長寿命のRAM割当を渡し、変更時は全解放確認後だけ再読込する。
 	// eligibleは通常入力・USB・他承認との非競合を表す。確認のみでは鍵の無操作期限を更新しない。
 	template<std::size_t Capacity,class Eligible> bool syncPhysicalBindings(OathKeyBindings<Capacity>& bindings,Eligible eligible){
 		static_assert(Registry::SupportsBindings,"persistent OATH bindings required");
 		const auto current=clock_(); const auto n=static_cast<std::uint32_t>(current); const auto lease=lifecycle_.featureLease(n);
-		const bool valid=!pendingFeature_ && coordinator_.usesAccess(access_) && time_.observe(current) && lease;
+		const bool valid=!pendingFeature_ && bound() && time_.observe(current) && lease;
 		if(valid && bindingsLive(lease) && bindingCache_==&bindings && bindingGeneration_==bindings.generation()){ return true; }
 		invalidateBindings(); bindings.clear();
 		if(!valid || !eligible() || !coordinator_.physicalOtpAvailable(n)){ return false; }
@@ -175,7 +177,7 @@ public:
 	// 選択証拠は内部で一度だけ生成・消費し、外部から選択IDや解除世代を注入する入口を設けない。
 	template<std::size_t Capacity,class Port,class UsbNow,class LayerNow,class Eligible,class CanAcquire> bool samplePhysicalHid(const OathKeyBindings<Capacity>& bindings,std::uint64_t localPressed,OathHidSession<Port,ManagerWriteCoordinator>& session,UsbNow usbNow,LayerNow layerNow,Eligible eligible,CanAcquire canAcquire){
 		const auto current=clock_();
-		if(freshPending() || !coordinator_.usesAccess(access_) || !session.usesCoordinator(coordinator_) || session.blocked() || !time_.observe(current) || !eligible() || !coordinator_.physicalOtpAvailable(static_cast<std::uint32_t>(current))){ physical_.cancel(); return false; }
+		if(freshPending() || !bound() || !session.usesCoordinator(coordinator_) || session.blocked() || !time_.observe(current) || !eligible() || !coordinator_.physicalOtpAvailable(static_cast<std::uint32_t>(current))){ physical_.cancel(); return false; }
 		const OathPhysicalContext context{usbNow(),lifecycle_.featureLease(now()),bindings.generation(),layerNow(),coordinator_.fidoGeneration(),access_.generation()};
 		if(!context.fido || !context.generation || !bindingsLive(context.lease) || (Registry::SupportsBindings && (bindingCache_!=&bindings || bindingGeneration_!=context.binding))){ physical_.cancel(); return false; }
 		const auto selected=physical_.sample(bindings,context,localPressed,current,true,canAcquire()); if(!selected.id){ return false; }

@@ -31,6 +31,9 @@ template<class Backend,class Cm> class ManagerPasskeyHttpRoute {
 	bool same(const ManagerHttpPeer& p) const{ return peer(p) && p.connection && response_.connection==p.connection && response_.channel==p.channel && response_.generation==p.generation && response_.transport==p.transport; }
 public:
 	ManagerPasskeyHttpRoute(ManagerAccess& access,ManagerOwnerSession& owner,ManagerPasskeys<Backend>& service,Cm& cm):access_(access),owner_(owner),service_(service),http_(service),cm_(cm){}
+	bool usesCm(const ManagerAccess& access,const ManagerOwnerSession& owner,const Cm& cm) const{
+		return &access_==&access && &owner_==&owner && &cm_==&cm;
+	}
 	ManagerPasskeyHttpRoute(const ManagerPasskeyHttpRoute&)=delete;
 	ManagerPasskeyHttpRoute& operator=(const ManagerPasskeyHttpRoute&)=delete;
 	// 応答の許可は要求ごとに消去する。予約の取消とは別の処理とする。
@@ -49,10 +52,11 @@ public:
 		return true;
 	}
 	// 台帳の内部取込み・照合専用。HTTPパスとして公開せず、現在のCM世代と選択を確認する。
-	template<class Visit> ManagerPasskeyResult inspectSelected(const ManagerHttpPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,Visit visit){
+	template<class Visit> ManagerPasskeyResult inspectSelected(const ManagerHttpPeer& p,std::uint64_t view,std::uint32_t index,std::uint32_t now,Visit visit,ManagerPasskeyInfo* catalog=nullptr){
+		if(catalog){ *catalog={}; }
 		poll(now);
 		if(!peer(p) || p.channel!=bound_.channel || p.generation!=bound_.generation || !boundLease_ || owner_.sessionId(p.channel,now)!=boundSession_ || cm_.lease(p,boundSession_,now)!=boundLease_){ return ManagerPasskeyResult::Denied; }
-		return service_.inspectSelected(p,view,index,now,visit);
+		return service_.inspectSelected(p,view,index,now,visit,catalog);
 	}
 	S dispatch(const ManagerHttpRequest& req,const ManagerHttpPeer& p,std::uint32_t now,std::uint8_t* out,std::size_t capacity,std::size_t& written){
 		clearResponse(); written=0; poll(now);

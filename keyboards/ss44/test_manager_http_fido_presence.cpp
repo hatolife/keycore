@@ -59,6 +59,17 @@ void testNormal(){
 	f.login(); assert(f.request("/api/v1/fido-presence-read")==H::Ok && f.n==16 && f.complete());
 	assert(decodeFidoPresence(p,f.out.data(),f.n,settingKeys) && p.presence.keys==1);
 }
+void testOwnerBinding(){
+	Fixture f; f.login();
+	ManagerOwnerSession other(f.access);
+	auto login=other.beginLogin(f.peer.channel,f.peer.transport,f.port.now);
+	assert(login && other.complete(f.peer.channel,login,true,f.port.now));
+	ManagerHttpFidoPresence<Port> mixed(f.access,other,f.service,f.port);
+	++f.peer.connection;
+	const char* path="/api/v1/fido-presence-read";
+	assert(mixed.dispatch({true,{path,std::strlen(path)},{}},f.peer,f.port.now,f.out.data(),f.out.size(),f.n)==H::Denied);
+	assert(!f.n && !f.coordinator.writeActive());
+}
 void testDenied(){
 	Fixture f;
 	assert(f.request("/api/v1/fido-presence-read")==H::Denied); f.complete();
@@ -111,4 +122,4 @@ void testConfigConflict(){
 	assert(f.http.advance() && applied==1);
 }
 }
-int main(){ testNormal(); testDenied(); testDelivery(); testConfigConflict(); }
+int main(){ testNormal(); testOwnerBinding(); testDenied(); testDelivery(); testConfigConflict(); }

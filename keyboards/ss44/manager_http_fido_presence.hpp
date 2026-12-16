@@ -21,7 +21,7 @@ template<class Port> class ManagerHttpFidoPresence {
 	bool denied_=false;
 	static std::uint64_t read(const char* p){ std::uint64_t v=0; for(unsigned i=0;i<8;++i){ v|=std::uint64_t(static_cast<unsigned char>(p[i]))<<(8*i); } return v; }
 	static void put(std::uint8_t* out,std::uint64_t v,unsigned n){ for(unsigned i=0;i<n;++i){ out[i]=static_cast<std::uint8_t>(v>>(8*i)); } }
-	bool allowed(const Peer& p){ return service_.usesAccess(access_) && port_.secureReady() && p.channel && p.connection && p.usbManagement && p.transport==T::VerifiedHttps && access_.mode()==keycore::ManagerMode::Secure && p.generation==access_.generation(); }
+	bool allowed(const Peer& p){ return service_.usesOwner(access_,owner_) && port_.secureReady() && p.channel && p.connection && p.usbManagement && p.transport==T::VerifiedHttps && access_.mode()==keycore::ManagerMode::Secure && p.generation==access_.generation(); }
 	bool same(const Peer& p) const{ return p.connection && p.connection==response_.connection && p.channel==response_.channel && p.generation==response_.generation && p.transport==response_.transport && p.usbManagement==response_.usbManagement; }
 	void clear(){ response_={}; session_=started_=attempt_=0; target_=0; reply_=0; denied_=false; }
 	void clearQueue(){ queued_={}; queuedTarget_=0; queuedSession_=0; }

@@ -11,7 +11,7 @@ enum class ManagerOperation : std::uint8_t {
 	ExportFidoKey, ReadOtpSeed, RawCtap,
 	SynchronizeOtpTime, ReadOtpCodeFresh, RequestOtpHid, RequestOtpHidFresh,
 	RegisterOtp, DeleteOtp, ChangeOtpPolicy, SupplementEntropy, CaptureEntropy, ChangeProtectedSetting, UnlockVault, ReadOtpMetadata, SetOtpBinding, UnlockOtpFeature,
-	AssociateRecoveryDevice
+	AssociateRecoveryDevice, ImportPasskeyMetadata, RecheckPasskeyMetadata
 };
 enum class ManagerSettingApproval : std::uint8_t { Session, Physical, Reauthenticate, Both };
 // 保護設定から読み込む固定ポリシー。未検証の要求本文を使用しない。
@@ -124,6 +124,8 @@ public:
 			case ManagerOperation::ChangeOwnerAuthentication:
 			case ManagerOperation::RegisterClient:
 			case ManagerOperation::RevokeClient: return e.owner && e.freshOperationAuth;
+			case ManagerOperation::RecheckPasskeyMetadata:
+			case ManagerOperation::ImportPasskeyMetadata:
 			case ManagerOperation::AssociateRecoveryDevice:
 			case ManagerOperation::DeletePasskey:
 			case ManagerOperation::ImportBackup:

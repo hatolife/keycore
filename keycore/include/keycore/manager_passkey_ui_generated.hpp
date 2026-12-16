@@ -71,7 +71,9 @@ if(pending||!(body instanceof Uint8Array)||(reauth?(body.length<5||body.length>1
 const controller=new AbortController();pending=controller;
 const timer=setTimeout(()=>controller.abort(),5000);
 try{
-const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+const transfer=fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
+if(reauth||path==='/api/v1/passkeys-cm-authenticate'){body.fill(0);}
+const response=await transfer;
 if(controller.signal.aborted||response.status!==200||response.headers.get('Content-Type')!=='application/octet-stream'){throw Error('Unavailable');}
 const length=response.headers.get('Content-Length');
 if(!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||Number(length)>1032){throw Error('Invalid response');}
@@ -86,7 +88,7 @@ return request;
 function createPasskeyManager(request, reauthenticate, approvePhysical){
 if([request,reauthenticate,approvePhysical].some(x=>typeof x!=='function')){throw Error('Invalid passkey manager configuration');}
 const prefix='/api/v1/passkeys-',fields=['rp','service','account','name'],decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
-let epoch=0,busy=false,snapshot=null;
+let epoch=0,busy=false,snapshot=null,pendingPin=null;
 function current(e){if(e!==epoch){throw Error('Stale session');}}
 function frame(id,index=null,confirm=false){
 if(typeof id!=='bigint'||id<=0n||id>0xffffffffffffffffn){throw Error('Invalid view or target');}
@@ -98,10 +100,18 @@ return b;
 }
 async function send(e,path,body,min,max=min){
 current(e);
-const b=await request(prefix+path,body);
+let b;
+try{
+b=await request(prefix+path,body);
 current(e);
 if(!(b instanceof Uint8Array)||b.length<min||b.length>max){throw Error('Invalid response');}
 return b;
+}catch(error){if(b instanceof Uint8Array)b.fill(0);throw error;}
+finally{body.fill(0);}
+}
+async function readValue(e,path,body,min,max,decode){
+const b=await send(e,path,body,min,max);
+try{current(e);return decode(b);}finally{b.fill(0);}
 }
 function number(b){return new DataView(b.buffer,b.byteOffset,b.byteLength);}
 function row(b,index){
@@ -118,11 +128,13 @@ if(at!==b.length){throw Error('Invalid row');}
 return Object.freeze(result);
 }
 async function load(e){
-const b=number(await send(e,'open',new Uint8Array(0),16));
-const view=b.getBigUint64(0,true),existing=b.getUint32(8,true),remaining=b.getUint32(12,true);
+const [view,existing,remaining]=await readValue(e,'open',new Uint8Array(0),16,16,data=>{
+const b=number(data);
+return [b.getBigUint64(0,true),b.getUint32(8,true),b.getUint32(12,true)];
+});
 if(!view||existing>1024){throw Error('Invalid catalog');}
 const rows=[];
-for(let i=0;i<existing;i++){rows.push(row(await send(e,'read',frame(view,i),8,1032),i));}
+for(let i=0;i<existing;i++){rows.push(await readValue(e,'read',frame(view,i),8,1032,b=>row(b,i)));}
 current(e);snapshot=Object.freeze({view,existing,remaining,rows:Object.freeze(rows)});return snapshot;
 }
 async function refresh(){
@@ -132,28 +144,29 @@ try{return await load(e);}
 catch(_){return null;}
 finally{busy=false;}
 }
-function invalidate(){++epoch;snapshot=null;if(typeof request.abort==='function'){request.abort();}}
+function invalidate(){++epoch;snapshot=null;if(pendingPin){pendingPin.fill(0);pendingPin=null;}if(typeof request.abort==='function'){request.abort();}}
 async function authenticate(pin){
 if(busy||typeof pin!=='string'){return false;}
 const bytes=new TextEncoder().encode(pin);
 try{
 if(!bytes.length||bytes.length>63||pin.includes('\0')||decoder.decode(bytes)!==pin){return false;}
-pin='';busy=true;snapshot=null;const e=++epoch;
+pin='';busy=true;snapshot=null;pendingPin=bytes;const e=++epoch;
 try{await send(e,'cm-authenticate',bytes,0);return true;}
 catch(_){return false;}
 finally{busy=false;}
-}finally{bytes.fill(0);}
+}finally{bytes.fill(0);if(pendingPin===bytes){pendingPin=null;}}
 }
 async function remove(selected,confirmed){
 if(busy||confirmed!==true||!snapshot||!snapshot.rows.includes(selected)){return {status:'denied',catalog:null};}
 busy=true;const e=epoch,view=snapshot.view;snapshot=null;
 let target=0n,dispatched=false;
 try{
-const fresh=row(await send(e,'read',frame(view,selected.index),8,1032),selected.index);
+const fresh=await readValue(e,'read',frame(view,selected.index),8,1032,b=>row(b,selected.index));
 if(fields.some(key=>fresh[key]!==selected[key])){throw Error('Selection changed');}
-target=number(await send(e,'delete-prepare',frame(view,selected.index,true),8)).getBigUint64(0,true);
+target=await readValue(e,'delete-prepare',frame(view,selected.index,true),8,8,b=>number(b).getBigUint64(0,true));
 if(!target){throw Error('Invalid target');}
-const attempt=number(await send(e,'delete-auth-begin',frame(target),4)).getUint32(0,true);
+const attempt=await readValue(e,'delete-auth-begin',frame(target),4,4,b=>number(b).getUint32(0,true));
+current(e);
 if(!attempt||await reauthenticate(attempt,target)!==true){throw Error('Reauthentication required');}
 current(e);
 if(await approvePhysical(target)!==true){throw Error('Physical approval required');}
@@ -274,7 +287,7 @@ ok.onclick=()=>{if(active&&answer)answer(true);};cancel.onclick=stopPrompt;timer
 }
 async function reauth(attempt){
 const secret=await ask(true);if(!(secret instanceof Uint8Array))return false;
-try{if(!active||secret.length<8||secret.length>128)return false;const body=new Uint8Array(4+secret.length);new DataView(body.buffer).setUint32(0,attempt,true);body.set(secret,4);
+try{if(!active||secret.length<8||secret.length>128)return false;const body=new Uint8Array(4+secret.length);new DataView(body.buffer).setUint32(0,attempt,true);body.set(secret,4);secret.fill(0);
 try{const response=await request('/api/v1/owner-authenticate',body);return active&&response.length===0;}finally{body.fill(0);}
 }finally{secret.fill(0);}
 }
@@ -288,5 +301,5 @@ const editor=mountOwner(document.getElementById('editor'),csrf,{openPasskeys:clo
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="TDfFYzkg23xxcb70/5wxHRrVeHNTRI2UWgqZCQUwc20=";
+static constexpr char hash[]="Apq5z9U0R7JV/CleXpFMxgt9KRoTZ14mZe+oQpH6nnY=";
 }}

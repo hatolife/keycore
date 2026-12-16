@@ -25,6 +25,9 @@ public:
 		else if(pending_.target && !coordinator_.reservationValid(pending_,now)){ cancel(); }
 	}
 	bool usesAccess(const keycore::ManagerAccess& access) const{ return &settings_.access_==&access && coordinator_.usesAccess(access); }
+	bool usesOwner(const keycore::ManagerAccess& access,const keycore::ManagerOwnerSession& owner) const{
+		return &settings_.access_==&access && owner.usesAccess(access) && coordinator_.usesOwner(access,owner);
+	}
 	bool readRecord(FidoPresenceRecord& out) const{ return settings_.ready() && encodeFidoPresence(out,settings_.policy(),0); }
 	bool validFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){ poll(now); return same(channel,target,transport); }
 	bool cancelFor(std::uint64_t channel,std::uint64_t target,keycore::ManagerTransport transport,std::uint32_t now){
