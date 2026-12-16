@@ -9,9 +9,8 @@ namespace keycore {
 // 評価用の単一世代/全履歴転送。暗号化バックアップファイルの形式とは独立し、製品の鍵配信経路を登録しない。
 // 信頼済みHTTPS応答の内部処理だけがgrantを同期的に借用する。鍵・平文のポインタ保持は禁止する。
 enum class HistoryTransferPurpose:std::uint8_t { Incoming=1,PreviousEntry=2,PreviousHistory=3 };
-class ManagerHistoryTransfer {
+class ManagerHistoryTransfer:public ManagerHistoryFrameSizes {
 public:
-	static constexpr std::size_t HeaderBytes=64,TagBytes=16,GrantBytes=96,WholeBytes=20192;
 	using Header=std::array<std::uint8_t,HeaderBytes>;
 private:
 	enum class Phase { Empty,Delivery,Ready,Using };

@@ -12,6 +12,7 @@
 #include <manager_history_restore_backup_guard.hpp>
 #include <manager_history_backup_restore.hpp>
 #include <manager_http_history_restore.hpp>
+#include <manager_http_history_whole.hpp>
 #if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
 #include <manager_history_transfer.hpp>
 #include <manager_vault_mbedtls.hpp>
@@ -851,11 +852,20 @@ struct RestoreCryptoPort {
 	ManagerHistoryRestoreBackupGuard<Approval>* backupGuard=nullptr;
 #if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
 	ManagerHistoryTransfer* transfer=nullptr;
+	Approval::HistoryPayload* wholeScratch=nullptr;
+	template<class Visit> bool decryptWhole(const ManagerHistoryRestoreContext& context,const std::uint8_t* data,std::size_t n,Visit visit){
+		if(!wholeScratch || !transfer || !context.whole){ return false; }
+		VaultMbedTlsAead aead;
+		return transfer->open(context,HistoryTransferPurpose::Incoming,data,n,*wholeScratch,[&](){return now;},
+			[&](const auto& c){return transferAllowed(c) && restoreAllowed(c);},aead,visit);
+	}
 	const std::uint32_t* transferTrust=nullptr;
 	std::uint32_t transferTrustGeneration=0;
 	bool transferAllowed(const ManagerHistoryRestoreContext& c) const{
 		return trusted && transferTrust && *transferTrust==transferTrustGeneration && c==expected;
 	}
+#else
+	template<class Visit> bool decryptWhole(const ManagerHistoryRestoreContext&,const std::uint8_t*,std::size_t,Visit){ return false; }
 #endif
 	std::uint32_t clock(){ return now; }
 	bool secureReady(){ return trusted; }
@@ -877,6 +887,39 @@ struct RestoreCryptoPort {
 	}
 };
 struct RestoreEvalUi:ManagerHttpOwnerUi { static constexpr bool HistoryRestoreEnabled=true; };
+void testWholeRestoreBoundaries(){
+	using H=ManagerHttpStatus;
+	Port port; ApprovalFixture f(port); CHECK(f.boot(port));
+	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+	ManagerHistoryBackupRestore<Approval> restore(f.store,access,coordinator,BoardId); RestoreCryptoPort crypto;
+	ManagerHttpWholeHistoryRestore<Approval,RestoreCryptoPort> route(restore,access,owner,crypto);
+	CHECK(access.select(ManagerMode::Secure,true));
+	ManagerHttpPeer peer{21,access.generation(),ManagerTransport::VerifiedHttps,true,40};
+	const auto login=owner.beginLogin(peer.channel,peer.transport,crypto.now);
+	CHECK(login && owner.complete(peer.channel,login,true,crypto.now));
+	crypto.expected={BoardId,peer.channel,peer.generation,owner.sessionId(peer.channel,crypto.now),1,0,true};
+	std::array<std::uint8_t,8200> body{}; std::array<std::uint8_t,832> out{}; std::size_t used=0;
+	const char path[]="/api/v1/history-restore-whole";
+	auto part=[&](std::uint32_t offset,std::size_t length=8200){
+		++peer.connection; imageWrite32(body.data(),1); imageWrite32(body.data()+4,offset); body[8]=0x80;
+		const ManagerHttpRequest req{true,{path,sizeof(path)-1},{reinterpret_cast<const char*>(body.data()),length}};
+		CHECK((!ManagerHttpHistoryRestore<Approval,RestoreCryptoPort>::matches(req)));
+		return route.dispatch(req,peer,crypto.now,out.data(),out.size(),used);
+	};
+	auto done=[&](bool delivered=true){ CHECK(route.permit(peer,crypto.now)); route.responseComplete(peer.connection,delivered,crypto.now); };
+	CHECK(part(8192)==H::Invalid && part(0,8199)==H::Invalid);
+	CHECK(part(0)==H::Ok && used==1 && out[0]==1); done(false); CHECK(part(8192)==H::Invalid);
+	CHECK(part(0)==H::Ok); done(); CHECK(part(0)==H::Invalid);
+	CHECK(part(0)==H::Ok); done(); crypto.trusted=false; route.poll(crypto.now); crypto.trusted=true; CHECK(part(8192)==H::Invalid);
+	CHECK(part(0)==H::Ok); done(); crypto.now+=30000; CHECK(part(8192)==H::Invalid);
+	CHECK(part(0)==H::Ok); done(); CHECK(part(8192)==H::Ok && used==1 && out[0]==2); done();
+	CHECK(part(16384,3896)==H::Denied && !restore.pending() && !port.operations && !coordinator.writeActive());
+	CHECK(part(0)==H::Ok); done(); route.channelClosed(peer.channel); CHECK(part(8192)==H::Denied);
+	const auto renewed=owner.beginLogin(peer.channel,peer.transport,crypto.now);
+	CHECK(renewed && owner.complete(peer.channel,renewed,true,crypto.now));
+	crypto.expected.session=owner.sessionId(peer.channel,crypto.now);
+	CHECK(part(8192)==H::Invalid && !port.operations);
+}
 void testRestoreHttp(){
 	using H=ManagerHttpStatus;
 	Port p; ApprovalFixture f(p); constexpr std::uint64_t device=0x99887766; CHECK(f.boot(p,device)); auto yes=[](){return true;};
@@ -1205,7 +1248,7 @@ int browserRestoreFixture(){
 	RestoreCryptoPort crypto; crypto.backupGuard=&guard; crypto.transfer=&transfer;
 	std::uint32_t trust=1; crypto.transferTrust=&trust; crypto.transferTrustGeneration=trust;
 	auto clock=[&](){return crypto.now;};
-	ManagerHttpHistoryRestore<Approval,RestoreCryptoPort> route(restore,access,owner,crypto);
+	ManagerHttpWholeHistoryRestore<Approval,RestoreCryptoPort> route(restore,access,owner,crypto);
 	const ManagerHttpRoute routes[]={route.route()}; ManagerHttpRouter<1> router(access,routes);
 	CHECK(access.select(ManagerMode::Secure,true)); ManagerHttpPeer peer{1,access.generation(),ManagerTransport::VerifiedHttps,true,1};
 	auto login=owner.beginLogin(peer.channel,peer.transport,clock()); CHECK(login && owner.complete(peer.channel,login,true,clock()));
@@ -1229,8 +1272,7 @@ int browserRestoreFixture(){
 	auto wholeImage=[&](){ Fixture boot(p); CHECK(boot.boot(p)==S::CompactV2); return boot.current; };
 	const auto old=wholeImage();
 	Approval::HistoryPayload scratch{}; static_assert(sizeof(scratch)==ManagerHistoryTransfer::WholeBytes,"KCH size");
-	const auto before=p.operations; unsigned approved=0;
-	std::uint64_t wholeId=0;
+	crypto.wholeScratch=&scratch; unsigned approved=0;
 	std::string command;
 	while(std::getline(std::cin,command)){
 		const auto split=command.find(' '); CHECK(split!=std::string::npos && split<32 && command.size()<40);
@@ -1261,24 +1303,13 @@ int browserRestoreFixture(){
 			Approval::CommittedEntry entry{};
 			CHECK(f.store.readCommittedHistoryEntry({device,1,2},2,entry,yes));send(entry.data(),entry.size());
 			crypto.expected.revision=2; crypto.expected.whole=true;
-		}else if(command=="whole-prepare"){
-			CHECK(confirmed() && crypto.expected.whole);
-			const auto ops=p.operations; ManagerHistoryBackupRestore<Approval>::Preview view{};
-			CHECK(transfer.open(crypto.expected,Purpose::Incoming,data.data(),data.size(),scratch,clock,permit,aead,[&](const auto& image){
-				return restore.prepareWhole(peer,2,image,view,wholeId,clock,confirmed)==HistoryImportStatus::Ready;
-			}));
-			CHECK(view.beforeCount==2 && view.afterCount==1 && wholeId && p.operations==ops);
-			CHECK(std::all_of(scratch.begin(),scratch.end(),[](auto v){return !v;})); ack();
-		}else if(command=="whole-commit"){
-			const auto a=restore.beginReauth(peer,wholeId,clock());
-			CHECK(a && owner.complete(peer.channel,a,true,clock()) && coordinator.physical(++approved,clock()));
-			CHECK(restore.confirm(peer,wholeId,true,clock,confirmed)==StagedStoreResult::Pending);
-			for(unsigned i=0;i<110 && restore.pending();++i){restore.advance(clock,confirmed);}
+		}else if(command=="whole-result"){
 			CHECK(f.store.revision()==3 && !restore.pending() && approved==2 && !coordinator.writeActive() && p.entries==p.leaves);
 			auto restored=wholeImage(); imageWrite32(restored.data()+8,1); CHECK(restored==old);
-			ack(); break;
+			CHECK(std::all_of(scratch.begin(),scratch.end(),[](auto v){return !v;})); ack(); break;
 		}else{
-			CHECK(command=="prepare" || command=="auth-begin" || command=="cancel" || command=="commit" || command=="status");
+			const auto before=p.operations;
+			CHECK(command=="whole" || command=="prepare" || command=="auth-begin" || command=="cancel" || command=="commit" || command=="status");
 			const std::string path="/api/v1/history-restore-"+command; ++peer.connection;
 			std::array<std::uint8_t,832> out{}; std::size_t used=0;
 			CHECK(router.dispatch({true,{path.data(),path.size()},{reinterpret_cast<const char*>(data.data()),data.size()}},peer,clock(),out.data(),out.size(),used)==ManagerHttpStatus::Ok);
@@ -1308,4 +1339,4 @@ int main(int argc,char** argv){
 #if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
 	if(argc==2 && !std::strcmp(argv[1],"--restore-fixture")){return browserRestoreFixture();}
 #endif
-	if(argc==3 && !std::strcmp(argv[1],"--browser-fixture")){ return browserHistoryFixture(argv[2]); } if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testReservationExpansion(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }
+	if(argc==3 && !std::strcmp(argv[1],"--browser-fixture")){ return browserHistoryFixture(argv[2]); } if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testReservationExpansion(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testWholeRestoreBoundaries(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }

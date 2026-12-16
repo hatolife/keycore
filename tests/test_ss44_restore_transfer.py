@@ -54,7 +54,7 @@ def exercise(executable):
                     page.add_script_tag(content=script)
                 for name in ['manager-history-transfer.js', 'manager-history-restore.js']:
                     page.add_script_tag(path=str(ROOT / 'configurator' / name))
-                incoming_file = page.evaluate('''async ([generation,session,original,incoming,pw])=>{
+                incoming_file, previous = page.evaluate('''async ([generation,session,original,incoming,pw])=>{
                     const encode=b=>btoa(String.fromCharCode(...b));
                     const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
                     const request=async(op,b=[])=>bytes(await fixture(op,encode(b)));
@@ -88,26 +88,34 @@ def exercise(executable):
                         }catch(_){failed=true;}
                         if(!failed||issued)throw Error('ambiguous source accepted');
                     }
-                    const prior=await complete(proof,1,add.encryptPrevious);
-                    await request('prove',prior);prior.fill(0);
+                    const proofFor=source=>({encryptPrevious:source.encryptPrevious,
+                        verify:async b=>{await request('prove',b);return true;}});
                     const client=createHistoryRestoreClient(request,async attempt=>{
                         const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,attempt,true);
                         await request('authenticate',b);b.fill(0);return true;
                     });
                     const ui=mountHistoryRestoreFromBackup(document.querySelector('main'),client,1,rows,{
                         cryptoAdapter:RecoveryCrypto,isCurrent:(r,d)=>r===1&&d===0,
-                        encryptEntry:add.encryptEntry},()=>add.clear());
+                        encryptEntry:add.encryptEntry,backupProof:proofFor(add)},()=>add.clear());
                     window.doWhole=async current=>{
                         ui.clear();add.clear();
                         const all=transfer(2,true),backup=await encrypt(current);
-                        const before=await complete(backup,2,all.encryptPrevious);
-                        await request('prove',before);before.fill(0);
-                        const after=await complete(proof,2,all.encryptEntry);
-                        await request('whole-prepare',after);after.fill(0);
-                        all.clear();backup.fill(0);proof.fill(0);cipher.fill(0);
-                        return grants.length===5&&grants.every(g=>g.every(v=>v===0));
+                        const replacement=createHistoryRestoreClient(request,async attempt=>{
+                            const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,attempt,true);
+                            await request('authenticate',b);b.fill(0);return true;
+                        });
+                        const active=RecoveryBackup.deviceHistory(current.sections.keyboard,false).items
+                            .map(x=>({id:x.id,name:x.name,flags:+x.profile+2*x.active+4*x.protected+8*x.recovery_required}));
+                        const page=mountHistoryRestoreFromBackup(document.querySelector('main'),replacement,2,active,{
+                            cryptoAdapter:RecoveryCrypto,isCurrent:(r,d)=>r===2&&d===0,
+                            whole:true,encryptEntry:all.encryptEntry,backupProof:proofFor(all)},()=>all.clear());
+                        window.finishWhole=()=>{
+                            page.clear();all.clear();backup.fill(0);proof.fill(0);cipher.fill(0);
+                            return grants.length===5&&grants.every(g=>g.every(v=>v===0));
+                        };
+                        return [encode(proof),encode(backup)];
                     };
-                    return encode(cipher);
+                    return [encode(cipher),encode(proof)];
                 }''', [generation, session, original, incoming, pw])
                 page.get_by_label('バックアップファイル').set_input_files(dict(
                     name='selection.pgp', mimeType='application/octet-stream', buffer=base64.b64decode(incoming_file)))
@@ -115,7 +123,15 @@ def exercise(executable):
                 page.get_by_label('復元元の世代ID').fill('10')
                 page.get_by_label('復元先', exact=True).select_option('0')
                 button = lambda name: page.get_by_role('button', name=name, exact=True)
-                button('復元候補を取得').click()
+                def prove(image):
+                    expect(button('復元候補を取得')).to_be_disabled()
+                    page.get_by_label('復帰用の暗号化ファイル').set_input_files(dict(
+                        name='prior.pgp', mimeType='application/octet-stream', buffer=base64.b64decode(image)))
+                    page.get_by_label('復帰用パスフレーズ').fill(pw)
+                    button('復元候補を取得').click()
+                    expect(page.get_by_label('復帰用パスフレーズ')).to_have_value('')
+                    expect(page.get_by_label('復帰用の暗号化ファイル')).to_have_value('')
+                prove(previous)
                 expect(page.get_by_role('status')).to_contain_text('差分を確認')
                 expect(page.get_by_label('復号用パスフレーズ')).to_have_value('')
                 expect(page.get_by_label('バックアップファイル')).to_have_value('')
@@ -131,8 +147,29 @@ def exercise(executable):
                 assert len(restored) == len(selected) and restored[80:] == selected[80:]
                 assert commands.count('commit') == 1
                 current = json.loads(export_device_history('keyboard', transact('snapshot')))
-                assert page.evaluate('v=>doWhole(v)', current)
-                transact('whole-commit')
+                source, previous = page.evaluate('v=>doWhole(v)', current)
+                expect(page.get_by_label('復元元の世代ID')).to_have_count(0)
+                page.get_by_label('バックアップファイル').set_input_files(dict(
+                    name='whole.pgp', mimeType='application/octet-stream', buffer=base64.b64decode(source)))
+                page.get_by_label('復号用パスフレーズ').fill(pw)
+                expect(button('復元候補を取得')).to_be_disabled()
+                page.get_by_label('復元先', exact=True).select_option('all')
+                prove(previous)
+                expect(page.get_by_role('status')).to_contain_text('差分を確認')
+                expect(page.get_by_label('復号用パスフレーズ')).to_have_value('')
+                expect(page.get_by_label('バックアップファイル')).to_have_value('')
+                expect(page.get_by_role('list')).to_contain_text('削除：')
+                expect(button('再認証')).to_be_disabled()
+                page.get_by_role('checkbox').check()
+                button('再認証').click()
+                expect(button('物理承認後に確定')).to_be_enabled()
+                transact('physical')
+                button('物理承認後に確定').click()
+                button('結果確認').click()
+                expect(page.get_by_role('status')).to_contain_text('保存完了')
+                assert commands.count('whole') == 3 and commands.count('commit') == 2
+                assert page.evaluate('finishWhole()')
+                transact('whole-result')
                 browser.close()
                 assert child.wait(timeout=15) == 0
         finally:
