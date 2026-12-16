@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 import sys
@@ -24,7 +25,7 @@ class VialBrowserTest(unittest.TestCase):
 			source.write_text(json.dumps(data),encoding='utf-8')
 			order.write_text(json.dumps([[0,1],[0,0]]),encoding='utf-8')
 			original=source.read_bytes()
-			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+			browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 			page=browser.new_page(accept_downloads=True)
 			errors=[]
 			page.on('pageerror',lambda e:errors.append(str(e)))
@@ -60,7 +61,7 @@ class VialBrowserTest(unittest.TestCase):
 			source=Path(tmp)/'layout.vil'
 			data={'version':1,'layout':[[['TD(0)','TD(2)','KC_A']]],'tap_dance':[['KC_A','KC_B','KC_C','KC_NO',175]]}
 			source.write_text(json.dumps(data),encoding='utf-8')
-			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+			browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 			page=browser.new_page()
 			page.set_content((ROOT/'configurator/vial-import.html').read_text(encoding='utf-8'))
 			page.locator('#source').set_input_files(str(source))
@@ -84,7 +85,7 @@ class VialBrowserTest(unittest.TestCase):
 			source.write_text(json.dumps(data),encoding='utf-8')
 			order.write_text(json.dumps(mapping),encoding='utf-8')
 			original=source.read_bytes(),order.read_bytes()
-			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+			browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 			page=browser.new_page(accept_downloads=True)
 			errors=[]
 			page.on('pageerror',lambda e:errors.append(str(e)))
@@ -114,7 +115,7 @@ class VialBrowserTest(unittest.TestCase):
 
 	def test_ss44_history_rejections(self):
 		with sync_playwright() as pw:
-			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+			browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 			page=browser.new_page()
 			page.set_content((ROOT/'configurator/vial-import.html').read_text(encoding='utf-8'))
 			page.locator('#history').check()
@@ -139,7 +140,7 @@ class VialBrowserTest(unittest.TestCase):
 
 	def test_complete_import(self):
 		with sync_playwright() as pw:
-			browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+			browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 			page=browser.new_page(accept_downloads=True)
 			errors=[]
 			page.on('pageerror',lambda e:errors.append(str(e)))

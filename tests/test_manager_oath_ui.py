@@ -1,4 +1,5 @@
 """生成OATH画面の実DOMと秘密の寿命を検査する。実機・外部通信は使用しない。"""
+import os
 import base64
 import hashlib
 from pathlib import Path
@@ -14,7 +15,7 @@ expect.set_options(timeout=2000)
 class ManagerOathUiTest(unittest.TestCase):
 	def test_generated_pages(self):
 		with sync_playwright() as pw:
-			browser = pw.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None, args=['--no-sandbox'])
+			browser = pw.chromium.launch(executable_path=(os.environ.get('KEYCORE_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None)), args=['--no-sandbox'])
 			for name in ('oath', 'full'):
 				with self.subTest(page=name):
 					page = browser.new_page()

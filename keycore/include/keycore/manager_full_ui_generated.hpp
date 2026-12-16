@@ -3,7 +3,7 @@
 namespace keycore { namespace manager_full_ui_detail {
 static constexpr char after[]=R"HTML("><title>KeyCore Secure Manager</title></head><body><main><h1>KeyCore Secure Manager</h1><div id="editor"></div><div id="oath"></div><div id="passkeys"></div><div id="inventory"></div></main><script>'use strict';
 // Secure専用。ブラウザの状態は表示制御にだけ使用し、本体の権限判定を代替しない。
-function mountOwner(root,csrf,{beforeOperation=()=>{},vaultUnlocked=()=>{},oathControls=false,openPasskeys=null,openInventory=null,openHistoryRestore=null}={}){
+function mountOwner(root,csrf,{beforeOperation=()=>{},vaultUnlocked=()=>{},oathControls=false,openPasskeys=null,openInventory=null,openHistoryRestore=null,enableChange=null}={}){
 	const doc=root.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
 	const password=el('input'),recovery=el('input'),token=el('pre'),status=el('p');
 	password.type=recovery.type='password';password.autocomplete=recovery.autocomplete='off';password.maxLength=128;recovery.maxLength=64;status.setAttribute('role','status');
@@ -12,13 +12,17 @@ function mountOwner(root,csrf,{beforeOperation=()=>{},vaultUnlocked=()=>{},oathC
 	const passkeyIndex=buttons.length;if(openPasskeys)buttons.push(el('button','パスキー管理へ'));
 	const inventoryIndex=buttons.length;if(openInventory)buttons.push(el('button','認証情報台帳へ'));
 	const restoreIndex=buttons.length;if(typeof openHistoryRestore==='function')buttons.push(el('button','履歴の復元へ'));
+	const changeIndex=buttons.length;
+	const change=enableChange?enableChange(el,buttons):null;
 	for(const b of buttons)b.type='button';
-	root.append(el('p','初回登録は未登録機器専用です。復旧では既存復旧キーと新パスフレーズが必要です。復旧キーは安全な場所へ保管してください。'),el('label','専用パスフレーズ'),password,el('label','復旧キー（64桁の16進数）'),recovery,token,...buttons,status);
-	let stage='idle',id=null,busy=false,closed=false,controller=null,loginPassword=null,recovering=false,vaultOpen=false,statusOnly=false,passkeyPanel=null,inventoryPanel=null,restorePanel=null,restoreEpoch=0;
+	const passwordLabel=el('label','専用パスフレーズ');
+	root.append(el('p','初回登録は未登録機器専用です。復旧では既存復旧キーと新パスフレーズが必要です。復旧キーは安全な場所へ保管してください。'),passwordLabel,password,el('label','復旧キー（64桁の16進数）'),recovery,token,...buttons,status);
+	if(change)root.insertBefore(change.fields,passwordLabel);
+	let stage='idle',id=null,busy=false,closed=false,controller=null,loginPassword=null,recovering=false,changing=false,vaultOpen=false,statusOnly=false,passkeyPanel=null,inventoryPanel=null,restorePanel=null,restoreEpoch=0;
 	const trusted=location.protocol==='https:'&&window.isSecureContext===true&&/^[0-9a-f]{32}$/.test(csrf);
-	function erase(){password.value=recovery.value=token.textContent='';}
+	function erase(){if(change)change.erase();password.value=recovery.value=token.textContent='';}
 	function forget(){erase();if(id)id.fill(0);id=null;statusOnly=false;}
-	function sync(){const allowed=statusOnly?[4]:{idle:[0,6,9,10],start:[1,5],recoverStart:[11,5],trial:[4,5],token:[12,5],recovery:[2,5],final:[3,5],queued:[4,5],owner:[7,8,9],unknown:[9]}[stage]||[];if(oathControls&&!statusOnly&&stage==='owner'&&!vaultOpen)allowed.push(13,14);if(openPasskeys&&!statusOnly&&stage==='owner')allowed.push(passkeyIndex);if(openInventory&&!statusOnly&&stage==='owner'&&vaultOpen)allowed.push(inventoryIndex);if(typeof openHistoryRestore==='function'&&!statusOnly&&stage==='owner')allowed.push(restoreIndex);buttons.forEach((b,i)=>b.disabled=!trusted||closed||busy||!allowed.includes(i));password.disabled=!trusted||closed||busy||statusOnly||!['idle','start','recoverStart','owner'].includes(stage);recovery.disabled=!trusted||closed||busy||statusOnly||!['recoverStart','recovery'].includes(stage);}
+	function sync(){const allowed=statusOnly?[4]:{idle:[0,6,9,10],start:[1,5],recoverStart:[11,5],changeStart:[changeIndex+1,5],trial:[4,5],token:[12,5],recovery:[2,5],final:[3,5],queued:[4,5],owner:[7,8,9],unknown:[9]}[stage]||[];if(change){if(!statusOnly&&stage==='owner')allowed.push(changeIndex);change.sync(stage==='changeStart',trusted&&!closed&&!busy&&!statusOnly);passwordLabel.hidden=password.hidden=stage==='changeStart';}if(oathControls&&!statusOnly&&stage==='owner'&&!vaultOpen)allowed.push(13,14);if(openPasskeys&&!statusOnly&&stage==='owner')allowed.push(passkeyIndex);if(openInventory&&!statusOnly&&stage==='owner'&&vaultOpen)allowed.push(inventoryIndex);if(typeof openHistoryRestore==='function'&&!statusOnly&&stage==='owner')allowed.push(restoreIndex);buttons.forEach((b,i)=>b.disabled=!trusted||closed||busy||!allowed.includes(i));password.disabled=!trusted||closed||busy||statusOnly||!['idle','start','recoverStart','owner'].includes(stage);recovery.disabled=!trusted||closed||busy||statusOnly||!['recoverStart','recovery'].includes(stage);}
 	async function post(op,body,size){
 		const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),120000);
 		try{if(closed)throw Error('closed');const r=await fetch('/api/v1/'+op,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:c.signal});if(closed||c.signal.aborted||!r.ok||r.headers.get('Content-Type')!=='application/octet-stream'||r.headers.get('Content-Length')!==String(size))throw Error('request failed');const data=new Uint8Array(await r.arrayBuffer());if(closed||c.signal.aborted||data.length!==size){data.fill(0);throw Error('response failed');}return data;}finally{clearTimeout(timer);controller=null;body.fill(0);}
@@ -26,13 +30,13 @@ function mountOwner(root,csrf,{beforeOperation=()=>{},vaultUnlocked=()=>{},oathC
 	const empty=()=>new Uint8Array(0),validId=b=>b.some(Boolean),replaceId=b=>{if(id)id.fill(0);id=b;};
 	function pass(){const b=new TextEncoder().encode(password.value);password.value='';if(b.length<8||b.length>128){b.fill(0);throw Error('password length');}return b;}
 	function recoveryInput(){const text=recovery.value;recovery.value='';token.textContent='';if(!/^[0-9a-fA-F]{64}$/.test(text))throw Error('recovery format');return Uint8Array.from(text.match(/../g),s=>parseInt(s,16));}
-	const operation=name=>'owner-'+(recovering?'recovery':'enrollment')+'-'+name;
+	const operation=name=>'owner-'+(changing?'change':recovering?'recovery':'enrollment')+'-'+name;
 	function joined(prefix,secret){const b=new Uint8Array(prefix.length+secret.length);b.set(prefix);b.set(secret,prefix.length);secret.fill(0);return b;}
 	function run(i,fn,canPoll=false){buttons[i].onclick=async()=>{if(buttons[i].disabled)return;busy=true;sync();try{vaultOpen=false;beforeOperation(i);await fn();}catch(e){if(closed)return;if(canPoll&&id&&['trial','queued','cancelUnknown'].includes(stage)){erase();statusOnly=true;status.textContent='保存結果未確認。自動再送しません。結果確認だけを再試行できます。確認できない場合は再接続してください。';}else{forget();stage='unknown';status.textContent='結果未確認、または拒否されました。自動再送しません。本体状態を確認して再接続してください。';}}finally{busy=false;sync();}};}
-	run(0,async()=>{forget();recovering=false;replaceId(await post('owner-enrollment-prepare',empty(),8));if(!validId(id))throw Error('id');stage='start';status.textContent='本体で最初の物理承認を行い、パスフレーズを入力してください。';});
+	run(0,async()=>{forget();changing=false;recovering=false;replaceId(await post('owner-enrollment-prepare',empty(),8));if(!validId(id))throw Error('id');stage='start';status.textContent='本体で最初の物理承認を行い、パスフレーズを入力してください。';});
 	run(1,async()=>{const data=await post('owner-enrollment-begin',joined(id,pass()),32);try{token.textContent=Array.from(data,x=>x.toString(16).padStart(2,'0')).join('');}finally{data.fill(0);}stage='recovery';status.textContent='復旧キーを保管し、確認欄へ再入力してください。';});
 	run(2,async()=>{const b=recoveryInput();erase();const next=await post(operation('confirm'),joined(id,b),8);if(!validId(next)||next.every((x,i)=>x===id[i])){next.fill(0);throw Error('id');}replaceId(next);stage='final';status.textContent='本体で二度目の物理承認を行ってください。';});
-	function result(b){const r=b[0];b.fill(0);if(r===1){if(stage!=='trial')stage='queued';status.textContent='処理中。結果を確認してください。';return;}if(r===5&&recovering&&stage==='trial'){statusOnly=false;stage='token';status.textContent='新復旧キーを取得してください。';return;}forget();if(r===2){stage='idle';status.textContent=recovering?'復旧完了。新パスフレーズでログインしてください。':'登録完了。別途ログインしてください。';}else if(r===3){stage='idle';status.textContent=recovering?'復旧中断。試行回数が消費された可能性があります。':'登録中断。';}else{stage='unknown';status.textContent='保存結果未確認。本体状態を確認して再接続してください。';}}
+	function result(b){const r=b[0];b.fill(0);if(r===1){if(stage!=='trial')stage='queued';status.textContent='処理中。結果を確認してください。';return;}if(r===5&&(recovering||changing)&&stage==='trial'){statusOnly=false;stage='token';status.textContent='新復旧キーを取得してください。';return;}forget();if(r===2){stage='idle';status.textContent=changing?'変更完了。旧パスフレーズと旧復旧キーは失効しました。新しいパスフレーズでログインしてください。':recovering?'復旧完了。新パスフレーズでログインしてください。':'登録完了。別途ログインしてください。';}else if(r===3){stage='idle';status.textContent=changing?'変更中断。試行回数が消費された可能性があります。再度ログインしてください。':recovering?'復旧中断。試行回数が消費された可能性があります。':'登録中断。';}else{stage='unknown';status.textContent='保存結果未確認。本体状態を確認して再接続してください。';}}
 	run(3,async()=>{stage='queued';result(await post(operation('commit'),id.slice(),1));},true);
 	run(4,async()=>result(await post(operation('status'),id.slice(),1)),true);
 	run(5,async()=>{erase();stage='cancelUnknown';const b=await post(operation('cancel'),id.slice(),1);if(b[0]!==3){b.fill(0);throw Error('cancel');}result(b);},true);
@@ -40,9 +44,21 @@ function mountOwner(root,csrf,{beforeOperation=()=>{},vaultUnlocked=()=>{},oathC
 	run(7,async()=>{await post('vault-unlock',pass(),0);status.textContent='保存庫解除の応答を確認しました。';vaultUnlocked();vaultOpen=true;});
 	run(8,async()=>{erase();await post('vault-lock',empty(),0);status.textContent='保存庫ロックの応答を確認しました。';});
 	run(9,async()=>{forget();await post('owner-logout',empty(),0);stage='idle';status.textContent='ログアウト応答を確認しました。';});
-	run(10,async()=>{forget();recovering=true;replaceId(await post(operation('prepare'),empty(),8));if(!validId(id))throw Error('id');stage='recoverStart';status.textContent='本体で最初の物理承認を行い、旧復旧キーと新パスフレーズを入力してください。';});
+	run(10,async()=>{forget();changing=false;recovering=true;replaceId(await post(operation('prepare'),empty(),8));if(!validId(id))throw Error('id');stage='recoverStart';status.textContent='本体で最初の物理承認を行い、旧復旧キーと新パスフレーズを入力してください。';});
 	run(11,async()=>{const old=recoveryInput();try{const b=pass();try{const body=new Uint8Array(40+b.length);body.set(id);body.set(old,8);body.set(b,40);stage='trial';result(await post(operation('begin'),body,1));}finally{b.fill(0);}}finally{old.fill(0);}},true);
 	run(12,async()=>{const data=await post(operation('token'),id.slice(),32);try{token.textContent=Array.from(data,x=>x.toString(16).padStart(2,'0')).join('');}finally{data.fill(0);}stage='recovery';status.textContent='新復旧キーを保管し、確認欄へ再入力してください。旧復旧キーは保存完了まで保管してください。';});
+	if(change){
+		run(changeIndex,async()=>{
+			forget();changing=true;recovering=false;
+			replaceId(await post(operation('prepare'),empty(),8));if(!validId(id))throw Error('id');
+			stage='changeStart';
+			status.textContent='本体で最初の物理承認を行い、現在のパスフレーズと新しいパスフレーズを入力してください。復旧キーも更新します。';
+		});
+		run(changeIndex+1,async()=>{
+			const body=change.collect(id,status);if(!body)return;
+			erase();stage='trial';result(await post(operation('begin'),body,1));
+		},true);
+	}
 	// 保存庫ロック中も所有者セッションだけで物理OTPを停止できる。旧サービスで未対応の場合も所有者画面を維持する。
 	if(oathControls){
 		async function feature(lock){
@@ -1104,39 +1120,184 @@ function mountInventoryManager(root,client,render=renderRecoveryInventory,onBusy
 	return {clear};
 }
 // 本体の限定台帳経路へ接続する。再送せず、終了時に通信を中止する。
-function createInventoryHttpRequest(csrf){
+function createInventoryHttpRequest(csrf,actions=false){
 	if(globalThis.location?.protocol!=='https:'||!globalThis.isSecureContext||typeof csrf!=='string'||!/^[0-9a-f]{32}$/.test(csrf)){throw Error('Secure Manager required');}
+	const formats=actions===true?new Map([
+		['/api/v1/inventory-import-prepare',[17,8]],['/api/v1/inventory-recheck-prepare',[37,8]],
+		['/api/v1/inventory-action-auth-begin',[8,4]],['/api/v1/inventory-action-cancel',[8,0]],['/api/v1/inventory-action-commit',[8,0]],
+	]):null;
 	let pending=null;
 	async function request(path,body){
+		const format=formats?.get(path);
 		const read=path==='/api/v1/inventory-read',edit=path==='/api/v1/inventory-metadata-edit';
-		if(pending||!(body instanceof Uint8Array)||!(read&&body.length===0||edit&&body.length>=40&&body.length<=2600)){throw Error('Invalid request');}
+		if(pending||!(body instanceof Uint8Array)||!(read&&body.length===0||edit&&body.length>=40&&body.length<=2600||format&&body.length===format[0])){throw Error('Invalid request');}
 		const controller=new AbortController();pending=controller;const timer=setTimeout(()=>controller.abort(),120000);
 		try{
 			const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-KeyCore-CSRF':csrf},body,credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',signal:controller.signal});
 			const length=r.headers.get('Content-Length'),size=Number(length);
-			if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||!(read&&size>=5&&size<=4100||edit&&size===0)){throw Error('Invalid response');}
+			if(controller.signal.aborted||r.status!==200||r.headers.get('Content-Type')!=='application/octet-stream'||!length||!/^(0|[1-9][0-9]{0,3})$/.test(length)||!(read&&size>=5&&size<=4100||edit&&size===0||format&&size===format[1])){throw Error('Invalid response');}
 			const data=new Uint8Array(await r.arrayBuffer());if(controller.signal.aborted||data.length!==size){data.fill(0);throw Error('Invalid response');}return data;
 		}finally{clearTimeout(timer);pending=null;body.fill(0);}
 	}
 	request.abort=()=>{if(pending)pending.abort();};return request;
 }
 // 台帳を閉じるまで所有者操作と他の機能画面を停止する。
-function mountInventoryPanel(root,csrf,onClose){
+function mountInventoryPanel(root,csrf,onClose,openActions=null){
 	const doc=root.ownerDocument,close=doc.createElement('button'),content=doc.createElement('div');close.type='button';close.textContent='所有者画面に戻る';let active=true;
 	const client=createInventoryManager(createInventoryHttpRequest(csrf),RecoveryBackup.decodeInventory);
-	const manager=mountInventoryManager(content,client,renderRecoveryInventory,busy=>{close.disabled=busy;});
+	const actions=doc.createElement('button');actions.type='button';actions.textContent='本体のパスキーを台帳に取り込む・再照合する';
+	const setBusy=busy=>{close.disabled=actions.disabled=busy;};
+	let manager=mountInventoryManager(content,client,renderRecoveryInventory,setBusy);
 	root.replaceChildren(close,content);close.onclick=()=>{if(active&&!close.disabled)onClose();};
+	if(typeof openActions==='function'){
+		root.insertBefore(actions,content);
+		actions.onclick=()=>{
+			if(!active||actions.disabled||!root.contains(actions)){return;}
+			manager.clear();actions.remove();manager=openActions(content,csrf,setBusy);
+		};
+	}
 	return {clear(){active=false;manager.clear();root.replaceChildren();}};
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createInventoryManager,mountInventoryManager,createInventoryHttpRequest,mountInventoryPanel};}
+// Secureの全機能評価画面専用。CTAP PIN と所有者の再認証は別。通信結果を自動再送しない。
+function mountInventoryActions(root,csrf,setBusy){
+	const doc=root.ownerDocument,make=(tag,text='')=>{const node=doc.createElement(tag);node.textContent=text;return node;};
+	const button=text=>{const b=make('button',text);b.type='button';return b;};
+	const field=name=>{const x=make('input');x.type='password';x.autocomplete='off';x.setAttribute('aria-label',name);return x;};
+	const section=make('section'),pin=field('台帳取得用CTAP PIN'),load=button('認証して本体と台帳を取得'),status=make('p'),rows=make('div'),form=make('div');
+	const request=createInventoryHttpRequest(csrf,true),cm=createPasskeyHttpRequest(csrf,true);
+	const inventory=createInventoryManager(request,RecoveryBackup.decodeInventory);
+	const catalog=createPasskeyManager(cm,()=>false,()=>false);
+	const encoder=new TextEncoder();
+	let active=true,busy=false,epoch=0,timer=null,answer=null,committing=false;
+	status.setAttribute('role','status');pin.maxLength=63;
+	section.append(make('h2','本体のパスキーと台帳の照合'),make('p','この認証器の検出可能なパスキーだけが対象です。秘密鍵は取り込まず、登録先の認証情報も変更しません。'),pin,load,status,rows,form);
+	root.replaceChildren(section);
+	function current(e){if(!active||epoch!==e)throw Error('Expired');}
+	function lock(value){busy=value;pin.disabled=load.disabled=value;setBusy(value);}
+	function reset(){
+		++epoch;clearTimeout(timer);pin.value='';rows.replaceChildren();
+		if(answer)answer(false);
+		form.replaceChildren();catalog.invalidate();inventory.invalidate();
+	}
+	function expire(){
+		if(!active)return;
+		reset();status.textContent=committing?'更新結果不明。再送せずに再取得してください。':'操作期限切れ。もう一度認証してください。';
+	}
+	function ask(password){
+		return new Promise(resolve=>{
+			const secret=field('台帳操作の所有者パスフレーズ'),ok=button(password?'所有者として再認証':'本体で承認したので確定'),cancel=button('操作を取り消す');
+			if(password){secret.maxLength=128;form.append(secret);}
+			else{form.append(make('p','本体でこの操作を物理承認してください。画面のボタンだけでは保存できません。'));}
+			form.append(ok,cancel);
+			const finish=value=>{if(answer!==finish)return;answer=null;secret.value='';form.replaceChildren();resolve(value);};
+			answer=finish;
+			cancel.onclick=()=>finish(false);
+			ok.onclick=()=>{if(!password||secret.value)finish(password?encoder.encode(secret.value):true);};
+			(password?secret:cancel).focus();
+		});
+	}
+	// 取得時の一覧世代と行を再読し、表示した全欄の一致を確認する。本体でもCMの内部IDに拘束する。
+	async function reselect(e,view,row){
+		const body=new Uint8Array(12),v=new DataView(body.buffer);v.setBigUint64(0,view,true);v.setUint32(8,row.index,true);
+		let reply;
+		try{
+			reply=await cm('/api/v1/passkeys-read',body);current(e);
+			const data=new DataView(reply.buffer,reply.byteOffset,reply.byteLength),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+			let at=0;
+			for(const field of ['rp','service','account','name']){
+				const n=data.getUint16(at,true);at+=2;
+				if(n>256||at+n>reply.length||decoder.decode(reply.subarray(at,at+n))!==row[field])throw Error('Changed');
+				at+=n;
+			}
+			if(at!==reply.length)throw Error('Invalid row');
+		}finally{body.fill(0);if(reply)reply.fill(0);}
+	}
+	async function operate(e,inv,cmView,row,adding,title){
+		let token,attempt,secret,auth,bytes,sent=false;
+		lock(true);rows.replaceChildren(title);form.replaceChildren();status.textContent='操作対象の再確認中';
+		try{
+			if(adding)await reselect(e,cmView.view,row);
+			current(e);
+			bytes=new Uint8Array(adding?17:37);const v=new DataView(bytes.buffer);
+			v.setUint32(0,inv.generation,true);
+			if(adding){v.setBigUint64(4,cmView.view,true);v.setUint32(12,row.index,true);}
+			else{bytes.set(encoder.encode(row.id),4);}
+			bytes[bytes.length-1]=1;
+			token=await request(adding?'/api/v1/inventory-import-prepare':'/api/v1/inventory-recheck-prepare',bytes);current(e);
+			if(!token.some(Boolean))throw Error('No target');
+			attempt=await request('/api/v1/inventory-action-auth-begin',token.slice());current(e);
+			if(!attempt.some(Boolean))throw Error('No challenge');
+			status.textContent='この1件について再認証してください。';
+			secret=await ask(true);current(e);
+			if(!secret||secret.length<8||secret.length>128)throw Error('Canceled');
+			auth=new Uint8Array(4+secret.length);auth.set(attempt);auth.set(secret,4);secret.fill(0);
+			const response=await cm('/api/v1/owner-authenticate',auth);
+			if(response.length){response.fill(0);throw Error('Denied');}current(e);
+			if(await ask(false)!==true)throw Error('Canceled');
+			current(e);sent=committing=true;status.textContent='台帳に保存中';
+			await request('/api/v1/inventory-action-commit',token.slice());current(e);
+			status.textContent=adding?'台帳に1件取り込みました。再取得して確認してください。':'台帳の状態を1件更新しました。再取得して確認してください。';
+		}catch(_){
+			if(!sent&&active&&e===epoch&&token){try{await request('/api/v1/inventory-action-cancel',token.slice());}catch(_){}}
+			if(active&&e===epoch)status.textContent=sent?'更新結果不明。再送せずに再取得してください。':'操作を中止しました。再取得してください。';
+		}finally{
+			for(const data of [token,attempt,secret,auth,bytes])if(data)data.fill(0);
+			committing=false;if(active){reset();lock(false);}
+		}
+	}
+	function display(e,inv,cmView){
+		function line(row,adding,position){
+			const p=make('p'),choose=button(adding?'取込対象に選択':'再照合対象に選択');
+			const label=()=>[adding?row.rp:row.rp_id,row.service,row.account,adding?row.name:row.display_label].map(x=>make('bdi',x||'—'));
+			const describe=node=>{node.append(make('bdi',String(position+1)+'. '));for(const part of label())node.append(part,doc.createTextNode(' / '));};
+			describe(p);
+			if(!adding)p.append(make('span',row.presence==='present'?'取得時に存在':'不明'));
+			p.append(choose);rows.append(p);
+			choose.onclick=()=>{
+				if(!active||busy||epoch!==e||!rows.contains(choose))return;
+				const title=make('p',adding?'取込対象：':'再照合対象：');describe(title);
+				const label=make('label'),check=make('input'),go=button(adding?'台帳に取り込む':'本体と再照合する');
+				check.type='checkbox';go.disabled=true;label.append(check,doc.createTextNode(' 上記の1件を確認しました'));
+				check.onchange=()=>{go.disabled=!check.checked;};
+				const warning=make('p',adding?'この公開情報を台帳に追加します。':'本体から見つからない場合は不明に変更します。サービス側の削除とは見なしません。');
+				form.replaceChildren(title,warning,label,go);
+				go.onclick=()=>{if(active&&!busy&&epoch===e&&check.checked&&form.contains(go))operate(e,inv,cmView,row,adding,title);};
+			};
+		}
+		rows.append(make('h3','本体のパスキー'));
+		for(const row of cmView.rows)line(row,true,row.index);
+		rows.append(make('h3','台帳から再照合'));
+		for(const [index,item] of inv.inventory.items.entries()){
+			if(item.kind==='fido2-discoverable'&&item.source==='device'&&['present','unknown'].includes(item.presence))line(item,false,index);
+		}
+	}
+	load.onclick=async()=>{
+		if(!active||busy||!pin.value)return;
+		let value=pin.value;reset();lock(true);const e=epoch;status.textContent='認証中';
+		try{
+			const auth=catalog.authenticate(value);value='';
+			if(!await auth)throw Error('No grant');
+			current(e);timer=setTimeout(expire,115000);
+			const cmView=await catalog.refresh();current(e);
+			const inv=await inventory.refresh();current(e);
+			if(!inv||!cmView)throw Error('No view');
+			display(e,inv,cmView);status.textContent='本体と台帳を取得しました。';
+		}catch(_){if(active&&e===epoch){reset();status.textContent='取得できませんでした。保存庫の解除、CTAP PINと試行制限を確認してください。';}}
+		finally{value='';if(active)lock(false);}
+	};
+	function clear(){active=false;reset();root.replaceChildren();doc.defaultView?.removeEventListener('pagehide',clear);}
+	doc.defaultView?.addEventListener('pagehide',clear);
+	return {clear};
+}
 const csrf=document.querySelector('meta[name=keycore-csrf]').content,inventoryRoot=document.getElementById('inventory');
 const passkeyRoot=document.getElementById('passkeys');
 const oathRoot=document.getElementById('oath');
 let oathPanel=null;
 function clearOath(){if(oathPanel){oathPanel.clear();oathPanel=null;}}
-const editor=mountOwner(document.getElementById('editor'),csrf,{openInventory:close=>mountInventoryPanel(inventoryRoot,csrf,close),openPasskeys:close=>mountPasskeyPanel(passkeyRoot,csrf,close),oathControls:true,beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));}});
+const editor=mountOwner(document.getElementById('editor'),csrf,{openInventory:close=>mountInventoryPanel(inventoryRoot,csrf,close,mountInventoryActions),openPasskeys:close=>mountPasskeyPanel(passkeyRoot,csrf,close),oathControls:true,beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));}});
 window.addEventListener('pagehide',()=>editor.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});
 </script></body></html>)HTML";
-static constexpr char hash[]="JjU3+NmtESoJqyJQopS7sJpflWtu+atTSHhUQdRlrHY=";
+static constexpr char hash[]="zKJEXZqCtAA85h+CBvz4C44Srm37FZPngn+TPiacJHM=";
 }}

@@ -1,3 +1,4 @@
+import os
 import struct
 import tempfile
 import unittest
@@ -13,7 +14,7 @@ class ConfiguratorTest(unittest.TestCase):
             path=Path(tmp)/'input.kckm'
             data=struct.pack('<4sBBHI',b'KCKM',1,2,2,7)+bytes([4,0,0,0,5,0,0,0,0,0,0,2,6,0,1,1])
             path.write_bytes(data+struct.pack('<I',zlib.crc32(data)))
-            browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
             page=browser.new_page(accept_downloads=True)
             errors=[]
             page.on('pageerror',lambda e:errors.append(str(e)))
@@ -49,7 +50,7 @@ class ConfiguratorTest(unittest.TestCase):
             path=Path(tmp)/'input.kckm'
             data=struct.pack('<4sBBHI',b'KCKM',1,2,2,7)+bytes([0x8a,0,0,0,200,0,0,0,0,0,0,2,6,0,1,1])
             path.write_bytes(data+struct.pack('<I',zlib.crc32(data)))
-            browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
             page=browser.new_page(accept_downloads=True)
             page.set_content((root/'configurator/index.html').read_text())
             page.locator('#file').set_input_files(str(path))
@@ -93,7 +94,7 @@ class ConfiguratorTest(unittest.TestCase):
             path=Path(tmp)/'ss44.kckm'
             data=struct.pack('<4sBBHI',b'KCKM',1,5,44,0x53533434)+bytes([4,0,0,0])*220
             path.write_bytes(data+struct.pack('<I',zlib.crc32(data)))
-            browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
             page=browser.new_page(accept_downloads=True,viewport={'width':600,'height':900})
             errors=[]
             page.on('pageerror',lambda e:errors.append(str(e)))

@@ -40,17 +40,35 @@ async function main() {
 	const item = { id, kind: 'u2f', device: 'lost', service: 'example.invalid', rp_id: 'example.invalid',
 		account: 'same', comment: '', source: 'user', presence: 'unknown', pin_configured: null,
 		recovery: 'pending', times, display_label: '' };
-	const inventory = { version: 3, items: [item], replacements: {} };
+	let inventory = { version: 3, items: [item], replacements: {} };
+	let crypto = RecoveryCrypto, codec = RecoveryBackup;
+	if (process.argv[2] === '--native') {
+		const fixture = spawnSync(process.argv[3], ['--synthetic-inventory'], { encoding: 'utf8', maxBuffer: 4096 });
+		assert.equal(fixture.status, 0, 'Native inventory service test failed');
+		inventory = JSON.parse(fixture.stdout);
+		assert.deepEqual(Object.keys(inventory).sort(), ['device_ids', 'items', 'replacements', 'version']);
+		assert.equal(inventory.version, 4);
+		assert.equal(inventory.items.length, 1);
+		assert.equal(inventory.items[0].id, id);
+		assert.equal(inventory.device_ids[id], 'kc1-00112233445566778899aabbccddeeff');
+		crypto = RecoveryCrypto.offline;
+		codec = RecoveryBackup.offline;
+	}
 	const sections = { inventory };
 	const passphrase = 'KeyCore-test-only-progress-password';
 	const plain = new TextEncoder().encode(JSON.stringify({ version: 1, sections }));
 	const buffers = [plain];
 	try {
-		const backup = await RecoveryCrypto.encrypt(plain, [], passphrase);
+		if (inventory.version === 4) {
+			assert.throws(() => RecoveryBackup.decode(plain));
+			await assert.rejects(RecoveryCrypto.encrypt(plain, [], passphrase));
+		}
+		const backup = await crypto.encrypt(plain, [], passphrase);
 		buffers.push(backup);
-		const decoded = await RecoveryCrypto.decrypt(backup, 'passphrase', passphrase);
+		const decoded = await crypto.decrypt(backup, 'passphrase', passphrase);
 		buffers.push(decoded);
-		const savedInventory = RecoveryBackup.decode(decoded).sections.inventory;
+		const savedInventory = codec.decode(decoded).sections.inventory;
+		assert.deepEqual(JSON.parse(JSON.stringify(savedInventory)), inventory);
 		const states = new Map([[id, 'checking']]);
 		const progress = await RecoveryRevocationProgress.encode(savedInventory, states);
 		buffers.push(progress);
@@ -64,7 +82,7 @@ async function main() {
 		const restored = await RecoveryCrypto.decryptProgress(ciphertext, passphrase);
 		buffers.push(restored);
 		assert.deepEqual(await RecoveryRevocationProgress.restore(savedInventory, restored), states);
-		const different = { ...inventory, items: [{ ...item, device: 'other' }] };
+		const different = { ...inventory, items: [{ ...inventory.items[0], device: 'other' }] };
 		await assert.rejects(RecoveryRevocationProgress.restore(different, restored));
 	} finally {
 		for (const buffer of buffers) {

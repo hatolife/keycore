@@ -20,6 +20,14 @@ async function main(){
 	for(const copy of [{...inventory,items:inventory.items.slice().reverse()},{...inventory,items:inventory.items.map(i=>({...i,device:'different'}))}]){await assert.rejects(progress.restore(copy,encoded));}
 	for(const state of ['pending','invalid']){await assert.rejects(progress.encode(inventory,new Map([[id(1),state]])));}
 	await assert.rejects(progress.encode(inventory,new Map([[id(3),'confirmed']])));await assert.rejects(progress.encode(inventory,new Map([[id(4),'checking']])));
+	// v4の対応表を含む台帳全体に進捗を拘束する。表示範囲で保存対象を切り捨てない。
+	const a='kc1-00112233445566778899aabbccddeeff',b='kc1-00112233445566778899aabbccddee00';
+	const v4={...inventory,version:4,device_ids:{[id(1)]:a,[id(2)]:b}};
+	const bound=await progress.encode(v4,states);
+	assert.deepEqual([...await progress.restore(v4,bound)],[[id(1),'checking'],[id(2),'confirmed']]);
+	assert.deepEqual(bound,await progress.encode(v4,new Map([...states].reverse())));
+	for(const copy of [inventory,{...v4,device_ids:{}},{...v4,device_ids:{[id(1)]:b,[id(2)]:a}},{...v4,device_ids:{...v4.device_ids,[id(3)]:a}},{...v4,device_ids:{[id(1)]:a}}]){await assert.rejects(progress.restore(copy,bound));}
+	await assert.rejects(progress.restore(v4,encoded));
 	console.log('Revocation progress codec PASS');
 }
 main().catch(error=>{console.error(error.message);process.exitCode=1;});

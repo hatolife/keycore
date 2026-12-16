@@ -24,7 +24,7 @@ class BuildWslTest(unittest.TestCase):
 from pathlib import Path
 if sys.argv[2] == '--compact-history':
     assert len(sys.argv) == 5 and sys.argv[1] == 'verify-history48-update'
-    assert Path(sys.argv[3]).read_text() in ('m4', 'm4-memory')
+    assert Path(sys.argv[3]).read_text() == 'm4'
     assert Path(sys.argv[4]).read_text() == '{}'
 else:
     assert len(sys.argv) == 4
@@ -32,14 +32,14 @@ else:
 		self.write('scripts/firmware-size.py', '''import sys
 from pathlib import Path
 assert len(sys.argv) == 6 and sys.argv[2:5] == ['--profile', 'history48', '--output']
-assert Path(sys.argv[1]).read_text() in ('m4', 'm4-memory')
+assert Path(sys.argv[1]).read_text() == 'm4'
 Path(sys.argv[5]).write_text('mock size')
 ''')
 		self.write('scripts/elf-size.py', '''import os, sys
 from pathlib import Path
 assert len(sys.argv) == 7 and sys.argv[2:4] == ['--require-runtime-stacks', '--match-history48-uf2'] and sys.argv[5] == '--output'
 assert Path(sys.argv[1]).read_text() == 'mock elf'
-assert Path(sys.argv[4]).read_text() in ('m4', 'm4-memory')
+assert Path(sys.argv[4]).read_text() == 'm4'
 if os.environ.get('MOCK_MIXED_FIRMWARE') == '1':
     sys.exit('UF2 load bytes do not match ELF')
 Path(sys.argv[6]).write_text('mock elf report')
@@ -85,10 +85,9 @@ set -eu
 if [ "${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}" = 1 ]; then
 	[ "$KEYCORE_SS44_NKRO_PREVIEW" = 1 ] && [ "$KEYCORE_SS44_COMBO_MACRO_PREVIEW" = 1 ] && [ "$KEYCORE_SS44_ONE_SHOT_OVERRIDE_PREVIEW" = 1 ] && [ "$KEYCORE_RUNTIME_STACK_EVALUATION" = 1 ] && [ "$KEYCORE_STACK_USAGE_REPORT" = 1 ] || exit 1
 	[ "${MOCK_FAIL:-0}" = 0 ] || exit 7
-	suffix=
 	payload=m4
-	case "${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}" in 0) ;; 1) suffix=-memory-evaluation; payload=m4-memory ;; *) exit 2 ;; esac
-	name="external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8$suffix-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
+	[ "${KEYCORE_RUNTIME_MEMORY_EVALUATION:-0}" = 0 ]
+	name="external-waveshare_rp2040_zero-integrated-unified-nkro-combo-macro-one-shot-override-compact-history-stack16-8-reserved-split-v2-ram-restore-approval-save-operation-tap-dance-history48-local-presence-manager-ncm"
 	mkdir -p "build/$name"
 	printf '%s' "$payload" > "build/$name/pico_fido.uf2"
 	if [ "${MOCK_BAD_MANIFEST:-0}" = 1 ]; then
@@ -105,12 +104,7 @@ if [ "${KEYCORE_SS44_COMPACT_HISTORY_PREVIEW:-0}" = 1 ]; then
 	printf 'mock elf report' > "build/$name/elf-size.json"
 	printf 'mock stack usage' > "build/$name/stack-usage.json"
 	printf 'mock revisions' > "build/$name/source-revisions.txt"
-	if [ "$payload" = m4-memory ]; then
-		elf=runtime-memory.elf
-		printf 'mock link hooks' > "build/$name/runtime-memory-sbrk.txt"
-	else
-		elf=firmware.elf
-	fi
+	elf=firmware.elf
 	printf 'mock elf' > "build/$name/$elf"
 	if [ "${MOCK_BAD_REPORT:-0}" = 1 ]; then printf bad > "build/$name/elf-size.json"; fi
 	if [ "${MOCK_MISSING_ELF:-0}" = 1 ]; then rm "build/$name/$elf"; fi
@@ -169,10 +163,8 @@ fi
 		self.assertEqual((latest/'keycore-pico-local-presence-evaluation.uf2').read_text(),'pico-integrated-local-presence')
 		self.assertTrue((latest/'keycore-ss44-initial-unified-evaluation.uf2').is_file())
 
-	def verify_m4_reports(self, latest, memory=False):
-		expected = {'history48-manifest.json', 'size.json', 'elf-size.json', 'stack-usage.json', 'source-revisions.txt'}
-		if memory: expected |= {'runtime-memory.elf', 'runtime-memory-sbrk.txt'}
-		else: expected.add('firmware.elf')
+	def verify_m4_reports(self, latest):
+		expected = {'history48-manifest.json', 'size.json', 'elf-size.json', 'stack-usage.json', 'source-revisions.txt', 'firmware.elf'}
 		files = {p.name for p in latest.iterdir() if p.is_file() and p.suffix != '.uf2'}
 		self.assertEqual(files, expected | {'SHA256SUMS', 'keycore-commit.txt', 'keycore-worktree-status.txt', 'source-paths.tsv'})
 		entries = dict(line.split('  ')[::-1] for line in (latest/'SHA256SUMS').read_text().splitlines())
@@ -196,40 +188,43 @@ fi
 		self.assertEqual(self.run_build('m4').returncode,7)
 		self.assertEqual(latest.resolve(),before)
 
-	def test_m4_memory(self):
+	def test_m4_memory_frozen(self):
 		result = self.run_build('m4-memory')
+		self.assertNotEqual(result.returncode,0)
+		self.assertFalse((self.root/'build/uf2/latest').exists())
+
+	def test_m4_manifest(self):
+		result = self.run_build('m4')
 		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 		latest = self.verify(1)
-		self.assertEqual((latest/'keycore-ss44-m4-unified-memory-evaluation.uf2').read_text(),'m4-memory')
-		self.verify_m4_reports(latest, memory=True)
+		self.verify_m4_reports(latest)
 		self.assertEqual((latest/'history48-manifest.json').read_text(),'{}')
 		subprocess.run(['sha256sum','-c','SHA256SUMS'],cwd=latest,check=True,capture_output=True)
 		before = latest.resolve()
 		self.env['MOCK_BAD_MANIFEST']='1'
 		# 集約先の衝突ではなくmanifestの検証で失敗することを確認する。
 		self.write('fake-bin/date', '#!/bin/sh\necho 20990101-000000\n', executable=True)
-		result = self.run_build('m4-memory')
+		result = self.run_build('m4')
 		self.assertNotEqual(result.returncode,0)
 		self.assertIn('AssertionError',result.stderr)
 		self.assertEqual(latest.resolve(),before)
 		self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
 
 	def test_m4_missing_or_inconsistent_report(self):
-		result = self.run_build('m4-memory')
+		result = self.run_build('m4')
 		self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 		latest = self.verify(1)
 		before = latest.resolve()
 		self.write('fake-bin/date', '#!/bin/sh\necho 20990101-000000\n', executable=True)
-		for mode in ('m4','m4-memory'):
-			for option, message in [('MOCK_MISSING_ELF','Missing or empty M4 report'),('MOCK_BAD_REPORT','M4 ELF report mismatch'),('MOCK_MIXED_FIRMWARE','UF2 load bytes do not match ELF')]:
-				with self.subTest(mode=mode,option=option):
-					self.env[option]='1'
-					result = self.run_build(mode)
-					del self.env[option]
-					self.assertNotEqual(result.returncode,0)
-					self.assertIn(message,result.stderr)
-					self.assertEqual(latest.resolve(),before)
-					self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
+		for option, message in [('MOCK_MISSING_ELF','Missing or empty M4 report'),('MOCK_BAD_REPORT','M4 ELF report mismatch'),('MOCK_MIXED_FIRMWARE','UF2 load bytes do not match ELF')]:
+			with self.subTest(option=option):
+				self.env[option]='1'
+				result = self.run_build('m4')
+				del self.env[option]
+				self.assertNotEqual(result.returncode,0)
+				self.assertIn(message,result.stderr)
+				self.assertEqual(latest.resolve(),before)
+				self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
 
 	def test_m4_rejects_stale_or_inconsistent_output(self):
 		result = self.run_build('m4')
@@ -237,16 +232,15 @@ fi
 		latest = self.verify(1)
 		before = latest.resolve()
 		self.write('fake-bin/date', '#!/bin/sh\necho 20990101-000000\n', executable=True)
-		for mode in ('m4','m4-memory'):
-			for option, message in [('MOCK_BAD_REVISION','M4 build revision mismatch'),('MOCK_MISSING_REVISION','Missing M4 build revision'),('MOCK_BAD_SIZE','M4 UF2 size report mismatch'),('MOCK_CHANGED_HEAD','KeyCore revision changed during build')]:
-				with self.subTest(mode=mode,option=option):
-					self.env[option]='1'
-					result = self.run_build(mode)
-					del self.env[option]
-					self.assertNotEqual(result.returncode,0)
-					self.assertIn(message,result.stderr)
-					self.assertEqual(latest.resolve(),before)
-					self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
+		for option, message in [('MOCK_BAD_REVISION','M4 build revision mismatch'),('MOCK_MISSING_REVISION','Missing M4 build revision'),('MOCK_BAD_SIZE','M4 UF2 size report mismatch'),('MOCK_CHANGED_HEAD','KeyCore revision changed during build')]:
+			with self.subTest(option=option):
+				self.env[option]='1'
+				result = self.run_build('m4')
+				del self.env[option]
+				self.assertNotEqual(result.returncode,0)
+				self.assertIn(message,result.stderr)
+				self.assertEqual(latest.resolve(),before)
+				self.assertFalse(list((self.root/'build/uf2').glob('.pending.*')))
 
 
 if __name__ == '__main__':

@@ -1,9 +1,7 @@
 import importlib.util
-import os
 from pathlib import Path
-import shlex
-import subprocess
 import tempfile
+import subprocess
 import unittest
 
 spec = importlib.util.spec_from_file_location('prepare', Path(__file__).resolve().parents[1] / 'scripts/prepare-firmware.py')
@@ -12,15 +10,96 @@ spec.loader.exec_module(module)
 
 
 class PrepareTest(unittest.TestCase):
-    def test_usb_bootsel_control_transfer(self):
-        root = Path(__file__).resolve().parents[1]
+    def test_hid_borrowed_buffers(self):
+        harness = r'''
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#define ITF_HID_CTAP 0
+#define TYPE_INIT 1
+#define FRAME_TYPE(req) ((req)->type)
+#define mbedtls_platform_zeroize(p,n) memset((p),0,(n))
+static struct { unsigned type; struct{uint8_t data[57];} init; struct{uint8_t data[59];} cont; } frame,*ctap_req=&frame;
+static struct { uint16_t len; uint8_t data[301]; } msg_packet;
+static struct { uint8_t buffer[1024]; } hid_tx[1];
+static bool pending;
+bool keycore_apdu_response_pending(void){return pending;}
+''' + module.HID_LIFETIME + r'''
+int main(void) {
+    memset(&frame,1,sizeof(frame));
+    frame.type=TYPE_INIT;
+    memset(&msg_packet,2,sizeof(msg_packet));
+    memset(hid_tx,3,sizeof(hid_tx));
+    msg_packet.len=301;
+    keycore_hid_input_processed(0);
+    assert(!frame.init.data[56] && frame.type==TYPE_INIT && msg_packet.data[300]);
+    frame.type=0;
+    msg_packet.len=0;
+    keycore_hid_input_processed(2);
+    keycore_hid_discard_input();
+    keycore_hid_output_complete(true,false,0);
+    assert(frame.cont.data[58] && msg_packet.data[300] && hid_tx[0].buffer[1023]);
+    keycore_hid_owner_returned();
+    assert(!frame.cont.data[58] && !msg_packet.data[300]);
+    keycore_hid_output_complete(false,false,0);
+    keycore_hid_output_complete(true,true,0);
+    keycore_hid_output_complete(true,false,59);
+    pending=true;
+    keycore_hid_output_complete(true,false,0);
+    assert(hid_tx[0].buffer[1023]);
+    pending=false;
+    keycore_hid_output_complete(true,false,0);
+    assert(!hid_tx[0].buffer[0] && !hid_tx[0].buffer[1023]);
+    msg_packet.len=301;msg_packet.data[300]=7;
+    keycore_hid_input_processed(0);msg_packet.len=0;
+    keycore_hid_discard_input();assert(!msg_packet.data[300]);
+    return 0;
+}
+'''
         with tempfile.TemporaryDirectory() as tmp:
-            binary = Path(tmp) / 'usb_bootsel'
-            subprocess.run(shlex.split(os.environ.get('CC', 'cc')) + [
-                '-std=c99', '-Wall', '-Wextra', '-Werror', '-Wmissing-prototypes', '-I', 'tests/fake_bootsel',
-                '-I', 'keycore/auth', 'tests/usb_bootsel.c', 'keycore/auth/usb_bootsel.c', '-o', str(binary),
-            ], cwd=root, check=True)
-            subprocess.run([str(binary)], check=True)
+            src = Path(tmp) / 'frames.c'
+            src.write_text(harness)
+            for compiler in ('gcc', 'clang'):
+                out = Path(tmp) / compiler
+                subprocess.run([compiler, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', str(src), '-o', str(out)], check=True)
+                subprocess.run([str(out)], check=True, timeout=5)
+
+    def test_assertion_owner_idle(self):
+        # 模擬単調時計と所有スレッドのキュー。実際にステージへ注入するコードを使う。
+        harness = r'''
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stddef.h>
+#define PICO_PLATFORM 1
+#define STATEFUL_WALK_IDLE_MS 30000u
+static uint32_t now, timerx, held, waits, blocking, incoming;
+static int usb_to_card_q;
+static uint8_t sample, *datax, numberOfCredentialsx;
+static uint32_t board_millis(void) { return now; }
+static void reset_gna_state(void) { ++held; datax=NULL; numberOfCredentialsx=0; }
+static void sleep_ms(unsigned n) { now+=n; ++waits; assert(waits<4); }
+static bool queue_try_remove(int *q, uint32_t *m) { (void)q; *m=incoming; return incoming!=0; }
+static void queue_remove_blocking(int *q, uint32_t *m) { (void)q; ++blocking; *m=10; }
+''' + module.ASSERTION_EXPIRY + module.ASSERTION_WAIT + r'''
+int main(void) {
+    assert(keycore_cbor_wait()==10 && !waits && !held);
+    timerx=UINT32_MAX-10; now=timerx+29999u; datax=&sample; numberOfCredentialsx=2;
+    incoming=42; assert(keycore_cbor_wait()==42 && !waits && !held && datax);
+    incoming=0; assert(keycore_cbor_wait()==10 && waits==1 && held==1 && !datax);
+    assert(keycore_cbor_wait()==10 && waits==1 && held==1 && blocking==3);
+    timerx=0; now=30000; datax=&sample; incoming=7;
+    assert(!keycore_assertion_pending() && held==2 && !datax);
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'owner.c'
+            src.write_text(harness)
+            for compiler in ('gcc', 'clang'):
+                out = Path(tmp) / compiler
+                subprocess.run([compiler, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', str(src), '-o', str(out)], check=True)
+                subprocess.run([str(out)], check=True, timeout=5)
 
     def test_modes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,6 +173,13 @@ int button_wait(void) {
                 else:
                     files['src/fido/' + filename] += '    uint8_t ext[512] = {0};\n    if (datax) {\n        free(datax);\n    }\n'
                 files['src/fido/' + filename] += 'err:\n    if (aut_data) {\n        free(aut_data);\n    }\n    return 0;\n}\n'
+            files['src/fido/cbor_get_assertion.c'] += 'int cbor_get_next_assertion(const uint8_t *data, size_t len) {\n}\n'
+            files['src/fido/cbor.c'] = '''void *cbor_thread(void *arg);
+        uint32_t m;
+        queue_remove_blocking(&usb_to_card_q, &m);
+        uint32_t flag = m + 1;
+        queue_add_blocking(&card_to_usb_q, &flag);
+'''
             files['src/fido/fido.c'] = '''#include "crypto_utils.h"
     uint8_t hmac[32], d[32];
     uint8_t outk[67] = { 0 };
@@ -108,6 +194,18 @@ int button_wait(void) {
             files['src/fido/credential.c'] = '            CBOR_FREE_BYTE_STRING(cred->extensions.credBlob);\n'
             files['pico-keys-sdk/src/usb/hid/hid.c'] += '''    CTAPHID_FRAME *resp = (CTAPHID_FRAME *) (hid_tx[ITF_HID_CTAP].buffer + sizeof(hid_tx[ITF_HID_CTAP].buffer) - 64);
     //memset(ctap_resp, 0, sizeof(CTAPHID_FRAME));
+'''
+            files['pico-keys-sdk/src/apdu.c'] = 'static bool response_pending = false;\n'
+            files['pico-keys-sdk/src/usb/hid/hid.c'] += '''CTAPHID_FRAME *ctap_req = NULL, *ctap_resp = NULL;
+            memcpy(&last_req, ctap_req, sizeof(CTAPHID_FRAME));
+                memcpy(&last_req, ctap_req, sizeof(CTAPHID_FRAME));
+            int proc_pkt = driver_process_usb_packet_hid(bufsize);
+        ctap_error(CTAP1_ERR_MSG_TIMEOUT);
+        last_packet_time = 0;
+        msg_packet.len = msg_packet.current_len = 0;
+            driver_exec_finished_hid(finished_data_size);
+        CTAPHID_FRAME *req = (CTAPHID_FRAME *) report;
+        if (hid_tx[ITF_HID_CTAP].r_ptr >= hid_tx[ITF_HID_CTAP].w_ptr) {
 '''
             for name, value in files.items():
                 path = source / name
@@ -129,6 +227,14 @@ int button_wait(void) {
                         self.assertIn('if (!aut_data)', text)
                 assertion = (stage / 'src/fido/cbor_get_assertion.c').read_text()
                 self.assertIn('mbedtls_platform_zeroize(datax, lenx);', assertion)
+                self.assertIn(module.ASSERTION_EXPIRY, assertion)
+                cbor = (stage / 'src/fido/cbor.c').read_text()
+                self.assertIn(module.ASSERTION_WAIT, cbor)
+                self.assertLess(cbor.index('reset_gna_state();'), cbor.index('queue_add_blocking('))
+                hid = (stage / 'pico-keys-sdk/src/usb/hid/hid.c').read_text()
+                self.assertIn(module.HID_LIFETIME, hid)
+                self.assertNotIn('memcpy(&last_req,', hid)
+                self.assertEqual(hid.count('last_req.cid = ctap_req->cid;'), 2)
                 credential = (stage / 'src/fido/credential.c').read_text()
                 self.assertIn('!cred->extensions.credBlob.nofree', credential)
                 button = (stage / 'pico-keys-sdk/src/button.c').read_text()

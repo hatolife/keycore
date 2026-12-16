@@ -48,19 +48,24 @@ for name, ca in (('server', 'ca'), ('registered', 'ca'), ('unknown', 'ca'), ('fo
 	m['generate_leaf'](root, name, ca, name == 'server')
 PYTHON
 for cxx in g++ clang++; do
-	for test in manager_client_exchange manager_client_unlock manager_client_anchored_registry; do
+	for test in manager_client_time manager_client_exchange manager_client_unlock manager_client_anchored_registry; do
 		"$cxx" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_VAULT_TEST_MBEDTLS=1 -I"$root/keycore/include" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
 		"$work/test"
 	done
 	for test in manager_tls_mbedtls manager_lwip_https_mbedtls; do
 		set --
-		if [ "$test" = manager_lwip_https_mbedtls ]; then set -- -DKEYCORE_OATH_TOTP=1 -I"$root/keycore/auth" -I"$root/keyboards/ss44"; fi
+		if [ "$test" = manager_lwip_https_mbedtls ]; then
+			set -- -DKEYCORE_OATH_TOTP=1 -DSS44_LOCAL_CAPTURE_PREVIEW=1 -DSS44_TAP_DANCE_PREVIEW=1 -I"$root/keycore/auth" -I"$root/keyboards/ss44"
+			for module in debounce keyboard_hid layer layer_tap matrix mod_tap split tap_hold tap_dance; do set -- "$@" "-I$root/keycore/modules/$module"; done
+		fi
 		"$cxx" "$@" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/auth/secret" -I"$root/keycore/auth/oath" -I"$root/keycore/modules/storage_journal" -I"$root/keycore/modules/configuration" -I"$root/keycore/modules/dynamic_keymap" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/fake_lwip" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
 		set -- "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
 		if [ "$test" = manager_tls_mbedtls ]; then
 			set -- "$@" "$work"
 			"$work/test" --public-registration "$work/good.crt" "$work/good.key" > "$work/public-registration"
 			python3 "$root/tests/test_manager_device_trust.py" --native "$work/good.crt" "$work/public-registration"
+		elif [ -n "${KEYCORE_CHROMIUM:-}" ]; then
+			python3 "$root/tests/test_manager_change_browser.py" "$work/test" "$work/good.crt" "$work/good.key"
 		fi
 		"$work/test" "$@"
 	done

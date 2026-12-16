@@ -1,5 +1,6 @@
 #pragma once
 #include <mbedtls/ssl.h>
+#include <mbedtls/platform_time.h>
 #include <mbedtls/pk.h>
 #include <mbedtls/x509_crt.h>
 #include <mbedtls/sha256.h>
@@ -18,6 +19,19 @@ class ManagerTlsMbedTls {
 	const std::uint8_t* pendingWrite_=nullptr;
 	std::size_t pendingSize_=0;
 	bool paired_=false;
+#if defined(MBEDTLS_HAVE_TIME_DATE) && defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
+	// ssl_configが参照する既存の証明書と専用CA。寿命はcloseまで。
+	const mbedtls_x509_crt *own_=nullptr,*authority_=nullptr;
+#endif
+#if defined(MBEDTLS_HAVE_TIME_DATE)
+	static bool dates(const mbedtls_x509_crt* chain){
+		if(!chain){ return false; }
+		for(auto p=chain;p;p=p->next){
+			if(!p->raw.len || mbedtls_x509_time_is_future(&p->valid_from) || mbedtls_x509_time_is_past(&p->valid_to)){ return false; }
+		}
+		return true;
+	}
+#endif
 	static bool pending(int result){ return result==MBEDTLS_ERR_SSL_WANT_READ || result==MBEDTLS_ERR_SSL_WANT_WRITE; }
 	ManagerTlsResult fail(){ close(); return ManagerTlsResult::Failed; }
 public:
@@ -25,26 +39,57 @@ public:
 	ManagerTlsMbedTls(const ManagerTlsMbedTls&)=delete;
 	ManagerTlsMbedTls& operator=(const ManagerTlsMbedTls&)=delete;
 	~ManagerTlsMbedTls(){ close(); }
-	void close(){ mbedtls_ssl_free(&ssl_); mbedtls_ssl_config_free(&config_); mbedtls_ssl_init(&ssl_); mbedtls_ssl_config_init(&config_); state_=State::Idle; pendingWrite_=nullptr; pendingSize_=0; paired_=false; }
+	void close(){ mbedtls_ssl_free(&ssl_); mbedtls_ssl_config_free(&config_); mbedtls_ssl_init(&ssl_); mbedtls_ssl_config_init(&config_); state_=State::Idle; pendingWrite_=nullptr; pendingSize_=0; paired_=false;
+#if defined(MBEDTLS_HAVE_TIME_DATE) && defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
+		own_=authority_=nullptr;
+#endif
+	}
 	bool established() const{ return state_==State::Open; }
 	// 共通鍵や匿名暗号への切替を行わず、固定TLS 1.2 ECDHE-ECDSA構成だけを使用する。
 	bool start(mbedtls_x509_crt& cert,mbedtls_pk_context& key,mbedtls_f_rng_t* rng,void* rngCtx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv){
 		return startImpl(cert,key,nullptr,rng,rngCtx,bio,send,recv);
 	}
+	// 証明書検証と同じ時刻源。未構成や取得失敗をUTCの証拠にしない。
+	static std::uint64_t verificationUtc(){
+#if defined(MBEDTLS_HAVE_TIME_DATE)
+		const auto t=mbedtls_time(nullptr);
+		return t<=0 || t==static_cast<mbedtls_time_t>(-1)?0:static_cast<std::uint64_t>(t);
+#else
+		return 0;
+#endif
+	}
+	// Secure用。証明書の日付検証は必要条件であり、時計・登録の真正性は別に検証する。
+	static bool certificateCurrent(const mbedtls_x509_crt* chain){
+#if defined(MBEDTLS_HAVE_TIME_DATE)
+		return verificationUtc() && dates(chain);
+#else
+		(void)chain; return false;
+#endif
+	}
 	// 信頼済み時刻と専用CAが成立する場合だけ相互TLSを開始する。
 	bool startPaired(mbedtls_x509_crt& cert,mbedtls_pk_context& key,mbedtls_x509_crt& clientCa,bool trustedTime,mbedtls_f_rng_t* rng,void* rngCtx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv){
 #if defined(MBEDTLS_HAVE_TIME_DATE) && defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
-		if(!trustedTime || !clientCa.raw.len || !mbedtls_x509_crt_get_ca_istrue(&clientCa)){ return false; }
-		return startImpl(cert,key,&clientCa,rng,rngCtx,bio,send,recv);
+		if(!trustedTime || !verificationUtc() || !dates(&cert) || !dates(&clientCa) || !mbedtls_x509_crt_get_ca_istrue(&clientCa)){ return false; }
+		if(!startImpl(cert,key,&clientCa,rng,rngCtx,bio,send,recv)){ return false; }
+		own_=&cert; authority_=&clientCa; return true;
 #else
 		(void)cert; (void)key; (void)clientCa; (void)trustedTime; (void)rng; (void)rngCtx; (void)bio; (void)send; (void)recv; return false;
+#endif
+	}
+	// ハンドシェイク時に有効でも、個別要求の受信・送信時に失効済みなら配送しない。
+	bool pairedCurrent() const{
+#if defined(MBEDTLS_HAVE_TIME_DATE) && defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
+		return paired_ && established() && verificationUtc() && mbedtls_ssl_get_verify_result(&ssl_)==0 &&
+			dates(own_) && dates(authority_) && dates(mbedtls_ssl_get_peer_cert(&ssl_));
+#else
+		return false;
 #endif
 	}
 	// 検証済み証明書の指紋のみを返す。登録・解除・用途別認可は別の境界で検査する。
 	bool clientFingerprint(std::array<std::uint8_t,32>& out) const{
 		out.fill(0);
 #if defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
-		if(!paired_ || !established() || mbedtls_ssl_get_verify_result(&ssl_)!=0){ return false; }
+		if(!pairedCurrent()){ return false; }
 		const auto* peer=mbedtls_ssl_get_peer_cert(&ssl_);
 		if(peer && peer->raw.len && mbedtls_sha256(peer->raw.p,peer->raw.len,out.data(),0)==0){ return true; }
 		out.fill(0);
@@ -85,7 +130,7 @@ public:
 	}
 	ManagerTlsResult read(std::uint8_t* data,std::size_t capacity,std::size_t& count){
 		using R=ManagerTlsResult; count=0;
-		if(state_!=State::Open || pendingWrite_ || !data || !capacity || capacity>16384){ return fail(); }
+		if(state_!=State::Open || (paired_ && !pairedCurrent()) || pendingWrite_ || !data || !capacity || capacity>16384){ return fail(); }
 		const int result=mbedtls_ssl_read(&ssl_,data,capacity);
 		if(pending(result)){ return R::Pending; }
 		if(result==MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY){ close(); return R::Closed; }
@@ -95,7 +140,7 @@ public:
 	// WANT時は同一ポインタ・長さ・内容を維持し、再試行以外の操作を行わない。
 	ManagerTlsResult write(const std::uint8_t* data,std::size_t size,std::size_t& count){
 		using R=ManagerTlsResult; count=0;
-		if(state_!=State::Open || !data || !size || size>16384 || (pendingWrite_ && (pendingWrite_!=data || pendingSize_!=size))){ return fail(); }
+		if(state_!=State::Open || (paired_ && !pairedCurrent()) || !data || !size || size>16384 || (pendingWrite_ && (pendingWrite_!=data || pendingSize_!=size))){ return fail(); }
 		const int result=mbedtls_ssl_write(&ssl_,data,size);
 		if(pending(result)){ pendingWrite_=data; pendingSize_=size; return R::Pending; }
 		pendingWrite_=nullptr; pendingSize_=0;

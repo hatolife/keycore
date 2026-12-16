@@ -1,4 +1,5 @@
 """本体生成HTMLをブラウザーで試験する。通信は模擬し、実機を操作しない。"""
+import os
 import argparse
 import base64
 import hashlib
@@ -41,7 +42,7 @@ def main():
 	image = struct.pack('<4sBBHI4s', b'KCKM', 1, 1, 1, 7, b'\x04\x00\x00\x00')
 	image += struct.pack('<I', zlib.crc32(image))
 	with sync_playwright() as playwright:
-		browser = playwright.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None, args=['--no-sandbox'])
+		browser = playwright.chromium.launch(executable_path=(os.environ.get('KEYCORE_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None)), args=['--no-sandbox'])
 		if args.case in ('all', 'mock'):
 			page = browser.new_page()
 			page.evaluate(MOCK, list(image))

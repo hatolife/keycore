@@ -1,7 +1,9 @@
 #include <manager_http_route.hpp>
+#include <otp.hpp>
 #include <manager_vault_snapshot.hpp>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 constexpr std::size_t N=1409;
@@ -23,12 +25,16 @@ struct Store {
 	}
 };
 void make(SecretBuffer<OathRecordBytes>& b,char name,OathKind kind){ auto* p=b.data(); p[0]='K'; p[1]='C'; p[2]='O'; p[3]='A'; p[4]=1; p[5]=static_cast<std::uint8_t>(kind); p[7]=6; if(kind==OathKind::Totp){ p[8]=30; } p[10]=20; p[14]=1; p[288]=name; p[544]=1; }
-int main(){
+int main(int argc,char** argv){
 	using S=ManagerHttpStatus; bool permit=true; Store store(permit); Dummy aead,rng; SecretBuffer<32> dek; const auto guard=[&](){ return permit; };
 	OathRegistryVault<N,2,Store,Dummy,Dummy,decltype(guard)> vault(store,dek,aead,rng,guard); CHECK(vault.provisionEmpty({{1,2,3}})==OwnerLogWrite::Saved);
 	ManagerAccess access({true,true,true}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerSecretLifecycle lifecycle(access,owner);
 	std::uint64_t ms=100; auto clock=[&](){ return ms; }; auto now=[&](){ return static_cast<std::uint32_t>(ms); };
-	auto calculate=[](std::uint8_t,const std::uint8_t*,std::size_t,std::uint64_t counter,unsigned,std::uint32_t& code){ code=static_cast<std::uint32_t>(counter%1000000); return true; };
+	const bool browser=argc==2 && std::strcmp(argv[1],"--browser-service")==0;
+	auto calculate=[browser](std::uint8_t hash,const std::uint8_t* bytes,std::size_t size,std::uint64_t counter,unsigned digits,std::uint32_t& code){
+		if(browser){ return hotp(static_cast<OtpHash>(hash),bytes,size,counter,digits,code); }
+		code=static_cast<std::uint32_t>(counter%1000000); return true;
+	};
 	using Service=OathManagerService<N,2,Store,Dummy,Dummy,decltype(clock),decltype(calculate)>; Service service(access,owner,coordinator,lifecycle,store,aead,rng,clock,calculate);
 	OathManagerHttpRoute<Service,decltype(clock)> http(access,owner,lifecycle,coordinator,service,clock); const ManagerHttpRoute routes[]={http.route()}; ManagerHttpRouter<1> router(access,routes);
 	CHECK(access.select(ManagerMode::Basic,true)); ManagerHttpPeer p{1,access.generation(),ManagerTransport::Http,true,1}; std::array<std::uint8_t,2048> out{}; std::size_t written=0;
@@ -40,6 +46,40 @@ int main(){
 	CHECK(access.select(ManagerMode::Secure,true)); p.generation=access.generation(); p.transport=ManagerTransport::VerifiedHttps;
 	const auto login=owner.beginLogin(1,p.transport,now()); CHECK(login && owner.complete(1,login,true,now())); CHECK(dispatch("/api/v1/oath-list")==S::Denied); complete();
 	CHECK(lifecycle.unlockManager(1,now,guard,[](auto&){ return true; })); CHECK(dispatch("/api/v1/oath-list")==S::Ok && written==12 && out[5]==0 && out[8]==1 && complete());
+	// Test-only transport. A parent Chromium harness submits its own fixed fixtures;
+	// authentication hardware and storage are synthetic, but the RFC vector uses Mbed TLS.
+	if(browser){
+		std::string line;
+		while(std::getline(std::cin,line)){
+			const auto split=line.find(' '); CHECK(split<48 && line.size()<64);
+			const auto path=line.substr(0,split); const auto n=std::stoul(line.substr(split+1));
+			SecretBuffer<677> body; CHECK(n<=body.size());
+			if(n){ CHECK(std::cin.read(reinterpret_cast<char*>(body.data()),n)); }
+			if(path=="finish"){
+				CHECK(!n && store.generation==5 && !coordinator.writeActive());
+				lifecycle.poll(now()); return 0;
+			}
+			if(path=="/api/v1/owner-authenticate"){
+				// Only the attempt id crosses this fixture boundary. The browser checked a fixed test value.
+				CHECK(n==4); std::uint32_t attempt=0;
+				for(unsigned i=0;i<4;++i){ attempt|=std::uint32_t(body.data()[i])<<(8*i); }
+				const auto lock=coordinator.beginAuthentication(p.channel,p.transport,attempt,now());
+				CHECK(lock && owner.complete(p.channel,attempt,true,now()) && coordinator.finishAuthentication(lock,true));
+				std::cout<<"0\n"<<std::flush; continue;
+			}
+			CHECK(path=="/api/v1/oath-list" || path=="/api/v1/oath-prepare" || path=="/api/v1/oath-auth-begin" ||
+				path=="/api/v1/oath-commit" || path=="/api/v1/oath-cancel");
+			if(path=="/api/v1/oath-prepare"){ ms+=5000; }
+			const auto status=dispatch(path.c_str(),n?body.data():nullptr,n);
+			body.clear();
+			if(status!=S::Ok){ complete(); std::cout<<"-1\n"<<std::flush; continue; }
+			CHECK(router.permit(p,now()) && written<=out.size());
+			std::cout<<written<<'\n'; if(written){ std::cout.write(reinterpret_cast<const char*>(out.data()),written); }
+			std::cout.flush(); CHECK(complete()); out.fill(0);
+		}
+		return 1;
+	}
+	CHECK(argc==1);
 	std::array<std::uint8_t,8> id{};
 	auto prepare=[&](const std::uint8_t* data,std::size_t n){ CHECK(dispatch("/api/v1/oath-prepare",data,n)==S::Ok && written==8 && get(8)); put(id.data(),get(8),8); CHECK(complete()); };
 	auto auth=[&](){ CHECK(dispatch("/api/v1/oath-auth-begin",id.data(),8)==S::Ok && written==4); const auto attempt=static_cast<std::uint32_t>(get(4)); CHECK(complete()); const auto lock=coordinator.beginAuthentication(p.channel,p.transport,attempt,now()); CHECK(lock && owner.complete(p.channel,attempt,true,now()) && coordinator.finishAuthentication(lock,true)); };

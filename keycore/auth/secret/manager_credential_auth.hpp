@@ -4,7 +4,7 @@
 #include <algorithm>
 namespace keycore {
 // 本体内部の照合専用。資格情報と試行回数の保存領域は排他所有し、通信から直接このAPIを公開しない。
-// wrappingを指定するのは明示的な保存庫解除処理だけとする。入力と出力のバッファは重複させない。
+// wrappingは明示的な保存庫解除または所有者変更時の再ラップにのみ使用する。入力と出力のバッファは重複させない。
 template<class Store,class Clock,class Connected>
 ManagerAttemptResult authenticateManagerCredential(ManagerOwnerSession& session,ManagerAttemptBudget<Store>& budget,std::uint64_t channel,std::uint32_t id,Clock now,Connected connected,const ManagerCredential& record,const std::uint8_t* password,std::size_t size,SecretBuffer<32>* wrapping=nullptr){
 	if(wrapping){ wrapping->clear(); }

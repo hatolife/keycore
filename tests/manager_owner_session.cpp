@@ -22,6 +22,10 @@ void testOwner(){
 	grant(O::DeletePasskey,7); CHECK(session.admit(1,O::DeletePasskey,7,true,now) && !session.admit(1,O::DeletePasskey,7,true,now));
 	grant(O::FactoryReset,1); CHECK(!session.admit(1,O::FactoryReset,1,false,now) && !session.admit(1,O::FactoryReset,1,true,now));
 	grant(O::FactoryReset,1); CHECK(session.admit(1,O::FactoryReset,1,true,now));
+	// 同じ対象番号でも台帳とキーボード履歴の再認証は相互流用しない。
+	grant(O::ExportBackup,5); CHECK(!session.admit(1,O::ExportHistoryBackup,5,false,now));
+	grant(O::ExportHistoryBackup,5); CHECK(!session.admit(1,O::ExportBackup,5,false,now));
+	grant(O::ExportHistoryBackup,5); CHECK(session.admit(1,O::ExportHistoryBackup,5,false,now));
 	grant(O::ExportBackup,5); now+=30000; CHECK(!session.admit(1,O::ExportBackup,5,false,now));
 	CHECK(session.admit(1,O::ReadOtpCode,0,false,now)); now+=300000; CHECK(!session.authenticated(1,now));
 	login(); for(unsigned i=0;i<5;++i){ now+=299000; CHECK(session.admit(1,O::ReadPasskeys,0,false,now)); }

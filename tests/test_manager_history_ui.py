@@ -1,4 +1,5 @@
 """模擬通信で履歴読取りと表示をブラウザーで検証する。実機には接続しない。"""
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -20,7 +21,7 @@ MOCK = '''() => {
 
 def main():
 	with sync_playwright() as playwright:
-		browser = playwright.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None, args=['--no-sandbox'])
+		browser = playwright.chromium.launch(executable_path=(os.environ.get('KEYCORE_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None)), args=['--no-sandbox'])
 		page = browser.new_page()
 		page.set_content('<main id="root"></main>')
 		page.add_script_tag(path=str(SCRIPT))

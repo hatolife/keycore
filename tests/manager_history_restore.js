@@ -23,6 +23,32 @@ function fixture(destination=0){
 	let aborted=false;request.abort=()=>{aborted=true;};const client=createHistoryRestoreClient(request,async attempt=>{assert.equal(attempt,5);return auth;});
 	return {client,calls,buffers,set mode(v){mode=v;},set auth(v){auth=v;},get resolve(){return resolve;},get aborted(){return aborted;}};
 }
+async function testWholeClient(){
+	const source=new Uint8Array(20272);source.set([128,75,82,84,1,1,1,0]);
+	const whole=()=>{const b=preview();b[4]=2;return b;};
+	assert.throws(()=>decodeHistoryRestorePreview(whole(),7,0));
+	assert.throws(()=>decodeHistoryRestorePreview(preview(),7,0,true));
+	assert.throws(()=>decodeHistoryRestorePreview(whole(),7,2,true));
+	for(const [offset,value] of [[36,7],[31,0],[156,7],[276,2],[272,9]]){
+		const b=whole();b[offset]=value;assert.throws(()=>decodeHistoryRestorePreview(b,7,0,true));
+	}
+	const limits=whole();limits[30]=5;
+	assert.equal(decodeHistoryRestorePreview(limits,7,0,true).afterHistory,5);
+	for(const bad of [0,1,2,3]){
+		const sent=[],received=[];
+		const client=createHistoryRestoreClient(async(op,body)=>{
+			const number=sent.length+1,view=new DataView(body.buffer);sent.push(body);
+			assert.equal(op,'whole');assert.equal(view.getUint32(0,true),7);assert.equal(view.getUint32(4,true),(number-1)*8192);
+			assert.equal(body.length,number===3?3896:8200);
+			const reply=bad===number?Uint8Array.of(9):number===3?whole():Uint8Array.of(number);
+			received.push(reply);return reply;
+		},async()=>true);
+		await assert.rejects(client.prepareWhole(7,source.slice(0,-1)));
+		if(bad){await assert.rejects(client.prepareWhole(7,source));assert.equal(client.state(),'retired');assert.equal(sent.length,bad);}
+		else{const result=await client.prepareWhole(7,source);assert.equal(result.whole,true);assert.equal(client.state(),'reserved');}
+		assert.ok([...sent,...received].every(b=>b.every(x=>!x)));
+	}
+}
 async function testClient(){
 	const cipher=Uint8Array.of(0xc3,1,42);let f=fixture(),c=f.client;
 	await assert.rejects(c.prepare(7,0,Uint8Array.of(75,67,69)));assert.equal(f.calls.length,0);
@@ -142,4 +168,4 @@ async function testBackupRestoreUi(){
 	}
 	u=mount();u.fill();u.valid=false;await u.prepare.onclick();assert.equal(u.count,0);assert.equal(u.f.calls.length,0);assert(!u.fields.disabled);u.ui.clear();
 }
-(async()=>{testPreview();await testClient();await testHttp();await testHttpStream();await testRestoreUi();await testOwnerRestore();await testBackupRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{testPreview();await testWholeClient();await testClient();await testHttp();await testHttpStream();await testRestoreUi();await testOwnerRestore();await testBackupRestoreUi();console.log('Manager history restore client PASS');})().catch(e=>{console.error(e);process.exitCode=1;});

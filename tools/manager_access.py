@@ -15,10 +15,12 @@ class Action(Enum):
 	CHANGE_PIN = auto()
 	EXPORT_BACKUP = auto()
 	IMPORT_BACKUP = auto()
+	CREATE_PC_VAULT = auto()
+	USE_PC_ITEM = auto()
 
 
-DEVICE = frozenset((Action.READ_DEVICE, Action.EDIT_KEYMAP_RAM, Action.SAVE_KEYMAP, Action.DELETE_PASSKEY, Action.CHANGE_PIN))
-CRITICAL = frozenset((Action.SAVE_KEYMAP, Action.DELETE_PASSKEY, Action.CHANGE_PIN, Action.EXPORT_BACKUP, Action.IMPORT_BACKUP))
+DEVICE = frozenset((Action.READ_DEVICE, Action.EDIT_KEYMAP_RAM, Action.SAVE_KEYMAP, Action.DELETE_PASSKEY, Action.CHANGE_PIN, Action.CREATE_PC_VAULT, Action.USE_PC_ITEM))
+CRITICAL = frozenset((Action.SAVE_KEYMAP, Action.DELETE_PASSKEY, Action.CHANGE_PIN, Action.EXPORT_BACKUP, Action.IMPORT_BACKUP, Action.CREATE_PC_VAULT, Action.USE_PC_ITEM))
 
 
 class ManagerAccess:
@@ -130,6 +132,30 @@ class ManagerAccess:
 		with self._mutex:
 			self.admit(Action.READ_DEVICE)
 			return self._epoch
+
+	def run_vault(self, action, target, transform, deliver):
+		"""PC保管庫専用。再認証を一度消費し、低速なKDF中もロック通知を受け付ける。"""
+		if action not in (Action.CREATE_PC_VAULT, Action.USE_PC_ITEM) or not callable(transform) or not callable(deliver):
+			raise PermissionError('invalid vault operation')
+		with self._mutex:
+			grant = self._grant
+			self.admit(action, target)
+			epoch, attempt, deadline = self._epoch, self._attempt, grant[2]
+		result = None
+		try:
+			result = transform()
+			if type(result) is not bytearray or not result:
+				raise PermissionError('invalid vault result')
+			# 配送は同期・短時間の借用。ログや別の非同期要求へ転送しない。
+			with self._mutex:
+				now = self._now()
+				self._require(action)
+				if self._epoch != epoch or self._attempt != attempt or now >= deadline:
+					raise PermissionError('stale vault operation')
+				deliver(result)
+		finally:
+			if type(result) is bytearray:
+				result[:] = bytes(len(result))
 
 	def run_local_critical(self, action, target, operation):
 		# インポート・エクスポートの短いRAM処理のみ、再認証の消費と同じ排他区間で行う。

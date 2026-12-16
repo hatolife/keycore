@@ -24,6 +24,7 @@ for cxx in g++ clang++; do
 		fi
 		if [ "$test" = manager_vault_inventory ] && [ -n "${KEYCORE_CHROMIUM:-}" ]; then
 			KEYCORE_BOUND_METADATA_TEST="$work/test" python3 "$root/tests/test_manager_inventory_ui.py" -k native_bound_metadata
+			python3 "$root/tests/test_inventory_actions_browser.py" "$work/test"
 		fi
 	done
 	for test in oath_vault_record oath_anchored_registry; do

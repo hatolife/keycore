@@ -36,6 +36,34 @@ class StageRuntimeOomTest(unittest.TestCase):
 			with self.assertRaises(ValueError):
 				MODULE.stage(root)
 
+	def test_recoverable_sites_only(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			for name, sites in MODULE.RECOVERABLE_CALLOC.items():
+				path = root/name
+				path.parent.mkdir(parents=True, exist_ok=True)
+				path.write_text('#include "picokeys.h"\n'+'\n'.join(sites)+'\nother_calloc(1,1);\n')
+			outputs = {}
+			MODULE.bind_recoverable(root, outputs)
+			for name, sites in MODULE.RECOVERABLE_CALLOC.items():
+				text = outputs[root/name]
+				self.assertIn('other_calloc(1,1);', text)
+				self.assertEqual(text.count('keycore_runtime_try_calloc('),len(sites)+1)
+				for call in sites:
+					self.assertIn(call.replace('calloc(', 'keycore_runtime_try_calloc('),text)
+					self.assertNotIn(call,text)
+			with self.assertRaises(ValueError):
+				MODULE.bind_recoverable(root, outputs)
+
+	def test_bad_recovery_site_no_partial_changes(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			files = self.fixture(root)
+			with self.assertRaises(ValueError):
+				MODULE.stage(root,recoverable=True)
+			for name, text in files.items():
+				self.assertEqual((root/name).read_text(),text)
+
 	def test_host_keeps_usb(self):
 		with tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp)

@@ -1,6 +1,8 @@
 #include "manager_lwip_transport.hpp"
 #include "manager_lwip_paired.hpp"
 #include "manager_client_unlock.hpp"
+#include "manager_client_time.hpp"
+#include <chrono>
 #include "manager_tls_mbedtls.hpp"
 #include <lwip/init.h>
 #include <lwip/timeouts.h>
@@ -138,17 +140,27 @@ struct PairedFixture {
 	Random& rng; Identity& identity; mbedtls_x509_crt& ca; netif management{}; ManagerTlsMbedTls tls;
 	ManagerAccess access{{true,true,true}}; ManagerClientUnlock<2> unlock{access}; Registry::Image image=Registry::initial(); ManagerClientFingerprint fingerprint{};
 	unsigned success=0,failure=0,calls=0; std::uint32_t trust=1,usb=1; bool available=true,allow=true;
+	ManagerClientTime validity; std::uint32_t timeRevision=1;
+	std::uint64_t offset=0;
+	std::uint64_t elapsed() const{
+		return offset+static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+	}
+	void stamp(){
+		// ループバック試験だけの時刻証拠。実製品の独立時刻源ではない。
+		const auto utc=tls.verificationUtc(); CHECK(validity.bind(timeRevision,utc,300,elapsed(),utc));
+	}
+	std::uint32_t timeGeneration(){ return validity.current(timeRevision,elapsed(),tls.verificationUtc()); }
 	ManagerLwipPaired<PairedFixture,ManagerTlsMbedTls,Bio,2,73> transport{access,*this,tls,management};
 	PairedFixture(Random& r,Identity& server,Identity& client,mbedtls_x509_crt& anchor):rng(r),identity(server),ca(anchor){
 		CHECK(mbedtls_sha256(client.cert.raw.p,client.cert.raw.len,fingerprint.data(),0)==0); Registry::Image next{}; CHECK(Registry::add(image,fingerprint,K::OtpCode,7,next)); image=next;
 		ip4_addr_t ip,mask,gw; IP4_ADDR(&ip,192,168,7,5); IP4_ADDR(&mask,255,255,255,252); IP4_ADDR(&gw,0,0,0,0);
 		CHECK(netif_add(&management,&ip,&mask,&gw,nullptr,[](netif* n)->err_t{ n->name[0]='k'; n->name[1]='p'; n->mtu=1500; n->output=[](netif*,pbuf*,const ip4_addr_t*)->err_t{ return ERR_IF; }; return ERR_OK; },ip_input));
-		netif_set_up(&management); netif_set_link_up(&management); CHECK(access.select(ManagerMode::Paired,true)); CHECK(transport.sync(usb,available));
+		netif_set_up(&management); netif_set_link_up(&management); stamp(); CHECK(access.select(ManagerMode::Paired,true)); CHECK(transport.sync(usb,available));
 	}
 	~PairedFixture(){ transport.stop(); netif_poll(&management); netif_remove(&management); }
 	std::uint32_t clock() const{ return ticks; }
 	std::uint32_t trustGeneration() const{ return trust; }
-	bool startPaired(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ return g && g==trust && t.startPaired(identity.cert,identity.key,ca,true,mbedtls_ctr_drbg_random,&rng.rng,&b,Bio::send,Bio::recv); }
+	bool startPaired(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ return g && g==trust && t.startPaired(identity.cert,identity.key,ca,timeGeneration()!=0,mbedtls_ctr_drbg_random,&rng.rng,&b,Bio::send,Bio::recv); }
 	bool live(const ManagerClientPeer& p){ return allow && p.fingerprint==fingerprint; }
 	bool load(Registry::Image& out){ out=image; return true; }
 	std::uint64_t lease(const ManagerClientPeer& p,K kind,std::uint64_t record){ return unlock.lease(p,kind,record,ticks,[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& out){ return load(out); }); }
@@ -177,6 +189,17 @@ void testPaired(Random& rng,const std::string& root){
 		{ TlsClient<PairedFixture> c(f,ca,"keycore.test"); CHECK(!c.handshake()); } f.poll();
 		{ TlsClient<PairedFixture> c(f,ca,"keycore.test",&registered); CHECK(c.handshake()); ++f.trust; f.poll(); CHECK(f.access.mode()==ManagerMode::Restricted && f.calls==1); }
 		CHECK(f.success==1);
+	}
+	{
+		PairedFixture f(rng,server,registered,ca);
+		{ TlsClient<PairedFixture> c(f,ca,"keycore.test",&registered); CHECK(c.handshake());
+			++f.timeRevision; f.poll(); CHECK(f.access.mode()==ManagerMode::Restricted && f.failure==1 && !f.calls); }
+		CHECK(!f.transport.sync(f.usb,true) && !f.timeGeneration());
+		f.stamp(); CHECK(!f.transport.sync(f.usb,true)); // 新しい時刻証拠だけでモードを再開しない。
+		CHECK(f.access.select(ManagerMode::Paired,true) && f.transport.sync(f.usb,true));
+		{ TlsClient<PairedFixture> c(f,ca,"keycore.test",&registered); CHECK(c.handshake());
+			f.offset+=300000; f.poll(); CHECK(f.access.mode()==ManagerMode::Restricted && f.failure==2 && !f.calls); }
+		f.offset=0; CHECK(!f.timeGeneration() && !f.transport.sync(f.usb,true));
 	}
 	mbedtls_x509_crt_free(&ca);
 }

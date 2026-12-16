@@ -68,7 +68,13 @@ def main():
 				if not full_gpg:
 					cipher = bytes(page.evaluate('async ([plain, pass])=>Array.from(await RecoveryCrypto.encrypt(Uint8Array.from(plain),[],pass))', [list(plain), password]))
 				else:
-					cipher = gpg(['--passphrase', password, '--rfc4880', '--cipher-algo', 'AES256', '--compress-algo', 'none', '--output', '-', '--symmetric'], plain)
+					def gpg_encrypt(data, recipient=None):
+						# 製品と同じ反復数を固定し、agentの校正値やキャッシュを使わない。
+						extra = [] if recipient is None else ['--recipient-file', str(recipient), '--encrypt']
+						return gpg(['--no-autostart', '--passphrase', password, '--rfc4880', '--s2k-cipher-algo', 'AES256',
+									'--s2k-mode', '3', '--s2k-digest-algo', 'SHA256', '--s2k-count', '65011712',
+									'--cipher-algo', 'AES256', '--compress-algo', 'none', '--output', '-', '--symmetric', *extra], data)
+					cipher = gpg_encrypt(plain)
 				def open_backup(data, method, pwd, key=None):
 					page.locator('#method').select_option(method)
 					page.locator('#backup').set_input_files(dict(name='test.pgp', mimeType='application/octet-stream', buffer=data))
@@ -105,14 +111,34 @@ def main():
 				if not full_gpg:
 					recovered = bytes(page.evaluate('async ([cipher, pass])=>Array.from(await RecoveryCrypto.decrypt(Uint8Array.from(cipher),"passphrase",pass))', [list(partial), password]))
 				else:
-					recovered = gpg(['--passphrase', password, '--output', '-', '--decrypt'], partial)
+					recovered = gpg(['--no-autostart', '--passphrase', password, '--output', '-', '--decrypt'], partial)
 				assert recovered == export(['inventory'], inventory=inventory)
 				page.locator('#clear').click()
 				open_backup(partial, 'key', key_password, private)
 				expect(page.locator('#output')).to_be_enabled(timeout=60000)
 				expect(page.get_by_label('キーマップ履歴')).to_have_count(0)
 				page.locator('#clear').click()
-				if public_gpg:
+				if full_gpg:
+					# 製品書込み経路を使わず、GnuPGで暗号化したv4を復旧HTMLで個体別に確認する。
+					device = 'kc1-' + '1' * 32
+					item = dict(record(ident='2' * 32), display_label='試験', source='device', presence='present')
+					doc = dict(version=1, sections=dict(inventory=dict(version=4, items=[item],
+						replacements={}, device_ids={item['id']:device})))
+					open_backup(gpg_encrypt(json.dumps(doc, ensure_ascii=False).encode()), 'passphrase', password)
+					expect(page.locator('#output')).to_be_enabled(timeout=60000)
+					page.get_by_text('盗難・紛失時の失効支援', exact=True).click()
+					page.get_by_label('紛失機器の個体IDまたは表示名').select_option('id:' + device)
+					expect(page.get_by_label('失効進捗 ' + item['id'])).to_have_value('pending')
+					page.get_by_label('認証情報台帳', exact=True).check()
+					page.locator('#new-password').fill(password)
+					page.locator('#new-password-confirm').fill(password)
+					page.locator('#ack').check()
+					page.get_by_role('button', name='選択範囲を暗号化して出力').click()
+					expect(page.locator('#download a')).to_have_count(1, timeout=60000)
+					exported = download('#download a')
+					assert json.loads(gpg(['--no-autostart', '--passphrase', password, '--output', '-', '--decrypt'], exported)) == doc
+					page.locator('#clear').click()
+				if full_gpg or public_gpg:
 					# 一時領域の合成公開鍵だけをGnuPGへ渡す。秘密鍵をGnuPGへ渡さない。
 					recipient = root / 'recipient.asc'
 					recipient.write_bytes(public)
@@ -127,6 +153,22 @@ def main():
 						[list(incoming), key_password, list(private)]))
 					assert decoded == plain
 					page.locator('#clear').click()
+				if full_gpg:
+					# GnuPGからの公開鍵＋パスフレーズ併用。両経路とも同じ暗号文を独立に開ける。
+					mixed = gpg_encrypt(plain, recipient)
+					for method, secret, material in [('passphrase', password, None), ('key', key_password, private)]:
+						open_backup(mixed, method, 'wrong', material)
+						expect(page.locator('#decrypt-status')).to_contain_text('失敗', timeout=60000)
+						expect(page.locator('#preview')).to_be_empty()
+						open_backup(mixed, method, secret, material)
+						expect(page.locator('#output')).to_be_enabled(timeout=60000)
+						expect(page.get_by_label('キーマップ履歴')).to_have_count(1)
+						expect(page.get_by_label('認証情報台帳')).to_have_count(1)
+						decoded = bytes(page.evaluate(
+							'async ([data, how, pass, key])=>Array.from(await RecoveryCrypto.decrypt(Uint8Array.from(data),how,pass,key && Uint8Array.from(key)))',
+							[list(mixed), method, secret, list(material) if material else None]))
+						assert decoded == plain
+						page.locator('#clear').click()
 				expect(page.locator('#preview')).to_be_empty()
 				assert not any(url.startswith(('http:', 'https:', 'ws:', 'wss:')) for url in requests)
 				browser.close()
@@ -140,12 +182,18 @@ def main():
 	else:
 		mode, gpg_result = 'OpenPGP.js only; no GnuPG interoperability', 'NOT_RUN'
 	if args.report:
+		gpg_version = None
+		if not args.browser_only:
+			version = subprocess.run(['gpg', '--no-options', '--version'], capture_output=True, check=True, timeout=10)
+			gpg_version = version.stdout.splitlines()[0].decode('ascii', errors='replace')
 		with args.report.open('x', encoding='utf-8') as output:
 			json.dump({
 				'schema': 1, 'result': 'PASS', 'utc': datetime.now(timezone.utc).isoformat(),
 				'platform': system, 'browser': 'chromium', 'browser_version': browser_version,
 				'html_sha256': hashlib.sha256(html_bytes).hexdigest(),
-				'gpg_browser_interop': gpg_result,
+				'gpg_browser_interop': gpg_result, 'gpg_version': gpg_version,
+				'gpg_mixed_to_browser_both_methods': 'PASS' if full_gpg else 'NOT_RUN',
+				'gpg_private_key_import': 'NOT_RUN',
 				'scope': 'offline_file_url_only'
 			}, output, indent=2)
 			output.write('\n')

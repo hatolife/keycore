@@ -1,3 +1,3 @@
 issue=0118
-source=858b8bd9ccf5d5aeab050b46d727a25d91abaabc
-Pico 1 baseline, minimal and integrated ARM images for 0100/0035
+source=60e1a8b2fd72979359d825ea82a0e8c57de8292e
+Pico 1 baseline, minimal and integrated ARM images for final M4 verification

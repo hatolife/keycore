@@ -1,3 +1,4 @@
+import os
 import struct
 import unittest
 import zlib
@@ -17,7 +18,7 @@ class OnlineTest(unittest.TestCase):
 	def setUp(self):
 		self.pw=sync_playwright().start()
 		self.addCleanup(self.pw.stop)
-		self.browser=self.pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+		self.browser=self.pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 		self.addCleanup(self.browser.close)
 		self.page=self.browser.new_page(accept_downloads=True)
 		self.page.evaluate(MOCK)

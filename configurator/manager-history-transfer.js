@@ -58,4 +58,20 @@ function createHistoryTransferClient({context,isCurrent,requestGrant,cryptoProvi
 		encryptPrevious:(b,r,d)=>send(b,r,d,scope.destination?2:3)
 	});
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={createHistoryTransferEncryptor,createHistoryTransferClient};}
+// post は同一個体・同一所有者を確認済みのHTTPS経路のみ。経路自身でCSRF/Originと配送結果を扱う。
+// セッション・個体番号や鍵を要求本文に含めない。応答は呼出し側の単回暗号器が検証・消去する。
+function historyTransferGrantRequest(post){
+	if(typeof post!=='function')throw Error('History transfer unavailable');
+	return async(scope,purpose,n)=>{
+		const u32=x=>Number.isInteger(x)&&x>=0&&x<=0xffffffff;
+		if(!scope||typeof scope.whole!=='boolean'||!u32(scope.revision)||!scope.revision||!u32(scope.destination)||
+			(scope.whole&&scope.destination)||![1,2,3].includes(purpose)||(purpose===2&&!scope.destination)||
+			(purpose===3&&scope.destination)||!(scope.whole||purpose===3?n===20192:n===2032||n===3152)){
+			throw Error('Invalid history grant request');
+		}
+		const b=new Uint8Array(16),v=new DataView(b.buffer);b[0]=purpose;b[1]=Number(scope.whole);
+		v.setUint32(4,scope.revision,true);v.setUint32(8,scope.destination,true);v.setUint32(12,n,true);
+		try{return await post('/api/v1/history-restore-grant',b);}finally{b.fill(0);}
+	};
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={createHistoryTransferEncryptor,createHistoryTransferClient,historyTransferGrantRequest};}

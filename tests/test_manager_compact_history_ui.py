@@ -1,4 +1,5 @@
 """配信履歴編集JavaScriptの容量表示・削除選択を実ブラウザーのDOMで検証する。"""
+import os
 import base64
 import hashlib
 from pathlib import Path
@@ -48,7 +49,7 @@ def main():
 	code = script.split('const editor=mountHistoryEditor(document.getElementById(', 1)[0]
 	assert code != script
 	with sync_playwright() as pw:
-		browser = pw.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None, args=['--no-sandbox'])
+		browser = pw.chromium.launch(executable_path=(os.environ.get('KEYCORE_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None)), args=['--no-sandbox'])
 		page = browser.new_page()
 		page.set_default_timeout(3000)
 		errors = []

@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {webcrypto}=require('node:crypto');
 const {spawnSync}=require('node:child_process');
-const {createHistoryTransferEncryptor}=require('../configurator/manager-history-transfer.js');
+const {createHistoryTransferEncryptor,createHistoryTransferClient,historyTransferGrantRequest}=require('../configurator/manager-history-transfer.js');
 const context={device:0x123456789abcdef0n,channel:1n,generation:1,session:1,revision:7,destination:2,whole:false};
 const plain=n=>Uint8Array.from({length:n},(_,i)=>i%251);
 function offer(n=3152){
@@ -11,7 +11,42 @@ function offer(n=3152){
 	for(let i=64;i<96;i++)b[i]=i-63;
 	return b;
 }
+async function testClient(){
+	for(const [whole,destination] of [[true,0],[false,0],[false,2]]){
+		const scope={...context,whole,destination};let grant,valid=true,calls=0;
+		const requestGrant=async(s,purpose,n)=>{
+			assert.equal(s.whole,whole);assert.equal(s.destination,destination);assert(Object.isFrozen(s));
+			grant=offer(n);grant[5]=purpose;grant[6]=Number(whole);
+			new DataView(grant.buffer).setUint32(36,destination,true);calls++;return grant;
+		};
+		const client=createHistoryTransferClient({context:scope,isCurrent:()=>valid,requestGrant,cryptoProvider:webcrypto});
+		await assert.rejects(client.encryptEntry(plain(3152),8,destination));
+		await assert.rejects(client.encryptEntry(plain(whole?3152:20192),7,destination));
+		assert.equal(calls,0);
+		const prev=await client.encryptPrevious(plain(destination?3152:20192),7,destination);
+		assert.equal(prev[5],destination?2:3);assert(grant.every(x=>!x));
+		const task=client.encryptEntry(plain(whole?20192:3152),7,destination);
+		await assert.rejects(client.encryptEntry(plain(3152),7,destination));
+		assert.equal((await task)[6],Number(whole));assert(grant.every(x=>!x));
+		const late=client.encryptEntry(plain(whole?20192:3152),7,destination);client.clear();
+		await assert.rejects(late);assert(grant.every(x=>!x));assert.equal(calls,3);
+	}
+}
 async function test(){
+	{
+		let called=0,body;
+		const request=historyTransferGrantRequest(async(path,data)=>{
+			++called;body=data;assert.equal(path,'/api/v1/history-restore-grant');
+			assert.deepEqual([...data],[1,0,0,0,7,0,0,0,2,0,0,0,80,12,0,0]);return 'ok';
+		});
+		assert.equal(await request(context,1,3152),'ok');assert(body.every(x=>!x));
+		await assert.rejects(request({...context,revision:0},1,3152));
+		await assert.rejects(request({...context,whole:true},1,20192));
+		await assert.rejects(request(context,3,20192));
+		await assert.rejects(request(context,4,3152));
+		await assert.rejects(request(context,1,65536));assert.equal(called,1);
+	}
+	await testClient();
 	for(const n of [2032,3152]){
 		const g=offer(n),original=g.slice(),entry=plain(n);const e=createHistoryTransferEncryptor(g,context,1,()=>true,webcrypto);const result=await e.seal(entry);
 		assert(g.every(x=>!x));assert.deepEqual(entry,plain(n));assert.deepEqual(result.subarray(0,64),original.subarray(0,64));

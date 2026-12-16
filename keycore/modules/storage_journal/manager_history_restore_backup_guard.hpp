@@ -26,7 +26,17 @@ public:
 	ManagerHistoryRestoreBackupGuard& operator=(const ManagerHistoryRestoreBackupGuard&)=delete;
 	void cancel(){ source_.cancel(); context_={}; fido_=started_=0; confirmed_=false; }
 	void channelClosed(std::uint64_t channel){ if(channel && context_.channel==channel){ cancel(); } }
-	// 旧画像確認にも既存ExportBackup専用の再認証を要求する。新しい確認は以前の確認を失効させる。
+	// 転送鍵の発行前と配送中に、事前照合専用の再認証または完了済み照合結果を確認する。
+	// 照合自体は別途一度だけ認可を消費する。HTTPの申告値から対象を組み立てない。
+	template<class Trust> bool transferContext(const ManagerHttpPeer& p,bool previous,std::uint32_t now,Trust trusted,ManagerHistoryRestoreContext& out){
+		out={};
+		if(busy_ || !same(p)){ return false; }
+		if(!live(now) || !trusted()){ cancel(); return false; }
+		if(previous==confirmed_){ return false; }
+		if(previous && !source_.authorized(p,now)){ return false; }
+		out=context_; return true;
+	}
+	// 旧画像確認にも履歴専用の再認証を要求する。新しい確認は以前の確認を失効させる。
 	std::uint32_t begin(const ManagerHttpPeer& p,std::uint32_t revision,std::uint32_t destination,std::uint32_t now){
 		if(busy_){ return 0; } cancel();
 		if(!destination || revision!=store_.revision()){ return 0; }

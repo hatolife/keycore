@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # 復号・再暗号化を模擬し、実ブラウザで復旧画面の寿命と出力境界を検証する。
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -8,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
 	with sync_playwright() as playwright:
-		browser=playwright.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+		browser=playwright.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM', '/usr/bin/chromium'),args=['--no-sandbox'])
 		page=browser.new_page()
 		page.set_content('<main></main>')
 		for name in ('kckm.js','backup_document.js','recovery_inventory.js','recovery_revocation.js','recovery_preview.js'):

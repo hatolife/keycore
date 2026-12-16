@@ -6,16 +6,21 @@ import hashlib
 from pathlib import Path
 
 
-def generate(root, oath=False, passkeys=False, inventory=False):
+def generate(root, oath=False, passkeys=False, inventory=False, change=False):
 	names = ('manager-owner.js', 'oath-import.js', 'oath-qr.js', 'manager-oath.js', 'manager-oath-ui.js') if oath else ('manager-owner.js',)
+	if change:
+		names += ('manager-change.js',)
 	if passkeys:
 		names += ('manager-passkeys.js',)
 	if inventory:
 		names += ('backup_document.js', 'recovery_inventory.js', 'manager-inventory.js')
+		if passkeys:
+			names += ('manager-inventory-actions.js',)
 	script = "'use strict';\n" + ''.join((root / 'configurator' / name).read_text(encoding='utf-8') for name in names)
 	if inventory:
 		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,inventoryRoot=document.getElementById('inventory');\n"
-		options = ["openInventory:close=>mountInventoryPanel(inventoryRoot,csrf,close)"]
+		inventory_actions = ",mountInventoryActions" if passkeys else ""
+		options = [f"openInventory:close=>mountInventoryPanel(inventoryRoot,csrf,close{inventory_actions})"]
 		if passkeys:
 			script += "const passkeyRoot=document.getElementById('passkeys');\n"
 			options.append("openPasskeys:close=>mountPasskeyPanel(passkeyRoot,csrf,close)")
@@ -29,6 +34,8 @@ def generate(root, oath=False, passkeys=False, inventory=False):
 		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,passkeyRoot=document.getElementById('passkeys');\nconst editor=mountOwner(document.getElementById('editor'),csrf,{openPasskeys:close=>mountPasskeyPanel(passkeyRoot,csrf,close)});\n"
 	elif oath:
 		script += "const csrf=document.querySelector('meta[name=keycore-csrf]').content,oathRoot=document.getElementById('oath');\nlet oathPanel=null;\nfunction clearOath(){if(oathPanel){oathPanel.clear();oathPanel=null;}}\nconst editor=mountOwner(document.getElementById('editor'),csrf,{oathControls:true,beforeOperation:clearOath,vaultUnlocked:()=>{clearOath();oathPanel=mountOathManager(oathRoot,KeyCoreOathManager.createClient(KeyCoreOathManager.createHttpRequest(csrf)));}});\n"
+	elif change:
+		script += "const editor=mountOwner(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content,{enableChange:mountCredentialChange});\n"
 	else:
 		script += "const editor=mountOwner(document.getElementById('editor'),document.querySelector('meta[name=keycore-csrf]').content);\n"
 	script += "window.addEventListener('pagehide',()=>editor.clear());\ndocument.addEventListener('visibilitychange',()=>{if(document.hidden)editor.clear();});\n"
@@ -49,6 +56,8 @@ def generate(root, oath=False, passkeys=False, inventory=False):
 		raise ValueError('Manager HTML exceeds static page limit')
 	digest = base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
 	namespace = ('manager_oath_passkey_ui_detail' if oath else 'manager_passkey_ui_detail') if passkeys else ('manager_oath_ui_detail' if oath else 'manager_owner_ui_detail')
+	if change:
+		namespace = 'manager_change_ui_detail'
 	if inventory:
 		namespace = 'manager_full_ui_detail' if oath and passkeys else 'manager_inventory_ui_detail'
 	return '#pragma once\n// scripts/sync_manager_owner_ui.py で生成する。直接編集しない。\nnamespace keycore { namespace ' + namespace + ' {\nstatic constexpr char after[]=R"HTML(' + after + ')HTML";\nstatic constexpr char hash[]="' + digest + '";\n}}\n'
@@ -59,9 +68,9 @@ def main():
 	parser.add_argument('--check', action='store_true')
 	args = parser.parse_args()
 	root = Path(__file__).resolve().parents[1]
-	for oath, passkeys, inventory, name in ((False, False, False, 'manager_owner_ui_generated.hpp'), (True, False, False, 'manager_oath_ui_generated.hpp'), (False, True, False, 'manager_passkey_ui_generated.hpp'), (True, True, False, 'manager_oath_passkey_ui_generated.hpp'), (False, False, True, 'manager_inventory_ui_generated.hpp'), (True, True, True, 'manager_full_ui_generated.hpp')):
+	for oath, passkeys, inventory, name in ((False, False, False, 'manager_owner_ui_generated.hpp'), (True, False, False, 'manager_oath_ui_generated.hpp'), (False, True, False, 'manager_passkey_ui_generated.hpp'), (True, True, False, 'manager_oath_passkey_ui_generated.hpp'), (False, False, True, 'manager_inventory_ui_generated.hpp'), (True, True, True, 'manager_full_ui_generated.hpp'), (False, False, False, 'manager_change_ui_generated.hpp')):
 		path = root / 'keycore/include/keycore' / name
-		content = generate(root, oath, passkeys, inventory).encode('utf-8')
+		content = generate(root, oath, passkeys, inventory, name == 'manager_change_ui_generated.hpp').encode('utf-8')
 		if args.check:
 			if not path.is_file() or path.read_bytes() != content:
 				parser.error('outdated Manager UI: ' + name)

@@ -7,6 +7,7 @@
 #include "manager_tls_identity_candidate.hpp"
 #include "manager_tls_identity_store.hpp"
 #include "manager_lwip_stored_identity.hpp"
+#include "manager_test_clock.hpp"
 #include "manager_tls_registration_proof.hpp"
 #include "manager_tls_identity_store_fixture.hpp"
 #include <manager_vault_mbedtls.hpp>
@@ -148,7 +149,7 @@ void testRegistrationProof(Random& rng,Identity& authority,Identity& other){
 	CHECK(!verifyManagerTlsRegistration(record,authority.cert.pk,nullptr,n) && !verifyManagerTlsRegistration(record,authority.cert.pk,signature.data(),n-1) && !verifyManagerTlsRegistration(record,authority.cert.pk,signature.data(),n+1));
 	signature[n-1]^=1; CHECK(!verify(record)); signature[n-1]^=1; CHECK(verify(record));
 }
-void testIdentityStore(Random& rng,Identity& authority){
+void testIdentityStore(Random& rng,Identity& authority,bool publicFixture=false){
 	using Store=ManagerTlsIdentityStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,VaultMbedTlsAead>; using W=OwnerLogWrite;
 	CHECK(Store::Log::recordBytes()==1536);
 	ManagerTlsIdentityCandidate source(42); auto random=mbedtls_ctr_drbg_random;
@@ -159,6 +160,15 @@ void testIdentityStore(Random& rng,Identity& authority){
 	bool trusted=true,virgin=true,permitted=true;
 	ManagerTlsRegistrationMessage message{}; std::array<std::uint8_t,32> hash{}; std::array<std::uint8_t,72> signature{}; std::size_t sigSize=0;
 	CHECK(managerTlsRegistrationMessage(message,record) && mbedtls_sha256(message.data(),message.size(),hash.data(),0)==0 && mbedtls_pk_sign(&authority.key,MBEDTLS_MD_SHA256,hash.data(),hash.size(),signature.data(),signature.size(),&sigSize,random,&rng.rng)==0);
+	if(publicFixture){
+		// テストで新規生成した公開情報のみ。秘密鍵や保存用平文は渡さない。
+		const auto* cert=source.publicCertificate(); CHECK(cert && cert->raw.len<=1024 && sigSize<=72);
+		std::cout<<cert->raw.len<<' '<<sigSize<<'\n';
+		std::cout.write(reinterpret_cast<const char*>(cert->raw.p),cert->raw.len);
+		std::cout.write(reinterpret_cast<const char*>(signature.data()),sigSize);
+		std::cout.write(reinterpret_cast<const char*>(message.data()),message.size()); CHECK(std::cout);
+		return;
+	}
 	auto confirm=[&](const ManagerTlsRegistration& r){ return trusted && r.device==record.device && r.revision==record.revision && r.fingerprint==record.fingerprint && verifyManagerTlsRegistration(r,authority.cert.pk,signature.data(),sigSize); };
 	auto factory=[&](){ return virgin; }; auto guard=[&](){ return permitted; }; auto entropy=[&](std::uint8_t* p,std::size_t n){ return random(&rng.rng,p,n)==0; };
 	Store::Log log(flash,auth,anchor); Store store(log,aead,42);
@@ -180,9 +190,11 @@ void testIdentityStore(Random& rng,Identity& authority){
 	struct Provisioning {
 		decltype(confirm)& matches;
 		decltype(guard)& permit;
+		ManagerTestClock time;
+		std::uint32_t timeGeneration(){ return time.current(); }
 		bool currentRegistration(const ManagerTlsRegistration& r){ return matches(r); }
 		bool storedIdentityAllowed(){ return permit(); }
-	} provisioning{confirm,guard};
+	} provisioning{confirm,guard,{}};
 	struct Bio {
 		Wire::End& end;
 		static int send(void* p,const unsigned char* bytes,std::size_t n){ return Wire::send(&static_cast<Bio*>(p)->end,bytes,n); }
@@ -191,6 +203,20 @@ void testIdentityStore(Random& rng,Identity& authority){
 	ManagerLwipStoredIdentity<Store,Provisioning> server(restored,provisioning,42,random,&rng.rng);
 	Wire boundWire; Bio bio{boundWire.server}; Client boundClient(rng,boundWire.client,ca,"192.168.7.1");
 	CHECK(!server.trustGeneration() && !server.startTls(server.tls(),bio,1));
+	CHECK(!server.restore(record,protection)); CHECK(provisioning.time.sample());
+	CHECK(ManagerTlsMbedTls::certificateCurrent(cert) && !ManagerTlsMbedTls::certificateCurrent(nullptr));
+	const auto initial=ca.valid_to; ca.valid_to.year=2000;
+	CHECK(!ManagerTlsMbedTls::certificateCurrent(&ca)); ca.valid_to=initial;
+	// 失効を一度検出すれば時刻が復帰しても同じ登録を復活させない。
+	{
+		Provisioning second{confirm,guard,{}}; CHECK(second.time.sample());
+		ManagerLwipStoredIdentity<Store,Provisioning> timed(restored,second,42,random,&rng.rng);
+		CHECK(timed.restore(record,protection) && timed.trustGeneration()==1);
+		second.time.offset+=300000; CHECK(!timed.trustGeneration());
+		++second.time.revision; CHECK(second.time.sample() && !timed.trustGeneration());
+		unsigned stopped=0; CHECK(!timed.pollTrust([&](){ ++stopped; }));
+		CHECK(stopped==1 && !timed.restore(record,protection));
+	}
 	trusted=false; CHECK(!server.restore(record,protection)); trusted=true;
 	permitted=false; CHECK(!server.restore(record,protection)); permitted=true;
 	CHECK(!server.restore(record,wrongKey) && !server.trustGeneration());
@@ -303,6 +329,14 @@ void testPaired(Random& rng,const std::string& root){
 			CHECK(response.find("HTTP/1.1 200 OK\r\n")==0 && response.find("Content-Length: 6\r\n")!=std::string::npos && response.substr(response.size()-6)=="123456");
 			CHECK(exchange.complete(true,now,live,load,currentLease)); unlock.channelClosed(p.channel); CHECK(!currentLease(p,K::OtpCode,7));
 		}
+		// 検証後の時刻境界を合成証明書の期間だけで再現。マシンの時計は変更しない。
+		CHECK(server.pairedCurrent());
+		auto& edge=identity==&registered ? ca.valid_to : serverId.cert.valid_from;
+		const auto previous=edge; edge.year=identity==&registered ? 2000 : 9999;
+		CHECK(!server.pairedCurrent() && !server.clientFingerprint(peer) && peer==ManagerClientFingerprint{});
+		std::uint8_t sample=42; std::size_t count=7;
+		CHECK((identity==&registered ? server.write(&sample,1,count) : server.read(&sample,1,count))==R::Failed);
+		CHECK(count==0 && !server.established()); edge=previous;
 		server.close(); CHECK(!server.clientFingerprint(peer));
 	}
 	Wire wire; ManagerTlsMbedTls server; Client client(rng,wire.client,ca,"keycore.test"); start(server,serverId,rng,wire); handshake(server,client); CHECK(!server.clientFingerprint(fingerprint));
@@ -315,6 +349,9 @@ void testInvalidRetry(Random& rng,Identity& identity){
 }
 }
 int main(int argc,char** argv){
+	if(argc==4 && std::string(argv[1])=="--public-registration"){
+		Random rng; Identity authority(argv[2],argv[3],rng); testIdentityStore(rng,authority,true); return 0;
+	}
 	CHECK(argc==5 || argc==6); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); Wire wire; ManagerTlsMbedTls server;
 	CHECK(!server.start(good.cert,other.key,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv));
 	testRegistrationProof(rng,good,other); testIdentityStore(rng,good); testGeneratedIdentity(rng); testIdentityGate(rng,good,other); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);

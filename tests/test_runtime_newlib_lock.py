@@ -18,6 +18,8 @@ static inline void recursive_mutex_exit(pthread_mutex_t* mutex){ assert(!pthread
 HARNESS = '''#include <pthread.h>
 #include <assert.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <errno.h>
 #include <string.h>
 struct _reent;
 void __wrap___malloc_lock(struct _reent*);
@@ -27,6 +29,16 @@ int __get_current_exception(void){ return exception; }
 _Noreturn void panic(const char* message){
 	assert(exception && !strcmp(message,"Newlib allocation in exception context"));
 	exit(42);
+}
+void* keycore_runtime_try_calloc(size_t,size_t);
+static unsigned calls;
+void* __real_calloc(size_t count,size_t size){
+	++calls;
+	if(count>100){ return NULL; }
+	__wrap___malloc_lock(NULL);
+	void* p=calloc(count,size);
+	__wrap___malloc_unlock(NULL);
+	return p;
 }
 static unsigned counter;
 static void* worker(void* arg){
@@ -43,6 +55,16 @@ static void* worker(void* arg){
 int main(int argc,char** argv){
 	(void)argv;
 	if(argc>1){ exception=1; __wrap___malloc_lock(NULL); return 3; }
+	exception=1;
+	assert(!keycore_runtime_try_calloc(1,1) && !calls);
+	exception=0;
+	assert(!keycore_runtime_try_calloc(SIZE_MAX,2) && !calls && errno==ENOMEM);
+	errno=0;
+	assert(!keycore_runtime_try_calloc(101,2) && calls==1 && errno==ENOMEM);
+	unsigned char* x=keycore_runtime_try_calloc(5,3);
+	assert(x && calls==2);
+	for(unsigned i=0;i<15;++i){ assert(x[i]==0); }
+	free(x);
 	pthread_t a,b;
 	assert(!pthread_create(&a,NULL,worker,NULL));
 	assert(!pthread_create(&b,NULL,worker,NULL));
