@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: 個体署名登録・改訂と時計の失効、mTLS中の配送拒否、Chromium仮想USBのlocalhost WebAuthnを検証。ARM・実機等は別。
+進捗: PC独立登録・mTLS中の失効、Chromium localhostの仮想USB署名、M0+通常拒否と分離評価ELFを確認。時計/実機・拡張等は別。
 
 関連: 0024/0025/0028/0036/0053/0054/0096。
 
@@ -65,3 +65,8 @@ RP2040向け固定設定ではMBEDTLS_HAVE_TIME_DATEとMBEDTLS_SSL_KEEP_PEER_CER
 ## 2026-12-16 PCの個体登録とWebAuthn試験RP
 
 [実行条件・範囲](../docs/external-client-feasibility.md)。自己署名した1個体だけをPC上の専用信頼先にし、接続中の失効後も利用側へ出力しない。独立したChromium試験ではlocalhostに限るRPと仮想CTAP2 USBで登録、別challengeによるUV必須の認証に合格。登録後は仮想認証器とページを破棄する。製品のRP IDや個体HTTPSへのブラウザ接続を代替せず、スマートフォン・拡張・実PC登録の結果ではない。
+
+## 2026-12-16 Cortex-M0+リンク成立性
+
+- `sh scripts/test-manager-paired-arm.sh`。PICO_KEYS_REVの通常設定をハッシュ照合、固定Mbed TLSはGitの追跡ファイルとサブモジュールを検査。通常版の `startPaired` ラッパーはARM命令4 B（0返却）、Mbed TLSへの未解決参照なし。時刻・クライアント証明書の保護条件を緩めない。
+- 分離した設定でTLS 1.2 ECDHE-ECDSAの開始、ハンドシェイク、相手の指紋を参照する測定ELFを生成。ARM GCC 14.2.1、text 71244 B / data 1368 B / bss 376 B。別途測った `ManagerTlsMbedTls` は304→332 B。起動コードなしのリンク測定であり、製品差分やピークRAMの値ではない。実時計、乱数、OS入出力、TLSの動的領域・処理時間は未測定。評価ELFは書き込まない。
