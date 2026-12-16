@@ -17,12 +17,13 @@ template<class Service,class Tls,class Bio,std::size_t Slots,std::size_t ReadChu
 	ip_addr_t address_{};
 	ManagerTlsLinkEpoch epoch_{},observed_{};
 	ManagerClientPeer peer_{};
-	std::uint32_t usb_=0;
+	std::uint32_t usb_=0,time_=0;
 	std::uint64_t serial_=0;
 	bool online_=false,closed_=false,graceful_=false,ready_=false,prepared_=false;
 	ManagerTlsLinkEpoch current() const{ return {usb_,access_.generation(),service_.trustGeneration()}; }
-	bool validEpoch() const{ return online_ && access_.mode()==ManagerMode::Paired && epoch_.valid() && epoch_.matches(current()) && ip_addr_cmp(&address_,&netif_.ip_addr); }
-	bool live(const ManagerClientPeer& p){ return validEpoch() && p.channel && p.channel==peer_.channel && p.generation==peer_.generation && p.fingerprint==peer_.fingerprint && p.transport==ManagerTransport::PairedEncrypted && (connection_.active() || (closed_ && graceful_)) && service_.live(p); }
+	bool validTime() const{ return time_ && time_==service_.timeGeneration(); }
+	bool validEpoch() const{ return online_ && validTime() && access_.mode()==ManagerMode::Paired && epoch_.valid() && epoch_.matches(current()) && ip_addr_cmp(&address_,&netif_.ip_addr); }
+	bool live(const ManagerClientPeer& p){ return validEpoch() && p.channel && p.channel==peer_.channel && p.generation==peer_.generation && p.fingerprint==peer_.fingerprint && p.transport==ManagerTransport::PairedEncrypted && (connection_.active() || (closed_ && graceful_)) && (!tls_.established() || tls_.pairedCurrent()) && service_.live(p); }
 	static void closed(void* ctx,bool graceful){ auto& self=*static_cast<ManagerLwipPaired*>(ctx); self.closed_=true; self.graceful_=graceful; }
 	void finish(bool delivered){
 		const auto p=peer_;
@@ -46,7 +47,7 @@ template<class Service,class Tls,class Bio,std::size_t Slots,std::size_t ReadChu
 	static err_t accept(void* ctx,struct tcp_pcb* pcb,err_t error){
 		if(!pcb){ return ERR_MEM; }
 		auto& self=*static_cast<ManagerLwipPaired*>(ctx); const auto epoch=self.current();
-		if(error!=ERR_OK || !self.online_ || self.access_.mode()!=ManagerMode::Paired || !epoch.valid() || !epoch.matches(self.observed_) || self.connection_.active() || self.closed_ || self.peer_.channel || ip_current_input_netif()!=&self.netif_ || !ip_addr_cmp(&self.address_,&self.netif_.ip_addr)){ tcp_abort(pcb); return ERR_ABRT; }
+		if(error!=ERR_OK || !self.online_ || !self.validTime() || self.access_.mode()!=ManagerMode::Paired || !epoch.valid() || !epoch.matches(self.observed_) || self.connection_.active() || self.closed_ || self.peer_.channel || ip_current_input_netif()!=&self.netif_ || !ip_addr_cmp(&self.address_,&self.netif_.ip_addr)){ tcp_abort(pcb); return ERR_ABRT; }
 		if(!self.connection_.accept(pcb,epoch,self.service_.clock(),[&](Tls& tls,Bio& bio){ return self.service_.startPaired(tls,bio,epoch.trust); })){ tcp_abort(pcb); return ERR_ABRT; }
 		self.epoch_=epoch; return ERR_OK;
 	}
@@ -55,17 +56,18 @@ public:
 	ManagerLwipPaired(const ManagerLwipPaired&)=delete;
 	ManagerLwipPaired& operator=(const ManagerLwipPaired&)=delete;
 	~ManagerLwipPaired(){ stop(); }
-	void stop(){ abort(); closeListener(); usb_=0; observed_={}; online_=false; }
+	void stop(){ abort(); closeListener(); usb_=time_=0; observed_={}; online_=false; }
 	// 信頼・USB・アドレスが変わった場合は明示的なモード再選択を要求する。
 	bool sync(std::uint32_t usb,bool available){
 		const auto trust=service_.trustGeneration();
+		const auto time=service_.timeGeneration();
 		const bool link=usb && available && netif_is_up(&netif_) && netif_is_link_up(&netif_) && IP_IS_V4(&netif_.ip_addr) && !ip_addr_isany(&netif_.ip_addr);
-		const bool changed=online_ && (!link || usb!=usb_ || trust!=observed_.trust || !ip_addr_cmp(&address_,&netif_.ip_addr));
+		const bool changed=online_ && (!link || usb!=usb_ || time!=time_ || trust!=observed_.trust || !ip_addr_cmp(&address_,&netif_.ip_addr));
 		if(changed && access_.mode()==ManagerMode::Paired){ access_.stop(); }
 		if(changed || access_.mode()!=ManagerMode::Paired || (online_ && observed_.mode!=access_.generation())){ stop(); }
-		if(!link || !trust || !access_.generation()){ if(access_.mode()==ManagerMode::Paired){ access_.stop(); } stop(); return false; }
+		if(!link || !trust || !time || !access_.generation()){ if(access_.mode()==ManagerMode::Paired){ access_.stop(); } stop(); return false; }
 		if(access_.mode()!=ManagerMode::Paired){ return false; }
-		usb_=usb; address_=netif_.ip_addr; online_=true; observed_=current();
+		usb_=usb; time_=time; address_=netif_.ip_addr; online_=true; observed_=current();
 		return listener_ || listen();
 	}
 	void poll(std::uint32_t usb,bool available){

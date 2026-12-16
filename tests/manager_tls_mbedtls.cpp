@@ -312,6 +312,14 @@ void testPaired(Random& rng,const std::string& root){
 			CHECK(response.find("HTTP/1.1 200 OK\r\n")==0 && response.find("Content-Length: 6\r\n")!=std::string::npos && response.substr(response.size()-6)=="123456");
 			CHECK(exchange.complete(true,now,live,load,currentLease)); unlock.channelClosed(p.channel); CHECK(!currentLease(p,K::OtpCode,7));
 		}
+		// 検証後の時刻境界を合成証明書の期間だけで再現。マシンの時計は変更しない。
+		CHECK(server.pairedCurrent());
+		auto& edge=identity==&registered ? ca.valid_to : serverId.cert.valid_from;
+		const auto previous=edge; edge.year=identity==&registered ? 2000 : 9999;
+		CHECK(!server.pairedCurrent() && !server.clientFingerprint(peer) && peer==ManagerClientFingerprint{});
+		std::uint8_t sample=42; std::size_t count=7;
+		CHECK((identity==&registered ? server.write(&sample,1,count) : server.read(&sample,1,count))==R::Failed);
+		CHECK(count==0 && !server.established()); edge=previous;
 		server.close(); CHECK(!server.clientFingerprint(peer));
 	}
 	Wire wire; ManagerTlsMbedTls server; Client client(rng,wire.client,ca,"keycore.test"); start(server,serverId,rng,wire); handshake(server,client); CHECK(!server.clientFingerprint(fingerprint));

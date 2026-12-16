@@ -27,6 +27,7 @@ cat >"$work/paired-eval.h" <<'EOF'
 EOF
 cat >"$work/probe.cpp" <<'EOF'
 #include "manager_tls_mbedtls.hpp"
+#include "manager_client_time.hpp"
 using keycore::ManagerTlsMbedTls;
 // 設定差の検査。実時刻がなくても許可を出す代替実装は用意しない。
 #if defined(KEYCORE_EVAL)
@@ -38,12 +39,15 @@ using keycore::ManagerTlsMbedTls;
 #error Review upstream time and peer verification support
 #endif
 #endif
-extern "C" bool keycore_paired_probe(ManagerTlsMbedTls& tls,mbedtls_x509_crt& cert,mbedtls_pk_context& key,mbedtls_x509_crt& ca,bool trusted,mbedtls_f_rng_t* rng,void* ctx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv,std::array<std::uint8_t,32>& peer){
-	if(!tls.startPaired(cert,key,ca,trusted,rng,ctx,bio,send,recv)){return false;}
+extern "C" bool keycore_paired_probe(ManagerTlsMbedTls& tls,mbedtls_x509_crt& cert,mbedtls_pk_context& key,mbedtls_x509_crt& ca,keycore::ManagerClientTime& time,std::uint32_t revision,std::uint64_t ticks,mbedtls_f_rng_t* rng,void* ctx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv,std::array<std::uint8_t,32>& peer){
+	const auto utc=tls.verificationUtc();
+	const bool trusted=utc && time.current(revision,ticks,utc);
+	if(!trusted || !tls.startPaired(cert,key,ca,trusted,rng,ctx,bio,send,recv)){return false;}
 	return tls.handshake()==keycore::ManagerTlsResult::Ready && tls.clientFingerprint(peer);
 }
 extern "C" {
 std::uint8_t keycore_tls_size[sizeof(ManagerTlsMbedTls)];
+std::uint8_t keycore_time_size[sizeof(keycore::ManagerClientTime)];
 }
 EOF
 probe(){
@@ -70,6 +74,6 @@ arm-none-eabi-gcc $cflags -nostartfiles -nostdlib -Wl,--entry=keycore_paired_pro
 	-lmbedtls -lmbedx509 -lmbedcrypto -lc -lm -lnosys -lgcc -Wl,--end-group -o "$work/measurement.elf"
 arm-none-eabi-nm "$work/measurement.elf" | grep ' T mbedtls_ssl_handshake_step$'
 arm-none-eabi-nm "$work/measurement.elf" | grep ' T mbedtls_ssl_get_peer_cert$'
-arm-none-eabi-nm -S --radix=d "$work/paired.o" | grep ' B keycore_tls_size$'
+arm-none-eabi-nm -S --radix=d "$work/paired.o" | grep -E ' B keycore_(tls|time)_size$'
 arm-none-eabi-size "$work/normal.o" "$work/paired.o" "$work/measurement.elf"
 echo 'LINK ONLY: no boot target, real device time, heap, runtime, USB or product activation.'

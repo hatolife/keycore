@@ -19,7 +19,8 @@ from test_manager_paired_tls_candidate import generate_ca, generate_leaf, restri
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from manager_device_trust import DeviceTrust, TrustError
 from manager_tls_registration import registration_message
-from paired_client import read_registered
+from paired_client import PairedError, read_registered
+from unittest.mock import patch
 
 
 def spki(key):
@@ -129,8 +130,9 @@ class TestTrust(unittest.TestCase):
 			ctx.load_verify_locations(root/'ca.crt')
 			ctx.verify_mode = ssl.CERT_REQUIRED
 			self.trust.register(*self.registration())
-			for revoke in (False, True):
-				with socket.socket() as sock:
+			for state in ('ok', 'deadline', 'backwards', 'revoke'):
+				clock = [100]
+				with socket.socket() as sock, patch('paired_client.monotonic_ns', side_effect=lambda: clock[0]):
 					sock.bind((self.ip, 0)); sock.listen(1); sock.settimeout(5)
 					seen, errors = [], []
 					def serve():
@@ -144,8 +146,14 @@ class TestTrust(unittest.TestCase):
 										if not part:
 											raise IOError('short request')
 										msg += part
-									if revoke:
+									if state == 'revoke':
 										self.trust.revoke()
+									elif state == 'deadline':
+										clock[0] += 5_000_000_000
+									elif state == 'backwards':
+										clock[0] -= 1
+									else:
+										clock[0] += 4_999_999_999
 									tls.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n'
 									            b'Cache-Control: no-store\r\nConnection: close\r\nContent-Length: 6\r\n\r\n123456')
 						except Exception as exc:
@@ -157,8 +165,8 @@ class TestTrust(unittest.TestCase):
 					try:
 						args = (self.trust, 42, self.ip, sock.getsockname()[1], root/'registered.crt',
 						        root/'registered.key', '1234567890abcdef'*2, 'otp', 7, consume)
-						if revoke:
-							with self.assertRaises(TrustError):
+						if state != 'ok':
+							with self.assertRaises(TrustError if state == 'revoke' else PairedError):
 								read_registered(*args)
 							self.assertFalse(seen)
 						else:
