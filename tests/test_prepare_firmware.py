@@ -10,6 +10,61 @@ spec.loader.exec_module(module)
 
 
 class PrepareTest(unittest.TestCase):
+    def test_hid_borrowed_buffers(self):
+        harness = r'''
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#define ITF_HID_CTAP 0
+#define TYPE_INIT 1
+#define FRAME_TYPE(req) ((req)->type)
+#define mbedtls_platform_zeroize(p,n) memset((p),0,(n))
+static struct { unsigned type; struct{uint8_t data[57];} init; struct{uint8_t data[59];} cont; } frame,*ctap_req=&frame;
+static struct { uint16_t len; uint8_t data[301]; } msg_packet;
+static struct { uint8_t buffer[1024]; } hid_tx[1];
+static bool pending;
+bool keycore_apdu_response_pending(void){return pending;}
+''' + module.HID_LIFETIME + r'''
+int main(void) {
+    memset(&frame,1,sizeof(frame));
+    frame.type=TYPE_INIT;
+    memset(&msg_packet,2,sizeof(msg_packet));
+    memset(hid_tx,3,sizeof(hid_tx));
+    msg_packet.len=301;
+    keycore_hid_input_processed(0);
+    assert(!frame.init.data[56] && frame.type==TYPE_INIT && msg_packet.data[300]);
+    frame.type=0;
+    msg_packet.len=0;
+    keycore_hid_input_processed(2);
+    keycore_hid_discard_input();
+    keycore_hid_output_complete(true,false,0);
+    assert(frame.cont.data[58] && msg_packet.data[300] && hid_tx[0].buffer[1023]);
+    keycore_hid_owner_returned();
+    assert(!frame.cont.data[58] && !msg_packet.data[300]);
+    keycore_hid_output_complete(false,false,0);
+    keycore_hid_output_complete(true,true,0);
+    keycore_hid_output_complete(true,false,59);
+    pending=true;
+    keycore_hid_output_complete(true,false,0);
+    assert(hid_tx[0].buffer[1023]);
+    pending=false;
+    keycore_hid_output_complete(true,false,0);
+    assert(!hid_tx[0].buffer[0] && !hid_tx[0].buffer[1023]);
+    msg_packet.len=301;msg_packet.data[300]=7;
+    keycore_hid_input_processed(0);msg_packet.len=0;
+    keycore_hid_discard_input();assert(!msg_packet.data[300]);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'frames.c'
+            src.write_text(harness)
+            for compiler in ('gcc', 'clang'):
+                out = Path(tmp) / compiler
+                subprocess.run([compiler, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', str(src), '-o', str(out)], check=True)
+                subprocess.run([str(out)], check=True, timeout=5)
+
     def test_assertion_owner_idle(self):
         # 模擬単調時計と所有スレッドのキュー。実際にステージへ注入するコードを使う。
         harness = r'''
@@ -140,6 +195,18 @@ int button_wait(void) {
             files['pico-keys-sdk/src/usb/hid/hid.c'] += '''    CTAPHID_FRAME *resp = (CTAPHID_FRAME *) (hid_tx[ITF_HID_CTAP].buffer + sizeof(hid_tx[ITF_HID_CTAP].buffer) - 64);
     //memset(ctap_resp, 0, sizeof(CTAPHID_FRAME));
 '''
+            files['pico-keys-sdk/src/apdu.c'] = 'static bool response_pending = false;\n'
+            files['pico-keys-sdk/src/usb/hid/hid.c'] += '''CTAPHID_FRAME *ctap_req = NULL, *ctap_resp = NULL;
+            memcpy(&last_req, ctap_req, sizeof(CTAPHID_FRAME));
+                memcpy(&last_req, ctap_req, sizeof(CTAPHID_FRAME));
+            int proc_pkt = driver_process_usb_packet_hid(bufsize);
+        ctap_error(CTAP1_ERR_MSG_TIMEOUT);
+        last_packet_time = 0;
+        msg_packet.len = msg_packet.current_len = 0;
+            driver_exec_finished_hid(finished_data_size);
+        CTAPHID_FRAME *req = (CTAPHID_FRAME *) report;
+        if (hid_tx[ITF_HID_CTAP].r_ptr >= hid_tx[ITF_HID_CTAP].w_ptr) {
+'''
             for name, value in files.items():
                 path = source / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +231,10 @@ int button_wait(void) {
                 cbor = (stage / 'src/fido/cbor.c').read_text()
                 self.assertIn(module.ASSERTION_WAIT, cbor)
                 self.assertLess(cbor.index('reset_gna_state();'), cbor.index('queue_add_blocking('))
+                hid = (stage / 'pico-keys-sdk/src/usb/hid/hid.c').read_text()
+                self.assertIn(module.HID_LIFETIME, hid)
+                self.assertNotIn('memcpy(&last_req,', hid)
+                self.assertEqual(hid.count('last_req.cid = ctap_req->cid;'), 2)
                 credential = (stage / 'src/fido/credential.c').read_text()
                 self.assertIn('!cred->extensions.credBlob.nofree', credential)
                 button = (stage / 'pico-keys-sdk/src/button.c').read_text()
