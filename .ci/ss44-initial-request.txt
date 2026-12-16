@@ -1,7 +1,3 @@
 issue=0118
 source=69e963d998770d882a939e671dc9ba942a06c7a5
-variant=nkro
-variant=combo-macro
-variant=one-shot-override
-variant=compact-history
-variant=runtime-stack
+variant=standard
