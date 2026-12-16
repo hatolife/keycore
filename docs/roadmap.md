@@ -2,7 +2,7 @@
 
 ## 現行M4残作業（2026-12-16）
 
-[0118](../issue/0118-m4-remaining.md)に従い、RP2040固有の追加作業を凍結してmainから不要実装を削除し、16票を実装難易度順に進める。実装票は非実機作業までで完了可能。実機は単一票[0113](../issue/0113-m4-hardware-acceptance.md)へ集約する。[0076](../issue/0076-lost-device-revocation.md)の紛失個体別の暗号化オフライン支援と[0027](../issue/0027-passkey-metadata.md)の認証済みメモ編集の非実機分は完了。実保護保存の有効化は0114。以下の旧順序は履歴。
+[0118](../issue/0118-m4-remaining.md)の16項目中14項目でM4の実装・評価範囲を確認。残るのは[0082](../issue/0082-history-capacity.md)の通常版保存形式の切替と[0031](../issue/0031-encrypted-backup.md)のGnuPG agent依存試験・Windows確認。SS44従来版と評価版は同一ソースで照合済み。実機は[0113](../issue/0113-m4-hardware-acceptance.md)に集約して保留し、受入前の既定変更は行わない。独立アンカー依存の実配備は[0114](../issue/0114-anchored-product-activation.md)。RP2040固有の凍結対象は0118を参照。以下の旧順序は履歴。
 
 ## 現行の開発方針（2026-12-09）
 
