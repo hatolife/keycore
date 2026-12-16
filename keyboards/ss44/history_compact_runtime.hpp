@@ -32,6 +32,12 @@ private:
 	}
 public:
 	HistoryCompactRuntimeAdapter(MasterType& master,keycore::DynamicKeymap& map):master_(master),map_(map){}
+	// 予約拡大による移行前検査。現用だけでなく全履歴・全プロファイルのKCIXも新集合で検証する。
+	bool compatibleReservation(const typename Codec::Payload& image,const keycore::HistoryCapacityGeometry& geometry,
+			std::uint64_t reserved,keycore::InputExtensionsConfig& scratch) const{
+		Codec shadow(map_,reservedKeys(reserved)); typename Codec::View checked{};
+		return shadow.decode(BoardId,geometry,image,scratch,checked);
+	}
 	// Workspaceの画像寿命中だけ有効なビューを返す。空の既定拡張は旧形式と同じくKCIX長0で表す。
 	bool capture(Workspace& w,std::uint64_t reserved,Entry& out) const{
 		out={}; const auto size=keycore::danceImageSize(map_,master_.danceCount());

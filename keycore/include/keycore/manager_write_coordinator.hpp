@@ -82,6 +82,13 @@ public:
 		if(!reserve(t,transport,now)){ return false; }
 		out=t; return true;
 	}
+	// 承認キーの予約拡大は、既定の操作別再認証に加え、同じ予約に対する新規物理承認を必須にする。
+	bool reservePresenceExpansion(std::uint64_t channel,ManagerTransport transport,std::uint32_t now,ManagerWriteTarget& out){
+		out={};
+		if(transport!=ManagerTransport::VerifiedHttps || access_.mode()!=ManagerMode::Secure ||
+			!reserveNew(ManagerWriteKind::ProtectedSetting,channel,transport,now,out)){ return false; }
+		physicalRequired_=true; return true;
+	}
 	// 初回所有者登録専用。Virginは保護ストアを検証した内部結果とし、一般書込みの未認証許可には使用しない。
 	bool reserveEnrollment(std::uint64_t channel,ManagerTransport transport,std::uint32_t now,bool virgin,ManagerWriteTarget& out){
 		out={};

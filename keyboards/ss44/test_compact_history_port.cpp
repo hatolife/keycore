@@ -1,6 +1,7 @@
 #include "history_approval_store.hpp"
 #include "history_compact_runtime.hpp"
 #include "history_compact_approval_store.hpp"
+#include "manager_presence_history_expansion.hpp"
 #include "history_complete_runtime.hpp"
 #include <history_configuration_transaction.hpp>
 #include <manager_http_configuration.hpp>
@@ -198,11 +199,101 @@ void testInitialize(){
 using Approval=HistoryCompactApprovalStore<Master,Port>;
 struct ApprovalFixture {
 	Keymap actions=defaultKeymap(); DynamicKeymap map{actions.data(),KeyCount,Layers}; Master master{actions,175,10,60}; Approval store;
-	explicit ApprovalFixture(Port& p):store(master,map,p,Reserved){}
+	explicit ApprovalFixture(Port& p,std::uint64_t reserved=Reserved):store(master,map,p,reserved){}
 	bool boot(Port& p,std::uint64_t device=BoardId){ p.boot=true; const bool result=store.restoreAtBoot(device); p.boot=false; return result; }
 	void scan(std::uint32_t now){ master.scan(now,5,[](std::size_t){},[](std::size_t){return false;},[](std::size_t){}); }
 	R finish(bool allowApply=true){ auto yes=[](){return true;}; for(unsigned i=0;i<110 && store.pending();++i){ store.advance(yes,[&](){return HistoryApplyEvidence{5,allowApply,true};}); } return store.state(); }
 };
+// 実Coordinator・履歴・Policyの結合。保護ログと認証器だけを模擬する。
+struct ExpansionPolicy {
+	FidoPresenceConfig current{};
+	OwnerLogWrite result=OwnerLogWrite::Saved;
+	unsigned writes=0;
+	bool faulted(){ return false; }
+	template<class Guard> bool load(FidoPresenceConfig& out,std::uint32_t setting,Guard guard){
+		if(!guard() || !current.valid(setting)){ return false; } out=current; return true;
+	}
+	template<class Guard> OwnerLogWrite replace(const FidoPresenceConfig& old,const FidoPresenceConfig& next,std::uint32_t keys,Guard guard){
+		FidoPresenceRecord a{},b{};
+		CHECK(guard() && encodeFidoPresence(a,old,keys) && encodeFidoPresence(b,current,keys) && a==b && next.valid(keys)); ++writes;
+		if(result==OwnerLogWrite::Saved){ current=next; } return result;
+	}
+};
+struct ExpansionPort {
+	Approval& history; bool stopped=false,trust=true,boot=true; std::uint32_t now=100;
+	explicit ExpansionPort(Approval& h):history(h){}
+	bool secureReady(){ return trust && !stopped && !boot; }
+	bool idle(std::uint32_t){ return true; }
+	std::uint32_t settingKeys(){ return ConfigApprovalKeys; }
+	bool bootPermitted(){ return boot; }
+	void stopPresence(){ stopped=true; }
+	std::uint32_t clock(){ return now; }
+	static bool supported(const FidoPresenceConfig& p){ return p.valid(ConfigApprovalKeys); }
+	bool supportsAfterRestart(const FidoPresenceConfig& p){ return supported(p); }
+	bool configureAtBoot(const FidoPresenceConfig& p){
+		if(!stopped || !history.usesReservation(FidoCaptureMask|p.mask())){ return false; } stopped=false; return true;
+	}
+};
+void testReservationExpansion(){
+	auto yes=[](){return true;};
+	const auto https=ManagerTransport::VerifiedHttps;
+	const auto policy=[](unsigned key){ return FidoPresenceConfig{{PresenceMode::Key,1u<<key,0},FidoInputPolicy::Suppress,FidoNoticeStyle::Mono}; };
+	using Binding=ManagerProtectedPresence<ExpansionPolicy,ExpansionPort>;
+	for(bool uncertain:{false,true}){
+		Port p; ApprovalFixture f(p); CHECK(f.boot(p)); f.scan(0); f.scan(5);
+		InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={2,2,0,1000};
+		CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
+		// 最初の画像のみにキー2のトリガーを残す。現用だけの検査では衝突を見落とす。
+		CHECK(f.master.applyInputExtensions({},Reserved,5,true,true) && f.store.beginSave(1,true,yes)==R::Pending && f.finish()==R::Saved);
+		const auto before=p.data;
+		ExpansionPolicy store; ExpansionPort port(f.store); ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner);
+		Binding binding(access,owner,coordinator,store,port,ExpansionPort::supported,ExpansionPort::supported);
+		CHECK(binding.restoreWithHistoryAtBoot(f.store)); port.boot=false;
+		Binding::Expansion<Approval> migration(binding,f.store,BoardId);
+		auto prepare=[&](){ return migration.prepare(19,https,policy(3),2); };
+		CHECK(!prepare()); CHECK(access.select(ManagerMode::Secure,true));
+		const auto login=owner.beginLogin(19,https,100); CHECK(login && owner.complete(19,login,true,100));
+		CHECK(!migration.prepare(19,ManagerTransport::Http,policy(3),2));
+		CHECK(!migration.prepare(19,https,policy(3),1));
+		CHECK(!migration.prepare(19,https,policy(2),2));
+		CHECK(!migration.prepare(19,https,policy(18),2));
+		CHECK(!migration.prepare(19,https,policy(20),2));
+		std::uint64_t event=0;
+		auto grant=[&](std::uint64_t id,bool physical){
+			CHECK(id && !migration.beginReauth(18,id));
+			const auto attempt=migration.beginReauth(19,id);
+			const auto auth=coordinator.beginAuthentication(19,https,attempt,100);
+			CHECK(attempt && auth && owner.complete(19,attempt,true,100) && coordinator.finishAuthentication(auth,true));
+			if(physical){
+				const auto target=coordinator.physicalTarget(100);
+				CHECK(target.target==id && coordinator.physicalFor(target,++event,100));
+			}
+		};
+		auto id=prepare(); grant(id,false); CHECK(!migration.commit(19,id,https,true));
+		id=prepare(); grant(id,true); CHECK(!migration.commit(19,id,https,false));
+		id=prepare(); grant(id,true); port.trust=false; migration.poll(); port.trust=true;
+		CHECK(!migration.commit(19,id,https,true) && !store.writes && f.store.ready());
+		id=prepare(); grant(id,true); const auto previous=f.actions[3];
+		CHECK(f.map.set(0,3,key(28)) && !migration.commit(19,id,https,true) && f.store.ready() && !store.writes);
+		CHECK(f.map.set(0,3,previous));
+		id=prepare(); grant(id,true); CHECK(f.store.beginSave(2,true,yes)==R::Conflict);
+		CHECK(!migration.commit(20,id,https,true) && !migration.commit(19,id+1,https,true));
+		if(uncertain){ store.result=OwnerLogWrite::Uncertain; }
+		CHECK(migration.commit(19,id,https,true)==!uncertain);
+		CHECK(store.writes==1 && port.stopped && !binding.ready() && !f.store.ready() && access.mode()==ManagerMode::Restricted);
+		CHECK(!migration.commit(19,id,https,true) && p.data==before && f.store.beginSave(2,true,yes)==R::Denied);
+		const auto effective=FidoCaptureMask|store.current.mask();
+		ApprovalFixture reboot(p,effective); CHECK(reboot.boot(p) && reboot.store.revision()==2 && p.data==before);
+		ExpansionPort restart(reboot.store);
+		Binding restored(access,owner,coordinator,store,restart,ExpansionPort::supported,ExpansionPort::supported);
+		CHECK(restored.restoreWithHistoryAtBoot(reboot.store) && !restart.stopped);
+		ApprovalFixture wrongMask(p,effective|(1u<<8)); CHECK(wrongMask.boot(p));
+		ExpansionPort wrongPort(wrongMask.store);
+		Binding wrong(access,owner,coordinator,store,wrongPort,ExpansionPort::supported,ExpansionPort::supported);
+		CHECK(!wrong.restoreWithHistoryAtBoot(wrongMask.store) && wrongPort.stopped && wrong.faulted());
+		CHECK(reboot.store.usesReservation(Reserved|(1u<<3))==!uncertain);
+	}
+}
 void testApprovalStore(){
 	Port p; auto yes=[](){return true;}; auto no=[](){return false;};
 	{
@@ -392,7 +483,7 @@ void testCompactBackup(){
 	f.scan(0); f.scan(5); InputExtensionsConfig c; c.triggerCount=1; c.triggers[0]={30,2,0,1000};
 	CHECK(f.master.applyInputExtensions(c,Reserved,5,true,true) && f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
 	Approval::CommittedEntry out{},expected{}; Approval::SaveImage image{}; CHECK(f.store.captureManagerSave(image));
-	const auto revision=f.store.revision(),operations=p.operations; const auto before=p.data;
+	const auto revision=f.store.revision(); const auto operations=p.operations; const auto before=p.data;
 	CHECK(out.size()==3152 && f.store.readCommittedHistoryEntry({device,1,revision},1,out,yes)); expected=out;
 	CHECK(out[3]==2 && imageRead32(out.data()+8)==3072 && std::equal(image.begin(),image.end(),out.begin()+80));
 	Codec codec(f.map,Reserved); Codec::Entry entry{}; InputExtensionsConfig scratch{};
@@ -421,7 +512,7 @@ void testCompactBackup(){
 void testRestoreBackupGuard(){
 	Port p; ApprovalFixture f(p); constexpr std::uint64_t device=0x1122334455667788ull; CHECK(f.boot(p,device)); auto yes=[](){return true;};
 	f.scan(0); f.scan(5); CHECK(f.store.beginSave(0,true,yes)==R::Pending && f.finish()==R::Saved);
-	Approval::CommittedEntry scratch{},backup{}; const auto revision=f.store.revision(),operations=p.operations; const auto before=p.data;
+	Approval::CommittedEntry scratch{},backup{}; const auto revision=f.store.revision(); const auto operations=p.operations; const auto before=p.data;
 	CHECK(f.store.readCommittedHistoryEntry({device,1,revision},1,backup,yes));
 	ManagerAccess access({true,true,false}); ManagerOwnerSession owner(access); ManagerWriteCoordinator coordinator(access,owner); ManagerHistoryRestoreBackupGuard<Approval> guard(f.store,access,owner,coordinator,device);
 	ManagerHttpPeer peer{1,access.generation(),ManagerTransport::Http,true,1}; std::uint32_t now=5; auto clock=[&](){return now;}; bool trusted=true; auto trust=[&](){return trusted;};
@@ -1217,4 +1308,4 @@ int main(int argc,char** argv){
 #if defined(KEYCORE_SS44_HISTORY_TEST_MBEDTLS)
 	if(argc==2 && !std::strcmp(argv[1],"--restore-fixture")){return browserRestoreFixture();}
 #endif
-	if(argc==3 && !std::strcmp(argv[1],"--browser-fixture")){ return browserHistoryFixture(argv[2]); } if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }
+	if(argc==3 && !std::strcmp(argv[1],"--browser-fixture")){ return browserHistoryFixture(argv[2]); } if(argc==2){ if(!std::strcmp(argv[1],"single")){ return verifyBackup(true); } if(!std::strcmp(argv[1],"whole")){ return verifyBackup(false); } return 2; } if(argc!=1){ return 2; } testPort(); testCommitLeaveFailure(); testDowngrade(); testInitialize(); testReservationExpansion(); testApprovalStore(); testFullHistorySave(); testManagerSaveImage(); testCompleteTransaction(); testSplitHttp(); testCompactHistoryManager(); testDeviceAndHistoryRead(); testCompactBackup(); testRestoreBackupGuard(); testRestoreWholeBackupGuard(); testCompactImport(); testImportPowerLoss(); testFormatPowerLoss(); testTornHistoryWrite(); testTornFirstCommit(); testManagerRestore(); testRestoreHttp(); testManagerFormat(); testManagerProfileReboot(); std::cout<<"compact history port PASS\n"; }
