@@ -68,7 +68,7 @@ template<class Backend> class ManagerPasskeys {
 	void clearSelection(){ wipe(selected_); selectedValid_=false; index_=0; }
 	void clear(){ if(pending_.target){ owner_.cancelReauth(pending_.channel,ManagerOperation::DeletePasskey,pending_.target); coordinator_.cancelReservation(pending_); } pending_={}; view_=channel_=fidoGeneration_=0; generation_=session_=opened_=0; info_={}; clearSelection(); }
 	bool peer(const ManagerPasskeyPeer& p,std::uint32_t now){
-		if(!p.usbManagement || !p.channel || p.transport!=ManagerTransport::VerifiedHttps || p.generation!=access_.generation()){ return false; }
+		if(!owner_.usesAccess(access_) || !coordinator_.usesOwner(access_,owner_) || !p.usbManagement || !p.channel || p.transport!=ManagerTransport::VerifiedHttps || p.generation!=access_.generation()){ return false; }
 		return owner_.admit(p.channel,ManagerOperation::ReadPasskeys,0,false,now);
 	}
 	bool same(const ManagerPasskeyPeer& p) const{ return view_ && p.channel==channel_ && p.generation==generation_; }

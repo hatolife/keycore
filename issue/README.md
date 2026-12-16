@@ -93,7 +93,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0023](0023-additional-modules.md) | M2 | その他の追加モジュール (G) | 完了 | 共通モジュール選択・段階/取消境界・承認分離の関連ホスト試験完了、後続0077〜0081 | [0014](0014-prehardware-a-g.md) |
 | [0024](0024-local-management.md) | M4 | KeyCoreのローカル統合管理ツール (D/G) | 作業中 | 履歴復元Router・差分/PC状態機械・通常/Tap Dance時間・狭幅UI・物理配置選択・名前によるキー割当・Tap Dance割当編集・区分切替を局所検証。バックアップファイル選択・復号・履歴復元の選択式GUI結合を検証。復元対象拘束・上書き/追加/全履歴復元の事前バックアップ照合を検証。単回AES-GCM評価転送の実暗号相互運用を検証。製品鍵配信/配線残り。独立アンカー依存の有効化は0114。 | [0089](0089-expansion.md) |
 | [0025](0025-manager-access.md) | M4 | 管理ツールの名称・ローカルアクセス制御 (D) | 作業中 | Basic製品接続済み。Secure個体生成/暗号化保存・独立署名検証のホスト合格。実信頼登録/製品統合残り。 | [0024](0024-local-management.md) |
-| [0026](0026-passkey-management.md) | M4 | パスキー管理 (D/G) | 作業中 | 独立CM世代失効の固定Mbed TLSバックエンド試験もGCC/Clang合格。製品Provider/削除・Secure統合残り。 | [0024](0024-local-management.md) |
+| [0026](0026-passkey-management.md) | M4 | パスキー管理 (D/G) | 作業中 | 独立CMと同一Ownerの拘束・重複ID拒否・製品HTTPS経由の選択削除、標準CMエミュレーター再試験に合格。実ストレージ接続は継続。 | [0024](0024-local-management.md) |
 | [0027](0027-passkey-metadata.md) | M4 | パスキーのメモ・付加情報 (D/G) | 完了 | 認可済みCMと台帳IDの照合、メモ・表示ラベルの世代指定保存、Chromiumから実C++ルートへの再取得を検証。実保護Storeの有効化は0114。 | [0024](0024-local-management.md) |
 | [0028](0028-manager-authentication.md) | M4 | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 初回登録/復旧HTTP/UI・予約付き再認証のホスト合格。個体鍵保存参照実装を追加。製品アンカー/操作発行残り。 | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | M1/M2/M3 | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |

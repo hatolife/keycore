@@ -5,40 +5,9 @@
 using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 using S=ManagerHttpStatus; using M=ManagerMode; using T=ManagerTransport;
-struct Clock { std::uint32_t value=1; std::uint32_t operator()() const{ return value; } };
-struct Provider {
-	Clock& clock;
-	ManagerWriteCoordinator& coordinator;
-	std::uint64_t active=0,serial=0,revision=1;
-	std::uint32_t count=2,attempts=0,deletes=0,delay=0;
-	std::uint8_t ids[2][2]={{1,2},{3,4}},users[2]={'a','b'};
-	ManagerPasskeyDisplay display[2]{};
-	bool badRecord=false,doubleVisit=false;
-	Provider(Clock& c,ManagerWriteCoordinator& coord):clock(c),coordinator(coord){ display[0].rp={9,"a.invalid"}; display[1].rp={9,"b.invalid"}; }
-	void invalidate(){ active=0; }
-	std::uint64_t grant() const{ return active; }
-	bool authenticate(const std::uint8_t* pin,std::size_t size){
-		CHECK(!coordinator.beginFido()); ++clock.value; ++attempts;
-		if(size!=4 || std::memcmp(pin,"1234",4)!=0){ return false; }
-		active=++serial; return true;
-	}
-	bool info(std::uint64_t grant,ManagerPasskeyInfo& out){
-		CHECK(!coordinator.beginFido()); ++clock.value;
-		if(!grant || grant!=active){ return false; } out={revision,count,8-count}; return true;
-	}
-	ManagerCmRecord row(std::uint32_t index){ return {display[index],ids[index],2,users+index,badRecord?65u:1u}; }
-	template<class Visit> bool withRecord(std::uint64_t grant,std::uint32_t index,Visit visit){
-		CHECK(!coordinator.beginFido()); ++clock.value;
-		if(!grant || grant!=active || index>=count){ return false; }
-		const bool ok=visit(row(index)); if(doubleVisit){ visit(row(index)); } return ok;
-	}
-	template<class Verify> bool erase(std::uint64_t grant,std::uint64_t expected,std::uint32_t index,Verify verify){
-		CHECK(!coordinator.beginFido()); clock.value+=delay+1;
-		if(!grant || grant!=active || revision!=expected || index>=count || !verify(row(index))){ return false; }
-		for(auto i=index+1;i<count;++i){ std::memcpy(ids[i-1],ids[i],2); users[i-1]=users[i]; display[i-1]=display[i]; }
-		--count; ++revision; ++deletes; return true;
-	}
-};
+#include "manager_cm_provider_fixture.hpp"
+using cm_test::Clock;
+using cm_test::Provider;
 struct Fixture {
 	ManagerAccess access{{true,true,false}};
 	ManagerOwnerSession owner{access};
@@ -123,6 +92,21 @@ void testInventorySelection(){
 	const auto fresh=f.open(); f.read(fresh);
 	CHECK(f.route.inspectSelected(f.peer,fresh,0,f.clock(),[&](const ManagerCmRecord&){ f.owner.lock(); return true; })==R::Conflict);
 }
+void testBoundProvider(){
+	Fixture f; CHECK(f.auth());
+	ManagerOwnerSession other(f.access);
+	ManagerCmSession<Provider> mixed(f.access,other,f.coordinator,f.provider);
+	const auto nonce=other.beginLogin(1,T::VerifiedHttps,f.clock()); CHECK(nonce && other.complete(1,nonce,true,f.clock()));
+	const std::uint8_t pin[]={'1','2','3','4'};
+	CHECK(!mixed.authenticate(f.peer,pin,4,[&](){ return f.clock(); }) && f.provider.attempts==1);
+	Provider second(f.clock,f.coordinator); second.active=f.provider.grant();
+	Fixture::Backend wrong(f.cm,second,f.clock,f.digest);
+	ManagerPasskeyInfo info{}; ManagerPasskeyRecord row{}; CHECK(!wrong.info(f.session(),info) && !wrong.read(f.session(),0,row));
+	// 同一credential ID、異なるユーザーとRP。表示行が合っていても削除を確定しない。
+	std::memcpy(f.provider.ids[1],f.provider.ids[0],2);
+	const auto target=f.prepare(); f.approve(target);
+	CHECK(f.request("/api/v1/passkeys-delete-commit",8)!=S::Ok && !f.provider.deletes && f.provider.count==2);
+}
 void testIdentity(){
 	Fixture f; CHECK(f.auth()); const auto view=f.open(); f.set(view); f.provider.badRecord=true; CHECK(f.request("/api/v1/passkeys-read",12)==S::Conflict && !f.written);
 	f.provider.badRecord=false; f.set(f.open()); f.provider.doubleVisit=true; CHECK(f.request("/api/v1/passkeys-read",12)==S::Conflict && !f.written);
@@ -134,4 +118,4 @@ void testIdentity(){
 	--f.provider.users[0]; raw.display.rp.data[0]='c'; CHECK(f.digest(raw,b) && std::memcmp(a,b,32)!=0);
 	raw.userSize=65; CHECK(!f.digest(raw,b)); for(auto v:b){ CHECK(!v); }
 }
-int main(){ testAuthorization(); testResponseConnection(); testSupersededResponse(); testDelete(); testInventorySelection(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }
+int main(){ testAuthorization(); testResponseConnection(); testSupersededResponse(); testDelete(); testInventorySelection(); testBoundProvider(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }

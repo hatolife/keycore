@@ -12,9 +12,10 @@ template<class Provider> class ManagerCmSession {
 	ManagerHttpPeer peer_{};
 	std::uint32_t session_=0,opened_=0,last_=0;
 	std::uint64_t grant_=0,serial_=0,lease_=0,fido_=0;
-	bool peerAllowed(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
+	bool peerAllowed(const ManagerHttpPeer& p) const{ return owner_.usesAccess(access_) && coordinator_.usesOwner(access_,owner_) && p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation() && access_.mode()==ManagerMode::Secure; }
 public:
 	ManagerCmSession(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,Provider& provider):access_(access),owner_(owner),coordinator_(coordinator),provider_(provider){}
+	bool usesProvider(const Provider& provider) const{ return &provider_==&provider; }
 	bool usesContext(const ManagerAccess& access,const ManagerOwnerSession& owner,const ManagerWriteCoordinator& coordinator,const Provider& provider) const{
 		return &access_==&access && &owner_==&owner && &coordinator_==&coordinator && &provider_==&provider;
 	}
@@ -34,7 +35,8 @@ public:
 		if(!peerAllowed(p) || !pin || !size || size>63 || serial_==UINT64_MAX || !owner_.admit(p.channel,ManagerOperation::ReadPasskeys,0,false,started)){ return false; }
 		const auto session=owner_.sessionId(p.channel,started); const auto fido=coordinator_.fidoGeneration();
 		if(!fido){ return false; }
-		const auto lock=coordinator_.beginRead(started); if(!session || !lock){ return false; }
+		if(!session){ return false; }
+		const auto lock=coordinator_.beginRead(started); if(!lock){ return false; }
 		invalidate();
 		const bool ok=provider_.authenticate(pin,size);
 		const auto grant=provider_.grant(); const auto finished=now();

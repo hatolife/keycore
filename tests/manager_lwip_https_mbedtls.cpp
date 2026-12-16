@@ -1,5 +1,8 @@
 #include "manager_lwip_https.hpp"
 #include "manager_protected_presence.hpp"
+#include "manager_cm_identity.hpp"
+#include <keycore/manager_http_passkey_ui.hpp>
+#include <keycore/manager_http_passkey_route.hpp>
 #include "manager_http_enrollment.hpp"
 #include "manager_tls_mbedtls.hpp"
 #include "manager_lwip_identity_service.hpp"
@@ -30,6 +33,7 @@
 using namespace keycore;
 using namespace keycore_test;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+#include "manager_cm_provider_fixture.hpp"
 namespace {
 netif* ingress=nullptr; tcp_pcb* listener=nullptr; tcp_pcb* connected=nullptr;
 std::deque<unsigned char> wire; std::size_t inbound=0; unsigned blocked=0; bool holdAck=false;
@@ -87,7 +91,7 @@ struct CredentialStore {
 struct Fixture {
 	Random& rng; Identity& identity; netif management{}; ManagerTlsMbedTls tls;
 	ManagerTlsIdentityGate identityGate{1}; ManagerLwipIdentityService identityService{identityGate,mbedtls_ctr_drbg_random,&rng.rng};
-	ManagerAccess access{{false,true,false}}; unsigned retired=0,calls=0,success=0,failure=0; std::uint32_t trust=1,now=1; bool allow=true;
+	ManagerAccess access{{false,true,false}}; unsigned retired=0,calls=0,success=0,failure=0; std::uint32_t trust=1; cm_test::Clock cmClock; std::uint32_t& now=cmClock.value; bool allow=true;
 	std::string token;
 	bool secureRoutes=false; std::uint64_t logical=0;
 	CredentialStore store; ManagerOwnerSession owner{access}; ManagerWriteCoordinator coordinator{access,owner}; ManagerSecretLifecycle secrets{access,owner}; VaultMbedTlsAead aead;
@@ -118,10 +122,19 @@ struct Fixture {
 	using Policy=ss44::ManagerProtectedPresence<PolicyStore,Fixture>;
 	Policy policy{access,owner,coordinator,policyStore,*this,applyPresence,acceptPresence};
 	bool presenceProductReady(){ return policy.ready(); }
-	struct Ui:ManagerHttpOwnerUi { static constexpr bool PresenceEnabled=true; };
+	bool cmReady=true;
+	bool passkeysProductReady(){ return cmReady && secureReady(); }
+	cm_test::Provider provider{cmClock,coordinator};
+	ManagerCmSession<cm_test::Provider> cm{access,owner,coordinator,provider};
+	ManagerCmIdentity digest;
+	using Backend=ManagerCmBackend<cm_test::Provider,cm_test::Clock,ManagerCmIdentity>;
+	Backend backend{cm,provider,cmClock,digest};
+	ManagerPasskeys<Backend> passkeys{access,owner,coordinator,backend};
+	ManagerPasskeyHttpRoute<Backend,decltype(cm)> cmRoute{access,owner,passkeys,cm};
+	struct Ui:ManagerHttpPasskeyUi<> { static constexpr bool PresenceEnabled=true; };
 	ManagerEnrollment<CredentialStore,VaultMbedTlsAead> enrollment{access,store,aead,8};
 	ManagerHttpEnrollment<decltype(enrollment),CredentialStore,Fixture> enrollmentRoute{access,owner,coordinator,enrollment,store,*this,ManagerKdfMin};
-	ManagerHttpProductOwnerPage<Fixture,Ui> page{access,*this,enrollmentRoute.route(),ownerRoute.route(),vaultRoute.route(),recoveryRoute.route(),{},{},{},{},policy.route()};
+	ManagerHttpProductOwnerPage<Fixture,Ui> page{access,*this,enrollmentRoute.route(),ownerRoute.route(),vaultRoute.route(),recoveryRoute.route(),{},cmRoute.route(),{},{},policy.route()};
 	ManagerHttpChannel<> channel{access,"keycore.test","http://keycore.test","https://keycore.test",1024,[](void* ctx,std::uint64_t id){ auto& f=*static_cast<Fixture*>(ctx); ++f.retired; if(f.secureRoutes){ f.page.channelClosed(id); f.logical=0; } },this};
 	ManagerHttpExchange<> exchange{channel}; ManagerUsbHttp<5120,5120,113> port{access,exchange,&management};
 	ManagerLwipHttps<decltype(port),Fixture,ManagerTlsMbedTls,Bio,73> https{port,*this,tls,management};
@@ -198,6 +211,54 @@ void exchange(Random& rng,Identity& identity){
 	Fixture f(rng,identity); std::string csrf; f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); CHECK(!f.success); const auto resp=request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n"); CHECK(resp.find("200 OK")!=std::string::npos && resp.size()>=32 && f.token.size()==32 && f.retired==0); csrf=resp.substr(resp.size()-32); CHECK(csrf==f.token); }
 	f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); const auto resp=request(f,c,"POST /api/v1/test HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: 0\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"); CHECK(resp.substr(resp.size()-3)=="abc" && f.calls==1 && f.success==2 && f.retired==0); }
 	CHECK(blocked>0);
+}
+// 実TLSを跨ぐ同一論理チャネルで、別CM権限と対象再認証・物理承認を要求する。
+void testPasskeyTls(Random& rng,Identity& identity){
+	for(unsigned scenario=0;scenario<3;++scenario){
+		Fixture f(rng,identity,true);
+		std::string csrf;
+		f.accept();
+		{
+			Client c(f,identity.cert,"keycore.test"); handshake(f,c);
+			CHECK(request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n").find("200 OK")!=std::string::npos);
+			csrf=f.token;
+		}
+	auto post=[&](const char* path,const std::string& body){ f.accept(); Client c(f,identity.cert,"keycore.test"); handshake(f,c); return request(f,c,std::string("POST /api/v1/")+path+" HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: "+std::to_string(body.size())+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"+body); };
+		auto body=[](const std::string& reply){
+			const auto at=reply.find("\r\n\r\n"); CHECK(reply.find("200 OK")!=std::string::npos && at!=std::string::npos);
+			return reply.substr(at+4);
+		};
+		CHECK(post("passkeys-open","").find("403 Forbidden")!=std::string::npos);
+		const auto login=body(post("owner-login-begin",""));
+		body(post("owner-authenticate",login+"test passphrase"));
+		CHECK(post("passkeys-open","").find("403 Forbidden")!=std::string::npos);
+		body(post("passkeys-cm-authenticate","1234"));
+		const auto catalog=body(post("passkeys-open","")); CHECK(catalog.size()==16 && catalog[8]==2 && catalog[12]==6);
+		const auto selector=catalog.substr(0,8)+std::string(4,'\0');
+		const auto display=body(post("passkeys-read",selector));
+		CHECK(display.size()==17 && display.find("a.invalid")!=std::string::npos);
+		const auto id=body(post("passkeys-delete-prepare",selector+std::string(1,'\1'))); CHECK(id.size()==8);
+		const auto attempt=body(post("passkeys-delete-auth-begin",id)); CHECK(attempt.size()==4);
+		body(post("owner-authenticate",attempt+"test passphrase"));
+		if(scenario!=1){ CHECK(f.coordinator.physical(1,f.clock())); }
+		if(scenario==2){
+			f.cmReady=false;
+			const char path[]="/api/v1/passkeys-delete-commit";
+			ManagerHttpPeer peer{f.logical,f.access.generation(),ManagerTransport::VerifiedHttps,true,100};
+			std::uint8_t scratch[64]{}; std::size_t n=0;
+			CHECK(f.page.api({true,{path,sizeof(path)-1},{id.data(),id.size()}},peer,f.clock(),scratch,sizeof(scratch),n)==ManagerHttpStatus::Denied);
+			CHECK(!n && !f.provider.deletes); continue;
+		}
+		const auto response=post("passkeys-delete-commit",id);
+		CHECK((response.find("200 OK")!=std::string::npos)==(scenario==0));
+		CHECK(f.provider.deletes==(scenario==0?1u:0u));
+		if(!scenario){
+			CHECK(f.provider.count==1 && f.provider.ids[0][0]==3);
+			CHECK(post("passkeys-delete-commit",id).find("200 OK")==std::string::npos && f.provider.deletes==1);
+			const auto after=body(post("passkeys-open","")); CHECK(after.size()==16 && after[8]==1);
+			CHECK(body(post("passkeys-read",after.substr(0,8)+std::string(4,'\0'))).find("b.invalid")!=std::string::npos);
+		}
+	}
 }
 // SS44の保護方針を実TLSの別TCP接続で予約・再認証し、配送後だけ模擬Flashへ確定する。
 void testPresenceTls(Random& rng,Identity& identity){
@@ -595,4 +656,4 @@ template<bool Oath,bool Restore=false> void testStoredProduct(Random& rng,Identi
 }
 
 }
-int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testPresenceTls(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); testStoredProduct<false,true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
+int main(int argc,char** argv){ CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testPresenceTls(rng,good); testPasskeyTls(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); testStoredProduct<false,true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }

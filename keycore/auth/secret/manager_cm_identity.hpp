@@ -4,6 +4,14 @@
 namespace keycore {
 // 照合用SHA-256は内部専用。台帳の永続HMACタグとは別物であり、外部に公開しない。
 struct ManagerCmIdentity {
+	// 削除前の一意性検査用。RP/ユーザーの違う同一IDも拒否し、タグは保存・送信しない。
+	bool credential(const ManagerCmRecord& raw,std::uint8_t (&out)[32]) const{
+		std::memset(out,0,sizeof(out));
+		if(!raw.valid() || mbedtls_sha256(raw.credential,raw.credentialSize,out,0)!=0){
+			std::memset(out,0,sizeof(out)); return false;
+		}
+		return true;
+	}
 	bool operator()(const ManagerCmRecord& raw,std::uint8_t (&out)[32]) const{
 		std::memset(out,0,sizeof(out));
 		if(!raw.valid()){ return false; }
