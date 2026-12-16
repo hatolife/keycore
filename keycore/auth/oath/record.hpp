@@ -39,6 +39,7 @@ inline bool text(const std::uint8_t* p,std::size_t size){
 // 構造検証のみ行う。借用ビューは元の秘密バッファの寿命内で使用し、登録・計算権限の代用にしない。
 inline bool viewOathRecord(const std::uint8_t* p,std::size_t size,OathRecordView& out,bool stored=false){
 	using namespace oath_record_detail;
+	using oath_record_detail::read16; // configuration.hppのkeycore::read16と区別する。
 	out={};
 	if(!p || size!=OathRecordBytes || p[0]!='K' || p[1]!='C' || p[2]!='O' || p[3]!='A' || (p[4]!=1 && p[4]!=2) || p[5]>1 || p[6]>2 || (p[7]!=6 && p[7]!=8)){ return false; }
 	OathRecordView v; v.kind=static_cast<OathKind>(p[5]); v.hash=p[6]; v.digits=p[7]; v.period=read16(p+8); v.seedSize=read16(p+10); v.issuerSize=read16(p+12); v.accountSize=read16(p+14);

@@ -1,5 +1,6 @@
 #include "runtime.hpp"
 #include "manager_physical_approval.hpp"
+#include "manager_secure_approval.hpp"
 #include <cstdlib>
 #include <iostream>
 using namespace ss44;
@@ -90,4 +91,72 @@ void testSecureScope(){
 		}
 	}
 }
-int main(){ testFresh(); testInvalidation(); testSecureScope(); std::cout<<"SS44 Manager physical approval PASS\n"; }
+// Secureの走査境界。受信側が渡せるのは予約だけで、物理証拠はMasterで新しく採取する。
+struct SecureBoard:Fixture {
+	std::uint32_t usb=1,trust=1;
+	bool captured=false,loseOnRead=false,fido=false,link=true;
+	ManagerSecureApproval<SecureBoard> secure{access,owner,coordinator,*this};
+	static constexpr auto https=ManagerTransport::VerifiedHttps;
+	SecureBoard():Fixture(true){ map[18]=key(4); map[21]=key(5); }
+	void reserveSecure(){ CHECK(coordinator.reserveEnrollment(1,https,now,true,target)); }
+	bool secureReady() const{ return online && link && !fido; }
+	std::uint32_t usbGeneration() const{ return usb; }
+	std::uint32_t trustGeneration() const{ return trust; }
+	void capture(std::uint32_t keys){ CHECK(keys==ConfigApprovalKeys); captured=true; master.requestLocalCapture(keys); }
+	void releaseApproval(){ captured=false; master.requestLocalCapture(0); }
+	bool takeApproval(std::uint32_t at,LocalPhysicalSample& sample){
+		if(loseOnRead){ ++trust; }
+		return master.takeLocalPhysical(at,sample);
+	}
+	bool remoteActive(std::uint32_t) const{ return Fixture::remoteActive; }
+	bool idle(std::uint32_t at) const{ return master.inputsReleased(at,remoteReleased); }
+	bool frame(std::uint32_t mask){
+		secure.beforeScan(now);
+		std::size_t row=0;
+		master.scan(now,5,[&](std::size_t r){ row=r; },[&](std::size_t c){
+			const auto id=MatrixMap[row*Cols+c]; return id!=Absent && (mask&(1u<<id))!=0;
+		},[](std::size_t){});
+		master.tick(now);
+		const bool result=secure.afterScan(now); now+=5; return result;
+	}
+	void held(){
+		for(unsigned i=0;i<8;++i){ CHECK(!frame(0)); }
+		for(unsigned i=0;i<ConfigApprovalGesture.holdMs/5+5;++i){ CHECK(!frame(ConfigApprovalKeys)); }
+		CHECK(captured && !master.reports().front() && master.report()==Report{});
+	}
+	unsigned releaseAll(){
+		unsigned accepted=0; for(unsigned i=0;i<8;++i){ accepted+=frame(0); }
+		return accepted;
+	}
+	std::uint64_t consume(){ return coordinator.beginEnrollment(target,https,now,true); }
+};
+void testSecureScan(){
+	for(unsigned reason=0;reason<11;++reason){
+		SecureBoard b; b.reserveSecure(); b.held();
+		switch(reason){
+		case 0: break;
+		case 1: ++b.usb; break;
+		case 2: ++b.trust; break;
+		case 3: b.fido=true; break;
+		case 4: b.link=false; break;
+		case 5: b.Fixture::remoteActive=true; break;
+		case 6: b.now+=10; break;
+		case 7: b.loseOnRead=true; break;
+		case 8: CHECK(b.secure.beforeScan(b.now)); break; // 対になる走査を落とす
+		case 9: b.access.stop(); break;
+		case 10: b.coordinator.invalidate(); b.reserveSecure(); break;
+		}
+		CHECK(b.releaseAll()==(reason?0u:1u));
+		const auto id=b.consume(); CHECK(bool(id)==!reason);
+		if(id){ CHECK(b.coordinator.finishWrite(id)); }
+		CHECK(!b.frame(0) && !b.captured && !b.consume());
+		if(reason==1 || reason==2 || reason==3 || reason==4 || reason==7 || reason==8){ CHECK(b.access.mode()==ManagerMode::Restricted); }
+	}
+	SecureBoard b; b.reserveSecure(); b.held(); CHECK(b.releaseAll()==1);
+	++b.usb; CHECK(!b.frame(0) && !b.consume() && !b.captured);
+	SecureBoard other;
+	ManagerSecureApproval<SecureBoard> wrong(other.access,b.owner,other.coordinator,other);
+	other.reserveSecure(); CHECK(!wrong.beforeScan(other.now) && !other.captured);
+	CHECK(other.coordinator.reservationValid(other.target,other.now));
+}
+int main(){ testSecureScan(); testFresh(); testInvalidation(); testSecureScope(); std::cout<<"SS44 Manager physical approval PASS\n"; }

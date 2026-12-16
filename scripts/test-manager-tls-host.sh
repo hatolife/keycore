@@ -54,7 +54,10 @@ for cxx in g++ clang++; do
 	done
 	for test in manager_tls_mbedtls manager_lwip_https_mbedtls; do
 		set --
-		if [ "$test" = manager_lwip_https_mbedtls ]; then set -- -DKEYCORE_OATH_TOTP=1 -I"$root/keycore/auth" -I"$root/keyboards/ss44"; fi
+		if [ "$test" = manager_lwip_https_mbedtls ]; then
+			set -- -DKEYCORE_OATH_TOTP=1 -DSS44_LOCAL_CAPTURE_PREVIEW=1 -DSS44_TAP_DANCE_PREVIEW=1 -I"$root/keycore/auth" -I"$root/keyboards/ss44"
+			for module in debounce keyboard_hid layer layer_tap matrix mod_tap split tap_hold tap_dance; do set -- "$@" "-I$root/keycore/modules/$module"; done
+		fi
 		"$cxx" "$@" -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -I"$root/keycore/auth/transport" -I"$root/keycore/auth/secret" -I"$root/keycore/auth/oath" -I"$root/keycore/modules/storage_journal" -I"$root/keycore/modules/configuration" -I"$root/keycore/modules/dynamic_keymap" -I"$root/keycore/platform/rp2040" -I"$root/keycore/include" -I"$root/tests/fake_lwip" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$MBEDTLS_LIB_DIR/libmbedtls.a" "$MBEDTLS_LIB_DIR/libmbedx509.a" "$MBEDTLS_LIB_DIR/libmbedcrypto.a" -o "$work/test"
 		set -- "$work/good.crt" "$work/good.key" "$work/other.crt" "$work/other.key"
 		if [ "$test" = manager_tls_mbedtls ]; then

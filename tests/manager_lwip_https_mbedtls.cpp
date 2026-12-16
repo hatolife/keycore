@@ -1,5 +1,7 @@
 #include "manager_lwip_https.hpp"
 #include "manager_protected_presence.hpp"
+#include "runtime.hpp"
+#include "manager_secure_approval.hpp"
 #include "manager_cm_identity.hpp"
 #include <keycore/manager_http_passkey_ui.hpp>
 #include <keycore/manager_http_passkey_route.hpp>
@@ -111,9 +113,38 @@ struct Fixture {
 	using PolicyStore=ss44::FidoPresenceAnchoredStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,Virgin>;
 	ManagerOwnerAnchoredLog<16,256,IdentityFlash,IdentityAuth,IdentityAnchor> policyLog{policyFlash,policyAuth,policyAnchor};
 	PolicyStore policyStore{policyLog,Virgin{virgin}};
-	bool secureReady(){ return secureRoutes && !booting && allow && trust==1 && !blockedPresence; }
+	// WebBoard相当。GPIO読出しだけを模擬し、Master・デバウンス・捕捉・解放を実行する。
+	std::array<Action,ss44::KeyCount*ss44::Layers> map{};
+	ss44::Master master{map,100,10,30};
+	std::uint32_t usb=1;
+	bool otherHalf=false,fido=false;
+	std::uint32_t usbGeneration() const{ return usb; }
+	void capture(std::uint32_t keys){ master.requestLocalCapture(keys); }
+	void releaseApproval(){ if(!fido){ master.requestLocalCapture(0); } }
+	bool takeApproval(std::uint32_t at,ss44::LocalPhysicalSample& sample){ return master.takeLocalPhysical(at,sample); }
+	bool remoteActive(std::uint32_t){ return otherHalf; }
+	ss44::ManagerSecureApproval<Fixture> physical{access,owner,coordinator,*this};
+	bool scan(std::uint32_t raw){
+		physical.beforeScan(now);
+		std::size_t row=0;
+		master.scan(now,5,[&](std::size_t r){ row=r; },[&](std::size_t c){ const auto id=ss44::MatrixMap[row*ss44::Cols+c]; return id!=ss44::Absent && (raw&(1u<<id))!=0; },[](std::size_t){});
+		master.tick(now);
+		const bool accepted=physical.afterScan(now); now+=5; return accepted;
+	}
+	void hold(){
+		map[18]=key(4); map[21]=key(5);
+		for(unsigned i=0;i<8;++i){ CHECK(!scan(0)); }
+		for(unsigned i=0;i<ss44::ConfigApprovalGesture.holdMs/5+6;++i){ CHECK(!scan(ss44::ConfigApprovalKeys)); }
+		CHECK(master.report()==Report{} && !master.reports().front());
+	}
+	void approve(){
+		hold(); unsigned accepted=0;
+		for(unsigned i=0;i<8;++i){ accepted+=scan(0); }
+		CHECK(accepted==1 && master.report()==Report{} && !master.reports().front());
+	}
+	bool secureReady(){ return secureRoutes && !booting && allow && trust==1 && !blockedPresence && !fido; }
 	std::uint32_t settingKeys(){ return ss44::ConfigApprovalKeys; }
-	bool idle(std::uint32_t){ return secureReady(); }
+	bool idle(std::uint32_t at){ return secureReady() && master.inputsReleased(at,!otherHalf); }
 	bool bootPermitted(){ return booting; }
 	void stopPresence(){ blockedPresence=true; }
 	static bool acceptPresence(const ss44::FidoPresenceConfig& p){ return p.valid(ss44::ConfigApprovalKeys) && p.withinReservedKeys(ss44::FidoCaptureMask); }
@@ -149,6 +180,8 @@ struct Fixture {
 		booting=false;
 		management.ip_addr.addr=1; CHECK(https.sync(1,true) && access.select(ManagerMode::Secure,true)); poll();
 		if(secureRoutes){
+			for(unsigned n=0;n<4;++n){ CHECK(!scan(0)); }
+			CHECK(idle(now));
 			auto& record=store.record; record.binding.generation=1; record.binding.vault.fill(0x35); record.owner.attempts=record.owner.recoveryAttempts={1,1,8};
 			SecretBuffer<32> wrapping; VaultKeySlots slots; auto random=[&](std::uint8_t* p,std::size_t n){ return this->random(p,n); };
 			CHECK(createManagerCredential(record.owner.credential,1,ManagerKdfMin,reinterpret_cast<const std::uint8_t*>("test passphrase"),15,random,&wrapping));
@@ -240,7 +273,7 @@ void testPasskeyTls(Random& rng,Identity& identity){
 		const auto id=body(post("passkeys-delete-prepare",selector+std::string(1,'\1'))); CHECK(id.size()==8);
 		const auto attempt=body(post("passkeys-delete-auth-begin",id)); CHECK(attempt.size()==4);
 		body(post("owner-authenticate",attempt+"test passphrase"));
-		if(scenario!=1){ CHECK(f.coordinator.physical(1,f.clock())); }
+		if(scenario!=1){ f.approve(); }
 		if(scenario==2){
 			f.cmReady=false;
 			const char path[]="/api/v1/passkeys-delete-commit";
@@ -331,12 +364,12 @@ void testRecoveryTls(Random& rng,Identity& identity){
 	f.accept(); { Client c(f,identity.cert,"keycore.test"); handshake(f,c); const auto response=request(f,c,"GET / HTTP/1.1\r\nHost: keycore.test\r\n\r\n"); CHECK(response.find("新復旧キー取得")!=std::string::npos); csrf=f.token; }
 	auto post=[&](const char* path,const std::string& body){ f.accept(); Client c(f,identity.cert,"keycore.test"); handshake(f,c); return request(f,c,std::string("POST /api/v1/")+path+" HTTP/1.1\r\nHost: keycore.test\r\nOrigin: https://keycore.test\r\nContent-Length: "+std::to_string(body.size())+"\r\nContent-Type: application/octet-stream\r\nX-KeyCore-CSRF: "+csrf+"\r\n\r\n"+body); };
 	auto body=[&](const std::string& response,std::size_t n){ CHECK(response.find("200 OK")!=std::string::npos); const auto split=response.find("\r\n\r\n"); CHECK(split!=std::string::npos && response.size()==split+4+n); return response.substr(split+4); };
-	auto id=body(post("owner-recovery-prepare",""),8); CHECK(f.coordinator.physical(1,f.now));
+	auto id=body(post("owner-recovery-prepare",""),8); f.approve();
 	const std::string prior(reinterpret_cast<const char*>(f.originalRecovery.data()),32);
 	CHECK(body(post("owner-recovery-begin",id+prior+"next passphrase"),1)[0]==1);
 	CHECK(body(post("owner-recovery-status",id),1)[0]==5 && f.store.record.owner.recoveryAttempts.remaining==7);
 	const auto token=body(post("owner-recovery-token",id),32); CHECK(token!=prior);
-	const auto next=body(post("owner-recovery-confirm",id+token),8); CHECK(next!=id && f.coordinator.physical(2,f.now));
+	const auto next=body(post("owner-recovery-confirm",id+token),8); CHECK(next!=id); f.approve();
 	CHECK(body(post("owner-recovery-commit",next),1)[0]==1 && body(post("owner-recovery-status",next),1)[0]==2);
 	CHECK(f.store.record.binding.generation==2 && f.store.record.owner.recoveryAttempts.remaining==8 && !f.owner.authenticated(f.logical,f.now));
 	const auto login=body(post("owner-login-begin",""),4); CHECK(post("owner-authenticate",login+"next passphrase").find("200 OK")!=std::string::npos && f.owner.authenticated(f.logical,f.now));
