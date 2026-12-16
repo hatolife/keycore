@@ -2,7 +2,7 @@
 
 親: [0024 ローカル統合管理ツール](0024-local-management.md)
 状態: 作業中
-進捗: 履歴復元のHTTPS単回鍵配送、実AES-GCMとSS44の往復、Linux file://とGnuPG双方向に合格。Windows、製品鍵の配備と保護Storeは別。
+進捗: 暗号転送とSS44復元、Linuxの実ChromiumでGnuPG 3方式と混在鍵の両経路に合格。Windows・agent依存試験と製品鍵配備は未完了。
 
 ## 0024共通結合境界への移行（2026-12-03）
 
@@ -373,3 +373,9 @@ GnuPG 2.4.7の公開鍵暗号化と、固定OpenPGP.js 6.3.3を収録したChrom
 - [HTTP契約](../docs/configuration.md) と復元専用の明示選択ルートを追加。履歴専用の再認証と、既存の退避証明が許可する対象だけに発行。受信側の指定による権限上書き、台帳・履歴間の再認証流用、ACK前・失効後の利用、同じ転送の再利用を拒否する。通常構成のルート数・公開範囲は不変。
 - 実Mbed TLS・登録署名/保護済み個体の再読込み・PageService/Runtime上で、単回鍵と2,032 Bの認証暗号付き復元、プレビュー、再認証、物理承認、配送完了待ちと確定時の失効を確認。この経路の台帳外データと保存先は模擬。別途、Chromium → 同じ鍵発行Router → 単一追加/全履歴復帰 → 実SS44保存型と模擬Flashで暗号往復。GCC/Clang・ASan/UBSan、ARMオブジェクト、固定Mbed TLS/lwIPを確認。
 - 合成データのみのWindows確認セットを用意。生成HTMLのSHA-256は `ece3b32ec516bef0cbd1a6d5ce128f26bc92e312fea130ba1de5734942a53fef`。Linux Chromium 156.0.8078.79をオフラインにして、誤入力拒否、復号、台帳のみの再暗号化・再読込みと内容一致を確認。ネイティブWindowsの受入、正式配布と実製品の信頼根配備は未判定。
+
+## 2026-12-16 混在暗号文を使う実復旧HTMLの確認
+
+- Linux、Chromium 156.0.8078.79、OpenPGP.js 6.3.3、GnuPG 2.4.7。配布用HTML `ece3b32ec516bef0cbd1a6d5ce128f26bc92e312fea130ba1de5734942a53fef` のfile://試験を拡張。合成公開鍵と試験専用パスフレーズでGnuPGから3方式を入力し、併用時は同一ファイルを両経路で開き誤入力拒否、プレビュー、復号全バイト一致を確認。逆方向は部分出力・v4台帳をGnuPGのパスフレーズで復号。外部通信なし。
+- 通常、`--gpg-public-encrypt-only`、`--browser-only` の3モードが合格。JSONにGnuPG版・混在試験・秘密鍵取込みの実施範囲を区別して記録。Linuxでは `--require-windows` を拒否し報告を作らない。再現手順は[設定ツール](../configurator/README.md)。
+- OSがgpg-agentのソケット作成を許可せず、秘密鍵生成・取込みを要する既存の別5コマンドは失敗のまま。GnuPGでの秘密鍵復号、Windowsネイティブ、独立アンカーによる製品配備への代替とはしない。

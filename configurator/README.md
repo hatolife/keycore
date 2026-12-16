@@ -74,7 +74,7 @@ KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_fil
 KEYCORE_OPENPGP_PACKAGE="$PWD/openpgp-6.3.3.tgz" python3 tests/test_recovery_file.py --browser-only
 ```
 
-固定版のブラウザー用JSとGnuPGの相互運用は引数なしの試験で確認する。Chromiumの画面/CSP試験は模擬暗号、file://試験は固定OpenPGP.jsによる実暗号を使う。`--browser-only` はLinux Chromiumで、ダウンロード、秘密鍵での再読込み、通信なしまで検証済み。GnuPG相互運用の代わりにはしない。正式配布前にWindowsでの実行と、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
+固定版のブラウザー用JSとGnuPGの相互運用は引数なしの試験で確認する。GnuPGの公開鍵・パスフレーズ・併用の出力を復旧HTMLで開き、併用時は同じファイルの両経路で誤入力拒否と復号を確認する。逆方向はGnuPGのパスフレーズ復号で確認し、秘密鍵をGnuPGに取り込む別試験は含まない。Chromiumの画面/CSP試験は模擬暗号、file://試験は固定OpenPGP.jsによる実暗号を使う。`--browser-only` はLinux Chromiumで、ダウンロード、秘密鍵での再読込み、通信なしまで検証済み。GnuPG相互運用の代わりにはしない。正式配布前にWindowsでの実行と、LGPL-3.0-or-laterの対応ソース提供・差替え可能性などの配布要件を確認する。KeyCore MIT・OpenPGP.js LGPL・GPLv3のライセンス本文は生成HTML内に収録する。
 
 Linuxの全体回帰に実ブラウザーとGnuPGの往復を含める場合は `KEYCORE_REQUIRE_GPG_BROWSER=1` と `KEYCORE_OPENPGP_PACKAGE` を設定して `sh scripts/test-local.sh all` を実行する。無指定ではブラウザー内だけを検証し、GnuPG相互運用をSKIPと表示する。限定試験を再実行する場合は上記の `test_recovery_file.py` をオプションなしで実行する。試験用の使い捨て鍵リングを使用する。
 

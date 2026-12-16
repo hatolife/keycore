@@ -97,7 +97,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0028](0028-manager-authentication.md) | M4 | KeyCore Managerの利用者認証方式の検討・実装 (D/G) | 作業中 | 登録・認証・再認証・変更・復旧のSecure評価とM0+ KDFリンク測定を完了。実機は0113、独立保護Store接続は0114。 | [0024](0024-local-management.md) |
 | [0029](0029-firmware-size.md) | M1/M2/M3 | UF2サイズ・Flash/RAM使用量の監視と削減 (F) | 完了 | 静的監視・8構成実測完了、実行時評価は0073/0050 | [0022](0022-pre-hardware-validation.md) |
 | [0030](0030-entropy.md) | M5 | RP2350 TRNG移行と共通乱数処理の受入 | 未着手 | RP2040固有の追加エントロピー作業を凍結。M5でTRNGと共通乱数処理を受入。 | [0090](0090-rp2350-expansion.md) |
-| [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 履歴復元のHTTPS単回鍵配送、実AES-GCMとSS44の往復、Linux file://とGnuPG双方向に合格。Windows、製品鍵の配備と保護Storeは別。 | [0024](0024-local-management.md) |
+| [0031](0031-encrypted-backup.md) | M4 | KeyCore Managerの暗号化バックアップ・インポートと保存データ保護 (D/G) | 作業中 | 暗号転送とSS44復元、Linuxの実ChromiumでGnuPG 3方式と混在鍵の両経路に合格。Windows・agent依存試験と製品鍵配備は未完了。 | [0024](0024-local-management.md) |
 | [0032](0032-credential-inventory.md) | M4 | 認証情報台帳とデバイス故障時の再登録支援 (D/G) | 作業中 | M4の評価接続は完了。CMの選択行から取り込み、個別削除後の明示再照合、保護保存、v4オフライン復旧を確認。実機0113、製品有効化0114。 | [0031](0031-encrypted-backup.md) |
 | [0033](0033-secret-memory-lifecycle.md) | M4 | 秘密情報のRAM保持期間制限と安全な消去 (A/D/G) | 完了 | M4非実機分完了。USB借用・応答継続・所有者失効・消去を確認。実機0113、独立アンカーの製品秘密経路0114。 | [0031](0031-encrypted-backup.md) |
 | [0034](0034-keymap-history.md) | M3/M4 | キーボード設定の世代管理・試験適用・復元 (D) | 完了 | 基本履歴管理・差分表示・RAM試験適用/復帰・ホスト/ARM完了。v2拡張0082、実ブラウザ0022、実機0067/0072/0073。 | [0024](0024-local-management.md) |
