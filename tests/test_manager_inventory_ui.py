@@ -19,7 +19,7 @@ class InventoryManagerUiTest(unittest.TestCase):
 		self.page.set_content('<main id="manager"></main>')
 		for path in ('backup_document.js', 'recovery_inventory.js', 'manager-inventory.js'):
 			self.page.add_script_tag(content=(ROOT/'configurator'/path).read_text(encoding='utf-8'))
-		cpp = (ROOT/'tests/manager_vault_inventory.cpp').read_text(encoding='utf-8')
+		cpp = (ROOT/'tests/manager_inventory_fixture.hpp').read_text(encoding='utf-8')
 		self.before, self.after = [json.loads(re.search(r'constexpr char '+name+r'Doc\[\]=R"json\((.*?)\)json";',cpp,re.DOTALL).group(1))['inventory'] for name in ('before','after')]
 		self.page.evaluate('''([before,after])=>{
 			window.before=before;window.after=after;window.saved=false;window.calls=[];window.buffers=[];window.failEdit=false;window.delayRead=false;

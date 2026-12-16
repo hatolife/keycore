@@ -29,7 +29,7 @@ class InventoryNativeVectorsTest(unittest.TestCase):
 		self.assertEqual(item['id'], ident)
 		after = plan_local_edit(before, before, plan_metadata(inventory, item, 'note <tag>', 'work'))
 		self.assertEqual(unpack(after)[1:], (bindings, check))
-		cpp = (ROOT / 'tests/manager_vault_inventory.cpp').read_text(encoding='utf-8')
+		cpp = (ROOT / 'tests/manager_inventory_fixture.hpp').read_text(encoding='utf-8')
 		for name, expected in (('before', before), ('after', after)):
 			actual = re.search(r'constexpr char '+name+r'Doc\[\]=R"json\((.*?)\)json";', cpp, re.DOTALL)
 			self.assertIsNotNone(actual)

@@ -1,4 +1,5 @@
 #include <manager_http_inventory.hpp>
+#include "manager_inventory_fixture.hpp"
 #include "manager_inventory_rekey.hpp"
 #include "manager_inventory_association.hpp"
 #include "manager_cm_identity.hpp"
@@ -72,9 +73,6 @@ using Log=ManagerOwnerAnchoredLog<N+61,Page,Flash,Auth,Anchor>;
 using Store=VaultAnchoredSnapshotStore<N,2,Page,Flash,Auth,Anchor,Virgin>;
 using Inventory=VaultInventoryRecord<N,2,Capacity,1,Page,Flash,Auth,Anchor,Virgin>;
 using W=OwnerLogWrite;
-// 0032のpack / plan_bound_capture / plan_local_editで生成した架空データを用いる。
-constexpr char beforeDoc[]=R"json({"version":1,"inventory":{"version":1,"items":[{"id":"11111111111111111111111111111111","kind":"fido2-discoverable","device":"local-1","service":"Example","rp_id":"example.invalid","account":"same","comment":"","source":"device","presence":"present","pin_configured":null,"recovery":"pending","times":{"created_at":null,"registered_at":null,"first_seen_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"last_verified_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"replaced_at":null,"deleted_at":null,"last_used_at":null}}]},"bindings":{"10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2":"11111111111111111111111111111111"},"key_check":"ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"})json";
-constexpr char afterDoc[]=R"json({"version":1,"inventory":{"version":2,"items":[{"id":"11111111111111111111111111111111","kind":"fido2-discoverable","device":"local-1","service":"Example","rp_id":"example.invalid","account":"same","comment":"note <tag>","source":"device","presence":"present","pin_configured":null,"recovery":"pending","times":{"created_at":null,"registered_at":null,"first_seen_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"last_verified_at":{"value":"2026-12-03T00:00:00Z","precision":"second","source":"host","confidence":"estimated"},"replaced_at":null,"deleted_at":null,"last_used_at":null},"display_label":"work"}]},"bindings":{"10a33f064024879885c4b08fb2763a8d375be251aaa5987d9e61cb80a3415dd2":"11111111111111111111111111111111"},"key_check":"ea7d1e56801c57f726901ad9818bfd706be4f6beb5a2536a33d1d0905805be57"})json";
 // 実台帳検証器を使用し、遷移拒否の試験だけ追加で注入する。
 struct Validator : InventoryMetadataValidator {
 	Validator():InventoryMetadataValidator("11111111111111111111111111111111"){}

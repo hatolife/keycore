@@ -15,7 +15,7 @@ template<std::size_t Capacity,class Record> class InventoryService {
 	ManagerWriteCoordinator& coordinator_;
 	ManagerSecretLifecycle& lifecycle_;
 	Record& record_;
-	bool peer(const ManagerHttpPeer& p) const{ return coordinator_.usesAccess(access_) && access_.mode()==ManagerMode::Secure && p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation(); }
+	bool peer(const ManagerHttpPeer& p) const{ return owner_.usesAccess(access_) && coordinator_.usesOwner(access_,owner_) && lifecycle_.usesOwner(access_,owner_) && access_.mode()==ManagerMode::Secure && p.usbManagement && p.channel && p.transport==ManagerTransport::VerifiedHttps && p.generation==access_.generation(); }
 public:
 	InventoryService(ManagerAccess& access,ManagerOwnerSession& owner,ManagerWriteCoordinator& coordinator,ManagerSecretLifecycle& lifecycle,Record& record):access_(access),owner_(owner),coordinator_(coordinator),lifecycle_(lifecycle),record_(record){}
 	bool permitResponse(ManagerHttpPeer p,std::uint32_t) const{ return peer(p); }
@@ -71,15 +71,18 @@ public:
 	}
 	// GUIから受けるのは対象ID・保存世代・付加情報だけ。内部文書を外部から置換させない。
 	template<class Clock,class Aead,class Rng> OwnerLogWrite editMetadata(const ManagerHttpPeer& p,std::uint32_t expected,const std::array<char,33>& id,const std::uint8_t* comment,std::size_t cn,const std::uint8_t* label,std::size_t ln,Clock now,Aead& aead,Rng& rng){
+		return editMetadataGuarded(p,expected,id,comment,cn,label,ln,now,aead,rng,[](){ return true; });
+	}
+	template<class Clock,class Aead,class Rng,class Live> OwnerLogWrite editMetadataGuarded(const ManagerHttpPeer& p,std::uint32_t expected,const std::array<char,33>& id,const std::uint8_t* comment,std::size_t cn,const std::uint8_t* label,std::size_t ln,Clock now,Aead& aead,Rng& rng,Live live){
 		using W=OwnerLogWrite;
-		if(!peer(p)){ return W::Denied; }
+		if(!peer(p) || !live()){ return W::Denied; }
 		if(!expected || id[32]!=0){ return W::Failed; }
 		for(unsigned i=0;i<32;++i){ if(!((id[i]>='0'&&id[i]<='9')||(id[i]>='a'&&id[i]<='f'))){ return W::Failed; } }
 		if(!inventory_schema_detail::text(comment,cn,512,false,false) || !inventory_schema_detail::text(label,ln,128,false,false)){ return W::Failed; }
 		ManagerWriteTarget target{};
 		if(!coordinator_.reserveNew(ManagerWriteKind::EditPasskeyMetadata,p.channel,p.transport,now(),target)){ return W::Denied; }
 		const auto lock=coordinator_.beginWrite(target,p.transport,now()); if(!lock){ coordinator_.cancelReservation(target); return W::Denied; }
-		auto permit=[&](){ return peer(p) && coordinator_.canContinue(lock,now()); };
+		auto permit=[&](){ return peer(p) && live() && coordinator_.canContinue(lock,now()); };
 		W result=W::Denied; InventoryMetadataValidator validator(id.data());
 		const bool ok=lifecycle_.withManagerKeyGuarded(p.channel,now,permit,[&](const SecretBuffer<32>& dek,auto guard){
 			SecretBuffer<Capacity> local,candidate; std::size_t n=0,size=0; std::uint32_t generation=0;
