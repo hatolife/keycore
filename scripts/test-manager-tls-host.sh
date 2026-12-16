@@ -64,6 +64,8 @@ for cxx in g++ clang++; do
 			set -- "$@" "$work"
 			"$work/test" --public-registration "$work/good.crt" "$work/good.key" > "$work/public-registration"
 			python3 "$root/tests/test_manager_device_trust.py" --native "$work/good.crt" "$work/public-registration"
+		elif [ -n "${KEYCORE_CHROMIUM:-}" ]; then
+			python3 "$root/tests/test_manager_change_browser.py" "$work/test" "$work/good.crt" "$work/good.key"
 		fi
 		"$work/test" "$@"
 	done

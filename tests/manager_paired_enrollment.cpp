@@ -1,6 +1,6 @@
 #include "manager_paired_enrollment.hpp"
 #include "manager_http_enrollment.hpp"
-#include "manager_http_recovery.hpp"
+#include "manager_http_credential_change.hpp"
 #include "manager_http_credential_provider.hpp"
 #include "manager_http_vault_unlock.hpp"
 #include <keycore/manager_http_owner_auth.hpp>
@@ -151,7 +151,7 @@ void testPairedHttp(){
 	df.bytes[0][0]^=1; df.bytes[1][0]^=1; CHECK(!store.loadRecovery(saved) && store.initialState()==S::Unavailable);
 }
 // 復旧HTTPを実暗号とペア保存に接続し、試行消費と確定の両方を配送後に実行する。
-void testRecoveryHttp(){
+void testRecoveryHttp(bool changing=false){
 	using H=ManagerHttpStatus; using T=ManagerTransport; using M=ManagerMode;
 	Flash<512> of; Flash<256> df; Auth oa,da; oa.key.fill(0x42); da.key.fill(0x34); Anchor anchor; Pair pair(of,oa,df,da,anchor);
 	bool virgin=true; auto factory=[&](){return virgin;}; auto yes=[](){return true;};
@@ -172,6 +172,77 @@ void testRecoveryHttp(){
 	SecretBuffer<32> previous,next,wrapping,dek,actual; CHECK(enroll.begin(1,T::VerifiedHttps,true,now,live,password,15,ManagerKdfMin,port.rng) && enroll.takeRecovery(1,now,live,previous) && enroll.confirmRecovery(1,now,live,previous.data(),32) && enroll.commit(1,now,live,yes)==C::Saved); virgin=false;
 	RecoverySnapshot saved; VaultKeySlots slots; CHECK(store.loadRecovery(saved) && decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()) && verifyManagerCredential(saved.owner.credential,1,password,15,&wrapping)==ManagerVerifyResult::Match && unwrapVaultKey(dek,slots.owner,saved.binding,wrapping,aead));
 	const auto dataBefore=df.bytes; const auto dataAnchor=anchor.current.data;
+	if(changing){
+		using Store=decltype(store);
+		ManagerCredentialChange<Store,VaultMbedTlsAead> change(access,store,aead,8,owner);
+		ManagerHttpCredentialChange<Store,VaultMbedTlsAead,Port> api(access,coordinator,secrets,change,store,port,ManagerKdfMin);
+		const ManagerHttpRoute routes[]={api.route()}; ManagerHttpRouter<1> router(access,routes);
+		ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,0}; SecretBuffer<64> out;
+		std::size_t written=0; std::array<std::uint8_t,8> id{}; std::uint64_t event=0;
+		auto call=[&](const char* path,const std::uint8_t* p=nullptr,std::size_t n=0){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(p),n}},peer,port.now,out.data(),out.size(),written); };
+		auto ack=[&](bool ok=true){ CHECK(router.responseComplete(peer.connection,ok,port.now)==ok); out.clear(); };
+		auto login=[&](){
+			CHECK(store.loadRecovery(saved)); ManagerAttemptBudget<Store> budget(store,8);
+			const auto attempt=owner.beginLogin(1,T::VerifiedHttps,port.now);
+			CHECK(attempt && authenticateManagerCredential(owner,budget,1,attempt,now,live,saved.owner.credential,password,15)==ManagerAttemptResult::Accepted);
+		};
+		auto prepare=[&](){
+			login(); CHECK(call("/api/v1/owner-change-prepare")==H::Ok && written==8);
+			std::copy_n(out.data(),8,id.begin()); ack();
+		};
+		auto begin=[&](unsigned length=15,bool good=true,bool same=false){
+			SecretBuffer<39> body; std::copy(id.begin(),id.end(),body.data());
+			body.data()[8]=static_cast<std::uint8_t>(length); std::copy_n(password,15,body.data()+9);
+			if(!good){ body.data()[9]^=1; }
+			std::copy_n(same?password:nextPassword,15,body.data()+24);
+			return call("/api/v1/owner-change-begin",body.data(),body.size());
+		};
+		auto status=[&](unsigned value){ CHECK(call("/api/v1/owner-change-status",id.data(),8)==H::Ok && written==1 && out.data()[0]==value); ack(); };
+		auto trial=[&](){
+			prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack(); api.advance(); status(5);
+			CHECK(!owner.authenticated(1,port.now) && !owner.beginLogin(1,T::VerifiedHttps,port.now));
+		};
+		auto token=[&](){
+			CHECK(call("/api/v1/owner-change-token",id.data(),8)==H::Ok && written==32);
+			std::copy_n(out.data(),32,next.data()); ack();
+		};
+		auto confirm=[&](bool good=true){
+			SecretBuffer<40> body; std::copy(id.begin(),id.end(),body.data()); std::copy_n(next.data(),32,body.data()+8);
+			if(!good){ body.data()[8]^=1; }
+			const auto result=call("/api/v1/owner-change-confirm",body.data(),40);
+			if(good){ CHECK(result==H::Ok && written==8 && !std::equal(id.begin(),id.end(),out.data())); std::copy_n(out.data(),8,id.begin()); }
+			else{ CHECK(result==H::Denied); }
+			ack(good);
+		};
+		auto commit=[&](){ return call("/api/v1/owner-change-commit",id.data(),8); };
+		CHECK(call("/api/v1/owner-change-prepare")==H::Denied); ack(false);
+		prepare(); CHECK(begin()==H::Denied); ack(false);
+		prepare(); owner.lock(); api.poll(); CHECK(!coordinator.physicalTarget(port.now).target);
+		prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack();
+		owner.lock(); const auto other=owner.beginLogin(1,T::VerifiedHttps,port.now); CHECK(other && owner.complete(1,other,true,port.now));
+		api.advance(); CHECK(owner.authenticated(1,port.now) && !coordinator.writeActive());
+		owner.lock();
+		prepare(); CHECK(coordinator.physical(++event,port.now) && begin(128)==H::Invalid); ack(false);
+		prepare(); CHECK(coordinator.physical(++event,port.now) && begin(15,true,true)==H::Invalid); ack(false);
+		prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack(false); api.advance();
+		CHECK(!owner.authenticated(1,port.now) && store.loadRecovery(saved) && saved.owner.attempts.remaining==8 && saved.binding.generation==1);
+		prepare(); CHECK(coordinator.physical(++event,port.now) && begin(15,false)==H::Ok); ack(); api.advance(); status(3);
+		CHECK(store.loadRecovery(saved) && saved.owner.recoveryAttempts.remaining==8 && saved.owner.attempts.remaining==7 && saved.binding.generation==1);
+		trial(); token(); confirm(false);
+		trial(); token(); confirm(); CHECK(commit()==H::Denied); ack(false);
+		trial(); token(); confirm(); CHECK(coordinator.physical(++event,port.now) && commit()==H::Ok); ack(false); api.advance();
+		CHECK(store.loadRecovery(saved) && saved.binding.generation==1);
+		trial(); token(); confirm(); CHECK(coordinator.physical(++event,port.now) && commit()==H::Ok); ack(); api.advance(); status(2);
+		CHECK(store.loadRecovery(saved) && saved.binding.generation==2 && saved.owner.recoveryAttempts.remaining==8 && saved.owner.attempts.remaining==8);
+		CHECK(df.bytes==dataBefore && anchor.current.data==dataAnchor && !owner.authenticated(1,port.now));
+		CHECK(decodeVaultSlots(slots,saved.binding,saved.owner.keys.data(),saved.owner.keys.size()));
+		CHECK(verifyManagerCredential(saved.owner.credential,2,password,15,nullptr)==ManagerVerifyResult::Mismatch);
+		CHECK(verifyManagerCredential(saved.owner.credential,2,nextPassword,15,&wrapping)==ManagerVerifyResult::Match);
+		CHECK(unwrapVaultKey(actual,slots.owner,saved.binding,wrapping,aead) && std::equal(dek.data(),dek.data()+32,actual.data()));
+		CHECK(deriveRecoveryWrappingKey(previous,wrapping) && !unwrapVaultKey(actual,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrapping,aead));
+		CHECK(deriveRecoveryWrappingKey(next,wrapping) && unwrapVaultKey(actual,slots.recovery,vault_recovery_detail::recoveryBinding(saved.binding),wrapping,aead) && std::equal(dek.data(),dek.data()+32,actual.data()));
+		return;
+	}
 	ManagerRecovery<decltype(store),VaultMbedTlsAead> recovery(access,store,aead,8,owner); ManagerHttpRecovery<decltype(recovery),decltype(store),Port> api(access,coordinator,secrets,recovery,store,port,ManagerKdfMin);
 	const ManagerHttpRoute routes[]={api.route()}; ManagerHttpRouter<1> router(access,routes); ManagerHttpPeer peer{1,access.generation(),T::VerifiedHttps,true,0}; SecretBuffer<128> out; std::size_t written=0; std::array<std::uint8_t,8> id{}; std::uint64_t event=0;
 	auto call=[&](const char* path,const std::uint8_t* p=nullptr,std::size_t n=0){ ++peer.connection; return router.dispatch({true,{path,std::strlen(path)},{reinterpret_cast<const char*>(p),n}},peer,port.now,out.data(),out.size(),written); };
@@ -211,4 +282,4 @@ void testRecoveryHttp(){
 	// 結果不明時は同一実行中の復旧を再試行できない。
 	prepare(); CHECK(coordinator.physical(++event,port.now) && begin()==H::Ok); ack(); anchor.result=OwnerAnchorWrite::Uncertain; api.advance(); status(4); CHECK(call("/api/v1/owner-recovery-prepare")==H::Denied); ack(false); CHECK(!owner.beginLogin(1,T::VerifiedHttps,port.now));
 }
-int main(){ testRecoveryHttp(); testPairedHttp(); testPairedEnrollment(); std::cout<<"paired enrollment PASS\n"; }
+int main(){ testRecoveryHttp(true); testRecoveryHttp(); testPairedHttp(); testPairedEnrollment(); std::cout<<"paired enrollment PASS\n"; }

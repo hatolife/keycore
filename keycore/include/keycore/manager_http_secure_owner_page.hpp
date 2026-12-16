@@ -1,6 +1,6 @@
 #pragma once
 #include <keycore/manager_http_owner_ui.hpp>
-#include <keycore/manager_http_router.hpp>
+#include <keycore/manager_owner_flow.hpp>
 #include <type_traits>
 namespace keycore {
 // 個体信頼確立済みのPortからのみ利用する。Basicページや一般機密操作を登録しない。
@@ -8,7 +8,8 @@ template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class Manage
 	ManagerAccess& access_;
 	Port& port_;
 	static bool enrollment(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/owner-enrollment-prepare") || r.path.equals("/api/v1/owner-enrollment-begin") || r.path.equals("/api/v1/owner-enrollment-confirm") || r.path.equals("/api/v1/owner-enrollment-commit") || r.path.equals("/api/v1/owner-enrollment-status") || r.path.equals("/api/v1/owner-enrollment-cancel")); }
-	static bool recovery(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/owner-recovery-prepare") || r.path.equals("/api/v1/owner-recovery-begin") || r.path.equals("/api/v1/owner-recovery-token") || r.path.equals("/api/v1/owner-recovery-confirm") || r.path.equals("/api/v1/owner-recovery-commit") || r.path.equals("/api/v1/owner-recovery-status") || r.path.equals("/api/v1/owner-recovery-cancel")); }
+	using Recovery=ManagerOwnerFlow<false>;
+	using Change=ManagerOwnerFlow<true>;
 	static bool authentication(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/owner-login-begin") || r.path.equals("/api/v1/owner-authenticate") || r.path.equals("/api/v1/owner-logout")); }
 	static bool vault(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/vault-unlock") || r.path.equals("/api/v1/vault-lock")); }
 	static ManagerHttpRoute restrictRoute(ManagerHttpRoute r,bool (*matches)(const ManagerHttpRequest&),const char* const* paths,std::size_t count){
@@ -19,7 +20,8 @@ template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class Manage
 	static ManagerHttpRoute enrollRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-enrollment-prepare","/api/v1/owner-enrollment-begin","/api/v1/owner-enrollment-confirm","/api/v1/owner-enrollment-commit","/api/v1/owner-enrollment-status","/api/v1/owner-enrollment-cancel"}; return restrictRoute(r,enrollment,paths,6); }
 	static ManagerHttpRoute authRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-login-begin","/api/v1/owner-authenticate","/api/v1/owner-logout"}; return restrictRoute(r,authentication,paths,3); }
 	static ManagerHttpRoute vaultRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/vault-unlock","/api/v1/vault-lock"}; return restrictRoute(r,vault,paths,2); }
-	static ManagerHttpRoute recoveryRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/owner-recovery-prepare","/api/v1/owner-recovery-begin","/api/v1/owner-recovery-token","/api/v1/owner-recovery-confirm","/api/v1/owner-recovery-commit","/api/v1/owner-recovery-status","/api/v1/owner-recovery-cancel"}; return restrictRoute(r,recovery,paths,7); }
+	static ManagerHttpRoute recoveryRoute(ManagerHttpRoute r){ return restrictRoute(r,Recovery::matches,Recovery::paths(),Recovery::Count); }
+	static ManagerHttpRoute changeRoute(ManagerHttpRoute r){ return restrictRoute(r,Change::matches,Change::paths(),Change::Count); }
 	static bool oath(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/oath-list") || r.path.equals("/api/v1/oath-prepare") || r.path.equals("/api/v1/oath-auth-begin") || r.path.equals("/api/v1/oath-commit") || r.path.equals("/api/v1/oath-cancel")); }
 	static bool oathWithBindings(const ManagerHttpRequest& r){ return oath(r) || (r.post && r.path.equals("/api/v1/oath-bindings")); }
 	static bool oathWithFeature(const ManagerHttpRequest& r){ return oathWithBindings(r) || (r.post && (r.path.equals("/api/v1/oath-feature-status") || r.path.equals("/api/v1/oath-feature-lock"))); }
@@ -86,7 +88,11 @@ template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class Manage
 	template<class U> static constexpr bool presenceEnabled(long){ return false; }
 	static constexpr bool PresenceEnabled=Product && presenceEnabled<Ui>(0);
 	// 通常構成のRAMは増やさず、生成時だけ明示された評価用経路を追加する。
-	static constexpr std::size_t RouteCount=InventoryActionsEnabled?10:9;
+	template<class U> static constexpr auto changeEnabled(int)->decltype(U::OwnerChangeEnabled){ return U::OwnerChangeEnabled; }
+	template<class U> static constexpr bool changeEnabled(long){ return false; }
+	static constexpr bool ChangeEnabled=changeEnabled<Ui>(0);
+	static constexpr std::size_t ChangeIndex=InventoryActionsEnabled?10:9;
+	static constexpr std::size_t RouteCount=ChangeIndex+(ChangeEnabled?1:0);
 	ManagerHttpRoute routes_[RouteCount];
 	ManagerHttpRouter<RouteCount> router_;
 	// 製品Portは評価用の単なるSecureフラグとは別に、採用済み保護基盤の準備状態を供給する。
@@ -99,12 +105,13 @@ template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class Manage
 	bool passkeysProductReady(std::false_type){ return true; }
 	bool presenceProductReady(std::true_type){ return port_.presenceProductReady(); }
 	bool presenceProductReady(std::false_type){ return true; }
-	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && (!InventoryActionsEnabled || (!Product && InventoryEnabled && PasskeysEnabled && routes_[RouteCount-1].context)) && (!HistoryRestoreEnabled || routes_[7].context) && (!PresenceEnabled || routes_[8].context) && access_.mode()==ManagerMode::Secure && port_.secureReady() && passkeysProductReady(std::integral_constant<bool,Product && PasskeysEnabled>{}) && oathProductReady(std::integral_constant<bool,Product && Ui::OathEnabled>{}) && historyRestoreProductReady(std::integral_constant<bool,Product && HistoryRestoreEnabled>{}) && presenceProductReady(std::integral_constant<bool,PresenceEnabled>{}); }
+	bool ready(){ return routes_[0].context && routes_[1].context && routes_[2].context && routes_[3].context && (!Ui::OathEnabled || routes_[4].context) && (!PasskeysEnabled || routes_[5].context) && (!InventoryEnabled || routes_[6].context) && (!InventoryActionsEnabled || (!Product && InventoryEnabled && PasskeysEnabled && routes_[ChangeIndex-1].context)) && (!ChangeEnabled || (!Product && routes_[ChangeIndex].context)) && (!HistoryRestoreEnabled || routes_[7].context) && (!PresenceEnabled || routes_[8].context) && access_.mode()==ManagerMode::Secure && port_.secureReady() && passkeysProductReady(std::integral_constant<bool,Product && PasskeysEnabled>{}) && oathProductReady(std::integral_constant<bool,Product && Ui::OathEnabled>{}) && historyRestoreProductReady(std::integral_constant<bool,Product && HistoryRestoreEnabled>{}) && presenceProductReady(std::integral_constant<bool,PresenceEnabled>{}); }
 	bool allowed(const ManagerHttpPeer& p){ return p.connection && p.channel && p.usbManagement && p.transport==ManagerTransport::VerifiedHttps && access_.admit(ManagerOperation::OwnerAuthenticate,{p.transport,false,false,false,false,p.generation}) && ready(); }
 public:
 	static constexpr bool ProductPage=Product;
-	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={},ManagerHttpRoute records={},ManagerHttpRoute restore={},ManagerHttpRoute policy={},ManagerHttpRoute actions={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{},InventoryEnabled?inventoryRoute(records):ManagerHttpRoute{},HistoryRestoreEnabled?historyRestoreRoute(restore):ManagerHttpRoute{},PresenceEnabled?presenceRoute(policy):ManagerHttpRoute{}},router_(access,routes_){
-		if(InventoryActionsEnabled && !Product){ routes_[RouteCount-1]=inventoryActionRoute(actions); }
+	ManagerHttpSecureOwnerPage(ManagerAccess& access,Port& port,ManagerHttpRoute enroll,ManagerHttpRoute auth,ManagerHttpRoute unlock,ManagerHttpRoute recover,ManagerHttpRoute oath={},ManagerHttpRoute passkey={},ManagerHttpRoute records={},ManagerHttpRoute restore={},ManagerHttpRoute policy={},ManagerHttpRoute actions={},ManagerHttpRoute change={}):access_(access),port_(port),routes_{enrollRoute(enroll),authRoute(auth),vaultRoute(unlock),recoveryRoute(recover),Ui::OathEnabled?oathRoute(oath):ManagerHttpRoute{},PasskeysEnabled?passkeyRoute(passkey):ManagerHttpRoute{},InventoryEnabled?inventoryRoute(records):ManagerHttpRoute{},HistoryRestoreEnabled?historyRestoreRoute(restore):ManagerHttpRoute{},PresenceEnabled?presenceRoute(policy):ManagerHttpRoute{}},router_(access,routes_){
+		if(InventoryActionsEnabled && !Product){ routes_[ChangeIndex-1]=inventoryActionRoute(actions); }
+		if(ChangeEnabled && !Product){ routes_[ChangeIndex]=changeRoute(change); }
 	}
 	ManagerHttpSecureOwnerPage(const ManagerHttpSecureOwnerPage&)=delete;
 	ManagerHttpSecureOwnerPage& operator=(const ManagerHttpSecureOwnerPage&)=delete;

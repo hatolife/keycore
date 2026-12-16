@@ -5,6 +5,7 @@ namespace keycore {
 // lockSecretsは解除済み保存庫/機能鍵を消去する信頼済み処理。認証変更中は上位層でも機密機能を停止する。
 // 秘密入力・配送バッファの消去は呼出し元の責務。物理承認とTLSチャネルは内部経路だけから受け取る。
 template<class Store,class Aead> class ManagerCredentialChange {
+	friend class ManagerChangeInput;
 	ManagerAccess& access_;
 	Store& store_;
 	Aead& aead_;
