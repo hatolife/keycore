@@ -13,6 +13,13 @@
 
 WebAuthnには安全なコンテキストと有効なRP IDが必要。USBネットワークのIPアドレスに対するHTTPSだけで利用可能とは仮定しない。個体の信頼確立、安定した名前とRP ID、証明書の名前検証を含む実ブラウザ試験が必要。警告無視、HTTP降格、外部CDN依存は禁止。登録・認証時にはchallenge、origin、RP ID hash、type、UP/UV、資格情報ID、許可アルゴリズム、署名を検証し、再利用を拒否する。同期パスキーの署名カウンターだけを再生防止の根拠にしない。既存の専用PIN/パスフレーズと独立復旧を維持し、外部パスキーを解除鍵や所有者認証に自動変換しない。
 
+## PC登録とWebAuthn評価（2026-12-16）
+
+- `tools/manager_device_trust.py` に別経路で固定した登録局のP-256公開鍵とSHA-256、個体ID・IPv4、独立確認済みの現用改訂・UTC供給元を渡す。登録ごとに個体証明書の指紋とKCTR署名、個体CN・単一IP SAN、サーバー用途・有効期間を検証する。登録局鍵と個体鍵は共用しない。
+- `paired_client.read_registered` は1個体の公開証明書だけを専用TLSコンテキストに読み込み、送信直前・受信後にも借用を再検査する。失効/改訂変化/時刻取消後は既存借用を復活させない。再起動後の最新性やPCへの真正な初回指紋配送は別の信頼境界。OSのルートを変更しない。
+- Python `cryptography` を使い、`python3 tests/test_manager_device_trust.py` と `scripts/test-manager-tls-host.sh` でテスト用個体証明書・KCTR相互運用と独立ループバックを検査。既存の専用CA版 `read_one` は比較用。
+- `python3 tests/test_webauthn_local_rp.py` はPlaywright/Chromium・python-fido2 2.2.1で隔離した仮想USB認証器をその都度生成。localhostの試験RPで登録・別challengeの本人確認必須署名を照合する。[Secure Contexts](https://www.w3.org/TR/secure-contexts/)のローカル開発環境だけが対象。証明書例外やCORS緩和を使わない。USBネットワークのIPをそのまま製品RPに採用できる根拠ではなく、実キー・スマートフォン・拡張は未判定。
+
 ## Pairedの限定契約
 
 - 登録・失効・権限変更はSecureの所有者認証と対象別再認証を必要とする。鍵を所有者認証とは独立させ、秘密鍵の本体転送を必須としない。クライアント識別子と登録世代は再利用しない。

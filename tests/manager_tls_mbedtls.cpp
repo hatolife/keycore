@@ -148,7 +148,7 @@ void testRegistrationProof(Random& rng,Identity& authority,Identity& other){
 	CHECK(!verifyManagerTlsRegistration(record,authority.cert.pk,nullptr,n) && !verifyManagerTlsRegistration(record,authority.cert.pk,signature.data(),n-1) && !verifyManagerTlsRegistration(record,authority.cert.pk,signature.data(),n+1));
 	signature[n-1]^=1; CHECK(!verify(record)); signature[n-1]^=1; CHECK(verify(record));
 }
-void testIdentityStore(Random& rng,Identity& authority){
+void testIdentityStore(Random& rng,Identity& authority,bool publicFixture=false){
 	using Store=ManagerTlsIdentityStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,VaultMbedTlsAead>; using W=OwnerLogWrite;
 	CHECK(Store::Log::recordBytes()==1536);
 	ManagerTlsIdentityCandidate source(42); auto random=mbedtls_ctr_drbg_random;
@@ -159,6 +159,15 @@ void testIdentityStore(Random& rng,Identity& authority){
 	bool trusted=true,virgin=true,permitted=true;
 	ManagerTlsRegistrationMessage message{}; std::array<std::uint8_t,32> hash{}; std::array<std::uint8_t,72> signature{}; std::size_t sigSize=0;
 	CHECK(managerTlsRegistrationMessage(message,record) && mbedtls_sha256(message.data(),message.size(),hash.data(),0)==0 && mbedtls_pk_sign(&authority.key,MBEDTLS_MD_SHA256,hash.data(),hash.size(),signature.data(),signature.size(),&sigSize,random,&rng.rng)==0);
+	if(publicFixture){
+		// テストで新規生成した公開情報のみ。秘密鍵や保存用平文は渡さない。
+		const auto* cert=source.publicCertificate(); CHECK(cert && cert->raw.len<=1024 && sigSize<=72);
+		std::cout<<cert->raw.len<<' '<<sigSize<<'\n';
+		std::cout.write(reinterpret_cast<const char*>(cert->raw.p),cert->raw.len);
+		std::cout.write(reinterpret_cast<const char*>(signature.data()),sigSize);
+		std::cout.write(reinterpret_cast<const char*>(message.data()),message.size()); CHECK(std::cout);
+		return;
+	}
 	auto confirm=[&](const ManagerTlsRegistration& r){ return trusted && r.device==record.device && r.revision==record.revision && r.fingerprint==record.fingerprint && verifyManagerTlsRegistration(r,authority.cert.pk,signature.data(),sigSize); };
 	auto factory=[&](){ return virgin; }; auto guard=[&](){ return permitted; }; auto entropy=[&](std::uint8_t* p,std::size_t n){ return random(&rng.rng,p,n)==0; };
 	Store::Log log(flash,auth,anchor); Store store(log,aead,42);
@@ -315,6 +324,9 @@ void testInvalidRetry(Random& rng,Identity& identity){
 }
 }
 int main(int argc,char** argv){
+	if(argc==4 && std::string(argv[1])=="--public-registration"){
+		Random rng; Identity authority(argv[2],argv[3],rng); testIdentityStore(rng,authority,true); return 0;
+	}
 	CHECK(argc==5 || argc==6); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); Wire wire; ManagerTlsMbedTls server;
 	CHECK(!server.start(good.cert,other.key,mbedtls_ctr_drbg_random,&rng.rng,&wire.server,Wire::send,Wire::recv));
 	testRegistrationProof(rng,good,other); testIdentityStore(rng,good); testGeneratedIdentity(rng); testIdentityGate(rng,good,other); exchange(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testInvalidRetry(rng,good);

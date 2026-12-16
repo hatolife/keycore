@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: Paired共通HTTP・解除・実lwIP・PC参照・巻戻し試験合格、ホスト139/139。製品鍵/時刻・WebAuthn/拡張・ARM残り。
+進捗: 個体署名登録・改訂と時計の失効、mTLS中の配送拒否、Chromium仮想USBのlocalhost WebAuthnを検証。ARM・実機等は別。
 
 関連: 0024/0025/0028/0036/0053/0054/0096。
 
@@ -61,3 +61,7 @@ RP2040向け固定設定ではMBEDTLS_HAVE_TIME_DATEとMBEDTLS_SSL_KEEP_PEER_CER
 - 本体側HTTP交換とPython PC参照クライアントのOTP取得経路を6桁または8桁のASCII数字に限定した。異常応答は配送・コールバック前に拒否し、既存の消去処理を維持する。パスワード取得経路・認可条件は変更しない。
 - 旧実装で異常形式の受理を再現し、修正後はC++の5異常ケースと8桁の先頭ゼロ保持、Pythonの3異常ケースと8桁の正常系を含む既存回帰が合格。GCC/Clang C++14 ASan/UBSan・厳格警告、固定Mbed TLS 068ff080のlibmbedcrypto、Pythonローカル相互TLS試験を使用した。依存ライブラリ自体はサニタイザ非計装。
 - 実装・試験コミット: 148bb58/e38cef1/e33da57/5b40e36。ソースartifact 16271028406を基準に対象4ファイルの変更前後のblob一致を確認。issue一覧の再生成・同期検査は合格。全体回帰・ARM生成・製品接続・実機は未検証。本票の状態は変更しない。
+
+## 2026-12-16 PCの個体登録とWebAuthn試験RP
+
+[実行条件・範囲](../docs/external-client-feasibility.md)。自己署名した1個体だけをPC上の専用信頼先にし、接続中の失効後も利用側へ出力しない。独立したChromium試験ではlocalhostに限るRPと仮想CTAP2 USBで登録、別challengeによるUV必須の認証に合格。登録後は仮想認証器とページを破棄する。製品のRP IDや個体HTTPSへのブラウザ接続を代替せず、スマートフォン・拡張・実PC登録の結果ではない。

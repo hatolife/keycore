@@ -12,7 +12,22 @@ class PairedError(RuntimeError):
 	pass
 
 
+def read_registered(trust, device, host, port, certificate, private_key, csrf, kind, record, consume, password=None):
+	"""現用の独立署名と指紋を確認した自己署名個体のみを専用の信頼先にする。"""
+	from manager_device_trust import DeviceTrust
+	if type(trust) is not DeviceTrust or not callable(consume):
+		raise PairedError('device trust required')
+	lease = trust.borrow(device, host)
+	return _request(host, port, None, lease.fingerprint, certificate, private_key, csrf, kind, record,
+	                lambda body: trust.deliver(lease, consume, body), password, lease.certificate, lambda: trust.check(lease))
+
+
 def read_one(host, port, ca, fingerprint, certificate, private_key, csrf, kind, record, consume, password=None):
+	"""専用CAと外部検証済みの固定指紋による従来の評価経路。"""
+	return _request(host, port, ca, fingerprint, certificate, private_key, csrf, kind, record, consume, password, None, lambda: None)
+
+
+def _request(host, port, ca, fingerprint, certificate, private_key, csrf, kind, record, consume, password, leaf, check):
 	"""個体信頼と明示解除済みの単一記録を要求し、同期コールバックの終了時に応答を消去する。"""
 	if (not isinstance(host, str) or not re.fullmatch(r'[A-Za-z0-9.-]{1,253}', host) or type(port) is not int or not 1 <= port <= 65535
 			or not isinstance(fingerprint, bytes) or len(fingerprint) != 32 or not any(fingerprint)
@@ -25,15 +40,20 @@ def read_one(host, port, ca, fingerprint, certificate, private_key, csrf, kind, 
 	context.maximum_version = ssl.TLSVersion.TLSv1_2
 	context.set_ciphers('ECDHE-ECDSA-AES128-GCM-SHA256')
 	context.options |= ssl.OP_NO_TICKET
-	context.load_verify_locations(cafile=ca)
+	if leaf is None:
+		context.load_verify_locations(cafile=ca)
+	else:
+		context.load_verify_locations(cadata=leaf)
 	context.load_cert_chain(certificate, private_key, password=password)
 	connection = http.client.HTTPSConnection(host, port, context=context, timeout=5)
 	body = bytearray()
 	try:
+		check()
 		connection.connect()
 		peer = connection.sock.getpeercert(binary_form=True)
 		if not peer or not hmac.compare_digest(hashlib.sha256(peer).digest(), fingerprint):
 			raise PairedError('device identity mismatch')
+		check()
 		authority = host if port == 443 else f'{host}:{port}'
 		connection.request('POST', '/api/v1/paired-' + kind, body=struct.pack('<QQ', 1, record), headers={
 			'Host': authority, 'Origin': 'https://' + authority, 'X-KeyCore-CSRF': csrf,
