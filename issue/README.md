@@ -148,7 +148,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0079](0079-one-shot-module.md) | M4 | One Shotモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCH v2・Vial限定変換・ホスト評価完了。ロックは非採用、実機受入は0113。 | [0089](0089-expansion.md) |
 | [0080](0080-key-override-module.md) | M4 | Key Overrideモジュール（初期実装後） | 完了 | 選択式実装・Manager/KCHI v2・Vial限定移行・ホスト/評価ARM完了。追加互換0099、製品統合0101、実機0113へ。 | [0089](0089-expansion.md) |
 | [0081](0081-nkro-module.md) | M4 | NKROモジュール（初期実装後） | 完了 | 選択式NKRO/Boot実装・ホスト試験・固定依存ARM/UF2照合完了。実機0065/0066/0073、最終回帰0022。 | [0023](0023-additional-modules.md) |
-| [0082](0082-history-capacity.md) | M4 | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 通常ManagerでVial全拡張のKCHI取込み・取消・RAM適用・明示保存・再起動・旧プロファイル往復を実ブラウザーと模擬Flashで検証。旧版と候補のARM照合済み。既定切替は0113受入待ち。 | [0089](0089-expansion.md) |
+| [0082](0082-history-capacity.md) | M4 | 本体設定履歴・プロファイルの容量算定と保存設計 (D) | 作業中 | 通常Managerの履歴・プロファイルと左右再同期、認可付き実暗号転送を評価。通常版の新形式既定化は0113の実Flash・電断受入待ち。 | [0089](0089-expansion.md) |
 | [0083](0083-rp2350-board.md) | M5 | RP2350移行・新規基板（M5） | 未着手 | M5の移植・基板・TRNG担当。既存方針を継承し未着手。 | [0090](0090-rp2350-expansion.md) |
 | [0084](0084-history-flash-budget-choice.md) | M3 | 初期設定履歴のFlash予約容量 (D) | 完了 | B案48KiB採用決定、実装・検証は0082/0015等 | [0052](0052-spec-decisions.md) |
 | [0085](0085-mono-led-notification.md) | M4 | 単色LEDの汎用設定通知ドライバー（将来拡張） | 完了 | 共通GPIO実装・ホスト試験・Pico ARM生成・ハッシュ照合完了。実機確認は0113へ移管（未実施）。 | [0089](0089-expansion.md) |
@@ -167,7 +167,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0098](0098-rp2040-anchor-feasibility.md) | M4 | RP2040用保護保存・外部アンカー成立性評価 | 完了 | RP2040の資源・脅威・候補・寿命/費用評価完了。製品採用なし、独立アンカー実装・採用判断は0092へ移管。 | [0089](0089-expansion.md) |
 | [0099](0099-vial-extended-import.md) | M4 | Vial追加設定・未対応割当の移行 | 完了 | KCIX v3/v4・Split v3・対応可能割当の移行、ホスト回帰・ARM生成合格。未対応の挙動は明示、実機受入は0113へ移管。 | [0089](0089-expansion.md) |
 | [0100](0100-presence-expansion.md) | M4 | 追加物理承認方式と保護設定の製品統合 | 作業中 | M4評価のSS44物理承認・保護方針・履歴予約と実TLSを統合。独立アンカー依存の製品有効化は0114、実機受入は0113。 | [0089](0089-expansion.md) |
-| [0101](0101-ss44-expansion-integration.md) | M4 | SS44追加機能の製品統合 | 作業中 | SecureでCM削除・所有者復旧の実Master走査と共有排他を検証。通常版履歴の既定化は0082／0113、保護Storeは0114待ち。 | [0089](0089-expansion.md) |
+| [0101](0101-ss44-expansion-integration.md) | M4 | SS44追加機能の製品統合 | 作業中 | 履歴復元後の実Master・Slave・SplitBusで設定再同期と断線取消を結合検証。実機は0113、独立アンカー依存は0114。最新ARMを再照合中。 | [0089](0089-expansion.md) |
 | [0102](0102-final-regression.md) | M3 | 最終回帰・実ブラウザHTTP受入（M1〜M3引継ぎ） | 作業中 | b32fe6bのhost完走・GCC/Clang ASan/UBSan各187件・ブラウザ模擬回帰合格。実Origin・固定上流・実機受入残り。 | [0112](0112-m3-remaining.md) |
 | [0103](0103-wsl-acceptance.md) | M3 | WSL実環境一括ビルド受入（M1〜M3引継ぎ） | 作業中 | Linux all 13 UF2照合済み。実WSL basic/allの実行・結果記録待ち。 | [0112](0112-m3-remaining.md) |
 | [0104](0104-hardware-acceptance.md) | M3 | 初期実機受入の集約（M1〜M3引継ぎ） | 作業中 | 旧0064の初期実機受入を継承。子6件の結果・未採用理由・不具合対応の集約待ち。 | [0112](0112-m3-remaining.md) |

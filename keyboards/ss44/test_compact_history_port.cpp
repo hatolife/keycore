@@ -1,3 +1,5 @@
+#include <bus.hpp>
+#include "slave.hpp"
 #include "history_approval_store.hpp"
 #include "history_compact_runtime.hpp"
 #include "history_compact_approval_store.hpp"
@@ -38,6 +40,7 @@
 using namespace keycore;
 using namespace ss44;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+#include "../../tests/split_test_wire.hpp"
 struct Port {
 	Rp2040LayoutEvidence e{0x200000,0x10000000,0x100f3000,0x100f4000,0x10100000,0x10100000,0x10200000,0x10100000,0x10101000};
 	std::vector<std::uint8_t> data=std::vector<std::uint8_t>(0x200000,0xff);
@@ -1103,6 +1106,60 @@ void testManagerFormat(){
 	Port blank; ApprovalFixture empty(blank); CHECK(empty.boot(blank)); ConfigPacket packet{}; empty.store.diagnostic(packet); CHECK(packet[4]==1 && packet[5]==3 && packet[6]==3 && packet[9]);
 }
 // 通常Managerでプロファイルを切り替え、KCHI全体と再起動後の設定を照合する。
+// 実プロファイル復元後のMasterと実Slaveを半二重の模擬配線で接続する。
+// GPIO・PIO・USBは対象外。右側の確認がない間は履歴の再適用を許可しない。
+void verifySplitReboot(ApprovalFixture& f){
+	SplitTestWire a,b; a.peer=&b; b.peer=&a;
+	SplitBusMaster<KeysPerSide,SplitTestWire> master(a,KeysPerSide,12,2,8,24,60,7,true,true);
+	SplitBusSlave<KeysPerSide,SplitTestWire> slave(b,2,12);
+	Slave boot,restart; Slave* right=&boot;
+	std::uint32_t now=0;
+	bool held=true; unsigned downs=0,cancels=0,ups=0;
+	const auto idle=[&](){
+		return f.master.inputsReleased(now,master.remoteRawReleased(now,f.master.inputDebounceMs()));
+	};
+	const auto step=[&](){
+		++now;
+		master.step(now,[&](Event e){
+			// Tap Danceは解放待ち状態も破棄するため、断線時は全キーへ順に取消が届く。
+			if(e.cancel){ CHECK(!e.down && e.key==KeysPerSide+cancels && e.key<KeyCount); ++cancels; }
+			else{ CHECK(e.key==KeysPerSide); if(e.down){ ++downs; }else{ ++ups; } }
+			f.master.remote(e);
+		},f.master.inputDebounceMs());
+		f.scan(now); f.master.tick(now);
+		std::size_t row=Rows;
+		right->scan(now,5,[&](std::size_t r){ row=r; },[&](std::size_t col){ return held && !row && !col; },[](std::size_t){});
+		slave.step(now,right->keys(),right->rawReleased(now),[&](std::uint8_t ms,std::uint32_t tick){ return right->configureInputDebounce(ms,tick); });
+	};
+	const auto run=[&](unsigned n){ while(n--){ step(); } };
+	const auto drain=[&](){ while(f.master.reports().front()){ f.master.reports().pop(); } };
+	const auto sync=[&](){
+		for(unsigned n=0;n<150 && !idle();++n){ step(); }
+		CHECK(idle() && right->inputDebounceMs()==5 && !master.remoteRawReleased(now,7));
+	};
+	InputExtensionsConfig other; other.debounceMs=7;
+	const auto denied=[&](){
+		CHECK(!idle() && !f.master.applyInputExtensions(other,Reserved,now,true,master.remoteRawReleased(now,f.master.inputDebounceMs())));
+		CHECK(f.master.inputDebounceMs()==5);
+	};
+	// 起動時から押下中の右半分には設定を適用せず、古い応答を使わない。
+	CHECK(f.master.inputDebounceMs()==5);
+	run(90); denied(); CHECK(!downs && !boot.inputDebounceMs() && f.master.report()==Report{});
+	held=false; sync();
+	// 復元した右先頭の割当で押下・解放。未送信レポートが残る間も禁止。
+	held=true; run(55); denied(); CHECK(downs==1 && f.master.report().keys[0]==9);
+	held=false; run(55); CHECK(ups==1 && f.master.report()==Report{} && f.master.reports().front()); denied();
+	drain(); sync();
+	// 押下中の断線で一度だけ取消。無通信は解放の証拠にならない。
+	held=true; run(55); CHECK(downs==2 && f.master.report().keys[0]==9);
+	a.disconnected=b.disconnected=true; run(145); drain(); denied();
+	CHECK(cancels==KeysPerSide && ups==1 && f.master.report()==Report{});
+	// 右側を工場値に戻して再接続。押下中の設定変更を拒否し、解放後に再同期。
+	right=&restart; a.disconnected=b.disconnected=false; run(90); denied();
+	CHECK(!restart.inputDebounceMs() && downs==2 && cancels==KeysPerSide);
+	held=false; sync(); held=true; run(55); CHECK(downs==3 && f.master.report().keys[0]==9);
+	held=false; run(55); drain(); sync(); CHECK(ups==2 && cancels==KeysPerSide && f.master.report()==Report{});
+}
 void testManagerProfileReboot(){
 	using H=ManagerHttpStatus; const auto yes=[](){return true;}; const auto clock=[](){return 5u;};
 	Port flash; Approval::SaveImage first{},second{},actual{}; std::uint32_t profile=0,revision=0;
@@ -1164,6 +1221,8 @@ void testManagerProfileReboot(){
 		if(imageRead32(entry.data()+10)==profile){ CHECK((entry[14]&3)==3 && entry[15]==6); CHECK(reboot.store.entryName(req,entry)==0 && std::memcmp(entry.data()+8,"Travel",6)==0); found=true; }
 	}
 	CHECK(found && flash.entries==flash.leaves);
+	verifySplitReboot(reboot);
+	CHECK(flash.operations==before && reboot.store.revision()==revision && reboot.store.captureManagerSave(actual) && actual==second);
 }
 // Chromiumのループバック試験専用。ネットワーク入口はPython側、Flash・物理入力・配送通知は模擬。
 struct BrowserHistoryLink {
