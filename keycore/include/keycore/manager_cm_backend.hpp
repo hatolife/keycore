@@ -27,7 +27,8 @@ template<class Provider,class Clock,class Digest> class ManagerCmBackend {
 	};
 	std::uint64_t currentGrant(std::uint32_t session){ return cm_.usesProvider(provider_)?cm_.grantFor(session,clock_()):0; }
 	// 論理インデックスは一時的。対象のIDを単独でも照合し、別RPの重複を含めて書込み前に拒否する。
-	bool unique(std::uint32_t session,std::uint64_t grant,const ManagerPasskeyInfo& before,std::uint32_t index,Tag& selected){
+	bool unique(std::uint32_t session,std::uint64_t grant,const ManagerPasskeyInfo& before,std::uint32_t index,Tag& selected,Tag& retained){
+		typename Digest::Catalog catalog;
 		for(std::uint32_t step=0;step<before.existing;++step){
 			const auto i=step==0?index:(step<=index?step-1:step);
 			bool seen=false,ok=false;
@@ -36,13 +37,35 @@ template<class Provider,class Clock,class Digest> class ManagerCmBackend {
 				seen=true; Tag tag;
 				if(!digest_.credential(row,tag.data)){ return false; }
 				if(!step){ std::memcpy(selected.data,tag.data,32); }
-				ok=!step || std::memcmp(selected.data,tag.data,32)!=0;
+				ok=!step || (std::memcmp(selected.data,tag.data,32)!=0 && catalog.retain(row));
 				return ok;
 			});
 			if(!read || !seen || !ok || !authorized(session,grant)){ return false; }
 		}
 		ManagerPasskeyInfo after{};
-		return info(session,after) && after==before && authorized(session,grant);
+		return info(session,after) && after==before && authorized(session,grant) && catalog.finish(retained.data);
+	}
+	// 件数と不在だけでなく、削除しなかった全行が同じ順序・内容で残ったことを確認。
+	// 読取れない、または変化した場合は結果不明。書込みを再実行しない。
+	template<class Permit> bool preserved(std::uint32_t session,std::uint64_t grant,const ManagerPasskeyInfo& before,
+		const Tag& selected,const Tag& expected,Permit permit){
+		ManagerPasskeyInfo start{},end{};
+		if(!permit() || !authorized(session,grant) || !info(session,start) || !before.existing ||
+			start.revision<=before.revision || start.existing!=before.existing-1){ return false; }
+		typename Digest::Catalog catalog;
+		for(std::uint32_t i=0;i<start.existing;++i){
+			bool seen=false,valid=false;
+			const bool read=provider_.withRecord(grant,i,[&](const ManagerCmRecord& row){
+				if(seen){ valid=false; return false; }
+				seen=true; Tag tag;
+				valid=digest_.credential(row,tag.data) && std::memcmp(selected.data,tag.data,32)!=0 && catalog.retain(row);
+				return valid;
+			});
+			if(!read || !seen || !valid || !permit() || !authorized(session,grant)){ return false; }
+		}
+		Tag actual;
+		return catalog.finish(actual.data) && std::memcmp(actual.data,expected.data,32)==0 &&
+			info(session,end) && end==start && authorized(session,grant) && permit();
 	}
 	bool authorized(std::uint32_t session,std::uint64_t grant){ return cm_.usesProvider(provider_) && grant && cm_.grantFor(session,clock_())==grant; }
 	bool readRecord(std::uint64_t grant,std::uint32_t index,ManagerPasskeyRecord& out){
@@ -105,8 +128,8 @@ public:
 		if(!identity || !revision){ return false; }
 		const auto grant=currentGrant(session); ManagerPasskeyInfo before{};
 		if(!grant || !info(session,before) || before.revision!=revision || index>=before.existing){ return false; }
-		Tag selected;
-		if(!unique(session,grant,before,index,selected)){ return false; }
+		Tag selected,retained;
+		if(!unique(session,grant,before,index,selected,retained)){ return false; }
 		bool seen=false,approved=false;
 		const bool ok=provider_.erase(grant,revision,index,[&](const ManagerCmRecord& raw){
 			if(seen){ approved=false; return false; }
@@ -115,7 +138,7 @@ public:
 			approved=digest_.credential(raw,current.data) && std::memcmp(current.data,selected.data,32)==0 && digest_(raw,candidate.identity) && std::memcmp(candidate.identity,identity,32)==0 && cm_.stillAuthorized(session,grant,clock_()) && permit();
 			wipe(candidate); return approved;
 		});
-		return ok && seen && approved && authorized(session,grant);
+		return ok && seen && approved && preserved(session,grant,before,selected,retained,permit);
 	}
 };
 }

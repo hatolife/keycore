@@ -67,6 +67,15 @@ void testSupersededResponse(){
 		f.open(); CHECK(f.route.permit(f.peer,f.clock())); f.route.responseComplete(f.peer.connection,false,f.clock()); CHECK(!f.provider.grant());
 	}
 }
+void testRetained(){
+	for(unsigned change=1;change<=4;++change){
+		Fixture f; CHECK(f.auth()); const auto target=f.prepare(); f.approve(target);
+		f.provider.changedAfter=change;
+		CHECK(f.request("/api/v1/passkeys-delete-commit",8)==S::Failed && !f.written);
+		CHECK(f.provider.deletes==1 && f.provider.count==1);
+		CHECK(f.request("/api/v1/passkeys-delete-commit",8)!=S::Ok && f.provider.deletes==1);
+	}
+}
 void testDelete(){
 	for(unsigned mode=0;mode<5;++mode){
 		Fixture f; CHECK(f.auth()); const auto target=f.prepare(); f.approve(target);
@@ -118,4 +127,4 @@ void testIdentity(){
 	--f.provider.users[0]; raw.display.rp.data[0]='c'; CHECK(f.digest(raw,b) && std::memcmp(a,b,32)!=0);
 	raw.userSize=65; CHECK(!f.digest(raw,b)); for(auto v:b){ CHECK(!v); }
 }
-int main(){ testAuthorization(); testResponseConnection(); testSupersededResponse(); testDelete(); testInventorySelection(); testBoundProvider(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }
+int main(){ testAuthorization(); testResponseConnection(); testSupersededResponse(); testDelete(); testRetained(); testInventorySelection(); testBoundProvider(); testIdentity(); std::cout<<"manager CM backend tests PASS\n"; }

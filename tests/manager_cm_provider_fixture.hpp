@@ -12,6 +12,7 @@ struct Provider {
 	std::uint8_t ids[2][2]={{1,2},{3,4}},users[2]={'a','b'};
 	ManagerPasskeyDisplay display[2]{};
 	bool badRecord=false,doubleVisit=false;
+	unsigned changedAfter=0;
 	Provider(Clock& c,ManagerWriteCoordinator& coord):clock(c),coordinator(coord){ display[0].rp={9,"a.invalid"}; display[1].rp={9,"b.invalid"}; }
 	void invalidate(){ active=0; }
 	std::uint64_t grant() const{ return active; }
@@ -34,7 +35,14 @@ struct Provider {
 		CHECK(!coordinator.beginFido()); clock.value+=delay+1;
 		if(!grant || grant!=active || revision!=expected || index>=count || !verify(row(index))){ return false; }
 		for(auto i=index+1;i<count;++i){ std::memcpy(ids[i-1],ids[i],2); users[i-1]=users[i]; display[i-1]=display[i]; }
-		--count; ++revision; ++deletes; return true;
+		--count; ++revision; ++deletes;
+		if(count){
+			if(changedAfter==1){ ++users[0]; }
+			if(changedAfter==2){ display[0].name={3,"new"}; }
+			if(changedAfter==3){ ids[0][1]^=1; }
+			if(changedAfter==4){ badRecord=true; }
+		}
+		return true;
 	}
 };
 }
