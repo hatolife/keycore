@@ -175,7 +175,8 @@
 
 - [ ] 実機でHID複数フレーム・GET RESPONSE・KEEPALIVEの併存と切断、取消時に処理コアによる借用が返るまでの時系列を確認する。受信中の本文、応答、秘密値は記録しない。
 
-## 2026-12-16 USBバッファ寿命変更後の候補（上記SS44 M4評価版を置換）
+## 2026-12-16 予約集合移行と暗号転送変更後の候補（上記SS44 M4評価版を置換）
 
-- [SS44 生成](https://github.com/hatolife/keycore/actions/runs/49687433343) の対象main `b53d9d9bcceac9ba919b6343adafb2e5b0139651`、生成コミット `799f72ad58b56838991200d1c8d0f30183d08e0a`、ZIP SHA-256 `5e9b7624ead6711f7ae9fb6178228892753e85b3741818101d6fe90718df585d`、UF2 SHA-256 `5a332c02442092665c28bac314cd627c5e85e470fb66dea1714aa39cdbf8ec34`。NKRO・Combo/Macro・One Shot/Override・compact history・独立スタックの組合せ。対応ソース481一致、Flash 774144/999424 B、静的RAM 244312/270336 B、予約8192/16384 B。実行時上限ではない。
+- [SS44 生成](https://github.com/hatolife/keycore/actions/runs/49693689306) の対象main `858b8bd9ccf5d5aeab050b46d727a25d91abaabc`、生成コミット `593cd01a7db19248c2f117797922e2ebc5f87131`、ZIP SHA-256 `9980436edba5c283e90a6968753152d3114732d1ea86ecb8b3b4ebaf64689016`、UF2 SHA-256 `b89a2c36b287ff44cf1db0265f824aa4f05bc96237d9f5c83adb9ad87834f7b9`。NKRO・Combo/Macro・One Shot/Override・compact history・独立スタックの組合せ。対応ソース484一致、UF2全3021ブロック確認、Flash 773376/999424 B、静的RAM 244320/270336 B、予約8192/16384 B。実行時上限ではない。
+- [Pico 1 生成](https://github.com/hatolife/keycore/actions/runs/49693689313)も同じ生成コミットで、固定依存と6構成のハッシュ・UF2ブロックを照合。これらは試験用のOATH有効化を含まない。
 - [ ] 実機試験時はこの組合せと掲載済み確認項目を照合。成果物の保存期限を過ぎた場合は同様に再生成し、新規ハッシュを検証してから採用する。自動書換え、既定構成切替、既存設定の暗黙移行は行わない。

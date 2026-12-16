@@ -2,7 +2,7 @@
 
 親: [0089 M4 RP2040拡張](0089-expansion.md)
 状態: 作業中
-進捗: SS44走査・実USB世代処理・OATHサービスの結合と4選択×2構成のARMコンパイルを確認。実製品の鍵/Storeは0114、実機は0113。
+進捗: 実ManagerからC++への登録・時刻同期・計算とSS44のUSB評価を確認。専用層の選択と物理押下の分離を継続。
 
 - [x] 固定版Pico Fido v8.0 src/fido/oath.c を確認。
 - [x] 上流はOATHの秘密管理・HMAC計算・HOTPカウンター更新を持つ。既存の暗号を利用する。
@@ -339,3 +339,8 @@ Debian署名付きパッケージのClang 19.1.7を隔離展開し、GCCと合�
 - 明示的なローカル捕捉・HID追跡構成用 `OathUsbRuntime` に Master / OathCycle / OathManagerService / OathHidSession / TinyUSB Port を接続。管理予約と物理出力は同じ Owner・Access・Coordinator・秘密寿命に拘束。USBの世代/転送完了、通常HIDとGET_REPORTの排他を共有し、信頼喪失後は数字を再送せず全解放を待つ。記述子の一時参照を拒否。
 - `scripts/test-oath-host.sh` 固定 Mbed TLS、GCC/Clang ASan/UBSan 各19ケース合格（LSanなし）。6KRO と NKRO+FIDO で各々両無効/TOTPのみ/HOTPのみ/両有効を試験。TOTPは未同期拒否、用途別解除と対象再認証を経て時刻同期後に配送。HOTPはカウンター確定後の配送、転送中の信頼喪失・全解放、ロック中の再出力拒否。無効方式の登録は保存世代を進めない。
 - 同じ8構成を Cortex-M0+ GCC 14 でコンパイル。合成データ、メモリー保存器、模擬USBドライバーであり、実機・UF2リンク・電源断合格とはしない。通常版の OATH/OTP は引き続き無効。実キー/Tap Dance配線、実タイマー評価、暗号化Storeを含むファームウェア構成は未受入。
+
+## 2026-12-16 Manager からの登録・同期・計算
+
+- Chromiumの実画面・HTTPクライアントから同一生成元の要求を隔離パイプで C++ Router、OATHサービスと登録庫に配送。合成TOTP/HOTPを個別に登録し、PC時刻同期、TOTP、連続するHOTP 2件の全6操作で対象別再認証と入力欄消去を確認。公開RFC用シードと固定時刻で Mbed TLS の計算結果・保存世代を照合。更新時に前のコードを残さない。
+- `KEYCORE_CHROMIUM` 指定の `scripts/test-oath-host.sh` でGCC/Clang各20ケース合格（ASan/UBSan、LSanなし）。別途、Manager画面とNode 6件も合格。この試験の認証器・保存暗号・時計・USBは実機ではない。

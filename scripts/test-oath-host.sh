@@ -24,8 +24,11 @@ for compiler in gcc clang; do
 		"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/$test.cpp" "$work"/*.o -o "$work/$test"
 		"$work/$test"
 	done
-	"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/oath_manager_http.cpp" "$work/platform_util.o" -o "$work/manager-http-test"
+	"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/oath_manager_http.cpp" "$work"/*.o -o "$work/manager-http-test"
 	"$work/manager-http-test"
+	if [ -n "${KEYCORE_CHROMIUM:-}" ]; then
+		python3 "$root/tests/test_oath_service_browser.py" "$work/manager-http-test"
+	fi
 	"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie '-DMBEDTLS_CONFIG_FILE="keycore_otp_config.h"' -I"$root/tests/oath" -I"$root/keycore/include" -I"$root/keycore/auth/oath" -I"$root/keycore/auth/secret" -I"$MBEDTLS_DIR/include" "$root/tests/oath_paired_data_codec.cpp" "$work/platform_util.o" -o "$work/paired-codec-test"
 	"$work/paired-codec-test"
 	for mode in 6kro nkro-fido; do
