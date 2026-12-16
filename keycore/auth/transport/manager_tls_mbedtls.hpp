@@ -22,6 +22,8 @@ class ManagerTlsMbedTls {
 #if defined(MBEDTLS_HAVE_TIME_DATE) && defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
 	// ssl_configが参照する既存の証明書と専用CA。寿命はcloseまで。
 	const mbedtls_x509_crt *own_=nullptr,*authority_=nullptr;
+#endif
+#if defined(MBEDTLS_HAVE_TIME_DATE)
 	static bool dates(const mbedtls_x509_crt* chain){
 		if(!chain){ return false; }
 		for(auto p=chain;p;p=p->next){
@@ -49,11 +51,19 @@ public:
 	}
 	// 証明書検証と同じ時刻源。未構成や取得失敗をUTCの証拠にしない。
 	static std::uint64_t verificationUtc(){
-#if defined(MBEDTLS_HAVE_TIME_DATE) && defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
+#if defined(MBEDTLS_HAVE_TIME_DATE)
 		const auto t=mbedtls_time(nullptr);
 		return t<=0 || t==static_cast<mbedtls_time_t>(-1)?0:static_cast<std::uint64_t>(t);
 #else
 		return 0;
+#endif
+	}
+	// Secure用。証明書の日付検証は必要条件であり、時計・登録の真正性は別に検証する。
+	static bool certificateCurrent(const mbedtls_x509_crt* chain){
+#if defined(MBEDTLS_HAVE_TIME_DATE)
+		return verificationUtc() && dates(chain);
+#else
+		(void)chain; return false;
 #endif
 	}
 	// 信頼済み時刻と専用CAが成立する場合だけ相互TLSを開始する。

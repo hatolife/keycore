@@ -39,6 +39,9 @@ using keycore::ManagerTlsMbedTls;
 #error Review upstream time and peer verification support
 #endif
 #endif
+extern "C" bool keycore_secure_time_probe(mbedtls_x509_crt* cert){
+	return ManagerTlsMbedTls::certificateCurrent(cert);
+}
 extern "C" bool keycore_paired_probe(ManagerTlsMbedTls& tls,mbedtls_x509_crt& cert,mbedtls_pk_context& key,mbedtls_x509_crt& ca,keycore::ManagerClientTime& time,std::uint32_t revision,std::uint64_t ticks,mbedtls_f_rng_t* rng,void* ctx,void* bio,mbedtls_ssl_send_t* send,mbedtls_ssl_recv_t* recv,std::array<std::uint8_t,32>& peer){
 	const auto utc=tls.verificationUtc();
 	const bool trusted=utc && time.current(revision,ticks,utc);
@@ -61,6 +64,7 @@ if arm-none-eabi-nm -u "$work/normal.o" | grep -q mbedtls_; then
 	exit 1
 fi
 arm-none-eabi-objdump -d --disassemble=keycore_paired_probe "$work/normal.o"
+arm-none-eabi-objdump -d --disassemble=keycore_secure_time_probe "$work/normal.o"
 probe -DKEYCORE_EVAL -DMBEDTLS_CONFIG_FILE="\"$work/paired-eval.h\"" -o "$work/paired.o"
 cmake -S "$MBEDTLS_DIR" -B "$work/build" -G Ninja -DCMAKE_SYSTEM_NAME=Generic \
 	-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DCMAKE_C_COMPILER=arm-none-eabi-gcc \

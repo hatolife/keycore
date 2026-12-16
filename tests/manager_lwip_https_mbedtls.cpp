@@ -10,6 +10,7 @@
 #include "manager_lwip_identity_service.hpp"
 #include "manager_lwip_product_runtime.hpp"
 #include "manager_lwip_stored_identity.hpp"
+#include "manager_test_clock.hpp"
 #include "manager_tls_identity_store_fixture.hpp"
 #include "manager_tls_registration_proof.hpp"
 #include "manager_http_route.hpp"
@@ -551,7 +552,7 @@ template<class IdentityPort,bool Oath,bool Restore> struct ProductFixture {
 	}
 	void accept(){ CHECK(listener && !connected && wire.empty() && !inbound && !unacked); connected=new tcp_pcb; ingress=&management; CHECK(listener->accept(listener->arg,connected,ERR_OK)==ERR_OK); ingress=nullptr; }
 };
-template<bool Oath,bool Restore=false> void testStoredProduct(Random& rng,Identity& authority){
+template<bool Oath,bool Restore=false,bool TimeLoss=false> void testStoredProduct(Random& rng,Identity& authority){
 	using Store=ManagerTlsIdentityStore<256,IdentityFlash,IdentityAuth,IdentityAnchor,VaultMbedTlsAead>;
 	const auto random=mbedtls_ctr_drbg_random; constexpr std::uint64_t device=42;
 	ManagerTlsIdentityCandidate generated(device);
@@ -569,9 +570,11 @@ template<bool Oath,bool Restore=false> void testStoredProduct(Random& rng,Identi
 	{ Store::Log log(flash,auth,anchor); Store store(log,aead,device); CHECK(store.registerInitial(generated,record,protection,confirm,[](){ return true; },[](){ return true; },entropy)==OwnerLogWrite::Saved); }
 	struct Provisioning {
 		decltype(confirm)& verify;
+		ManagerTestClock time;
+		std::uint32_t timeGeneration(){ return time.current(); }
 		bool currentRegistration(const ManagerTlsRegistration& r){ return verify(r); }
 		bool storedIdentityAllowed(){ return true; }
-	} provisioning{confirm};
+	} provisioning{confirm,{}}; CHECK(provisioning.time.sample());
 	Store::Log reboot(flash,auth,anchor); Store restored(reboot,aead,device);
 	ManagerLwipStoredIdentity<Store,Provisioning> identity(restored,provisioning,device,random,&rng.rng);
 	CHECK(identity.restore(record,protection) && identity.trustGeneration()==1);
@@ -683,7 +686,8 @@ template<bool Oath,bool Restore=false> void testStoredProduct(Random& rng,Identi
 		}
 		CHECK(written && connected && (Oath?target.target!=0:(f.auth.calls==1 && !f.auth.success))); holdAck=true;
 		unsigned char out[32]; CHECK(Client::pending(mbedtls_ssl_read(&client.ssl,out,sizeof(out))) && unacked && (Oath || !f.auth.success));
-		trusted=false; f.poll(); holdAck=false;
+		if(TimeLoss){ ++provisioning.time.revision; }else{ trusted=false; }
+		f.poll(); holdAck=false;
 		CHECK(!connected && !listener && !identity.trustGeneration() && !identity.tls().established() && f.access.mode()==ManagerMode::Restricted);
 		CHECK(f.auth.closed==1 && f.enroll.closed==1 && f.vault.closed==1 && f.recover.closed==1);
 		if(Oath){
@@ -722,4 +726,4 @@ void changeBrowser(Random& rng,Identity& identity){
 	}
 	CHECK(false);
 }
-int main(int argc,char** argv){ if(argc==4 && std::string(argv[1])=="--change-ui"){ Random r; Identity identity(argv[2],argv[3],r); changeBrowser(r,identity); return 0; } CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testPresenceTls(rng,good); testPasskeyTls(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); testStoredProduct<false,true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }
+int main(int argc,char** argv){ if(argc==4 && std::string(argv[1])=="--change-ui"){ Random r; Identity identity(argv[2],argv[3],r); changeBrowser(r,identity); return 0; } CHECK(argc==5); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); exchange(rng,good); testOwnerVault(rng,good); testPresenceTls(rng,good); testPasskeyTls(rng,good); testRecoveryTls(rng,good); reject(rng,good,good.cert,"wrong.test"); reject(rng,good,other.cert,"keycore.test"); testDeliveryRevoked(rng,good); testStoredProduct<false>(rng,other); testStoredProduct<true>(rng,other); testStoredProduct<false,true>(rng,other); testStoredProduct<true,false,true>(rng,other); std::cout<<"manager lwIP HTTPS real Mbed TLS tests PASS\n"; }

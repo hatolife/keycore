@@ -7,6 +7,7 @@
 #include "manager_tls_identity_candidate.hpp"
 #include "manager_tls_identity_store.hpp"
 #include "manager_lwip_stored_identity.hpp"
+#include "manager_test_clock.hpp"
 #include "manager_tls_registration_proof.hpp"
 #include "manager_tls_identity_store_fixture.hpp"
 #include <manager_vault_mbedtls.hpp>
@@ -189,9 +190,11 @@ void testIdentityStore(Random& rng,Identity& authority,bool publicFixture=false)
 	struct Provisioning {
 		decltype(confirm)& matches;
 		decltype(guard)& permit;
+		ManagerTestClock time;
+		std::uint32_t timeGeneration(){ return time.current(); }
 		bool currentRegistration(const ManagerTlsRegistration& r){ return matches(r); }
 		bool storedIdentityAllowed(){ return permit(); }
-	} provisioning{confirm,guard};
+	} provisioning{confirm,guard,{}};
 	struct Bio {
 		Wire::End& end;
 		static int send(void* p,const unsigned char* bytes,std::size_t n){ return Wire::send(&static_cast<Bio*>(p)->end,bytes,n); }
@@ -200,6 +203,20 @@ void testIdentityStore(Random& rng,Identity& authority,bool publicFixture=false)
 	ManagerLwipStoredIdentity<Store,Provisioning> server(restored,provisioning,42,random,&rng.rng);
 	Wire boundWire; Bio bio{boundWire.server}; Client boundClient(rng,boundWire.client,ca,"192.168.7.1");
 	CHECK(!server.trustGeneration() && !server.startTls(server.tls(),bio,1));
+	CHECK(!server.restore(record,protection)); CHECK(provisioning.time.sample());
+	CHECK(ManagerTlsMbedTls::certificateCurrent(cert) && !ManagerTlsMbedTls::certificateCurrent(nullptr));
+	const auto initial=ca.valid_to; ca.valid_to.year=2000;
+	CHECK(!ManagerTlsMbedTls::certificateCurrent(&ca)); ca.valid_to=initial;
+	// 失効を一度検出すれば時刻が復帰しても同じ登録を復活させない。
+	{
+		Provisioning second{confirm,guard,{}}; CHECK(second.time.sample());
+		ManagerLwipStoredIdentity<Store,Provisioning> timed(restored,second,42,random,&rng.rng);
+		CHECK(timed.restore(record,protection) && timed.trustGeneration()==1);
+		second.time.offset+=300000; CHECK(!timed.trustGeneration());
+		++second.time.revision; CHECK(second.time.sample() && !timed.trustGeneration());
+		unsigned stopped=0; CHECK(!timed.pollTrust([&](){ ++stopped; }));
+		CHECK(stopped==1 && !timed.restore(record,protection));
+	}
 	trusted=false; CHECK(!server.restore(record,protection)); trusted=true;
 	permitted=false; CHECK(!server.restore(record,protection)); permitted=true;
 	CHECK(!server.restore(record,wrongKey) && !server.trustGeneration());

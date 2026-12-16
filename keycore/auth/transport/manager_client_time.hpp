@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 namespace keycore {
-// Paired評価用の短命な時刻証拠。信頼した本体Portが供給する世代・UTC秒と
+// Paired/Secure評価用の短命な時刻証拠。信頼した本体Portが供給する世代・UTC秒と
 // 64bit単調ミリ秒をTLS自身の時計と照合する。HTTP本文やPCの申告時刻では開始しない。
 // 発行者の認証・電源断をまたぐ巻戻し防止は外部の保護基盤の責務。
 class ManagerClientTime {
