@@ -409,3 +409,7 @@ KCH v1/v2の各4シナリオ（未出力・UF2のみ・manifestのみ・両方�
 ## 2026-12-16 再起動と左右同期
 
 [0101](0101-ss44-expansion-integration.md) の結合で、保存プロファイルの右側割当とデバウンスを再起動後の実SplitBusで検証。模擬線の切断・初期値のSlave再接続後もKCHIと改訂を維持した。0031の転送鍵は実TLSと評価用信頼、復元はWeb Cryptoと実Mbed TLSの組合せで検証。製品の鍵配備とは区別し、[0113](0113-m4-hardware-acceptance.md) の受入前に既定の保存形式を変更しない。
+
+## 2026-12-16 形式の取り違えを防ぐ確認
+
+[0113](0113-m4-hardware-acceptance.md) の通常版・評価版は同じmainのソースから生成。通常版のKCH1/KCHI1 manifestをKCH2指定に渡すと拒否され、評価版はKCH2/KCHI2と実ELFを照合。通常版は旧形式のまま。実Flash・USB・左右同期・電断復旧の受入後に限り既定化を判断し、評価のみで変更しない。

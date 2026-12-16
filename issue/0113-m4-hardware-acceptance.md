@@ -2,7 +2,7 @@
 
 親: [0089](0089-expansion.md)
 状態: 作業中
-進捗: M4の全実機確認を単一票へ集約。旧子5票は移管・凍結で管理上完了。各実装票の実機残項目を本票で管理。
+進捗: 利用者方針で実機確認は保留。SS44通常版とM4評価版を同一ソースで再生成し、ハッシュ・容量・形式を照合。実機合格は未記録。
 
 ## 現行管理（2026-12-11）
 
@@ -197,3 +197,13 @@
 ## 2026-12-16 Secureの時刻と個体失効（0025）
 
 - [ ] 独立時刻源を備える隔離構成で、起動時未同期、時刻失効・世代交代と応答途中の失効による切断、登録再確認なしに再開しないことを確認。通常製品は時刻根拠なしで保護鍵を使わず拒否すること。
+
+## 2026-12-16 SS44とPicoの再生成（上の同種候補を更新、実機は保留）
+
+対象main [60e1a8b](https://github.com/hatolife/keycore/commit/60e1a8b2fd72979359d825ea82a0e8c57de8292e)。生成元アーカイブ2個とmainの `keycore`、`keyboards`、`scripts`、`configurator`、`tests`、`tools`、`CMakeLists.txt` 計927ファイルを、余分なファイルがないことを含めGit blob単位で照合。ワークフロー、要求ファイル等は比較対象外。以下は識別記録で、書込み指示ではない。
+
+- [SS44 KCH2評価](https://github.com/hatolife/keycore/actions/runs/49709308719) 生成 `68a15166a0e321e863cb6adde585230685b54507`、artifact 16958393344。ZIP `5c16b04d03b5a7853ff87cb5a7770e604ba2443efcf723618e90c248b3a85dba`、UF2 `0e70a70feed4e23d73ef4f51d1c0ab0f4de25173e12efae5b8c96f9cc9b6955c`、ELF `d1eb2a4ef92e72d17cc2d1de899fbbaf2a8646088a2672acf3b386f90cd68442`。3,021ブロック、Flash 773,376/999,424 B、静的RAM 244,320/270,336 B、コア0/1の予約8/16 KiB。実ELFの値とUF2ロードデータ、HIDの消去呼出しも照合。
+- [SS44 KCH1通常](https://github.com/hatolife/keycore/actions/runs/49709987734) 生成 `fffabbb604cd88442179548845e2057becfe58cb`、artifact 16959171570。ZIP `4743eafddada98b063f12c11ca509e325b2fd10ee6a115bc9fb3c0f6ed52851b`、UF2 `446fe7daf4af8cd572dfa757c27c8c59b1f914522259ca1c871ad993a5e0653f`。3,064ブロック、Flash 784,384/999,424 B、添付報告の静的RAM 225,556 B（ELF再計測なし）。通常版manifestはKCH2指定で拒否。
+- [Pico 1の6構成](https://github.com/hatolife/keycore/actions/runs/49709308720) は同じ評価用生成SHAのartifact 16958637709。固定依存、ZIP・UF2のハッシュ、全ブロックと容量を照合。[Pico Basic NCM](https://github.com/hatolife/keycore/actions/runs/49709987531) は通常版生成SHAのartifact 16959467141。UF2 `6bab7ac181c0ca79b17d5ed177cc216f31a9770c163374ca81800d346f598001`、Flash 564,736/1,048,576 B、実験用乱数とNCMの選択を照合。いずれもSS44用ではない。
+
+実機での通信・動作・電断やピークRAMは未確認。受入再開時に対象コミットと形式、基板、退避条件、成果物を再確認する。通常版と評価版の同名UF2を混在させない。
