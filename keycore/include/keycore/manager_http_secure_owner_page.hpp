@@ -49,7 +49,14 @@ template<class Port,class Ui=ManagerHttpOwnerUi,bool Product=false> class Manage
 	static constexpr bool InventoryEnabled=inventoryEnabled<Ui>(0);
 	// 復元は暗号化転送Portを明示接続した選択構成だけに限定する。
 	static bool historyRestore(const ManagerHttpRequest& r){ return r.post && (r.path.equals("/api/v1/history-restore-prepare") || r.path.equals("/api/v1/history-restore-auth-begin") || r.path.equals("/api/v1/history-restore-commit") || r.path.equals("/api/v1/history-restore-status") || r.path.equals("/api/v1/history-restore-cancel")); }
-	static ManagerHttpRoute historyRestoreRoute(ManagerHttpRoute r){ const char* paths[]={"/api/v1/history-restore-prepare","/api/v1/history-restore-auth-begin","/api/v1/history-restore-commit","/api/v1/history-restore-status","/api/v1/history-restore-cancel"}; return restrictRoute(r,historyRestore,paths,5); }
+	// 全履歴の作業領域と復号経路がある明示評価構成だけを対象にする。通常製品の公開範囲は変えない。
+	template<class U> static constexpr auto wholeEnabled(int)->decltype(U::WholeHistoryRestoreEnabled){ return U::WholeHistoryRestoreEnabled; }
+	template<class U> static constexpr bool wholeEnabled(long){ return false; }
+	static bool historyWithWhole(const ManagerHttpRequest& r){ return historyRestore(r) || (r.post && r.path.equals("/api/v1/history-restore-whole")); }
+	static ManagerHttpRoute historyRestoreRoute(ManagerHttpRoute r){
+		const char* paths[]={"/api/v1/history-restore-prepare","/api/v1/history-restore-auth-begin","/api/v1/history-restore-commit","/api/v1/history-restore-status","/api/v1/history-restore-cancel","/api/v1/history-restore-whole"};
+		return !Product && wholeEnabled<Ui>(0)?restrictRoute(r,historyWithWhole,paths,6):restrictRoute(r,historyRestore,paths,5);
+	}
 	template<class U> static constexpr auto historyRestoreEnabled(int)->decltype(U::HistoryRestoreEnabled){ return U::HistoryRestoreEnabled; }
 	template<class U> static constexpr bool historyRestoreEnabled(long){ return false; }
 	static constexpr bool HistoryRestoreEnabled=historyRestoreEnabled<Ui>(0);

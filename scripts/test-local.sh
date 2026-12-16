@@ -116,6 +116,9 @@ python3 tests/test_stage_ss44_nkro.py
 python3 tests/test_stage_oath_keyboard_endpoint.py
 python3 tests/test_import_vial.py
 python3 tests/test_manager_tls_registration.py
+python3 tests/test_manager_device_trust.py
+python3 tests/test_paired_client.py
+python3 tests/test_manager_paired_tls_candidate.py
 python3 tests/test_config_client.py
 python3 tests/test_board_id_client.py
 python3 tests/test_bulk_client.py
@@ -148,6 +151,11 @@ python3 tests/test_capture_metadata.py
 python3 tests/test_credential_catalog.py
 python3 tests/test_credential_selection.py
 python3 tests/test_password_generator.py
+if python3 -c "import importlib.metadata as m, sys; sys.exit(m.version('pykeepass') != '4.2.0')" 2>/dev/null; then
+	python3 tests/test_password_vault_candidate.py
+else
+	printf '%s\n' 'SKIP 0036 PC vault experiment: optional PyKeePass 4.2.0 not available' >&2
+fi
 python3 tests/test_credential_management_service.py
 python3 tests/test_selective_backup.py
 python3 tests/test_history_backup_document.py
@@ -184,6 +192,11 @@ python3 scripts/sync_manager_configuration_ui.py --check
 python3 scripts/sync_manager_owner_ui.py --check
 python3 scripts/update-issue-index.py --check
 if [ "$mode" = all ]; then
+	if python3 -c 'import fido2.server' 2>/dev/null; then
+		python3 tests/test_webauthn_local_rp.py
+	else
+		printf '%s\n' 'SKIP: localhost WebAuthn RP (requires python-fido2)'
+	fi
 	python3 tests/test_configurator.py
 	python3 tests/test_key_layout.py
 	python3 tests/test_vial_browser.py

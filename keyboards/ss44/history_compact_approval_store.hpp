@@ -48,7 +48,7 @@ private:
 	std::uint64_t device_=0;
 	std::size_t usedBytes_=0;
 	bool booted_=false,historyOperation_=false,resizing_=false,importing_=false,importWriting_=false;
-	std::uint64_t serial_=0,proposal_=0;
+	std::uint64_t serial_=0,proposal_=0,expanded_=0;
 	keycore::HistoryResizeContext context_{};
 	keycore::HistoryEditRequest edit_{};
 	keycore::HistoryLimits limits_{},requested_{};
@@ -83,7 +83,7 @@ private:
 	}
 	static bool same(keycore::HistoryResizeContext a,keycore::HistoryResizeContext b){ return a.device==b.device && a.session==b.session && a.revision==b.revision; }
 	static bool same(const keycore::HistoryEditRequest& a,const keycore::HistoryEditRequest& b){ return a.kind==b.kind && a.id==b.id && a.evict==b.evict && a.protection==b.protection && a.nameLength==b.nameLength && a.name==b.name; }
-	void clearProposal(){ if(importing_){ wipeCandidate(); } proposal_=0; resizing_=importing_=false; }
+	void clearProposal(){ if(importing_){ wipeCandidate(); } proposal_=expanded_=0; resizing_=importing_=false; }
 	bool reserveProposal(keycore::HistoryResizeContext c){ if(serial_==UINT64_MAX){ return false; } context_=c; candidate_=current_; proposal_=++serial_; return true; }
 	template<class Guard> bool checkProposal(keycore::HistoryResizeContext c,Guard guard){ return validContext(c) && guard() && cleanCommitted(guard) && current_==candidate_; }
 	template<class Guard> bool cleanCommitted(Guard guard){
@@ -128,6 +128,23 @@ public:
 		if(source==Source::Invalid){ return false; }
 		if(source!=Source::Empty){ const auto* e=active(view); if(!e || !runtime_.restoreAtBoot(*e,reserved_,scratch_)){ return false; } }
 		cache(source,view); return true;
+	}
+	// 予約キー変更専用。共有Coordinatorが排他・操作別認証を保持する。履歴側では画像の再解釈・書換えをしない。
+	bool usesReservation(std::uint64_t mask) const{ return ready() && reserved_==(mask|ConfigEntryKeys|ConfigApprovalKeys); }
+	template<class Guard> std::uint64_t reserveExpansion(keycore::HistoryResizeContext c,std::uint64_t before,std::uint64_t after,Guard guard){
+		const auto expanded=after|ConfigEntryKeys|ConfigApprovalKeys;
+		if(!usesReservation(before) || (after&~std::uint64_t(ConfigAllowedKeys)) || expanded==reserved_ || (reserved_&~expanded) ||
+			proposal_ || !validContext(c) || !guard() || !cleanCommitted(guard) ||
+			!runtime_.compatibleReservation(current_,geometry(),expanded,scratch_) || !guard() || !reserveProposal(c)){ return 0; }
+		expanded_=expanded; return proposal_;
+	}
+	void cancelExpansion(std::uint64_t id){ if(id && id==proposal_ && expanded_){ clearProposal(); } }
+	// これ以降は保存の成否を問わず、真正な方針から予約集合を選び直して再起動するまでこの履歴を使わせない。
+	template<class Guard> bool retireForExpansion(keycore::HistoryResizeContext c,std::uint64_t id,std::uint64_t after,Guard guard){
+		if(!id || id!=proposal_ || !expanded_){ return false; }
+		const bool ok=expanded_==(after|ConfigEntryKeys|ConfigApprovalKeys) && same(context_,c) &&
+			checkProposal(c,guard) && runtime_.compatibleReservation(current_,geometry(),expanded_,scratch_) && guard();
+		clearProposal(); if(ok){ source_=Source::Invalid; } return ok;
 	}
 	// Managerの通常保存予約では全3種を同じ承認画像に固定する。旧版への暗黙フォールバックはしない。
 	bool captureManagerSave(SaveImage& image){
@@ -309,7 +326,7 @@ public:
 		return true;
 	}
 	template<class Guard> Result confirmHistoryEdit(keycore::HistoryResizeContext c,const keycore::HistoryEditRequest& request,std::uint64_t id,bool confirmed,Guard guard){
-		const bool accepted=confirmed && id && id==proposal_ && !resizing_ && !importing_ && same(context_,c) && same(edit_,request) && (formatEdit(request)?(checkFormatBase(c,request,guard) && current_==candidate_):checkProposal(c,guard)); clearProposal();
+		const bool accepted=confirmed && id && id==proposal_ && !expanded_ && !resizing_ && !importing_ && same(context_,c) && same(edit_,request) && (formatEdit(request)?(checkFormatBase(c,request,guard) && current_==candidate_):checkProposal(c,guard)); clearProposal();
 		if(!accepted){ return Result::Conflict; }
 		auto r=R::Invalid;
 		if(request.kind==keycore::HistoryEditKind::MigrateFormat){ r=beginMigration(revision_,true,guard); }

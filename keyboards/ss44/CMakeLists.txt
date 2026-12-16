@@ -243,6 +243,7 @@ if(TARGET keycore::one_shot AND TARGET keycore::key_override AND TARGET keycore:
 			target_compile_definitions(ss44_interpret_extensions_combined_test PRIVATE SS44_COMPACT_HISTORY_TEST=1)
 			target_link_libraries(ss44_interpret_extensions_combined_test PRIVATE keycore::storage_journal)
 			add_executable(ss44_compact_history_port_test test_compact_history_port.cpp)
+			target_include_directories(ss44_compact_history_port_test PRIVATE "${KEYCORE_ROOT}/auth" "${KEYCORE_ROOT}/auth/secret")
 			target_compile_definitions(ss44_compact_history_port_test PRIVATE SS44_ONE_SHOT_OVERRIDE_PREVIEW=1 SS44_COMBO_MACRO_PREVIEW=1 SS44_TAP_DANCE_PREVIEW=1 SS44_FIDO_LOCAL_PRESENCE=1 SS44_LOCAL_CAPTURE_PREVIEW=1)
 			target_link_libraries(ss44_compact_history_port_test PRIVATE keycore::matrix keycore::split keycore::mod_tap keycore::layer_tap keycore::keyboard_hid keycore::tap_dance keycore::configuration keycore::one_shot keycore::key_override keycore::combo keycore::macro keycore::storage_journal)
 			if(KEYCORE_SS44_HISTORY_TEST_MBEDTLS_DIR OR KEYCORE_SS44_HISTORY_TEST_MBEDCRYPTO)

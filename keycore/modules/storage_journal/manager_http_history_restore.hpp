@@ -7,7 +7,9 @@ namespace keycore {
 // 選択式の単一履歴復元境界。Portは個体信頼・事前バックアップを検査し、認証暗号の完全性検証後だけKCE v1/v2を借用させる。
 // Portは同じ復元対象に対する事前バックアップ確認と認証暗号の検証を行う。確認は再評価可能で副作用を持たない。
 // 平文HTTP復元経路を持たない。Portの復号器が成立しない構成ではルートを登録しない。
+template<class Store,class Port> class ManagerHttpWholeHistoryRestore;
 template<class Store,class Port,std::size_t MaxCipher=8192> class ManagerHttpHistoryRestore {
+	friend class ManagerHttpWholeHistoryRestore<Store,Port>;
 	using S=ManagerHttpStatus;
 	using R=typename Store::Result;
 	using I=HistoryImportStatus;
