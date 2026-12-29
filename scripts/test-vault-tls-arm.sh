@@ -1,6 +1,13 @@
 #!/bin/sh
-# 試験専用のMbed TLS、使い捨ての証明書、2つのゲスト内端点で相互TLSと個別取得を実行する。
+# 試験専用のMbed TLS、使い捨ての証明書、2つのゲスト内端点で相互TLSで個別取得またはアンカー更新を実行する。
 set -eu
+ulimit -c 0
+[ "$#" -le 1 ] || exit 2
+case "${1:-}" in
+	'') mode=vault; flag=; symbol=mbedtls_pkcs5_pbkdf2_hmac_ext ;;
+	--anchor) mode=anchor; flag=-DKEYCORE_TEST_ANCHOR_TLS=1; symbol=mbedtls_md_hmac ;;
+	*) printf 'Usage: sh scripts/test-vault-tls-arm.sh [--anchor]\n' >&2; exit 2 ;;
+esac
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 : "${MBEDTLS_DIR:?Set MBEDTLS_DIR to the pinned Mbed TLS source}"
 MBEDTLS_DIR=$(CDPATH= cd -- "$MBEDTLS_DIR" && pwd)
@@ -20,7 +27,7 @@ cmake -S "$MBEDTLS_DIR" -B build -G Ninja -DCMAKE_SYSTEM_NAME=Generic \
 	-DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DMBEDTLS_FATAL_WARNINGS=OFF
 cmake --build build --target mbedtls mbedx509 mbedcrypto
 lib="$work/build/library"
-arm-none-eabi-g++ -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=fpv5-sp-d16 -mcmse -Os -std=c++14 \
+arm-none-eabi-g++ $flag -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=fpv5-sp-d16 -mcmse -Os -std=c++14 \
 	-Wall -Wextra -Werror -fno-rtti -fno-exceptions -ffreestanding -fno-unwind-tables -fno-asynchronous-unwind-tables \
 	-ffunction-sections -fdata-sections -fstack-usage -Wstack-usage=6144 -nostdlib -Wl,--fatal-warnings,--gc-sections \
 	-Wl,--wrap=calloc,--wrap=free "-DMBEDTLS_CONFIG_FILE=\"$testdir/config.h\"" \
@@ -29,7 +36,7 @@ arm-none-eabi-g++ -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=fpv5-sp-d16 
 	-lc -lm -lgcc -Wl,--end-group -o vault.elf
 arm-none-eabi-size -A vault.elf | grep -E '^\.(text|bss|data|stack|simulated)'
 arm-none-eabi-nm --defined-only vault.elf > symbols
-for fn in __wrap_calloc __wrap_free mbedtls_ssl_handshake_step mbedtls_ssl_get_peer_cert mbedtls_pkcs5_pbkdf2_hmac_ext; do
+for fn in __wrap_calloc __wrap_free mbedtls_ssl_handshake_step mbedtls_ssl_get_peer_cert "$symbol"; do
 	grep -q " T $fn$" symbols || exit 1
 done
 if grep -Eq ' T (calloc|free|malloc|_sbrk)$' symbols; then exit 1; fi
@@ -38,5 +45,5 @@ for run in 1 2 3; do
 	test "$(wc -c < "$work/input-$run.bin")" -eq 2512
 	timeout 240 qemu-system-arm -M mps2-an505 -cpu cortex-m33 -display none -serial none -monitor none -nic none \
 		-semihosting-config enable=on,target=native -kernel vault.elf -device "loader,file=input-$run.bin,addr=0x101a0000,force-raw=on"
-	printf 'AN505 ephemeral mutual TLS and single vault response %s PASS\n' "$run"
+	printf 'AN505 ephemeral mutual TLS %s %s PASS\n' "$mode" "$run"
 done

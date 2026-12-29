@@ -1,4 +1,7 @@
 #include "environment.hpp"
+#ifdef KEYCORE_TEST_ANCHOR_TLS
+#include "anchor.hpp"
+#endif
 
 namespace {
 using Result=ManagerTlsResult;
@@ -15,10 +18,17 @@ struct Client {
 	Identity identity;
 	mbedtls_ssl_config config;
 	mbedtls_ssl_context ssl;
-	Client(Input& input,Link& bio):rng(input.entropy[1]){
+	Client(Input& input,Link& bio,DeviceKeys* keys):rng(input.entropy[1]){
 		Key scalar;
 		std::copy_n(input.client.scalar,32,scalar.data());
 		mbedtls_platform_zeroize(input.client.scalar,32);
+		if(keys){
+			DeviceKeys::TlsImage sealed;
+			const VaultDataBinding target{{{6}},1,1};
+			REQUIRE(keys->protect(sealed,target,scalar,rng));
+			scalar.clear();
+			REQUIRE(keys->recover(scalar,target,sealed));
+		}
 		identity.load(input.ca,input.client.certificate,scalar,rng);
 		mbedtls_ssl_config_init(&config);
 		mbedtls_ssl_init(&ssl);
@@ -40,6 +50,9 @@ struct Client {
 		return mbedtls_ssl_is_handshake_over(&ssl) && !mbedtls_ssl_get_verify_result(&ssl);
 	}
 };
+Queue toClient{},toServer{};
+alignas(Client) Byte clientSpace[sizeof(Client)];
+#ifndef KEYCORE_TEST_ANCHOR_TLS
 struct Attempts {
 	ManagerAttemptRecord state{1,1,4};
 	bool load(ManagerAttemptRecord& out){ out=state; return true; }
@@ -62,8 +75,6 @@ struct Approval {
 		return true;
 	}
 };
-Queue toClient{},toServer{};
-alignas(Client) Byte clientSpace[sizeof(Client)];
 alignas(Vault) Byte vaultSpace[sizeof(Vault)];
 void serve(ManagerTlsMbedTls& tls,Client& client,const ManagerClientFingerprint& registered,DeviceKeys& keys,Random& rng){
 	ManagerClientFingerprint fingerprint;
@@ -136,6 +147,7 @@ void serve(ManagerTlsMbedTls& tls,Client& client,const ManagerClientFingerprint&
 	report("vault_and_port",sizeof(Vault)+sizeof(Port));
 	report("tls_server_context",sizeof(tls));
 }
+#endif
 void exercise(){
 	auto& input=*reinterpret_cast<Input*>(0x101a0000);
 	utc=input.epoch;
@@ -148,13 +160,20 @@ void exercise(){
 		Key scalar;
 		std::copy_n(input.server.scalar,32,scalar.data());
 		mbedtls_platform_zeroize(input.server.scalar,32);
+#ifndef KEYCORE_TEST_ANCHOR_TLS
 		DeviceKeys::TlsImage sealed;
 		const VaultDataBinding target{{{5}},1,1};
 		REQUIRE(keys.protect(sealed,target,scalar,rng));
 		scalar.clear();
 		REQUIRE(keys.recover(scalar,target,sealed));
+#endif
 		identity.load(input.ca,input.server.certificate,scalar,rng);
 	}
+#ifdef KEYCORE_TEST_ANCHOR_TLS
+	AnchorPeer pin;
+	REQUIRE(input.server.certificate.size<=768);
+	TLS_CHECK(mbedtls_sha256(input.server.certificate.data,input.server.certificate.size,pin.data(),0));
+#endif
 	ManagerClientFingerprint registered;
 	REQUIRE(input.client.certificate.size<=768);
 	TLS_CHECK(mbedtls_sha256(input.client.certificate.data,input.client.certificate.size,registered.data(),0));
@@ -162,7 +181,11 @@ void exercise(){
 	Client* client=nullptr;
 	{
 		ClientContext context;
-		client=new(clientSpace) Client(input,clientLink);
+#ifdef KEYCORE_TEST_ANCHOR_TLS
+		client=new(clientSpace) Client(input,clientLink,&keys);
+#else
+		client=new(clientSpace) Client(input,clientLink,nullptr);
+#endif
 	}
 	mbedtls_platform_zeroize(&input,sizeof input);
 	ManagerTlsMbedTls tls;
@@ -181,8 +204,24 @@ void exercise(){
 	}
 	REQUIRE(serverReady && clientReady);
 	report("handshake",1);
+#ifdef KEYCORE_TEST_ANCHOR_TLS
+	{
+		ClientContext context;
+		checkPolicy(client->ssl,client->identity,pin);
+		REQUIRE(!toServer.size && !toClient.size);
+	}
+	Lease lease;
+	AnchorTls<Lease> transport(client->ssl,lease,scope,pin,client->identity.cert,client->identity.ca);
+	Responder responder{tls,registered,rng};
+	Pipe pipe{transport,responder};
+	AnchorId session;
+	{ ClientContext context; REQUIRE(client->rng(session.data(),session.size())); }
+	transactions(pipe,keys,session);
+	REQUIRE(!toServer.size && !toClient.size);
+#else
 	serve(tls,*client,registered,keys,rng);
 	utc+=7200;
+#endif
 	ManagerClientFingerprint fingerprint;
 	REQUIRE(!tls.clientFingerprint(fingerprint));
 	Byte expired[16]{};
