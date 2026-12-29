@@ -12,3 +12,11 @@ extern "C" bool keycore_se050_bus_probe(){
 	return ok;
 }
 int main(){ return 0; }
+#ifdef KEYCORE_NXP_T1
+#include <se050_t1.hpp>
+extern "C" bool keycore_se050_t1_probe(){
+	keycore::Se050Fg16 port;
+	keycore::Se050T1Probe<keycore::Se050Fg16> probe(port);
+	return probe.check({{3,6,0,0,2,0,1}});
+}
+#endif

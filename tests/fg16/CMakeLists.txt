@@ -16,3 +16,6 @@ target_compile_definitions(probe PRIVATE "MBEDTLS_CONFIG_FILE=\"${sdk}/config/mb
 target_link_libraries(probe PRIVATE pico_stdlib hardware_gpio hardware_clocks hardware_resets "${EVALUATION}/output/libmbedtls.a")
 target_link_options(probe PRIVATE "-Wl,-u,keycore_se050_bus_probe")
 set_source_files_properties(link.cpp PROPERTIES COMPILE_OPTIONS "-mcmse;-fstack-usage;-Wstack-usage=2048;-Wall;-Wextra;-Werror")
+if(DEFINED NXP_SOURCE)
+	add_subdirectory(../nxp_t1 nxp)
+endif()
