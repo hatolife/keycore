@@ -1,0 +1,141 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <mbedtls/ecdsa.h>
+#include <mbedtls/sha256.h>
+
+namespace keycore { namespace rp2350 {
+using FirmwareDigest=std::array<std::uint8_t,32>;
+enum class Pico2Role:std::uint8_t { Minimal=1, Integrated=2 };
+struct Pico2Release {
+	// 署名済みの配布目録相当。呼出し元が信頼できる別経路で取得し、検証中は固定する。
+	std::uint32_t board=0;
+	Pico2Role role{};
+	std::uint32_t version=0;
+	FirmwareDigest unsignedImage{};
+	FirmwareDigest signingKey{};
+};
+struct Pico2Target {
+	std::uint32_t board=0;
+	Pico2Role role{};
+	std::uint32_t installedVersion=0;
+	// 各スロットの公開鍵のSHA-256。全0は未登録。無効化が有効化に優先する。
+	std::array<FirmwareDigest,4> keys{};
+	std::uint8_t enabled=0, revoked=0;
+};
+struct Pico2Verified {
+	FirmwareDigest image{};
+	std::uint32_t version=0;
+	std::uint8_t keyMask=0;
+};
+
+// 0093。0120の固定版ELFをpicotool 2.1.1で署名し、BINに変換した隔離試験用の形式に限定。
+// 入力は検証中に交換・変更されない領域に置く。OTP、ROM関数、Flash書込みには接続しない。
+class Pico2Update {
+	using Byte=std::uint8_t;
+	static constexpr std::uint32_t base=0x10000000, ram=0x20000000, top=0x20082000;
+	static constexpr std::uint32_t first=0x138, marker=0xffffded3, end=0xab123579;
+	static constexpr std::uint32_t envelope=280, partition=180, ignored=20;
+	static std::uint32_t word(const Byte* p){
+		return p[0] | (std::uint32_t(p[1])<<8) | (std::uint32_t(p[2])<<16) | (std::uint32_t(p[3])<<24);
+	}
+	static std::array<Byte,4> le(std::uint32_t x){
+		return {{Byte(x),Byte(x>>8),Byte(x>>16),Byte(x>>24)}};
+	}
+	static bool sha(const Byte* a,std::size_t n,const Byte* b,std::size_t m,FirmwareDigest& digest){
+		mbedtls_sha256_context hash;
+		mbedtls_sha256_init(&hash);
+		const bool ok=!mbedtls_sha256_starts(&hash,0) && !mbedtls_sha256_update(&hash,a,n) &&
+			!mbedtls_sha256_update(&hash,b,m) && !mbedtls_sha256_finish(&hash,digest.data());
+		mbedtls_sha256_free(&hash);
+		return ok;
+	}
+	static std::uint8_t slot(const Pico2Target& t,const Pico2Release& release){
+		if(t.board!=0x50494332 || release.board!=t.board || t.role!=release.role ||
+			(t.role!=Pico2Role::Minimal && t.role!=Pico2Role::Integrated) ||
+			!t.installedVersion || release.version<=t.installedVersion || !t.enabled ||
+			((t.enabled|t.revoked)&0xf0) || release.unsignedImage==FirmwareDigest{} ||
+			release.signingKey==FirmwareDigest{}){ return 0; }
+		std::uint8_t mask=0;
+		for(unsigned i=0;i<t.keys.size();++i){
+			if((t.enabled&(1u<<i)) && t.keys[i]==FirmwareDigest{}){ return 0; }
+			if(release.signingKey==t.keys[i]){
+				if(mask){ return 0; }
+				mask=static_cast<std::uint8_t>(1u<<i);
+			}
+		}
+		return (mask&t.enabled) && !(mask&t.revoked)?mask:0;
+	}
+	static bool signature(const Byte* key,const FirmwareDigest& hash){
+		// ROM用はsecp256k1。FIDOのsecp256r1鍵とは共有しない。
+		std::array<Byte,65> point{{4}};
+		std::copy_n(key,64,point.begin()+1);
+		mbedtls_ecp_group group; mbedtls_ecp_group_init(&group);
+		mbedtls_ecp_point q; mbedtls_ecp_point_init(&q);
+		mbedtls_mpi r,s; mbedtls_mpi_init(&r); mbedtls_mpi_init(&s);
+		const bool ok=!mbedtls_ecp_group_load(&group,MBEDTLS_ECP_DP_SECP256K1) &&
+			!mbedtls_ecp_point_read_binary(&group,&q,point.data(),point.size()) &&
+			!mbedtls_ecp_check_pubkey(&group,&q) && !mbedtls_mpi_read_binary(&r,key+64,32) &&
+			!mbedtls_mpi_read_binary(&s,key+96,32) &&
+			!mbedtls_ecdsa_verify(&group,hash.data(),hash.size(),&q,&r,&s);
+		mbedtls_mpi_free(&s); mbedtls_mpi_free(&r);
+		mbedtls_ecp_point_free(&q); mbedtls_ecp_group_free(&group);
+		return ok;
+	}
+	static bool layout(const Byte* image,std::uint32_t n,std::uint32_t version){
+		// nは署名ブロック先頭。ロードマップはSRAM消去と4つの連続したロード範囲のみ。
+		const Byte* f=image+first;
+		const Byte* block=image+n;
+		const Byte* last=block-partition-ignored;
+		const std::uint32_t entry=word(image+4);
+		if(word(image)!=top || entry!=base+0x165 || word(f)!=marker || word(f+4)!=0x10210142 ||
+			word(f+8)!=0x248 || word(f+12)!=0x80000 || word(f+16)!=0x3ff ||
+			word(f+20)!=n-partition-ignored-first || word(f+24)!=end ||
+			word(last)!=marker || word(last+4)!=0x1fe || word(last+8)!=0x1ff ||
+			word(last+12)!=ignored || word(last+16)!=end || word(block-partition)!=marker ||
+			word(block-8)!=partition || word(block-4)!=end){ return false; }
+		// 固定の0120区画表全体（最後のリンクと終端を除く）。権限変更・追加区画も拒否する。
+		const FirmwareDigest table{{0x57,0x20,0xc2,0xb8,0x67,0x0c,0x14,0x8b,0x8a,0x11,0xb9,0x02,0x24,0xda,0xd5,0x5a,
+			0xab,0x48,0x53,0x46,0x12,0x5b,0x2f,0x58,0xbb,0x16,0x70,0x32,0x94,0xaf,0x26,0xb5}};
+		FirmwareDigest actual{};
+		if(mbedtls_sha256(block-partition,partition-8,actual.data(),0) || actual!=table){ return false; }
+		const auto copy=word(block+52), bytes=word(block+64);
+		if(copy<4096 || copy>n-partition-ignored || !bytes || (copy|bytes)&3u ||
+			bytes!=n-partition-ignored-copy || bytes>0x2007c000-0x20000110){ return false; }
+		const std::uint32_t expected[]={marker,0x10210142,0x248,version,0x344,entry,top,0x05001006,
+			0,ram,top-ram,0u-n-28,base,copy,copy-n-28,ram+0x110,bytes,
+			0u-partition-ignored-28,base+n-partition-ignored,ignored,0u-partition-28,base+n-partition,partition,
+			0x01000247,25,0x01002109};
+		for(std::size_t i=0;i<sizeof(expected)/sizeof(*expected);++i){
+			if(word(block+4*i)!=expected[i]){ return false; }
+		}
+		return word(block+232)==0x94b && word(block+268)==0x42ff && word(block+272)==first-n &&
+			word(block+276)==end;
+	}
+public:
+	static bool verify(const Byte* image,std::size_t size,const Pico2Target& target,
+			const Pico2Release& release,Pico2Verified& out){
+		out={};
+		const auto mask=slot(target,release);
+		if(!mask || !image || size<4096+partition+ignored+envelope || size>1024*1024 || (size&3u)){ return false; }
+		const auto n=static_cast<std::uint32_t>(size-envelope);
+		if(!layout(image,n,release.version)){ return false; }
+		const Byte* block=image+n;
+		// sealが差し替えた区画末尾のリンクだけを元に戻し、承認済み無署名BIN全体と照合する。
+		const auto link=le(first-(n-partition));
+		Byte tail[8]; std::copy(link.begin(),link.end(),tail); std::copy_n(block-4,4,tail+4);
+		FirmwareDigest digest{};
+		if(!sha(image,n-8,tail,8,digest) || digest!=release.unsignedImage ||
+			mbedtls_sha256(block+104,64,digest.data(),0) || digest!=release.signingKey){ return false; }
+		// 消去エントリは4バイトの長さ、続いて全ロード内容とHASH_DEFまでを署名する。
+		const auto clear=le(top-ram);
+		if(!sha(clear.data(),clear.size(),image,n+100,digest) ||
+			!std::equal(digest.begin(),digest.end(),block+236) || !signature(block+104,digest) ||
+			mbedtls_sha256(image,size,digest.data(),0)){ return false; }
+		out={digest,release.version,mask};
+		return true;
+	}
+};
+} }
