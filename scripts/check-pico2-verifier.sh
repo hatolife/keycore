@@ -10,7 +10,7 @@ case "$2" in
 		check='mbedtls_ecp_check_pubkey mbedtls_ecdsa_read_signature mbedtls_sha256' ;;
 	update)
 		source=pico2_update
-		symbols=keycore_check_update
+		symbols='keycore_check_update keycore_check_manifest'
 		check='mbedtls_ecp_check_pubkey mbedtls_ecdsa_verify mbedtls_sha256' ;;
 	keys)
 		source=device_keys

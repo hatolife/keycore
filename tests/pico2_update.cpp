@@ -1,10 +1,15 @@
-#include "../keycore/platform/rp2350/pico2_update.hpp"
+#include "../keycore/platform/rp2350/release_manifest.hpp"
 #ifdef KEYCORE_ARM_LINK_PROBE
 #include "arm_verifier_stubs.hpp"
 extern "C" bool keycore_check_update(const std::uint8_t* data,std::size_t size,
 		const keycore::rp2350::Pico2Target& target,const keycore::rp2350::Pico2Release& release,
 		keycore::rp2350::Pico2Verified& out){
 	return keycore::rp2350::Pico2Update::verify(data,size,target,release,out);
+}
+extern "C" bool keycore_check_manifest(const std::uint8_t* data,std::size_t size,
+		const std::uint8_t* manifest,std::size_t length,const keycore::rp2350::Pico2Target& target,
+		const keycore::rp2350::ReleaseAuthority& key,keycore::rp2350::VerifiedRelease& out){
+	return keycore::rp2350::ReleaseManifest::verify(data,size,manifest,length,target,key,out);
 }
 #else
 #include <cstdlib>
@@ -40,6 +45,84 @@ struct Case {
 		return ok;
 	}
 	bool verify(){ return verify(data.data(),data.size()); }
+	void manifests(){
+		using M=ReleaseManifest;
+		const auto initial=target;
+		auto packet=read("approved.kcrm");
+		auto issuer=read("issuer.point");
+		ReleaseAuthority a;
+		CHECK(packet.size()==M::Size && issuer.size()==a.point.size());
+		std::copy(issuer.begin(),issuer.end(),a.point.begin());
+		a.generation=4; a.acceptedSequence=37; a.enabled=true;
+		const auto registered=a;
+		VerifiedRelease result;
+		auto check=[&](const std::uint8_t* bytes,std::size_t length){
+			result.statement.fill(1); result.firmware.version=1; result.sequence=2;
+			const bool ok=M::verify(data.data(),data.size(),bytes,length,target,a,result);
+			if(!ok){ CHECK(result==VerifiedRelease{}); }
+			return ok;
+		};
+		auto valid=[&](){ return check(packet.data(),packet.size()); };
+		auto other=[&](const char* name){
+			const auto candidate=read(name);
+			return check(candidate.data(),candidate.size());
+		};
+		CHECK(valid() && result.statement==hash("statement.sha") && result.sequence==38 && result.generation==4 &&
+			result.firmware.keyMask==2 && result.firmware.version==release.version && result.firmware.image==hash("next.sha"));
+		const auto approved=result;
+		auto recheck=[&](){ return M::recheck(data.data(),data.size(),packet.data(),packet.size(),target,a,approved); };
+		CHECK(recheck());
+		CHECK(!check(nullptr,M::Size) && !check(packet.data(),SIZE_MAX));
+		for(std::size_t i=0;i<packet.size();++i){
+			CHECK(!check(packet.data(),i));
+			packet[i]^=1; CHECK(!valid()); packet[i]^=1;
+		}
+		packet.push_back(0); CHECK(!valid()); packet.pop_back();
+		CHECK(!M::verify(nullptr,data.size(),packet.data(),M::Size,target,a,result));
+		CHECK(!M::verify(data.data(),SIZE_MAX,packet.data(),M::Size,target,a,result));
+		CHECK(!other("stale.kcrm") && !other("unset.kcrm") && !other("other-authority.kcrm"));
+		for(unsigned i:{0,15,16,20,21,24,28,32,40,72,104}){
+			CHECK(!other(("changed-"+std::to_string(i)+".kcrm").c_str()));
+		}
+		for(unsigned i=0;i<10;++i){
+			switch(i){
+			case 0:a.point.fill(0); break;
+			case 1:a.point[7]^=1; break;
+			case 2:a.enabled=false; break;
+			case 3:a.revoked=true; break;
+			case 4:++a.generation; break;
+			case 5:a.acceptedSequence=approved.sequence; break;
+			case 6:a.acceptedSequence=UINT32_MAX; break;
+			case 7:target.revoked=2; break;
+			case 8:target.installedVersion=release.version; break;
+			case 9:target.role=target.role==Pico2Role::Integrated?Pico2Role::Minimal:Pico2Role::Integrated; break;
+			}
+			CHECK(!valid() && !recheck());
+			a=registered; target=initial;
+		}
+		const auto accepted=packet;
+		packet=read("later.kcrm");
+		CHECK(valid() && result.sequence==39 && !recheck());
+		packet=read("rotated.kcrm");
+		CHECK(!valid());
+		issuer=read("replacement.point");
+		CHECK(issuer.size()==a.point.size());
+		std::copy(issuer.begin(),issuer.end(),a.point.begin());
+		CHECK(!valid()); ++a.generation;
+		CHECK(valid() && !recheck());
+		a=registered; packet=accepted;
+		const auto good=data;
+		data=read("altered.bin"); CHECK(!valid() && !recheck());
+		data=read("untrusted.bin"); CHECK(!other("foreign-firmware.kcrm"));
+		data=read("no-clear.bin"); CHECK(!other("no-clear.kcrm"));
+		data=read("old.bin"); CHECK(!valid());
+		packet=read("previous.kcrm");
+		CHECK(valid() && result.firmware.keyMask==1 && !recheck());
+		target.revoked=1; CHECK(!valid());
+		packet=accepted; data=good; target=initial;
+		CHECK(recheck());
+		std::cout<<"Independent manifest: 200 truncations, 200 changes, signed mismatches, key rotation and recheck PASS\n";
+	}
 	void mutations(){
 		CHECK(!verify(nullptr,data.size()) && !verify(data.data(),SIZE_MAX) && !verify(data.data(),1048577));
 		const auto n=data.size();
@@ -113,7 +196,7 @@ int main(int argc,char** argv){
 	}else if(std::string(argv[1])=="integrated"){
 		test.target.role=test.release.role=Pico2Role::Integrated;
 	}else{ CHECK(std::string(argv[1])=="minimal"); }
-	test.trust(); test.mutations();
+	test.trust(); test.mutations(); test.manifests();
 	std::cout<<"RP2350 signed update "<<argv[1]<<" PASS\n";
 }
 #endif

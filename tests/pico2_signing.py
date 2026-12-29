@@ -25,6 +25,44 @@ def fingerprint(data):
 	return hashlib.sha256(data).digest()
 
 
+def manifests(work, mode):
+	"""配布目録用の鍵はROM署名用と分離し、秘密鍵をファイルに保存しない。"""
+	board, role = {'minimal': (0x50494332, 1), 'integrated': (0x50494332, 2),
+		'sss44-left': (0x46473136, 3)}[mode]
+	issuer = ec.generate_private_key(ec.SECP256R1())
+	alternate = ec.generate_private_key(ec.SECP256R1())
+	for label, authority in [('issuer', issuer), ('replacement', alternate)]:
+		point = authority.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+		(work / (label + '.point')).write_bytes(point[1:])
+
+	def make(name, image='next', key='next', authority=issuer, generation=4, serial=38, change=None):
+		data = (work / (image + '.bin')).read_bytes()
+		header = b'KeyCore RP2350\x00\x01' + struct.pack('<6I', board, role, 0x90011, len(data), generation, serial)
+		body = bytearray(header + (work / 'unsigned.sha').read_bytes() +
+			(work / (key + '-key.sha')).read_bytes() + fingerprint(data))
+		require(len(body) == 136, 'Manifest layout')
+		if change is not None:
+			body[change] ^= 1
+		signature = authority.sign(bytes(body), ec.ECDSA(hashes.SHA256()))
+		authority.public_key().verify(signature, bytes(body), ec.ECDSA(hashes.SHA256()))
+		r, s = utils.decode_dss_signature(signature)
+		(work / (name + '.kcrm')).write_bytes(body + r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))
+		return fingerprint(body)
+
+	(work / 'statement.sha').write_bytes(make('approved'))
+	make('later', serial=39)
+	make('previous', image='old', key='old')
+	make('other-authority', authority=alternate)
+	make('rotated', authority=alternate, generation=5, serial=39)
+	make('stale', serial=37)
+	make('unset', serial=0)
+	make('foreign-firmware', image='untrusted', key='untrusted')
+	make('no-clear', image='no-clear')
+	# 目録の署名自体は有効。項目別の検査を省略していないことを確認する。
+	for i in [0, 15, 16, 20, 21, 24, 28, 32, 40, 72, 104]:
+		make('changed-' + str(i), change=i)
+
+
 def test(directory, compilers, work):
 	report = json.loads((directory/'report.json').read_text())
 	mode = report['mode']
@@ -96,6 +134,7 @@ def test(directory, compilers, work):
 	info = run(TOOL,'info','-a','altered.bin')
 	require(re.search(r'^ +signature: +incorrect$',info,re.M) and re.search(r'^ +hash: +incorrect$',info,re.M),
 		'Changed payload accepted')
+	manifests(work, mode)
 	for compiler in compilers:
 		print(compiler.name,run(compiler,mode).strip())
 

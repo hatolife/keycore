@@ -10,7 +10,7 @@ namespace keycore { namespace rp2350 {
 using FirmwareDigest=std::array<std::uint8_t,32>;
 enum class Pico2Role:std::uint8_t { Minimal=1, Integrated=2, Sss44Left=3 };
 struct Pico2Release {
-	// 署名済みの配布目録相当。呼出し元が信頼できる別経路で取得し、検証中は固定する。
+	// 検証済みの目録情報。外部から受け取ったデータの入口はReleaseManifestに限定する。
 	std::uint32_t board=0;
 	Pico2Role role{};
 	std::uint32_t version=0;
@@ -34,6 +34,7 @@ struct Pico2Verified {
 // 0093。0120・0126の固定版ELFをpicotool 2.1.1で署名し、BINに変換した隔離試験用の形式に限定。
 // 入力は検証中に交換・変更されない領域に置く。OTP、ROM関数、Flash書込みには接続しない。
 class Pico2Update {
+	friend class ReleaseManifest;
 	using Byte=std::uint8_t;
 	static constexpr std::uint32_t base=0x10000000, ram=0x20000000, top=0x20082000;
 	static constexpr std::uint32_t first=0x138, marker=0xffffded3, end=0xab123579;
@@ -69,17 +70,17 @@ class Pico2Update {
 		}
 		return (mask&t.enabled) && !(mask&t.revoked)?mask:0;
 	}
-	static bool signature(const Byte* key,const FirmwareDigest& hash){
-		// ROM用はsecp256k1。FIDOのsecp256r1鍵とは共有しない。
+	static bool signature(mbedtls_ecp_group_id groupId,const Byte* key,const Byte* rs,const FirmwareDigest& hash){
+		// 曲線と鍵の選択は呼出し側で固定し、外部入力から切り替えない。
 		std::array<Byte,65> point{{4}};
 		std::copy_n(key,64,point.begin()+1);
 		mbedtls_ecp_group group; mbedtls_ecp_group_init(&group);
 		mbedtls_ecp_point q; mbedtls_ecp_point_init(&q);
 		mbedtls_mpi r,s; mbedtls_mpi_init(&r); mbedtls_mpi_init(&s);
-		const bool ok=!mbedtls_ecp_group_load(&group,MBEDTLS_ECP_DP_SECP256K1) &&
+		const bool ok=!mbedtls_ecp_group_load(&group,groupId) &&
 			!mbedtls_ecp_point_read_binary(&group,&q,point.data(),point.size()) &&
-			!mbedtls_ecp_check_pubkey(&group,&q) && !mbedtls_mpi_read_binary(&r,key+64,32) &&
-			!mbedtls_mpi_read_binary(&s,key+96,32) &&
+			!mbedtls_ecp_check_pubkey(&group,&q) && !mbedtls_mpi_read_binary(&r,rs,32) &&
+			!mbedtls_mpi_read_binary(&s,rs+32,32) &&
 			!mbedtls_ecdsa_verify(&group,hash.data(),hash.size(),&q,&r,&s);
 		mbedtls_mpi_free(&s); mbedtls_mpi_free(&r);
 		mbedtls_ecp_point_free(&q); mbedtls_ecp_group_free(&group);
@@ -137,7 +138,8 @@ public:
 		// 消去エントリは4バイトの長さ、続いて全ロード内容とHASH_DEFまでを署名する。
 		const auto clear=le(top-ram);
 		if(!sha(clear.data(),clear.size(),image,n+100,digest) ||
-			!std::equal(digest.begin(),digest.end(),block+236) || !signature(block+104,digest) ||
+			!std::equal(digest.begin(),digest.end(),block+236) ||
+			!signature(MBEDTLS_ECP_DP_SECP256K1,block+104,block+168,digest) ||
 			mbedtls_sha256(image,size,digest.data(),0)){ return false; }
 		out={digest,release.version,mask};
 		return true;
