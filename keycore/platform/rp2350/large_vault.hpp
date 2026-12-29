@@ -194,6 +194,16 @@ public:
 		// 未登録は独立アンカーだけが判定する。Flashの空き領域から推定しない。
 		return commit(dek,guard);
 	}
+	// 配送中はDEKを保持せず、同じ認証済み確定記録がなお最新かを検査する。
+	bool matchesGeneration(Word expected){
+		if(!allowed() || !expected){ return false; }
+		Lease lease(*this);
+		Manifest record;
+		if(log_.load(record)!=OwnerLogState::Ready){ return false; }
+		Hash hash;
+		std::copy_n(record.data()+28,hash.size(),hash.begin());
+		return hash!=Hash{} && record==manifest(vault_,expected,hash);
+	}
 	template<class Guard> S version(Word& generation,const Key& dek,Guard& guard){
 		if(!allowed()){ return S::Denied; }
 		Lease lease(*this);

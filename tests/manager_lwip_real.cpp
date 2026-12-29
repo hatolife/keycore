@@ -13,6 +13,9 @@
 #include <deque>
 #include <iostream>
 #include <string>
+#ifdef KEYCORE_RP2350_VAULT_TEST
+#include "lwip_host/vault_service.hpp"
+#endif
 using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 namespace { std::uint32_t ticks=1; }
@@ -136,6 +139,9 @@ void test(Fixture& f,Identity& other){
 
 // 固定版lwIP・相互TLS・限定取得を結合する。承認・保護登録・取得元は試験用とする。
 struct PairedFixture {
+#ifdef KEYCORE_RP2350_VAULT_TEST
+	vault_tls_test::PasswordPort* passwords=nullptr;
+#endif
 	using Registry=ManagerClientRegistry<2>; using K=ManagerClientResource;
 	Random& rng; Identity& identity; mbedtls_x509_crt& ca; netif management{}; ManagerTlsMbedTls tls;
 	ManagerAccess access{{true,true,true}}; ManagerClientUnlock<2> unlock{access}; Registry::Image image=Registry::initial(); ManagerClientFingerprint fingerprint{};
@@ -163,15 +169,32 @@ struct PairedFixture {
 	bool startPaired(ManagerTlsMbedTls& t,Bio& b,std::uint32_t g){ return g && g==trust && t.startPaired(identity.cert,identity.key,ca,timeGeneration()!=0,mbedtls_ctr_drbg_random,&rng.rng,&b,Bio::send,Bio::recv); }
 	bool live(const ManagerClientPeer& p){ return allow && p.fingerprint==fingerprint; }
 	bool load(Registry::Image& out){ out=image; return true; }
-	std::uint64_t lease(const ManagerClientPeer& p,K kind,std::uint64_t record){ return unlock.lease(p,kind,record,ticks,[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& out){ return load(out); }); }
+	std::uint64_t lease(const ManagerClientPeer& p,K kind,std::uint64_t record){
+#ifdef KEYCORE_RP2350_VAULT_TEST
+		if(passwords){ return passwords->port.lease(p,kind,record,ticks,[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& out){ return load(out); }); }
+#endif
+		return unlock.lease(p,kind,record,ticks,[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& out){ return load(out); }); }
 	bool open(const ManagerClientPeer& p,ManagerHttpPolicy& policy){
 		policy={"keycore.test","https://keycore.test","1234567890abcdef1234567890abcdef",16};
+#ifdef KEYCORE_RP2350_VAULT_TEST
+		if(passwords){ return passwords->open(p,ticks,rng.rng,[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& out){ return load(out); }); }
+#endif
 		return unlock.unlock(p,K::OtpCode,7,{5000,10000},[&](){ return ticks; },[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& out){ return load(out); },[](const ManagerClientPeer&,const ManagerClientScope&){ return true; },[](const ManagerClientScope&,SecretBuffer<32>& key){ std::fill_n(key.data(),key.size(),0xa5); return true; });
 	}
 	template<class Guard> bool read(const ManagerClientPeer& p,ManagerOperation op,std::uint64_t record,std::uint8_t* out,std::size_t cap,std::size_t& count,Guard guard){
+#ifdef KEYCORE_RP2350_VAULT_TEST
+		if(passwords){
+			++calls;
+			return passwords->port.read(p,op,record,out,cap,count,[&](){ return ticks; },[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& data){ return load(data); },guard);
+		}
+#endif
 		++calls; return op==ManagerOperation::ReadOtpCode && cap>=6 && unlock.use(p,K::OtpCode,record,lease(p,K::OtpCode,record),[&](){ return ticks; },[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& data){ return load(data); },guard,[&](const SecretBuffer<32>& key,auto permit){ if(!permit() || key.data()[0]!=0xa5){ return false; } std::memcpy(out,"123456",6); count=6; return true; });
 	}
-	void closed(const ManagerClientPeer& p,bool delivered){ unlock.channelClosed(p.channel); if(delivered){ ++success; }else{ ++failure; } }
+	void closed(const ManagerClientPeer& p,bool delivered){
+#ifdef KEYCORE_RP2350_VAULT_TEST
+		if(passwords){ passwords->port.close(); }
+#endif
+		unlock.channelClosed(p.channel); if(delivered){ ++success; }else{ ++failure; } }
 	void poll(){ ++ticks; netif_poll(&management); transport.poll(usb,available); sys_check_timeouts(); netif_poll(&management); }
 };
 void testPaired(Random& rng,const std::string& root){
@@ -205,4 +228,17 @@ void testPaired(Random& rng,const std::string& root){
 }
 
 }
-int main(int argc,char** argv){ CHECK(argc==5 || argc==6); lwip_init(); Random rng; Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng); { Fixture f(rng,good); test(f,other); } if(argc==6){ testPaired(rng,argv[5]); } std::cout<<"manager real lwIP/Mbed TLS loopback tests PASS\n"; }
+#ifdef KEYCORE_RP2350_VAULT_TEST
+#include "lwip_host/vault_exchange.hpp"
+#endif
+int main(int argc,char** argv){
+	CHECK(argc==5 || argc==6); lwip_init(); Random rng;
+	Identity good(argv[1],argv[2],rng),other(argv[3],argv[4],rng);
+	{ Fixture f(rng,good); test(f,other); }
+	if(argc==6){ testPaired(rng,argv[5]); }
+#ifdef KEYCORE_RP2350_VAULT_TEST
+	CHECK(argc==6);
+	testVaultPassword(rng,argv[5]);
+#endif
+	std::cout<<"manager real lwIP/Mbed TLS loopback tests PASS\n";
+}
