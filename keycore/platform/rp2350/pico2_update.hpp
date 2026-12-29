@@ -8,7 +8,7 @@
 
 namespace keycore { namespace rp2350 {
 using FirmwareDigest=std::array<std::uint8_t,32>;
-enum class Pico2Role:std::uint8_t { Minimal=1, Integrated=2 };
+enum class Pico2Role:std::uint8_t { Minimal=1, Integrated=2, Sss44Left=3 };
 struct Pico2Release {
 	// 署名済みの配布目録相当。呼出し元が信頼できる別経路で取得し、検証中は固定する。
 	std::uint32_t board=0;
@@ -31,13 +31,13 @@ struct Pico2Verified {
 	std::uint8_t keyMask=0;
 };
 
-// 0093。0120の固定版ELFをpicotool 2.1.1で署名し、BINに変換した隔離試験用の形式に限定。
+// 0093。0120・0126の固定版ELFをpicotool 2.1.1で署名し、BINに変換した隔離試験用の形式に限定。
 // 入力は検証中に交換・変更されない領域に置く。OTP、ROM関数、Flash書込みには接続しない。
 class Pico2Update {
 	using Byte=std::uint8_t;
 	static constexpr std::uint32_t base=0x10000000, ram=0x20000000, top=0x20082000;
 	static constexpr std::uint32_t first=0x138, marker=0xffffded3, end=0xab123579;
-	static constexpr std::uint32_t envelope=280, partition=180, ignored=20;
+	static constexpr std::uint32_t envelope=280, picoTable=180, fg16Table=216, ignored=20;
 	static std::uint32_t word(const Byte* p){
 		return p[0] | (std::uint32_t(p[1])<<8) | (std::uint32_t(p[2])<<16) | (std::uint32_t(p[3])<<24);
 	}
@@ -53,8 +53,9 @@ class Pico2Update {
 		return ok;
 	}
 	static std::uint8_t slot(const Pico2Target& t,const Pico2Release& release){
-		if(t.board!=0x50494332 || release.board!=t.board || t.role!=release.role ||
-			(t.role!=Pico2Role::Minimal && t.role!=Pico2Role::Integrated) ||
+		const bool pico=t.board==0x50494332 && (t.role==Pico2Role::Minimal || t.role==Pico2Role::Integrated);
+		const bool fg16=t.board==0x46473136 && t.role==Pico2Role::Sss44Left;
+		if(!(pico || fg16) || release.board!=t.board || t.role!=release.role ||
 			!t.installedVersion || release.version<=t.installedVersion || !t.enabled ||
 			((t.enabled|t.revoked)&0xf0) || release.unsignedImage==FirmwareDigest{} ||
 			release.signingKey==FirmwareDigest{}){ return 0; }
@@ -84,7 +85,7 @@ class Pico2Update {
 		mbedtls_ecp_point_free(&q); mbedtls_ecp_group_free(&group);
 		return ok;
 	}
-	static bool layout(const Byte* image,std::uint32_t n,std::uint32_t version){
+	static bool layout(const Byte* image,std::uint32_t n,std::uint32_t version,std::uint32_t partition){
 		// nは署名ブロック先頭。ロードマップはSRAM消去と4つの連続したロード範囲のみ。
 		const Byte* f=image+first;
 		const Byte* block=image+n;
@@ -96,9 +97,12 @@ class Pico2Update {
 			word(last)!=marker || word(last+4)!=0x1fe || word(last+8)!=0x1ff ||
 			word(last+12)!=ignored || word(last+16)!=end || word(block-partition)!=marker ||
 			word(block-8)!=partition || word(block-4)!=end){ return false; }
-		// 固定の0120区画表全体（最後のリンクと終端を除く）。権限変更・追加区画も拒否する。
-		const FirmwareDigest table{{0x57,0x20,0xc2,0xb8,0x67,0x0c,0x14,0x8b,0x8a,0x11,0xb9,0x02,0x24,0xda,0xd5,0x5a,
+		// 固定の機種別区画表全体（最後のリンクと終端を除く）。権限変更・追加区画も拒否する。
+		const FirmwareDigest pico{{0x57,0x20,0xc2,0xb8,0x67,0x0c,0x14,0x8b,0x8a,0x11,0xb9,0x02,0x24,0xda,0xd5,0x5a,
 			0xab,0x48,0x53,0x46,0x12,0x5b,0x2f,0x58,0xbb,0x16,0x70,0x32,0x94,0xaf,0x26,0xb5}};
+		const FirmwareDigest fg16{{0xa5,0x1c,0x96,0x16,0x65,0x42,0xcc,0x38,0xbe,0x09,0x1c,0x1f,0xc7,0x98,0xf2,0xd0,
+			0xc3,0xd6,0x94,0x6f,0xfa,0x2d,0x8a,0xbe,0x11,0x42,0x4d,0xaa,0x7b,0xc3,0x94,0x0c}};
+		const auto& table=partition==fg16Table?fg16:pico;
 		FirmwareDigest actual{};
 		if(mbedtls_sha256(block-partition,partition-8,actual.data(),0) || actual!=table){ return false; }
 		const auto copy=word(block+52), bytes=word(block+64);
@@ -119,9 +123,10 @@ public:
 			const Pico2Release& release,Pico2Verified& out){
 		out={};
 		const auto mask=slot(target,release);
+		const auto partition=target.role==Pico2Role::Sss44Left?fg16Table:picoTable;
 		if(!mask || !image || size<4096+partition+ignored+envelope || size>1024*1024 || (size&3u)){ return false; }
 		const auto n=static_cast<std::uint32_t>(size-envelope);
-		if(!layout(image,n,release.version)){ return false; }
+		if(!layout(image,n,release.version,partition)){ return false; }
 		const Byte* block=image+n;
 		// sealが差し替えた区画末尾のリンクだけを元に戻し、承認済み無署名BIN全体と照合する。
 		const auto link=le(first-(n-partition));

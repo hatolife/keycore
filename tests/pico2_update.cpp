@@ -48,20 +48,20 @@ struct Case {
 		auto change=[&](std::size_t i){ data[i]^=1; CHECK(!verify()); data[i]^=1; };
 		for(std::size_t i=0;i<8;++i){ change(i); }
 		for(std::size_t i=0x138;i<0x154;++i){ change(i); }
-		for(std::size_t i=4096;i<n-480;i+=4096){ change(i); }
-		for(std::size_t i=n-480;i<n;++i){ change(i); }
+		for(std::size_t i=4096;i<n-516;i+=4096){ change(i); }
+		for(std::size_t i=n-516;i<n;++i){ change(i); }
 		data.resize(n+4); CHECK(!verify()); data.resize(n);
 		CHECK(verify());
 	}
 	void trust(){
 		const auto t=target; const auto r=release;
 		CHECK(verify() && out.keyMask==2 && out.image==hash("next.sha") && out.version==release.version);
-		for(unsigned i=0;i<18;++i){
+		for(unsigned i=0;i<22;++i){
 			switch(i){
 			case 0: ++release.board; break;
 			case 1: ++target.board; release.board=target.board; break;
 			case 2: release.role=target.role==Pico2Role::Integrated?Pico2Role::Minimal:Pico2Role::Integrated; break;
-			case 3: release.role=target.role=static_cast<Pico2Role>(3); break;
+			case 3: release.role=target.role=static_cast<Pico2Role>(4); break;
 			case 4: --release.version; break;
 			case 5: ++release.version; break;
 			case 6: release.unsignedImage[0]^=1; break;
@@ -76,6 +76,14 @@ struct Case {
 			case 15: target.installedVersion=release.version; break;
 			case 16: target.installedVersion=UINT32_MAX; break;
 			case 17: target.revoked=0x80; break;
+			case 18: release.role=target.role=static_cast<Pico2Role>(0); break;
+			case 19: release.board=target.board=t.board==0x50494332?0x46473136:0x50494332; break;
+			case 20: release.role=target.role=t.board==0x50494332?Pico2Role::Sss44Left:Pico2Role::Integrated; break;
+			case 21:
+				// 正しい組合せでも別機種の署名済み本体を拒否する。
+				release.board=target.board=t.board==0x50494332?0x46473136:0x50494332;
+				release.role=target.role=t.board==0x50494332?Pico2Role::Sss44Left:Pico2Role::Integrated;
+				break;
 			}
 			CHECK(!verify());
 			target=t; release=r;
@@ -99,10 +107,13 @@ struct Case {
 }
 int main(int argc,char** argv){
 	Case test; CHECK(argc==2);
-	if(std::string(argv[1])=="integrated"){
+	if(std::string(argv[1])=="sss44-left"){
+		test.target.board=test.release.board=0x46473136;
+		test.target.role=test.release.role=Pico2Role::Sss44Left;
+	}else if(std::string(argv[1])=="integrated"){
 		test.target.role=test.release.role=Pico2Role::Integrated;
 	}else{ CHECK(std::string(argv[1])=="minimal"); }
 	test.trust(); test.mutations();
-	std::cout<<"Pico 2 signed update "<<argv[1]<<" PASS\n";
+	std::cout<<"RP2350 signed update "<<argv[1]<<" PASS\n";
 }
 #endif

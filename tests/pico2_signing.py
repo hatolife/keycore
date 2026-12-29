@@ -1,4 +1,4 @@
-"""0093。0120のELFだけを一時鍵で署名して照合する。鍵・更新画像は保存しない。"""
+"""0093。0120と0126のELFだけを一時鍵で署名して照合する。鍵・更新画像は保存しない。"""
 import argparse
 import hashlib
 import json
@@ -29,9 +29,13 @@ def test(directory, compilers, work):
 	report = json.loads((directory/'report.json').read_text())
 	mode = report['mode']
 	source = directory/'pico_fido.elf'
-	require(mode in ('minimal','integrated') and report['board']=='pico2' and
+	if report['board']=='rp2350ss_fg16' and mode=='integrated':
+		mode = 'sss44-left'
+	else:
+		require(mode in ('minimal','integrated') and report['board']=='pico2','Unexpected firmware target')
+	require(
 		report['evaluation_only'] is True and report['secure_boot'] is False and
-		fingerprint(source.read_bytes()).hex()==report['elf_sha256'], 'Expected verified Pico 2 ELF')
+		fingerprint(source.read_bytes()).hex()==report['elf_sha256'], 'Expected verified RP2350 ELF')
 
 	def run(*cmd):
 		return subprocess.check_output(cmd,cwd=work,timeout=60,text=True)
@@ -39,6 +43,10 @@ def test(directory, compilers, work):
 	require(run(TOOL,'version','-s').strip()=='2.1.1', 'Unexpected picotool version')
 	run('arm-none-eabi-objcopy','-O','binary',source,'unsigned.bin')
 	original = (work/'unsigned.bin').read_bytes()
+	table = 216 if mode=='sss44-left' else 180
+	expected = ('a51c96166542cc38be091c1fc798f2d0c3d6946ffa2d8abe11424daa7bc3940c' if mode=='sss44-left'
+		else '5720c2b8670c148b8a11b90224dad55aab485346125b2f58bb16703294af26b5')
+	require(fingerprint(original[-table:-8]).hex()==expected,'Unexpected partition table')
 	(work/'unsigned.sha').write_bytes(fingerprint(original))
 	keys = {}
 	for name in ('old','next','untrusted'):

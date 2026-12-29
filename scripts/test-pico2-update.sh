@@ -1,11 +1,11 @@
 #!/bin/sh
-# 実機・製品鍵・外部サービスを必要としない0120の更新検証。
+# 実機・製品鍵・外部サービスを必要としない0120・0126の更新検証。
 set -eu
 umask 077
 ulimit -c 0
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 if [ "$#" != 1 ] || [ -n "${SECURE_BOOT_PKEY:-}" ]; then
-	printf 'Usage: sh scripts/test-pico2-update.sh build/pico2-<mode>.<id> (test keys only)\n' >&2
+	printf 'Usage: sh scripts/test-pico2-update.sh build/<rp2350-evaluation-run> (test keys only)\n' >&2
 	exit 2
 fi
 : "${MBEDTLS_DIR:?Set MBEDTLS_DIR to the pinned Mbed TLS source}"
