@@ -5,6 +5,7 @@
 
 ## 範囲と完了条件
 
+- [ ] [0030](0030-entropy.md)・[0050](0050-runtime-memory.md)のTRNG・RAM受入と[0121](0121-m5-hardware-acceptance.md)での実機一括検証。
 - [ ] [0083](0083-rp2350-board.md): Pico 2/新規基板、固定依存の移植、TRNG、USB/Flash/PIO、M4機能の回帰。
 - [ ] [0093](0093-rp2350-security.md): Secure Boot、TrustZone、保護OTP、デバッグ制御、署名付き更新。
 - [ ] [0096](0096-rp2350-vault.md): 大容量本体保管庫、高負荷暗号・外部連携。
