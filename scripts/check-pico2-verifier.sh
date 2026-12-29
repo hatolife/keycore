@@ -2,16 +2,20 @@
 # Pico 2評価版で生成したMbed TLSへのリンクだけを検査する。実行・書込み用画像は作らない。
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-if [ "$#" != 2 ]; then printf 'Usage: sh scripts/check-pico2-verifier.sh build/pico2-<mode>.<id> se050|update\n' >&2; exit 2; fi
+if [ "$#" != 2 ]; then printf 'Usage: sh scripts/check-pico2-verifier.sh build/pico2-<mode>.<id> se050|update|keys\n' >&2; exit 2; fi
 case "$2" in
 	se050)
 		source=se050_arm
 		symbols='keycore_probe_element keycore_probe_create keycore_probe_assertion keycore_probe_delete keycore_probe_poll'
-		check=mbedtls_ecdsa_read_signature ;;
+		check='mbedtls_ecp_check_pubkey mbedtls_ecdsa_read_signature mbedtls_sha256' ;;
 	update)
 		source=pico2_update
 		symbols=keycore_check_update
-		check=mbedtls_ecdsa_verify ;;
+		check='mbedtls_ecp_check_pubkey mbedtls_ecdsa_verify mbedtls_sha256' ;;
+	keys)
+		source=device_keys
+		symbols='keycore_start_keys keycore_use_keys keycore_key_mac'
+		check='mbedtls_hkdf_extract mbedtls_md_hmac mbedtls_gcm_auth_decrypt mbedtls_gcm_crypt_and_tag' ;;
 	*) exit 2 ;;
 esac
 link=
@@ -33,7 +37,7 @@ arm-none-eabi-g++ "$@" -nostartfiles --specs=nosys.specs -Wl,--gc-sections,--fat
 	"-Wl$link" \
 	"$work/probe.o" "$run/output/libmbedtls.a" -o "$work/link-test.elf"
 arm-none-eabi-nm --defined-only "$work/link-test.elf" > "$work/symbols"
-for fn in $symbols mbedtls_ecp_check_pubkey "$check" mbedtls_sha256; do
+for fn in $symbols $check; do
 	grep -q " T $fn$" "$work/symbols" || { printf 'Missing function %s\n' "$fn" >&2; exit 1; }
 done
 if grep -Eq ' T mbedtls_(ecdsa_(genkey|sign|write_signature)|ecp_(read_key|gen_key|write_key))' "$work/symbols"; then
