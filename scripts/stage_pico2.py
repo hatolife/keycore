@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""固定上流の隔離コピーだけにPico 2用の保護条件を適用する。"""
+"""固定上流の隔離コピーだけにRP2350評価版の保護条件を適用する。"""
 import argparse
 from pathlib import Path
 
@@ -21,7 +21,9 @@ target_compile_definitions(pico_fido PRIVATE KEYCORE_PICO2_EVALUATION=1 KEYCORE_
     PICO_RAND_ENTROPY_SRC_TRNG=0 PICO_RAND_SEED_ENTROPY_SRC_TRNG=0)'''
 
 
-def stage(root):
+def stage(root, *, board="pico2"):
+	if board not in ("pico2","rp2350ss_fg16"):
+		raise ValueError("Unknown RP2350 evaluation board")
 	sdk = root / 'pico-keys-sdk'
 	if (root / '.git').exists() or (sdk / '.git').exists():
 		raise ValueError('refuse to modify upstream checkout')
@@ -116,6 +118,14 @@ def stage(root):
 	patch(button, 'picok_board_button_read(), now);', 'pressed, now);')
 	patch(button, '        multicore_lockout_end_timeout_us(1000);',
 		'        if (!multicore_lockout_end_timeout_us(1000)) { panic("Pico 2 BOOTSEL lockout release failed"); }')
+	# 試験版のUSB給電予算は100 mA。上流の2 mAや未実装のリモートウェイクを申告しない。
+	desc = sdk/'src/usb/usb_descriptors.c'
+	patch(desc,'#define MAX_USB_POWER       2','#define MAX_USB_POWER       100')
+	patch(desc,'USB_CONFIG_ATT_ONE | TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP','USB_CONFIG_ATT_ONE')
+	patch(sdk/'src/usb/hid/hid.c','        tud_remote_wakeup();','        return;')
+	if board=="rp2350ss_fg16":
+		from stage_fg16 import select_fg16
+		select_fg16(root,patch,changes)
 	for path,text in changes.items():
 		path.write_text(text, encoding='utf-8')
 
@@ -123,4 +133,6 @@ def stage(root):
 if __name__ == '__main__':
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument('root', type=Path)
-	stage(parser.parse_args().root)
+	parser.add_argument('--board',choices=('pico2','rp2350ss_fg16'),default='pico2')
+	args=parser.parse_args()
+	stage(args.root,board=args.board)

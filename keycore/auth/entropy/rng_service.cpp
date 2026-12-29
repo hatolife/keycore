@@ -45,8 +45,8 @@ struct Clock { std::uint64_t operator()() const{ return time_us_64(); } };
 #include "../../platform/rp2350/trng.hpp"
 #include "hardware/structs/trng.h"
 #include "pico/rand.h"
-#if !PICO_RP2350 || !KEYCORE_PICO2_EVALUATION || !KEYCORE_ENTROPY_EXPERIMENTAL_TRNG
-#error Dedicated TRNG requires the isolated Pico 2 evaluation
+#if !PICO_RP2350 || !(KEYCORE_PICO2_EVALUATION || KEYCORE_FG16_EVALUATION) || !KEYCORE_ENTROPY_EXPERIMENTAL_TRNG
+#error Dedicated TRNG requires the isolated RP2350 evaluation
 #endif
 #if !defined(PICO_RAND_ENTROPY_SRC_TRNG) || !defined(PICO_RAND_SEED_ENTROPY_SRC_TRNG) || PICO_RAND_ENTROPY_SRC_TRNG || PICO_RAND_SEED_ENTROPY_SRC_TRNG
 #error Disable Pico SDK TRNG access while using the dedicated source

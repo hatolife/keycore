@@ -5,8 +5,8 @@
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
 
-#if !PICO_RP2040 && !(PICO_RP2350 && KEYCORE_PICO2_EVALUATION)
-#error Runtime Newlib lock requires RP2040 or the Pico 2 evaluation
+#if !PICO_RP2040 && !(PICO_RP2350 && (KEYCORE_PICO2_EVALUATION || KEYCORE_FG16_EVALUATION))
+#error Runtime Newlib lock requires RP2040 or the RP2350 evaluation
 #endif
 // Newlibの内部割当も保護する。SDKの公開mallocラッパーの既定mutexとpanicは維持する。
 auto_init_recursive_mutex(keycore_newlib_mutex);

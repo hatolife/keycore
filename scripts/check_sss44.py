@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from check_pico2 import BASE, BUDGET, elf_size, verify_arm_uf2, verify_metadata
+from check_pico2 import BASE, BUDGET, elf_size, verify_arm_uf2, verify_metadata, verify_xip_symbols
 
 E10 = BASE+16*1024*1024-256
 FLASH = 'FLASH(rx) : ORIGIN = 0x10000000, LENGTH = (16 * 1024 * 1024)'
@@ -31,12 +31,7 @@ USB = {
 
 
 def verify_usb(lines,pages):
-	for name,(kind,data) in USB.items():
-		entry, = [line.split() for line in lines if line.endswith(' '+name)]
-		addr,size,typ,_ = entry
-		start = int(addr,16)-BASE
-		if typ!=kind or start<0 or int(size,16)*2!=len(data) or pages[start:start+int(size,16)].hex()!=data:
-			raise ValueError('Unexpected USB: '+name)
+	verify_xip_symbols(lines,pages,USB)
 
 
 def verify_symbols(lines,side):
