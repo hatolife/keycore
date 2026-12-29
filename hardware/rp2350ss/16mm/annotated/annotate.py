@@ -15,7 +15,8 @@ notes=[
  'J3の5V_SYS枝は許容電流未確認。外部負荷の給電用には未承認。']),
  ('03','内部用GPIOの割り当て',[
  'GP16：SE050C1 ENA、GP17：RGB LED（試作ではD2未実装）。',
- 'GP20：SE_SDA、GP21：SE_SCL、GP25：USB VBUS検出。']),
+ 'GP20：SE_SDA、GP21：SE_SCL、GP25：USB VBUS検出。',
+ 'SSS44はGP10で左右通信。GP29はキー行列の列線（COL4）。']),
  ('04','QSPI Flash・BOOTSEL',[
  'U2は16 MiB。R11（10 kΩ）でQSPI_SSをプルアップ。',
  'SW1を押すとR7（1 kΩ）経由でQSPI_SSがLow。起動時にBOOTSEL。']),
