@@ -56,3 +56,5 @@
     /usr/bin/python3 render-direct-layers.py --png
 
 PCB画像はこのSVGとその幅9600 px PNGだけを同名で更新。表面実装・裏面実装（表面投影）・F.Cu・B.Cuに、部品、パッド、配線、保存済みベタを表示。
+
+[FG16入力専用の左右別試験版](../../docs/sss44-input.md)。左USB固定で生成・ホスト検証済み。実機動作、認証統合、左右共通画像は未検証。

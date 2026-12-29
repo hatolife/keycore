@@ -184,6 +184,7 @@ python3 tests/test_stack_usage.py
 python3 tests/test_runtime_stack_reservation.py
 python3 tests/test_rp2350_ram.py
 python3 tests/test_pico2.py
+python3 tests/test_sss44.py
 python3 tests/test_fg16.py
 python3 tests/test_anchor_budget.py
 python3 tests/test_m4_freeze.py

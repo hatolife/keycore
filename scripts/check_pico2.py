@@ -22,11 +22,15 @@ ARM_S = 0xe48bff59
 
 
 def verify_uf2(data):
+	return verify_arm_uf2(data,E10_ADDRESS)
+
+
+def verify_arm_uf2(data,e10_address):
 	count = len(data)//512 - 1
 	if len(data)%512 or not 1 <= count <= BUDGET//256:
-		raise ValueError('Unexpected Pico 2 UF2 size')
+		raise ValueError('Unexpected RP2350 UF2 size')
 	# RP2350-E10。A2で末尾セクタを消去し得る特別なブロックは先頭の固定内容だけを許す。
-	special = struct.pack('<8I', *MAGIC, 0xa000, E10_ADDRESS, 256, 0, 2, ABSOLUTE)
+	special = struct.pack('<8I', *MAGIC, 0xa000, e10_address, 256, 0, 2, ABSOLUTE)
 	special += b'\xef'*256 + struct.pack('<I', 0x9957e304) + bytes(216) + END
 	if data[:512] != special:
 		raise ValueError('Invalid RP2350-E10 absolute block')
@@ -38,13 +42,17 @@ def verify_uf2(data):
 	return count*256
 
 
-def verify_info(text):
-	expected = {'target chip':'RP2350', 'image type':'ARM Secure', 'pico_board':'pico2',
+def verify_metadata(text,board,extra):
+	expected = {'target chip':'RP2350', 'image type':'ARM Secure', 'pico_board':board,
 		'sdk version':'2.1.1', 'binary start':hex(BASE), 'build attributes':'Release'}
-	for key,value in expected.items():
+	for key,value in {**extra,**expected}.items():
 		found = re.findall(r'^ +'+re.escape(key)+r':[ \t]+(.+)$', text, re.MULTILINE)
 		if not found or set(found) != {value}:
 			raise ValueError('Unexpected picotool metadata: '+key)
+
+
+def verify_info(text):
+	verify_metadata(text,'pico2',{})
 	partitions = re.findall(r'^ +partition (\d+) [^:]+:[ \t]+([^,\n]+)', text, re.MULTILINE)
 	if partitions != [
 		('0','00000000->00100000 S(rw) NSBOOT(rw) NS(rw)'),
