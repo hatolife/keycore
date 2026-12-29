@@ -404,6 +404,8 @@ void button_task(void) {''')
     cmake = stage / 'CMakeLists.txt'
     with cmake.open('a') as f:
         f.write('\n# KeyCore integration\n')
+        # RP2350用の上流実装は起動時にOTPに書き込む。専用の隔離ステージ以外は生成させない。
+        f.write('if(PICO_RP2350)\n    message(FATAL_ERROR "RP2350 requires the OTP-free KeyCore evaluation stage")\nendif()\n')
         f.write('target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/auth")\n')
         if integrated:
             f.write('target_sources(pico_fido PRIVATE "${KEYCORE_ROOT}/auth/usb_generation.cpp")\n')

@@ -32,7 +32,22 @@ static void execute_tasks(void){
 	if(scenario==6 && now-start==40){ keycore_test_usb_suspend(); }
 #endif
 }
+#ifdef KEYCORE_TEST_PICO2
+static bool locked;
+static unsigned samples;
+static bool multicore_lockout_start_timeout_us(unsigned us){
+	assert(!locked && us==1000);
+	locked=scenario!=7; return locked;
+}
+static bool multicore_lockout_end_timeout_us(unsigned us){
+	assert(locked && us==1000); locked=false; return true;
+}
+#define panic(message) assert(!(message))
+#endif
 static bool picok_board_button_read(void){
+#ifdef KEYCORE_TEST_PICO2
+	assert(locked); ++samples;
+#endif
 	const uint32_t t=now-start;
 	switch(scenario){
 	case 0: case 5: case 6: return t>=30 && t<60;
@@ -55,7 +70,14 @@ static void run(unsigned mode,uint32_t origin,uint32_t seconds,int result,unsign
 	if(result==1){ assert(now-start>=requested*1000); }
 }
 int main(void){
+#ifdef KEYCORE_TEST_PICO2
+	run(7,0,1,2,SIGNAL_USER_PRESENCE_CANCELLED);
+	assert(!samples && !locked);
+#endif
 	run(0,0,0,0,SIGNAL_USER_PRESENCE_COMPLETED);
+#ifdef KEYCORE_TEST_PICO2
+	assert(samples && !locked);
+#endif
 	run(1,0,1,1,SIGNAL_USER_PRESENCE_TIMEOUT);
 	run(2,UINT32_MAX-50,1,0,SIGNAL_USER_PRESENCE_COMPLETED);
 	run(3,0,1,2,SIGNAL_USER_PRESENCE_CANCELLED);

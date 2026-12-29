@@ -182,6 +182,9 @@ python3 tests/test_elf_size.py
 python3 tests/test_verify_ss44_m4_bundle.py
 python3 tests/test_stack_usage.py
 python3 tests/test_runtime_stack_reservation.py
+python3 tests/test_rp2350_ram.py
+python3 tests/test_pico2.py
+python3 tests/test_anchor_budget.py
 python3 tests/test_m4_freeze.py
 python3 tests/test_stage_runtime_tinycbor.py
 python3 tests/test_runtime_newlib_lock.py

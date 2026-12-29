@@ -40,7 +40,7 @@ extern "C" uint8_t ITF_HID_KB;
 extern "C" bool is_busy(void);
 extern "C" std::uint32_t keycore_usb_generation(void);
 namespace {
-// Pico 1用の試験ボード定義。各GPIOとGNDの間にスイッチを接続する。
+// Pico / Pico 2用の試験ボード定義。各GPIOとGNDの間にスイッチを接続する。
 constexpr unsigned pins[]={2,3,4};
 constexpr unsigned configPin=PicoConfigPin;
 constexpr std::size_t count=sizeof(pins)/sizeof(pins[0]);
@@ -51,7 +51,11 @@ LayerMap layers(map,count,2);
 Hid hid;
 ReportQueue queue;
 DynamicKeymap dynamic(map,count,2);
+#if KEYCORE_PICO2_EVALUATION
+constexpr std::uint32_t boardId=0x50494332u;
+#else
 constexpr std::uint32_t boardId=0x5049434fu;
+#endif
 Configuration config(dynamic,boardId);
 KeymapTransaction<count*2> transaction(dynamic,boardId,30000);
 #ifdef KEYCORE_USB_SAVE_PREVIEW

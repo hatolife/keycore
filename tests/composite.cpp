@@ -25,14 +25,19 @@ extern "C" bool is_busy(void){ return busy; }
 void tick(unsigned t){ now=t; keycore_keyboard_task(); }
 void testReadOnly(){
 	using namespace keycore;
+#if KEYCORE_PICO2_EVALUATION
+	constexpr std::uint32_t expectedBoard=0x50494332u;
+#else
+	constexpr std::uint32_t expectedBoard=0x5049434fu;
+#endif
 	ConfigPacket req{},res{};
 	auto send=[&](std::uint8_t op){ req[0]=1; req[1]=op; keycore_config_set(req.data(),req.size()); CHECK(keycore_config_get(res.data(),res.size())==res.size()); CHECK(keycore_config_get(res.data(),res.size())==0); req={}; return res[3]; };
 	auto check=[&](){
 		CHECK(send(1)==0 && res[4]==3 && res[6]==2 && res[8]==0);
-		CHECK(send(4)==0 && imageRead32(res.data()+8)==0x5049434fu);
+		CHECK(send(4)==0 && imageRead32(res.data()+8)==expectedBoard);
 		req[4]=2; CHECK(send(2)==0 && res[8]==6);
 		req[4]=2; encodeAction(req.data()+8,key(9)); CHECK(send(3)==4);
-		imageWrite32(req.data()+4,0x5049434fu); imageWrite32(req.data()+8,40); CHECK(send(5)==4);
+		imageWrite32(req.data()+4,expectedBoard); imageWrite32(req.data()+8,40); CHECK(send(5)==4);
 		CHECK(send(6)==8); CHECK(send(7)==8); CHECK(send(8)==0);
 		CHECK(send(9)==3); CHECK(send(10)==3);
 		req[4]=2; CHECK(send(2)==0 && res[8]==6);

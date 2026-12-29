@@ -33,6 +33,7 @@ KeyCoreは、自作キーボードにハードウェアセキュリティキー�
 | ハードウェア | MCU | 位置づけ |
 |---|---|---|
 | Raspberry Pi Pico | RP2040 | 基本動作の確認用 |
+| [Raspberry Pi Pico 2](docs/development.md#pico-2の隔離評価版) | RP2350 | 認証単体・3キー統合版をArm向けに生成。実機未確認、試験データ限定 |
 | [SS44](keyboards/ss44/README.md) | RP2040-Zero | 44キー左右分割の参照実装 |
 | [SSS44](hardware/sss44/README.md)、[SS44U](hardware/ss44u/README.md) | RP2350 | 設計中の新しいキーボード |
 | [RP2350ss](hardware/rp2350ss/README.md) | RP2350 | 設計中の小型MCUモジュール |

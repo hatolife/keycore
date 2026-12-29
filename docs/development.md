@@ -42,6 +42,32 @@ sh scripts/build-auth.sh integrated
 
 SS44の構成は[SS44の説明](../keyboards/ss44/README.md)、独自ボードは[外部ボードへの統合](external-board.md)にあります。
 
+## Pico 2の隔離評価版
+
+**4 MiBのRaspberry Pi Pico 2専用です。試験用の空の基板と使い捨ての認証情報だけを使用してください。** 起動時にFlashを初期化する可能性があります。RP2040、Pico 2 W、16 MiBのRP2350ss、SSS44には使用しないでください。
+
+```sh
+sh scripts/build-wsl.sh setup
+sh scripts/build-pico2.sh minimal
+sh scripts/build-pico2.sh integrated
+```
+
+[固定依存](../scripts/upstream-lock.sh)のGitリビジョンとファイルツリーを確認し、各回の作業コピーだけを変更します。Pico SDKとpicotoolは2.1.1です。通常の一括生成や配布ディレクトリには含めません。コマンド末尾に表示する `build/pico2-構成名.ランダム値/verified/` にELF、UF2、`report.json`、`firmware.nm`、`stack-usage.json`、`evaluation.txt`、`SHA256SUMS` をまとめます。そのディレクトリで `sha256sum -c SHA256SUMS` を実行できます。再現には同じソース、ツールと `evaluation.txt` の `SOURCE_DATE_EPOCH` を使います。既定値はkeycoreまたはscriptsを変更した直近コミットの時刻です。
+
+| 構成 | 評価する動作 |
+|---|---|
+| `minimal` | FIDO HID、PIN、要求後のBOOTSELの押下・解放 |
+| `integrated` | 上記とGP2 / GP3 / GP4の3キー、Keyboard HID、読取り専用の設定HID。ボードIDは `0x50494332`。設定入力GP5を認証承認には使わない |
+
+Picoの3キー例と同じく、各スイッチはGPIOとGNDの間に接続します。BOOTSELの読取り中はもう一方のコアを停止し、排他を取得できなければ承認を取り消します。通常入力、承認要求、設定通信の同時動作は[0121](../issue/0121-m5-hardware-acceptance.md)で検証します。
+
+### 保存領域と安全上の制限
+
+- ファームウェアはFlash先頭1 MiB、Bindingは `[0x100000,0x102000)`、認証データは `[0x102000,0x3fe000)` です。アドレスはFlash先頭からのバイト数です。起動時に容量またはROMの区画読出しが一致しなければ停止します。データの書込み・消去範囲は受付時とFlash操作直前に検査します。
+- [RP2350 DatasheetのRP2350-E10](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf)に対応するため、先頭の特殊UF2ブロックだけを `0x103fff00` に置きます。A2で末尾セクタが書き換わる可能性があり、末尾8 KiBはデータ領域外です。通常ブロックはArm Secureファミリー、順序、長さ、1 MiB上限、ELFの全ロード内容と照合します。
+- 上流でOTPアプリを切っても実行される鍵書込み・移行・ロック処理と、外部からSecure Bootを設定するコマンドを除外しました。OTP鍵がないため個体番号由来の上流試験経路に秘密の保護はありません。無署名で、デバッグ制限やNon-secure側との分離もありません。`ARM Secure` はイメージの実行状態です。S5の成立、TRNGの強度、Secure Bootの有効化やUSB動作を保証しません。
+- 乱数は[0030](../issue/0030-entropy.md)の専用TRNGと共通CTR_DRBGを使用します。メモリ検査は[0050](../issue/0050-runtime-memory.md)を参照してください。実行時の最大使用量や割込みの余裕は未測定です。
+
 ## ローカル試験
 
 試験はGitHub Actionsではなく、ローカル環境で実行します。
