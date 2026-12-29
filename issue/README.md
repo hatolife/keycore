@@ -191,7 +191,7 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0119](0119-readme-rewrite.md) | M4 | READMEの書き直し | 完了 | README・docs/development.mdの作成、リンク検査、ホスト試験完了。 | [0089](0089-expansion.md) |
 | [0120](0120-pico2-evaluation.md) | M5 | Pico 2の隔離評価版と固定依存の移植 | 完了 | Pico 2評価版2種の生成・再現・境界検査を完了。実機は未検証で0121に移管。S5は0093。 | [0083](0083-rp2350-board.md) |
 | [0121](0121-m5-hardware-acceptance.md) | M5 | M5 RP2350実機一括受入 | 未着手 | 実機未検証。Pico 2と独自基板を分け、生成物・対象シリコン・測定条件・合否を残す。 | [0090](0090-rp2350-expansion.md) |
-| [0122](0122-secure-element.md) | M6 | Secure Elementの非エクスポート鍵と利用制御 | 作業中 | 模擬APDU・I²C0・読取り専用T=1を検査し、U3単価と耐久条件を確認。保護通信・S5・実費は継続。 | [0091](0091-advanced-expansion.md) |
+| [0122](0122-secure-element.md) | M6 | Secure Elementの非エクスポート鍵と利用制御 | 作業中 | NXPのAESKey認証・保護通信で模擬チップの鍵操作を検証。下位通信・S5・実費・実機は継続。 | [0091](0091-advanced-expansion.md) |
 | [0123](0123-m6-hardware-acceptance.md) | M6 | M6 専用チップ・独立アンカー実機一括受入 | 未着手 | 実機未検証。専用チップの鍵保護、独立アンカー、製品結合を個別に判定する。 | [0091](0091-advanced-expansion.md) |
 | [0124](0124-sss44-evaluation.md) | M5 | SSS44とFG16の走査・左右通信・USB入力の試験版 | 完了 | 入力専用の左右2画像を再現生成。実機は0121へ移管し未検証。認証等の統合は0083。 | [0083](0083-rp2350-board.md) |
 | [0125](0125-m6-protection-scope.md) | M6 | M6の追加機器と外部サービス連携の範囲 | 完了 | Cの回答を記録。M6への追加は保留し、0097で採否を未確定とする。 | [0052](0052-spec-decisions.md) |
