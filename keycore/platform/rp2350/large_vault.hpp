@@ -102,7 +102,7 @@ template<class Backend,class Anchor,class Rng> class LargeVault {
 	}
 	template<class Guard> S commit(const Key& dek,Guard& guard){
 		auto& w=work_;
-		if(w.generation==UINT32_MAX){ return S::Full; }
+		if(w.generation==UINT32_MAX || !log_.hasCommitCapacity()){ return S::Full; }
 		const Word g=w.generation+1;
 		for(unsigned i=0;i<Group;++i){
 			if(!guard()){ return S::Denied; }
@@ -142,6 +142,7 @@ template<class Backend,class Anchor,class Rng> class LargeVault {
 		if(method==Edit::Delete && !empty(w.replacement)){ return S::Failed; }
 		const auto loaded=load(expected,dek,guard);
 		if(loaded!=S::Ok){ return loaded; }
+		if(!log_.hasCommitCapacity()){ return S::Full; }
 		const auto group=(id-1)/Group,pos=(id-1)%Group;
 		Pair prior;
 		if(!prior.decode(w.entry(group),expected)){ return S::Failed; }

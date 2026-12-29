@@ -57,12 +57,12 @@ struct Service {
 	OwnerAnchor head{};
 	enum Response { Good, Lost, NotSent, Denied, Fail, Replaced };
 	Response response=Good;
-	unsigned writes=0,reads=0;
+	unsigned writes=0,reads=0,limit=1000000;
 	explicit Service(const Fixture& f):scope(f.scope()){}
 	bool read(const AnchorRequest& request,AnchorReceipt& receipt){
 		if(!(scope==request.scope)){ return false; }
 		if(request.operation==AnchorOperation::Read){ ++reads; }
-		receipt={request,head.revision?AnchorState::Active:AnchorState::Virgin,AnchorStatus::Read,head,1000000-head.revision};
+		receipt={request,head.revision?AnchorState::Active:AnchorState::Virgin,AnchorStatus::Read,head,limit-head.revision};
 		return true;
 	}
 	template<class Guard> bool replace(const AnchorRequest& r,Guard authorize,AnchorReceipt& receipt){
@@ -73,7 +73,7 @@ struct Service {
 		head=r.after;
 		++writes;
 		if(response==Lost){ return false; }
-		receipt={r,AnchorState::Active,AnchorStatus::Saved,head,1000000-head.revision};
+		receipt={r,AnchorState::Active,AnchorStatus::Saved,head,limit-head.revision};
 		return true;
 	}
 };

@@ -2,6 +2,35 @@
 
 namespace {
 using namespace large_fixture;
+void exhaustion(Fixture& f,DeviceKeys& keys){
+	Storage data; Service service(f);
+	service.limit=1;
+	{
+		Trial empty(f,keys,data,service);
+		REQUIRE(empty.vault.initialize(f.dek,empty.guard)==S::Full);
+		REQUIRE(!empty.flash.writes && !empty.flash.eraseCount && !service.writes);
+	}
+	service.limit=3;
+	{
+		Trial t(f,keys,data,service);
+		REQUIRE(t.vault.initialize(f.dek,t.guard)==S::Ok);
+		REQUIRE(t.put(1,1,f.factor)==S::Ok && service.writes==2);
+	}
+	// 最終枠を残し、現用の読取りは維持する。再起動・再試行でもFlashを消耗しない。
+	for(unsigned i=0;i<4;++i){
+		Trial t(f,keys,data,service);
+		REQUIRE(t.version()==2 && !t.anchor.hasCommitCapacity());
+		REQUIRE(t.put(2,1,f.other)==S::Full);
+		REQUIRE(t.vault.erase(2,1,f.dek,t.guard)==S::Full);
+		REQUIRE(t.check(2,1,f.factor)==S::Ok);
+		REQUIRE(!t.flash.eraseCount && !t.flash.writes && service.writes==2);
+	}
+	service.limit=2;
+	Trial blocked(f,keys,data,service);
+	REQUIRE(blocked.put(2,1,f.other)==S::Failed);
+	REQUIRE(!blocked.anchor.hasCommitCapacity() && !blocked.flash.eraseCount && !blocked.flash.writes);
+	std::cout<<"Vault reserved or exhausted anchor: no Flash writes PASS\n";
+}
 void functional(Fixture& f,DeviceKeys& keys){
 	Service remote(f);
 	Storage data;
@@ -211,6 +240,7 @@ int main(){
 	large_fixture::Fixture f;
 	large_fixture::DeviceKeys keys;
 	REQUIRE(keys.start(large_fixture::boot(),f.enrollment,f.page));
+	exhaustion(f,keys);
 	functional(f,keys);
 	output(f,keys);
 	power(f,keys);

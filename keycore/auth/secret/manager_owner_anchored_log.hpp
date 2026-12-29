@@ -21,6 +21,9 @@ private:
 	Auth& auth_;
 	Anchor& anchor_;
 	bool fault_=false;
+	// 残量を返せるアンカーだけを事前判定する。既存の実装は確定時の判定を維持する。
+	template<class A> static auto capacity(const A& a,int)->decltype(a.hasCommitCapacity()){ return a.hasCommitCapacity(); }
+	template<class A> static bool capacity(const A&,...){ return true; }
 	static unsigned slot(std::uint32_t r){ return static_cast<unsigned>((r-1)&1u); }
 	static void header(std::uint8_t* f,std::uint32_t r){ f[0]='K'; f[1]='C'; f[2]='A'; f[3]=1; for(unsigned i=0;i<4;++i){ f[4+i]=static_cast<std::uint8_t>(r>>(8*i)); } }
 	bool read(unsigned s,Frame& f){ for(std::size_t p=0;p<Bytes;p+=Page){ if(!backend_.read(s,p,f.data()+p,Page)){ return false; } } return true; }
@@ -48,6 +51,8 @@ public:
 	ManagerOwnerAnchoredLog(Backend& b,Auth& auth,Anchor& anchor):backend_(b),auth_(auth),anchor_(anchor){}
 	ManagerOwnerAnchoredLog(const ManagerOwnerAnchoredLog&)=delete;
 	ManagerOwnerAnchoredLog& operator=(const ManagerOwnerAnchoredLog&)=delete;
+	// load後に限り、関連するデータや索引の消去前にも同じ情報を参照できる。
+	bool hasCommitCapacity() const{ return !fault_ && capacity(anchor_,0); }
 	static constexpr std::size_t recordBytes(){ return Bytes; }
 	OwnerLogState load(Payload& out){ OwnerAnchor a; return scan(a,[&](const std::uint8_t* payload){ std::copy_n(payload,N,out.begin()); }); }
 	// 認証済み現用画像と期待値を比較する。Fault時は比較結果を変更しない。
@@ -57,7 +62,7 @@ public:
 		OwnerAnchor before; bool equal=false; const auto state=inspect(expected,equal,before);
 		if(state==OwnerLogState::Fault){ return OwnerLogWrite::Failed; }
 		if(!equal){ return OwnerLogWrite::Conflict; }
-		if(before.revision==0xffffffffu){ return OwnerLogWrite::Full; }
+		if(before.revision==0xffffffffu || !hasCommitCapacity()){ return OwnerLogWrite::Full; }
 		OwnerAnchor after; after.revision=before.revision+1;
 		Frame f{}; header(f.data(),after.revision); std::copy(next.begin(),next.end(),f.begin()+8);
 		if(!auth_.mac(f.data(),TagOffset,after.tag.data())){ return OwnerLogWrite::Failed; }

@@ -94,12 +94,18 @@ public:
 		return true;
 	}
 
+	// 直近の認証済み応答で不足が判明していれば、非現用Flashの消去も始めない。
+	// 事前の残量確認に認可や確定効果はない。比較交換の直前にも検査する。
+	bool hasCommitCapacity() const{
+		return state_==State::Ready && remaining_>1 && current_.revision<UINT32_MAX;
+	}
+
 	template<class Guard> OwnerAnchorWrite replace(const OwnerAnchor& before,const OwnerAnchor& after,Guard guard){
 		using W=OwnerAnchorWrite;
 		if(state_!=State::Ready){ return W::Failed; }
 		if(!(before==current_)){ return W::Conflict; }
 		// 最後の保証回数は使い切らない。版の折返し、飛越し、空のタグを許さない。
-		if(remaining_<=1 || before.revision==UINT32_MAX || after.revision!=before.revision+1 ||
+		if(!hasCommitCapacity() || after.revision!=before.revision+1 ||
 			after.tag==OwnerAnchor{}.tag || after.tag==before.tag){ return W::Failed; }
 		AnchorRequest request;
 		if(!begin(request,AnchorOperation::Replace)){ return W::Failed; }

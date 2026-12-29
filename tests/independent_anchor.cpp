@@ -130,7 +130,8 @@ void atomic(){
 	for(auto r:{1u,UINT32_MAX}){
 		Channel end; end.current=record(r,1); if(r==1){ end.remaining=1; }
 		Anchor full(end,scope,session);
-		CHECK(full.load(out) && full.replace(out,record(r+1,2),allow)==Write::Failed && !end.writes);
+		CHECK(!full.hasCommitCapacity() && full.load(out) && !full.hasCommitCapacity());
+		CHECK(full.replace(out,record(r+1,2),allow)==Write::Failed && !end.writes);
 	}
 }
 
