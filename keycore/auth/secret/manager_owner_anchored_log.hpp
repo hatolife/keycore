@@ -9,9 +9,9 @@ struct OwnerAnchor {
 inline bool operator==(const OwnerAnchor& a,const OwnerAnchor& b){ return a.revision==b.revision && a.tag==b.tag; }
 enum class OwnerAnchorWrite { Saved, Conflict, Denied, Failed, Uncertain };
 // Anchorは領域と独立した耐電源断・巻戻し拒否の比較交換を提供する。通常Flashの二重スロットだけでは満たせない。
-// Backendは独立消去可能な2領域を排他所有する。Authは個体・用途専用MAC、全コールバックは非再入とする。
-template<std::size_t N,std::size_t Page,class Backend,class Auth,class Anchor> class ManagerOwnerAnchoredLog {
-	static_assert(N>0 && Page>=16,"invalid geometry");
+// Backendは独立消去可能なSlots領域を排他所有する。Authは個体・用途専用MAC、全コールバックは非再入とする。
+template<std::size_t N,std::size_t Page,class Backend,class Auth,class Anchor,unsigned Slots=2> class ManagerOwnerAnchoredLog {
+	static_assert(N>0 && Page>=16 && Slots>=2 && Slots<=256,"invalid geometry");
 	static constexpr std::size_t Bytes=((8+N+32+Page-1)/Page)*Page, TagOffset=Bytes-32;
 	using Frame=std::array<std::uint8_t,Bytes>;
 public:
@@ -24,8 +24,9 @@ private:
 	// 残量を返せるアンカーだけを事前判定する。既存の実装は確定時の判定を維持する。
 	template<class A> static auto capacity(const A& a,int)->decltype(a.hasCommitCapacity()){ return a.hasCommitCapacity(); }
 	template<class A> static bool capacity(const A&,...){ return true; }
-	static unsigned slot(std::uint32_t r){ return static_cast<unsigned>((r-1)&1u); }
-	static void header(std::uint8_t* f,std::uint32_t r){ f[0]='K'; f[1]='C'; f[2]='A'; f[3]=1; for(unsigned i=0;i<4;++i){ f[4+i]=static_cast<std::uint8_t>(r>>(8*i)); } }
+	// 領域数は信頼済みの固定構成。2領域は従来の形式1を維持し、異なる配置の誤読をMAC内で拒否する。
+	static unsigned slot(std::uint32_t r){ return static_cast<unsigned>((r-1)%Slots); }
+	static void header(std::uint8_t* f,std::uint32_t r){ f[0]='K'; f[1]='C'; f[2]='A'; f[3]=static_cast<std::uint8_t>(Slots-1); for(unsigned i=0;i<4;++i){ f[4+i]=static_cast<std::uint8_t>(r>>(8*i)); } }
 	bool read(unsigned s,Frame& f){ for(std::size_t p=0;p<Bytes;p+=Page){ if(!backend_.read(s,p,f.data()+p,Page)){ return false; } } return true; }
 	bool valid(const Frame& f,const OwnerAnchor& a){
 		std::array<std::uint8_t,8> expected{}; header(expected.data(),a.revision);

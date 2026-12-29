@@ -17,6 +17,17 @@ class BudgetTest(unittest.TestCase):
 	def test_exhaustion(self):
 		self.assertEqual(budget(1, [0, 0, 0, 1], [1]*3, [0]*3, 0)['flash'], (1, 0, 0))
 
+	def test_measured(self):
+		rows = budget(3653, [100, 10, 5, 5], [1]*3, [600000, 1000000, 1000000], 20, successes=10, keep_last=True)
+		self.assertEqual(rows['counter'], (511420, 480000, 3428))
+		self.assertEqual(rows['tag'], (511420, 800000, 5714))
+
+	def test_keep_one_commit(self):
+		self.assertEqual(budget(1, [0]*4, [2, 1, 3], [4, 1, 2], 0, successes=1, keep_last=True),
+			dict(counter=(4, 2, 0), tag=(2, 0, 0), flash=(6, 0, 0)))
+		with self.assertRaises(ValueError):
+			budget(1, [1]*4, [1]*3, [100]*3, 0, successes=-1)
+
 	def test_invalid(self):
 		for i, value in ((0, 0), (1, [0]*4), (1, [-1, 2, 3, 4]), (2, [0]*3), (3, [-1]*3), (4, 100), (4, -1)):
 			args = [1, [1]*4, [1]*3, [1]*3, 0]

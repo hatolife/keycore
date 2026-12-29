@@ -73,8 +73,8 @@ public:
 };
 } // namespace vault_snapshot_detail
 // 独立アンカー版の既存APIを維持する。
-template<std::size_t N,std::size_t Count,std::size_t Page,class Backend,class Auth,class Anchor,class Virgin> class VaultAnchoredSnapshotStore:public vault_snapshot_detail::AnchoredStore<N,Count,ManagerOwnerAnchoredLog<N+vault_data_detail::HeaderSize+vault_data_detail::NonceSize+vault_data_detail::TagSize,Page,Backend,Auth,Anchor>,Virgin> {
-	using Base=vault_snapshot_detail::AnchoredStore<N,Count,ManagerOwnerAnchoredLog<N+vault_data_detail::HeaderSize+vault_data_detail::NonceSize+vault_data_detail::TagSize,Page,Backend,Auth,Anchor>,Virgin>;
+template<std::size_t N,std::size_t Count,std::size_t Page,class Backend,class Auth,class Anchor,class Virgin,unsigned Slots=2> class VaultAnchoredSnapshotStore:public vault_snapshot_detail::AnchoredStore<N,Count,ManagerOwnerAnchoredLog<N+vault_data_detail::HeaderSize+vault_data_detail::NonceSize+vault_data_detail::TagSize,Page,Backend,Auth,Anchor,Slots>,Virgin> {
+	using Base=vault_snapshot_detail::AnchoredStore<N,Count,ManagerOwnerAnchoredLog<N+vault_data_detail::HeaderSize+vault_data_detail::NonceSize+vault_data_detail::TagSize,Page,Backend,Auth,Anchor,Slots>,Virgin>;
 public:
 	using Base::Base;
 };

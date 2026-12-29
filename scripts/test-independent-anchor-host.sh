@@ -17,6 +17,15 @@ for cxx in g++ clang++; do
 			"$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -lsqlite3 -o "$work/test"
 		timeout 60 "$work/test" "$work/$cxx"
 	done
+	set -- -std=c++14 -Wall -Wextra -Werror -pedantic -DKEYCORE_OATH_TOTP=1 -DKEYCORE_OATH_HOTP=1 \
+		-I"$root/keycore/include" -I"$root/keycore/auth/secret" -I"$root/keycore/auth/oath" -I"$MBEDTLS_DIR/include"
+	"$cxx" "$@" -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie \
+		"$root/tests/anchor_load.cpp" "$MBEDCRYPTO_LIB" -o "$work/short"
+	"$work/short"
+	if [ "${KEYCORE_ANCHOR_LOAD:-0}" = 1 ]; then
+		"$cxx" "$@" -O2 "$root/tests/anchor_load.cpp" "$MBEDCRYPTO_LIB" -o "$work/load"
+		"$work/load" --load
+	fi
 done
 if command -v arm-none-eabi-g++ >/dev/null; then
 	arm-none-eabi-g++ -mcpu=cortex-m33 -mthumb -Os -std=c++14 -Wall -Wextra -Werror \
