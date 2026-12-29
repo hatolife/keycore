@@ -91,6 +91,23 @@ class ElfSizeTest(unittest.TestCase):
 		struct.pack_into('<I',b,shoff+40*6+20,128)
 		self.assertEqual(MODULE.measure(b)['linker_ram']['status'],'overlapping_layout')
 
+	def test_pico2_layout(self):
+		values = dict(zip(MODULE.LINKER_SYMBOLS,(0x20010000,0x2007c000,0x20080000,0x20082000,0x2007c000,0x20080000)))
+		b = image_with_symbols(values)
+		shoff, = struct.unpack_from('<I',b,32)
+		struct.pack_into('<I',b,shoff+40*4+12,0x2007c000)
+		struct.pack_into('<I',b,shoff+40*4+20,16384)
+		struct.pack_into('<I',b,shoff+40*6+20,0)
+		r = MODULE.measure(b,pico2=True)
+		MODULE.require_runtime_stacks(r,pico2=True)
+		self.assertEqual(r['ram_capacity_bytes'],520*1024)
+		self.assertEqual(r['linker_ram']['heap_address_span_bytes'],0x6c000)
+		with self.assertRaises(ValueError): MODULE.require_runtime_stacks(r)
+		with self.assertRaises(ValueError): MODULE.require_runtime_stacks(MODULE.measure(b))
+		with self.assertRaises(ValueError): MODULE.measure(b,True,pico2=True)
+		struct.pack_into('<I',b,shoff+40*2+12,0x2007c010)
+		with self.assertRaises(ValueError): MODULE.require_runtime_stacks(MODULE.measure(b,pico2=True),pico2=True)
+
 	def test_require_runtime_stacks(self):
 		values = dict(zip(MODULE.LINKER_SYMBOLS,(0x20000040,0x2003c000,0x20040000,0x20042000,0x2003c000,0x20040000)))
 		def extended(symbols):

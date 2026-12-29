@@ -8,8 +8,10 @@ import sys
 
 RAM_BASE = 0x20000000
 RAM_END = 0x20042000
+PICO2_RAM_END = 0x20082000
 FLASH_BASE = 0x10000000
 FLASH_END = 0x10200000
+PICO2_FIRMWARE_END = 0x10100000
 
 
 def union_size(ranges):
@@ -22,7 +24,7 @@ def union_size(ranges):
 	return total
 
 
-# 固定版Pico SDKのRP2040標準リンカーが定義する境界だけを扱う。
+# 固定版Pico SDKのリンカーが定義する境界だけを扱う。
 LINKER_SYMBOLS = ('__end__', '__HeapLimit', '__StackBottom', '__StackTop', '__StackOneBottom', '__StackOneTop')
 
 
@@ -86,14 +88,14 @@ def lwip_pool_report(symbols, sections):
 		'note':'Recognized lwIP backing symbols only. Already included in RAM section allocation. Missing symbols do not prove absence. Sizes include backing storage overhead; not usable capacity, runtime usage or high-water.'}
 
 
-def linker_ram(symbols, ram):
+def linker_ram(symbols, ram, ram_end=RAM_END):
 	# .stack*_dummyはサイズ算出用であり、実スタックの開始アドレスではない。
 	missing = [name for name in LINKER_SYMBOLS if name not in symbols]
 	if missing:
 		return {'status': 'unavailable', 'missing_symbols': missing}
 	heap_start, heap_limit, bottom0, top0, bottom1, top1 = (symbols[name] for name in LINKER_SYMBOLS)
 	values = {name: f'{value:#010x}' for name,value in symbols.items()}
-	if not (RAM_BASE <= heap_start <= heap_limit <= 0x20040000 and heap_limit <= bottom1 <= top1 <= bottom0 <= top0 == RAM_END and heap_limit < top1 < top0):
+	if not (RAM_BASE <= heap_start <= heap_limit <= ram_end-8192 and heap_limit <= bottom1 <= top1 <= bottom0 <= top0 == ram_end and heap_limit < top1 < top0):
 		return {'status': 'unsupported_linker_layout', 'symbols': values}
 	dummy = {'.stack_dummy': (top1, top0, bottom0), '.stack1_dummy': (heap_limit, top1, bottom1)}
 	for name, (base, top, bottom) in dummy.items():
@@ -117,8 +119,12 @@ def linker_ram(symbols, ram):
 		'note': 'Linker bounds only. Stack symbols also describe non-ALLOC dummy reservations. Contiguous span is not a safe runtime budget.'}
 
 
-def measure(data, include_lwip_pools=False):
-	# RP2040用の32bit little-endian ARM実行ファイルだけを扱う。
+def measure(data, include_lwip_pools=False, *, pico2=False):
+	# メモリ容量の異なる2種のArm構成は自動判定しない。
+	ram_end = PICO2_RAM_END if pico2 else RAM_END
+	flash_end = PICO2_FIRMWARE_END if pico2 else FLASH_END
+	if pico2 and include_lwip_pools:
+		raise ValueError('Pico 2 evaluation does not support lwIP')
 	if len(data) < 52:
 		raise ValueError('Truncated ELF header')
 	ident, kind, machine, version, _, _, shoff, _, ehsize, _, _, entsize, count, names = struct.unpack_from('<16sHHIIIIIHHHHHH', data)
@@ -142,36 +148,37 @@ def measure(data, include_lwip_pools=False):
 		if end < 0:
 			raise ValueError('Invalid section name')
 		entry = {'name': strings[name:end].decode('ascii','replace'), 'address': f'{addr:#010x}', 'bytes': size, 'type': 'NOBITS' if typ == 8 else 'file-backed'}
-		if RAM_BASE <= addr and stop <= RAM_END:
+		if RAM_BASE <= addr and stop <= ram_end:
 			ram.append((addr,stop,entry))
-		elif FLASH_BASE <= addr and stop <= FLASH_END:
+		elif FLASH_BASE <= addr and stop <= flash_end:
 			flash.append((addr,stop,entry))
 		else:
 			other.append(entry)
 	if not flash:
-		raise ValueError('No mapped RP2040 Flash sections')
+		raise ValueError('No mapped Flash sections')
 	used = union_size((a,b) for a,b,_ in ram)
 	pools = {} if include_lwip_pools else None
 	symbols = linker_symbols(data, sections, pools)
-	report = {'ram_capacity_bytes': RAM_END-RAM_BASE, 'ram_allocated_section_bytes': used,
-		'ram_unallocated_section_bytes': RAM_END-RAM_BASE-used,
+	report = {'ram_capacity_bytes': ram_end-RAM_BASE, 'ram_allocated_section_bytes': used,
+		'ram_unallocated_section_bytes': ram_end-RAM_BASE-used,
 		'ram_sections': [e for _,_,e in ram],
 		'flash_mapped_section_bytes': union_size((a,b) for a,b,_ in flash),
 		'other_allocated_sections': other,
-		'linker_ram': linker_ram(symbols, ram),
+		'linker_ram': linker_ram(symbols, ram, ram_end),
 		'note': 'Section VMA only; includes represented stack/heap reservations, not runtime high-water usage. UF2 measures Flash load image.'}
 	if pools is not None:
 		report['lwip_pools'] = lwip_pool_report(pools, sections)
 	return report
 
 
-def require_runtime_stacks(report):
+def require_runtime_stacks(report, *, pico2=False):
 	# 評価構成のリンカー境界をELFから独立に照合する。実行時の安全余裕は判定しない。
 	layout = report['linker_ram']
 	if layout['status'] != 'available' or report['other_allocated_sections']:
-		raise ValueError('Runtime stack evaluation requires a supported RP2040 ELF layout')
-	expected = {'__HeapLimit': '0x2003c000', '__StackOneBottom': '0x2003c000', '__StackOneTop': '0x20040000',
-		'__StackBottom': '0x20040000', '__StackTop': '0x20042000'}
+		raise ValueError('Runtime stack evaluation requires a supported ELF layout')
+	top = PICO2_RAM_END if pico2 else RAM_END
+	expected = {'__HeapLimit': hex(top-24576), '__StackOneBottom': hex(top-24576), '__StackOneTop': hex(top-8192),
+		'__StackBottom': hex(top-8192), '__StackTop': hex(top)}
 	if any(layout['symbols'].get(name) != value for name, value in expected.items()):
 		raise ValueError('Runtime stack evaluation requires core0=8KiB and core1=16KiB reservations')
 	if layout['heap_address_span_bytes'] <= 0:
@@ -182,7 +189,13 @@ def verify_history48_load_image(uf2, elf):
 	"""Match RP2040 ELF physical load bytes to UF2 pages, including RAM initializers."""
 	firmware_size = importlib.import_module("firmware-size")
 	firmware_size.measure(uf2, "history48")
-	base, budget = firmware_size.BASE, firmware_size.BUDGETS["history48"]
+	verify_load_image(uf2, elf, firmware_size.BASE, firmware_size.BUDGETS["history48"])
+
+
+def verify_load_image(uf2, elf, base, budget):
+	# 呼出し側で対象ファミリー、ブロック形式、範囲と順序を検査済みの通常ページだけを受け取る。
+	if not uf2 or len(uf2) % 512:
+		raise ValueError('Expected complete UF2 pages')
 	if len(elf) < 52 or elf[:7] != b'\x7fELF\x01\x01\x01' or struct.unpack_from('<HH', elf, 16) != (2, 40):
 		raise ValueError('Expected executable little-endian ARM ELF32')
 	phoff, = struct.unpack_from('<I', elf, 28)

@@ -2,6 +2,7 @@
 """Pico SDKのnm出力から両コアの予約とヒープ範囲を検査する。"""
 import argparse
 from pathlib import Path
+import re
 
 SYMBOLS = ('__end__', '__HeapLimit', '__StackBottom', '__StackTop', '__StackOneBottom', '__StackOneTop')
 
@@ -13,7 +14,7 @@ def check(lines, minimum):
 		if not fields or fields[-1] not in SYMBOLS:
 			continue
 		name = fields[-1]
-		if name in values or len(fields) != 3 or fields[1].upper() == 'U':
+		if name in values or len(fields) != 3 or fields[1] not in ('A','B','D','N','R','T') or not re.fullmatch(r'[0-9a-fA-F]{8}', fields[0]):
 			raise ValueError(f'不正なシンボル: {name}')
 		values[name] = int(fields[0], 16)
 	missing = set(SYMBOLS) - values.keys()

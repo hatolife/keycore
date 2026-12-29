@@ -15,7 +15,8 @@ class RamTest(unittest.TestCase):
 		self.assertEqual(check(self.lines, self.minimum), dict(heap=262144, core0=4096, core1=4096))
 
 	def test_symbols(self):
-		for lines in ([], self.lines[:-1], self.lines * 2, ['U __end__'] + self.lines[1:]):
+		for lines in ([], self.lines[:-1], self.lines * 2, ['U __end__'] + self.lines[1:],
+				['2004_0000 A __end__'] + self.lines[1:], ['20040000 ? __end__'] + self.lines[1:]):
 			with self.assertRaises(ValueError):
 				check(lines, self.minimum)
 

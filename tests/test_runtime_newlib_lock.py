@@ -84,9 +84,10 @@ class RuntimeNewlibLockTest(unittest.TestCase):
 				p=root/path; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(text)
 			exe=root/'test'
 			cc=shlex.split(os.environ.get('CC','cc'))
-			subprocess.run(cc+['-std=c11','-D_XOPEN_SOURCE=700','-DPICO_RP2040=1','-O2','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),str(ROOT/'keycore/platform/rp2040/runtime_newlib_lock.c'),str(root/'test.c'),'-o',str(exe)],check=True)
-			self.assertEqual(subprocess.run([str(exe)],timeout=10).returncode,0)
-			self.assertEqual(subprocess.run([str(exe),'exception'],timeout=10).returncode,42)
+			for flags in (['-DPICO_RP2040=1'],['-DPICO_RP2350=1','-DKEYCORE_PICO2_EVALUATION=1']):
+				subprocess.run(cc+['-std=c11','-D_XOPEN_SOURCE=700',*flags,'-O2','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),str(ROOT/'keycore/platform/rp2040/runtime_newlib_lock.c'),str(root/'test.c'),'-o',str(exe)],check=True)
+				self.assertEqual(subprocess.run([str(exe)],timeout=10).returncode,0)
+				self.assertEqual(subprocess.run([str(exe),'exception'],timeout=10).returncode,42)
 
 
 if __name__ == '__main__':
