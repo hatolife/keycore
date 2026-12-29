@@ -2,6 +2,8 @@
 
 **現行FG16（8f55f6b）を33.13 mmで切断しないでください。** [単品Gerberの検査](../../docs/fg16-checks.md#全長版を切断したときの断線)でGNDと3V3の分断を確認しました。標準・LED付きの両方が対象です。全長のまま治具で評価してください。
 
+[33.13 mmの別製造案と裏面の復旧用接点](../../docs/fg16-short.md)は設計評価専用です。
+
 [KiCad](sss44.kicad_pro) · [回路図](sss44.kicad_sch) / [回路図SVG](schematic/sss44.svg) · [PCB](sss44.kicad_pcb) · [全層SVG](sss44-direct-layers.svg) / [高解像度PNG](sss44-direct-layers.png)
 
 **16 × 33.13 mmに短縮したRP2350SSを、表・裏のどちらにも平行実装できる2層キャリア。** 片側22キー、既存SS44のキー位置・130 × 80 mm外形・M2穴を保持。マトリクス、TRRS、電源、GNDを配線し、F.Cu/B.CuともGNDベタを保存済み。KiCad 10でDRC・未接続・回路図との不一致・ERCはいずれも0件。実物の取り付けと電源試験は未実施。

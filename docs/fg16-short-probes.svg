@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="830" viewBox="0 0 1120 830" role="img">
+<title>FG16 短縮評価案の裏面接点</title>
+<desc>USB側を上に、部品のない裏面から見る。左がJ3。上段の接点はTP1、下段は左からTP7、TP2、TP8。</desc>
+<rect width="1120" height="830" fill="#f4f7f6"/>
+<g font-family="Noto Sans CJK JP, sans-serif" fill="#142f37">
+<text x="46" y="44" font-size="16" font-weight="700" fill="#286c67">KEYCORE   /   FG16    •    16.00 × 33.13 mm    /    評価専用</text>
+<text x="46" y="94" font-size="34" font-weight="700">復旧用の接点　裏面から見た位置</text>
+<text x="1070" y="91" text-anchor="end" font-size="18" fill="#9a4222">全長版の切断は禁止</text>
+<path d="M46 117 H1074" stroke="#b0c2c2"/>
+<text x="220" y="155" font-size="17" font-weight="700" text-anchor="middle">USB側 ↑</text>
+<g transform="translate(92 176) scale(16)">
+<path d="M0 0 H3.4 V6.5 A.4 .4 0 0 0 4.2 6.5 H11.8 A.4 .4 0 0 0 12.6 6.5 V0 H16 V33.13 H0Z" fill="#173f42"/>
+<path d="M0 -1.6V-1H16V-1.6 M-1.8 0H-1.2V33.13H-1.8" fill="none" stroke="#6f8b8c" stroke-width=".08"/>
+<g font-size="1" font-weight="700" fill="#e3efec" text-anchor="middle">
+<text x="3.4" y="10">J3</text><text x="12.6" y="10">J2</text>
+<text x="8" y="16.5">裏面</text></g>
+<circle cx="15.00" cy="1.38" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.1 GP0</title></circle>
+<circle cx="15.00" cy="3.92" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.2 GP1</title></circle>
+<circle cx="15.00" cy="6.46" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.3 GP2</title></circle>
+<circle cx="15.00" cy="9.00" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.4 GP3</title></circle>
+<circle cx="15.00" cy="11.54" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.5 GP4</title></circle>
+<text x="12.6" y="14.37" font-size=".85" font-weight="700" text-anchor="middle" fill="#ffae76">3V3</text>
+<circle cx="15.00" cy="14.08" r=".595" fill="#f4f7f6" stroke="#ffae76" stroke-width=".18"><title>J2.6 3V3</title></circle>
+<text x="12.6" y="16.91" font-size=".85" font-weight="700" text-anchor="middle" fill="#8af3cf">GND</text>
+<circle cx="15.00" cy="16.62" r=".595" fill="#f4f7f6" stroke="#8af3cf" stroke-width=".18"><title>J2.7 GND</title></circle>
+<circle cx="15.00" cy="19.16" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.8 GP5</title></circle>
+<circle cx="15.00" cy="21.70" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.9 GP6</title></circle>
+<circle cx="15.00" cy="24.24" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.10 GP7</title></circle>
+<circle cx="15.00" cy="26.78" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.11 GP8</title></circle>
+<circle cx="15.00" cy="29.32" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.12 GP9</title></circle>
+<circle cx="15.00" cy="31.86" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J2.13 GP10</title></circle>
+<circle cx="1.00" cy="1.38" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.1 5V_SYS</title></circle>
+<circle cx="1.00" cy="3.92" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.2 GP29</title></circle>
+<circle cx="1.00" cy="6.46" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.3 GP28</title></circle>
+<circle cx="1.00" cy="9.00" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.4 GP27</title></circle>
+<circle cx="1.00" cy="11.54" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.5 GP26</title></circle>
+<circle cx="1.00" cy="14.08" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.6 GP24</title></circle>
+<circle cx="1.00" cy="16.62" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.7 GP23</title></circle>
+<text x="3.4" y="19.45" font-size=".85" font-weight="700" text-anchor="middle" fill="#8af3cf">GND</text>
+<circle cx="1.00" cy="19.16" r=".595" fill="#f4f7f6" stroke="#8af3cf" stroke-width=".18"><title>J3.8 GND</title></circle>
+<circle cx="1.00" cy="21.70" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.9 GP22</title></circle>
+<circle cx="1.00" cy="24.24" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.10 GP19</title></circle>
+<circle cx="1.00" cy="26.78" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.11 GP18</title></circle>
+<text x="3.4" y="29.61" font-size=".85" font-weight="700" text-anchor="middle" fill="#8af3cf">GND</text>
+<circle cx="1.00" cy="29.32" r=".595" fill="#f4f7f6" stroke="#8af3cf" stroke-width=".18"><title>J3.12 GND</title></circle>
+<circle cx="1.00" cy="31.86" r=".595" fill="#f4f7f6" stroke="#93aaa9" stroke-width=".18"><title>J3.13 GP15</title></circle>
+<rect x="10.46" y="26.10" width="1" height="1" fill="#93dccd"><title>TP1 SWCLK</title></rect>
+<rect x="9.19" y="27.37" width="1" height="1" fill="#9fc9ff"><title>TP2 SWDIO</title></rect>
+<rect x="7.92" y="27.37" width="1" height="1" fill="#ffbd97"><title>TP7 RUN</title></rect>
+<rect x="10.46" y="27.37" width="1" height="1" fill="#f9d56a"><title>TP8 USB_BOOT</title></rect>
+<rect x="7.12" y="25.36" width="5.2" height="3.75" rx=".28" stroke="white" stroke-width=".08" stroke-dasharray=".25 .15" fill="none"/>
+</g>
+<g font-size="16" fill="#415d64">
+<text x="220" y="739" text-anchor="middle">左上が原点。右が +X、下が +Y。</text>
+<text x="220" y="765" text-anchor="middle">単位 mm、実寸印刷用ではありません。</text>
+</g>
+<text x="426" y="158" font-size="19" font-weight="700">接点の拡大図</text>
+<text x="1070" y="158" text-anchor="end" font-size="16">1.00 mm 角　中心間隔 1.27 mm</text>
+<rect x="424" y="178" width="650" height="253" rx="11" fill="#173f42"/>
+<path d="M530 203V408 M651 203V408 M772 203V408 M449 247 H832 M449 368 H832" fill="none" stroke="#8bb2b5" stroke-dasharray="4 6"/>
+<g font-size="16" fill="#e8f3ef"><text x="882" y="240">部品面は下</text><text x="882" y="271">USB側は上</text>
+<text x="882" y="353">右端の縦2点は</text><text x="882" y="382">X座標が同じ</text></g>
+<g font-size="15" fill="#41616b" font-weight="700">
+<text x="437" y="470">番号</text><text x="560" y="470">信号</text><text x="887" y="470" text-anchor="end">X 中心</text><text x="1059" y="470" text-anchor="end">Y 中心</text></g>
+<rect x="723.80" y="199.50" width="95" height="95" fill="#93dccd"/>
+<g text-anchor="middle"><text x="771.30" y="243.00" font-size="20" font-weight="700">TP1</text>
+<text x="771.30" y="266.00" font-size="13" font-weight="700">SWCLK</text></g>
+<path d="M426 483 H1074" stroke="#c8d6d4"/>
+<rect x="436" y="495" width="15" height="15" fill="#93dccd"/>
+<g font-size="18" font-weight="500"><text x="464" y="509">TP1</text><text x="560" y="509">SWCLK</text>
+<text x="887" y="509" text-anchor="end">10.96</text><text x="1059" y="509" text-anchor="end">26.60</text></g>
+<rect x="603.15" y="320.15" width="95" height="95" fill="#9fc9ff"/>
+<g text-anchor="middle"><text x="650.65" y="363.65" font-size="20" font-weight="700">TP2</text>
+<text x="650.65" y="386.65" font-size="13" font-weight="700">SWDIO</text></g>
+<path d="M426 523 H1074" stroke="#c8d6d4"/>
+<rect x="436" y="535" width="15" height="15" fill="#9fc9ff"/>
+<g font-size="18" font-weight="500"><text x="464" y="549">TP2</text><text x="560" y="549">SWDIO</text>
+<text x="887" y="549" text-anchor="end">9.69</text><text x="1059" y="549" text-anchor="end">27.87</text></g>
+<rect x="482.50" y="320.15" width="95" height="95" fill="#ffbd97"/>
+<g text-anchor="middle"><text x="530.00" y="363.65" font-size="20" font-weight="700">TP7</text>
+<text x="530.00" y="386.65" font-size="13" font-weight="700">RUN</text></g>
+<path d="M426 563 H1074" stroke="#c8d6d4"/>
+<rect x="436" y="575" width="15" height="15" fill="#ffbd97"/>
+<g font-size="18" font-weight="500"><text x="464" y="589">TP7</text><text x="560" y="589">RUN</text>
+<text x="887" y="589" text-anchor="end">8.42</text><text x="1059" y="589" text-anchor="end">27.87</text></g>
+<rect x="723.80" y="320.15" width="95" height="95" fill="#f9d56a"/>
+<g text-anchor="middle"><text x="771.30" y="363.65" font-size="20" font-weight="700">TP8</text>
+<text x="771.30" y="386.65" font-size="13" font-weight="700">USB_BOOT</text></g>
+<path d="M426 603 H1074" stroke="#c8d6d4"/>
+<rect x="436" y="615" width="15" height="15" fill="#f9d56a"/>
+<g font-size="18" font-weight="500"><text x="464" y="629">TP8</text><text x="560" y="629">USB_BOOT</text>
+<text x="887" y="629" text-anchor="end">10.96</text><text x="1059" y="629" text-anchor="end">27.87</text></g>
+<path d="M426 644 H1074" stroke="#b0c2c2"/>
+<g font-size="16"><text x="428" y="679" font-weight="700">キャリア実装前に、試験個体で導通と復旧を確認してください。</text>
+<text x="428" y="709">GND は J2.7、J3.8、J3.12。J2.6 の 3V3 は電圧確認用です。</text>
+<text x="428" y="739">TP7 は RUN 直結、TP8 は R7 を介して QSPI_SS に接続します。</text>
+<text x="428" y="769">5 V を接点に印加しないでください。保護設定後の復旧は未検証です。</text></g>
+</g></svg>

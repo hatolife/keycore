@@ -1,6 +1,8 @@
-"""0115/0116。固定した単品Gerberから独立に切断前後の導通を照合する。"""
+"""0115/0116。固定した全長版と短縮試案のGerberから独立に切断前後の導通を照合する。"""
+import argparse
 from collections import defaultdict
 from hashlib import sha256
+from math import hypot
 from pathlib import Path
 import re
 from zipfile import ZipFile
@@ -20,7 +22,7 @@ def check(ok,reason):
 		raise ValueError(reason)
 
 
-def holes(lines):
+def holes(lines,short):
 	found = []
 	for line in lines:
 		if not line.startswith('X'):
@@ -29,13 +31,13 @@ def holes(lines):
 		points = [(float(x),-float(y)) for x,y in re.findall(r'X([\d.]+)Y(-[\d.]+)',line)]
 		check(len(points) in (1,2),'Plated drill')
 		found.append(tuple(sum(v)/len(points) for v in zip(*points)))
-	check(len(set(found))==len(found)==163,'127 vias and 36 plated pads')
+	check(len(set(found))==len(found)==(141 if short else 163),'Unexpected drill count')
 	return found
 
 
 def draw(lines,scale):
-	# KiCad 10.0.8の指定ZIP内の4銅層のみ。正極性、mm、絶対座標、直線と領域。
-	check({'%FSLAX46Y46*%','%MOMM*%','%LPD*%'}<=set(lines),'Gerber format')
+	# KiCad 10.0.8〜9の指定した4銅層のみ。正極性、mm、絶対座標、直線と領域。
+	check({'%FSLAX46Y46*%','%MOMM*%','%LPD*%','%TF.FilePolarity,Positive*%'}<=set(lines),'Gerber format')
 	image = Image.new('L',(17*scale,42*scale))
 	canvas = ImageDraw.Draw(image)
 	tools = {}
@@ -97,11 +99,9 @@ def draw(lines,scale):
 	return image,pads
 
 
-def inspect(archive,scale,levels=(90.78,83.13)):
-	def data(suffix):
-		name, = [n for n in archive.namelist() if n.endswith(suffix)]
-		return archive.read(name).decode('ascii').splitlines()
-	drills = [(round((x-49)*scale),round((y-49.5)*scale)) for x,y in holes(data('-PTH.drl'))]
+def inspect(data,scale,*,short=False):
+	levels = (83.13,) if short else (90.78,83.13)
+	drills = [(round((x-49)*scale),round((y-49.5)*scale)) for x,y in holes(data('-PTH.drl'),short)]
 	pins = defaultdict(dict)
 	contacts = defaultdict(lambda:defaultdict(set))
 	for layer in ('.gtl','.g1','.g2','.gbl'):
@@ -114,12 +114,21 @@ def inspect(archive,scale,levels=(90.78,83.13)):
 				if y<limit:
 					check(regions[y,x]!=0,'No annulus at hole centre')
 					contacts[level][x,y].add((layer,int(regions[y,x])))
+			if short:
+				check(not np.any(np.asarray(image)[limit:]),'Copper beyond short outline')
 			if layer=='.gtl':
-				check(len(pads)==254,'Front pads')
-				for ref,(net,x,y) in pads.items():
-					if y<limit:
-						check(regions[y,x]!=0,'Empty pad')
-						pins[level][ref] = (net,(layer,int(regions[y,x])))
+				check(len(pads)==(232 if short else 254),'Front pads')
+			for ref,(net,x,y) in pads.items():
+				if y>=limit:
+					continue
+				check(regions[y,x]!=0,'Empty pad')
+				node = layer,int(regions[y,x])
+				if ref in pins[level]:
+					check(pins[level][ref][0]==net and node in contacts[level][x,y],'PTH inconsistency')
+				elif layer=='.gtl' or (short and layer=='.gbl' and ref.startswith('TP')):
+					pins[level][ref] = (net,node)
+				else:
+					raise ValueError('Unexpected pad '+ref)
 			del regions
 	for level in levels:
 		parent = {}
@@ -141,15 +150,93 @@ def inspect(archive,scale,levels=(90.78,83.13)):
 		broken = [sorted(components[c]) for net,nodes in nets.items() if len(nodes)>1
 			for c in sorted(nodes,key=lambda c:len(components[c]))[:-1]]
 		print('Gerber',1000/scale,'um/pixel',level,'mm',len(pins[level]),'pads',sorted(broken))
-		check(sorted(broken)==([['C22.2','C8.2','D2.2'],['C9.1','D2.4']] if level==83.13 else []),
+		check(sorted(broken)==([['C22.2','C8.2','D2.2'],['C9.1','D2.4']] if not short and level==83.13 else []),
 			'Unexpected connected components')
 
 
-if __name__=='__main__':
+		check(len(pins[level])==(236 if level==83.13 else 254),'Missing Gerber terminals')
+		if short:
+			for ref,net in {'TP1.1':'SWCLK','TP2.1':'SWDIO','TP7.1':'RUN','TP8.1':'USB_BOOT'}.items():
+				check(pins[level][ref][0]==net,'Back-side recovery contact')
+
+
+def openings(lines):
+	# マスクは負極性ファイル中の開口、ペーストは正極性。いずれも指定版はフラッシュだけ。
+	tools = {}
+	ref = None
+	check('%LPD*%' in lines and '%LPC*%' not in lines and 'G36*' not in lines,'Expected flashes only')
+	for line in lines:
+		if m:=re.fullmatch(r'%ADD(\d+)(R|O|RoundRect),(.+)\*%',line):
+			args = [float(s) for s in m[3].split('X')]
+			if m[2]=='RoundRect':
+				check(args[-1]==0,'Rotated aperture')
+				r = args[0]
+				w,h = (max(map(abs,args[i:9:2]))+r for i in (1,2))
+			else:
+				w,h = (v/2 for v in args)
+				r = 0 if m[2]=='R' else min(w,h)
+			tools[m[1]] = w,h,r
+		elif m:=re.fullmatch(r'D(\d+)\*',line):
+			shape = tools[m[1]]
+		elif line.startswith('%TO.C,'):
+			ref = line[6:-2]
+		elif line=='%TD*%':
+			ref = None
+		elif line.startswith('X'):
+			m = re.fullmatch(r'X(\d+)Y-(\d+)D03\*',line)
+			check(m and ref,'Unrecognised opening')
+			yield ref,int(m[1])/1e6,int(m[2])/1e6,*shape
+
+
+def clearance(data):
+	drill = data('-PTH.drl')
+	check('T1C0.200' in drill,'Via diameter')
+	vias = [tuple(map(float,m.groups())) for line in drill[drill.index('T1')+1:drill.index('T3')]
+		if (m:=re.fullmatch(r'X([\d.]+)Y-([\d.]+)',line))]
+	check(len(vias)==111,'Via count')
+	for suffix,expected in (('.gts',232),('.gbs',34),('.gtp',211)):
+		lines = data(suffix)
+		sign = 'Positive' if suffix=='.gtp' else 'Negative'
+		check(f'%TF.FilePolarity,{sign}*%' in lines,'Polarity')
+		aps = list(openings(lines))
+		check(len(aps)==expected,'Unexpected mask or paste openings')
+		results = []
+		for ref,x,y,w,h,r in aps:
+			for a,b in vias:
+				gap = hypot(max(0,abs(x-a)-w+r),max(0,abs(y-b)-h+r))-r-.1
+				results.append((gap,ref,x,y,a,b))
+		gap,ref,x,y,a,b = min(results)
+		print(f'{suffix} {expected} apertures, min drill gap {gap:.6f} mm at {ref} ({x}, {y}) via ({a}, {b})')
+		check(gap>=.100-1e-9,'Short layout drill margin regression')
+		if suffix=='.gtp':
+			check(sum(ref=='D2' for ref,*_ in aps)==4,'Raw paste must include D2')
+			for ref in ('C18','U3'):
+				print(ref,'minimum paste gap',round(min(g for g,name,*_ in results if name==ref),6))
+
+
+def main():
+	parser = argparse.ArgumentParser(description=__doc__)
+	parser.add_argument('--short',type=Path,help='temporary KiCad exports of the 33.13 mm evaluation only')
+	args = parser.parse_args()
+	if args.short:
+		def generated(suffix):
+			name, = args.short.glob('fg16-33-evaluation*'+suffix)
+			return name.read_text('ascii').splitlines()
+		clearance(generated)
+		for scale in (100,200):
+			inspect(generated,scale,short=True)
+		return
 	check(sha256((CAM/ZIP).read_bytes()).hexdigest()==SHA,'Recheck CAM source')
 	with ZipFile(CAM/ZIP) as archive, ZipFile(CAM/'led-fitted'/ZIP.replace('-Gerber','-D2-fitted-Gerber')) as led:
 		for name in archive.namelist():
 			if name.endswith(('.gtl','.g1','.g2','.gbl','-PTH.drl')):
 				check(archive.read(name)==led.read(name),'D2 copper or drill differs')
+		def full(suffix):
+			name, = [n for n in archive.namelist() if n.endswith(suffix)]
+			return archive.read(name).decode('ascii').splitlines()
 		for scale in (100,200):
-			inspect(archive,scale)
+			inspect(full,scale)
+
+
+if __name__=='__main__':
+	main()

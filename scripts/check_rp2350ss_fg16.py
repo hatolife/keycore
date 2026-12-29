@@ -73,7 +73,7 @@ def netlist(path, expected, counts):
 	return parts,nets
 
 
-def check_interface(module,carrier,table):
+def check_interface(module,carrier,table,*,short=False):
 	# 回路図のcol_1〜6 / row_1〜4は、端子表・ファームウェアでは0始まり。
 	pins = {'SPLIT_DATA':10,**{'ROW'+str(i):v for i,v in enumerate((23,22,18,15))},
 		**{'COL'+str(i):v for i,v in enumerate((24,4,3,2,29,0))}}
@@ -104,7 +104,7 @@ def check_interface(module,carrier,table):
 			'D%d.1'%i in carrier['row_%d'%((i-1)//6+1)] and
 			carrier['Net-(D%d-A)'%i]=={'D%d.2'%i,'SW%d.2'%i}, 'Matrix change at SW%d'%i)
 	for name,nodes in {'SE_ENA':'R17.2 U1.27 U3.11','SE_SDA':'R12.2 U1.32 U3.9',
-			'SE_SCL':'R13.2 U1.33 U3.10','SE_VCC':'C20.1 C21.1 U3.15 U3.18',
+			'SE_SCL':'R13.2 U1.33 U3.10','SE_VCC':'U3.15 U3.18' if short else 'C20.1 C21.1 U3.15 U3.18',
 			'VBUS_SENSE':'C26.1 R10.1 R9.2 U1.37'}.items():
 		require(module[name]==set(nodes.split()), 'Dedicated net '+name)
 	require({'U3.12','C19.1','R12.1','R13.1','R17.1'}<=module['3V3'] and

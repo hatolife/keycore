@@ -2,6 +2,8 @@
 
 **現行FG16（8f55f6b）を33.13 mmで切断しないでください。** [単品Gerberの検査](../../../docs/fg16-checks.md#全長版を切断したときの断線)でGNDと3V3の分断を確認しました。標準・LED付きの両方が対象です。全長のまま治具で評価してください。
 
+[33.13 mmの別製造案と裏面の復旧用接点](../../../docs/fg16-short.md)は設計評価専用です。
+
 **PCB図はこの1組のみ**：[SVG](RP2350ss-FG-16mm-direct-layers.svg) / [高解像度PNG](RP2350ss-FG-16mm-direct-layers.png)。左から、部品付きTop Assembly、A、B、C、D。配線名とパッド番号・ネット名、保存した実際の銅箔ベタを表示。A・B・DはGND、Cは3.3 V、Top AssemblyはAのベタを重ねる。破線は配線・銅箔などの禁止領域。
 
 同じ名前で上書きするには、親フォルダで `/usr/bin/python3 render-direct-labels.py --variant 16mm --png` を実行する。PNGはSVGから幅4800 pxで書き出す。回路図は[注釈付き回路図の更新手順](annotated/README.md)で再生成する。
