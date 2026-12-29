@@ -1,8 +1,7 @@
 // 一時ファイルにだけ試験鍵と1回分のI²C入出力を保存する。実デバイスとの通信経路は持たない。
 #include "../se050_applet.hpp"
 #include "../se050_t1_peer.hpp"
-#include "../se050_steps.hpp"
-#include "../se050_device_fixture.hpp"
+#include "../element_steps.hpp"
 #include <cstdio>
 
 int main(){
@@ -26,7 +25,7 @@ int main(){
 	peer.observe=[&](bool input,Byte b){ trace.push_back(input?1:0); trace.push_back(b); };
 	Authority authority;
 	Se050T1Element<Peer> connection(peer);
-	CHECK(link.evaluate(connection,rng,[&](auto& d){ return exercise(d,authority); }));
+	CHECK(link.evaluate(connection,rng,[&](auto& d){ return exerciseRegistered(d,authority,keys,input.data()); }));
 	CHECK(trace.size()==2*1668 && peer.halted && peer.frames==20 && !peer.ena);
 	auto* out=std::fopen("fixture.bin","wbx");
 	CHECK(out);

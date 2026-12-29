@@ -44,7 +44,7 @@ struct RootPage {
 class DeviceKeys {
 	using Key=SecretBuffer<32>;
 	using Byte=std::uint8_t;
-	enum class Use:Byte { Confirm=1, Owner, Tls, Log, Verifier, Se050 };
+	enum class Use:Byte { Confirm=1, Owner, Tls, Log, Verifier, Se050, ElementTable };
 	enum class State { Fresh, Starting, Ready, Busy, Stopped };
 	State state_=State::Fresh;
 	DeviceEnrollment identity_{};
@@ -186,6 +186,7 @@ public:
 
 	// 専用チップ用の認証鍵はse050_device.hppの通信処理だけで展開する。
 	template<class Control> class ElementLink;
+	template<class Rng> class ElementLog;
 
 	class LogAuth {
 		DeviceKeys& keys_;

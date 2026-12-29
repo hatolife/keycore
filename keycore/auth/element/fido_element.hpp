@@ -83,6 +83,17 @@ template<class Driver,class Authority> class FidoElement {
 		return sample.trusted && !sample.settings && sample.usbGeneration==request_.usbGeneration &&
 			sample.now-start_<timeout_ && authority_.allows(request_) && !cancelled_;
 	}
+	// 前後の台帳検査は再確認だけを行う。チップへの実行許可は共有する一回分に限る。
+	struct Permission {
+		FidoElement& owner;
+		bool& checked;
+		bool& granted;
+		bool valid() const{ return owner.permitted(owner.authority_.input()); }
+		bool operator()() const{
+			if(checked){ granted=false; return false; }
+			checked=true; granted=valid(); return granted;
+		}
+	};
 	bool begin(ElementRequest request,std::uint32_t timeout){
 		if(state_!=State::Idle || !request.handle.key.valid() || !timeout || timeout>=0x80000000u){ return false; }
 		state_=State::Busy; cancelled_=false;
@@ -135,10 +146,7 @@ public:
 		if(presence_.event()==PresenceEvent::Waiting){ state_=State::Waiting; return R::Waiting; }
 		if(!presence_.take(sample.now,sample.usbGeneration,sample.settings)){ return finish(R::Denied); }
 		bool checked=false, granted=false;
-		auto guard=[&](){
-			if(checked){ granted=false; return false; }
-			checked=true; granted=permitted(authority_.input()); return granted;
-		};
+		const Permission guard{*this,checked,granted};
 		ElementOutput result{};
 		R success=R::Fault;
 		// 要求は承認開始時のコピーを使う。通信結果不明時や実行中の失効時は再送・出力を禁止する。

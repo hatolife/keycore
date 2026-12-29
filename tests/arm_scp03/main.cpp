@@ -3,8 +3,7 @@
 #define CHECK(x) do { if(!(x)){ report("failed_check",__LINE__); finish(1); } }while(false)
 #define REQUIRE CHECK
 #include "../arm_common/pool.hpp"
-#include "../se050_steps.hpp"
-#include "../se050_device_fixture.hpp"
+#include "../element_steps.hpp"
 
 extern "C" const std::uint8_t _binary_fixture_bin_start[],_binary_fixture_bin_end[];
 extern "C" volatile std::uint32_t stack_bottom[4096];
@@ -80,7 +79,7 @@ bool evaluate(bool lose,Word failAt){
 	Port port; Authority authority;
 	port.lose=lose;
 	Se050T1Element<Port> access(port);
-	const bool ok=link.evaluate(access,rng,[&](auto& driver){ return exercise(driver,authority); });
+	const bool ok=link.evaluate(access,rng,[&](auto& driver){ return exerciseRegistered(driver,authority,keys,fixture); });
 	CHECK(port.halted && !port.poweredUp && port.pulses==2 && !fresh && !pool.live);
 	CHECK(std::all_of(pool.heap,pool.heap+sizeof(pool.heap),[](Byte b){ return !b; }));
 	if(!failAt){ CHECK(port.offset==ClockCount); }
@@ -103,6 +102,7 @@ extern "C" void test(){
 	report("i2c_bytes",ClockCount);
 	report("stack_bytes",stack);
 	report("session_bytes",sizeof(Se050AesSession));
+	report("registry_bytes",sizeof(Registry));
 	report("pool_peak_bytes",pool.peak*Pool::Unit);
 	report("pool_extent_bytes",pool.extent*Pool::Unit);
 	report("allocation_calls",successCalls);

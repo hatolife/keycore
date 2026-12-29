@@ -1,5 +1,6 @@
 #pragma once
 #include "device_keys.hpp"
+#include "../../auth/element/element_registry.hpp"
 #include "se050_t1_element.hpp"
 
 namespace keycore { namespace rp2350 {
@@ -18,6 +19,44 @@ struct Se050Registration {
 inline bool operator==(const Se050Registration& a,const Se050Registration& b){
 	return a.identity==b.identity && a.version==b.version && a.image.bytes==b.image.bytes;
 }
+
+// 暗号化とアンカー用MACの鍵を分け、RP・資格情報のハッシュもFlashには平文で保存しない。
+template<class Rng> class DeviceKeys::ElementLog {
+	template<class,class,class> friend class keycore::ElementRegistry;
+	DeviceKeys& keys_;
+	const AnchorScope scope_;
+	Rng& rng_;
+	bool bound(const AnchorScope& s) const{
+		return scope_==s && s.valid() && s.purpose==AnchorPurpose::Element && keys_.state_==State::Ready &&
+			s.device==keys_.identity_.device && s.key==keys_.identity_.key && s.generation==keys_.identity_.generation;
+	}
+	VaultDataBinding binding() const{ return {scope_.device,scope_.object,scope_.generation}; }
+	template<std::size_t N> bool protect(VaultDataImage<N>& out,const SecretBuffer<N>& plain){
+		if(!bound(scope_) || !keys_.begin()){ return false; }
+		Key key;
+		VaultMbedTlsAead aead;
+		// outは確定前の作業領域。大きな候補の二重コピーを避ける。
+		return keys_.end(derive(key,keys_.master_,Use::ElementTable,scope_.device,scope_.object,scope_.generation) &&
+			sealVaultData(out,binding(),key,plain,aead,rng_));
+	}
+	template<std::size_t N> bool recover(SecretBuffer<N>& plain,const VaultDataImage<N>& sealed){
+		plain.clear();
+		if(!bound(scope_) || !keys_.begin()){ return false; }
+		Key key;
+		VaultMbedTlsAead aead;
+		if(!keys_.end(derive(key,keys_.master_,Use::ElementTable,scope_.device,scope_.object,scope_.generation) &&
+			vault_data_detail::openScratch(plain,binding(),key,sealed.bytes.data(),sealed.bytes.size(),aead))){
+			plain.clear();
+			return false;
+		}
+		return true;
+	}
+public:
+	ElementLog(DeviceKeys& keys,const AnchorScope& scope,Rng& rng):keys_(keys),scope_(scope),rng_(rng){}
+	bool mac(const Byte* data,std::size_t n,Byte* out){
+		return bound(scope_) && keys_.mac(scope_,data,n,out);
+	}
+};
 
 // Secure側の1接続専用。暗号化した通信鍵を復元できるのは認証セッションだけ。
 // Controlは登録情報と鍵世代・失効、起動と分離の維持を毎回照合し、一度の失効も見逃さない。

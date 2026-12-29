@@ -3,7 +3,7 @@
 
 namespace keycore {
 // 0092。アンカーは個体・認証鍵・鍵世代・用途・対象領域の組に対して一意に製造登録する。
-enum class AnchorPurpose:std::uint8_t { Owner=1, Oath, Vault, Attempts, Presence, Recovery, Client };
+enum class AnchorPurpose:std::uint8_t { Owner=1, Oath, Vault, Attempts, Presence, Recovery, Client, Element };
 using AnchorId=std::array<std::uint8_t,16>;
 struct AnchorScope {
 	AnchorId device{}, key{};
@@ -11,7 +11,7 @@ struct AnchorScope {
 	AnchorPurpose purpose{};
 	bool valid() const{
 		return device!=AnchorId{} && key!=AnchorId{} && generation && object &&
-			purpose>=AnchorPurpose::Owner && purpose<=AnchorPurpose::Client;
+			purpose>=AnchorPurpose::Owner && purpose<=AnchorPurpose::Element;
 	}
 };
 inline bool operator==(const AnchorScope& a,const AnchorScope& b){
@@ -96,11 +96,12 @@ public:
 
 	// 直近の認証済み応答で不足が判明していれば、非現用Flashの消去も始めない。
 	// 事前の残量確認に認可や確定効果はない。比較交換の直前にも検査する。
-	bool hasCommitCapacity() const{
-		return state_==State::Ready && remaining_>1 && current_.revision<UINT32_MAX;
+	bool hasCommitCapacity(std::uint32_t count=1) const{
+		return state_==State::Ready && count && remaining_>count && count<=UINT32_MAX-current_.revision;
 	}
 
-	template<class Guard> OwnerAnchorWrite replace(const OwnerAnchor& before,const OwnerAnchor& after,Guard guard){
+	// 要求と応答の領域をFlash書込み側の大きなフレームへインライン展開しない。
+	template<class Guard> [[gnu::noinline]] OwnerAnchorWrite replace(const OwnerAnchor& before,const OwnerAnchor& after,Guard guard){
 		using W=OwnerAnchorWrite;
 		if(state_!=State::Ready){ return W::Failed; }
 		if(!(before==current_)){ return W::Conflict; }

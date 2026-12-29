@@ -1,15 +1,15 @@
 #include "se050_applet.hpp"
 #include "se050_t1_peer.hpp"
-#include "se050_steps.hpp"
-#include "se050_device_fixture.hpp"
+#include "element_steps.hpp"
 
 namespace {
 struct Test {
+	const Byte* fixture;
 	DeviceKeys keys;
 	Control control;
 	Source source;
 	Peer port;
-	explicit Test(const Byte* input){
+	explicit Test(const Byte* input):fixture(input){
 		CHECK(startDevice(input,keys,control));
 		source.secret.assign(input+SealedBytes,input+SealedBytes+16);
 		port.selected=profile().version;
@@ -53,7 +53,7 @@ struct Test {
 			}
 			return response;
 		};
-		auto visit=[&](auto& driver){ return exercise(driver,authority); };
+		auto visit=[&](auto& driver){ return exerciseRegistered(driver,authority,keys,fixture); };
 		const bool ok=link.evaluate(access,rng,visit);
 		CHECK(!link.evaluate(access,rng,visit));
 		if(ok){

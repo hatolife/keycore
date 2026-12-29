@@ -18,6 +18,7 @@ struct Se050Capacity {
 // 平文I2C、未認証の応答、異なるセッションへの自動再接続は禁止する。
 template<class Wire> class Se050P256 {
 	template<class,class> friend class FidoElement;
+	template<class,class> friend class RegisteredElement;
 	Wire& wire_;
 	const Se050Profile profile_;
 	bool attempted_=false, ready_=false, failed_=false, full_=true;
@@ -45,11 +46,19 @@ template<class Wire> class Se050P256 {
 		if(response.data[response.size]!=0x90 || response.data[response.size+1]!=0){ return fail(); }
 		return true;
 	}
-	bool absent(std::uint32_t object){
+	bool exists(std::uint32_t object,bool& present){
 		Byte command[]={0x80,0x04,0x00,0x27,6,0x41,4,0,0,0,0,0};
 		id(command+7,object);
 		Response response;
-		return exchange(command,response) && response.tlv(1) && response.data[2]==2;
+		if(!exchange(command,response) || !response.tlv(1) || (response.data[2]!=1 && response.data[2]!=2)){
+			return fail();
+		}
+		present=response.data[2]==1;
+		return true;
+	}
+	bool absent(std::uint32_t object){
+		bool present=true;
+		return exists(object,present) && !present;
 	}
 	bool publicPoint(std::uint32_t object,ElementPoint& point){
 		Byte command[]={0x80,0x02,0x00,0x26,6,0x41,4,0,0,0,0,0};
