@@ -193,7 +193,8 @@ def main():
 		manufacturing(work,module[0])
 		run(work,sys.executable,CARRIER/'verify_pair.py','--carrier',work/'carrier/sss44.kicad_pcb',
 			'--module',work/(BASE+'.kicad_pcb'))
-		print('PASS: KiCad',version,'FG16 / SSS44, interface, CAM source and both BOM/CPL sets')
+		print('PASS: KiCad',version,'full-length FG16 / SSS44, interface, CAM source and both BOM/CPL sets')
+		run(work,sys.executable,ROOT/'scripts/check_fg16_cut.py')
 
 
 if __name__=='__main__':
