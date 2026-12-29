@@ -14,4 +14,8 @@ for cxx in g++ clang++; do
 		-fsanitize=address,undefined -fno-sanitize-recover=all -I"$MBEDTLS_DIR/include" \
 		"$root/tests/se050.cpp" "$MBEDCRYPTO_LIB" -lcrypto -o "$work/test"
 	"$work/test"
+	"$cxx" -std=c++14 -Wall -Wextra -Werror -pedantic -fno-omit-frame-pointer -fno-pie -no-pie \
+		-fsanitize=address,undefined -fno-sanitize-recover=all -I"$MBEDTLS_DIR/include" \
+		"$root/tests/se050_bus.cpp" "$MBEDCRYPTO_LIB" -o "$work/bus"
+	"$work/bus"
 done

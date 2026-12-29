@@ -1,0 +1,14 @@
+#include <se050_fg16.hpp>
+
+// リンク検査専用。外から渡されたポインタや長さを使わず、mainからも呼ばない。
+extern "C" bool keycore_se050_bus_probe(){
+	keycore::Se050Fg16 port;
+	using Bus=keycore::Se050Bus<keycore::Se050Fg16>;
+	Bus bus(port);
+	Bus::Buffer bytes;
+	const auto session=bus.powerCycle();
+	const bool ok=session && bus.receive(session,bytes,2) && bus.send(session,bytes.data(),2);
+	bus.close(session);
+	return ok;
+}
+int main(){ return 0; }
