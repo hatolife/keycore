@@ -642,7 +642,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "Astra:SE051C2"
+	(footprint "Astra:SE050C1"
 		(layer "F.Cu")
 		(uuid "0f6c46d8-0217-457a-b92f-e195115f0cf5")
 		(at 60.3 80.82 180)
@@ -658,7 +658,7 @@
 				)
 			)
 		)
-		(property "Value" "SE051C2HQ1/Z01XDZ"
+		(property "Value" "SE050C1HQ1/Z01SCZ"
 			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
@@ -670,7 +670,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.nxp.com/docs/en/data-sheet/SE051.pdf"
+		(property "Datasheet" "https://www.nxp.com/docs/en/data-sheet/SE050.pdf"
 			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
