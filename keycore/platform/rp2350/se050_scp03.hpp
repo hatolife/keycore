@@ -39,7 +39,7 @@ public:
 		}){}
 	Se050AesSession(const Se050AesSession&)=delete;
 	Se050AesSession& operator=(const Se050AesSession&)=delete;
-	~Se050AesSession(){ close(); }
+	~Se050AesSession(){ busy_=false; close(); }
 	bool open();
 	bool authenticated(const ElementIdentity& id,const std::array<Byte,16>& session);
 	void close();

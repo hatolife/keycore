@@ -18,4 +18,7 @@ target_link_options(probe PRIVATE "-Wl,-u,keycore_se050_bus_probe,-u,keycore_iso
 set_source_files_properties(link.cpp PROPERTIES COMPILE_OPTIONS "-mcmse;-fstack-usage;-Wstack-usage=2048;-Wall;-Wextra;-Werror")
 if(DEFINED NXP_SOURCE)
 	add_subdirectory(../nxp_t1 nxp)
+	if(KEYCORE_NXP_SCP03)
+		add_subdirectory(../nxp_scp03 scp03)
+	endif()
 endif()

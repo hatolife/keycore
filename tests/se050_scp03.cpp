@@ -1,4 +1,6 @@
 #include "se050_applet.hpp"
+#include "se050_t1_peer.hpp"
+#include "../keycore/platform/rp2350/se050_t1_element.hpp"
 
 #include <mbedtls/aes.h>
 #include <mbedtls/cmac.h>
@@ -20,19 +22,11 @@ int __wrap_mbedtls_aes_crypt_cbc(mbedtls_aes_context* ctx,int mode,std::size_t n
 }
 
 namespace {
-template<class Endpoint> bool run(Endpoint& port,Source& source,Authority& authority){
-	const auto p=profile();
-	Se050AesSession session(port,source,p);
-	CHECK(!session.authenticated(p.identity,p.session));
-	if(!session.open()){ return false; }
-	CHECK(!session.open() && session.authenticated(p.identity,p.session));
-	auto wrong=p; wrong.session[0]^=1; wrong.identity.epoch++;
-	CHECK(!session.authenticated(wrong.identity,p.session) && !session.authenticated(p.identity,wrong.session));
-	Se050P256<Se050AesSession> driver(session,p);
+bool exercise(Se050P256<Se050AesSession>& driver,Authority& authority){
 	Se050Capacity capacity;
 	if(!driver.probe(capacity)){ CHECK(!capacity.bytes); return false; }
 	CHECK(capacity.saturated && capacity.bytes==0x7fff);
-	FidoElement<decltype(driver),Authority> service(driver,authority,{PresenceMode::Key,1,0},1);
+	FidoElement<Se050P256<Se050AesSession>,Authority> service(driver,authority,{PresenceMode::Key,1,0},1);
 	ElementOutput out;
 	auto approve=[&](){
 		for(unsigned k:{0,0,1,1,0,0}){
@@ -58,6 +52,18 @@ template<class Endpoint> bool run(Endpoint& port,Source& source,Authority& autho
 	CHECK(service.beginDelete(authority.registered,1000));
 	if(approve()!=R::Deleted){ return false; }
 	CHECK(clear(out));
+	return true;
+}
+template<class Endpoint> bool run(Endpoint& port,Source& source,Authority& authority){
+	const auto p=profile();
+	Se050AesSession session(port,source,p);
+	CHECK(!session.authenticated(p.identity,p.session));
+	if(!session.open()){ return false; }
+	CHECK(!session.open() && session.authenticated(p.identity,p.session));
+	auto wrong=p; wrong.session[0]^=1; wrong.identity.epoch++;
+	CHECK(!session.authenticated(wrong.identity,p.session) && !session.authenticated(p.identity,wrong.session));
+	Se050P256<Se050AesSession> driver(session,p);
+	if(!exercise(driver,authority)){ return false; }
 	session.close();
 	CHECK(!session.authenticated(p.identity,p.session));
 	return true;
@@ -142,6 +148,78 @@ void profiles(){
 	std::cout<<"14 identity and handshake limits, 7 reentry or expiry cases PASS\n";
 }
 }
+namespace {
+struct Chain {
+	Source source;
+	Applet app{source};
+	Peer port;
+	Authority authority;
+	Se050T1Element<Peer> access{port};
+	Chain(){
+		port.selected=profile().version;
+		port.session=[this](const Bytes& request){
+			++app.transfers;
+			return app.evaluate(request);
+		};
+	}
+	bool run(std::uint32_t delay=0){
+		const bool ok=access.evaluate(profile(),source,[this,delay](auto& d){
+			port.now+=delay; return exercise(d,authority);
+		});
+		CHECK(port.halted && !port.ena && port.pulses==2 && port.frames<=20);
+		return ok;
+	}
+};
+void integrated(){
+	Chain full;
+	CHECK(full.run());
+	CHECK(full.port.frames==20 && full.port.transactions==80 && full.port.pending.empty() && full.source.calls==1);
+	CHECK(full.port.clocks==1668);
+	for(unsigned offset=1;offset<=full.port.clocks;++offset){
+		Chain stopped;
+		stopped.port.failAt=offset;
+		CHECK(!stopped.run() && stopped.port.clocks==offset);
+		CHECK(stopped.app.wire.generateCount<=1 && stopped.app.wire.signCount<=1 && stopped.app.wire.deleteCount<=1);
+	}
+	unsigned faults=0;
+	for(unsigned frame=3;frame<20;++frame){
+		for(auto error:{Peer::Crc,Peer::Node,Peer::Sequence,Peer::Length,Peer::Retry,Peer::Wtx,Peer::Chain,Peer::Timeout,Peer::Status}){
+			Chain bad;
+			bad.port.target=frame;
+			bad.port.error=error;
+			CHECK(!bad.run() && bad.port.frames==frame+1);
+			++faults;
+		}
+	}
+	Chain nested,waiting,expired,wrong;
+	keycore::Se050T1Probe<Peer> other(nested.port);
+	unsigned attempts=0;
+	waiting.port.enter=[&](){
+		++attempts;
+		CHECK(!other.check(profile().version));
+		CHECK(!nested.access.evaluate(profile(),nested.source,[](auto&){ CHECK(false); return true; }));
+	};
+	CHECK(waiting.run(2000000) && attempts==waiting.port.clocks+2 && !nested.port.pulses);
+	CHECK(!expired.run(30000000) && expired.port.frames==7 && !expired.app.wire.calls);
+	wrong.port.selected[1]^=1;
+	CHECK(!wrong.run() && !wrong.source.calls && !wrong.app.transfers);
+	Chain lost;
+	CHECK(!lost.access.evaluate(profile(),lost.source,[&](auto& d){
+		lost.port.ena=false;
+		Se050Capacity capacity;
+		CHECK(!d.probe(capacity) && !capacity.bytes);
+		return true;
+	}) && lost.port.frames==7 && lost.port.halted);
+	Chain thrown,next;
+	try{
+		thrown.access.evaluate(profile(),thrown.source,[](auto&)->bool{ throw 17; });
+		CHECK(false);
+	}catch(int n){ CHECK(n==17); }
+	CHECK(thrown.port.halted && !thrown.port.ena && thrown.port.pulses==2 && next.run());
+	std::cout<<"FG16 NXP T=1 + AESKey: 20 frames, "<<full.port.clocks<<" I2C byte cuts, "
+		<<faults<<" frame errors, "<<attempts<<" nested attempts, timeout and version PASS\n";
+}
+}
 int main(){
 	Source source; Applet app(source); Authority a;
 	CHECK(run(app,source,a));
@@ -156,5 +234,5 @@ int main(){
 	}
 	failAt=0;
 	std::cout<<count<<" CMAC/CBC failures PASS\n";
-	failures(); profiles();
+	failures(); profiles(); integrated();
 }

@@ -12,9 +12,17 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 set --
 symbols='keycore_se050_bus_probe keycore_isolation_probe mbedtls_platform_zeroize'
-if [ -n "${NXP_PLUG_TRUST_DIR:-}" ]; then
+if [ "${KEYCORE_NXP_SCP03:-0}" = 1 ]; then
+	: "${NXP_PLUG_TRUST_DIR:?NXP source required for SCP03}"
+	python3 scripts/stage_nxp_scp03.py "$NXP_PLUG_TRUST_DIR" "$work/nxp-stage"
+	set -- -DKEYCORE_NXP_SCP03=ON
+	symbols="$symbols keycore_se050_scp03_probe nxScp03_AuthenticateChannel se05x_Transform_scp se05x_DeCrypt"
+	symbols="$symbols mbedtls_cipher_cmac mbedtls_aes_crypt_cbc mbedtls_ct_memcmp"
+elif [ -n "${NXP_PLUG_TRUST_DIR:-}" ]; then
 	python3 scripts/stage_nxp_t1.py "$NXP_PLUG_TRUST_DIR" "$work/nxp-stage"
-	set -- "-DNXP_SOURCE=$work/nxp-stage"
+fi
+if [ -n "${NXP_PLUG_TRUST_DIR:-}" ]; then
+	set -- "$@" "-DNXP_SOURCE=$work/nxp-stage"
 	symbols="$symbols keycore_se050_t1_probe axI2CRead axI2CWrite phNxpEseProto7816_Transceive"
 fi
 cmake "$@" -S tests/fg16 -B "$work" -G Ninja -DCMAKE_BUILD_TYPE=Release -DEVALUATION="$evaluation" \
@@ -31,6 +39,14 @@ if [ -n "${NXP_PLUG_TRUST_DIR:-}" ]; then
 	arm-none-eabi-nm -u "$work/nxp/libnxp_t1.a" > "$work/references"
 	if grep -Eq ' U (malloc|calloc|free|realloc|printf|puts|nxLog|vprintf|fprintf|__assert_func|__gxx_personality|__cxa_throw)' "$work/references"; then
 		printf 'Unexpected diagnostic or allocator dependency in NXP transport\n' >&2; exit 1
+	fi
+fi
+if [ "${KEYCORE_NXP_SCP03:-0}" = 1 ]; then
+	arm-none-eabi-nm -A -u "$work/scp03/libnxp_scp03.a" > "$work/scp-references"
+	if grep -Eq ' U (printf|puts|nxLog|vprintf|fprintf|fwrite|malloc|calloc|realloc|free|__assert_func|__gxx_personality|__cxa_throw)' "$work/scp-references" ||
+		grep -Eq '[.]c[.]o: +U memcmp$' "$work/scp-references" ||
+		[ "$(grep -Ec '[.]c[.]o: +U mbedtls_ct_memcmp$' "$work/scp-references")" -ne 2 ]; then
+		printf 'Unexpected dependency in SCP03 session\n' >&2; exit 1
 	fi
 fi
 arm-none-eabi-size "$work/CMakeFiles/probe.dir/link.cpp.o" "$work/probe.elf"

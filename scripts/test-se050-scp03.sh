@@ -30,5 +30,6 @@ for cc in gcc clang; do
 		[ "$(grep -Ec '[.]c[.]o: +U mbedtls_ct_memcmp$' "$work/undefined")" -ne 2 ]; then
 		printf 'Unexpected crypto dependency\n' >&2; exit 1
 	fi
+	"$work/$cc/t1/t1_host"
 	"$work/$cc/scp03_host"
 done
