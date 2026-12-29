@@ -36,7 +36,8 @@ public:
 		clearRemote();
 		queue_.push({}); queue_.resync();
 	}
-	void step(std::uint32_t now,const Scanner& scan){
+	bool localReady() const{ return localReady_; }
+	void step(std::uint32_t now,const Scanner& scan,std::size_t suppressed=Count){
 		bool lost=false;
 		bus_.step(now,[&](keycore::Event e){
 			if(e.cancel){ lost=true; return; }
@@ -47,7 +48,7 @@ public:
 		if(!remoteReady_ && now-since_>=LinkMs && bus_.remoteRawReleased(now)){ remoteReady_=true; }
 		if(!localReady_ && scan.released()){ localReady_=true; }
 		if(localReady_){
-			for(std::size_t i=0;i<Count;++i){ change(local_,i,scan.keys()[i],0); }
+			for(std::size_t i=0;i<Count;++i){ change(local_,i,scan.keys()[i] && i!=suppressed,0); }
 		}
 		queue_.push(hid_.report());
 		if(lost){ queue_.resync(); }

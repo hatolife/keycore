@@ -1,6 +1,6 @@
 #include <pico/stdlib.h>
 #include <pio_half_duplex.hpp>
-#include "board.hpp"
+#include "pins.hpp"
 #if defined(KEYCORE_SSS44_LEFT) == defined(KEYCORE_SSS44_RIGHT)
 #error Select exactly one SSS44 side
 #endif
@@ -16,15 +16,6 @@ namespace {
 using namespace sss44;
 static_assert(Vbus==PICO_VBUS_PIN,"VBUS pin");
 using Port=keycore::PioHalfDuplex;
-struct Pins {
-	void init(){
-		for(unsigned pin:Rows){ gpio_init(pin); gpio_disable_pulls(pin); gpio_put(pin,false); gpio_set_input_enabled(pin,false); }
-		for(unsigned pin:Cols){ gpio_init(pin); gpio_pull_up(pin); }
-	}
-	void select(unsigned pin){ gpio_set_dir(pin,GPIO_OUT); busy_wait_us_32(8); }
-	bool low(unsigned pin){ return !gpio_get(pin); }
-	void release(unsigned pin){ gpio_set_dir(pin,GPIO_IN); }
-};
 #ifdef KEYCORE_SSS44_LEFT
 Left<Port>* input;
 bool changed=false;

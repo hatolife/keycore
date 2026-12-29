@@ -38,6 +38,7 @@ public:
 		released_.update(clear,now,clear?DebounceMs:0);
 	}
 	const Keys& keys() const{ return keys_; }
+	bool raw(std::size_t i) const{ return i<Count && states_[i].candidate; }
 	bool released() const{ return released_.candidate && released_.stable; }
 };
 
