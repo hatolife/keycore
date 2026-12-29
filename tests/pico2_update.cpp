@@ -19,10 +19,11 @@ extern "C" bool keycore_check_manifest(const std::uint8_t* data,std::size_t size
 #include <string>
 #include <vector>
 
+#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+#include "firmware_staging.hpp"
 namespace {
 using namespace keycore::rp2350;
 using Bytes=std::vector<std::uint8_t>;
-#define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 Bytes read(const char* path){
 	std::ifstream file(path,std::ios::binary);
 	CHECK(file.good());
@@ -121,6 +122,47 @@ struct Case {
 		target.revoked=1; CHECK(!valid());
 		packet=accepted; data=good; target=initial;
 		CHECK(recheck());
+		Bytes simulated(Staging::Capacity+2,0x59);
+		Transfer tx(simulated.data()+1,data.data(),data.size(),target,a);
+		CHECK(tx.receive(packet.data(),approved));
+		const auto steps=tx.operations;
+		const auto calls=tx.checks;
+		for(unsigned i:{0,15,16,20,21,24,28,32,72,104,136,199}){
+			tx.reset();
+			packet[i]^=1;
+			CHECK(!tx.receive(packet.data(),approved) && !tx.operations);
+			packet[i]^=1;
+		}
+		for(auto name:{"stale","unset","changed-16","changed-20","changed-72","other-authority","foreign-firmware"}){
+			tx.reset();
+			const auto refused=read((std::string(name)+".kcrm").c_str());
+			CHECK(!tx.receive(refused.data(),approved) && !tx.operations);
+		}
+		// 署名済み目録だけでは本体を認証できない。全ページを読み戻した後に判別する。
+		for(auto name:{"changed-40","changed-104"}){
+			tx.reset();
+			const auto invalid=read((std::string(name)+".kcrm").c_str());
+			CHECK(!tx.receive(invalid.data(),approved) && tx.operations==steps && tx.observations==2);
+		}
+		for(auto fail:{Failure::Initial,Failure::Lease,Failure::Isolation,Failure::Erase,Failure::Write,
+				Failure::NoView,Failure::Read,Failure::Extra,Failure::Flip,Failure::Tail,Failure::Disable,
+				Failure::Revoke,Failure::Renumber,Failure::ChangedTarget,Failure::Final}){
+			tx.reset(); tx.fail=fail;
+			CHECK(!tx.receive(packet.data(),approved));
+		}
+		for(std::size_t i:{std::size_t(1),std::size_t(256),std::size_t(257),std::size_t(258),calls-2,calls-1,calls}){
+			tx.reset(); tx.deny=i;
+			CHECK(!tx.receive(packet.data(),approved) && tx.checks==i);
+		}
+		// 各消去・各ページの途中で停止。未完了の内容に依存せず最初からやり直す。
+		for(std::size_t i=1;i<=steps;++i){
+			tx.reset(); tx.cut=i;
+			CHECK(!tx.receive(packet.data(),approved) && tx.operations==i);
+		}
+		tx.reset(); tx.fail=Failure::Reenter;
+		CHECK(tx.receive(packet.data(),approved));
+		CHECK(simulated.front()==0x59 && simulated.back()==0x59);
+		std::cout<<"Staging: "<<steps<<" interrupted operations, cancellation, readback, retry PASS\n";
 		std::cout<<"Independent manifest: 200 truncations, 200 changes, signed mismatches, key rotation and recheck PASS\n";
 	}
 	void mutations(){

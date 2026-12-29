@@ -27,31 +27,53 @@ class ReleaseManifest {
 	static constexpr std::size_t Body=136;
 public:
 	static constexpr std::size_t Size=Body+64;
-	static bool verify(const Byte* image,std::size_t size,const Byte* manifest,std::size_t length,
-			const Pico2Target& target,const ReleaseAuthority& authority,VerifiedRelease& out){
-		out={};
-		if(!image || !size || size>1024*1024 || !manifest || length!=Size ||
-			!authority.enabled || authority.revoked || !authority.generation ||
+private:
+	friend class FirmwareStaging;
+	using Packet=std::array<Byte,Size>;
+	// 目録が指定する期待値だけを取り出す。本体の認証が終わるまで外部に渡さない。
+	static bool authenticate(const Packet& packet,const Pico2Target& target,const ReleaseAuthority& authority,
+			std::size_t& size,Pico2Release& release,VerifiedRelease& expected){
+		if(!authority.enabled || authority.revoked || !authority.generation ||
 			authority.point==decltype(authority.point){}){ return false; }
-		// 目録を一度だけ取り込む。画像と保護側の設定は検査中に変更できないことが前提。
-		std::array<Byte,Size> packet;
-		std::copy_n(manifest,Size,packet.begin());
 		const Byte* p=packet.data();
 		constexpr Byte prefix[]={'K','e','y','C','o','r','e',' ','R','P','2','3','5','0',0,1};
 		const auto sequence=Pico2Update::word(p+36);
+		size=Pico2Update::word(p+28);
+		const auto partition=target.role==Pico2Role::Sss44Left?Pico2Update::fg16Table:Pico2Update::picoTable;
 		if(!std::equal(prefix,prefix+sizeof(prefix),p) || Pico2Update::word(p+16)!=target.board ||
-			Pico2Update::word(p+20)!=static_cast<Byte>(target.role) || Pico2Update::word(p+28)!=size ||
+			Pico2Update::word(p+20)!=static_cast<Byte>(target.role) || size>1024*1024 || (size&3u) ||
+			size<4096+partition+Pico2Update::ignored+Pico2Update::envelope ||
 			Pico2Update::word(p+32)!=authority.generation || sequence<=authority.acceptedSequence){ return false; }
 		FirmwareDigest statement{};
 		if(mbedtls_sha256(p,Body,statement.data(),0) ||
 			!Pico2Update::signature(MBEDTLS_ECP_DP_SECP256R1,authority.point.data(),p+Body,statement)){ return false; }
-		Pico2Release release{target.board,target.role,Pico2Update::word(p+24),{},{}};
+		release={target.board,target.role,Pico2Update::word(p+24),{},{}};
 		std::copy_n(p+40,32,release.unsignedImage.begin());
 		std::copy_n(p+72,32,release.signingKey.begin());
+		const auto slot=Pico2Update::slot(target,release);
+		FirmwareDigest image{};
+		std::copy_n(p+104,32,image.begin());
+		if(!slot || image==FirmwareDigest{}){ return false; }
+		expected={{image,release.version,slot},statement,authority.generation,sequence};
+		return true;
+	}
+public:
+	static bool verify(const Byte* image,std::size_t size,const Byte* manifest,std::size_t length,
+			const Pico2Target& target,const ReleaseAuthority& authority,VerifiedRelease& out){
+		out={};
+		if(!image || !size || size>1024*1024 || !manifest || length!=Size){ return false; }
+		// 目録を一度だけ取り込む。画像と保護側の設定は検査中に変更できないことが前提。
+		Packet packet;
+		std::copy_n(manifest,Size,packet.begin());
+		std::size_t bytes=0;
+		Pico2Release release;
+		VerifiedRelease expected;
 		Pico2Verified checked{};
-		if(!Pico2Update::verify(image,size,target,release,checked) ||
-			!std::equal(checked.image.begin(),checked.image.end(),p+104)){ return false; }
-		out={checked,statement,authority.generation,sequence};
+		if(!authenticate(packet,target,authority,bytes,release,expected) || bytes!=size ||
+			!Pico2Update::verify(image,size,target,release,checked) ||
+			checked.image!=expected.firmware.image || checked.keyMask!=expected.firmware.keyMask ||
+			checked.version!=expected.firmware.version){ return false; }
+		out=expected;
 		return true;
 	}
 

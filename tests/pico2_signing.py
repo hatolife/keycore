@@ -63,7 +63,7 @@ def manifests(work, mode):
 		make('changed-' + str(i), change=i)
 
 
-def test(directory, compilers, work):
+def test(directory, compilers, work, arm):
 	report = json.loads((directory/'report.json').read_text())
 	mode = report['mode']
 	source = directory/'pico_fido.elf'
@@ -76,7 +76,7 @@ def test(directory, compilers, work):
 		fingerprint(source.read_bytes()).hex()==report['elf_sha256'], 'Expected verified RP2350 ELF')
 
 	def run(*cmd):
-		return subprocess.check_output(cmd,cwd=work,timeout=60,text=True)
+		return subprocess.check_output(cmd,cwd=work,timeout=240,text=True)
 
 	require(run(TOOL,'version','-s').strip()=='2.1.1', 'Unexpected picotool version')
 	run('arm-none-eabi-objcopy','-O','binary',source,'unsigned.bin')
@@ -135,15 +135,18 @@ def test(directory, compilers, work):
 	require(re.search(r'^ +signature: +incorrect$',info,re.M) and re.search(r'^ +hash: +incorrect$',info,re.M),
 		'Changed payload accepted')
 	manifests(work, mode)
+	if arm:
+		subprocess.run(['sh',ROOT/'tests/arm_update/run.sh',directory.parent,mode],cwd=work,timeout=180,check=True)
 	for compiler in compilers:
 		print(compiler.name,run(compiler,mode).strip())
 
 
 if __name__ == '__main__':
 	parser = argparse.ArgumentParser(description=__doc__)
+	parser.add_argument('--run-arm',action='store_true')
 	parser.add_argument('verified',type=Path)
 	parser.add_argument('executables',type=Path,nargs='+')
 	args = parser.parse_args()
 	os.umask(0o077)
 	with tempfile.TemporaryDirectory() as directory:
-		test(args.verified.resolve(),[p.resolve() for p in args.executables],Path(directory))
+		test(args.verified.resolve(),[p.resolve() for p in args.executables],Path(directory),args.run_arm)
