@@ -27,6 +27,9 @@ with zipfile.ZipFile(args.source) as z:
     via=z.read('review/VIA-FILL.csv')
 # The legacy filename says “wave”; actual J1 process selection is a CAM decision.
 def rows(data): return list(csv.DictReader(io.StringIO(data.decode('utf-8-sig'))))
+u3=[r for r in rows(source_bom) if 'U3' in r['Designator'].split(',')]
+if len(u3)!=1 or u3[0]['LCSC Part #']!='C2650415' or not u3[0]['Comment'].startswith('SE050C1HQ1/Z01SCZ '):
+    raise ValueError('U3: expected SE050C1HQ1/Z01SCZ (C2650415)')
 if args.fit_d2:
     # Position was exported without --exclude-dnp from PCB 20870f1. The
     # legacy source variant intentionally has D2 marked DNP in KiCad.

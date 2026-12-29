@@ -14,7 +14,7 @@ notes=[
  'GP25はR9/R10の分圧で検出。VBUS 5.0 V時に約2.96 V。',
  'J3の5V_SYS枝は許容電流未確認。外部負荷の給電用には未承認。']),
  ('03','内部用GPIOの割り当て',[
- 'GP16：SE051 ENA、GP17：RGB LED（試作ではD2未実装）。',
+ 'GP16：SE050C1 ENA、GP17：RGB LED（試作ではD2未実装）。',
  'GP20：SE_SDA、GP21：SE_SCL、GP25：USB VBUS検出。']),
  ('04','QSPI Flash・BOOTSEL',[
  'U2は16 MiB。R11（10 kΩ）でQSPI_SSをプルアップ。',
@@ -27,9 +27,9 @@ notes=[
  '全長40.78 mm。左右各16穴、2.54 mmピッチ、列間14.00 mm。',
  '33.13 mm短縮モデルでは各13穴、計26穴・GPIO 21本が残る。',
  '短縮で失うGPIOはGP11・GP12・GP13・GP14。']),
- ('07','SE051とDeep Power-Down',[
+ ('07','SE050C1とDeep Power-Down',[
  'VINに3V3、VOUTとVCCは直結。GP16でENAを制御。',
- 'C19は実装。C20/C21は試作では未実装（SE051専用資料で要確認）。',
+ 'C19は実装。C20/C21は未実装（AN12514 図13）。',
  '初回はI²C通信とDeep Power-Downからの復帰を確認。']),
  ('08','12 MHz水晶・ステータスLED',[
  'X1はABM8-272-T3。R14は1 kΩ、C22/C23は各15 pF（C0G）。',
