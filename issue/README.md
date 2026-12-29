@@ -184,8 +184,8 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0112](0112-m3-remaining.md) | M3 | M3 初期実装（M1〜M3）の残作業 | 作業中 | 0102〜0110の残作業を集約。最終回帰・実WSL・初期実機受入待ち。 | — |
 | [0113](0113-m4-hardware-acceptance.md) | M4 | M4 追加機能の実機検証 | 作業中 | 利用者方針で実機確認は保留。SS44通常版とM4評価版を同一ソースで再生成し、ハッシュ・容量・形式を照合。実機合格は未記録。 | [0089](0089-expansion.md) |
 | [0114](0114-anchored-product-activation.md) | M6 | 独立アンカー依存機能の製品有効化・受入 | 未着手 | M4から独立アンカー依存の製品配線・有効化・実機受入のみ移管。0092の成立・採用待ち。 | [0092](0092-independent-anchor.md) |
-| [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | LX表面化・内層禁止領域・C18容量・GND接続候補を反映。正式ランド・電源帰還・全配線・DPD採否・ERC/DRCは未完了。 | [0083](0083-rp2350-board.md) |
-| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | step43（全結線）作業中。①は凍結（0116-166）。④本命。J3並び替え（0116-201）に続き、J2/J3の中段にGND・3V3を移すピン配置（P30、0116-207）を利用者承認によりP29とともに既定化し、ネットリスト案・回路図・READMEを更新。GNDの未接続はC14.2の1パッド（R2.2は利用者案で解消）。上下のIn1ゾーンは切断線近くのGND viaからIn1の短い線2本で接続。残: C14.2（利用者案: U1周りを1 mm弱下げ、C6/R5を右へ寄せてVREG_LXをC4の右へ通し、C4.2とC14.2をA層で結ぶ）、C9配置、C/D入れ替え（保留）。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
+| [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | 現行FG16・SSS44のERC/DRCと端子、単品製造データを再検査。実効容量、切断・復旧、製造条件と実機は継続。 | [0083](0083-rp2350-board.md) |
+| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | FG16全長版で追加ルール付きDRC、未接続、回路図不一致0件。旧配置案の経緯を保持。切断後の復旧・製造公差は継続。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0117](0117-rp2350ss-schematic.md) | M5/M6 | RP2350ss 回路図（部品間を配線でつないだ図）の作成 | 作業中 | 現行FG16の回路図2種とSSS44をKiCad 10で検査。GP10左右通信に注記修正。製造条件・型番別の最終照合は0115と継続。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0118](0118-m4-remaining.md) | M4 | M4 残作業（凍結機能整理・難易度順実装） | 作業中 | M4対象16項目中14項目を確認。0082の通常版切替と0031のGnuPG agent依存試験・Windows確認を残す。実機は0113に保留。 | [0089](0089-expansion.md) |
 | [0119](0119-readme-rewrite.md) | M4 | READMEの書き直し | 完了 | README・docs/development.mdの作成、リンク検査、ホスト試験完了。 | [0089](0089-expansion.md) |

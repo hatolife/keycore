@@ -1,3 +1,12 @@
+2026-12-30  KiCad 10.0.9 — SSS44 / current FG16, see ../../docs/fg16-checks.md
+RP2350SS full-size PCB blob 8f55f6bf4e9f5496aa97d127d703950310d017c0.
+SSS44 schematic: 50 components, 51 nets, 126 pins. ERC 0 with standard libraries.
+DRC 0, unconnected 0, schematic mismatch 0 after zone refill with project rules.
+26 retained pads, 13 connections on each side, 22 switch/diode pairs.
+DATA=GP10 (J2.13), COL4=GP29 (J3.2). Both-side TRRS connectivity model passed.
+No powered, assembly, cut tolerance, device or fabrication acceptance.
+
+Historical reference before carrier rerouting follows.
 KiCad 10.0.8 – SSS44 FG16 interface reference
 SS44 original schematic: 53aae606aa11d8ff9f2fbefa17e2e463987d4209
 RP2350SS FG16 source PCB: 20870f177cb1ab19147fe62f43749e72c4f1f77c
