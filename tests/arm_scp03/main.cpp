@@ -4,6 +4,7 @@
 #define REQUIRE CHECK
 #include "../arm_common/pool.hpp"
 #include "../se050_steps.hpp"
+#include "../se050_device_fixture.hpp"
 
 extern "C" const std::uint8_t _binary_fixture_bin_start[],_binary_fixture_bin_end[];
 extern "C" volatile std::uint32_t stack_bottom[4096];
@@ -17,29 +18,15 @@ extern "C" void* __wrap_calloc(std::size_t count,std::size_t n){
 extern "C" void __wrap_free(void* p){ if(p){ pool.release(p); } }
 
 constexpr std::size_t ClockCount=1668;
-constexpr std::size_t Header=16+8+32;
+constexpr std::size_t Header=SealedBytes+24+32;
 const auto* const fixture=_binary_fixture_bin_start;
 
 ElementHash digest(Byte flags){
 	CHECK(flags==1);
 	ElementHash expected;
-	std::copy_n(fixture+24,expected.size(),expected.begin());
+	std::copy_n(fixture+SealedBytes+24,expected.size(),expected.begin());
 	return expected;
 }
-struct Source {
-	bool fresh=true;
-	bool active(const Se050Profile& p) const{
-		return p.identity==profile().identity && p.session==profile().session && p.version==profile().version;
-	}
-	bool acquire(const Se050Profile& p,SecretBuffer<16>& key,SecretBuffer<8>& challenge){
-		if(!active(p) || !fresh){ return false; }
-		fresh=false;
-		std::copy_n(fixture,16,key.data());
-		std::copy_n(fixture+16,8,challenge.data());
-		return true;
-	}
-};
-
 // ホストの一時鍵で生成した1回分の応答だけを返す。全出力バイトと転送方向を照合する。
 struct Port {
 	Word now=0xffff0000,offset=0,pulses=0;
@@ -78,12 +65,23 @@ struct Port {
 };
 
 bool evaluate(bool lose,Word failAt){
-	allocs=0; deny=failAt;
-	Source source; Port port; Authority authority;
+	allocs=deny=0;
+	Control control; DeviceKeys keys;
+	CHECK(startDevice(fixture,keys,control) && !pool.live);
+	const auto bootCalls=allocs;
+	deny=failAt?bootCalls+failAt:0;
+	Link link(keys,control,control.registration);
+	bool fresh=true;
+	auto rng=[&](Byte* out,std::size_t n){
+		CHECK(fresh && n==24); fresh=false;
+		std::copy_n(fixture+SealedBytes,n,out);
+		return true;
+	};
+	Port port; Authority authority;
 	port.lose=lose;
 	Se050T1Element<Port> access(port);
-	const bool ok=access.evaluate(profile(),source,[&](auto& driver){ return exercise(driver,authority); });
-	CHECK(port.halted && !port.poweredUp && port.pulses==2 && !source.fresh && !pool.live);
+	const bool ok=link.evaluate(access,rng,[&](auto& driver){ return exercise(driver,authority); });
+	CHECK(port.halted && !port.poweredUp && port.pulses==2 && !fresh && !pool.live);
 	CHECK(std::all_of(pool.heap,pool.heap+sizeof(pool.heap),[](Byte b){ return !b; }));
 	if(!failAt){ CHECK(port.offset==ClockCount); }
 	return ok;
@@ -96,7 +94,7 @@ extern "C" void test(){
 	const Word successCalls=allocs;
 	CHECK(successCalls>20 && pool.allocations==successCalls);
 	CHECK(!evaluate(true,0));
-	// セッション確立時のCMACと、個体照合時の動的割当失敗後に解放を確認する。
+	// 個体鍵の起動後、登録画像の復元・認証開始時の動的割当失敗後に解放を確認する。
 	for(unsigned i=1;i<=16;++i){ CHECK(!evaluate(false,i)); }
 	CHECK(evaluate(false,0));
 	Word untouched=0;

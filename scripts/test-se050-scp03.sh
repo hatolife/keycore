@@ -1,6 +1,8 @@
 #!/bin/sh
 # NXPのAESKeyセッションをOpenSSLの模擬チップと照合する。
 set -eu
+umask 077
+ulimit -c 0
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 : "${MBEDTLS_DIR:?Set MBEDTLS_DIR to the pinned Mbed TLS source}"
 : "${MBEDCRYPTO_LIB:?Set MBEDCRYPTO_LIB to the matching host libmbedcrypto.a}"
@@ -32,4 +34,5 @@ for cc in gcc clang; do
 	fi
 	"$work/$cc/t1/t1_host"
 	"$work/$cc/scp03_host"
+	python3 "$root/tests/se050_enrollment.py" --pair | "$work/$cc/se050_device"
 done

@@ -44,7 +44,7 @@ struct RootPage {
 class DeviceKeys {
 	using Key=SecretBuffer<32>;
 	using Byte=std::uint8_t;
-	enum class Use:Byte { Confirm=1, Owner, Tls, Log, Verifier };
+	enum class Use:Byte { Confirm=1, Owner, Tls, Log, Verifier, Se050 };
 	enum class State { Fresh, Starting, Ready, Busy, Stopped };
 	State state_=State::Fresh;
 	DeviceEnrollment identity_{};
@@ -97,25 +97,27 @@ class DeviceKeys {
 		std::copy_n(tag.data(),tag.size(),out);
 		return true;
 	}
-	template<class Rng>
-	bool seal(VaultDataImage<32>& out,const VaultDataBinding& b,const Key& clear,Use use,Rng& rng){
+	template<class Rng,std::size_t N>
+	bool seal(VaultDataImage<N>& out,const VaultDataBinding& b,const SecretBuffer<N>& clear,Use use,Rng& rng){
 		if(!begin()){ return false; }
 		VaultMbedTlsAead aead;
-		VaultDataImage<32> candidate;
+		VaultDataImage<N> candidate;
 		Key key;
-		const bool ok=present(clear) && derive(key,master_,use,b.vault,b.record,b.generation) &&
+		const bool ok=vault_data_detail::nonzero(clear.data(),N) && derive(key,master_,use,b.vault,b.record,b.generation) &&
 			sealVaultData(candidate,b,key,clear,aead,rng);
 		if(!end(ok)){ return false; }
 		out=candidate;
 		return true;
 	}
-	bool open(Key& out,const VaultDataBinding& b,const VaultDataImage<32>& image,Use use){
+	template<std::size_t N>
+	bool open(SecretBuffer<N>& out,const VaultDataBinding& b,const VaultDataImage<N>& image,Use use){
 		out.clear();
 		if(!begin()){ return false; }
 		VaultMbedTlsAead aead;
-		Key key,candidate;
+		Key key;
+		SecretBuffer<N> candidate;
 		const bool ok=derive(key,master_,use,b.vault,b.record,b.generation) &&
-			openVaultData(candidate,b,key,image.bytes.data(),image.bytes.size(),aead) && present(candidate);
+			openVaultData(candidate,b,key,image.bytes.data(),image.bytes.size(),aead) && vault_data_detail::nonzero(candidate.data(),N);
 		if(!end(ok)){ return false; }
 		std::copy_n(candidate.data(),candidate.size(),out.data());
 		return true;
@@ -181,6 +183,9 @@ public:
 	}
 	bool recover(Key& out,const VaultDataBinding& b,const TlsImage& image){ return open(out,b,image.record,Use::Tls); }
 	bool recover(Key& out,const VaultDataBinding& b,const VerifierImage& image){ return open(out,b,image.record,Use::Verifier); }
+
+	// 専用チップ用の認証鍵はse050_device.hppの通信処理だけで展開する。
+	template<class Control> class ElementLink;
 
 	class LogAuth {
 		DeviceKeys& keys_;

@@ -67,7 +67,7 @@ if "$run_scp03"; then
 		-DKEYCORE_TEST_SCP03_VECTOR=ON -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Debug
 	cmake --build "$work/host" --target scp03_vector
 	cd "$work"
-	host/scp03_vector
+	python3 "$root/tests/se050_enrollment.py" | host/scp03_vector
 	arm-none-eabi-objcopy -I binary -O elf32-littlearm -B arm \
 		--rename-section .data=.rodata,alloc,load,readonly,data,contents fixture.bin fixture.o
 	sdk="$evaluation/source/pico-keys-sdk"
@@ -81,7 +81,7 @@ if "$run_scp03"; then
 		-Wl,--start-group -lc -lgcc -Wl,--end-group -o test.elf
 	arm-none-eabi-size -A test.elf | grep -E '^\.(text|bss|data|stack)'
 	arm-none-eabi-nm --defined-only test.elf > test.symbols
-	for symbol in __wrap_calloc __wrap_free mbedtls_ecdsa_read_signature mbedtls_ecp_check_pubkey nxScp03_AuthenticateChannel phNxpEseProto7816_Transceive; do
+	for symbol in __wrap_calloc __wrap_free mbedtls_ecdsa_read_signature mbedtls_ecp_check_pubkey mbedtls_hkdf_expand mbedtls_gcm_auth_decrypt nxScp03_AuthenticateChannel phNxpEseProto7816_Transceive; do
 		grep -q " T $symbol$" test.symbols || { printf 'Missing %s\n' "$symbol" >&2; exit 1; }
 	done
 	if grep -Eq ' T (calloc|free|malloc|_sbrk|mbedtls_ecdsa_sign|mbedtls_ecp_gen_key|mbedtls_pk_parse_key)$' test.symbols; then
