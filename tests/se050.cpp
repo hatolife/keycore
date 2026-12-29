@@ -1,4 +1,5 @@
 #include "../keycore/auth/element/se050.hpp"
+#include "../keycore/platform/rp2350/assertion_gateway.hpp"
 #include <openssl/core_names.h>
 #include <openssl/evp.h>
 #include <openssl/sha.h>
@@ -264,6 +265,59 @@ void authorization(){
 	f.authority.valid=true; f.assertion(); f.authority.sample.trusted=false; CHECK(f.tick()==R::Denied);
 	CHECK(f.wire.calls==start && !f.wire.signCount);
 }
+void boundary(){
+	using namespace keycore::rp2350;
+	Fixture f; f.generate(); f.authority.expected=ElementOperation::Assert;
+	struct Registry {
+		ElementHandle handle;
+		bool registered=true;
+		std::function<void()> onFind;
+		bool find(const ElementHash&,ElementHandle& out){
+			if(onFind){ onFind(); }
+			out=handle; return registered;
+		}
+	} registry{f.authority.registered,true,{}};
+	AssertionGateway<decltype(f.service),Registry> gateway(f.service,registry);
+	AssertionPacket packet{{1,1,0}};
+	const auto auth=data(); const auto hash=client(); const auto id=registry.handle.key.credential;
+	std::copy(id.begin(),id.end(),packet.begin()+3);
+	std::copy(auth.begin(),auth.end(),packet.begin()+35);
+	std::copy(hash.begin(),hash.end(),packet.begin()+72);
+	for(std::size_t i=0;i<packet.size();++i){
+		packet[i]^=1; CHECK(!gateway.begin(packet)); packet[i]^=1;
+	}
+	registry.registered=false; CHECK(!gateway.begin(packet)); registry.registered=true;
+	registry.onFind=[&](){ CHECK(!gateway.begin(packet)); gateway.cancel(); };
+	CHECK(!gateway.begin(packet)); registry.onFind={};
+	AssertionReply reply;
+	auto poll=[&](std::uint32_t id,std::uint64_t keys){
+		f.authority.sample.now+=20; f.authority.sample.keys=keys;
+		reply.fill(0xff); const auto status=gateway.poll(id,reply);
+		if(status!=2){ CHECK(reply==AssertionReply{}); }
+		return status;
+	};
+	CHECK(poll(0,0)==0);
+	auto ticket=gateway.begin(packet);
+	CHECK(ticket && !gateway.begin(packet) && poll(ticket+1,0)==0 && poll(ticket,0)==1);
+	gateway.cancel(); CHECK(poll(ticket,0)==0 && f.wire.signCount==0);
+	const auto current=gateway.begin(packet);
+	CHECK(current>ticket && poll(ticket,0)==0);
+	auto original=packet; packet.fill(0);
+	for(unsigned keys:{0,0,1,1,0}){ CHECK(poll(current,keys)==1); }
+	CHECK(poll(current,0)==2 && f.wire.signCount==1);
+	ElementSignature sig{};
+	sig.size=reply[0]; std::copy(reply.begin()+1,reply.end(),sig.der.begin());
+	ElementEs256Verifier verifier;
+	CHECK(verifier.load(registry.handle.point) && verifier.verify(digest(),sig));
+	for(std::size_t i=sig.size+1;i<reply.size();++i){ CHECK(!reply[i]); }
+	CHECK(poll(current,0)==0);
+	ticket=gateway.begin(original); CHECK(ticket>current);
+	++f.authority.sample.usbGeneration; CHECK(poll(ticket,0)==0); --f.authority.sample.usbGeneration;
+	ticket=gateway.begin(original); CHECK(ticket);
+	for(unsigned keys:{0,0,1,1,0}){ CHECK(poll(ticket,keys)==1); }
+	f.wire.after=[&](unsigned){ gateway.cancel(); };
+	CHECK(poll(ticket,0)==0 && f.wire.signCount==1 && !gateway.begin(original));
+}
 void probeLimits(){
 	for(unsigned i=0;i<10;++i){
 		Wire wire; auto p=profile();
@@ -366,6 +420,6 @@ void faults(){
 }
 }
 int main(){
-	lifecycle(); authorization(); probeLimits(); interrupted(); faults();
+	lifecycle(); authorization(); boundary(); probeLimits(); interrupted(); faults();
 	std::cout<<"SE050 APDU, FIDO assertion, OpenSSL/Mbed TLS ES256, authorization and failures PASS\n";
 }
