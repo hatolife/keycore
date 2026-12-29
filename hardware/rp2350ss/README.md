@@ -1,5 +1,7 @@
 # RP2350ss 基板設計
 
+**現行FG16（8f55f6b）を33.13 mmで切断しないでください。** [単品Gerberの検査](../../docs/fg16-checks.md#全長版を切断したときの断線)でGNDと3V3の分断を確認しました。標準・LED付きの両方が対象です。全長のまま治具で評価してください。
+
 | 版 | データ | 状態 |
 |---|---|---|
 | **14.8 mm / Astra A2** | [設計と配線図](14.8mm/README.md) · [KiCadプロジェクト](14.8mm/rp2350ss.kicad_pro) · [基板図](14.8mm/board.svg) · 層別グリッド [SVG](14.8mm/RP2350ss-A2-14.8mm-layers-grid.svg) / [PNG](14.8mm/RP2350ss-A2-14.8mm-layers-grid.png) · 注釈付き上面組立図 [SVG](14.8mm/RP2350ss-A2-14.8mm-top-assembly.svg) / [PNG](14.8mm/RP2350ss-A2-14.8mm-top-assembly.png) | 元のAstra A2。USB-Cは16 mm版と別部品。製造未承認 |

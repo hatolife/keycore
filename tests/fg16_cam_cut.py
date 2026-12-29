@@ -1,0 +1,155 @@
+"""0115/0116。固定した単品Gerberから独立に切断前後の導通を照合する。"""
+from collections import defaultdict
+from hashlib import sha256
+from pathlib import Path
+import re
+from zipfile import ZipFile
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy.ndimage import label
+
+
+CAM = Path(__file__).resolve().parents[1]/'hardware/rp2350ss/16mm/manufacturing/single-cam'
+ZIP = 'RP2350SS-FG16-single-J1-fitted-Gerber.zip'
+SHA = 'c873b11f77bb0b9151c77e64d131c49643e19febdb4f36d3d2c4604919e70348'
+
+
+def check(ok,reason):
+	if not ok:
+		raise ValueError(reason)
+
+
+def holes(lines):
+	found = []
+	for line in lines:
+		if not line.startswith('X'):
+			continue
+		# 4個の長穴はG85の始点と終点の中点を使用する。
+		points = [(float(x),-float(y)) for x,y in re.findall(r'X([\d.]+)Y(-[\d.]+)',line)]
+		check(len(points) in (1,2),'Plated drill')
+		found.append(tuple(sum(v)/len(points) for v in zip(*points)))
+	check(len(set(found))==len(found)==163,'127 vias and 36 plated pads')
+	return found
+
+
+def draw(lines,scale):
+	# KiCad 10.0.8の指定ZIP内の4銅層のみ。正極性、mm、絶対座標、直線と領域。
+	check({'%FSLAX46Y46*%','%MOMM*%','%LPD*%'}<=set(lines),'Gerber format')
+	image = Image.new('L',(17*scale,42*scale))
+	canvas = ImageDraw.Draw(image)
+	tools = {}
+	pads = {}
+	region = None
+	ref = net = None
+	macro = False
+	for line in lines:
+		if line=='%AMRoundRect*':
+			macro = True
+		if macro:
+			macro = not line.endswith('*%')
+			continue
+		if m:=re.fullmatch(r'%ADD(\d+)(R|C|O|RoundRect),(.+)\*%',line):
+			tools[m[1]] = m[2],[float(v)*scale for v in m[3].split('X')]
+		elif m:=re.fullmatch(r'D(\d+)\*',line):
+			kind,args = tools[m[1]]
+		elif line=='%TD*%':
+			ref = net = None
+		elif line.startswith('%TO.P,'):
+			ref = '.'.join(line[6:-2].split(',')[:2])
+		elif line.startswith('%TO.N,'):
+			net = line[6:-2]
+		elif line=='G36*':
+			check(region is None,'Nested region')
+			region = []
+		elif line=='G37*':
+			check(region and region[0]==region[-1],'Open region')
+			canvas.polygon(region,fill=1)
+			region = None
+		elif m:=re.fullmatch(r'X(\d+)Y-(\d+)D0([123])\*',line):
+			x,y = (round((int(m[i])/1e6-o)*scale) for i,o in ((1,49),(2,49.5)))
+			if region is not None:
+				check(m[3]==('1' if region else '2'),'Region path')
+				region.append((x,y))
+			elif m[3]=='1':
+				check(kind=='C','Trace aperture')
+				d = round(args[0])
+				canvas.line((previous,(x,y)),fill=1,width=d)
+				for a,b in (previous,(x,y)):
+					canvas.ellipse((a-d//2,b-d//2,a+d//2,b+d//2),fill=1)
+			elif m[3]=='3':
+				if kind=='RoundRect':
+					r = args[0]
+					w,h = (max(map(abs,args[i:9:2]))+r for i in (1,2))
+					check(args[-1]==0,'Rotated RoundRect')
+				else:
+					w,h = args[0]/2,args[-1]/2
+					r = 0 if kind=='R' else min(w,h)
+				canvas.rounded_rectangle((x-w,y-h,x+w,y+h),radius=r,fill=1)
+				if ref:
+					check(net and ref not in pads,'Duplicate Gerber pad')
+					pads[ref] = (net,x,y)
+					ref = None
+			previous = (x,y)
+		else:
+			check(line.startswith(('%TF.','%TA.','%TD.','%TO.C,','G04 ','G01*','M02*',
+				'%FSLAX46Y46*%','%MOMM*%','%LPD*%')),'Unexpected command '+line)
+	return image,pads
+
+
+def inspect(archive,scale,levels=(90.78,83.13)):
+	def data(suffix):
+		name, = [n for n in archive.namelist() if n.endswith(suffix)]
+		return archive.read(name).decode('ascii').splitlines()
+	drills = [(round((x-49)*scale),round((y-49.5)*scale)) for x,y in holes(data('-PTH.drl'))]
+	pins = defaultdict(dict)
+	contacts = defaultdict(lambda:defaultdict(set))
+	for layer in ('.gtl','.g1','.g2','.gbl'):
+		image,pads = draw(data(layer),scale)
+		for level in levels:
+			limit = round((level-49.5)*scale)
+			# 銅箔の4近傍だけを結合する。ネット属性は導通の判定後に端子の分類へ使う。
+			regions,_ = label(np.asarray(image)[:limit])
+			for x,y in drills:
+				if y<limit:
+					check(regions[y,x]!=0,'No annulus at hole centre')
+					contacts[level][x,y].add((layer,int(regions[y,x])))
+			if layer=='.gtl':
+				check(len(pads)==254,'Front pads')
+				for ref,(net,x,y) in pads.items():
+					if y<limit:
+						check(regions[y,x]!=0,'Empty pad')
+						pins[level][ref] = (net,(layer,int(regions[y,x])))
+			del regions
+	for level in levels:
+		parent = {}
+		def root(node):
+			while node in parent:
+				node = parent[node]
+			return node
+		for nodes in contacts[level].values():
+			check(len(nodes)==4,'Missing inner annulus')
+			a,*others = nodes
+			for node in others:
+				if root(node)!=root(a):
+					parent[root(node)] = root(a)
+		nets,components = defaultdict(set),defaultdict(set)
+		for ref,(net,node) in pins[level].items():
+			nets[net].add(root(node))
+			components[root(node)].add(ref)
+		check(len(set().union(*nets.values()))==sum(map(len,nets.values())),'Short between nets')
+		broken = [sorted(components[c]) for net,nodes in nets.items() if len(nodes)>1
+			for c in sorted(nodes,key=lambda c:len(components[c]))[:-1]]
+		print('Gerber',1000/scale,'um/pixel',level,'mm',len(pins[level]),'pads',sorted(broken))
+		check(sorted(broken)==([['C22.2','C8.2','D2.2'],['C9.1','D2.4']] if level==83.13 else []),
+			'Unexpected connected components')
+
+
+if __name__=='__main__':
+	check(sha256((CAM/ZIP).read_bytes()).hexdigest()==SHA,'Recheck CAM source')
+	with ZipFile(CAM/ZIP) as archive, ZipFile(CAM/'led-fitted'/ZIP.replace('-Gerber','-D2-fitted-Gerber')) as led:
+		for name in archive.namelist():
+			if name.endswith(('.gtl','.g1','.g2','.gbl','-PTH.drl')):
+				check(archive.read(name)==led.read(name),'D2 copper or drill differs')
+		for scale in (100,200):
+			inspect(archive,scale)
