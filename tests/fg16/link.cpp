@@ -20,3 +20,7 @@ extern "C" bool keycore_se050_t1_probe(){
 	return probe.check({{3,6,0,0,2,0,1}});
 }
 #endif
+#include <isolation_readback.hpp>
+extern "C" keycore::rp2350::Isolation::Result keycore_isolation_probe(){
+	return keycore::rp2350::inspectIsolation();
+}

@@ -11,7 +11,7 @@ evaluation=$(CDPATH= cd -- "$1" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 set --
-symbols='keycore_se050_bus_probe mbedtls_platform_zeroize'
+symbols='keycore_se050_bus_probe keycore_isolation_probe mbedtls_platform_zeroize'
 if [ -n "${NXP_PLUG_TRUST_DIR:-}" ]; then
 	python3 scripts/stage_nxp_t1.py "$NXP_PLUG_TRUST_DIR" "$work/nxp-stage"
 	set -- "-DNXP_SOURCE=$work/nxp-stage"

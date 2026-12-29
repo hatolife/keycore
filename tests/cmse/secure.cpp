@@ -55,6 +55,9 @@ namespace keycore { namespace rp2350 {
 std::uint32_t secureBegin(const AssertionPacket& packet){ if(!callable){ finish(103); } return gateway->begin(packet); }
 std::uint32_t securePoll(std::uint32_t ticket,AssertionReply& reply){ if(!callable){ finish(104); } return gateway->poll(ticket,reply); }
 } }
+#ifdef KEYCORE_CMSE_LAYOUT
+#include "isolation.hpp"
+#endif
 extern "C" void start_secure(){
 	// 0120のMbed TLSはsoftfpで生成される。Secure側だけでFP命令を許可する。
 	reg(0xe000ed88)=0x00f00000;
@@ -67,6 +70,9 @@ extern "C" void start_secure(){
 	gateway=&instance;
 	// AN505専用。SAUで試験用NS領域と32 BのNSC領域だけを設定する。
 	reg(0x50080014)=1;
+#ifdef KEYCORE_CMSE_LAYOUT
+	installIsolation();
+#else
 	reg(0xe000edd8)=0;
 	reg(0xe000eddc)=0x80000000; reg(0xe000ede0)=0x8001ffe1;
 	reg(0xe000edd8)=1;
@@ -80,6 +86,7 @@ extern "C" void start_secure(){
 	reg(0xe000eddc)=0x800100c0; reg(0xe000ede0)=0x8001ffe1;
 #endif
 	reg(0xe000edd0)=1;
+#endif
 	reg(0xe002ed08)=0x80000000;
 #ifdef KEYCORE_CMSE_READONLY
 	// NSの特権コードにも応答範囲の書込みを許可しない。引渡し前に試験値を入れる。

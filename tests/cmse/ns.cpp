@@ -2,7 +2,12 @@
 #include "exit.hpp"
 
 namespace {
-constexpr std::uint32_t input=0x80010000,output=input+128;
+#ifdef KEYCORE_CMSE_LAYOUT
+constexpr std::uint32_t input=0x80020000,top=0x80040000;
+#else
+constexpr std::uint32_t input=0x80010000,top=0x80020000;
+#endif
+constexpr std::uint32_t output=input+128;
 void error(){ finish(99); }
 void expect(bool pass,std::uint32_t code){ if(!pass){ finish(code); } }
 }
@@ -67,4 +72,4 @@ extern "C" void start_ns(){
 #endif
 }
 extern "C" __attribute__((section(".vectors"),used)) const std::uintptr_t vectors[]={
-	0x80020000,(std::uintptr_t)start_ns,(std::uintptr_t)error,(std::uintptr_t)error,0,0,0,0,0,0,0,(std::uintptr_t)svc};
+	top,(std::uintptr_t)start_ns,(std::uintptr_t)error,(std::uintptr_t)error,0,0,0,0,0,0,0,(std::uintptr_t)svc};

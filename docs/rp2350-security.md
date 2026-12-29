@@ -73,3 +73,24 @@ sh scripts/test-cmse.sh build/pico2-integrated.YYYYYY
 - 0120のMbed TLSはsoftfpで、SHA-256でもFPレジスタを使用する。Secureのテスト起動時にCPACRを設定し、Arm GNUのCMSE対策オプションを指定。SGの数、公開ライブラリのシンボル、RP2350向けオブジェクトの両入口でs0〜s15の上書きとBXNSを逆アセンブルで検査する。全レジスタ・例外時の消去を保証するものではない。
 
 実際のRP2350用Secure/NS起動、ACCESSCTRL・IRQ・DMA・デバッグと周辺、個体鍵、保護台帳、USBほか実デバイスへの結合はこの試験の範囲外。
+
+## FG16 A4の初回引渡しの検査
+
+[判定](../keycore/platform/rp2350/isolation.hpp)と[固定SDKの読戻し](../keycore/platform/rp2350/isolation_readback.hpp)は、Secure側の初期化が済み、Non-secure（NS）側を一度も実行していない時点を対象にする。起動コード、OTP設定やロック書込みの実装を含めない。0120と0124はこの前提を満たさず、製品に組み込まない。
+
+[RP2350データシート](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) §4.2、§10.2.2、§10.6、表464、943、945〜946、付録Cを参照。BOMのA4はCHIP_IDのREVISIONが3、ROM版が4。A3もREVISIONが3なので単独では採用しない。Secure Boot、両方のデバッグ禁止、RISC-V禁止とArm選択、DEBUGENが0で全ビット施錠済みであることを検査する。OTPは状態レジスタだけを読み、ユーザー領域や鍵を取得しない。CHIP_IDの予約ビット0、AIRCRの読出しキー部、グリッチ検出の設定3 bitはこの検査の対象外。
+
+| 境界 | この試験構成での条件 |
+| --- | --- |
+| 実行主体 | Secure・特権のコア0スレッド、通常割込みをマスク。コア1を強制停止しバス属性もNSに固定、DMAをリセット保持。 |
+| ACCESSCTRL | ROM〜XIP_AUXの全54項目でSecure特権コア0のみを許す。例外はSRAM4〜7とUSBCTRLだけでNS特権コア0にも許可。全送信元の設定変更をロックし、GPIO_NSMASKの両ワードを0にする。 |
+| メモリ | 0x20000000〜0x2003ffffはSecureの256 KiB。0x20040000〜0x2005ffffをNSの読取り専用コード、0x20060000〜0x2007ffffをNSの実行不可データとする。先頭256 Bはメールボックス。0x20080000〜0x20081fffはSecureのまま。 |
+| SAU・MPU | 1 MiBのSecure XIPの末尾32 BだけをNSCとし、ほかは上記のNS RAMだけをSAUで開く。起動ROMが残すSAU領域7も解除済みであること。両MPUの領域・属性は未使用分を含め完全一致を要求する。NSのUSB DPRAMとレジスタはDevice属性とし、ほかの周辺を許可しない。 |
+| 割込み | 外部IRQ14だけをNSに指定。引渡し前に有効・保留・処理中の外部割込みを残さない。AIRCRはSecure優先、システムリセット要求をSecureに限定し、NSのFPアクセスを許さない。 |
+| 入口 | 両VTOR、CONTROL_NS、NSのスタック上端と8 KiBの下限を照合する。 |
+
+周辺・SIOはIDAU上ExemptなのでSAUだけに依存できない。NSが特権で自分のMPUを変更しても、Secure側のSAUとACCESSCTRLが独立して秘密領域を拒否する必要がある。NS側から見えるデータやホスト上の表示の機密性は保証しない。NMIとFaultを含め検査中に他のコードがSAU/MPUの選択番号を変更しないことが前提。読戻しではRNRだけを切り替え、元の番号への復帰も検査する。判定の一致だけでは署名、登録済み鍵、失効、起動経路、実際のSGの内容やNSコードの完全性は証明できない。
+
+- ホストの `rp2350_isolation` は独立に記述した設定値から各1 bitを変えて検査する。
+- `sh scripts/check-fg16-arm.sh` はSecure側の実レジスタ参照をコンパイル・リンクする。実機で呼ばない。
+- `sh scripts/test-cmse.sh` の `layout` はAN505のSAU・NS MPUをFG16の想定値で設定・読戻しし、TT系命令で境界を検査する。この範囲の物理RAMをAN505は持たないので、実行時はNS RAMを0x80000000からの256 KiBへ、Secure用データを0x30000000からの32 KiBへ移し、両MPU・SAUを有効にしてSGを通る。NSCは0x100fffe0に維持。RP2350のACCESSCTRLやOTP、外部バスの代用にはならない。

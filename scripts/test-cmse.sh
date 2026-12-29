@@ -25,21 +25,27 @@ test "$(grep -c '[[:space:]]bxns[[:space:]]' rp2350.dis)" -eq 2
 for i in $(seq 0 15); do
 	test "$(grep -c "vmov.f32[[:space:]]*s$i," rp2350.dis)" -eq 2
 done
-for mode in normal deny split readonly; do
+for mode in normal deny split readonly layout; do
 	mailbox=0x80010000
+	data=0x80010000
+	gate_start=0x10010000
 	flags=
+	if [ "$mode" = layout ]; then
+		mailbox=0x80020000; data=0x80020000; gate_start=0x100fffe0; flags=-DKEYCORE_CMSE_LAYOUT=1
+	fi
 	if [ "$mode" = deny ]; then mailbox=0x30000000; flags=-DKEYCORE_CMSE_DENY=1; fi
 	if [ "$mode" = split ]; then flags="-DKEYCORE_CMSE_DENY=1 -DKEYCORE_CMSE_SPLIT=1"; fi
 	if [ "$mode" = readonly ]; then flags="-DKEYCORE_CMSE_DENY=1 -DKEYCORE_CMSE_READONLY=1"; fi
-	compile_secure "$@" $flags "-T$test/secure.ld" -Wl,--section-start=.gnu.sgstubs=0x10010000,--cmse-implib,--out-implib=secure-api.o \
+	compile_secure "$@" $flags "-Wl,--defsym=__gateway_start=$gate_start" "-T$test/secure.ld" -Wl,--section-start=.gnu.sgstubs=$gate_start,--cmse-implib,--out-implib=secure-api.o \
 		"-Wl,--defsym=__keycore_ns_mailbox=$mailbox" "$test/secure.cpp" gate.o "$run/output/libmbedtls.a" \
 		-Wl,--start-group -lc -lgcc -Wl,--end-group -o secure.elf
-	arm-none-eabi-g++ "$@" $flags "-T$test/ns.ld" "$test/ns.cpp" secure-api.o -lgcc -o ns.elf
+	arm-none-eabi-g++ "$@" $flags "-Wl,--defsym=__data_start=$data" "-T$test/ns.ld" "$test/ns.cpp" secure-api.o -lgcc -o ns.elf
 	arm-none-eabi-objdump -d -j .gnu.sgstubs secure.elf > veneers
 	arm-none-eabi-nm --defined-only secure-api.o > symbols
 	test "$(wc -l < symbols)" -eq 2
 	test "$(grep -c '[[:space:]]sg$' veneers)" -eq 2
-	for fn in begin poll; do grep -Eq "^1001000[08] A keycore_assertion_$fn$" symbols; done
+	prefix=$(printf '%07x' "$((gate_start / 16))")
+	for fn in begin poll; do grep -Eq "^${prefix}[08] A keycore_assertion_$fn$" symbols; done
 	arm-none-eabi-size secure.elf ns.elf
 	timeout 10 qemu-system-arm -M mps2-an505 -cpu cortex-m33 -display none -serial none -monitor none -nic none \
 		-semihosting-config enable=on,target=native -kernel secure.elf -device loader,file=ns.elf
