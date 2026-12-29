@@ -5,47 +5,14 @@
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/platform_time.h>
 
-namespace {
 #undef REQUIRE
 #define REQUIRE(x) do { if(!(x)){ report("failed_check",__LINE__); finish(1); } }while(false)
+#include "../arm_common/pool.hpp"
+
+namespace {
 void check(int rc,Word line){ if(rc){ report("tls_error",static_cast<Word>(-rc)); report("at_line",line); finish(2); } }
 #define TLS_CHECK(x) check((x),__LINE__)
 
-// クライアント用と本体用の割当器を分ける。表の先頭に確保単位数を記録する。
-struct Pool {
-	static constexpr Word Unit=32,Units=640;
-	alignas(8) Byte heap[Units*Unit];
-	std::uint16_t taken[Units];
-	Word live,peak,allocations,extent;
-	void* alloc(std::size_t count,std::size_t n){
-		if(!count || !n || n>sizeof(heap)/count){ return nullptr; }
-		const Word units=(n*count+Unit-1)/Unit;
-		for(Word i=0;i+units<=Units;){
-			if(taken[i]){ i+=taken[i]; continue; }
-			Word end=i;
-			while(end<i+units && !taken[end]){ ++end; }
-			if(end!=i+units){ i=end; continue; }
-			taken[i]=units;
-			++allocations;
-			live+=units;
-			peak=std::max(peak,live);
-			extent=std::max(extent,end);
-			auto* bytes=heap+i*Unit;
-			std::fill_n(bytes,units*Unit,0);
-			return bytes;
-		}
-		return nullptr;
-	}
-	void release(void* p){
-		const auto offset=reinterpret_cast<std::uintptr_t>(p)-reinterpret_cast<std::uintptr_t>(heap);
-		REQUIRE(offset<sizeof(heap) && offset%Unit==0);
-		const Word slot=offset/Unit;
-		REQUIRE(taken[slot] && live>=taken[slot]);
-		mbedtls_platform_zeroize(p,taken[slot]*Unit);
-		live-=taken[slot];
-		taken[slot]=0;
-	}
-};
 Pool serverPool,clientPool;
 Pool* currentPool=&serverPool;
 struct ClientContext {

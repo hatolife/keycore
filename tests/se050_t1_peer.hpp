@@ -34,6 +34,7 @@ struct Peer {
 	Bytes tx;
 	std::function<void()> enter;
 	std::function<Bytes(const Bytes&)> session;
+	std::function<void(bool,Byte)> observe;
 	std::array<Byte,7> selected=version;
 	bool owner() const{ return true; }
 	std::uint32_t us(){ return now+=10; }
@@ -99,9 +100,11 @@ struct Peer {
 		if(enter){ enter(); }
 		if(input){
 			assert(!pending.empty());
+			if(observe){ observe(true,pending.front()); }
 			fifo.push_back(pending.front()); pending.pop_front();
 		}else{
 			assert(pending.empty());
+			if(observe){ observe(false,data); }
 			tx.push_back(data);
 			if(last){ respond(); }
 		}
