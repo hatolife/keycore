@@ -19,3 +19,7 @@ TRNGは0083、高頻度データの独立アンカーは0092。不可逆OTP設�
 [検査範囲・コマンドと制限](../docs/rp2350-security.md)。固定版picotool 2.1.1のBIN直接署名ではSRAM消去時の再検証不一致を確認し、ELF署名後にBINへ変換して両形式を検証。0120の両構成で `test-pico2-update.sh` に合格。試験用secp256k1鍵、Python cryptography 50、Mbed TLS、GCC・ClangのASan/UBSanで正規署名、鍵交代、版・対象・構成・失効・改変・長さの拒否を確認。Arm GNU 14.2.1の検証オブジェクトtext 1701 B、単一最大フレーム240 B、検証用リンク全体text 68244 B。0122のArmリンク検査も両版で再実施。
 
 実際の配布目録認証・信頼の起点・OTP版管理と更新/復旧用Flash配置は未成立。実チップの書込み、起動、設定変更は行っていない。TrustZoneと個体鍵を含む製品結合は継続。
+
+## 2026-12-30 復旧判定
+
+[2領域の復旧判定](../docs/rp2350-security.md#2領域を使う更新の復旧判定)を追加。CTestの `firmware_recovery` がGCCとClangのASan/UBSanで合格。合成した3組の0〜72までの版、各行の各ビットの不一致、穴・余剰、両方の領域順、23→25の確定に対して下限0〜48と署名再検証の成否4通りを組み合わせた。候補変更、試行中の停止、確定前後、旧版・無効鍵への復帰禁止を判定した。Arm GNU 14.2.1で `-mcpu=cortex-m33 -mthumb -mcmse -Os -DKEYCORE_ARM_LINK_PROBE=1` のオブジェクトtext 958 B、単一最大フレーム120 B。Flash・OTP実書込み、記録自体の最新性・原子性、実機電断は未検証。
