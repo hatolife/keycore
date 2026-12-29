@@ -1,12 +1,20 @@
 # 0030 RP2350 TRNG移行と共通乱数処理の受入
 
 親: [0090](0090-rp2350-expansion.md)
-状態: 未着手
-進捗: RP2040固有の追加エントロピー作業を凍結。M5でTRNGと共通乱数処理を受入。
+状態: 作業中
+進捗: 専用TRNGを隔離版の共通CTR_DRBGへ接続。ホスト故障試験済み。実機の強度・応答時間と製品採用は未判定。
 
 ## 現行担当（2026-12-11）
 
 RP2350 TRNGの接続・共通CSPRNG/DRBG・異常時拒否・暗号用途への接続を0093と連携する。RP2040 ROSC・物理キー補助入力固有の追加作業は凍結。共通のCA/証明書/通信接続は0025/0028/0024に保持。 旧実装・試験結果は[凍結ブランチ](https://github.com/hatolife/keycore/tree/frozen/rp2040-specific-delete-later)に保存。以下は履歴であり、旧完了条件は現行の作業指示ではない。実機はM5の一括受入で管理し、個別実機票を新設しない。
+
+## 2026-12-30 RP2350の評価実装
+
+- [RP2350 Datasheet 12.12](https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) と固定Pico SDK 2.1.1の `pico_rand/rand.c` を照合。SDKの通常経路は検査をバイパスし、非暗号用の生成器を使用する。隔離版ではSDKのシード・生成時のTRNGアクセスを無効にし、同一ロック内から専用レジスタへアクセスする。割込みからのブロッキング呼出しは拒否する。
+- `keycore/platform/rp2350/trng.hpp` は起動時にソフトリセットし、192 bit幅・連続検査・自己相関検査の存在、デバッグ無効、検査非迂回、設定の読戻しを要求する。chain 0、100クロック、各収集50 ms未満かつ最大50万ポーリングは暫定設定。RNG_ISRのエラー3種を完了より優先し、TRNG_VALIDも要求。最終ワードを最後に読み、停止してから次回の収集を始める。初回を捨て全0・全1・直前と同一のブロックを拒否する。
+- 主入力32 B、別のnonce 16 B、再シード32 Bの各要求で新たな192 bit×2を固定Mbed TLSのSHA-256で処理する。入力長やハッシュ出力長は実効エントロピーの証明ではない。異常時は出力を消去し共通ポリシーで停止。補助入力で復帰させない。明示初期化と新規シードが必要。
+- `sh scripts/test-ctr-drbg-host.sh` でGCC 14とClang 19、ASan/UBSanが合格。模擬レジスタで設定逸脱、時刻停止・逆行、完了片側欠落、重複、読出し中の異常、各エラーと同時エラーを起動から必須再シードまで7位置で検査。`test-drbg-policy-host.sh` と `test-stage-entropy-host.sh` も合格。Linuxの隔離エミュレーターとswtpmで `ctap_entropy_smoke.py` と `vendor_entropy_smoke.py` の計45項目が合格。Linux側はgetrandomの故障を使う共通経路試験。
+- Arm生成・組込みは[0120](0120-pico2-evaluation.md)。[0121](0121-m5-hardware-acceptance.md)で実際のRNG_VERSION、待ち時間分布、検査失敗率、個体・電源・温度・クロック別の最小エントロピー、再初期化、両コアとUSB入力への影響を確認するまで製品無効。RNG_VERSIONが想定と異なる場合は拒否を維持して根拠を確認する。
 
 ## 凍結前の履歴
 
