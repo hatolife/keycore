@@ -22,7 +22,7 @@ def check(ok,reason):
 		raise ValueError(reason)
 
 
-def holes(lines,short):
+def holes(lines,short,regulator):
 	found = []
 	for line in lines:
 		if not line.startswith('X'):
@@ -31,7 +31,7 @@ def holes(lines,short):
 		points = [(float(x),-float(y)) for x,y in re.findall(r'X([\d.]+)Y(-[\d.]+)',line)]
 		check(len(points) in (1,2),'Plated drill')
 		found.append(tuple(sum(v)/len(points) for v in zip(*points)))
-	check(len(set(found))==len(found)==(141 if short else 163),'Unexpected drill count')
+	check(len(set(found))==len(found)==(142 if regulator else 141 if short else 163),'Unexpected drill count')
 	return found
 
 
@@ -99,9 +99,9 @@ def draw(lines,scale):
 	return image,pads
 
 
-def inspect(data,scale,*,short=False):
+def inspect(data,scale,*,short=False,regulator=False):
 	levels = (83.13,) if short else (90.78,83.13)
-	drills = [(round((x-49)*scale),round((y-49.5)*scale)) for x,y in holes(data('-PTH.drl'),short)]
+	drills = [(round((x-49)*scale),round((y-49.5)*scale)) for x,y in holes(data('-PTH.drl'),short,regulator)]
 	pins = defaultdict(dict)
 	contacts = defaultdict(lambda:defaultdict(set))
 	for layer in ('.gtl','.g1','.g2','.gbl'):
@@ -188,12 +188,12 @@ def openings(lines):
 			yield ref,int(m[1])/1e6,int(m[2])/1e6,*shape
 
 
-def clearance(data):
+def clearance(data,regulator):
 	drill = data('-PTH.drl')
 	check('T1C0.200' in drill,'Via diameter')
 	vias = [tuple(map(float,m.groups())) for line in drill[drill.index('T1')+1:drill.index('T3')]
 		if (m:=re.fullmatch(r'X([\d.]+)Y-([\d.]+)',line))]
-	check(len(vias)==111,'Via count')
+	check(len(vias)==(112 if regulator else 111),'Via count')
 	for suffix,expected in (('.gts',232),('.gbs',34),('.gtp',211)):
 		lines = data(suffix)
 		sign = 'Positive' if suffix=='.gtp' else 'Negative'
@@ -216,15 +216,19 @@ def clearance(data):
 
 def main():
 	parser = argparse.ArgumentParser(description=__doc__)
-	parser.add_argument('--short',type=Path,help='temporary KiCad exports of the 33.13 mm evaluation only')
+	opts = parser.add_mutually_exclusive_group()
+	opts.add_argument('--regulator',type=Path,help='33.13 mm with revised regulator')
+	opts.add_argument('--short',type=Path,help='temporary KiCad exports of the 33.13 mm evaluation only')
 	args = parser.parse_args()
-	if args.short:
+	if args.short or args.regulator:
+		regulator = bool(args.regulator)
 		def generated(suffix):
-			name, = args.short.glob('fg16-33-evaluation*'+suffix)
+			stem = 'fg16-33-regulator' if regulator else 'fg16-33-evaluation'
+			name, = (args.short or args.regulator).glob(stem+'*'+suffix)
 			return name.read_text('ascii').splitlines()
-		clearance(generated)
+		clearance(generated,regulator)
 		for scale in (100,200):
-			inspect(generated,scale,short=True)
+			inspect(generated,scale,short=True,regulator=regulator)
 		return
 	check(sha256((CAM/ZIP).read_bytes()).hexdigest()==SHA,'Recheck CAM source')
 	with ZipFile(CAM/ZIP) as archive, ZipFile(CAM/'led-fitted'/ZIP.replace('-Gerber','-D2-fitted-Gerber')) as led:

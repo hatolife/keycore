@@ -234,7 +234,7 @@ def reroute(board):
 		board.FindNet(f'GP{index}').SetNetname(f'unconnected-(U1A-GPIO{index}-Pad{index+4})')
 
 
-def generate(folder):
+def generate(folder,*,regulator=False):
 	require(not any(folder.iterdir()),'Use an empty working directory')
 	for name,digest in SOURCES.items():
 		require(sha256((MODULE/name).read_bytes()).hexdigest()==digest,'Review changed '+name)
@@ -243,17 +243,33 @@ def generate(folder):
 			shutil.copyfile(p,folder/p.name.replace(BASE,NAME))
 		elif p.suffix=='.pretty':
 			shutil.copytree(p,folder/p.name)
-	project = folder/(NAME+'.kicad_pro')
+	name = NAME
+	if regulator:
+		import fg16_regulator as power
+		name = power.NAME
+		for ext in ('.kicad_pro','.kicad_dru'):
+			(folder/(NAME+ext)).rename(folder/(name+ext))
+	project = folder/(name+'.kicad_pro')
 	project.write_text(project.read_text().replace('rp2350ss.kicad_pro',project.name))
 	schematic(folder)
+	if regulator:
+		sch = (folder/(NAME+'.kicad_sch')).rename(folder/(name+'.kicad_sch'))
+		s = sch.read_text()
+		for old,new in ((NAME,name),('FG16-33-TEST','FG16-33-REG'),('FG16    SHORT','FG16    REG'),
+			('dot on pin 1 (1V1), toward USB','dot on pin 1 (1V1), left with USB up')):
+			require(old in s,'Missing regulator note '+old)
+			s = s.replace(old,new)
+		sch.write_text(s)
 	# LoadBoardが付随ファイルを作っても原本側を変更しない。
-	path = folder/(NAME+'.kicad_pcb')
+	path = folder/(name+'.kicad_pcb')
 	shutil.copyfile(BOARD,path)
 	board = k.LoadBoard(str(path))
 	outline(board)
 	reroute(board)
 	board.GetTitleBlock().SetTitle('KeyCore FG16 33.13 mm / EVALUATION ONLY / NOT FOR FAB')
-	board.GetTitleBlock().SetRevision('FG16-33-TEST')
+	if regulator:
+		power.reroute(board)
+	board.GetTitleBlock().SetRevision('FG16-33-REG' if regulator else 'FG16-33-TEST')
 	board.BuildConnectivity()
 	filler = k.ZONE_FILLER(board)
 	require(filler.Fill(board.Zones()),'Refill failed')
