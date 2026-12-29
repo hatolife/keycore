@@ -15,6 +15,8 @@ using H=VaultHistory;
 constexpr auto PageBytes=vd::Page,Sector=vd::Sector;
 struct Storage {
 	std::vector<Byte> data;
+	std::array<unsigned,148> erases{};
+	std::uint64_t pagesRead=0,pagesProgrammed=0;
 	Storage():data(148*Sector,255){}
 	Byte* at(unsigned block){ REQUIRE(block<148); return data.data()+Sector*block; }
 	bool erased(unsigned block){
@@ -30,6 +32,7 @@ struct Flash {
 		REQUIRE(!interrupted && n==PageBytes && offset%PageBytes==0 && offset<=Sector-PageBytes);
 		if(++reads==cutRead){ interrupted=true; return false; }
 		std::copy_n(store.at(s)+offset,n,out);
+		++store.pagesRead;
 		if(corrupt==reads){ out[33]^=1; }
 		return true;
 	}
@@ -37,12 +40,14 @@ struct Flash {
 		REQUIRE(!interrupted);
 		if(++eraseCount==cutErase){ interrupted=true; }
 		std::fill_n(store.at(s),interrupted?cutBytes:Sector,255);
+		++store.erases[s];
 		return !interrupted;
 	}
 	bool program(unsigned s,unsigned offset,const Byte* p,std::size_t n){
 		REQUIRE(!interrupted && n==PageBytes && offset%PageBytes==0 && offset<=Sector-PageBytes);
 		if(++writes==cutPage){ interrupted=true; }
 		auto* dest=store.at(s)+offset;
+		++store.pagesProgrammed;
 		for(unsigned i=0;i<(interrupted?cutBytes:n);++i){ REQUIRE(dest[i]==255); dest[i]=p[i]; }
 		return !interrupted;
 	}
@@ -52,10 +57,11 @@ struct Service {
 	OwnerAnchor head{};
 	enum Response { Good, Lost, NotSent, Denied, Fail, Replaced };
 	Response response=Good;
-	unsigned writes=0;
+	unsigned writes=0,reads=0;
 	explicit Service(const Fixture& f):scope(f.scope()){}
 	bool read(const AnchorRequest& request,AnchorReceipt& receipt){
 		if(!(scope==request.scope)){ return false; }
+		if(request.operation==AnchorOperation::Read){ ++reads; }
 		receipt={request,head.revision?AnchorState::Active:AnchorState::Virgin,AnchorStatus::Read,head,1000000-head.revision};
 		return true;
 	}

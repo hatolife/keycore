@@ -14,4 +14,9 @@ for cxx in g++ clang++; do
 		-fsanitize=address,undefined -fno-sanitize-recover=all -I"$MBEDTLS_DIR/include" -I"$root/keycore/include" \
 		"$root/tests/large_vault.cpp" "$MBEDCRYPTO_LIB" -o "$work/test"
 	python3 "$root/tests/device_keys_vectors.py" | "$work/test"
+	if [ "${KEYCORE_VAULT_LOAD:-0}" = 1 ]; then
+		"$cxx" -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I"$MBEDTLS_DIR/include" \
+			"$root/tests/large_vault_load.cpp" "$MBEDCRYPTO_LIB" -o "$work/load"
+		python3 "$root/tests/device_keys_vectors.py" | "$work/load"
+	fi
 done
