@@ -13,7 +13,7 @@
 
 通常製品・16 MiB独自基板への転用、実資格情報の使用は対象外。USB、Flash、PIOの実際の動作やS5はビルドだけでは確認できない。
 
-## 2026-12-30 生成・検査
+## 2026-12-30 初回生成・検査（c8ca695）
 
 [再現手順と制限](../docs/development.md#pico-2の隔離評価版)。固定版上流、Arm GNU 14.2.1、binutils 2.44、CMake 3.31.10、picotool 2.1.1、`SOURCE_DATE_EPOCH=1798570362`。UF2の先頭特殊ブロックは別扱い。以下のサイズは通常の256 Bページの合計。
 
@@ -26,3 +26,12 @@
 - `test_pico2.py` で不正な引数、対象・区画・順序・長さ・ヘッダ・末尾・ロード内容、書込み越境を検査。`test_product_presence.py` で両ステージの承認本体をGCCとClangのASan/UBSanで実行し、ロック拒否、押しっぱなし、再入、時間切れ、統合版のUSB切断等を確認。共通ホスト試験141件にPico 2の読取り専用設定・ボードID・入力回帰を含めた。
 - 別の作業ディレクトリで両構成を各2回生成し `cmp` でELF同士・UF2同士の完全一致を確認。上流ホスト用の試験CAで `vault_entropy_roundtrip.py` の登録、乱数異常、4アルゴリズムの移行・改変拒否と復元署名など9項目に合格。従来の `build-auth.sh minimal`、`build-auth.sh integrated`、`build-ss44-m4.sh` もArm生成。SS44はHistory48の3046ブロックを事前検査。
 - 実機確認はすべて[0121](0121-m5-hardware-acceptance.md)で未実施。初期化後の実データの安全性、実際のFlash書込み・OTP不変、TRNG強度や保護段階の達成を示さない。
+
+## 2026-12-30 Mbed TLSの関数別リンク
+
+[0122](0122-secure-element.md)の公開鍵検証だけをリンクしたときに秘密鍵操作が残らないよう、Mbed TLSに関数・データ単位のセクション分割を指定。コンパイルオプションの欠落を生成時および単体試験で検出する。上記と同じ固定条件で両版を各2回生成し、検査通過と別ディレクトリ間のELF・UF2完全一致を再確認。両版にSE050の操作は含めない。
+
+| 構成 | ページ合計 | SHA-256（UF2、ELFの順） |
+|---|---:|---|
+| minimal | 404224 B | `1cce3eaef7b82886ecddce654b7cf8499dfc13ba644e720e72d547a465f700bf`<br>`fdc023bcebaec274432d2c2f390839eaba903989948afe75d7fe27e9687e0f16` |
+| integrated | 410624 B | `0b1855334a786048fc74b59c8c7c20431bc5f2f508d1c1d9ccdc4668e9456383`<br>`8b451ba2375eb12ae56c09aa7b332f70e1389ee47fb93819acd652d3ce230cec` |

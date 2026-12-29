@@ -14,6 +14,8 @@ EVALUATION = '''if(NOT PICO_RP2350 OR NOT PICO_PLATFORM STREQUAL "rp2350-arm-s" 
     OR SECURE_BOOT_PKEY OR NOT FORCE_BUTTON_WAIT OR DEBUG_APDU OR KEYCORE_PICO_FIDO_LOCAL_PRESENCE)
     message(FATAL_ERROR "Pico 2 evaluation requires isolated Arm firmware, physical approval and independent stacks")
 endif()
+# 署名検証だけを使う構成で秘密鍵操作まで取り込まない。
+target_compile_options(mbedtls PRIVATE -ffunction-sections -fdata-sections)
 target_include_directories(pico_fido PRIVATE "${KEYCORE_ROOT}/platform/rp2350")
 target_compile_definitions(pico_fido PRIVATE KEYCORE_PICO2_EVALUATION=1 KEYCORE_ENTROPY_EXPERIMENTAL_TRNG=1
     PICO_RAND_ENTROPY_SRC_TRNG=0 PICO_RAND_SEED_ENTROPY_SRC_TRNG=0)'''

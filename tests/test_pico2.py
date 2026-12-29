@@ -62,6 +62,20 @@ class Pico2Test(unittest.TestCase):
 		for old,new in [('003fe000','00400000'),('NS(-)','NS(r)'),('pico2','pico2_w'),('ARM Secure','RISC-V'),('RP2350','RP2040')]:
 			with self.assertRaises(ValueError): check.verify_info(text.replace(old,new))
 
+	def test_library_sections(self):
+		flags = ('-mcpu=cortex-m33 -DPICO_RP2350=1 -DKEYCORE_PICO2_EVALUATION=1 '
+			'-DKEYCORE_ENTROPY_EXPERIMENTAL_TRNG=1 -DPICO_RAND_ENTROPY_SRC_TRNG=0 '
+			'-DPICO_RAND_SEED_ENTROPY_SRC_TRNG=0 -DFORCE_BUTTON_WAIT=1 -DDEBUG_APDU=0')
+		commands = [dict(file=f, command=flags) for f in ('otp_disabled.c','rng_service.cpp','runtime_newlib_lock.c')]
+		sections = '-ffunction-sections -fdata-sections'
+		commands += [dict(file=f, command=sections) for f in ('sha256.c','ecdsa.c','ecp.c')]
+		check.verify_build(commands)
+		for row in commands[-3:]:
+			for flag in sections.split():
+				row['command'] = sections.replace(flag,'')
+				with self.assertRaises(ValueError): check.verify_build(commands)
+			row['command'] = sections
+
 	def test_invalid_options(self):
 		for key,value in (('PICO_BOARD','pico'),('PICO_PLATFORM','rp2350-riscv'),('KEYCORE_BOARD_DIR','/'),
 				('KEYCORE_ENTROPY_EXPERIMENTAL_ROSC','1'),('KEYCORE_MANAGER_NCM_PREVIEW','1'),

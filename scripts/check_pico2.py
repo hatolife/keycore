@@ -55,7 +55,7 @@ def verify_info(text):
 
 def verify_build(commands):
 	files = [Path(row['file']).name for row in commands]
-	for name in ('otp_disabled.c','rng_service.cpp','runtime_newlib_lock.c','sha256.c'):
+	for name in ('otp_disabled.c','rng_service.cpp','runtime_newlib_lock.c','sha256.c','ecdsa.c','ecp.c'):
 		if files.count(name) != 1:
 			raise ValueError('Expected one compilation of '+name)
 	if set(files) & {'otp_rp2350.c','otp_rp2040.c','sha256_alt.c','hwrng.c'}:
@@ -64,6 +64,8 @@ def verify_build(commands):
 		'-DKEYCORE_ENTROPY_EXPERIMENTAL_TRNG=1','-DPICO_RAND_ENTROPY_SRC_TRNG=0',
 		'-DPICO_RAND_SEED_ENTROPY_SRC_TRNG=0','-DFORCE_BUTTON_WAIT=1','-DDEBUG_APDU=0'}
 	for row,name in zip(commands,files):
+		if name in ('sha256.c','ecdsa.c','ecp.c') and not {'-ffunction-sections','-fdata-sections'}.issubset(row['command'].split()):
+			raise ValueError('Expected per-function Mbed TLS linkage: '+name)
 		if name in ('rng_service.cpp','otp_disabled.c','rand.c','random.c') and not flags.issubset(row['command'].split()):
 			raise ValueError('Missing evaluation options: '+name)
 
