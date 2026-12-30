@@ -3,7 +3,7 @@
 
 namespace keycore {
 // 0092。アンカーは個体・認証鍵・鍵世代・用途・対象領域の組に対して一意に製造登録する。
-enum class AnchorPurpose:std::uint8_t { Owner=1, Oath, Vault, Attempts, Presence, Recovery, Client, Element, Firmware };
+enum class AnchorPurpose:std::uint8_t { Owner=1, Oath, Vault, Attempts, Presence, Recovery, Client, Element, Firmware, Assertion };
 using AnchorId=std::array<std::uint8_t,16>;
 struct AnchorScope {
 	AnchorId device{}, key{};
@@ -11,7 +11,7 @@ struct AnchorScope {
 	AnchorPurpose purpose{};
 	bool valid() const{
 		return device!=AnchorId{} && key!=AnchorId{} && generation && object &&
-			purpose>=AnchorPurpose::Owner && purpose<=AnchorPurpose::Firmware;
+			purpose>=AnchorPurpose::Owner && purpose<=AnchorPurpose::Assertion;
 	}
 };
 inline bool operator==(const AnchorScope& a,const AnchorScope& b){

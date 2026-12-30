@@ -48,7 +48,7 @@ void formats(){
 			bytes[pos]=static_cast<Byte>(v);
 			AnchorMessage m;
 			const bool ok=AnchorWire::decode(bytes.data(),bytes.size(),m);
-			const bool purpose=pos==7 && v>=1 && v<=9;
+			const bool purpose=pos==7 && v>=1 && v<=static_cast<unsigned>(AnchorPurpose::Assertion);
 			CHECK(ok==(bytes==inputs[6] || purpose));
 		}
 	}

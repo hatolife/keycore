@@ -22,6 +22,14 @@ class BudgetTest(unittest.TestCase):
 		self.assertEqual(rows['counter'], (511420, 480000, 3428))
 		self.assertEqual(rows['tag'], (511420, 800000, 5714))
 
+	def test_assertions(self):
+		rows = budget(3653, [100, 10, 5, 0], [1]*3, [1000000]*3, 20, successes=10, assertions=100, keep_last=True)
+		self.assertEqual(rows['counter'], (858455, 800000, 3404))
+		self.assertEqual(budget(3653, [0]*4, [1]*3, [365301]*3, 0, assertions=100, keep_last=True)['tag'],
+			(365300, 365300, 3653))
+		with self.assertRaises(ValueError):
+			budget(1, [1]*4, [1]*3, [100]*3, 0, assertions=-1)
+
 	def test_keep_one_commit(self):
 		self.assertEqual(budget(1, [0]*4, [2, 1, 3], [4, 1, 2], 0, successes=1, keep_last=True),
 			dict(counter=(4, 2, 0), tag=(2, 0, 0), flash=(6, 0, 0)))
