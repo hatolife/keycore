@@ -21,6 +21,7 @@ void released(){
 }
 }
 
+void testBoot(const keycore::rp2350::VerifiedRelease&);
 extern "C" void test(){
 	const auto* fixture=_binary_fixture_bin_start;
 	const auto length=reinterpret_cast<std::uintptr_t>(_binary_fixture_bin_end)-reinterpret_cast<std::uintptr_t>(fixture);
@@ -65,6 +66,8 @@ extern "C" void test(){
 	}
 	tx.reset(); allocs=deny=0;
 	CHECK(tx.receive(packet,approved));
+	released();
+	testBoot(approved);
 	released();
 	Word untouched=0;
 	while(untouched<4096 && stack_bottom[untouched]==0xaabbccdd){ ++untouched; }

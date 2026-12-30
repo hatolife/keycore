@@ -132,7 +132,7 @@ void bindings(Fixture& f,DeviceKeys& d){
 		CHECK(!d.recover(out,f.target(),bad) && cleared(out));
 	}
 	const Byte message[]="example";
-	for(unsigned i=0;i<7;++i){
+	for(unsigned i=0;i<8;++i){
 		auto s=f.scope();
 		switch(i){
 		case 1: s.purpose=AnchorPurpose::Owner; break;
@@ -141,6 +141,7 @@ void bindings(Fixture& f,DeviceKeys& d){
 		case 4: s.key[0]^=1; break;
 		case 5: s.device[0]^=1; break;
 		case 6: s.purpose={}; break;
+		case 7: s.purpose=AnchorPurpose::Firmware; break;
 		}
 		Tag tag=f.tag;
 		CHECK(DeviceKeys::LogAuth(d,s).mac(message,sizeof(message)-1,tag.data())==(i<3));

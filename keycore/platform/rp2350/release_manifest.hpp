@@ -17,7 +17,8 @@ struct VerifiedRelease {
 };
 inline bool operator==(const VerifiedRelease& a,const VerifiedRelease& b){
 	return a.firmware.image==b.firmware.image && a.firmware.version==b.firmware.version &&
-		a.firmware.keyMask==b.firmware.keyMask && a.statement==b.statement &&
+		a.firmware.keyMask==b.firmware.keyMask && a.firmware.rollback==b.firmware.rollback &&
+		a.statement==b.statement &&
 		a.generation==b.generation && a.sequence==b.sequence;
 }
 
@@ -72,7 +73,7 @@ public:
 		if(!authenticate(packet,target,authority,bytes,release,expected) || bytes!=size ||
 			!Pico2Update::verify(image,size,target,release,checked) ||
 			checked.image!=expected.firmware.image || checked.keyMask!=expected.firmware.keyMask ||
-			checked.version!=expected.firmware.version){ return false; }
+			checked.version!=expected.firmware.version || checked.rollback!=expected.firmware.rollback){ return false; }
 		out=expected;
 		return true;
 	}

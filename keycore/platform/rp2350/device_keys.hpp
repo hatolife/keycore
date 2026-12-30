@@ -89,7 +89,9 @@ class DeviceKeys {
 		std::fill_n(out,32,0);
 		if(!begin()){ return false; }
 		Key key,tag;
-		const bool ok=data && size && scope.valid() && scope.device==identity_.device && scope.key==identity_.key &&
+		// 起動後の個体鍵で起動可否を決める記録には署名しない。
+		const bool ok=data && size && scope.valid() && scope.purpose!=AnchorPurpose::Firmware &&
+			scope.device==identity_.device && scope.key==identity_.key &&
 			scope.generation==identity_.generation &&
 			derive(key,master_,Use::Log,scope.device,scope.object,scope.generation,static_cast<Byte>(scope.purpose)) &&
 			!mbedtls_md_hmac(sha(),key.data(),key.size(),data,size,tag.data()) && present(tag);

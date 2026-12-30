@@ -21,6 +21,7 @@ extern "C" bool keycore_check_manifest(const std::uint8_t* data,std::size_t size
 
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 #include "firmware_staging.hpp"
+#include "../keycore/platform/rp2350/firmware_journal.hpp"
 namespace {
 using namespace keycore::rp2350;
 using Bytes=std::vector<std::uint8_t>;
@@ -71,6 +72,18 @@ struct Case {
 		CHECK(valid() && result.statement==hash("statement.sha") && result.sequence==38 && result.generation==4 &&
 			result.firmware.keyMask==2 && result.firmware.version==release.version && result.firmware.image==hash("next.sha"));
 		const auto approved=result;
+		// 評価画像はROM用の巻戻し防止版を持たない。外側への版の書足しも受理しない。
+		CHECK(!approved.firmware.rollback);
+		BootProfile policy{{{{1}},{{2}},1,0x4b43424a,keycore::AnchorPurpose::Firmware},{{3}},target.board,target.role,72};
+		BootInspection proof{BootInspection::Result::Verified,target.board,target.role,policy.layout,
+			{approved.firmware.image,approved.firmware.version,0,1},approved.firmware.keyMask,approved};
+		BootReceipt record;
+		CHECK(policy.valid() && !proof.read(policy,1,{23,72},record));
+		proof.rom.rollback=25;
+		CHECK(!proof.read(policy,1,{23,72},record));
+		auto different=approved;
+		different.firmware.rollback=25;
+		CHECK(!M::recheck(data.data(),data.size(),packet.data(),packet.size(),target,a,different));
 		auto recheck=[&](){ return M::recheck(data.data(),data.size(),packet.data(),packet.size(),target,a,approved); };
 		CHECK(recheck());
 		CHECK(!check(nullptr,M::Size) && !check(packet.data(),SIZE_MAX));

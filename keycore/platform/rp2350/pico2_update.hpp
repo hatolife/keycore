@@ -9,6 +9,10 @@
 namespace keycore { namespace rp2350 {
 using FirmwareDigest=std::array<std::uint8_t,32>;
 enum class Pico2Role:std::uint8_t { Minimal=1, Integrated=2, Sss44Left=3, Sss44RamLeft=4 };
+constexpr bool firmwareTarget(std::uint32_t board,Pico2Role role){
+	return (board==0x50494332 && (role==Pico2Role::Minimal || role==Pico2Role::Integrated)) ||
+		(board==0x46473136 && (role==Pico2Role::Sss44Left || role==Pico2Role::Sss44RamLeft));
+}
 struct Pico2Release {
 	// 検証済みの目録情報。外部から受け取ったデータの入口はReleaseManifestに限定する。
 	std::uint32_t board=0;
@@ -29,6 +33,8 @@ struct Pico2Verified {
 	FirmwareDigest image{};
 	std::uint32_t version=0;
 	std::uint8_t keyMask=0;
+	// 署名対象に含まれるROMの巻戻し防止版。現在の評価用画像には存在せず、常に0。
+	std::uint16_t rollback=0;
 };
 
 // 0093。0120・0126・0127の固定版ELFをpicotool 2.1.1で署名し、BINに変換した隔離試験用の形式に限定。
@@ -57,9 +63,7 @@ class Pico2Update {
 		return role==Pico2Role::Sss44Left || role==Pico2Role::Sss44RamLeft;
 	}
 	static std::uint8_t slot(const Pico2Target& t,const Pico2Release& release){
-		const bool pico=t.board==0x50494332 && (t.role==Pico2Role::Minimal || t.role==Pico2Role::Integrated);
-		const bool fg16=t.board==0x46473136 && isFg16(t.role);
-		if(!(pico || fg16) || release.board!=t.board || t.role!=release.role ||
+		if(!firmwareTarget(t.board,t.role) || release.board!=t.board || t.role!=release.role ||
 			!t.installedVersion || release.version<=t.installedVersion || !t.enabled ||
 			((t.enabled|t.revoked)&0xf0) || release.unsignedImage==FirmwareDigest{} ||
 			release.signingKey==FirmwareDigest{}){ return 0; }
