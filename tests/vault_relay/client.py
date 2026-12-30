@@ -1,5 +1,6 @@
 """OpenSSL側だけがクライアントの鍵を持つ。実ネットワークへは接続しない。"""
 import argparse
+from contextlib import nullcontext
 import hashlib
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'arm_vault_tls'))
 from identities import identities
+from anchors import Anchors
 
 SUCCESS = (1, 23, 27, 28)
 
@@ -30,6 +32,15 @@ def certificate(data):
 	return data[4:4+n]
 
 
+def write_pair(path, pair, include_cert=True):
+	key = ec.derive_private_key(int.from_bytes(pair[-32:], 'big'), ec.SECP256R1())
+	pem = serialization.Encoding.PEM
+	with path.open('xb') as output:
+		if include_cert:
+			output.write(ssl.DER_cert_to_PEM_cert(certificate(pair)).encode())
+		output.write(key.private_bytes(pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+
+
 def context(path, ca, pair):
 	ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 	ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_2
@@ -37,11 +48,7 @@ def context(path, ca, pair):
 	ctx.set_ecdh_curve('prime256v1')
 	ctx.load_verify_locations(cadata=ca)
 	if pair:
-		key = ec.derive_private_key(int.from_bytes(pair[-32:], 'big'), ec.SECP256R1())
-		pem = serialization.Encoding.PEM
-		with path.open('xb') as output:
-			output.write(ssl.DER_cert_to_PEM_cert(certificate(pair)).encode())
-			output.write(key.private_bytes(pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+		write_pair(path, pair)
 		ctx.load_cert_chain(path)
 		path.unlink()
 	return ctx
@@ -120,9 +127,16 @@ class Client:
 			check(not self.reply, 'denied response')
 
 
-def inspect(proc, contexts, tokens, secret, arm):
+def inspect(proc, contexts, tokens, secret, arm, peers):
+	late = peers and peers.fault != 'lost'
+	order = [29] if late else list(range(1,30 if peers else 29))
+	known = [tokens[i:i+32] for i in range(0,len(tokens),32)]
+	active = set()
+	started = time.monotonic()
 	metrics = {}
 	names = (b'relay_ns_stack', b'relay_stack', b'relay_heap', b'relay_extent', b'relay_session', b'relay_owner')
+	if peers:
+		names += (b'relay_anchor_calls',b'relay_nested_calls')
 	received = 0
 	client = None
 	total, largest = 0, 0
@@ -137,15 +151,22 @@ def inspect(proc, contexts, tokens, secret, arm):
 		if line == b'OK':
 			break
 		key, sep, value = line.partition(b'=')
+		if peers and line[:1] in (b'X',b'x',b'Y',b'y'):
+			peers.transfer(line,proc.stdin,secret,known)
+			if client and client.ready:
+				active.add(line[:1].lower())
+			continue
 		if arm and sep and key in names+(b'failed_check', b'tls_error', b'at_line'):
 			check(key not in metrics and len(value) <= 10 and value.isdigit(), 'invalid metric')
 			metrics[key] = int(value)
 			print(key.decode(), metrics[key], flush=True)
 		elif line.startswith(b'B'):
 			n = int(line[1:],16)
-			check(not client and n == received+1, 'session order')
+			check(not client and received < len(order) and n == order[received], 'session order')
 			signal.alarm(240)
-			token = tokens[32*(n-1):32*n]
+			started = time.monotonic()
+			active.clear()
+			token = known[n-1]
 			client = Client(contexts[n if n in (2,3) else 1], n, tokens[:32] if n == 7 else token)
 		elif line == b'R':
 			client.send(proc.stdin, arm)
@@ -157,29 +178,40 @@ def inspect(proc, contexts, tokens, secret, arm):
 			largest = max(largest, len(wire))
 		elif line in (b'C',b'D'):
 			client.verify(line == b'C', secret)
+			if peers and (n in SUCCESS or late):
+				check(active == {b'x',b'y'}, 'both anchor connections must take part in this request')
+				print(f'test {n} response {time.monotonic()-started:.3f} s', flush=True)
 			received += 1
 			client = None
 		else:
 			raise ValueError('unknown control message')
 	signal.alarm(0)
-	check(received == 28 and not client and proc.wait(timeout=10) == 0, 'incomplete execution')
+	check(received == len(order) and not client and proc.wait(timeout=10) == 0, 'incomplete execution')
 	if arm:
-		check(set(metrics) == set(names) and metrics[b'relay_owner'] == 18, 'unexpected owner history')
+		check(set(metrics) == set(names) and metrics[b'relay_owner'] == (5 if late else 18), 'unexpected owner history')
+		if peers:
+			check(0 < metrics[b'relay_nested_calls'] < metrics[b'relay_anchor_calls'], 'missing nested callback')
 		check(0 < metrics[b'relay_ns_stack'] <= 6144, 'unprotected stack')
 		check(0 < metrics[b'relay_stack'] <= 14336 and 0 < metrics[b'relay_session'] <= 8192, 'protected RAM')
-		check(0 < metrics[b'relay_heap'] <= metrics[b'relay_extent'] <= 20480, 'protected allocator')
-	print(f'Paired HTTPS / OpenSSL: 4 single-record reads and 24 denials, output {total} bytes, largest {largest} PASS')
+		check(0 < metrics[b'relay_heap'] <= metrics[b'relay_extent'] <= (61440 if peers else 20480), 'protected allocator')
+	if peers:
+		peers.verify()
+	good = len(set(order).intersection(SUCCESS))
+	print(f'Paired HTTPS / OpenSSL: reads {good}, denials {received-good}, output {total} bytes, largest {largest} PASS')
 
 
-def run(executable, arm):
+def run(executable, arm, anchors, fault):
 	blob = identities(extra=True)
 	ca = certificate(blob[132:904])
 	regular = blob[1708:2512]
 	other = blob[2512:]
-	tokens, secret = os.urandom(16*28).hex().encode(), os.urandom(256)
+	tokens, secret = os.urandom(16*(29 if anchors else 28)).hex().encode(), os.urandom(256)
 	test = blob[:68]+blob[132:1708]+hashlib.sha256(certificate(regular)).digest()+tokens+secret
-	check(len(test) == 2828 and len(other) == 804, 'invalid fixture')
-	with tempfile.TemporaryDirectory() as tmp:
+	group = Anchors(anchors,fault) if anchors else nullcontext()
+	with tempfile.TemporaryDirectory() as tmp, group as peers:
+		if peers:
+			test += peers.start(tmp,identities,certificate,write_pair)
+		check(len(test) == (6080 if peers else 2828) and len(other) == 804, 'invalid fixture')
 		path = Path(tmp)/'identity.pem'
 		contexts = {i:context(path,ca,pair) for i,pair in enumerate((regular,other,None),1)}
 		before = time.monotonic()
@@ -196,7 +228,7 @@ def run(executable, arm):
 				if not arm:
 					proc.stdin.write(test)
 					proc.stdin.flush()
-				inspect(proc,contexts,tokens,secret,arm)
+				inspect(proc,contexts,tokens,secret,arm,peers)
 			finally:
 				proc.kill()
 		print(f'Elapsed for the complete process {time.monotonic()-before:.2f} s')
@@ -207,7 +239,9 @@ if __name__ == '__main__':
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument('executable', nargs='?')
 	parser.add_argument('--arm', action='store_true')
+	parser.add_argument('--anchors')
 	args = parser.parse_args()
 	if bool(args.executable) == args.arm:
 		parser.error('supply either a host executable or --arm')
-	run(args.executable, args.arm)
+	for fault in (('lost','revoke','delay') if args.anchors else (None,)):
+		run(args.executable, args.arm, args.anchors, fault)

@@ -5,48 +5,81 @@
 #include "../../keycore/platform/rp2350/vault_https.hpp"
 #include "../arm_vault_tls/identity.hpp"
 
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+#include "two_anchors.hpp"
+#else
+namespace {
+constexpr Word Trials=Last;
+using Backing=Remote;
+}
+#endif
+
 namespace {
 using Fingerprint=ManagerClientFingerprint;
 using Registry=ManagerClientRegistry<2>;
 using Resource=ManagerClientResource;
 using Peer=ManagerClientPeer;
 using Scope=ManagerClientScope;
-using Anchor=IndependentAnchor<Remote>;
+using Anchor=IndependentAnchor<Backing>;
 using Vault=LargeVault<Flash,Anchor,Random>;
 __attribute__((section(".owner_flash"))) Byte ownerMemory[2*Sector];
 using OwnerFlash=TestFlash<2,ownerMemory>;
-using Owner=VaultOwnerLog<OwnerFlash,Remote>;
-// クライアントの秘密鍵はホストだけに置く。
+using Owner=VaultOwnerLog<OwnerFlash,Backing>;
+// 取得クライアントの秘密鍵はホストだけに置く。
 struct Material {
 	Word epoch;
 	Byte entropy[64];
 	Der ca;
 	Pair server;
 	Fingerprint registered;
-	char csrf[Last][32];
+	char csrf[Trials][32];
 	Byte secret[256];
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+	Locations locations;
+#endif
 };
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+static_assert(sizeof(Material)==6080,"three connections");
+#else
 static_assert(sizeof(Material)==2828,"fixture layout");
+#endif
 bool permitted(){ return true; }
-// 所有者ログと保管庫の2つのアンカーはこの試験では模擬。認証試行の回数は接続をまたいで検査する。
+// 認証試行の回数は接続をまたいで検査する。
 struct Device {
 	DeviceKeys keys;
 	Random rng;
 	Identity identity;
 	ManagerAccess access{{true,true,true}};
 	Registry::Image image{};
-	Remote remote,user;
 	Flash data;
 	OwnerFlash users;
 	const AnchorScope body{{{1}},{{2}},1,1,AnchorPurpose::Vault};
 	const AnchorScope control{{{1}},{{2}},1,2,AnchorPurpose::Owner};
-	Anchor anchor{remote,body,{{3}}};
+	Backing remote,user;
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+	const bool lose,delay;
+	Word first() const{ return lose?Word(Basic):Trials; }
+	bool live() const{ return user.live() && remote.live(); }
+#else
+	Word first() const{ return Basic; }
+	bool live() const{ return true; }
+#endif
+	AnchorId nonce(){
+		AnchorId result;
+		REQUIRE(rng(result.data(),result.size()) && result!=AnchorId{});
+		return result;
+	}
+	Anchor anchor{remote,body,nonce()};
 	Vault vault{data,anchor,rng,keys,{{3}},body};
-	Owner owner{users,user,keys,control,{{5}},{{3}},4};
+	Owner owner{users,user,keys,control,nonce(),{{3}},4};
 	Fingerprint registered{};
 	Key password;
-	char csrf[Last][33]{};
-	explicit Device(Material& m):rng(m.entropy),registered(m.registered){
+	char csrf[Trials][33]{};
+	explicit Device(Material& m):rng(m.entropy),
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+		remote(body,m.locations.files),user(control,m.locations.owner),lose(m.locations.scenario==1),delay(m.locations.scenario==2),
+#endif
+		registered(m.registered){
 		startKeys(keys);
 		Key scalar;
 		std::copy_n(m.server.scalar,32,scalar.data());
@@ -58,11 +91,16 @@ struct Device {
 		REQUIRE(keys.recover(scalar,binding,sealed));
 		identity.load(m.ca,m.server.certificate,scalar,rng);
 		scalar.clear();
-		for(unsigned i=0;i<Last;++i){ std::copy_n(m.csrf[i],32,csrf[i]); }
+		for(unsigned i=0;i<Trials;++i){ std::copy_n(m.csrf[i],32,csrf[i]); }
 		REQUIRE(access.select(ManagerMode::Paired,true));
 		REQUIRE(Registry::add(Registry::initial(),registered,Resource::Password,7,image));
 	}
 	[[gnu::noinline]] void seed(Material& m){
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+		REQUIRE(m.locations.scenario<=2 && m.locations.files.pin!=m.locations.owner.pin);
+		remote.open(m.locations.files,rng,keys);
+		user.open(m.locations.owner,rng,keys);
+#endif
 		REQUIRE(rng(password.data(),32));
 		auto confirm=[](const VaultBinding& b,const Key& token){
 			return b.generation==1 && b.vault==AnchorId{{3}} && vault_wrap_detail::nonzero(token);
@@ -105,7 +143,7 @@ struct TrialPolicy {
 	Word now() const{ return m.tick; }
 	VaultDataBinding target(const Peer&) const{ return {{{3}},7,2}; }
 	ManagerHttpPolicy http(const Peer&) const{
-		REQUIRE(m.trial && m.trial<=Last);
+		REQUIRE(m.trial && m.trial<=Trials);
 		return {"keycore.test","https://keycore.test",d.csrf[m.trial-1],16};
 	}
 	bool load(Registry::Image& image){
@@ -114,7 +152,7 @@ struct TrialPolicy {
 		image=d.image; return true;
 	}
 	bool current(const Peer& p,const VaultDataBinding& b) const{
-		return m.live && p.fingerprint==d.registered && p.channel==m.channel && p.generation==d.access.generation() &&
+		return m.live && d.live() && p.fingerprint==d.registered && p.channel==m.channel && p.generation==d.access.generation() &&
 			b.vault==AnchorId{{3}} && b.generation==2 && b.record==7;
 	}
 	bool valid(const Peer& p,const Scope& s,const VaultDataBinding& b) const{
@@ -139,7 +177,10 @@ struct TrialPolicy {
 		return !badOwner && d.owner.status(status,permitted) && status.generation==1 && status.attempts==4;
 	}
 	void close(){
-		if(m.trial && m.trial<=Last){ mbedtls_platform_zeroize(d.csrf[m.trial-1],33); }
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+		d.user.timing(nullptr,0); d.remote.timing(nullptr,0);
+#endif
+		if(m.trial && m.trial<=Trials){ mbedtls_platform_zeroize(d.csrf[m.trial-1],33); }
 	}
 };
 using Application=VaultHttps<2,Vault,TrialPolicy,Random>;
@@ -149,6 +190,14 @@ struct Handler:Application {
 	template<class Guard> bool begin(ManagerTlsMbedTls& tls,const TlsConnection& c,Guard valid){
 		if(!Application::begin(tls,c,valid)){ return false; }
 		auto& m=policy.m;
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+		if(m.trial==Busy || (m.trial==Trials && policy.d.delay)){
+			// 同じ42往復でHTTPの5秒期限の内外を検査する。実測の遅延ではない。
+			const Word cost=m.trial==Busy?100:120;
+			policy.d.user.timing(&m.tick,cost);
+			policy.d.remote.timing(&m.tick,cost);
+		}
+#endif
 		if(m.trial==Revoke){ policy.revoke=true; }
 		if(m.trial==Deadline){ m.tick+=5000; }
 		if(m.trial==Disconnect){ ++m.generation; }
@@ -157,6 +206,9 @@ struct Handler:Application {
 	template<class Guard> ManagerTlsResult process(ManagerTlsMbedTls& tls,const TlsRelayBio& io,Guard guard){
 		const auto result=Application::process(tls,io,guard);
 		if(result==ManagerTlsResult::Ready){
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+			if(policy.m.trial==Trials && !policy.d.delay){ policy.d.remote.revoke(); }
+#endif
 			if(policy.m.trial==LateRevoke){ policy.revoke=true; }
 			if(policy.m.trial==LateCancel){ policy.m.live=false; }
 			if(policy.m.trial==StaleOwner){ policy.badOwner=true; }
@@ -172,6 +224,9 @@ struct Session {
 	Handler app;
 	Relay relay;
 	Word initial;
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+	const Word ownerReads=d.user.reads,bodyReads=d.remote.reads;
+#endif
 	bool complete=false;
 	Session(Device& device,Word n):d(device),monitor(n),policy{d,monitor},app(d,policy),relay(monitor,app),
 		initial(d.user.head.revision){}
@@ -198,6 +253,25 @@ struct Session {
 	}
 	void verify(){
 		const auto n=monitor.trial;
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+		if(n==Basic || n==Busy || n==Fragmented || n==Last || (n==Trials && d.delay)){
+			REQUIRE(d.user.head.revision==initial+2 && d.remote.head.revision==2);
+			REQUIRE(d.user.reads-ownerReads==24 && d.remote.reads-bodyReads==14);
+			REQUIRE(d.user.writes==initial+2 && d.remote.writes==2);
+			if(n==Busy){ REQUIRE(monitor.tick>=4300 && monitor.tick<5100); }
+		}
+		if(n==Trials){
+			REQUIRE(!complete && relay.closed() && !monitor.held && policy.authorized && d.live()==d.delay);
+			REQUIRE(policy.used==!d.lose && d.remote.head.revision==2);
+			if(d.lose){
+				REQUIRE(!d.user.live() && d.remote.live() && d.owner.uncertain() && d.user.head.revision==18);
+			}else{
+				REQUIRE(d.user.live() && d.remote.live()==d.delay && !d.owner.uncertain() && d.user.head.revision==5);
+				REQUIRE(!d.delay || monitor.tick>=5140);
+			}
+			return;
+		}
+#endif
 		const bool success=n==Basic || n==Busy || n==Fragmented || n==Last;
 		const bool consumed=success || n==StaleOwner || n==LateRevoke || n==LateCancel;
 		REQUIRE(complete==success && relay.closed() && !monitor.held);

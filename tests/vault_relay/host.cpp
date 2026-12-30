@@ -19,6 +19,13 @@ int receiveChar(){ return std::getchar(); }
 }
 #include "wire.hpp"
 
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+#include "anchor_wire.hpp"
+namespace {
+Word transit(Word slot,bool sending,Word count,Byte* buffer){ return bridge(slot,sending,count,buffer); }
+}
+#endif
+
 int main(){
 	Material m;
 	REQUIRE(std::fread(&m,1,sizeof m,stdin)==sizeof m);
@@ -31,7 +38,7 @@ int main(){
 		REQUIRE(!s.start() && allocations>=failAt && !s.monitor.held);
 		failAt=0;
 	}
-	for(Word trial=Basic;trial<=Last;++trial){
+	for(Word trial=d.first();trial<=Trials;++trial){
 		Session s(d,trial);
 		REQUIRE(s.start()==(trial!=NoTime));
 		TlsFrame in{},out{};
