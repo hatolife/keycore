@@ -133,11 +133,17 @@ struct Case {
 			CHECK(!tx.receive(packet.data(),approved) && !tx.operations);
 			packet[i]^=1;
 		}
-		for(auto name:{"stale","unset","changed-16","changed-20","changed-72","other-authority","foreign-firmware"}){
+		for(auto name:{"stale","other-role","unset","changed-16","changed-20","changed-72","other-authority","foreign-firmware"}){
 			tx.reset();
 			const auto refused=read((std::string(name)+".kcrm").c_str());
 			CHECK(!tx.receive(refused.data(),approved) && !tx.operations);
 		}
+		// 機器の役割と署名者の指定が一致しても、本体の用途が異なれば拒否する。
+		tx.reset();
+		const auto otherPacket=read("other-role.kcrm");
+		tx.target.role=otherRole(target.role);
+		CHECK(!tx.receive(otherPacket.data(),approved) && tx.operations==steps && tx.observations==2);
+		tx.target=target;
 		// 署名済み目録だけでは本体を認証できない。全ページを読み戻した後に判別する。
 		for(auto name:{"changed-40","changed-104"}){
 			tx.reset();
@@ -165,6 +171,47 @@ struct Case {
 		std::cout<<"Staging: "<<steps<<" interrupted operations, cancellation, readback, retry PASS\n";
 		std::cout<<"Independent manifest: 200 truncations, 200 changes, signed mismatches, key rotation and recheck PASS\n";
 	}
+	void binaryInfo(){
+		// 値と参照先は入力画像から来る。ロード範囲外や重複参照もASan/UBSan下で試す。
+		auto word=[&](std::size_t pos){
+			std::uint32_t n=0;
+			for(unsigned i=0;i<4;++i){ n|=std::uint32_t(data.at(pos+i))<<(i*8); }
+			return n;
+		};
+		auto replace=[&](std::size_t pos,std::uint32_t changed){
+			const auto before=word(pos);
+			if(changed==before){ return; }
+			for(unsigned i=0;i<4;++i){ data.at(pos+i)=std::uint8_t(changed>>(i*8)); }
+			CHECK(!verify());
+			for(unsigned i=0;i<4;++i){ data.at(pos+i)=std::uint8_t(before>>(i*8)); }
+		};
+		const auto base=0x10000000u,begin=word(0x128),end=word(0x12c);
+		CHECK(begin>base+4096 && begin<end && end-base<data.size() && end-begin<=48);
+		auto corrupt=[&](std::uint32_t pos){
+			for(auto v:{0u,1u,base-1,base,base+4095,base+4096,begin-8,begin-4,begin-1,begin,end,UINT32_MAX}){
+				replace(pos,v);
+			}
+		};
+		for(auto off:{0x124u,0x128u,0x12cu,0x130u,0x134u,0x1b0u,0x1b4u,0x1b8u}){ corrupt(off); }
+		unsigned count=0;
+		for(auto i=begin-base;i<end-base;i+=4){
+			const auto offset=word(i)-base;
+			corrupt(i);
+			if(word(offset+4)==0x02031c86 || word(offset+4)==0xb63cffbb){
+				++count;
+				corrupt(offset+8);
+				replace(begin-base,word(i));
+				replace(offset,0x50520005);
+				const auto ptr=word(offset+8)-base;
+				for(unsigned j=0;j<32;++j){
+					const bool terminator=!data.at(ptr+j);
+					data.at(ptr+j)^=1; CHECK(!verify()); data.at(ptr+j)^=1;
+					if(terminator){ break; }
+				}
+			}
+		}
+		CHECK(count==2 && verify());
+	}
 	void mutations(){
 		CHECK(!verify(nullptr,data.size()) && !verify(data.data(),SIZE_MAX) && !verify(data.data(),1048577));
 		const auto n=data.size();
@@ -181,12 +228,12 @@ struct Case {
 	void trust(){
 		const auto t=target; const auto r=release;
 		CHECK(verify() && out.keyMask==2 && out.image==hash("next.sha") && out.version==release.version);
-		for(unsigned i=0;i<22;++i){
+		for(unsigned i=0;i<23;++i){
 			switch(i){
 			case 0: ++release.board; break;
 			case 1: ++target.board; release.board=target.board; break;
 			case 2: release.role=target.role==Pico2Role::Integrated?Pico2Role::Minimal:Pico2Role::Integrated; break;
-			case 3: release.role=target.role=static_cast<Pico2Role>(4); break;
+			case 3: release.role=target.role=static_cast<Pico2Role>(5); break;
 			case 4: --release.version; break;
 			case 5: ++release.version; break;
 			case 6: release.unsignedImage[0]^=1; break;
@@ -209,6 +256,7 @@ struct Case {
 				release.board=target.board=t.board==0x50494332?0x46473136:0x50494332;
 				release.role=target.role=t.board==0x50494332?Pico2Role::Sss44Left:Pico2Role::Integrated;
 				break;
+			case 22: release.role=target.role=otherRole(t.role); break;
 			}
 			CHECK(!verify());
 			target=t; release=r;
@@ -232,13 +280,16 @@ struct Case {
 }
 int main(int argc,char** argv){
 	Case test; CHECK(argc==2);
-	if(std::string(argv[1])=="sss44-left"){
+	if(std::string(argv[1])=="sss44-ram"){
+		test.target.board=test.release.board=0x46473136;
+		test.target.role=test.release.role=Pico2Role::Sss44RamLeft;
+	}else if(std::string(argv[1])=="sss44-left"){
 		test.target.board=test.release.board=0x46473136;
 		test.target.role=test.release.role=Pico2Role::Sss44Left;
 	}else if(std::string(argv[1])=="integrated"){
 		test.target.role=test.release.role=Pico2Role::Integrated;
 	}else{ CHECK(std::string(argv[1])=="minimal"); }
-	test.trust(); test.mutations(); test.manifests();
+	test.trust(); test.binaryInfo(); test.mutations(); test.manifests();
 	std::cout<<"RP2350 signed update "<<argv[1]<<" PASS\n";
 }
 #endif

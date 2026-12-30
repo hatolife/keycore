@@ -39,7 +39,7 @@ private:
 		constexpr Byte prefix[]={'K','e','y','C','o','r','e',' ','R','P','2','3','5','0',0,1};
 		const auto sequence=Pico2Update::word(p+36);
 		size=Pico2Update::word(p+28);
-		const auto partition=target.role==Pico2Role::Sss44Left?Pico2Update::fg16Table:Pico2Update::picoTable;
+		const auto partition=Pico2Update::isFg16(target.role)?Pico2Update::fg16Table:Pico2Update::picoTable;
 		if(!std::equal(prefix,prefix+sizeof(prefix),p) || Pico2Update::word(p+16)!=target.board ||
 			Pico2Update::word(p+20)!=static_cast<Byte>(target.role) || size>1024*1024 || (size&3u) ||
 			size<4096+partition+Pico2Update::ignored+Pico2Update::envelope ||

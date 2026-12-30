@@ -96,7 +96,7 @@ def verify_metadata(text,board,extra):
 			raise ValueError('Unexpected picotool metadata: '+key)
 
 
-def verify_info(text,board='pico2',*,ram=False):
+def verify_info(text,board='pico2',*,ram=False,mode=None):
 	if ram and board!=FG16:
 		raise ValueError('RAM editing requires FG16')
 	extra = {}
@@ -106,6 +106,11 @@ def verify_info(text,board='pico2',*,ram=False):
 			'un-partitioned space':'S(-) NSBOOT(w) NS(-), uf2 { absolute }'}
 	elif board!='pico2':
 		raise ValueError('Unexpected evaluation board')
+	if mode is not None:
+		if mode not in ('minimal','integrated') or (board==FG16 and mode!='integrated'):
+			raise ValueError('Unexpected mode')
+		if board=='pico2':
+			extra['name']='keycore_pico2_'+mode
 	verify_metadata(text,board,extra)
 	partitions = re.findall(r'^ +partition (\d+) [^:]+:[ \t]+([^,\n]+)', text, re.MULTILINE)
 	expected = [
@@ -250,7 +255,7 @@ def verify(run, mode, board='pico2',*,ram=False):
 	verify_usb_defaults(symbols,elf,mode)
 	if board==FG16:
 		verify_xip_symbols(symbols,b''.join(uf2[i+32:i+288] for i in range(512,len(uf2),512)),FG16_USB)
-	verify_info(subprocess.check_output(['picotool','info','-a',uf2_path], text=True),board,ram=ram)
+	verify_info(subprocess.check_output(['picotool','info','-a',uf2_path], text=True),board,ram=ram,mode=mode)
 	frames = json.loads((run/'stack-usage.json').read_text())
 	if frames['unbounded_dynamic_frames'] or not frames['frames'] or max(f['bytes'] for f in frames['frames']) >= 8192:
 		raise ValueError('Review unbounded or oversized stack frames')

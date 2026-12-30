@@ -128,6 +128,11 @@ def stage(root, *, board="pico2",ram=False):
 	if board=="rp2350ss_fg16":
 		from stage_fg16 import select_fg16
 		select_fg16(root,patch,changes,ram=ram)
+	else:
+		# 同じ区画表の2構成を、署名されるSDKのBinary Infoでも区別する。
+		integrated = 'add_subdirectory("${KEYCORE_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/keycore")' in changes[cmake]
+		name = 'keycore_pico2_integrated' if integrated else 'keycore_pico2_minimal'
+		patch(cmake,EVALUATION,EVALUATION+f'\npico_set_program_name(pico_fido "{name}")')
 	for path,text in changes.items():
 		path.write_text(text, encoding='utf-8')
 

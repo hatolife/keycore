@@ -24,7 +24,7 @@ void released(){
 extern "C" void test(){
 	const auto* fixture=_binary_fixture_bin_start;
 	const auto length=reinterpret_cast<std::uintptr_t>(_binary_fixture_bin_end)-reinterpret_cast<std::uintptr_t>(fixture);
-	constexpr Word Prefix=192+ReleaseManifest::Size;
+	constexpr Word Prefix=192+2*ReleaseManifest::Size;
 	CHECK(length>Prefix+4096 && length<=Prefix+Staging::Capacity);
 	ReleaseAuthority issuer;
 	std::copy_n(fixture,64,issuer.point.begin());
@@ -41,6 +41,14 @@ extern "C" void test(){
 	released();
 	const Word successCalls=allocs;
 	CHECK(successCalls>20 && pool.allocations==successCalls);
+	const auto steps=tx.operations;
+	const auto* alternate=packet+ReleaseManifest::Size;
+	tx.reset();
+	CHECK(!tx.receive(alternate,approved) && !tx.operations);
+	tx.reset(); tx.target.role=otherRole(target.role);
+	CHECK(!tx.receive(alternate,approved) && tx.operations==steps && tx.observations==2);
+	tx.target=target;
+	released();
 	for(auto error:{Failure::Flip,Failure::Revoke,Failure::Tail,Failure::Final}){
 		tx.reset(); tx.fail=error;
 		CHECK(!tx.receive(packet,approved));

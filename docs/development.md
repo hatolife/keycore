@@ -59,6 +59,8 @@ sh scripts/build-pico2.sh integrated
 | `minimal` | FIDO HID、PIN、要求後のBOOTSELの押下・解放 |
 | `integrated` | 上記とGP2 / GP3 / GP4の3キー、Keyboard HID、読取り専用の設定HID。ボードIDは `0x50494332`。設定入力GP5を認証承認には使わない |
 
+同じファイル名でも用途を区別します。現在の評価版は `picotool info -a pico_fido.uf2` の `name` がそれぞれ `keycore_pico2_minimal`、`keycore_pico2_integrated` です。旧版の共通名 `pico_fido` は[署名付き更新のオフライン試験](rp2350-security.md#同じ基板での用途の区別)で拒否します。
+
 Picoの3キー例と同じく、各スイッチはGPIOとGNDの間に接続します。BOOTSELの読取り中はもう一方のコアを停止し、排他を取得できなければ承認を取り消します。通常入力、承認要求、設定通信の同時動作は[0121](../issue/0121-m5-hardware-acceptance.md)で検証します。
 
 ### 保存領域と安全上の制限

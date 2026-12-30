@@ -7,9 +7,10 @@ case "$2" in
 	minimal) board=0x50494332; role=1 ;;
 	integrated) board=0x50494332; role=2 ;;
 	sss44-left) board=0x46473136; role=3 ;;
+	sss44-ram) board=0x46473136; role=4 ;;
 	*) exit 2 ;;
 esac
-cat issuer.point old-key.sha next-key.sha statement.sha next.sha approved.kcrm next.bin > fixture.bin
+cat issuer.point old-key.sha next-key.sha statement.sha next.sha approved.kcrm other-role.kcrm next.bin > fixture.bin
 arm-none-eabi-objcopy -I binary -O elf32-littlearm -B arm \
 	--rename-section .data=.rodata,alloc,load,readonly,data,contents fixture.bin fixture.o
 sdk="$evaluation/source/pico-keys-sdk"

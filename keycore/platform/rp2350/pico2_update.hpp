@@ -8,7 +8,7 @@
 
 namespace keycore { namespace rp2350 {
 using FirmwareDigest=std::array<std::uint8_t,32>;
-enum class Pico2Role:std::uint8_t { Minimal=1, Integrated=2, Sss44Left=3 };
+enum class Pico2Role:std::uint8_t { Minimal=1, Integrated=2, Sss44Left=3, Sss44RamLeft=4 };
 struct Pico2Release {
 	// 検証済みの目録情報。外部から受け取ったデータの入口はReleaseManifestに限定する。
 	std::uint32_t board=0;
@@ -31,7 +31,7 @@ struct Pico2Verified {
 	std::uint8_t keyMask=0;
 };
 
-// 0093。0120・0126の固定版ELFをpicotool 2.1.1で署名し、BINに変換した隔離試験用の形式に限定。
+// 0093。0120・0126・0127の固定版ELFをpicotool 2.1.1で署名し、BINに変換した隔離試験用の形式に限定。
 // 入力は検証中に交換・変更されない領域に置く。OTP、ROM関数、Flash書込みには接続しない。
 class Pico2Update {
 	friend class ReleaseManifest;
@@ -53,9 +53,12 @@ class Pico2Update {
 		mbedtls_sha256_free(&hash);
 		return ok;
 	}
+	static bool isFg16(Pico2Role role){
+		return role==Pico2Role::Sss44Left || role==Pico2Role::Sss44RamLeft;
+	}
 	static std::uint8_t slot(const Pico2Target& t,const Pico2Release& release){
 		const bool pico=t.board==0x50494332 && (t.role==Pico2Role::Minimal || t.role==Pico2Role::Integrated);
-		const bool fg16=t.board==0x46473136 && t.role==Pico2Role::Sss44Left;
+		const bool fg16=t.board==0x46473136 && isFg16(t.role);
 		if(!(pico || fg16) || release.board!=t.board || t.role!=release.role ||
 			!t.installedVersion || release.version<=t.installedVersion || !t.enabled ||
 			((t.enabled|t.revoked)&0xf0) || release.unsignedImage==FirmwareDigest{} ||
@@ -86,7 +89,48 @@ class Pico2Update {
 		mbedtls_ecp_point_free(&q); mbedtls_ecp_group_free(&group);
 		return ok;
 	}
-	static bool layout(const Byte* image,std::uint32_t n,std::uint32_t version,std::uint32_t partition){
+	// 固定SDK 2.1.1のBinary Info。XIPポインタは範囲確認後に限り画像内のオフセットへ変換する。
+	template<std::size_t N> static bool text(const Byte* image,std::uint32_t address,std::uint32_t endAddr,const char (&value)[N]){
+		if(address<base+4096 || address>endAddr || endAddr-address<N){ return false; }
+		return std::equal(value,value+N,image+(address-base));
+	}
+	static bool purpose(const Byte* image,std::uint32_t copy,std::uint32_t bytes,Pico2Role role){
+		const bool fg16=isFg16(role);
+		const auto count=fg16?8u:12u;
+		const auto entries=base+copy-count*4;
+		// 先頭の固定ヘッダとRAM初期値のコピー表。未知のサイズ、別レイアウトを受理しない。
+		if(word(image+0x124)!=0x7188ebf2 || word(image+0x128)!=entries || word(image+0x12c)!=base+copy ||
+			word(image+0x130)!=base+0x1b0 || word(image+0x134)!=0xe71aa390 ||
+			word(image+0x1b0)!=base+copy || word(image+0x1b4)!=ram+0x110 || word(image+0x1b8)!=ram+0x110+bytes){
+			return false;
+		}
+		bool board=false,name=false;
+		for(unsigned i=0;i<count;++i){
+			const auto address=word(image+(entries-base)+i*4);
+			if(address<base+4096 || address>entries-8 || address%4){ return false; }
+			const auto* entry=image+(address-base);
+			const auto id=word(entry+4);
+			if(id!=0x02031c86 && id!=0xb63cffbb){ continue; }
+			if(word(entry)!=0x50520006 || address>entries-12){ return false; }
+			const auto value=word(entry+8);
+			if(id==0xb63cffbb){
+				if(board || !(fg16?text(image,value,entries,"rp2350ss_fg16"):text(image,value,entries,"pico2"))){ return false; }
+				board=true;
+			}else{
+				if(name){ return false; }
+				switch(role){
+				case Pico2Role::Minimal: name=text(image,value,entries,"keycore_pico2_minimal"); break;
+				case Pico2Role::Integrated: name=text(image,value,entries,"keycore_pico2_integrated"); break;
+				case Pico2Role::Sss44Left: name=text(image,value,entries,"sss44_auth_left"); break;
+				case Pico2Role::Sss44RamLeft: name=text(image,value,entries,"sss44_ram_left"); break;
+				default: return false;
+				}
+				if(!name){ return false; }
+			}
+		}
+		return name && board;
+	}
+	static bool layout(const Byte* image,std::uint32_t n,std::uint32_t version,std::uint32_t partition,Pico2Role role){
 		// nは署名ブロック先頭。ロードマップはSRAM消去と4つの連続したロード範囲のみ。
 		const Byte* f=image+first;
 		const Byte* block=image+n;
@@ -108,7 +152,7 @@ class Pico2Update {
 		if(mbedtls_sha256(block-partition,partition-8,actual.data(),0) || actual!=table){ return false; }
 		const auto copy=word(block+52), bytes=word(block+64);
 		if(copy<4096 || copy>n-partition-ignored || !bytes || (copy|bytes)&3u ||
-			bytes!=n-partition-ignored-copy || bytes>0x2007c000-0x20000110){ return false; }
+			bytes!=n-partition-ignored-copy || bytes>0x2007c000-0x20000110 || !purpose(image,copy,bytes,role)){ return false; }
 		const std::uint32_t expected[]={marker,0x10210142,0x248,version,0x344,entry,top,0x05001006,
 			0,ram,top-ram,0u-n-28,base,copy,copy-n-28,ram+0x110,bytes,
 			0u-partition-ignored-28,base+n-partition-ignored,ignored,0u-partition-28,base+n-partition,partition,
@@ -124,10 +168,10 @@ public:
 			const Pico2Release& release,Pico2Verified& out){
 		out={};
 		const auto mask=slot(target,release);
-		const auto partition=target.role==Pico2Role::Sss44Left?fg16Table:picoTable;
+		const auto partition=isFg16(target.role)?fg16Table:picoTable;
 		if(!mask || !image || size<4096+partition+ignored+envelope || size>1024*1024 || (size&3u)){ return false; }
 		const auto n=static_cast<std::uint32_t>(size-envelope);
-		if(!layout(image,n,release.version,partition)){ return false; }
+		if(!layout(image,n,release.version,partition,target.role)){ return false; }
 		const Byte* block=image+n;
 		// sealが差し替えた区画末尾のリンクだけを元に戻し、承認済み無署名BIN全体と照合する。
 		const auto link=le(first-(n-partition));

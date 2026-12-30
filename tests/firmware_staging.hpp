@@ -10,6 +10,16 @@ enum class Failure {
 	Disable,Revoke,Renumber,ChangedTarget,Final,Reenter
 };
 
+Pico2Role otherRole(Pico2Role role){
+	switch(role){
+	case Pico2Role::Minimal: return Pico2Role::Integrated;
+	case Pico2Role::Integrated: return Pico2Role::Minimal;
+	case Pico2Role::Sss44Left: return Pico2Role::Sss44RamLeft;
+	case Pico2Role::Sss44RamLeft: return Pico2Role::Sss44Left;
+	default: return {};
+	}
+}
+
 // 同じ試験をホストとM33で実行する。領域の外は書けない。
 struct Transfer {
 	Octet* flash;

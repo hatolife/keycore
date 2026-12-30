@@ -59,6 +59,11 @@ class Pico2Test(unittest.TestCase):
  partition 2 (A ob/ 0): 00100000->00102000 S(r) NSBOOT(w) NS(-),
 """
 		check.verify_info(text)
+		for mode,other in [('integrated','minimal'),('minimal','integrated')]:
+			info=text+' name: keycore_pico2_'+mode+'\n'
+			check.verify_info(info,mode=mode)
+			for invalid in (info.replace(mode,other),text,info+' name: pico_fido\n'):
+				with self.assertRaises(ValueError): check.verify_info(invalid,mode=mode)
 		for old,new in [('003fe000','00400000'),('NS(-)','NS(r)'),('pico2','pico2_w'),('ARM Secure','RISC-V'),('RP2350','RP2040')]:
 			with self.assertRaises(ValueError): check.verify_info(text.replace(old,new))
 

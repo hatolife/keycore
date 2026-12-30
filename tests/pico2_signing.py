@@ -1,4 +1,4 @@
-"""0093。0120と0126のELFだけを一時鍵で署名して照合する。鍵・更新画像は保存しない。"""
+"""0093。0120・0126・0127のELFだけを一時鍵で署名して照合する。鍵・更新画像は保存しない。"""
 import argparse
 import hashlib
 import json
@@ -8,12 +8,15 @@ import re
 import struct
 import subprocess
 import tempfile
+import sys
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT/'build/picotool-install/bin/picotool'
+sys.path.insert(0,str(ROOT/'scripts'))
+import check_pico2 as inspector
 
 
 def require(ok, reason):
@@ -28,16 +31,16 @@ def fingerprint(data):
 def manifests(work, mode):
 	"""配布目録用の鍵はROM署名用と分離し、秘密鍵をファイルに保存しない。"""
 	board, role = {'minimal': (0x50494332, 1), 'integrated': (0x50494332, 2),
-		'sss44-left': (0x46473136, 3)}[mode]
+		'sss44-left': (0x46473136, 3), 'sss44-ram': (0x46473136, 4)}[mode]
 	issuer = ec.generate_private_key(ec.SECP256R1())
 	alternate = ec.generate_private_key(ec.SECP256R1())
 	for label, authority in [('issuer', issuer), ('replacement', alternate)]:
 		point = authority.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
 		(work / (label + '.point')).write_bytes(point[1:])
 
-	def make(name, image='next', key='next', authority=issuer, generation=4, serial=38, change=None):
+	def make(name, image='next', key='next', authority=issuer, generation=4, serial=38, change=None, purpose=role):
 		data = (work / (image + '.bin')).read_bytes()
-		header = b'KeyCore RP2350\x00\x01' + struct.pack('<6I', board, role, 0x90011, len(data), generation, serial)
+		header = b'KeyCore RP2350\x00\x01' + struct.pack('<6I', board, purpose, 0x90011, len(data), generation, serial)
 		body = bytearray(header + (work / 'unsigned.sha').read_bytes() +
 			(work / (key + '-key.sha')).read_bytes() + fingerprint(data))
 		require(len(body) == 136, 'Manifest layout')
@@ -50,6 +53,8 @@ def manifests(work, mode):
 		return fingerprint(body)
 
 	(work / 'statement.sha').write_bytes(make('approved'))
+	# 正しい鍵・本体・ハッシュを使用し、同じ基板の別用途で署名した目録も生成する。
+	make('other-role',purpose={1:2,2:1,3:4,4:3}[role])
 	make('later', serial=39)
 	make('previous', image='old', key='old')
 	make('other-authority', authority=alternate)
@@ -67,8 +72,11 @@ def test(directory, compilers, work, arm):
 	report = json.loads((directory/'report.json').read_text())
 	mode = report['mode']
 	source = directory/'pico_fido.elf'
-	if report['board']=='rp2350ss_fg16' and mode=='integrated':
-		mode = 'sss44-left'
+	fg16 = report['board']==inspector.FG16
+	if fg16:
+		require(mode in ('integrated','sss44-ram'),'Unexpected FG16 mode')
+		if mode=='integrated':
+			mode='sss44-left'
 	else:
 		require(mode in ('minimal','integrated') and report['board']=='pico2','Unexpected firmware target')
 	require(
@@ -79,10 +87,14 @@ def test(directory, compilers, work, arm):
 		return subprocess.check_output(cmd,cwd=work,timeout=240,text=True)
 
 	require(run(TOOL,'version','-s').strip()=='2.1.1', 'Unexpected picotool version')
+	# report.jsonの機種と用途を書き換えても別版として署名できないよう、ELF自体を検査する。
+	profile='integrated' if fg16 else mode
+	inspector.verify_info(run(TOOL,'info','-a',source),report['board'],mode=profile,ram=mode=='sss44-ram')
+	inspector.verify_symbols(run('arm-none-eabi-nm','-n',source).splitlines(),profile,report['board'],ram=mode=='sss44-ram')
 	run('arm-none-eabi-objcopy','-O','binary',source,'unsigned.bin')
 	original = (work/'unsigned.bin').read_bytes()
-	table = 216 if mode=='sss44-left' else 180
-	expected = ('a51c96166542cc38be091c1fc798f2d0c3d6946ffa2d8abe11424daa7bc3940c' if mode=='sss44-left'
+	table = 216 if fg16 else 180
+	expected = ('a51c96166542cc38be091c1fc798f2d0c3d6946ffa2d8abe11424daa7bc3940c' if fg16
 		else '5720c2b8670c148b8a11b90224dad55aab485346125b2f58bb16703294af26b5')
 	require(fingerprint(original[-table:-8]).hex()==expected,'Unexpected partition table')
 	(work/'unsigned.sha').write_bytes(fingerprint(original))
