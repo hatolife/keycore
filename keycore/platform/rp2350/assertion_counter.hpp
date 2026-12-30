@@ -64,6 +64,9 @@ public:
 	AssertionCounter(const AssertionCounter&)=delete;
 	AssertionCounter& operator=(const AssertionCounter&)=delete;
 	bool stopped() const{ return phase_==Phase::Stopped; }
+	bool boundTo(const AnchorId& device,const AnchorId& key,Word generation) const{
+		return phase_==Phase::Active && bound() && scope_.device==device && scope_.key==key && scope_.generation==generation;
+	}
 	// 初回登録専用。認証済みの未使用領域と独立した製造承認の両方を必須とする。
 	template<class Guard> bool enroll(Guard guard){
 		if(busy_ || phase_!=Phase::Fresh){ return stop(); }

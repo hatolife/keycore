@@ -24,6 +24,9 @@ fi
 anchor=OFF
 if [ "$#" -eq 1 ] && [ "$1" = --anchor ]; then
 	anchor=ON
+	TINYCBOR_DIR=$(CDPATH= cd -- "${TINYCBOR_DIR:-$MBEDTLS_DIR/../tinycbor}" && pwd)
+	export TINYCBOR_DIR
+	verify_upstream_checkout "$TINYCBOR_DIR" "$TINYCBOR_REV"
 	mkdir "$work/anchor"
 	(cd "$work/anchor" && python3 "$root/tests/anchor_tls_credentials.py")
 elif [ "$#" -ne 0 ]; then
@@ -45,5 +48,6 @@ for cc in gcc clang; do
 	python3 "$root/tests/se050_enrollment.py" --pair | "$work/$cc/se050_device"
 	if [ "$anchor" = ON ]; then
 		(cd "$work/anchor" && python3 "$root/tests/se050_enrollment.py" | timeout 90 "$work/$cc/element_anchor_tls" "$cc")
+		(cd "$work/anchor" && python3 "$root/tests/assertion_tls.py" "$work/$cc/assertion_tls" "$cc")
 	fi
 done

@@ -130,6 +130,7 @@ public:
 	bool beginDelete(const ElementHandle& handle,std::uint32_t timeout){
 		return handle.point[0]==4 && begin({ElementOperation::Delete,handle},timeout);
 	}
+	bool stopped() const{ return state_==State::Stopped; }
 	void cancel(){
 		if(state_==State::Busy){ cancelled_=true; }
 		if(state_==State::Waiting){ finish(ElementResult::Denied); }
@@ -155,9 +156,18 @@ public:
 			result.created.key=request_.handle.key;
 			if(driver_.generate(request_.handle.key,guard,result.created.point)){ success=R::Created; }
 			break;
-		case ElementOperation::Assert:
-			if(driver_.sign(request_.handle,request_.digest,guard,result.signature)){ success=R::Signed; }
+		case ElementOperation::Assert:{
+			// 署名回数の確定と最終確認を権限側に要求する。実行は同じ物理承認で1回に限る。
+			bool invoked=false,signedOnce=false;
+			auto sign=[&](){
+				if(invoked){ signedOnce=false; return false; }
+				invoked=true;
+				signedOnce=driver_.sign(request_.handle,request_.digest,guard,result.signature);
+				return signedOnce;
+			};
+			if(authority_.assertion(request_,[&](){ return guard.valid(); },sign) && signedOnce){ success=R::Signed; }
 			break;
+		}
 		case ElementOperation::Delete:
 			if(driver_.erase(request_.handle,guard)){ success=R::Deleted; }
 			break;

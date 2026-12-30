@@ -20,6 +20,8 @@ struct Registry {
 	}
 };
 struct Authority {
+	// 固定の試験要求のみ。独立カウンターは0129の結合試験で扱う。
+	template<class Check,class Sign> bool assertion(const ElementRequest&,Check,Sign sign){ return sign(); }
 	Registry& registry;
 	std::uint32_t sample=0;
 	ElementInput input(){

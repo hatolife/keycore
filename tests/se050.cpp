@@ -1,11 +1,20 @@
 #include "se050_fixture.hpp"
 
 namespace {
+struct TestAuthority:Authority {
+	unsigned fail=0;
+	template<class Check,class Sign> bool assertion(const ElementRequest&,Check,Sign sign){
+		if(fail==1){ return true; }
+		const bool result=sign();
+		if(fail==2){ CHECK(result && !sign()); return true; }
+		return result && fail!=3;
+	}
+};
 struct Fixture {
 	Wire wire;
-	Authority authority;
+	TestAuthority authority;
 	Se050P256<Wire> driver{wire,profile()};
-	FidoElement<Se050P256<Wire>,Authority> service{driver,authority,{PresenceMode::Key,1,0},1};
+	FidoElement<Se050P256<Wire>,TestAuthority> service{driver,authority,{PresenceMode::Key,1,0},1};
 	ElementOutput out{};
 	void probe(){
 		Se050Capacity capacity;
@@ -233,6 +242,11 @@ void interrupted(){
 	}
 }
 void faults(){
+	for(unsigned mode:{1,2,3}){
+		Fixture f; f.generate(); f.assertion(); f.authority.fail=mode;
+		CHECK(f.approve()==R::Fault && f.service.stopped() && f.tick()==R::Fault);
+		CHECK(f.wire.signCount==(mode==1?0u:1u));
+	}
 	for(auto fault:{Wire::WrongVersion,Wire::InvalidMemory,Wire::Truncated,Wire::Overrun,Wire::BadLength,
 		Wire::BadTag,Wire::BadStatus,Wire::Extra,Wire::Disconnect,Wire::Lose}){
 		Fixture f; f.wire.fault=fault; Se050Capacity capacity{300,true};

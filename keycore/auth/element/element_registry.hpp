@@ -207,6 +207,9 @@ public:
 	// 1個体に一つの正本。認証主体の交代や旧個体の再利用で初期化を許可しない。
 	static constexpr std::uint32_t Object=0x4b43454cu;
 	static constexpr unsigned capacity(){ return Count; }
+	bool boundTo(const AnchorId& device,const AnchorId& key,std::uint32_t generation) const{
+		return steady() && identity_.board==device && auth_.bound({device,key,generation,Object,AnchorPurpose::Element});
+	}
 	ElementRegistry(Backend& flash,Auth& auth,Channel& channel,const AnchorScope& scope,
 			const AnchorId& session,const ElementIdentity& identity)
 		:identity_(identity),anchor_(channel,scope,session),auth_(auth),log_(flash,auth,anchor_){

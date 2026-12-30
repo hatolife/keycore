@@ -31,13 +31,16 @@ bool clear(const ElementOutput& out){
 }
 
 struct Authority {
+	// 固定の試験要求のみ。独立カウンターは0129の結合試験で扱う。
+	template<class Check,class Sign> bool assertion(const ElementRequest&,Check,Sign sign){ return sign(); }
 	ElementInput sample{0,9,0,true,false};
 	bool valid=true, uv=false;
 	ElementOperation expected=ElementOperation::Generate;
 	ElementHandle registered{};
+	ElementKey target=credential();
 	ElementInput input() const{ return sample; }
 	bool allows(const ElementRequest& r) const{
-		if(!valid || r.operation!=expected || !(r.handle.key==credential()) || r.usbGeneration!=9){ return false; }
+		if(!valid || r.operation!=expected || !(r.handle.key==target) || r.usbGeneration!=9){ return false; }
 		if(r.operation==ElementOperation::Generate){ return registered==ElementHandle{} && r.handle.point==ElementPoint{}; }
 		if(!(registered==r.handle)){ return false; }
 		if(r.operation==ElementOperation::Delete){ return true; }
