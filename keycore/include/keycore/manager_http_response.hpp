@@ -27,18 +27,39 @@ class ManagerHttpResponse {
 	}
 public:
 	static constexpr std::size_t MaxHeader=512, MaxBody=16384, MaxStaticBody=256*1024;
+	// 組み込み用の固定バイナリ応答。書式変換ライブラリや動的確保を必要としない。
+	static bool binary(ManagerHttpStatus status,std::size_t bodySize,char* output,std::size_t capacity,std::size_t& written){
+		written=0;
+		const auto* line=statusLine(status);
+		if(!line || !output || bodySize>MaxBody || (status!=ManagerHttpStatus::Ok && bodySize)){ return false; }
+		constexpr char prefix[]="HTTP/1.1 ";
+		constexpr char type[]="\r\nContent-Type: application/octet-stream\r\nContent-Length: ";
+		constexpr char tail[]="\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
+			"Referrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox\r\n"
+			"Connection: close\r\n\r\n";
+		char digits[5];
+		static_assert(MaxBody<100000,"body length digits");
+		auto* first=digits+sizeof digits;
+		do { *--first=static_cast<char>('0'+bodySize%10); bodySize/=10; }while(bodySize);
+		const std::size_t width=digits+sizeof digits-first;
+		const auto lineSize=std::strlen(line);
+		const auto bytes=sizeof prefix-1+lineSize+sizeof type-1+width+sizeof tail-1;
+		if(bytes>=MaxHeader || bytes>capacity){ return false; }
+		auto append=[&](const char* value,std::size_t n){ std::memcpy(output+written,value,n); written+=n; };
+		append(prefix,sizeof prefix-1); append(line,lineSize); append(type,sizeof type-1);
+		append(first,width); append(tail,sizeof tail-1);
+		return true;
+	}
 	// HTMLは信頼済みの静的スクリプトと任意のスタイルハッシュのみを許可する。失敗時は出力を変更しない。
 	static bool header(ManagerHttpStatus status,std::size_t bodySize,const char* scriptHash,char* output,std::size_t capacity,std::size_t& written,const char* styleHash=nullptr){
 		written=0;
+		if(!scriptHash){ return !styleHash && binary(status,bodySize,output,capacity,written); }
+		if(status!=ManagerHttpStatus::Ok || !output || bodySize>MaxStaticBody || !validHash(scriptHash) ||
+			(styleHash && !validHash(styleHash))){ return false; }
 		const auto* line=statusLine(status);
-		if(!line || !output || bodySize>(scriptHash?MaxStaticBody:MaxBody) || (status!=ManagerHttpStatus::Ok && (bodySize || scriptHash)) || (scriptHash && !validHash(scriptHash)) || (styleHash && (!scriptHash || !validHash(styleHash)))){ return false; }
-		char temp[MaxHeader]; int n=0;
-		if(scriptHash){
-			// 同一オリジンPOSTのOriginがnullにならないようにする。外部へのRefererは送らない。
-			n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\nContent-Security-Policy: default-src 'none'; script-src 'sha256-%s'; %s%s%sconnect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",line,bodySize,scriptHash,styleHash?"style-src 'sha256-":"",styleHash?styleHash:"",styleHash?"'; ":"");
-		}else{
-			n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: application/octet-stream\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox\r\nConnection: close\r\n\r\n",line,bodySize);
-		}
+		char temp[MaxHeader];
+		// 同一オリジンPOSTのOriginがnullにならないようにする。外部へのRefererは送らない。
+		const int n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\nContent-Security-Policy: default-src 'none'; script-src 'sha256-%s'; %s%s%sconnect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",line,bodySize,scriptHash,styleHash?"style-src 'sha256-":"",styleHash?styleHash:"",styleHash?"'; ":"");
 		if(n<0 || static_cast<std::size_t>(n)>=sizeof(temp) || static_cast<std::size_t>(n)>capacity){ return false; }
 		written=static_cast<std::size_t>(n); std::memcpy(output,temp,written); return true;
 	}

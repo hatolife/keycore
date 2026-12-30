@@ -1,11 +1,37 @@
 #include <keycore/manager_http_response.hpp>
 #include <array>
 #include <cstdlib>
+#include <cstdio>
 #include <iostream>
 #include <string>
 using namespace keycore;
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
 using S=ManagerHttpStatus;
+// 組み込みのバイナリヘッダーを従来の書式と全長の境界で照合する。
+void testBinary(){
+	const S statuses[]={S::Ok,S::Invalid,S::Denied,S::NotFound,S::Conflict,S::TooLarge,S::Failed,S::Busy};
+	const char* lines[]={"200 OK","400 Bad Request","403 Forbidden","404 Not Found","409 Conflict",
+		"413 Payload Too Large","500 Internal Server Error","503 Service Unavailable"};
+	std::array<char,ManagerHttpResponse::MaxHeader> out{};
+	char temp[ManagerHttpResponse::MaxHeader];
+	for(unsigned i=0;i<8;++i){
+		const auto* line=lines[i];
+		for(std::size_t bodySize=0;bodySize<=(i?0:ManagerHttpResponse::MaxBody);++bodySize){
+			const int n=std::snprintf(temp,sizeof(temp),"HTTP/1.1 %s\r\nContent-Type: application/octet-stream\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox\r\nConnection: close\r\n\r\n",line,bodySize);
+			CHECK(n>0 && static_cast<std::size_t>(n)<out.size());
+			const auto len=static_cast<std::size_t>(n);
+			std::size_t written=1;
+			out.fill('x');
+			CHECK(!ManagerHttpResponse::binary(statuses[i],bodySize,out.data(),len-1,written) && !written);
+			for(auto c:out){ CHECK(c=='x'); }
+			CHECK(ManagerHttpResponse::binary(statuses[i],bodySize,out.data(),len,written));
+			CHECK(written==len && !std::memcmp(out.data(),temp,len) && out[len]=='x');
+			out.fill('x');
+			CHECK(ManagerHttpResponse::header(statuses[i],bodySize,nullptr,out.data(),len,written));
+			CHECK(written==len && !std::memcmp(out.data(),temp,len) && out[len]=='x');
+		}
+	}
+}
 void testHeader(){
 	std::array<char,ManagerHttpResponse::MaxHeader> out{}; std::size_t n=0;
 	const auto make=[&](S s,std::size_t len,const char* hash=nullptr){ return ManagerHttpResponse::header(s,len,hash,out.data(),out.size(),n); };
@@ -48,4 +74,4 @@ void testHtml(){
 	for(std::size_t i=0;i<bad.size();++i){ bad=hash; bad[i]='\n'; CHECK(!ManagerHttpResponse::header(S::Ok,123,hash,out.data(),out.size(),n,bad.c_str()) && n==0); }
 	for(auto c:out){ CHECK(c=='x'); }
 }
-int main(){ testHeader(); testHtml(); std::cout<<"manager HTTP response tests PASS\n"; }
+int main(){ testBinary(); testHeader(); testHtml(); std::cout<<"manager HTTP response tests PASS\n"; }

@@ -63,7 +63,7 @@ public:
 		if(!slot_.take(peer_.channel,peer_.generation,now(),req) || !request(req,op,sequence_,record) || !slot_.release(peer_.channel,peer_.generation) || !gate_.admit(peer_.channel,sequence_,op,record,now(),live,load,lease)){ close(); return false; }
 		const auto guard=[&](){ return connection(now(),live) && gate_.permit(peer_.channel,sequence_,now(),live,load,lease); };
 		SecretBuffer<MaxSecret> body; std::size_t written=0,header=0;
-		if(!guard() || !read(op,record,body.data(),body.size(),written,guard) || !written || written>body.size() || !validResponse(op,body.data(),written) || !guard() || !ManagerHttpResponse::header(ManagerHttpStatus::Ok,written,nullptr,reinterpret_cast<char*>(response_.data()),ManagerHttpResponse::MaxHeader,header)){ close(); return false; }
+		if(!guard() || !read(op,record,body.data(),body.size(),written,guard) || !written || written>body.size() || !validResponse(op,body.data(),written) || !guard() || !ManagerHttpResponse::binary(ManagerHttpStatus::Ok,written,reinterpret_cast<char*>(response_.data()),ManagerHttpResponse::MaxHeader,header)){ close(); return false; }
 		std::copy_n(body.data(),written,response_.data()+header); size_=header+written; state_=State::Sending; return true;
 	}
 	// WANT時は同じポインタ・長さ・内容を保持する。実配送が完了するまでは認可を消費しない。
