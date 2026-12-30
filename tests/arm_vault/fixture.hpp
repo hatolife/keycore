@@ -1,8 +1,10 @@
 #pragma once
 #include "../../keycore/platform/rp2350/large_vault.hpp"
 #include "../../keycore/auth/secret/manager_credential.hpp"
+#ifndef KEYCORE_VAULT_RELAY_HOST
 #include "../cmse/exit.hpp"
 #include "../arm_common/report.hpp"
+#endif
 #include <new>
 
 namespace {
@@ -14,7 +16,9 @@ using Key=SecretBuffer<32>;
 using S=VaultStatus;
 using H=VaultHistory;
 constexpr Word Page=256,Sector=4096;
+#ifndef KEYCORE_VAULT_RELAY_HOST
 #define REQUIRE(x) do { if(!(x)){ finish(__LINE__); } }while(false)
+#endif
 
 // AN505のRAMで専用Flashを模擬する。実デバイスの消去・書込みは行わない。
 __attribute__((section(".flash"))) Byte memory[148*Sector];

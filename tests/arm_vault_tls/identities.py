@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 
-def create(path):
+def identities(extra=False):
     instant = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     root = ec.generate_private_key(ec.SECP256R1())
     authority = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Vault Fixture CA')])
@@ -34,12 +34,19 @@ def create(path):
         return struct.pack('<I', len(der)) + der.ljust(768, b'\0')
 
     data = struct.pack('<I', int(instant.timestamp())) + os.urandom(128) + issue(root, authority)
-    for name, purpose in [('keycore.test', ExtendedKeyUsageOID.SERVER_AUTH), ('test client', ExtendedKeyUsageOID.CLIENT_AUTH)]:
+    purposes = [('keycore.test', ExtendedKeyUsageOID.SERVER_AUTH), ('test client', ExtendedKeyUsageOID.CLIENT_AUTH)]
+    if extra:
+        purposes.append(('unregistered', ExtendedKeyUsageOID.CLIENT_AUTH))
+    for name, purpose in purposes:
         key = ec.generate_private_key(ec.SECP256R1())
         subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
         data += issue(key, subject, purpose) + key.private_numbers().private_value.to_bytes(32, 'big')
+    return data
+
+
+def create(path):
     with open(path, 'xb') as output:
-        output.write(data)
+        output.write(identities())
 
 
 if __name__ == '__main__':
