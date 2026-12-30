@@ -14,7 +14,11 @@ volatile Word& reg(Word address){ return *reinterpret_cast<volatile Word*>(addre
 #include "device.hpp"
 
 namespace {
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+FixedPool<3*640> pool;
+#else
 Pool pool;
+#endif
 Word attempts,failAt;
 extern "C" void* __wrap_calloc(std::size_t count,std::size_t size){
 	return ++attempts==failAt?nullptr:pool.alloc(count,size);
@@ -26,16 +30,28 @@ mbedtls_time_t currentTime(mbedtls_time_t* out){ if(out){ *out=utc; } return utc
 alignas(Device) Byte state[sizeof(Device)];
 alignas(Session) Byte session[sizeof(Session)];
 Session* active=nullptr;
+Word idleCalls;
 void closeSession(Word baseline){
 	active->~Session(); active=nullptr;
 	mbedtls_platform_zeroize(session,sizeof session);
 	REQUIRE(pool.live==baseline);
 }
 }
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+#include "anchor_cmse.hpp"
+#endif
 namespace keycore { namespace rp2350 {
 TlsProgress secureTlsStep(const TlsFrame& in,TlsFrame& out){
-	REQUIRE(active);
+	if(!active){ ++idleCalls; return TlsProgress::Denied; }
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+	REQUIRE(!inStep);
+	inStep=true;
+	const auto status=active->next(in,out);
+	inStep=false;
+	return status;
+#else
 	return active->next(in,out);
+#endif
 }
 }}
 
@@ -61,12 +77,12 @@ extern "C" void test(){
 	n.regions[4].base|=4;
 	n.regions[5]=Policy::data(0x80021000,top);
 	install(0xe002ed90,n,false);
-	REQUIRE(!entry(0));
+	REQUIRE(!entry(0) && !idleCalls);
 	n.regions[1]=Policy::data(0x80020000,0x80020be0);
 	n.regions[4]=Policy::data(0x80020c00,top);
 	n.regions[5]={};
 	install(0xe002ed90,n,false);
-	REQUIRE(!entry(0));
+	REQUIRE(!entry(0) && !idleCalls);
 	n.regions[1]=Policy::data(0x80020000,top);
 	n.regions[4]={};
 	install(0xe002ed90,n,false);
@@ -84,7 +100,7 @@ extern "C" void test(){
 		failAt=0;
 		closeSession(baseline);
 	}
-	for(Word n=Basic;n<=Last;++n){
+	for(Word n=d.first();n<=Trials;++n){
 		active=new(session) Session(d,n);
 		REQUIRE(active->start()==(n!=NoTime));
 		const auto done=entry(n);
@@ -92,6 +108,11 @@ extern "C" void test(){
 		active->verify();
 		closeSession(baseline);
 	}
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+	REQUIRE(trips>inside && inside && idleCalls==1);
+	report("relay_anchor_calls",trips);
+	report("relay_nested_calls",inside);
+#endif
 	report("relay_owner",d.user.head.revision);
 	d.~Device();
 	mbedtls_platform_zeroize(state,sizeof state);

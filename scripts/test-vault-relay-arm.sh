@@ -3,17 +3,25 @@
 set -eu
 umask 077
 ulimit -c 0
-if [ "$#" -ne 2 ] || [ ! -f build/library/libmbedtls.a ]; then
+if [ "$#" -ne 3 ] || [ ! -f build/library/libmbedtls.a ]; then
 	printf 'Use sh scripts/test-vault-tls-arm.sh --relay\n' >&2
 	exit 2
 fi
 root=$1
 lib=$2
+mode=$3
 testdir="$root/tests/vault_relay"
 arm="$root/tests/arm_vault_tls"
 set -- -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=fpv5-sp-d16 -mfix-cmse-cve-2021-35465 -Os -std=c++14 \
 	-Wall -Wextra -Werror -fno-rtti -fno-exceptions -ffreestanding -fno-unwind-tables -fno-asynchronous-unwind-tables \
 	-ffunction-sections -fdata-sections -fstack-usage -Wstack-usage=6144 -nostdlib -Wl,--fatal-warnings,--gc-sections
+if [ "$mode" = concurrent ]; then
+	set -- "$@" -DKEYCORE_VAULT_RELAY_ANCHORS=1
+	g++ -std=c++14 -O2 -Wall -Wextra -Werror -pedantic -I"$MBEDTLS_DIR/include" -I"$root/keycore/include" \
+		"$testdir/anchor_peer.cpp" -lssl -lcrypto -lsqlite3 -o peer
+elif [ "$mode" != relay ]; then
+	exit 2
+fi
 compile_secure(){
 	arm-none-eabi-g++ -mcmse -DKEYCORE_CMSE_AN505_TEST=1 -DKEYCORE_CMSE_VAULT=1 "-DMBEDTLS_CONFIG_FILE=\"$arm/config.h\"" \
 		-I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR" -I"$root/keycore/include" "$@"
@@ -50,4 +58,9 @@ if grep -Eq 'mbedtls|Vault|DeviceKeys|Manager|__wrap|Secure|Identity' ordinary |
 	grep -Eq ' T (calloc|malloc|realloc|free|_sbrk|snprintf|_write|_read)$' symbols ordinary; then
 	printf 'Unexpected symbols in CMSE test\n' >&2; exit 1
 fi
-python3 "$testdir/client.py" --arm
+if [ "$mode" = concurrent ]; then
+	grep -q ' T mbedtls_ssl_set_hostname$' symbols
+	python3 "$testdir/client.py" --arm --anchors ./peer
+else
+	python3 "$testdir/client.py" --arm
+fi

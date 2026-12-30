@@ -7,8 +7,9 @@ namespace {
 using Word=std::uint32_t;
 using Byte=std::uint8_t;
 // 32 B単位で確保し、解放時に割当範囲を消去する。呼出し側で試験対象別に分ける。
-struct Pool {
-	static constexpr Word Unit=32,Units=640;
+template<Word Count> struct FixedPool {
+	static_assert(Count && Count<=65535,"length metadata");
+	static constexpr Word Unit=32,Units=Count;
 	alignas(8) Byte heap[Units*Unit];
 	std::uint16_t taken[Units];
 	Word live,peak,allocations,extent;
@@ -41,4 +42,5 @@ struct Pool {
 		taken[slot]=0;
 	}
 };
+using Pool=FixedPool<640>;
 }

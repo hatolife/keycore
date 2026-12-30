@@ -59,7 +59,7 @@ void installIsolation(){
 	// 保管庫試験用のFlash模擬領域と入力を保護側の実行不可領域に限定する。
 	p.regions[1]=Policy::execute(Policy::Flash,0x10080000);
 	p.regions[2]=Policy::data(0x10080000,0x100c0000);
-	p.regions[4]=Policy::data(0x10100000,0x101a1000);
+	p.regions[4]=Policy::data(0x10100000,0x101a2000);
 	p.regions[7]=Policy::execute(Policy::Gate,Policy::Gate+32);
 #elif defined(KEYCORE_CMSE_ELEMENT)
 	// AN505のSecureバンクに置く作業領域を実行不可とし、SG用の32 Bを別に区切る。

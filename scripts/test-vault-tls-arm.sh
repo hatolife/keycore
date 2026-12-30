@@ -1,13 +1,14 @@
 #!/bin/sh
-# 試験専用のMbed TLS、使い捨ての証明書、2つのゲスト内端点で相互TLSで個別取得またはアンカー更新を実行する。
+# 試験専用のMbed TLS、使い捨ての証明書、相互TLSで個別取得またはアンカー更新を実行する。
 set -eu
 ulimit -c 0
 [ "$#" -le 1 ] || exit 2
 case "${1:-}" in
 	'') mode=vault; flag=; symbol=mbedtls_pkcs5_pbkdf2_hmac_ext ;;
 	--relay) mode=relay ;;
+	--concurrent) mode=concurrent ;;
 	--anchor) mode=anchor; flag=-DKEYCORE_TEST_ANCHOR_TLS=1; symbol=mbedtls_md_hmac ;;
-	*) printf 'Usage: sh scripts/test-vault-tls-arm.sh [--anchor|--relay]\n' >&2; exit 2 ;;
+	*) printf 'Usage: sh scripts/test-vault-tls-arm.sh [--anchor|--relay|--concurrent]\n' >&2; exit 2 ;;
 esac
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 : "${MBEDTLS_DIR:?Set MBEDTLS_DIR to the pinned Mbed TLS source}"
@@ -28,9 +29,9 @@ cmake -S "$MBEDTLS_DIR" -B build -G Ninja -DCMAKE_SYSTEM_NAME=Generic \
 	-DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DMBEDTLS_FATAL_WARNINGS=OFF
 cmake --build build --target mbedtls mbedx509 mbedcrypto
 lib="$work/build/library"
-if [ "$mode" = relay ]; then
+if [ "$mode" = relay ] || [ "$mode" = concurrent ]; then
 	export MBEDTLS_DIR
-	sh "$root/scripts/test-vault-relay-arm.sh" "$root" "$lib"
+	sh "$root/scripts/test-vault-relay-arm.sh" "$root" "$lib" "$mode"
 	exit 0
 fi
 arm-none-eabi-g++ $flag -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=fpv5-sp-d16 -mcmse -Os -std=c++14 \

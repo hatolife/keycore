@@ -18,6 +18,30 @@ constexpr Word input=0x80020800,output=input+1024,top=0x80040000;
 void error(){ finish(99); }
 }
 #include "wire.hpp"
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+#include "anchor_wire.hpp"
+namespace {
+volatile bool relaying=false,early=false;
+Word anchor_io(Word slot,Word sending,Word count){
+	if(!early){
+		// 保存先の接続準備中に通常側が取得処理を始めても、まだ有効な要求は存在しない。
+		CHECK(!relaying);
+		early=true;
+		auto& reply=*reinterpret_cast<TlsFrame*>(output);
+		reply.fill(0xff);
+		CHECK(!keycore_tls_step(input,output,sizeof(TlsFrame)));
+		for(auto byte:reply){ CHECK(!byte); }
+	}
+	if(relaying){
+		// HTTPSを処理中の通常側からの再入。処理中の出力には触れられない。
+		CHECK(!keycore_tls_step(input,output,1024));
+		auto* p=reinterpret_cast<volatile Byte*>(output);
+		for(unsigned i=0;i<1024;++i){ CHECK(p[i]==0xff); }
+	}
+	return bridge(slot,sending,count,reinterpret_cast<Byte*>(0x80020000));
+}
+}
+#endif
 
 extern "C" void svc(){
 	CHECK(!keycore_tls_step(input,output,1024));
@@ -41,10 +65,21 @@ extern "C" Word start_ns(Word trial){
 	for(Word bad:std::initializer_list<Word>{0u,1023u,1025u,0xffffffffu}){ CHECK(!keycore_tls_step(input,output,bad)); }
 	for(auto byte:outgoing){ CHECK(byte==0xa5); }
 	const auto ok=transfer(trial,incoming,outgoing,[](){
-		return static_cast<TlsProgress>(keycore_tls_step(input,output,sizeof(TlsFrame)));
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+		relaying=true;
+#endif
+		const auto status=static_cast<TlsProgress>(keycore_tls_step(input,output,sizeof(TlsFrame)));
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+		relaying=false;
+#endif
+		return status;
 	});
 	CHECK(before==0x5a && after==0xa5);
 	return ok;
 }
 extern "C" __attribute__((section(".vectors"),used)) const std::uintptr_t vectors[]={
-	top,(std::uintptr_t)start_ns,(std::uintptr_t)error,(std::uintptr_t)error,0,0,0,0,0,0,0,(std::uintptr_t)svc};
+	top,(std::uintptr_t)start_ns,(std::uintptr_t)error,(std::uintptr_t)error,0,0,0,0,0,0,0,(std::uintptr_t)svc,
+#ifdef KEYCORE_VAULT_RELAY_ANCHORS
+	(std::uintptr_t)error,(std::uintptr_t)anchor_io
+#endif
+};
