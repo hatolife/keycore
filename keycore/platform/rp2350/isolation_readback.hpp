@@ -46,9 +46,9 @@ inline Isolation::Result inspectIsolation(){
 	using Result=Isolation::Result;
 	Isolation::Snapshot s{};
 	s.core=get_core_num(); s.handler=__get_current_exception();
-	asm volatile("mrs %0, control":"=r"(s.unprivileged)); s.unprivileged&=1;
+	asm volatile("mrs %0, control":"=r"(s.secureControl));
 	asm volatile("mrs %0, primask":"=r"(s.masked));
-	if(s.core || s.handler || s.unprivileged || !s.masked){ return Result::Processor; }
+	if(s.core || s.handler || s.secureControl || !s.masked){ return Result::Processor; }
 	s.lock=accessctrl_hw->lock; s.forceNs=accessctrl_hw->force_core_ns;
 	for(unsigned i=0;i<2;++i){ s.gpio[i]=accessctrl_hw->gpio_nsmask[i]; }
 	for(unsigned i=0;i<s.permissions.size();++i){
@@ -72,12 +72,16 @@ inline Isolation::Result inspectIsolation(){
 	}
 	s.aircr=scb_hw->aircr; s.nsacr=scb_hw->nsacr;
 	s.secureVectors=scb_hw->vtor; s.nsVectors=scb_ns_hw->vtor;
+	asm volatile("mrs %0, msp":"=r"(s.secureStack)::"memory");
+	asm volatile("mrs %0, msplim":"=r"(s.secureLimit));
 	asm volatile("mrs %0, control_ns":"=r"(s.nsControl));
 	asm volatile("mrs %0, msp_ns":"=r"(s.nsStack));
 	asm volatile("mrs %0, msplim_ns":"=r"(s.nsLimit));
 	if(!readMap(sau_hw,s.sau,8)){ return Result::Attribution; }
 	if(!readMemory(mpu_hw,s.secure) || !readMemory(mpu_ns_hw,s.nonsecure)){ return Result::Memory; }
 	if(accessctrl_hw->lock!=s.lock){ return Result::Access; }
-	return Isolation::check(s);
+	return Isolation::checkWithVectors(s,[](std::uint32_t address){
+		return *reinterpret_cast<volatile const std::uint32_t*>(address);
+	});
 }
 }}

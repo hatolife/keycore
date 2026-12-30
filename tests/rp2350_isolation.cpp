@@ -21,6 +21,7 @@ S handoff(){
 	for(unsigned i:{6u,7u,8u,9u,13u}){ s.permissions[i]=0x1a; }
 	s.itns[0]=0x4000; s.aircr=0xfa054008; s.secureVectors=0x10000000;
 	s.nsVectors=0x20040000; s.nsStack=0x20080000; s.nsLimit=0x2007e000;
+	s.secureStack=s.secureInitial=0x20040000; s.secureLimit=0x2003c000; s.nsInitial=0x20080000;
 	s.sau.type=8; s.sau.control=1;
 	s.sau.regions[0]={0x20040000,0x2007ffe1};
 	s.sau.regions[1]={0x100fffe0,0x100fffe3};
@@ -58,6 +59,37 @@ void checks(){
 	CHECK(Isolation::check(bad)==R::Interrupt);
 	bad=base; bad.nsStack=0x20082000;
 	CHECK(Isolation::check(bad)==R::Entry);
+	for(Word control:{1u,2u,4u,8u}){
+		bad=base; bad.secureControl=control;
+		CHECK(Isolation::check(bad)==R::Processor);
+		bad=base; bad.nsControl=control;
+		CHECK(Isolation::check(bad)==R::Entry);
+	}
+	bad=base; bad.secureLimit=0;
+	CHECK(Isolation::check(bad)==R::Entry);
+	bad=base; bad.nsLimit=0;
+	CHECK(Isolation::check(bad)==R::Entry);
+	// 署名なしの通常評価版と同じ割当や、引渡しに必要な残量を欠く設定を拒否する。
+	bad=base; bad.secureLimit=0x2007e000; bad.secureStack=bad.secureInitial=0x20082000;
+	CHECK(Isolation::check(bad)==R::Entry);
+	for(Word remaining=0;remaining<=16392;++remaining){
+		bad=base; bad.secureStack=0x2003c000+remaining;
+		const bool expected=remaining>=14336 && remaining<=16384 && !(remaining&7u);
+		CHECK((Isolation::check(bad)==R::Match)==expected);
+	}
+	bad=base; bad.secureInitial=bad.nsInitial=0;
+	CHECK(Isolation::check(bad)==R::Entry);
+	unsigned reads=0;
+	auto read=[&](Word address){
+		CHECK(++reads<=2 && address==(reads==1?0x10000000u:0x20040000u));
+		return reads==1?base.secureInitial:base.nsInitial;
+	};
+	CHECK(Isolation::checkWithVectors(bad,read)==R::Match && reads==2);
+	reads=0;
+	bad.nsVectors=0x2003ff00;
+	CHECK(Isolation::checkWithVectors(bad,read)==R::Entry && !reads);
+	bad=base; bad.secure.regions[3].limit=0;
+	CHECK(Isolation::checkWithVectors(bad,read)==R::Memory && !reads);
 	unsigned refused=0,ignored=0;
 	for(std::size_t i=0;i<sizeof(S);i+=sizeof(Word)){
 		for(unsigned bit=0;bit<32;++bit){
@@ -73,7 +105,7 @@ void checks(){
 			CHECK((Isolation::check(changed)==R::Match)==outside);
 		}
 	}
-	CHECK(ignored==20 && refused>4000);
+	CHECK(ignored==20 && refused==4876);
 	std::cout<<"A4 handoff: "<<refused<<" policy bit changes refused, "<<ignored<<" out of scope\n";
 }
 struct Registers {

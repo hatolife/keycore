@@ -37,6 +37,13 @@ cmake "$@" -S tests/fg16 -B "$work" -G Ninja -DCMAKE_BUILD_TYPE=Release -DEVALUA
 	-DPICO_BOARD=rp2350ss_fg16 -DPICO_PLATFORM=rp2350-arm-s -DPICO_TINYUSB_PATH="$PICO_SDK_PATH/lib/tinyusb"
 cmake --build "$work"
 arm-none-eabi-nm "$work/probe.elf" > "$work/symbols"
+# SDKの初期化コードと区別し、検査側のオブジェクトで両バンクを読み戻していることを確認する。
+arm-none-eabi-objdump -d "$work/CMakeFiles/probe.dir/link.cpp.o" > "$work/probe.dis"
+for name in control control_ns msp msp_ns msplim msplim_ns; do
+	grep -Eiq "[[:space:]]mrs[[:space:]]+[^,]+,[[:space:]]*$name$" "$work/probe.dis" || {
+		printf 'Missing read of %s\n' "$name" >&2; exit 1
+	}
+done
 for symbol in $symbols; do
 	grep -q " T $symbol$" "$work/symbols" || { printf 'Missing %s\n' "$symbol" >&2; exit 1; }
 done

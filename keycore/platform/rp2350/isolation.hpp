@@ -16,15 +16,17 @@ struct Isolation {
 	};
 	struct Snapshot {
 		Word chip,rom,critical,debug,debugLock,arch,archStatus;
-		Word core,handler,unprivileged,masked,core1Off,core1On,core1Done,dmaReset,dmaReady;
+		Word core,handler,secureControl,masked,core1Off,core1On,core1Done,dmaReset,dmaReady;
 		Word lock,forceNs;
 		std::array<Word,2> gpio,itns,enabled,pending,active;
 		std::array<Word,54> permissions;
 		Word aircr,nsacr,secureVectors,nsVectors,nsControl,nsStack,nsLimit;
+		Word secureStack,secureLimit,secureInitial,nsInitial;
 		Map sau,secure,nonsecure;
 	};
 	enum class Result { Match, Silicon, Boot, Processor, Access, Interrupt, Attribution, Memory, Entry };
 	static constexpr Word Flash=0x10000000, Gate=0x100fffe0, Code=0x20040000, Mailbox=0x20060000, Top=0x20080000;
+	static constexpr Word SecureLimit=Code-16384, NsLimit=Top-8192, HandoffReserve=14336;
 	static constexpr Word Protected=0x18,Shared=0x1a;
 	static constexpr std::size_t Sram4=6,Sram7=9,Usb=13;
 
@@ -66,12 +68,12 @@ struct Isolation {
 		}
 		return true;
 	}
-	static Result check(const Snapshot& s){
+	template<class Vector> static Result checkWithVectors(const Snapshot& s,Vector read){
 		// A3とA4のCHIP_IDのREVISIONは同じ3。ROMの版を別に検査する。
 		if((s.chip&0xfffffffeu)!=0x30004926u || s.rom!=4){ return Result::Silicon; }
 		// Secure Boot、二つのデバッグ禁止、RISC-V禁止。グリッチ検出器の設定は別に検証する。
 		if((s.critical&~0x70u)!=0x20007u || s.debug || s.debugLock!=0x10fu || s.arch || s.archStatus){ return Result::Boot; }
-		if(s.core || s.handler || s.unprivileged || s.masked!=1 || s.core1Off!=1 || s.core1On || s.core1Done ||
+		if(s.core || s.handler || s.secureControl || s.masked!=1 || s.core1Off!=1 || s.core1On || s.core1Done ||
 			s.dmaReset!=1 || s.dmaReady){ return Result::Processor; }
 		if(s.lock!=15 || s.forceNs!=2 || s.gpio[0] || s.gpio[1]){ return Result::Access; }
 		for(std::size_t i=0;i<s.permissions.size();++i){
@@ -83,8 +85,15 @@ struct Isolation {
 		for(unsigned i=0;i<2;++i){ if(s.enabled[i] || s.pending[i] || s.active[i]){ return Result::Interrupt; } }
 		if(!same(s.sau,attribution())){ return Result::Attribution; }
 		if(!same(s.secure,memory(true)) || !same(s.nonsecure,memory(false))){ return Result::Memory; }
-		if(s.secureVectors!=Flash || s.nsVectors!=Code || s.nsControl || s.nsStack!=Top || s.nsLimit!=Top-8192){ return Result::Entry; }
-		return Result::Match;
+		// 起動中の保護側はすでにMSPを消費している。初回の引渡しに残す量を検査する。
+		if(s.secureVectors!=Flash || s.nsVectors!=Code || s.nsControl || s.nsStack!=Top || s.nsLimit!=NsLimit ||
+			s.secureLimit!=SecureLimit || s.secureStack>Code || s.secureStack<SecureLimit+HandoffReserve ||
+			(s.secureStack&7u)){ return Result::Entry; }
+		// 両方のマップとVTORを検査してから、固定先頭アドレスの初期MSPだけを読む。
+		return read(Flash)==Code && read(Code)==Top?Result::Match:Result::Entry;
+	}
+	static Result check(const Snapshot& s){
+		return checkWithVectors(s,[&s](Word address){ return address==Flash?s.secureInitial:s.nsInitial; });
 	}
 };
 

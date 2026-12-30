@@ -153,12 +153,12 @@ sh scripts/test-cmse.sh build/pico2-integrated.YYYYYY
 | メモリ | 0x20000000〜0x2003ffffはSecureの256 KiB。0x20040000〜0x2005ffffをNSの読取り専用コード、0x20060000〜0x2007ffffをNSの実行不可データとする。先頭256 Bはメールボックス。0x20080000〜0x20081fffはSecureのまま。 |
 | SAU・MPU | 1 MiBのSecure XIPの末尾32 BだけをNSCとし、ほかは上記のNS RAMだけをSAUで開く。起動ROMが残すSAU領域7も解除済みであること。両MPUの領域・属性は未使用分を含め完全一致を要求する。NSのUSB DPRAMとレジスタはDevice属性とし、ほかの周辺を許可しない。 |
 | 割込み | 外部IRQ14だけをNSに指定。引渡し前に有効・保留・処理中の外部割込みを残さない。AIRCRはSecure優先、システムリセット要求をSecureに限定し、NSのFPアクセスを許さない。 |
-| 入口 | 両VTOR、CONTROL_NS、NSのスタック上端と8 KiBの下限を照合する。 |
+| 入口 | 両VTORを照合して固定先頭ワードの初期MSPを読む。両CONTROLは0でMSPを使用。保護側は上端0x20040000、下限0x2003c000、検査中も8 B整列で14 KiB以上を残す。NSは上端0x20080000、下限0x2007e000で未使用。 |
 
 周辺・SIOはIDAU上ExemptなのでSAUだけに依存できない。NSが特権で自分のMPUを変更しても、Secure側のSAUとACCESSCTRLが独立して秘密領域を拒否する必要がある。NS側から見えるデータやホスト上の表示の機密性は保証しない。NMIとFaultを含め検査中に他のコードがSAU/MPUの選択番号を変更しないことが前提。読戻しではRNRだけを切り替え、元の番号への復帰も検査する。判定の一致だけでは署名、登録済み鍵、失効、起動経路、実際のSGの内容やNSコードの完全性は証明できない。
 
-- ホストの `rp2350_isolation` は独立に記述した設定値から各1 bitを変えて検査する。
-- `sh scripts/check-fg16-arm.sh` はSecure側の実レジスタ参照をコンパイル・リンクする。実機で呼ばない。
+- ホストの `rp2350_isolation` は独立に記述した設定値から各1 bitを変えて検査する。4,876か所を拒否し、20か所を対象外とする。さらに保護側の下限から0〜16,392 Bの残量を1 B刻みで試す。14 KiBは[0133](rp2350-stacks.md)の評価条件。実際の最悪時の必要量は未確定。
+- `sh scripts/check-fg16-arm.sh` はSecure側の実レジスタ参照をコンパイル・リンクし、両バンクのCONTROL・MSP・MSPLIMを読む命令を照合する。実機で呼ばない。
 - `sh scripts/test-cmse.sh` の `layout` はAN505のSAU・NS MPUをFG16の想定値で設定・読戻しし、TT系命令で境界を検査する。この範囲の物理RAMをAN505は持たないので、実行時はNS RAMを0x80000000からの256 KiBへ、Secure用データを0x30000000からの32 KiBへ移し、両MPU・SAUを有効にしてSGを通る。NSCは0x100fffe0に維持。RP2350のACCESSCTRLやOTP、外部バスの代用にはならない。
 
 ## 個体ごとの鍵を用途別に保護する試験
