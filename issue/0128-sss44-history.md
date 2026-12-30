@@ -12,3 +12,7 @@
 - [ ] FG16の16 MiBとE10、認証・予約・更新領域の非重複を評価し、再開・電断・破損・期限・通信異常・再入をホストとArmで検査する。実機確認は[0121](0121-m5-hardware-acceptance.md)へ集約する。
 
 [0126](0126-sss44-auth-evaluation.md)と[0127](0127-sss44-ram.md)の保存禁止を維持する。実Flashでの検査、不可逆な設定や利用者のデータは使用しない。一般の設定に認証秘密を混ぜない。機器や製品への採用・実証は別途確認する。
+
+## 2026-12-30 SS44との設定変換の共有
+
+SS44で使うKCHI取得、同一性照合、復元の処理を共通の[HistoryRuntimeCodec](../keycore/modules/storage_journal/history_runtime_codec.hpp)へ移し、機種ID・キー数・層数・Tap Dance上限を構成ごとに指定する。SS44の呼出し側と保存形式を維持。GCC・ClangのASan/UBSanで各41件と拡張各48件、構成検査1件に合格。SSS44の実機確認は未実施。
