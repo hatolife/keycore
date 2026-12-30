@@ -60,6 +60,7 @@ fi
 arm-none-eabi-size "$work/CMakeFiles/probe.dir/link.cpp.o" "$work/probe.elf"
 python3 scripts/stack-usage.py "$work" --output "$work/frames.json"
 if "$run_scp03"; then
+	export TINYCBOR_DIR="$PICO_FIDO_DIR/pico-keys-sdk/third-party/tinycbor"
 	# 実鍵を持たないホスト試験から、使い捨ての照合用バイト列を生成する。
 	: "${MBEDCRYPTO_LIB:?Set MBEDCRYPTO_LIB to the matching host libmbedcrypto.a}"
 	export MBEDTLS_DIR="$PICO_FIDO_DIR/pico-keys-sdk/third-party/mbedtls"

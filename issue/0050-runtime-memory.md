@@ -268,3 +268,7 @@ source artifact 16379534273（ZIP SHA256 a08f1f14b120cd9403ac898663fdbbf7b5da955
 対象ELFに対する `arm-none-eabi-nm -n firmware.elf > firmware.nm` の後、例として `python3 scripts/check_rp2350_ram.py firmware.nm --minimum 32768 8192 16384` を実行する。引数はヒープ、core0、core1の順にバイト単位。例示値は採用値ではない。RP2350の通常SRAMアドレス範囲、予約領域同士の重複、スタック整列、指定下限を検査する。両コア予約必須の評価構成向け。別名領域・他のALLOC領域・実使用量は判定しない。
 
 合成nm入力で `python3 tests/test_rp2350_ram.py` 4件合格。次は固定SDKの実ELFでシンボルとマップを照合し、実行時高水位と断片化を含め下限を決定する。
+
+## 2026-12-30 署名専用のM33隔離試験
+
+[0129](0129-assertion-authority.md)の保護側は16 KiBの専用スタックを持ち、模擬入力から台帳・NXP署名・応答確認までの書込み高水位は9,400 B。現在のPico 2評価版のcore0用8 KiBを1,208 B上回る。これは保護側と通常側を分けた別の試験用ELFであり、現行UF2の使用量ではない。統合時は予約範囲、リンク時監査、例外・割込み・通信との同時動作を再検証する。単一フレームやcore1の予約量と混同しない。実機未検証。

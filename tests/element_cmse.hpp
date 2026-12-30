@@ -54,7 +54,7 @@ template<class Port> struct Flow {
 };
 template<class Port>
 [[gnu::noinline]] bool generate(Provision& p,Flow<Port>& flow){
-	if(!flow.service.beginGenerate(credential(),1000)){ return false; }
+	if(!flow.service.beginGenerate(p.policy.target,1000)){ return false; }
 	ElementOutput out;
 	unsigned steps=0;
 	for(unsigned k:{0,0,1,1,0,0}){
@@ -62,7 +62,7 @@ template<class Port>
 		const auto result=flow.service.poll(out);
 		if(++steps<6){
 			if(result!=R::Waiting || !clear(out) || flow.random.used){ return false; }
-		}else if(result!=R::Created || !(out.created.key==credential())){ return false; }
+		}else if(result!=R::Created || !(out.created.key==p.policy.target)){ return false; }
 	}
 	p.policy.registered=out.created;
 	p.policy.expected=ElementOperation::Assert;

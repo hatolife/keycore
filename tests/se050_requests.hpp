@@ -20,11 +20,11 @@ ElementKey credential(){
 	return key;
 }
 using AuthData=std::array<Byte,37>;
-AuthData data(Byte flags=1){
+inline AuthData data(Byte flags=1){
 	AuthData bytes{}; const auto rp=credential().rp;
 	std::copy(rp.begin(),rp.end(),bytes.begin()); bytes[32]=flags; bytes[36]=7; return bytes;
 }
-ElementHash client(){ ElementHash hash{}; hash.fill(0x56); return hash; }
+inline ElementHash client(){ ElementHash hash{}; hash.fill(0x56); return hash; }
 ElementHash digest(Byte flags=1);
 bool clear(const ElementOutput& out){
 	return out.signature.size==0 && out.signature.der==decltype(out.signature.der){} && out.created==ElementHandle{};
