@@ -207,6 +207,7 @@ if [ "$mode" = all ]; then
 	python3 tests/test_key_layout.py
 	python3 tests/test_vial_browser.py
 	python3 tests/test_online_configurator.py
+	python3 tests/test_sss44_online.py build/test-clang-asan/keycore_sss44_ram_tests
 	python3 tests/test_recovery_inventory_ui.py
 	python3 tests/test_manager_inventory_ui.py
 	python3 tests/test_manager_configuration_layout.py

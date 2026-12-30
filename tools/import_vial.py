@@ -117,6 +117,9 @@ def _inspect(data, board_id, order=None, drop_mouse=False, drop_boot=False, allo
     # SS44の現行製品定義と不一致のイメージを拒否する。
     if board_id == 0x53533434 and (len(order) != 44 or len(layout) != 5):
         raise ValueError('SS44 requires 44 keys and 5 layers')
+    # SSS44の0127だけがRAM変更に対応する。1層の0126は読取り専用。
+    if board_id == 0x46473136 and (len(order) != 44 or len(layout) != 5):
+        raise ValueError('SSS44 FG16 RAM requires 44 keys and 5 layers')
     active = advanced_features(data)
     dance_slots = data.get('tap_dance',[])
     dance_references = []

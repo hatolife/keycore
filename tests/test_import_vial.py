@@ -37,6 +37,15 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(action('KC_'+name,5),(usage,2,0,0))
         with self.assertRaises(ValueError): action('LT(1, KC_EXLM)',5)
 
+    def test_sss44_fg16(self):
+        for keys,layers in [(43,5),(45,5),(44,4),(44,1),(44,6)]:
+            with self.assertRaisesRegex(ValueError,'SSS44 FG16'):
+                convert({'version':1,'layout':[[['KC_A']*keys]]*layers},0x46473136)
+        image,report=convert({'version':1,'layout':[[['KC_A']*44]]*5},0x46473136)
+        self.assertEqual(report['keys'],44)
+        self.assertEqual(image[:12],struct.pack('<4sBBHI',b'KCKM',1,5,44,0x46473136))
+        self.assertEqual(len(image),896)
+
     def test_conversion(self):
         data={'version':1,'layout':[[['KC_A','KC_MS_L',-1]],[['KC_TRNS','QK_BOOT',-1]]]}
         with self.assertRaises(ValueError): convert(data,7)

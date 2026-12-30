@@ -18,7 +18,8 @@
 <p id="device">未接続</p><p id="status" role="status" aria-live="polite"></p>
 <button id="approval-status" disabled>物理承認状態を確認</button> <button id="approval-lock" disabled>設定権限をロック</button>
 <p id="approval-info" role="status" aria-live="polite"></p>
-<p>SS44承認保存版: 本体の物理操作でBasicを選択し、全キーを解放してから設定許可操作を行い、再読み込みしてください。操作は「物理承認状態を確認」で参照できます。最初の操作は通常キーとしても出力されるため、入力先に注意してください。</p>
+<p id="fg16-guide" hidden role="status"></p>
+<p id="ss44-guide">SS44承認保存版: 本体の物理操作でBasicを選択し、全キーを解放してから設定許可操作を行い、再読み込みしてください。操作は「物理承認状態を確認」で参照できます。最初の操作は通常キーとしても出力されるため、入力先に注意してください。</p>
 </section>
 <section id="panel" hidden>
 <label>レイヤー<select id="layer"></select></label><label id="layout-control" hidden>表示方式<select id="layout-mode"><option value="physical">物理配置</option><option value="id">キーID順</option></select></label>
@@ -37,6 +38,7 @@
 <label>KCKM / KCHIファイル<input id="bulkFile" type="file" accept=".kckm,.kchi"></label><p id="preview" style="white-space:pre-wrap"></p><button id="applyBulk" disabled>確認したファイルをRAMへ一括適用</button>
 </section>
 <section id="ram-approval-panel"><h2>操作単位RAM承認</h2><p id="ram-approval-status" role="status" aria-live="polite"></p><button id="ram-approval-stop" disabled>承認待ちを取消</button></section>
+<section id="dance-panel" hidden><h2>Tap Dance 編集（RAM）</h2><p>key / layer / term(ms、0は既定)、taps（1〜3個）、hold、multiHolds（2・3回目、未指定はnull）。Actionは[Usage,Mod,Layer,Flags]。最大32割当。空配列で全削除。</p><textarea id="dance-json" rows="14" style="width:100%" spellcheck="false"></textarea><button id="dance-preview">変更確認</button><pre id="dance-change" style="white-space:pre-wrap"></pre><button id="dance-apply" disabled>確認済み候補をRAMに適用</button></section>
 <section id="flash-panel">
 <h2>本体への確定保存（実験版）</h2>
 <p>現在のRAM設定をFlashへ保存します。対応ファームウェアと物理許可が必要です。結果不明時は追加書込みを停止します。別の設定ツールを同時に使用しないでください。</p>
@@ -56,7 +58,6 @@
 <button id="history-apply" disabled>確認した操作を保存予約</button>
 <p>保存済み現用設定と現在RAMが一致するときだけ実行できます。未採用の変更は事前に保存するか取り消してください。復元・切替もFlash確定後にRAMへ反映します。</p></section>
 <pre id="history-dance" style="white-space:pre-wrap"></pre>
-<section id="dance-panel" hidden><h3>Tap Dance 編集（RAM）</h3><p>key / layer / term(ms、0は既定)、taps（1〜3個）、hold、multiHolds（2・3回目、未指定はnull）。Actionは[Usage,Mod,Layer,Flags]。最大32割当。空配列で全削除。</p><textarea id="dance-json" rows="14" style="width:100%" spellcheck="false"></textarea><button id="dance-preview">変更確認</button><pre id="dance-change" style="white-space:pre-wrap"></pre><button id="dance-apply" disabled>確認済み候補をRAMに適用</button></section>
 <button id="flash-request" disabled>保存を予約</button> <button id="flash-query" disabled>保存結果を照会</button>
 <button id="flash-auto" disabled>連続照会（保存を進める）</button> <button id="flash-stop" disabled>連続照会停止</button>
 <p>連続照会は同一受付番号の状態照会だけを行います。本体の追加承認後に保存が進みます。停止は新しい照会の停止で、既に開始した物理操作の取消ではありません。</p>
@@ -275,7 +276,19 @@ class Client{
  async info(){const r=await this.request(1),keys=r[4]+256*r[5],layers=r[6];if(!keys||!layers||layers>32||keys*layers>LIMIT||r[8]>1||r[9]>1||r[10]||r[11])throw Error('未対応のデバイス構成です。');return {keys,layers,allowed:!!r[8],idle:!!r[9]};}
  async board(){try{const r=await this.request(4),id=new DataView(r.buffer,r.byteOffset,r.byteLength).getUint32(8,true);if(!id)throw Error('Board IDが不正です。');return id;}catch(e){if(e.code===3)return null;throw e;}}
  async get(k,l,layers){const a=Array.from((await this.request(2,k,l)).slice(8,12));if(!validate(a,layers))throw Error('デバイスのアクションが不正です。');return a;}
- async read(){const m=await this.info();m.board=await this.board();m.actions=[];for(let l=0;l<m.layers;l++)for(let k=0;k<m.keys;k++)m.actions.push(await this.get(k,l,m.layers));return m;}
+ async read(){
+  const m=await this.info();m.board=await this.board();
+  this.fg16=m.board===0x46473136;
+  this.fg16Layers=this.fg16&&m.keys===44?m.layers:0;
+  m.actions=[];
+  try{
+   for(let l=0;l<m.layers;l++)for(let k=0;k<m.keys;k++)m.actions.push(await this.get(k,l,m.layers));
+  }catch(e){
+   if(e.code===4&&this.fg16Layers===5)e.message='設定がロックされています。Basicを選択して再読み込みしてください。';
+   throw e;
+  }
+  return m;
+ }
  async apply(image,m){
   const fresh=await this.read();if(!fresh.allowed||!fresh.idle||fresh.board===null||fresh.board!==m.board||fresh.keys!==m.keys||fresh.layers!==m.layers||!fresh.actions.every((a,i)=>same(a,m.actions[i])))throw Error('設定許可・キー解放・現在の設定を確認してください。');
   const length=new Uint8Array(4);new DataView(length.buffer).setUint32(0,image.length,true);
@@ -307,7 +320,22 @@ let danceCandidate=null,historyCandidate=null;
 const historyInputs=['history-kind','history-id','history-name','history-protect','history-evict','history-limit','profile-limit','history-delete-ids'];
 function historyControls(){const enabled=!transportBlocked&&!busy&&!!session&&!!model&&!!model.history&&model.history.ready&&model.history.source===3&&!!model.entries&&!saveLocked();for(const id of historyInputs)$(id).disabled=!enabled;$('history-preview').disabled=!enabled;$('history-apply').disabled=!enabled||!historyCandidate;}
 function danceControls(){const enabled=!transportBlocked&&!busy&&!!session&&!!model&&!!model.dance&&!saveLocked();$('dance-json').disabled=!enabled;$('dance-preview').disabled=!enabled;$('dance-apply').disabled=!enabled||!danceCandidate;}
-function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('approval-lock').disabled=$('approval-status').disabled;$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();danceControls();historyControls();}
+function boardGuide(){
+ const fg16=!!session&&!!session.fg16,layers=fg16?session.fg16Layers:0;
+ $('ss44-guide').hidden=fg16;
+ $('fg16-guide').hidden=!fg16;
+ $('fg16-guide').textContent=!fg16?'':layers===5?
+  'SSS44（FG16）RAM編集版。全キーを離してから左の最上段の両端（0と5）を同時に3秒押して離すとBasicになります。30秒以内に左の上から3段目の両端（12と17）を同時に3秒押して離すと、最大5分間編集できます。「再読み込み」で設定を確認し、作業後は「設定権限をロック」を押してください。設定は再起動で初期化されます。':
+  layers===1?'SSS44（FG16）読取り専用版。設定の変更と本体保存には対応していません。':'SSS44（FG16）の未対応構成です。';
+ $('ram-approval-panel').hidden=fg16;
+ $('flash-panel').hidden=fg16&&!saveLocked();
+ $('approval-lock').hidden=$('approval-status').hidden=fg16&&layers!==5;
+ $('save').textContent=fg16?'KCKMをPCに保存':'読み込んだ設定を保存';
+ if(fg16&&layers!==5){
+  for(const id of ['write','usage','mods','hold','flags','bulkFile','applyBulk','dance-json','dance-preview','dance-apply'])$(id).disabled=true;
+ }
+}
+function controls(){for(const id of ['connect','disconnect','refresh','write','save','layer','layout-mode','layout-file','layout-reset','usage','mods','hold','flags','board','bulkFile','applyBulk'])$(id).disabled=transportBlocked||busy||(id==='connect'?!!session:!session||(id!=='disconnect'&&id!=='refresh'&&!model));$('approval-status').disabled=transportBlocked||busy||!session||!!saveJob&&saveJob.state==='uncertain';$('approval-lock').disabled=$('approval-status').disabled;$('applyBulk').disabled=transportBlocked||busy||!session||!model||!bulk;for(const b of $('keys').children)b.disabled=busy;saveControls();danceControls();historyControls();boardGuide();}
 async function run(fn){if(busy||transportBlocked)return;busy=true;controls();try{await fn();}catch(e){status(e.message);}finally{busy=false;controls();}}
 function clearBulk(){bulk=null;$('bulkFile').value='';$('preview').textContent='';}
 function clear(){$('flash-confirm').checked=false;$('history-summary').textContent='';$('history-entries').textContent='';$('history-edit').hidden=true;$('history-change').textContent='';historyCandidate=null;$('history-dance').textContent='';$('dance-panel').hidden=true;$('dance-json').value='';$('dance-change').textContent='';danceCandidate=null;clearBulk();resetCustomKeyLayout();model=null;selected=-1;$('panel').hidden=true;$('editor').hidden=true;}
@@ -322,7 +350,16 @@ function ss44Positions(){
  for(let col=0;col<4;col++){const y=3+(col===0?.5:col===1?.25:0);positions.push({id:18+col,x:6.5-col,y});positions.push({id:40+col,x:7.5+col,y});}
  return positions.sort((a,b)=>Math.floor(a.y)-Math.floor(b.y)||a.x-b.x);
 }
-function hasPhysicalLayout(model){return model.board===0x53533434&&model.keys===44&&model.layers===5;}
+function hasPhysicalLayout(model){
+ return model.keys===44&&(model.board===0x53533434&&model.layers===5||model.board===0x46473136&&(model.layers===1||model.layers===5));
+}
+// SSS44のSW1〜22のピッチは16.5 mm。キー面は左がRear、右がFront。分割間隔は表示用。
+function sss44Positions(){
+ return ss44Positions().map(p=>{
+  if(p.id%22>=18)return {...p,x:p.x-.5};
+  return p;
+ });
+}
 // 配置は表示用に限定する。ID・寸法・座標・重なりを検査し、設定画像や通信アドレスは変更しない。
 function parseKeyLayout(data,model){
  const object=(v,fields)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>fields.includes(k));
@@ -357,9 +394,10 @@ function bindKeyLayoutImport(getModel,render,isBusy=()=>false){
 }
 function renderKeyLayout(model,layer,selected,label,onSelect,disabled=false){
  const keys=$('keys'),custom=customKeyLayout&&customKeyLayout.board===model.board&&customKeyLayout.keys===model.keys&&customKeyLayout.layers===model.layers?customKeyLayout:null,builtin=hasPhysicalLayout(model),supported=!!custom||builtin,physical=supported&&$('layout-mode').value==='physical';
- $('layout-control').hidden=!supported;$('layout-note').textContent=physical?(custom?'読み込んだ物理配置。番号はキーIDです。':'SS44の物理配置（上面視）。番号はキーIDです。'):model.board===0x53533434&&!supported?'SS44の寸法と一致しないため、キーID順で表示します。':'キーID順で表示します。';
+ const fg16=model.board===0x46473136;
+ $('layout-control').hidden=!supported;$('layout-note').textContent=physical?(custom?'読み込んだ物理配置。番号はキーIDです。':fg16?'SSS44（FG16）のキー面。番号は物理キーIDです。':'SS44の物理配置（上面視）。番号はキーIDです。'):(fg16||model.board===0x53533434)&&!supported?(fg16?'SSS44':'SS44')+'の寸法と一致しないため、キーID順で表示します。':'キーID順で表示します。';
  keys.replaceChildren();keys.classList.toggle('ss44-layout',physical&&!custom);keys.classList.toggle('custom-layout',physical&&!!custom);keys.style.gridTemplateColumns=physical&&custom?'repeat('+custom.cols+',minmax(15px,1fr))':'';keys.style.gridTemplateRows=physical&&custom?'repeat('+custom.rows+',15px)':'';keys.style.minWidth=physical&&custom?(custom.cols*15)+'px':'';const offset=layer*model.keys;
- const positions=physical?(custom?custom.positions:ss44Positions()):Array.from({length:model.keys},(_,id)=>({id}));
+ const positions=physical?(custom?custom.positions:fg16?sss44Positions():ss44Positions()):Array.from({length:model.keys},(_,id)=>({id}));
  for(const p of positions){const k=p.id,b=document.createElement('button');b.type='button';b.disabled=disabled;b.dataset.keyId=String(k);b.textContent=k+' · '+label(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));if(physical){b.style.gridColumn=(p.x*4+1)+' / span '+((p.w||1)*4);b.style.gridRow=(p.y*4+1)+' / span '+((p.h||1)*4);}b.addEventListener('click',()=>{onSelect(k);const next=keys.querySelector('[data-key-id="'+k+'"]');if(next)next.focus();});keys.append(b);}
 }
 // END GENERATED KEY LAYOUT
@@ -424,7 +462,7 @@ $('dance-preview').onclick=()=>run(async()=>{
 $('dance-apply').onclick=()=>run(async()=>{
  const c=session,m=model,candidate=danceCandidate;danceCandidate=null;
  if(!c||!m||!candidate||saveLocked())return;$('flash-confirm').checked=false;
- try{await c.applyDance(candidate,m);await refresh();status('Tap DanceのRAM適用・全割当読み戻し成功。Flash保存は別途必要です。');}catch(e){clear();throw e;}
+ try{await c.applyDance(candidate,m);await refresh();status('Tap DanceのRAM適用・全割当読み戻し成功。'+(m.board===0x46473136?'再起動で初期化されます。':'Flash保存は別途必要です。'));}catch(e){clear();throw e;}
 });
 const historyKinds=['名前変更','保護設定','プロファイル複製','プロファイル切替','履歴復元','削除','容量変更'];
 function showHistoryEditor(m){
@@ -495,7 +533,21 @@ $('connect').onclick=()=>run(async()=>{
  try{await boundedHid(()=>d.open());if(attempt.disconnected||!d.opened)throw stopTransport('接続開始中に切断されました。ページ内の通信を停止しました。');}finally{opening=null;}
  session=new Client(d);$('approval-info').textContent='';$('device').textContent=d.productName||'KeyCore';$('board').value='';$('layout-mode').value='physical';await refresh();
 });
-$('disconnect').onclick=()=>run(async()=>{const c=session;saveDisconnected();session=null;clear();$('approval-info').textContent='';$('device').textContent='未接続';await boundedHid(()=>c.device.close());status('切断しました。');});
+$('disconnect').onclick=()=>run(async()=>{
+ const c=session;
+ let message='切断しました。';
+ // WebHIDを閉じるだけではUSBの接続世代は変わらない。0127の明示的な切断時にも一度だけロックする。
+ if(c.fg16Layers===5){
+  try{await c.request(18);message='設定権限をロックして切断しました。';}
+  catch(e){
+   if(transportBlocked||session!==c)throw Error('設定権限のロックを確認できません。'+e.message);
+   message='切断しました。設定権限のロックを確認できません。許可期限まで接続先に注意してください。';
+  }
+ }
+ if(session!==c)return;
+ saveDisconnected();session=null;clear();$('approval-info').textContent='';$('device').textContent='未接続';
+ await boundedHid(()=>c.device.close());status(message);
+});
 $('refresh').onclick=()=>run(refresh);
 $('approval-lock').onclick=()=>run(async()=>{
  const c=session;try{await c.request(18);if(session!==c)return;clear();$('approval-info').textContent='設定権限をロックしました。再開するには本体の物理操作が必要です。';if(saveJob&&saveJob.state==='pending')saveMessage('ロックを要求しました。保存結果を照会してください。');}
@@ -507,10 +559,10 @@ $('approval-status').onclick=()=>run(async()=>{
  try{
   const entry=await c.gesture(0),approval=await c.gesture(1);
   const describe=g=>(g.source===1?'専用GP8スイッチ':g.source===2?'BOOTSELボタン':'左物理キーID '+g.keys.join('・'))+' を'+(g.kind===0?'長押し':g.kind===1?'同時押し':'同時長押し')+(g.hold?'（'+g.hold/1000+'秒）':'');
-  detail='\nBasic選択: '+describe(entry)+'\n設定・保存の承認: '+describe(approval)+(approval.style===1?'（押下中のみ。追加保存時は一旦解放して再承認し、保存完了まで保持。）':approval.style===2?'（操作ごとに新規物理承認。候補固定後に単回適用。）':'（時間制限付き）');
+  detail='\nBasic選択: '+describe(entry)+(c.fg16?'\nRAM編集の承認: ':'\n設定・保存の承認: ')+describe(approval)+(approval.style===1?'（押下中のみ。追加保存時は一旦解放して再承認し、保存完了まで保持。）':approval.style===2?'（操作ごとに新規物理承認。候補固定後に単回適用。）':'（時間制限付き）');
  }catch(e){if(e.code!==3)throw e;detail='\n物理操作定義はボードのREADMEを確認してください。';}
  const a=await c.approval();if(session!==c)return;
- $('approval-info').textContent=(a.basic?'Basic':'Restricted / 認証競合中')+' / '+(a.waiting?'物理承認待ち':a.allowed?'設定変更セッション有効':'設定変更未許可')+' / 残り '+Math.ceil(a.ms/1000)+' 秒 / 保存: '+saveLabels[a.save]+(a.waiting?'。全キー解放後に指定された新規操作を行ってください。':'')+detail;
+ $('approval-info').textContent=(a.basic?'Basic':'Restricted / 認証競合中')+' / '+(a.waiting?'物理承認待ち':a.allowed?'設定変更セッション有効':'設定変更未許可')+' / 残り '+Math.ceil(a.ms/1000)+' 秒'+(c.fg16?' / 設定の本体保存は非対応':' / 保存: '+saveLabels[a.save])+(a.waiting?'。全キー解放後に指定された新規操作を行ってください。':'')+detail;
  }catch(e){if(e.code===3){$('approval-info').textContent='このファームウェアは承認状態照会に未対応です。';return;}throw e;}
 });
 $('layer').onchange=()=>{render();if(selected>=0)edit();};
@@ -538,7 +590,7 @@ $('bulkFile').onchange=()=>run(async()=>{
  if(f.size!==16+4*m.keys*m.layers&&f.size!==1952)throw Error('サイズが一致しません。');
  const b=new Uint8Array(await f.arrayBuffer());if(model!==m||$('bulkFile').files[0]!==f)return;
  const history=isHistoryBulk(b)?decodeHistoryBulk(b,m):null,actions=history?history.actions:decodeBulk(b,m),changed=actions.filter((a,i)=>!same(a,m.actions[i])).length;
- bulk=b;$('preview').textContent='変更対象: '+changed+' / '+actions.length+' キー設定。'+(history?'\n現在のTap Dance割当を全置換します。'+(same(history.dance,m.dance)?'（変更なし）':'')+'\n'+history.description+'\n':'')+'物理設定許可を維持して適用してください。Flashへの保存は別操作です。';
+ bulk=b;$('preview').textContent='変更対象: '+changed+' / '+actions.length+' キー設定。'+(history?'\n現在のTap Dance割当を全置換します。'+(same(history.dance,m.dance)?'（変更なし）':'')+'\n'+history.description+'\n':'')+'物理設定許可を維持して適用してください。'+(m.board===0x46473136?'RAMの変更は再起動で消えます。':'Flashへの保存は別操作です。');
 });
 $('applyBulk').onclick=()=>run(async()=>{if(saveLocked())return;$('flash-confirm').checked=false;const c=session,m=model,b=bulk;if(!b||!m)return;try{const history=isHistoryBulk(b);if(history)await c.applyHistory(b,m);else await c.apply(b,m);await refresh();status(history?'KCHI一体RAM適用・KCKM/KCTD読み戻し成功。':'RAMへの一括適用・全キー読み戻し成功。');}catch(e){clear();throw e;}});
 $('save').onclick=()=>run(async()=>{if(!/^[0-9a-fA-F]{1,8}$/.test($('board').value))throw Error('Board IDを16進で指定してください。');const b=encode({...model,board:model.board===null?parseInt($('board').value,16):model.board});const url=URL.createObjectURL(new Blob([b],{type:'application/octet-stream'})),a=document.createElement('a');a.href=url;a.download='keycore-read.kckm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('保存用ファイルを生成しました。');});
@@ -550,7 +602,7 @@ function saveMessage(message){$('flash-status').textContent=message;}
 function saveUncertain(message){if(saveJob)saveJob.state='uncertain';saveMessage('保存結果が不明です。自動再送・追加書込みは行いません。実機の保存状態を別途確認してください。 '+message);}
 function saveDisconnected(){if(saveLocked())saveUncertain('接続が失われました。');$('flash-confirm').checked=false;}
 function saveControls(){
- const ready=!transportBlocked&&!busy&&!!session&&!!model&&model.board!==null&&(!model.history||model.history.ready)&&(!model.dance||model.history||model.dance.length===16)&&!saveLocked()&&saveToken<0xffffffff;
+ const ready=!transportBlocked&&!busy&&!!session&&!!model&&model.board!==null&&model.board!==0x46473136&&(!model.history||model.history.ready)&&(!model.dance||model.history||model.dance.length===16)&&!saveLocked()&&saveToken<0xffffffff;
  $('flash-confirm').disabled=!ready;$('flash-request').disabled=!ready||!$('flash-confirm').checked;
  $('flash-query').disabled=transportBlocked||busy||!session||!saveJob||saveJob.state!=='pending'||saveJob.client!==session;
  $('flash-auto').disabled=$('flash-query').disabled;$('flash-stop').disabled=!saveJob||!saveJob.auto;
@@ -558,7 +610,7 @@ function saveControls(){
 }
 async function requestFlashSave(historyCommand=null){
  const c=session,m=model;
- if(!c||!m||m.board===null||saveLocked()||(!historyCommand&&!$('flash-confirm').checked)||saveToken===0xffffffff)return;
+ if(!c||!m||m.board===null||m.board===0x46473136||saveLocked()||(!historyCommand&&!$('flash-confirm').checked)||saveToken===0xffffffff)return;
  $('flash-confirm').checked=false;
  const expected=encode(m),fresh=await c.read();
  if(session!==c||model!==m||!fresh.allowed||!fresh.idle||fresh.board!==m.board||!same(encode(fresh),expected))throw Error('保存前の設定・物理許可・キー解放を確認してください。');

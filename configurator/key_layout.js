@@ -8,7 +8,16 @@ function ss44Positions(){
  for(let col=0;col<4;col++){const y=3+(col===0?.5:col===1?.25:0);positions.push({id:18+col,x:6.5-col,y});positions.push({id:40+col,x:7.5+col,y});}
  return positions.sort((a,b)=>Math.floor(a.y)-Math.floor(b.y)||a.x-b.x);
 }
-function hasPhysicalLayout(model){return model.board===0x53533434&&model.keys===44&&model.layers===5;}
+function hasPhysicalLayout(model){
+ return model.keys===44&&(model.board===0x53533434&&model.layers===5||model.board===0x46473136&&(model.layers===1||model.layers===5));
+}
+// SSS44のSW1〜22のピッチは16.5 mm。キー面は左がRear、右がFront。分割間隔は表示用。
+function sss44Positions(){
+ return ss44Positions().map(p=>{
+  if(p.id%22>=18)return {...p,x:p.x-.5};
+  return p;
+ });
+}
 // 配置は表示用に限定する。ID・寸法・座標・重なりを検査し、設定画像や通信アドレスは変更しない。
 function parseKeyLayout(data,model){
  const object=(v,fields)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>fields.includes(k));
@@ -43,8 +52,9 @@ function bindKeyLayoutImport(getModel,render,isBusy=()=>false){
 }
 function renderKeyLayout(model,layer,selected,label,onSelect,disabled=false){
  const keys=$('keys'),custom=customKeyLayout&&customKeyLayout.board===model.board&&customKeyLayout.keys===model.keys&&customKeyLayout.layers===model.layers?customKeyLayout:null,builtin=hasPhysicalLayout(model),supported=!!custom||builtin,physical=supported&&$('layout-mode').value==='physical';
- $('layout-control').hidden=!supported;$('layout-note').textContent=physical?(custom?'読み込んだ物理配置。番号はキーIDです。':'SS44の物理配置（上面視）。番号はキーIDです。'):model.board===0x53533434&&!supported?'SS44の寸法と一致しないため、キーID順で表示します。':'キーID順で表示します。';
+ const fg16=model.board===0x46473136;
+ $('layout-control').hidden=!supported;$('layout-note').textContent=physical?(custom?'読み込んだ物理配置。番号はキーIDです。':fg16?'SSS44（FG16）のキー面。番号は物理キーIDです。':'SS44の物理配置（上面視）。番号はキーIDです。'):(fg16||model.board===0x53533434)&&!supported?(fg16?'SSS44':'SS44')+'の寸法と一致しないため、キーID順で表示します。':'キーID順で表示します。';
  keys.replaceChildren();keys.classList.toggle('ss44-layout',physical&&!custom);keys.classList.toggle('custom-layout',physical&&!!custom);keys.style.gridTemplateColumns=physical&&custom?'repeat('+custom.cols+',minmax(15px,1fr))':'';keys.style.gridTemplateRows=physical&&custom?'repeat('+custom.rows+',15px)':'';keys.style.minWidth=physical&&custom?(custom.cols*15)+'px':'';const offset=layer*model.keys;
- const positions=physical?(custom?custom.positions:ss44Positions()):Array.from({length:model.keys},(_,id)=>({id}));
+ const positions=physical?(custom?custom.positions:fg16?sss44Positions():ss44Positions()):Array.from({length:model.keys},(_,id)=>({id}));
  for(const p of positions){const k=p.id,b=document.createElement('button');b.type='button';b.disabled=disabled;b.dataset.keyId=String(k);b.textContent=k+' · '+label(model.actions[offset+k]);b.setAttribute('aria-pressed',String(k===selected));if(physical){b.style.gridColumn=(p.x*4+1)+' / span '+((p.w||1)*4);b.style.gridRow=(p.y*4+1)+' / span '+((p.h||1)*4);}b.addEventListener('click',()=>{onSelect(k);const next=keys.querySelector('[data-key-id="'+k+'"]');if(next)next.focus();});keys.append(b);}
 }

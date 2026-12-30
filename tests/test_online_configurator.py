@@ -42,6 +42,34 @@ class OnlineTest(unittest.TestCase):
 		self.assertEqual(b[12:-4],bytes([7,0,0,0,5,0,0,0]))
 		self.assertEqual(zlib.crc32(b[:-4]),struct.unpack('<I',b[-4:])[0])
 
+	def test_sss44_read_only(self):
+		p=self.page
+		p.evaluate('Object.assign(mock,{board:0x46473136,keys:44,layers:1,actions:Array(44).fill([5,0,0,0]),allowed:false}) && true')
+		p.locator('#refresh').click()
+		expect(p.locator('#fg16-guide')).to_contain_text('読取り専用')
+		expect(p.locator('#keys button')).to_have_count(44)
+		p.locator('#keys button').first.click()
+		for name in ['write','applyBulk','flash-request','flash-confirm']:
+			expect(p.locator('#'+name)).to_be_disabled()
+		for name in ['ss44-guide','flash-panel','approval-status','ram-approval-panel']:
+			expect(p.locator('#'+name)).to_be_hidden()
+		expect(p.locator('#save')).to_be_enabled()
+		self.assertEqual(p.evaluate('mock.writes+mock.saveRequests'),0)
+		p.locator('#disconnect').click()
+		expect(p.locator('#fg16-guide')).to_be_hidden()
+		expect(p.locator('#flash-panel')).to_be_visible()
+
+	def test_sss44_disconnect_unconfirmed(self):
+		p=self.page
+		p.evaluate('Object.assign(mock,{board:0x46473136,keys:44,layers:5,actions:Array(220).fill([5,0,0,0])}) && true')
+		p.locator('#refresh').click()
+		expect(p.locator('#fg16-guide')).to_contain_text('RAM編集版')
+		p.locator('#disconnect').click()
+		expect(p.locator('#status')).to_contain_text('ロックを確認できません')
+		self.assertFalse(p.evaluate('mock.opened'))
+		self.assertEqual(p.evaluate('mock.p[1]'),18)
+		self.assertEqual(p.evaluate('mock.writes+mock.saveRequests'),0)
+
 	def test_legacy(self):
 		p=self.page
 		p.evaluate('mock.board=null')

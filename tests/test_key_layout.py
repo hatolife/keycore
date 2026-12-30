@@ -80,5 +80,22 @@ class KeyLayoutTest(unittest.TestCase):
 		self.assertEqual(self.ids()[:6],[5,4,3,2,1,0])
 		self.assertEqual(sorted(self.ids()),list(range(44)))
 
+	def test_fg16_coordinates(self):
+		p=self.page
+		for layers in (1,5):
+			p.evaluate('l=>{model={board:0x46473136,keys:44,layers:l,actions:Array(44*l).fill(0)};layer=l-1;resetCustomKeyLayout();render();}',layers)
+			expect(p.locator('#layout-note')).to_contain_text('SSS44')
+			self.assertEqual(sorted(self.ids()),list(range(44)))
+			grid=p.locator('#keys button').evaluate_all('(bs)=>Object.fromEntries(bs.map(b=>[b.dataset.keyId,[+b.style.gridColumnStart,+b.style.gridRowStart]]))')
+			for i in range(22):
+				r,c=divmod(i,6)
+				x=(8 if r<3 else 7)+c
+				y=4*r+([1,0,0,0,0,2] if r<3 else [2,1,0,0])[c]
+				self.assertEqual(grid[str(i)],[(13-x)*4+1,y+1])
+				self.assertEqual(grid[str(i+22)],[x*4+1,y+1])
+		p.evaluate('model.layers=2;render();')
+		expect(p.locator('#layout-control')).to_be_hidden()
+		self.assertEqual(self.ids(),list(range(44)))
+
 if __name__=='__main__':
 	unittest.main()

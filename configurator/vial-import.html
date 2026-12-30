@@ -12,6 +12,7 @@
 <body>
 <h1>Vial設定のオフライン移行</h1>
 <p>外部通信・USB書込み・ブラウザへの永続保存は行いません。原本はPCに保管してください。通常はKCKM v1を出力し、SS44ではTap Dance付きKCHI v1と入力拡張付きKCHI v2も選択できます。</p>
+<p>SSS44（FG16）のRAM編集版はBoard ID 0x46473136、44キー・5層のKCKM用です。左22キー、右22キーの順を確認してください。SS44用KCHIは使えません。</p>
 <label>Vial設定 (.vil / JSON) <input id="source" type="file" accept=".vil,.json"></label>
 <label>Board ID (10進または0x付き16進) <input id="board" autocomplete="off"></label>
 <label>物理キーID順の座標JSON（省略時は行優先） <input id="order" type="file" accept=".json"></label>
@@ -83,6 +84,7 @@ function inspectVial(data,board,order=null,options={}){
 	if(!Array.isArray(order)||order.length!==cells.length||order.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isInteger))||signature(order.map(signature).sort())!==signature(cells.map(signature).sort()))fail('mapping must contain every physical key exactly once');
 	if(options.history&&board!==0x53533434)fail('KCHI migration requires SS44 Board ID');
 	if(board===0x53533434&&(order.length!==44||layout.length!==5))fail('SS44 requires 44 keys and 5 layers');
+	if(board===0x46473136&&(order.length!==44||layout.length!==5))fail('SSS44 FG16 RAM requires 44 keys and 5 layers');
 	const list=name=>{const v=data[name]??[];if(!Array.isArray(v))fail('invalid '+name);return v;};
 	const rowsOf=name=>{const v=list(name);if(!v.every(Array.isArray))fail('invalid '+name);return v;};
 	const objectsOf=name=>{const v=list(name);if(!v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)))fail('invalid '+name);return v;};

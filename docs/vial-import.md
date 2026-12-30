@@ -81,3 +81,13 @@ Vial上流で定義される複合修飾（C_S/LCS、LCA、LCG、LSA、LAG、LSG
 KCHI v2の未移行設定は `unconverted_settings` に原値、`unconverted_setting_reasons` に設定ID別の理由を記録する。QMKのTap/Holdポリシー、Auto Shift、One Shotロック、Magic、マウス等の異なる処理を近似値で有効化しない。未知IDも推定しない。
 
 テンキー、F13〜F24、Application、Execute等の通常Keyboard Usage、Non-US BSLASH、JISかな、LANG1/2、Vial上流の対応する別名をCLIとオフラインHTMLで共通対応する。Comboは別名を正規化して物理位置の一意性を判定し、同じUsageの別名を用いた重複入力も拒否する。System/Consumer、マウス、Vial固有の動的挙動は通常Keyboard Usageに置換しない。KCHI v2 CLIは未移行設定・レイアウトオプション・明示除外がある場合も `--accept-behavior-differences` を要求する。一般Tap/Hold時間と通常デバウンスは上記の限定範囲で対応する。
+
+## SSS44のRAM編集版
+
+[0127](sss44-ram.md)はBoard ID `0x46473136`、44キー・5層の通常のKCKMを使う。ブラウザー版とCLIの両方で寸法を照合する。左のSW1〜22、右のSW1〜22の順で原本の物理セルを割り当てる。左はキー面の右から左へ各行を読む。Vial原本の行優先順と異なる場合は全44位置の座標表を指定する。行列の配線順や、Vial独自のTap Danceの挙動は自動推定しない。
+
+```sh
+python3 tools/import_vial.py example.vil --board-id 0x46473136 --matrix-order order.json --inspect
+```
+
+変換前に対応キーと未移行項目を確認する。SS44のKCHI、入力拡張、履歴とFlash保存は非対応。0126の1層版は読み取り専用。KeyCoreでのTap Danceはオンライン設定画面で別に確認・編集する。

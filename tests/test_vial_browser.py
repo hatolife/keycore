@@ -16,6 +16,30 @@ from test_import_vial_complete import example as complete_example
 
 
 class VialBrowserTest(unittest.TestCase):
+	def test_sss44_fg16(self):
+		with sync_playwright() as pw:
+			browser=pw.chromium.launch(executable_path=os.environ.get('KEYCORE_CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+			p=browser.new_page(accept_downloads=True)
+			p.set_content((ROOT/'configurator/vial-import.html').read_text())
+			p.locator('#board').fill('0x46473136')
+			for keys,layers in [(44,1),(45,5),(44,5)]:
+				data={'version':1,'layout':[[['KC_A']*(keys-1)+['KC_B']]]*layers}
+				p.locator('#source').set_input_files({'name':'input.vil','mimeType':'application/json','buffer':json.dumps(data).encode()})
+				p.locator('#inspect').click()
+				if (keys,layers)!=(44,5):
+					expect(p.locator('#status')).to_contain_text('SSS44 FG16 RAM')
+					expect(p.locator('#confirm')).to_be_disabled()
+					continue
+				expect(p.locator('#status')).to_contain_text('変換可能')
+				p.locator('#confirm').check()
+				with p.expect_download() as dl: p.locator('#export').click()
+				self.assertEqual(dl.value.path().read_bytes(),convert(data,0x46473136)[0])
+				p.locator('#history').check()
+				p.locator('#inspect').click()
+				expect(p.locator('#status')).to_contain_text('KCHI migration requires SS44')
+				expect(p.locator('#export')).to_be_disabled()
+			browser.close()
+
 	def test_import_review(self):
 		with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
 			root=Path(tmp)
