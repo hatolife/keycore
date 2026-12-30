@@ -1,0 +1,112 @@
+#include "../arm_vault/fixture.hpp"
+#include "../../keycore/platform/rp2350/cmse_tls.h"
+#include <mbedtls/platform_time.h>
+
+#undef REQUIRE
+#define REQUIRE(x) do { if(!(x)){ report("failed_check",__LINE__); finish(1); } }while(false)
+namespace {
+void check(int rc,Word line){ if(rc){ report("tls_error",static_cast<Word>(-rc)); report("at_line",line); finish(2); } }
+volatile Word& reg(Word address){ return *reinterpret_cast<volatile Word*>(address); }
+}
+#define TLS_CHECK(x) check((x),__LINE__)
+#include "../arm_common/pool.hpp"
+#include "../cmse/isolation.hpp"
+#include "device.hpp"
+
+namespace {
+Pool pool;
+Word attempts,failAt;
+extern "C" void* __wrap_calloc(std::size_t count,std::size_t size){
+	return ++attempts==failAt?nullptr:pool.alloc(count,size);
+}
+extern "C" void __wrap_free(void* ptr){ if(ptr){ pool.release(ptr); } }
+Word utc,elapsed;
+extern "C" mbedtls_ms_time_t mbedtls_ms_time(){ return ++elapsed; }
+mbedtls_time_t currentTime(mbedtls_time_t* out){ if(out){ *out=utc; } return utc; }
+alignas(Device) Byte state[sizeof(Device)];
+alignas(Session) Byte session[sizeof(Session)];
+Session* active=nullptr;
+void closeSession(Word baseline){
+	active->~Session(); active=nullptr;
+	mbedtls_platform_zeroize(session,sizeof session);
+	REQUIRE(pool.live==baseline);
+}
+}
+namespace keycore { namespace rp2350 {
+TlsProgress secureTlsStep(const TlsFrame& in,TlsFrame& out){
+	REQUIRE(active);
+	return active->next(in,out);
+}
+}}
+
+extern "C" volatile Word stack_bottom[4096];
+extern "C" void test(){
+	reg(0x50080014)=1;
+	installIsolation();
+	reg(0xe002ed08)=0x80000000;
+	REQUIRE(!keycore_tls_step(0x80020800,0x80020c00,1024));
+	// この試験に限り、通常側の入口をベクタから選ぶ。試験条件は保護側が指定する。
+	typedef Word (*Entry)(Word) __attribute__((cmse_nonsecure_call));
+	auto entry=reinterpret_cast<Entry>(reg(0x80000004)&~1u);
+	constexpr Word bottom=0x8003e000,top=0x80040000;
+	REQUIRE(reg(0x80000000)==top);
+	auto* nsStack=reinterpret_cast<volatile Word*>(bottom);
+	for(unsigned i=0;i<2048;++i){ nsStack[i]=0x5566aabbu; }
+	asm volatile("dsb\nisb\nmsr msp_ns, %0\nmsr msplim_ns, %1"::"r"(top),"r"(bottom):"memory");
+	// アドレスと長さが正しくても、MPUの許可不足なら保護側の処理まで届かない。
+	auto n=Policy::memory(false);
+	n.regions[0]=Policy::execute(0x80000000,0x80020000);
+	n.regions[1]=Policy::data(0x80020000,0x80020c00);
+	n.regions[4]=Policy::data(0x80020c00,0x80021000);
+	n.regions[4].base|=4;
+	n.regions[5]=Policy::data(0x80021000,top);
+	install(0xe002ed90,n,false);
+	REQUIRE(!entry(0));
+	n.regions[1]=Policy::data(0x80020000,0x80020be0);
+	n.regions[4]=Policy::data(0x80020c00,top);
+	n.regions[5]={};
+	install(0xe002ed90,n,false);
+	REQUIRE(!entry(0));
+	n.regions[1]=Policy::data(0x80020000,top);
+	n.regions[4]={};
+	install(0xe002ed90,n,false);
+	auto& input=*reinterpret_cast<Material*>(0x101a0000);
+	utc=input.epoch;
+	TLS_CHECK(mbedtls_platform_set_time(currentTime));
+	auto& d=*new(state) Device(input);
+	d.seed(input);
+	REQUIRE(vault_directory::zero(reinterpret_cast<Byte*>(&input),sizeof input));
+	const Word baseline=pool.live;
+	for(Word i=1;i<=8;++i){
+		active=new(session) Session(d,90+i);
+		failAt=attempts+i;
+		REQUIRE(!active->start() && attempts>=failAt && !active->monitor.held);
+		failAt=0;
+		closeSession(baseline);
+	}
+	for(Word n=Basic;n<=Last;++n){
+		active=new(session) Session(d,n);
+		REQUIRE(active->start()==(n!=NoTime));
+		const auto done=entry(n);
+		REQUIRE(done==active->complete);
+		active->verify();
+		closeSession(baseline);
+	}
+	report("relay_owner",d.user.head.revision);
+	d.~Device();
+	mbedtls_platform_zeroize(state,sizeof state);
+	REQUIRE(!pool.live && vault_directory::zero(pool.heap,sizeof pool.heap));
+	Word freeNs=0;
+	while(freeNs<2048 && nsStack[freeNs]==0x5566aabbu){ ++freeNs; }
+	report("relay_ns_stack",sizeof(Word)*(2048-freeNs));
+	REQUIRE(freeNs>=512);
+	Word unused=0;
+	while(unused<4096 && stack_bottom[unused]==0xaabbccdd){ ++unused; }
+	report("relay_stack",sizeof(Word)*(4096-unused));
+	report("relay_heap",pool.peak*Pool::Unit);
+	report("relay_extent",pool.extent*Pool::Unit);
+	report("relay_session",sizeof(Session));
+	REQUIRE(unused>=512);
+	asm volatile("mov r0,#4\n mov r1,%0\n bkpt 0xab"::"r"("OK\n"):"r0","r1","memory");
+	finish(0);
+}

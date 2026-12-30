@@ -5,8 +5,9 @@ ulimit -c 0
 [ "$#" -le 1 ] || exit 2
 case "${1:-}" in
 	'') mode=vault; flag=; symbol=mbedtls_pkcs5_pbkdf2_hmac_ext ;;
+	--relay) mode=relay ;;
 	--anchor) mode=anchor; flag=-DKEYCORE_TEST_ANCHOR_TLS=1; symbol=mbedtls_md_hmac ;;
-	*) printf 'Usage: sh scripts/test-vault-tls-arm.sh [--anchor]\n' >&2; exit 2 ;;
+	*) printf 'Usage: sh scripts/test-vault-tls-arm.sh [--anchor|--relay]\n' >&2; exit 2 ;;
 esac
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 : "${MBEDTLS_DIR:?Set MBEDTLS_DIR to the pinned Mbed TLS source}"
@@ -27,6 +28,11 @@ cmake -S "$MBEDTLS_DIR" -B build -G Ninja -DCMAKE_SYSTEM_NAME=Generic \
 	-DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DMBEDTLS_FATAL_WARNINGS=OFF
 cmake --build build --target mbedtls mbedx509 mbedcrypto
 lib="$work/build/library"
+if [ "$mode" = relay ]; then
+	export MBEDTLS_DIR
+	sh "$root/scripts/test-vault-relay-arm.sh" "$root" "$lib"
+	exit 0
+fi
 arm-none-eabi-g++ $flag -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=fpv5-sp-d16 -mcmse -Os -std=c++14 \
 	-Wall -Wextra -Werror -fno-rtti -fno-exceptions -ffreestanding -fno-unwind-tables -fno-asynchronous-unwind-tables \
 	-ffunction-sections -fdata-sections -fstack-usage -Wstack-usage=6144 -nostdlib -Wl,--fatal-warnings,--gc-sections \

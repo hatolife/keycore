@@ -97,7 +97,7 @@ struct Monitor {
 		held=live=false;
 	}
 };
-struct Policy {
+struct TrialPolicy {
 	Device& d;
 	Monitor& m;
 	bool used=false,authorized=false,revoke=false,badOwner=false;
@@ -142,10 +142,10 @@ struct Policy {
 		if(m.trial && m.trial<=Last){ mbedtls_platform_zeroize(d.csrf[m.trial-1],33); }
 	}
 };
-using Application=VaultHttps<2,Vault,Policy,Random>;
+using Application=VaultHttps<2,Vault,TrialPolicy,Random>;
 struct Handler:Application {
-	Policy& policy;
-	Handler(Device& d,Policy& p):Application(d.access,d.vault,p,d.rng),policy(p){}
+	TrialPolicy& policy;
+	Handler(Device& d,TrialPolicy& p):Application(d.access,d.vault,p,d.rng),policy(p){}
 	template<class Guard> bool begin(ManagerTlsMbedTls& tls,const TlsConnection& c,Guard valid){
 		if(!Application::begin(tls,c,valid)){ return false; }
 		auto& m=policy.m;
@@ -168,7 +168,7 @@ using Relay=TlsRelay<Monitor,Handler>;
 struct Session {
 	Device& d;
 	Monitor monitor;
-	Policy policy;
+	TrialPolicy policy;
 	Handler app;
 	Relay relay;
 	Word initial;
@@ -178,14 +178,16 @@ struct Session {
 	bool start(){
 		return relay.open(d.identity.cert,d.identity.key,d.identity.ca,mbedtls_ctr_drbg_random,&d.rng.ctx);
 	}
+	[[gnu::noinline]] void duplicateOpen(){
+		// 同じ保管庫の利用中は監視元が2本目をアプリ処理の前に拒否する。
+		Relay duplicate(monitor,app);
+		REQUIRE(!duplicate.open(d.identity.cert,d.identity.key,d.identity.ca,mbedtls_ctr_drbg_random,&d.rng.ctx));
+		REQUIRE(duplicate.closed() && relay.poll());
+	}
 	TlsProgress next(const TlsFrame& in,TlsFrame& out){
 		++monitor.tick;
 		if(monitor.trial==Busy && monitor.tick==101){
-			Policy unused{d,monitor};
-			Handler other(d,unused);
-			Relay duplicate(monitor,other);
-			REQUIRE(!duplicate.open(d.identity.cert,d.identity.key,d.identity.ca,mbedtls_ctr_drbg_random,&d.rng.ctx));
-			REQUIRE(duplicate.closed() && relay.poll());
+			duplicateOpen();
 		}
 		if(monitor.trial==Watchdog){ monitor.tick+=30000; REQUIRE(!relay.poll() && relay.closed()); }
 		if(monitor.trial==Cancel){ relay.cancel(); }

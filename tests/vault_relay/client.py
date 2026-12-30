@@ -97,12 +97,13 @@ class Client:
 			pass
 		self.queue.extend(self.tx.read())
 
-	def send(self, out):
+	def send(self, out, arm):
 		if not self.queue:
 			self.advance()
 		check(self.queue or (self.n == 12 and self.attempted), 'unanticipated receive')
 		self.count += 1
-		width = (1+(self.count % 23)) if self.n == 27 else 1008
+		# QEMUの標準入力では長さと16進表現を合わせて1回256文字以内に抑える。
+		width = (1+(self.count % 23)) if self.n == 27 else (126 if arm else 1008)
 		piece = self.queue[:width]
 		del self.queue[:width]
 		out.write(f'{len(piece):04x}'.encode()+piece.hex().encode())
@@ -119,7 +120,9 @@ class Client:
 			check(not self.reply, 'denied response')
 
 
-def inspect(proc, contexts, tokens, secret):
+def inspect(proc, contexts, tokens, secret, arm):
+	metrics = {}
+	names = (b'relay_ns_stack', b'relay_stack', b'relay_heap', b'relay_extent', b'relay_session', b'relay_owner')
 	received = 0
 	client = None
 	total, largest = 0, 0
@@ -133,14 +136,19 @@ def inspect(proc, contexts, tokens, secret):
 		line = line[:-1]
 		if line == b'OK':
 			break
-		if line.startswith(b'B'):
+		key, sep, value = line.partition(b'=')
+		if arm and sep and key in names+(b'failed_check', b'tls_error', b'at_line'):
+			check(key not in metrics and len(value) <= 10 and value.isdigit(), 'invalid metric')
+			metrics[key] = int(value)
+			print(key.decode(), metrics[key], flush=True)
+		elif line.startswith(b'B'):
 			n = int(line[1:],16)
 			check(not client and n == received+1, 'session order')
 			signal.alarm(240)
 			token = tokens[32*(n-1):32*n]
 			client = Client(contexts[n if n in (2,3) else 1], n, tokens[:32] if n == 7 else token)
 		elif line == b'R':
-			client.send(proc.stdin)
+			client.send(proc.stdin, arm)
 		elif line.startswith(b'T'):
 			wire = bytes.fromhex(line[1:].decode())
 			check(0 < len(wire) <= 1008 and token not in wire and secret not in wire, 'relay frame')
@@ -155,10 +163,15 @@ def inspect(proc, contexts, tokens, secret):
 			raise ValueError('unknown control message')
 	signal.alarm(0)
 	check(received == 28 and not client and proc.wait(timeout=10) == 0, 'incomplete execution')
+	if arm:
+		check(set(metrics) == set(names) and metrics[b'relay_owner'] == 18, 'unexpected owner history')
+		check(0 < metrics[b'relay_ns_stack'] <= 6144, 'unprotected stack')
+		check(0 < metrics[b'relay_stack'] <= 14336 and 0 < metrics[b'relay_session'] <= 8192, 'protected RAM')
+		check(0 < metrics[b'relay_heap'] <= metrics[b'relay_extent'] <= 20480, 'protected allocator')
 	print(f'Paired HTTPS / OpenSSL: 4 single-record reads and 24 denials, output {total} bytes, largest {largest} PASS')
 
 
-def run(executable):
+def run(executable, arm):
 	blob = identities(extra=True)
 	ca = certificate(blob[132:904])
 	regular = blob[1708:2512]
@@ -170,11 +183,20 @@ def run(executable):
 		path = Path(tmp)/'identity.pem'
 		contexts = {i:context(path,ca,pair) for i,pair in enumerate((regular,other,None),1)}
 		before = time.monotonic()
-		with subprocess.Popen([executable], stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
+		command = [executable]
+		if arm:
+			source = Path(tmp)/'input.bin'
+			source.write_bytes(test)
+			command = ['qemu-system-arm','-M','mps2-an505','-cpu','cortex-m33','-display','none',
+				'-serial','none','-monitor','none','-nic','none','-chardev','stdio,id=test,signal=off',
+				'-semihosting-config','enable=on,target=native,chardev=test','-kernel','secure.elf',
+				'-device','loader,file=ns.elf','-device',f'loader,file={source},addr=0x101a0000,force-raw=on']
+		with subprocess.Popen(command, stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
 			try:
-				proc.stdin.write(test)
-				proc.stdin.flush()
-				inspect(proc,contexts,tokens,secret)
+				if not arm:
+					proc.stdin.write(test)
+					proc.stdin.flush()
+				inspect(proc,contexts,tokens,secret,arm)
 			finally:
 				proc.kill()
 		print(f'Elapsed for the complete process {time.monotonic()-before:.2f} s')
@@ -183,5 +205,9 @@ def run(executable):
 if __name__ == '__main__':
 	os.umask(0o077)
 	parser = argparse.ArgumentParser(description=__doc__)
-	parser.add_argument('executable')
-	run(parser.parse_args().executable)
+	parser.add_argument('executable', nargs='?')
+	parser.add_argument('--arm', action='store_true')
+	args = parser.parse_args()
+	if bool(args.executable) == args.arm:
+		parser.error('supply either a host executable or --arm')
+	run(args.executable, args.arm)
