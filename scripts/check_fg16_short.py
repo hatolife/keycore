@@ -23,7 +23,7 @@ CONTACTS = {'SWCLK':{'U1.24','TP1.1'},'SWDIO':{'U1.25','TP2.1'},'RUN':{'U1.26','
 	'USB_BOOT':{'R7.2','TP8.1'},'QSPI_SS':{'U1.60','U2.1','R7.1','R11.2'}}
 
 
-def inspect(board,parts,nets,*,regulator=False):
+def inspect(board,parts,nets,*,regulator=False,usb=False):
 	# 同じネット名のまま島が分かれた場合も検出する。
 	geometry,centres = copper(board)
 	pins,opens = connectivity(geometry,centres,CUT)
@@ -59,19 +59,25 @@ def inspect(board,parts,nets,*,regulator=False):
 		dx,dy = abs(a[0]-b[0]),abs(a[1]-b[1])
 		require(a!=b and t not in traces and (not dx*dy or abs(dx-dy)<.000002),'Repeated or angled trace '+str(t))
 		traces.add(t)
-	require((len(vias),len(traces))==((112,679) if regulator else (111,663)),'Check route changes')
+	require((len(vias),len(traces))==((112,684) if usb else (112,679) if regulator else (111,663)),'Check route changes')
 	print(f'FG16 16 x 33.13 mm, 74 nets, 236 pads, {len(traces)} traces, {len(vias)} vias, 4 rear pads')
 
 
-def check(work,python,regulator):
-	path = generate(work,regulator=regulator)
+def check(work,python,regulator,usb):
+	path = generate(work,regulator=regulator,usb=usb)
 	parts,nets = audit(work,path.stem,SHORT_NETS,(54,74,236))
-	run(work,sys.executable,ROOT/'scripts/check_fg16_pins.py',path,'--short','--known-j1-conflict')
+	diagnostic = () if usb else ('--known-j1-conflict',)
+	run(work,sys.executable,ROOT/'scripts/check_fg16_pins.py',path,'--short',*diagnostic)
+	if usb:
+		from fg16_j1_chart import chart
+		svg = chart()
+		require((ROOT/'docs/fg16-j1.svg').read_text()==svg,'J1 guide differs')
+		(work/'j1.svg').write_text(svg)
 	board = k.LoadBoard(str(path))
-	inspect(board,parts,nets,regulator=regulator)
+	inspect(board,parts,nets,regulator=regulator,usb=usb)
 	if regulator:
 		from check_fg16_power import compare
-		compare(work,board)
+		compare(work,board,usb=usb)
 	probes = rear(board)
 	require((ROOT/'docs/fg16-short-probes.svg').read_text()==probes,'Rear probe view differs')
 	(work/'probes.svg').write_text(probes)
@@ -86,9 +92,10 @@ def check(work,python,regulator):
 	run(work,'kicad-cli','pcb','export','gerbers','--subtract-soldermask','--layers',
 		'F.Cu,In1.Cu,In2.Cu,B.Cu,F.Mask,B.Mask,F.Paste,Edge.Cuts','-o','gerbers/',path)
 	run(work,'kicad-cli','pcb','export','drill','--excellon-separate-th','-o','gerbers/',path)
-	run(work,python,ROOT/'tests/fg16_cam_cut.py','--regulator' if regulator else '--short',work/'gerbers')
+	mode = '--usb' if usb else '--regulator' if regulator else '--short'
+	run(work,python,ROOT/'tests/fg16_cam_cut.py',mode,work/'gerbers')
 	render = runpy.run_path(str(MODULE.parent/'render-direct-labels.py'))['render']
-	label = '33.13 mm • REG • EVALUATION ONLY' if regulator else '33.13 mm • EVALUATION ONLY'
+	label = '33.13 mm • '+('USB • ' if usb else 'REG • ' if regulator else '')+'EVALUATION ONLY'
 	render(path,work/'layers.svg',label,False,detailed=True)
 	for file in (path,path.with_suffix('.kicad_sch')):
 		print(sha256(file.read_bytes()).hexdigest(),file.name)
@@ -96,7 +103,9 @@ def check(work,python,regulator):
 
 def main():
 	parser = argparse.ArgumentParser(description=__doc__)
-	parser.add_argument('--regulator',action='store_true',help='move C5 and revise the regulator and USB routing')
+	variant = parser.add_mutually_exclusive_group()
+	variant.add_argument('--usb',action='store_true',help='use revised regulator and check J1 against the FG drawing')
+	variant.add_argument('--regulator',action='store_true',help='move C5 and revise the regulator and USB routing')
 	parser.add_argument('--out',type=Path,help='save the checked KiCad and SVG review in a new directory')
 	parser.add_argument('--cam-python',default=sys.executable,help='Python with Pillow, NumPy and SciPy')
 	args = parser.parse_args()
@@ -107,7 +116,7 @@ def main():
 	require(python and not (args.out and args.out.exists()),'Check --cam-python and choose a new --out')
 	with TemporaryDirectory() as tmp:
 		work = Path(tmp)
-		check(work,os.path.abspath(python),args.regulator)
+		check(work,os.path.abspath(python),args.regulator or args.usb,args.usb)
 		if args.out:
 			args.out.mkdir(parents=True)
 			for p in work.iterdir():
@@ -118,7 +127,8 @@ def main():
 				elif p.name.endswith('-lib-table') or p.suffix in ('.kicad_sch','.kicad_sym','.kicad_pcb',
 						'.kicad_pro','.kicad_dru','.svg','.json','.xml','.csv'):
 					shutil.copyfile(p,args.out/p.name)
-	print('Design checks complete. STOP: J1 conflict. Do not fabricate or cut the 40.78 mm board.')
+	print('FG drawing evaluation only. Check the physical lot. Do not fabricate.' if args.usb else
+		'Design checks complete. STOP: J1 conflict. Do not fabricate or cut the 40.78 mm board.')
 
 
 if __name__=='__main__':

@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 866" width="1536" height="866" role="img">
+<title>FG16のUSB-C端子を部品面で照合する</title>
+<desc>上がコネクター開口。図面どおりなら現行基板はA6とA7を同じ配線につなぎ、B6とB7も同じ配線につなぐ。評価案の採用は未決定。</desc>
+<rect width="1536" height="866" fill="#f3f7fb"/>
+<rect width="1536" height="134" fill="#112e43"/>
+<g font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" fill="#153447">
+<text x="46" y="47" fill="#93ded9" font-size="18" font-weight="700" text-anchor="start">KEYCORE    /    FG16     +     SSS44        •        J1     /     C51911911</text>
+<text x="44" y="102" fill="#ffffff" font-size="37" font-weight="700" text-anchor="start">USB-C のはんだ端子を照合する</text>
+<text x="1488" y="60" fill="#ffffff" font-size="24" font-weight="700" text-anchor="end">↑   開口を上にし、部品面から見る</text>
+<text x="1488" y="100" fill="#d3e8f0" font-size="19" font-weight="500" text-anchor="end">無給電の単体で確認     /     発注・実装前の評価用</text>
+<text x="45" y="182" fill="#31556b" font-size="21" font-weight="700" text-anchor="start">中央からの X</text>
+<text x="45" y="215" fill="#546d7b" font-size="17" font-weight="500" text-anchor="start">mm   /   右が正</text>
+<text x="45" y="272" fill="#143246" font-size="23" font-weight="700" text-anchor="start">部品図</text>
+<text x="45" y="305" fill="#546d7b" font-size="17" font-weight="500" text-anchor="start">接点名と機能</text>
+<rect x="32" y="351" width="1472" height="115" rx="8" fill="#ffffff"/>
+<rect x="32" y="478" width="1472" height="115" rx="8" fill="#ffffff"/>
+<text x="50" y="399" fill="#a32921" font-size="24" font-weight="700" text-anchor="start">現行版</text>
+<text x="50" y="434" fill="#546d7b" font-size="17" font-weight="500" text-anchor="start">8f55f6b ほか</text>
+<text x="50" y="526" fill="#0a665e" font-size="24" font-weight="700" text-anchor="start">評価案</text>
+<text x="50" y="561" fill="#546d7b" font-size="17" font-weight="500" text-anchor="start">FG16-33-USB</text>
+<text x="241" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">-3.20</text>
+<rect x="196" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="241" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">A12B1</text>
+<text x="241" y="305" fill="#536b78" font-size="21" font-weight="700" text-anchor="middle">GND</text>
+<rect x="191" y="361" width="100" height="95" rx="8" fill="#eff3f7"/>
+<text x="241" y="397" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A1B12</text>
+<text x="241" y="434" fill="#314e5f" font-size="21" font-weight="700" text-anchor="middle">GND</text>
+<rect x="191" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="241" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A12B1</text>
+<text x="241" y="561" fill="#314e5f" font-size="21" font-weight="700" text-anchor="middle">GND</text>
+<text x="350" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">-2.40</text>
+<rect x="305" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="350" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">A9B4</text>
+<text x="350" y="305" fill="#a53d29" font-size="21" font-weight="700" text-anchor="middle">VBUS</text>
+<rect x="300" y="361" width="100" height="95" rx="8" fill="#eff3f7"/>
+<text x="350" y="397" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A4B9</text>
+<text x="350" y="434" fill="#a53d29" font-size="21" font-weight="700" text-anchor="middle">VBUS</text>
+<rect x="300" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="350" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A9B4</text>
+<text x="350" y="561" fill="#a53d29" font-size="21" font-weight="700" text-anchor="middle">VBUS</text>
+<text x="459" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">-1.75</text>
+<rect x="414" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="459" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">B5</text>
+<text x="459" y="305" fill="#855300" font-size="21" font-weight="700" text-anchor="middle">CC2</text>
+<rect x="409" y="361" width="100" height="95" rx="8" fill="#ffe4de"/>
+<text x="459" y="397" fill="#6f3b36" font-size="17" font-weight="500" text-anchor="middle">A5</text>
+<text x="459" y="434" fill="#a12018" font-size="21" font-weight="700" text-anchor="middle">CC1</text>
+<rect x="409" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="459" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">B5</text>
+<text x="459" y="561" fill="#855300" font-size="21" font-weight="700" text-anchor="middle">CC2</text>
+<text x="568" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">-1.25</text>
+<rect x="523" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="568" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">A8</text>
+<text x="568" y="305" fill="#536b78" font-size="21" font-weight="700" text-anchor="middle">SBU1</text>
+<rect x="518" y="361" width="100" height="95" rx="8" fill="#eff3f7"/>
+<text x="568" y="397" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">B8</text>
+<text x="568" y="434" fill="#314e5f" font-size="21" font-weight="700" text-anchor="middle">開放</text>
+<rect x="518" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="568" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A8</text>
+<text x="568" y="561" fill="#314e5f" font-size="21" font-weight="700" text-anchor="middle">開放</text>
+<text x="677" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">-0.75</text>
+<rect x="632" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="677" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">B6</text>
+<text x="677" y="305" fill="#136653" font-size="21" font-weight="700" text-anchor="middle">D+</text>
+<rect x="627" y="361" width="100" height="95" rx="8" fill="#eff3f7"/>
+<text x="677" y="397" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A6</text>
+<text x="677" y="434" fill="#136653" font-size="21" font-weight="700" text-anchor="middle">D+</text>
+<rect x="627" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="677" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">B6</text>
+<text x="677" y="561" fill="#136653" font-size="21" font-weight="700" text-anchor="middle">D+</text>
+<text x="786" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">-0.25</text>
+<rect x="741" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="786" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">A7</text>
+<text x="786" y="305" fill="#6343a1" font-size="21" font-weight="700" text-anchor="middle">D−</text>
+<rect x="736" y="361" width="100" height="95" rx="8" fill="#eff3f7"/>
+<text x="786" y="397" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">B7</text>
+<text x="786" y="434" fill="#6343a1" font-size="21" font-weight="700" text-anchor="middle">D−</text>
+<rect x="736" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="786" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A7</text>
+<text x="786" y="561" fill="#6343a1" font-size="21" font-weight="700" text-anchor="middle">D−</text>
+<text x="895" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">+0.25</text>
+<rect x="850" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="895" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">A6</text>
+<text x="895" y="305" fill="#136653" font-size="21" font-weight="700" text-anchor="middle">D+</text>
+<rect x="845" y="361" width="100" height="95" rx="8" fill="#ffe4de"/>
+<text x="895" y="397" fill="#6f3b36" font-size="17" font-weight="500" text-anchor="middle">A7</text>
+<text x="895" y="434" fill="#a12018" font-size="21" font-weight="700" text-anchor="middle">D−</text>
+<rect x="845" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="895" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A6</text>
+<text x="895" y="561" fill="#136653" font-size="21" font-weight="700" text-anchor="middle">D+</text>
+<text x="1004" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">+0.75</text>
+<rect x="959" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="1004" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">B7</text>
+<text x="1004" y="305" fill="#6343a1" font-size="21" font-weight="700" text-anchor="middle">D−</text>
+<rect x="954" y="361" width="100" height="95" rx="8" fill="#ffe4de"/>
+<text x="1004" y="397" fill="#6f3b36" font-size="17" font-weight="500" text-anchor="middle">B6</text>
+<text x="1004" y="434" fill="#a12018" font-size="21" font-weight="700" text-anchor="middle">D+</text>
+<rect x="954" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="1004" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">B7</text>
+<text x="1004" y="561" fill="#6343a1" font-size="21" font-weight="700" text-anchor="middle">D−</text>
+<text x="1113" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">+1.25</text>
+<rect x="1068" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="1113" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">A5</text>
+<text x="1113" y="305" fill="#855300" font-size="21" font-weight="700" text-anchor="middle">CC1</text>
+<rect x="1063" y="361" width="100" height="95" rx="8" fill="#ffe4de"/>
+<text x="1113" y="397" fill="#6f3b36" font-size="17" font-weight="500" text-anchor="middle">A8</text>
+<text x="1113" y="434" fill="#a12018" font-size="21" font-weight="700" text-anchor="middle">開放</text>
+<rect x="1063" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="1113" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A5</text>
+<text x="1113" y="561" fill="#855300" font-size="21" font-weight="700" text-anchor="middle">CC1</text>
+<text x="1222" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">+1.75</text>
+<rect x="1177" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="1222" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">B8</text>
+<text x="1222" y="305" fill="#536b78" font-size="21" font-weight="700" text-anchor="middle">SBU2</text>
+<rect x="1172" y="361" width="100" height="95" rx="8" fill="#ffe4de"/>
+<text x="1222" y="397" fill="#6f3b36" font-size="17" font-weight="500" text-anchor="middle">B5</text>
+<text x="1222" y="434" fill="#a12018" font-size="21" font-weight="700" text-anchor="middle">CC2</text>
+<rect x="1172" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="1222" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">B8</text>
+<text x="1222" y="561" fill="#314e5f" font-size="21" font-weight="700" text-anchor="middle">開放</text>
+<text x="1331" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">+2.40</text>
+<rect x="1286" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="1331" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">A4B9</text>
+<text x="1331" y="305" fill="#a53d29" font-size="21" font-weight="700" text-anchor="middle">VBUS</text>
+<rect x="1281" y="361" width="100" height="95" rx="8" fill="#eff3f7"/>
+<text x="1331" y="397" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A9B4</text>
+<text x="1331" y="434" fill="#a53d29" font-size="21" font-weight="700" text-anchor="middle">VBUS</text>
+<rect x="1281" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="1331" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A4B9</text>
+<text x="1331" y="561" fill="#a53d29" font-size="21" font-weight="700" text-anchor="middle">VBUS</text>
+<text x="1440" y="183" fill="#36576b" font-size="19" font-weight="500" text-anchor="middle">+3.20</text>
+<rect x="1395" y="201" width="90" height="9" rx="3" fill="#68849a"/>
+<text x="1440" y="264" fill="#143246" font-size="21" font-weight="700" text-anchor="middle">A1B12</text>
+<text x="1440" y="305" fill="#536b78" font-size="21" font-weight="700" text-anchor="middle">GND</text>
+<rect x="1390" y="361" width="100" height="95" rx="8" fill="#eff3f7"/>
+<text x="1440" y="397" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A12B1</text>
+<text x="1440" y="434" fill="#314e5f" font-size="21" font-weight="700" text-anchor="middle">GND</text>
+<rect x="1390" y="488" width="100" height="95" rx="8" fill="#e1f5f1"/>
+<text x="1440" y="524" fill="#526977" font-size="17" font-weight="500" text-anchor="middle">A1B12</text>
+<text x="1440" y="561" fill="#314e5f" font-size="21" font-weight="700" text-anchor="middle">GND</text>
+<text x="46" y="640" fill="#3d5768" font-size="19" font-weight="500" text-anchor="start">各マスは上段がランド名、下段が接続先。列間隔は模式表示。左右のCCはそれぞれ別の5.1 kΩでGNDに接続します。</text>
+<rect x="32" y="670" width="720" height="163" rx="8" fill="#fce7e4"/>
+<rect x="769" y="670" width="735" height="163" rx="8" fill="#deeeef"/>
+<text x="55" y="716" fill="#8e2b24" font-size="24" font-weight="700" text-anchor="start">現行版は発注停止</text>
+<text x="55" y="764" fill="#8e2b24" font-size="20" font-weight="500" text-anchor="start">図面どおりなら A6 と A7 は共に D−、B6 と B7 は共に D+。</text>
+<text x="55" y="804" fill="#8e2b24" font-size="20" font-weight="500" text-anchor="start">A5 は開放、B8 は CC2 抵抗につながります。</text>
+<text x="793" y="716" fill="#0c5958" font-size="24" font-weight="700" text-anchor="start">評価案は現物の確認が必要</text>
+<text x="793" y="764" fill="#0c5958" font-size="20" font-weight="500" text-anchor="start">16接点と12ランドを独立に調べ、測定した表を図面と照合。</text>
+<text x="793" y="804" fill="#0c5958" font-size="20" font-weight="500" text-anchor="start">シェル4本、端子間の絶縁、部品改訂とロットも確認します。</text>
+</g></svg>

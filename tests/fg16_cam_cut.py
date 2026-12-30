@@ -99,13 +99,42 @@ def draw(lines,scale):
 	return image,pads
 
 
-def inspect(data,scale,*,short=False,regulator=False):
+def usb_contacts(pads,scale):
+	# 部品面・開口が上。J1は図面上の位置を起点に銅箔をたどり、端子名への付替えも検出する。
+	order = 'A12B1 A9B4 B5 A8 B6 A7 A6 B7 A5 B8 A4B9 A1B12'.split()
+	xs = [54.2,55,55.65,56.15,56.65,57.15,57.65,58.15,58.65,59.15,59.8,60.6]
+	expected = {'J1.'+n:(x,57.415) for n,x in zip(order,xs,strict=True)}
+	expected.update({'U5.4':(58.49,59.695),'U5.5':(57.54,59.695),'U5.6':(56.59,59.695),
+		'R1.1':(62.95,58.1),'R2.1':(55.52,58.58)})
+	for name,(x,y) in expected.items():
+		check(pads[name][1:]==(round((x-49)*scale),round((y-49.5)*scale)), 'USB position '+name)
+
+
+def usb_copper(pins,components,root):
+	# Gerberに書かれたネット名の一致に加え、4層とめっき穴で復元した島の全端子を照合する。
+	def connected(ref):
+		return components[root(pins[ref][1])]
+	for name,group in (('USB_D_P','J1.A6 J1.B6 U5.6'),('USB_D_N','J1.A7 J1.B7 U5.4'),
+			('CC1','J1.A5 R1.1'),('CC2','J1.B5 R2.1'),('USB_DP','U1.52 R3.2'),('USB_DM','U1.51 R4.2'),
+			('ESD_P','U5.1 R3.1'),('ESD_N','U5.3 R4.1'),
+			('USB_VBUS','J1.A4B9 J1.A9B4 C3.1 D1.2 U5.5 R9.1')):
+		refs = set(group.split())
+		check(all(pins[r][0]==name and connected(r)==refs for r in refs),'USB copper '+name)
+	for ref in ('J1.A8','J1.B8'):
+		check(connected(ref)=={ref} and pins[ref][0].startswith('unconnected-'),'SBU connected '+ref)
+	check({'J1.A1B12','J1.A12B1','J1.SH1','J1.SH2','J1.SH3','J1.SH4','U5.2','R1.2','R2.2'}<=connected('U1.61'),
+		'USB return')
+
+
+def inspect(data,scale,*,short=False,regulator=False,usb=False):
 	levels = (83.13,) if short else (90.78,83.13)
 	drills = [(round((x-49)*scale),round((y-49.5)*scale)) for x,y in holes(data('-PTH.drl'),short,regulator)]
 	pins = defaultdict(dict)
 	contacts = defaultdict(lambda:defaultdict(set))
 	for layer in ('.gtl','.g1','.g2','.gbl'):
 		image,pads = draw(data(layer),scale)
+		if usb and layer=='.gtl':
+			usb_contacts(pads,scale)
 		for level in levels:
 			limit = round((level-49.5)*scale)
 			# 銅箔の4近傍だけを結合する。ネット属性は導通の判定後に端子の分類へ使う。
@@ -147,6 +176,9 @@ def inspect(data,scale,*,short=False,regulator=False):
 			nets[net].add(root(node))
 			components[root(node)].add(ref)
 		check(len(set().union(*nets.values()))==sum(map(len,nets.values())),'Short between nets')
+		if usb:
+			usb_copper(pins[level],components,root)
+			print('J1 positions, two Rd paths, SBU isolation, VBUS, ground and USB data copper OK')
 		broken = [sorted(components[c]) for net,nodes in nets.items() if len(nodes)>1
 			for c in sorted(nodes,key=lambda c:len(components[c]))[:-1]]
 		print('Gerber',1000/scale,'um/pixel',level,'mm',len(pins[level]),'pads',sorted(broken))
@@ -217,18 +249,19 @@ def clearance(data,regulator):
 def main():
 	parser = argparse.ArgumentParser(description=__doc__)
 	opts = parser.add_mutually_exclusive_group()
+	opts.add_argument('--usb',type=Path,help='33.13 mm with FG drawing land order')
 	opts.add_argument('--regulator',type=Path,help='33.13 mm with revised regulator')
 	opts.add_argument('--short',type=Path,help='temporary KiCad exports of the 33.13 mm evaluation only')
 	args = parser.parse_args()
-	if args.short or args.regulator:
-		regulator = bool(args.regulator)
+	if args.short or args.regulator or args.usb:
+		regulator = bool(args.regulator or args.usb)
 		def generated(suffix):
-			stem = 'fg16-33-regulator' if regulator else 'fg16-33-evaluation'
-			name, = (args.short or args.regulator).glob(stem+'*'+suffix)
+			stem = 'fg16-33-usb' if args.usb else 'fg16-33-regulator' if regulator else 'fg16-33-evaluation'
+			name, = (args.short or args.regulator or args.usb).glob(stem+'*'+suffix)
 			return name.read_text('ascii').splitlines()
 		clearance(generated,regulator)
 		for scale in (100,200):
-			inspect(generated,scale,short=True,regulator=regulator)
+			inspect(generated,scale,short=True,regulator=regulator,usb=bool(args.usb))
 		return
 	check(sha256((CAM/ZIP).read_bytes()).hexdigest()==SHA,'Recheck CAM source')
 	with ZipFile(CAM/ZIP) as archive, ZipFile(CAM/'led-fitted'/ZIP.replace('-Gerber','-D2-fitted-Gerber')) as led:

@@ -119,7 +119,32 @@ def audit(board,shapes,centres,*,regulator):
 	print('REG ground pair, independent CFILT, direct FB, In1 return and L1 copper exclusion OK')
 
 
-def compare(work,board):
+def usb_reference(board,shapes):
+	# D−は全て表面。D+のIn1の開口は分岐ビアの周囲だけに限定する。
+	for name,length,layers,vias,gap in paths(board,shapes):
+		if name=='USB_D_N':
+			require(gap==0 and vias==0 and layers=='F.Cu' and length<4.8,'D- return')
+		if name=='USB_D_P':
+			require(gap<.215 and vias==2 and layers=='F.Cu,In2.Cu' and length<4.36,'D+ return')
+	positions = {(56.78,58.30),(57.78,58.30)}
+	allowed = k.SHAPE_POLY_SET(shapes[k.In1_Cu,'GND'])
+	for x,y in positions:
+		allowed.BooleanAdd(box(x-.39,y-.39,x+.39,y+.39))
+	for t in board.GetTracks():
+		if t.GetNetname()!='USB_D_P':
+			continue
+		if isinstance(t,k.PCB_VIA):
+			require(xy(t.GetStart()) in positions,'D+ via')
+			positions.remove(xy(t.GetStart()))
+		elif t.GetLayer()==F:
+			p = k.SHAPE_POLY_SET()
+			t.TransformShapeToPolygon(p,F,0,200,k.ERROR_INSIDE)
+			p.BooleanSubtract(allowed)
+			require(not p.OutlineCount(),'D+ return outside via region')
+	require(not positions,'Missing D+ via')
+
+
+def compare(work,board,*,usb=False):
 	# 原本へのローカル設定ファイルの書き出しを回避する。
 	source = work/'baseline.kicad_pcb'
 	shutil.copyfile(BOARD,source)
@@ -127,9 +152,11 @@ def compare(work,board):
 	source.unlink()
 	panels = []
 	lines = ['layout,net,track_sum_mm,track_layers,vias,front_without_In1_GND_mm2']
-	for label,b in [('40',base),('33-REG',board)]:
+	for label,b in [('40',base),('33-USB' if usb else '33-REG',board)]:
 		shapes,centres = copper(b)
 		audit(b,shapes,centres,regulator=b is board)
+		if usb and b is board:
+			usb_reference(b,shapes)
 		for net,length,layers,vias,gap in paths(b,shapes):
 			lines.append(f'{label},{net},{length:.5f},"{layers}",{vias},{gap:.6f}')
 		panels.append((b,shapes,centres))

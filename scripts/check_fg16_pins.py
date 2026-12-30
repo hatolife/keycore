@@ -85,7 +85,11 @@ def check_nets(nets,values):
 	require({'R1.2','R2.2'}<=nets['GND'],'Missing CC pull-down')
 
 
-def schematic(xml,expected):
+def footprint(r,drawing):
+	return 'FG-C51911911-DWG' if drawing and r=='J1' else PARTS[r][1]
+
+
+def schematic(xml,expected,*,drawing=False):
 	nodes = {}
 	nets = defaultdict(set)
 	for net in xml.findall('./nets/net'):
@@ -106,7 +110,7 @@ def schematic(xml,expected):
 			continue
 		lib = c.find('libsource')
 		group,part = lib.get('lib'),lib.get('part')
-		require(values[r]==PARTS[r][0] and c.findtext('footprint')==('FG16:' if r=='J1' else 'Astra:')+PARTS[r][1],
+		require(values[r]==PARTS[r][0] and c.findtext('footprint')==('FG16:' if r=='J1' else 'Astra:')+footprint(r,drawing),
 			'Part or package '+r)
 		symbols = xml.findall(f'./libparts/libpart[@lib="{group}"][@part="{part}"]')
 		require(len(symbols)==1,'Symbol '+r)
@@ -192,7 +196,7 @@ def geometry(r,f,expected):
 			'Land position '+r+'.'+str(n))
 
 
-def pcb(board,folder,expected,checked):
+def pcb(board,folder,expected,checked,*,drawing=False):
 	values = {}
 	nets = defaultdict(set)
 	seen = {}
@@ -212,10 +216,10 @@ def pcb(board,folder,expected,checked):
 				seen[key] = net
 		if r in expected:
 			lib = 'FG16' if r=='J1' else 'Astra'
-			value,footprint = PARTS[r]
+			value,part = PARTS[r][0],footprint(r,drawing)
 			require(values[r]==value and f.GetFPID().GetLibNickname()==lib and
-				f.GetFPID().GetLibItemName()==footprint,'PCB type '+r)
-			stored = k.FootprintLoad(str(folder/(lib+'.pretty')),footprint)
+				f.GetFPID().GetLibItemName()==part,'PCB type '+r)
+			stored = k.FootprintLoad(str(folder/(lib+'.pretty')),part)
 			require(stored is not None,'Footprint library '+r)
 			actual = geometry(r,f,expected)
 			require(actual==geometry(r,stored,expected),'Footprint and board disagree '+r)
@@ -256,10 +260,13 @@ def main():
 	args = parser.parse_args()
 	folder = args.board.parent
 	expected = pins(args.short)
-	checked = schematic(ET.parse(folder/'nets.xml'),expected)
+	xml = ET.parse(folder/'nets.xml')
+	drawing = xml.findtext('./components/comp[@ref="J1"]/footprint')=='FG16:FG-C51911911-DWG'
+	require(not drawing or args.short and not args.known_j1_conflict,'Use strict mode for USB')
+	checked = schematic(xml,expected,drawing=drawing)
 	if args.annotated:
-		require(schematic(ET.parse(args.annotated),expected)==checked,'Annotation changes')
-	order = pcb(k.LoadBoard(str(args.board)),folder,expected,checked)
+		require(schematic(ET.parse(args.annotated),expected,drawing=drawing)==checked,'Annotation changes')
+	order = pcb(k.LoadBoard(str(args.board)),folder,expected,checked,drawing=drawing)
 	print('FG16: checked 130 numbered contacts, individual NC flags, USB paths, library and PCB land positions')
 	report(order,args.known_j1_conflict)
 

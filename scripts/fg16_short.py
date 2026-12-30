@@ -234,7 +234,8 @@ def reroute(board):
 		board.FindNet(f'GP{index}').SetNetname(f'unconnected-(U1A-GPIO{index}-Pad{index+4})')
 
 
-def generate(folder,*,regulator=False):
+def generate(folder,*,regulator=False,usb=False):
+	require(not usb or regulator,'Start USB variant from REG')
 	require(not any(folder.iterdir()),'Use an empty working directory')
 	for name,digest in SOURCES.items():
 		require(sha256((MODULE/name).read_bytes()).hexdigest()==digest,'Review changed '+name)
@@ -263,6 +264,9 @@ def generate(folder,*,regulator=False):
 	# LoadBoardが付随ファイルを作っても原本側を変更しない。
 	path = folder/(name+'.kicad_pcb')
 	shutil.copyfile(BOARD,path)
+	if usb:
+		import fg16_j1 as connector
+		path = connector.project(folder,name)
 	board = k.LoadBoard(str(path))
 	outline(board)
 	reroute(board)
@@ -270,6 +274,8 @@ def generate(folder,*,regulator=False):
 	if regulator:
 		power.reroute(board)
 	board.GetTitleBlock().SetRevision('FG16-33-REG' if regulator else 'FG16-33-TEST')
+	if usb:
+		connector.reroute(board)
 	board.BuildConnectivity()
 	filler = k.ZONE_FILLER(board)
 	require(filler.Fill(board.Zones()),'Refill failed')
