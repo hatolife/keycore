@@ -1,5 +1,6 @@
 #pragma once
 #include "history_flash.hpp"
+#include <history_hid_protocol.hpp>
 
 namespace sss44 {
 // 評価用ボード内部の保存機構。呼出し元が読み取り権限、物理承認とUSBの完了を検証する。
@@ -35,6 +36,7 @@ private:
 	Port port_;
 	Service service_;
 	Snapshot scratch_{};
+	keycore::HistoryHidCache cache_;
 	Legacy legacy_{};
 	Image captured_{},committed_{};
 	const Serial device_;
@@ -93,6 +95,17 @@ public:
 	Source source() const{ return ready()?source_:Source::Invalid; }
 	Word revision() const{ return ready()?revision_:0; }
 	Limits limits() const{ return ready()?limits_:Limits{0,0}; }
+	// 設定HIDからは確定済みのメタデータだけを返す。呼出し元でBasicと接続を再検査する。
+	std::uint8_t diagnostic(const keycore::ConfigPacket& p,keycore::ConfigPacket& out) const{
+		if(busy_ || &p==&out){ return 5; }
+		if(p[1]==20){
+			for(std::size_t i=4;i<p.size();++i){ if(p[i]){ return 2; } }
+			cache_.diagnostic(out,source(),limits(),ready(),revision());
+			return 0;
+		}
+		if(p[1]!=21 && p[1]!=22){ return 3; }
+		return cache_.entry(p,out,ready(),revision(),p[1]==22);
+	}
 	// 起動時にだけ呼ぶ。設定を一度も確定していない場合は既定値を保持する。
 	bool boot(){
 		if(busy_ || booted_ || !device_ || !map_.idle()){ return false; }
@@ -103,7 +116,7 @@ public:
 		if(!port_.leave() || from==Source::Invalid || canceled_){ return false; }
 		if(from!=Source::Empty && (!active() || !map_.stage(*active()) || !map_.install())){ return false; }
 		if(from!=Source::Empty){ committed_=*active(); }
-		source_=from; revision_=scratch_.revision; limits_=scratch_.limits;
+		source_=from; revision_=scratch_.revision; limits_=scratch_.limits; cache_.remember(scratch_);
 		return true;
 	}
 	void cancel(){
@@ -152,6 +165,21 @@ public:
 		proposal_=view.proposal;
 		return issue(Plan::Resize,session);
 	}
+	// 設定HID専用。編集要求の受信中はFlashに触れず、物理承認と転送完了の後に候補を検査する。
+	template<class Guard> Request queue(Serial session,const std::uint8_t* bytes,std::size_t n,Guard guard){
+		keycore::HistoryHidCommand c;
+		if(!available() || source_!=Source::Current || !keycore::HistoryHidCommand::decode(bytes,n,revision_,c)){ return {}; }
+		Lease lease(*this);
+		if(!guard() || !reserve(session,revision_) || !valid(guard)){ clear(); return {}; }
+		if(c.resize){
+			requested_=c.limits; selected_=c.selected; count_=c.count;
+			return issue(Plan::Resize,session);
+		}
+		edit_=c.edit;
+		install_=edit_.kind==Kind::SelectProfile || edit_.kind==Kind::RestoreHistory;
+		if(install_ && captured_!=committed_){ clear(); return {}; }
+		return issue(Plan::Edit,session);
+	}
 	// 予約番号・個体・接続・履歴版がすべて一致し、対象に対応する物理許可が消費済みの場合だけ準備する。
 	template<class Guard> R confirm(Request request,bool confirmed,Guard guard){
 		if(busy_ || !pending() || service_.pending()){ return R::Conflict; }
@@ -164,9 +192,26 @@ public:
 			r=service_.beginActiveSave(scratch_,legacy_,captured_,AuthBoardId,limits_,source_,revision_,map_.codec(),converter(),live);
 			break;
 		case Plan::Edit:
+			if(!proposal_){
+				using E=keycore::HistoryEditStatus;
+				E status{};
+				if(!service_.prepareEditCompact(scratch_,AuthBoardId,request_.context,edit_,status,proposal_,map_.codec(),live) ||
+					!live()){ return finish(R::Denied); }
+				if(status!=E::Ready || !proposal_){ return finish(status==E::Unchanged?R::Unchanged:R::Conflict); }
+			}
 			r=service_.confirmEditCompact(scratch_,AuthBoardId,request_.context,edit_,proposal_,true,map_.codec(),live);
 			break;
 		case Plan::Resize:
+			if(!proposal_){
+				using S=keycore::HistorySnapshotResizeStatus;
+				View view{};
+				if(!service_.prepareCompact(scratch_,AuthBoardId,request_.context,requested_,selected_.data(),count_,view,map_.codec(),live) ||
+					!live()){ return finish(R::Denied); }
+				if(view.status!=S::AwaitingConfirmation || !view.proposal){
+					return finish(view.status==S::Unchanged?R::Unchanged:R::Conflict);
+				}
+				proposal_=view.proposal;
+			}
 			r=service_.confirmCompact(scratch_,AuthBoardId,request_.context,requested_,selected_.data(),count_,proposal_,true,map_.codec(),live);
 			break;
 		default: break;
@@ -187,7 +232,7 @@ public:
 			// 確定後の取消や入力再開では、古いRAMのまま実行せず再起動と読戻しを要求する。
 			if(!active() || !live() || (install_ && !map_.install())){ return finish(R::CommitUncertain); }
 			committed_=*active(); source_=Source::Current;
-			revision_=scratch_.revision; limits_=scratch_.limits;
+			revision_=scratch_.revision; limits_=scratch_.limits; cache_.remember(scratch_);
 		}else if(r==R::Pending && !live()){ return finish(R::Aborted); }
 		return finish(r);
 	}

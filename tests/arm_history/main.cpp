@@ -61,6 +61,17 @@ void exercise(){
 	e.device.actual.bootloaderDenied=false;
 	CHECK(e.finish(e.save())==Result::StorageError && !e.store.ready() && !e.device.steps);
 	e.~Rig();
+	Rig& f=setup(8);
+	Byte command[48]={8,0,0,0,0,1,0,0,1};
+	command[16]='Z';
+	const auto before=f.device.reads;
+	p=f.store.queue(31,command,sizeof(command),f.guard);
+	CHECK(p.number && before==f.device.reads);
+	command[16]='X';
+	CHECK(f.finish(p)==Result::Saved);
+	ConfigPacket request{1,22,0,0,9},reply{};
+	CHECK(!f.store.diagnostic(request,reply) && reply[8]=='Z');
+	f.~Rig();
 	report("history_store",sizeof(Store));
 	report("ram_mapping",sizeof(RamMapping));
 	report("settings_image",sizeof(Image));

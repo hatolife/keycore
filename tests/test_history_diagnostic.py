@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from config_client import DeviceStatusError, ProtocolError
-from history_diagnostic import BOARD, OP_HISTORY, HistoryDiagnosticClient, decode_diagnostic, estimate_capacity
+from history_diagnostic import BOARD, FG16, OP_HISTORY, HistoryDiagnosticClient, decode_diagnostic, estimate_capacity
 from manager_access import ManagerAccess
 
 
@@ -50,6 +50,20 @@ class DiagnosticTest(unittest.TestCase):
 		self.assertEqual(self.device.packets, [bytes((1,20,1,0)) + bytes(12)])
 		self.assertEqual(value.capacity().minimum_required_bytes, 40960)
 		self.assertEqual(value.capacity().fixed_reserved_bytes, 49152)
+
+	def test_explicit_fg16(self):
+		self.device.board = FG16
+		with self.assertRaises(ProtocolError):
+			self.client.read()
+		fg16 = HistoryDiagnosticClient(self.device, self.access, lambda: self.connected, board=FG16)
+		self.assertEqual(fg16.read().revision, 7)
+		self.device.board = BOARD
+		with self.assertRaises(ProtocolError):
+			fg16.read()
+		self.assertEqual(len(self.device.packets), 1)
+		for board in (0, True, float(BOARD), 0x50494332):
+			with self.assertRaises(ValueError):
+				HistoryDiagnosticClient(self.device, self.access, lambda: self.connected, board=board)
 
 	def test_sources(self):
 		for value in (reply(source=1,used_history=0,used_profiles=0,revision=0),reply(source=2,used_history=0,used_profiles=1,revision=1)):

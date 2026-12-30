@@ -408,6 +408,91 @@ void migration(){
 	}
 	std::cout<<"Read-only legacy KCKM conversion and 6 malformed records PASS\n";
 }
+void diagnostic(){
+	using Buffer=std::array<Byte,48>;
+	Memory setup; setup.fill(255);
+	Rig r(setup);
+	r.boot(0);
+	auto& s=r.store;
+	auto& d=r.device;
+	auto snapshot=[&](Byte op,Word revision=0,Byte index=0,Byte part=0,Byte expected=0){
+		ConfigPacket p{1,op},out{1,op};
+		imageWrite32(p.data()+4,revision); p[8]=index; p[9]=part;
+		const auto enters=d.enters;
+		CHECK(s.diagnostic(p,out)==expected && d.enters==enters);
+		return out;
+	};
+	auto out=snapshot(20);
+	CHECK(out[4]==1 && out[5]==3 && out[6]==3 && !out[7] && !out[8] && out[9] && out[10]==10 && out[11]==48);
+	CHECK(r.finish(r.save())==Result::Saved);
+	const auto enters=d.enters;
+	Buffer cmd{};
+	imageWrite32(cmd.data(),1);
+	cmd[4]=2; cmd[5]=32; cmd[8]=1;
+	for(unsigned i=16;i<48;++i){ cmd[i]='A'+i%26; }
+	const auto original=cmd;
+	auto p=s.queue(31,cmd.data(),cmd.size(),r.guard);
+	CHECK(p.number && !s.queue(31,cmd.data(),cmd.size(),r.guard).number && d.enters==enters);
+	cmd[8]=42; cmd[16]='!';
+	CHECK(s.confirm(p,true,r.guard)==Result::Pending);
+	CHECK(snapshot(20)[8]==1);
+	snapshot(21,1,1,0,2);
+	while(s.pending()){
+		const auto result=s.advance(p,r.guard);
+		CHECK(result==(s.pending()?Result::Pending:Result::Saved));
+	}
+	out=snapshot(20);
+	CHECK(out[4]==3 && !out[7] && out[8]==2 && imageRead32(out.data()+12)==2);
+	out=snapshot(21,2,1);
+	CHECK(imageRead32(out.data()+10)==2 && out[14]==1 && out[15]==32);
+	for(unsigned i=0;i<4;++i){
+		out=snapshot(22,2,1,i);
+		CHECK(std::equal(out.begin()+8,out.end(),original.begin()+16+i*8));
+	}
+	snapshot(20,1,0,0,2);
+	snapshot(21,1,0,0,7);
+	snapshot(21,2,1,1,2);
+	snapshot(22,2,1,4,2);
+	snapshot(23,2,0,0,3);
+	cmd.fill(0);
+	imageWrite32(cmd.data(),2);
+	cmd[4]=6; cmd[5]=7; cmd[6]=3;
+	const auto reads=d.reads;
+	for(unsigned code=0;code<17;++code){
+		auto wrong=code<7?original:cmd;
+		imageWrite32(wrong.data(),2);
+		switch(code){
+		case 0: wrong[4]=7; break;
+		case 1: wrong[5]=33; break;
+		case 2: wrong[6]=1; break;
+		case 3: wrong[7]=1; break;
+		case 4: wrong[8]=0; break;
+		case 5: wrong[12]=3; break;
+		case 6: wrong[47]=0xff; break;
+		case 7: wrong[7]=11; break;
+		case 8: wrong[6]=0; break;
+		case 9: wrong[6]=4; break;
+		case 10: wrong[7]=1; break;
+		case 11: wrong[8]=1; break;
+		case 12: wrong[4]=8; break;
+		case 13: wrong[0]=1; break;
+		case 14: wrong[0]=3; break;
+		case 15: case 16: break;
+		}
+		CHECK(!s.queue(31,code==16?nullptr:wrong.data(),code==15?47:48,r.guard).number && !s.pending() && reads==d.reads);
+	}
+	CHECK(r.finish(s.queue(31,cmd.data(),48,r.guard))==Result::Saved && snapshot(20)[5]==7);
+	imageWrite32(cmd.data(),3);
+	CHECK(r.finish(s.queue(31,cmd.data(),48,r.guard))==Result::Unchanged && s.revision()==3);
+	cmd[5]=3; cmd[6]=1; cmd[7]=1; cmd[8]=1;
+	CHECK(r.finish(s.queue(31,cmd.data(),48,r.guard))==Result::Conflict && s.revision()==3);
+	cmd[8]=2;
+	CHECK(r.finish(s.queue(31,cmd.data(),48,r.guard))==Result::Saved && snapshot(20)[8]==1);
+	Rig again(setup);
+	again.boot(4);
+	CHECK(again.store.limits().profiles==1);
+	std::cout<<"HID: committed metadata, 32-byte name, staged edit and resize, 17 invalid commands PASS\n";
+}
 }
 int main(){
 	basic();
@@ -416,5 +501,6 @@ int main(){
 	policy();
 	resize();
 	migration();
+	diagnostic();
 	interrupted(std::getenv("KEYCORE_HISTORY_SWEEP")!=nullptr);
 }

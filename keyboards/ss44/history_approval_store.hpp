@@ -1,6 +1,7 @@
 #pragma once
 #include "history_runtime.hpp"
 #include <history_reserved_service.hpp>
+#include <history_hid_protocol.hpp>
 #include <keymap_store.hpp>
 #include <dance_save_target.hpp>
 namespace ss44 {
@@ -25,9 +26,7 @@ template<class Master,class Port> class HistoryApprovalStore {
 	Source source_=Source::Invalid;
 	std::uint32_t revision_=0,nextRevision_=0;
 	keycore::HistoryLimits limits_{};
-	std::uint8_t historyCount_=0,profileCount_=0;
-	std::array<keycore::HistoryManagerEntry,10> committed_{};
-	std::size_t committedCount_=0;
+	keycore::HistoryHidCache cache_;
 	bool booted_=false,historyPending_=false;
 	bool queued_=false,prepared_=false,ownedHistory_=false,resize_=false;
 	keycore::HistoryResizeContext commandContext_{};
@@ -40,11 +39,7 @@ template<class Master,class Port> class HistoryApprovalStore {
 	Result state_=Result::Idle;
 	// 途中候補ではなく、起動時または確定済みの情報だけを表示する。
 	void cacheCommitted(){
-		limits_=scratch_.limits; historyCount_=profileCount_=0; committedCount_=scratch_.count;
-		for(std::size_t i=0;i<scratch_.count;++i){
-			const auto& e=scratch_.entries[i]; committed_[i]={e.info,e.nameLength,e.name};
-			if(e.info.kind==keycore::HistoryEntryKind::History){ ++historyCount_; }else{ ++profileCount_; }
-		}
+		limits_=scratch_.limits; cache_.remember(scratch_);
 	}
 	Result finish(R r){
 		switch(r){
@@ -149,32 +144,13 @@ public:
 	HistoryApprovalStore& operator=(const HistoryApprovalStore&)=delete;
 	bool ready() const{ return booted_ && source_!=Source::Invalid && !service_.faulted(); }
 	void diagnostic(keycore::ConfigPacket& response) const{
-		response[4]=static_cast<std::uint8_t>(source_); response[5]=static_cast<std::uint8_t>(limits_.history); response[6]=static_cast<std::uint8_t>(limits_.profiles);
-		response[7]=historyCount_; response[8]=profileCount_; response[9]=ready(); response[10]=10; response[11]=48;
-		keycore::imageWrite32(response.data()+12,revision_);
+		cache_.diagnostic(response,source_,limits_,ready(),revision_);
 	}
-	// 確定済みのメタデータのみ返す。候補・生画像・認証情報は公開しない。
 	std::uint8_t entryDiagnostic(const keycore::ConfigPacket& request,keycore::ConfigPacket& response) const{
-		if(!ready()){ return 4; }
-		if(keycore::imageRead32(request.data()+4)!=revision_){ return 7; }
-		const auto index=request[8],part=request[9];
-		for(std::size_t i=10;i<request.size();++i){ if(request[i]){ return 2; } }
-		if(index>=committedCount_ || part){ return 2; }
-		const auto& e=committed_[index];
-		keycore::imageWrite32(response.data()+4,revision_); response[8]=index; response[9]=part;
-		keycore::imageWrite32(response.data()+10,e.info.id);
-		response[14]=(e.info.kind==keycore::HistoryEntryKind::Profile?1u:0u)|(e.info.active?2u:0u)|(e.info.protectedEntry?4u:0u)|(e.info.recoveryRequired?8u:0u);
-		response[15]=e.nameLength;
-		return 0;
+		return cache_.entry(request,response,ready(),revision_,false);
 	}
 	std::uint8_t entryName(const keycore::ConfigPacket& request,keycore::ConfigPacket& response) const{
-		if(!ready()){ return 4; }
-		if(keycore::imageRead32(request.data()+4)!=revision_){ return 7; }
-		const auto index=request[8],part=request[9];
-		for(std::size_t i=10;i<request.size();++i){ if(request[i]){ return 2; } }
-		if(index>=committedCount_ || part>=4){ return 2; }
-		keycore::imageWrite32(response.data()+4,revision_);
-		std::copy_n(committed_[index].name.data()+part*8,8,response.data()+8); return 0;
+		return cache_.entry(request,response,ready(),revision_,true);
 	}
 	bool stagedPending() const{ return prepared_ || service_.pending(); }
 	Result stagedState() const{ return state_; }
@@ -188,19 +164,11 @@ public:
 		if(stagedPending() || historyPending_){ return false; }
 		clearCommand();
 		if(!data && !size){ return true; }
-		if(!data || size!=48 || !session || !current || !ready() || source_!=Source::Current || keycore::imageRead32(data)!=revision_){ return false; }
-		const auto kind=data[4];
-		if(kind==6){
-			const auto count=data[7];
-			if(data[5]>10 || !data[6] || data[6]>10 || data[5]+data[6]>10 || count>10){ return false; }
-			commandLimits_={data[5],data[6]}; commandCount_=count;
-			for(std::size_t i=0;i<10;++i){ const auto id=keycore::imageRead32(data+8+i*4); if((i<count)!=bool(id)){ return false; } commandSelected_[i]=id; }
-			resize_=true;
-		}else{
-			if(kind>5 || data[5]>32 || data[6]>1 || data[7]){ return false; }
-			commandEdit_.kind=static_cast<keycore::HistoryEditKind>(kind); commandEdit_.nameLength=data[5]; commandEdit_.protection=data[6]!=0; commandEdit_.id=keycore::imageRead32(data+8); commandEdit_.evict=keycore::imageRead32(data+12); std::copy_n(data+16,32,commandEdit_.name.begin());
-			if(!commandEdit_.id || !keycore::history_edit_detail::validName(commandEdit_) || (kind!=0 && kind!=2 && commandEdit_.nameLength) || (kind!=1 && commandEdit_.protection) || (kind!=4 && commandEdit_.evict)){ return false; }
-		}
+		keycore::HistoryHidCommand command;
+		if(!session || !current || !ready() || source_!=Source::Current ||
+			!keycore::HistoryHidCommand::decode(data,size,revision_,command)){ return false; }
+		commandEdit_=command.edit; commandLimits_=command.limits; commandCount_=command.count;
+		commandSelected_=command.selected; resize_=command.resize;
 		commandContext_={BoardId,session,revision_}; current_=current; queued_=true; return true;
 	}
 	std::size_t danceCount() const{ return master_.danceCount(); }

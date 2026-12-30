@@ -1,4 +1,4 @@
-"""SS44の48KiB履歴診断HIDを読み取る。保存・設定変更は行わない。"""
+"""SS44とSSS44の48KiB履歴診断HIDを読み取る。保存・設定変更は行わない。"""
 from dataclasses import dataclass
 import struct
 from typing import Optional
@@ -6,6 +6,7 @@ from typing import Optional
 from config_client import DeviceStatusError, ProtocolError, SIZE, STATUS
 
 BOARD = 0x53533434
+FG16 = 0x46473136
 OP_HISTORY = 20
 OP_HISTORY_ENTRY = 21
 OP_HISTORY_NAME = 22
@@ -127,7 +128,11 @@ def _decode_name(data, length):
 
 class HistoryDiagnosticClient:
 	# 同じHID接続の排他的所有・接続世代通知は上位Managerの責務とする。
-	def __init__(self, client, access, connected):
+	def __init__(self, client, access, connected, *, board=BOARD):
+		# 旧クライアントの機種を維持する。FG16は呼出し側の明示指定がある場合だけ照合する。
+		if type(board) is not int or board not in (BOARD, FG16):
+			raise ValueError('unsupported history board')
+		self._board = board
 		self._client = client
 		self._access = access
 		self._connected = connected
@@ -141,8 +146,8 @@ class HistoryDiagnosticClient:
 
 	def _check_board(self):
 		self._require()
-		if self._client.board_id() != BOARD:
-			raise ProtocolError('history diagnostic requires SS44')
+		if self._client.board_id() != self._board:
+			raise ProtocolError('history diagnostic board mismatch')
 
 	def _exchange(self, op, payload, decode):
 		self._require()
