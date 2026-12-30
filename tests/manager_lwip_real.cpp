@@ -171,7 +171,7 @@ struct PairedFixture {
 	bool load(Registry::Image& out){ out=image; return true; }
 	std::uint64_t lease(const ManagerClientPeer& p,K kind,std::uint64_t record){
 #ifdef KEYCORE_RP2350_VAULT_TEST
-		if(passwords){ return passwords->port.lease(p,kind,record,ticks,[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& out){ return load(out); }); }
+		if(passwords){ return passwords->port.lease(p,kind,record,ticks,[&](const ManagerClientPeer& v){ return live(v) && passwords->current(); },[&](Registry::Image& out){ return load(out); }); }
 #endif
 		return unlock.lease(p,kind,record,ticks,[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& out){ return load(out); }); }
 	bool open(const ManagerClientPeer& p,ManagerHttpPolicy& policy){
@@ -185,7 +185,7 @@ struct PairedFixture {
 #ifdef KEYCORE_RP2350_VAULT_TEST
 		if(passwords){
 			++calls;
-			return passwords->port.read(p,op,record,out,cap,count,[&](){ return ticks; },[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& data){ return load(data); },guard);
+			return passwords->port.read(p,op,record,out,cap,count,[&](){ return ticks; },[&](const ManagerClientPeer& v){ return live(v) && passwords->current(); },[&](Registry::Image& data){ return load(data); },guard);
 		}
 #endif
 		++calls; return op==ManagerOperation::ReadOtpCode && cap>=6 && unlock.use(p,K::OtpCode,record,lease(p,K::OtpCode,record),[&](){ return ticks; },[&](const ManagerClientPeer& v){ return live(v); },[&](Registry::Image& data){ return load(data); },guard,[&](const SecretBuffer<32>& key,auto permit){ if(!permit() || key.data()[0]!=0xa5){ return false; } std::memcpy(out,"123456",6); count=6; return true; });

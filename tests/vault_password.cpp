@@ -4,7 +4,32 @@ namespace {
 using namespace vault_tls_test;
 using Registry=ManagerClientRegistry<2>;
 using Port=VaultPassword<2,Trial::Vault>;
-void owner(PasswordPort& p){
+struct Attempts {
+	ManagerAttemptRecord state{7,1,5};
+	bool load(ManagerAttemptRecord& out){ out=state; return true; }
+	bool replace(const ManagerAttemptRecord& before,const ManagerAttemptRecord& after){
+		if(!(before==state)){ return false; }
+		state=after; return true;
+	}
+};
+struct Sample {
+	Fixture input;
+	DeviceKeys keys;
+	Service service{input};
+	Storage storage;
+	Trial trial{input,keys,storage,service};
+	VaultPassword<2,Trial::Vault> port;
+	VaultOwner::Record owner;
+	Attempts attempts;
+	ManagerAttemptBudget<Attempts> budget{attempts,5};
+	explicit Sample(ManagerAccess& access):port(access,trial.vault){
+		REQUIRE(keys.start(boot(input.enrollment.device),input.enrollment,input.page));
+		REQUIRE(VaultOwner::create(owner,keys,input.binding(),ManagerKdfMin,input.factor.data(),32,input.dek,trial.rng));
+		REQUIRE(trial.vault.initialize(input.dek,trial.guard)==S::Ok);
+		REQUIRE(trial.put(1,7,input.other)==S::Ok);
+	}
+};
+void owner(Sample& p){
 	auto& f=p.input;
 	auto guard=[](){ return true; };
 	auto use=[&](const Key& dek){ return !mbedtls_ct_memcmp(dek.data(),f.dek.data(),32); };
@@ -27,7 +52,7 @@ void owner(PasswordPort& p){
 	p.attempts.state.remaining=0;
 	REQUIRE(!auth(p.owner,f.factor));
 }
-void boundary(ManagerAccess& access,PasswordPort& p){
+void boundary(ManagerAccess& access,Sample& p){
 	auto& input=p.input;
 	auto& t=p.trial;
 	Registry::Image image;
@@ -89,7 +114,7 @@ void boundary(ManagerAccess& access,PasswordPort& p){
 int main(){
 	ManagerAccess access({true,true,true});
 	REQUIRE(access.select(ManagerMode::Paired,true));
-	PasswordPort p(access);
+	Sample p(access);
 	owner(p);
 	boundary(access,p);
 	std::cout<<"Vault owner attempts, grants, generation, one-use delivery, capacity and revocation PASS\n";

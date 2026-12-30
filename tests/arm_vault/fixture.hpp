@@ -18,20 +18,21 @@ constexpr Word Page=256,Sector=4096;
 
 // AN505のRAMで専用Flashを模擬する。実デバイスの消去・書込みは行わない。
 __attribute__((section(".flash"))) Byte memory[148*Sector];
-struct Flash {
+template<unsigned Count,Byte* Storage> struct TestFlash {
 	bool read(unsigned s,unsigned p,Byte* out,std::size_t n){
-		REQUIRE(s<148 && n==Page && p%Page==0 && p<Sector);
-		std::copy_n(memory+s*Sector+p,n,out);
+		REQUIRE(s<Count && n==Page && p%Page==0 && p<Sector);
+		std::copy_n(Storage+s*Sector+p,n,out);
 		return true;
 	}
 	bool program(unsigned s,unsigned p,const Byte* in,std::size_t n){
-		REQUIRE(s<148 && n==Page && p%Page==0 && p<Sector);
-		auto* out=memory+s*Sector+p;
+		REQUIRE(s<Count && n==Page && p%Page==0 && p<Sector);
+		auto* out=Storage+s*Sector+p;
 		for(unsigned i=0;i<n;++i){ REQUIRE(out[i]==255); out[i]=in[i]; }
 		return true;
 	}
-	bool erase(unsigned s){ REQUIRE(s<148); std::fill_n(memory+s*Sector,Sector,255); return true; }
+	bool erase(unsigned s){ REQUIRE(s<Count); std::fill_n(Storage+s*Sector,Sector,255); return true; }
 };
+using Flash=TestFlash<148,memory>;
 struct Remote {
 	OwnerAnchor head{};
 	bool read(const AnchorRequest& r,AnchorReceipt& out){

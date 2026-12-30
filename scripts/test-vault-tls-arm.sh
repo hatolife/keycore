@@ -34,7 +34,7 @@ arm-none-eabi-g++ $flag -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -mfpu=fpv5-s
 	-I"$MBEDTLS_DIR/include" -I"$MBEDTLS_DIR" -I"$root/keycore/include" "-T$testdir/link.ld" \
 	"$testdir/main.cpp" "$testdir/startup.cpp" -L"$lib" -Wl,--start-group -lmbedtls -lmbedx509 -lmbedcrypto \
 	-lc -lm -lgcc -Wl,--end-group -o vault.elf
-arm-none-eabi-size -A vault.elf | grep -E '^\.(text|bss|data|stack|simulated)'
+arm-none-eabi-size -A vault.elf | grep -E '^\.(text|bss|data|stack|simulated|owner)'
 arm-none-eabi-nm --defined-only vault.elf > symbols
 for fn in __wrap_calloc __wrap_free mbedtls_ssl_handshake_step mbedtls_ssl_get_peer_cert "$symbol"; do
 	grep -q " T $fn$" symbols || exit 1

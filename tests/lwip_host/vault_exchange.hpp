@@ -34,7 +34,7 @@ void testVaultPassword(Random& rng,const std::string& root){
 			CHECK(body!=std::string::npos && response.size()==body+4+32);
 			CHECK(!mbedtls_ct_memcmp(response.data()+body+4,port.input.other.data(),32));
 			mbedtls_platform_zeroize(&response[0],response.size());
-			CHECK(f.success==1 && f.calls==1 && port.attempts.state.revision==3);
+			CHECK(f.success==1 && f.calls==1 && port.authority.head.revision==5);
 			std::cout<<"mTLS+PBKDF2+vault single transfer "<<elapsed<<" us, owner verification "<<port.kdfMicros
 				<<" us, sizeof(port) "<<sizeof(port.port)<<", sizeof(transport) "<<sizeof(f.transport)<<" PASS\n";
 		}
@@ -65,23 +65,24 @@ void testVaultPassword(Random& rng,const std::string& root){
 		denied(request,[&](){ CHECK(Registry::revoke(registration,1,f.image)); });
 		f.image=registration;
 		CHECK(f.calls==1);
-		const auto count=port.attempts.state.revision;
+		const auto count=port.authority.head.revision;
 		port.allow=false;
 		{ Client c(f,ca,"keycore.test",&registered); c.handshake(); f.poll(); }
-		CHECK(count==port.attempts.state.revision && !f.tls.established());
+		CHECK(count==port.authority.head.revision && !f.tls.established());
 		port.allow=true; port.wrong=true;
 		{ Client c(f,ca,"keycore.test",&registered); c.handshake(); f.poll(); }
-		CHECK(port.attempts.state.remaining==4 && !f.tls.established());
+		CHECK(port.status().attempts==4 && !f.tls.established());
 		port.wrong=false; port.slow=true;
 		{ Client c(f,ca,"keycore.test",&registered); c.handshake(); f.poll(); }
-		CHECK(port.attempts.state.remaining==5 && !f.tls.established());
+		CHECK(port.status().attempts==5 && !f.tls.established());
 		port.slow=false;
 		{ Client c(f,ca,"keycore.test",&unknown); CHECK(!c.handshake()); }
 		f.poll();
-		denied(request,[&](){ CHECK(port.trial.put(2,7,port.input.factor)==keycore::rp2350::VaultStatus::Ok); });
+		denied(request,[&](){ CHECK(port.rotate()); });
+		denied(request,[&](){ CHECK(port.put(2,port.input.factor)); });
 		CHECK(f.success==1 && f.calls==1);
 		f.transport.stop(); f.passwords=nullptr;
-		std::cout<<"Paired password concurrent refusal, scope, sequence, expiry, revocation and vault update PASS\n";
+		std::cout<<"Paired password concurrent refusal, scope, sequence, expiry, revocation, owner rotation and vault update PASS\n";
 	}
 	mbedtls_x509_crt_free(&ca);
 }

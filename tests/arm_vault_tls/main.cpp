@@ -1,6 +1,8 @@
 #include "environment.hpp"
 #ifdef KEYCORE_TEST_ANCHOR_TLS
 #include "anchor.hpp"
+#else
+#include "../../keycore/platform/rp2350/vault_owner_log.hpp"
 #endif
 
 namespace {
@@ -53,14 +55,11 @@ struct Client {
 Queue toClient{},toServer{};
 alignas(Client) Byte clientSpace[sizeof(Client)];
 #ifndef KEYCORE_TEST_ANCHOR_TLS
-struct Attempts {
-	ManagerAttemptRecord state{1,1,4};
-	bool load(ManagerAttemptRecord& out){ out=state; return true; }
-	bool replace(const ManagerAttemptRecord& before,const ManagerAttemptRecord& next){
-		if(!(before==state)){ return false; }
-		state=next; return true;
-	}
-};
+// 所有者の確定記録と保管庫のデータは独立した模擬Flash・アンカーを使う。
+__attribute__((section(".owner_flash"))) Byte ownerMemory[2*Sector];
+using OwnerFlash=TestFlash<2,ownerMemory>;
+using Owner=VaultOwnerLog<OwnerFlash,Remote>;
+alignas(Owner) Byte ownerSpace[sizeof(Owner)];
 struct Approval {
 	const Peer expected;
 	bool used=false;
@@ -96,26 +95,35 @@ void serve(ManagerTlsMbedTls& tls,Client& client,const ManagerClientFingerprint&
 	Vault& vault=*new(vaultSpace) Vault(flash,anchor,rng,keys,{{3}},scope);
 	auto guard=[](){ return true; };
 	Key password,expected;
-	VaultOwner::Record owner;
-	const VaultBinding binding{{{3}},1,VaultUnlock::Owner};
+	OwnerFlash ownerFlash;
+	Remote ownerRemote;
+	AnchorScope ownerScope{{{1}},{{2}},1,2,AnchorPurpose::Owner};
+	REQUIRE(rng(password.data(),32) && rng(expected.data(),32));
 	{
-		Key dek;
-		REQUIRE(rng(password.data(),32) && rng(dek.data(),32) && rng(expected.data(),32));
-		REQUIRE(VaultOwner::create(owner,keys,binding,ManagerKdfMin,password.data(),32,dek,rng));
-		REQUIRE(vault.initialize(dek,guard)==S::Ok);
-		const vault_directory::Format::Records fields{{{1,binding.vault.data(),16},{2},{3,expected.data(),32},{4}}};
-		REQUIRE(vault.put(1,7,fields,H::Discard,dek,guard)==S::Ok);
+		Owner& initial=*new(ownerSpace) Owner(ownerFlash,ownerRemote,keys,ownerScope,{{6}},{{3}},4);
+		// この試験では保管確認を代替し、復旧キーを外部へ出力しない。
+		auto confirm=[](const VaultBinding& b,const Key& token){
+			return b.generation==1 && b.vault==AnchorId{{3}} && vault_wrap_detail::nonzero(token);
+		};
+		REQUIRE(initial.enroll(password.data(),32,ManagerKdfMin,rng,guard,guard,confirm));
+		REQUIRE(initial.use(1,password.data(),32,guard,[&](const Key& dek){
+			const vault_directory::Format::Records fields{{{1,ownerScope.device.data(),16},{2},{3,expected.data(),32},{4}}};
+			return vault.initialize(dek,guard)==S::Ok && vault.put(1,7,fields,H::Discard,dek,guard)==S::Ok;
+		}));
+		REQUIRE(ownerRemote.head.revision==3);
+		initial.~Owner();
 	}
-	Attempts attempts;
-	ManagerAttemptBudget<Attempts> budget(attempts,4);
+	Owner& owner=*new(ownerSpace) Owner(ownerFlash,ownerRemote,keys,ownerScope,{{7}},{{3}},4);
 	Approval approval{peer};
 	Port port(access,vault);
 	auto verify=[&](auto allowed,auto use){
-		return VaultOwner::authenticate(owner,keys,binding,password.data(),32,budget,allowed,use);
+		return owner.use(1,password.data(),32,allowed,use);
 	};
 	REQUIRE(port.open(peer,{{{3}},7,2},{5000,10000},now,live,load,approval,verify,rng));
 	password.clear();
-	REQUIRE(approval.used && attempts.state.revision==3);
+	Owner::Status status;
+	REQUIRE(approval.used && ownerRemote.head.revision==5 && owner.status(status,guard));
+	REQUIRE(status.generation==1 && status.attempts==4 && status.recovery==4);
 	// Pairedの16バイト本文をTLSで届ける。HTTPの検査はホスト側の実lwIPで行う。
 	const Byte request[16]={1,0,0,0,0,0,0,0,7};
 	{
@@ -143,7 +151,10 @@ void serve(ManagerTlsMbedTls& tls,Client& client,const ManagerClientFingerprint&
 		REQUIRE(!mbedtls_ct_memcmp(received.data(),expected.data(),32));
 	}
 	port.close();
+	owner.~Owner();
 	vault.~Vault();
+	report("owner_log",sizeof(Owner));
+	report("owner_commits",ownerRemote.head.revision);
 	report("vault_and_port",sizeof(Vault)+sizeof(Port));
 	report("tls_server_context",sizeof(tls));
 }
