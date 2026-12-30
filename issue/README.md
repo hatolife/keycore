@@ -185,9 +185,9 @@ M = マイルストーン。複数所属は / で区切る。定義と所属は 
 | [0112](0112-m3-remaining.md) | M3 | M3 初期実装（M1〜M3）の残作業 | 作業中 | 0102〜0110の残作業を集約。最終回帰・実WSL・初期実機受入待ち。 | — |
 | [0113](0113-m4-hardware-acceptance.md) | M4 | M4 追加機能の実機検証 | 作業中 | 利用者方針で実機確認は保留。SS44通常版とM4評価版を同一ソースで再生成し、ハッシュ・容量・形式を照合。実機合格は未記録。 | [0089](0089-expansion.md) |
 | [0114](0114-anchored-product-activation.md) | M6 | 独立アンカー依存機能の製品有効化・受入 | 未着手 | M4から独立アンカー依存の製品配線・有効化・実機受入のみ移管。0092の成立・採用待ち。 | [0092](0092-independent-anchor.md) |
-| [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | 全長版は切断不可。33.13 mm案で電源の帰還を再配置。実効容量・信号品質・製造条件と実機は継続。 | [0083](0083-rp2350-board.md) |
-| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | 現行版の切断は不可。別外形で電源・復旧端子を再配線しERC・DRCとGerberを検証。公差・信号品質は継続。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
-| [0117](0117-rp2350ss-schematic.md) | M5/M6 | RP2350ss 回路図（部品間を配線でつないだ図）の作成 | 作業中 | 現行FG16の回路図2種とSSS44をKiCad 10で検査。GP10左右通信に注記修正。製造条件・型番別の最終照合は0115と継続。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
+| [0115](0115-rp2350ss-preproduction-reliability.md) | M5/M6 | RP2350ss 製造前の回路・基板信頼性改善 | 作業中 | FG16はJ1端子不一致で発注停止、全長版は切断不可。電源・信号品質と製造条件も要検証。 | [0083](0083-rp2350-board.md) |
+| [0116](0116-rp2350ss-pcb-routing-quality.md) | M5/M6 | RP2350ss PCB配線品質・保護領域の改善 | 作業中 | J1の物理配置を再検査し発注停止。電源再配置案もUSBの配線・公差・信号品質を再検討。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
+| [0117](0117-rp2350ss-schematic.md) | M5/M6 | RP2350ss 回路図（部品間を配線でつないだ図）の作成 | 作業中 | FG16のJ1は回路図・PCBが一致しても部品図と端子位置が不一致。発注停止、再設計と照合を継続。 | [0115](0115-rp2350ss-preproduction-reliability.md) |
 | [0118](0118-m4-remaining.md) | M4 | M4 残作業（凍結機能整理・難易度順実装） | 作業中 | M4対象16項目中14項目を確認。0082の通常版切替と0031のGnuPG agent依存試験・Windows確認を残す。実機は0113に保留。 | [0089](0089-expansion.md) |
 | [0119](0119-readme-rewrite.md) | M4 | READMEの書き直し | 完了 | README・docs/development.mdの作成、リンク検査、ホスト試験完了。 | [0089](0089-expansion.md) |
 | [0120](0120-pico2-evaluation.md) | M5 | Pico 2の隔離評価版と固定依存の移植 | 完了 | Pico 2評価版2種の生成・再現・境界検査を完了。実機は未検証で0121に移管。S5は0093。 | [0083](0083-rp2350-board.md) |

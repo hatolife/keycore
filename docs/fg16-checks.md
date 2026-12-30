@@ -1,5 +1,7 @@
 # RP2350SS FG16とSSS44の検査
 
+**FG16は発注停止。** [J1の部品図と実装位置の不一致](fg16-j1.md)により、図面どおりの部品ではUSBのD+とD−が同じ配線に入ります。単体の導通確認と設計の照合まで、以下のデータで発注・実装・通電しないでください。
+
 対象は[16 mm全長版](../hardware/rp2350ss/16mm/README.md)（PCB blob `8f55f6bf4e9f5496aa97d127d703950310d017c0`）、[単品製造セット](../hardware/rp2350ss/16mm/manufacturing/single-cam/README.md)、[SSS44](../hardware/sss44/README.md)。14.8 mm版、旧面付け・穴充填版には適用しない。
 
 ## 全長版を切断したときの断線
