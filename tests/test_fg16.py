@@ -12,7 +12,8 @@ class Fg16(unittest.TestCase):
 	def setUp(self):
 		self.bom = fg.rows(fg.CAM/'BOM.csv')
 		self.cpl = fg.rows(fg.CAM/'CPL.csv')
-		self.parts = {'U1':'RP2350A-A4','U2':'W25Q128JVPIQ','U3':'SE050C1HQ1/Z01SCZ','R12':'3.3k','R13':'3.3k',
+		self.parts = {'J1':'FG-C51911911','R1':'5.1k','R2':'5.1k','R3':'27R','R4':'27R',
+			'U1':'RP2350A-A4','U2':'W25Q128JVPIQ','U3':'SE050C1HQ1/Z01SCZ','R12':'3.3k','R13':'3.3k',
 			'R17':'10k','C19':'100n','C2':'10u / 6.3V','C25':'100n / 10V'}
 		self.positions = {r['Designator']:dict(PosX=r['Mid X'],PosY=r['Mid Y'],Rot=r['Rotation'],Side='top',
 			Val=self.parts.get(r['Designator'],'')) for r in fg.rows(fg.CAM/'led-fitted/CPL.csv')}
@@ -29,6 +30,24 @@ class Fg16(unittest.TestCase):
 		self.cpl = fg.rows(fg.CAM/'led-fitted/CPL.csv')
 		self.check(True)
 		with self.assertRaises(ValueError): self.check()
+
+	def test_required_parts(self):
+		for ref in tuple(self.parts):
+			value = self.parts.pop(ref)
+			with self.subTest(missing=ref),self.assertRaisesRegex(ValueError,'^Review part '+ref+'$'):
+				self.check()
+			self.parts[ref] = value
+			placed = self.positions[ref].pop('Val')
+			with self.subTest(placement=ref),self.assertRaisesRegex(ValueError,'^Review part '+ref+'$'):
+				self.check()
+			self.positions[ref]['Val'] = placed
+		for ref,wrong in [('J1','USB-C'),('R1','27R'),('R2','27R'),('R3','5.1k'),('R4','5.1k')]:
+			saved = self.parts[ref]
+			self.parts[ref] = self.positions[ref]['Val'] = wrong
+			with self.subTest(usb=ref),self.assertRaisesRegex(ValueError,'^Review part '+ref+'$'):
+				self.check()
+			self.parts[ref] = self.positions[ref]['Val'] = saved
+		self.check()
 
 	def test_discrepancy(self):
 		for ref,field,value in [('J1','Mid Y','-50'),('U3','Rotation','90'),('R13','Layer','Bottom'),

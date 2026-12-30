@@ -124,9 +124,10 @@ def check_parts(parts,positions,bom,cpl,led):
 			('R2','5.1k','C25905'),('R3','27R','C100353'),('R4','27R','C100353'),('U1','RP2350A-A4','C9900206085'),('U2','W25Q128JVPIQ','C190862'),
 			('U3','SE050C1HQ1/Z01SCZ','C2650415'),('R12','3.3k','C25890'),('R13','3.3k','C25890'),
 			('R17','10k','C25744'),('C19','100n','C1525'),('C2','10u / 6.3V','C19702'),('C25','100n / 10V','C1525')]:
-		require(parts[ref]==positions[ref]['Val']==value and ordered[ref]==part, 'Review part '+ref)
+		require(parts.get(ref)==positions.get(ref,{}).get('Val')==value and ordered.get(ref)==part,
+			'Review part '+ref)
 	if led:
-		require(ordered['D2']=='C52917434','D2 part')
+		require(ordered.get('D2')=='C52917434','D2 part')
 	for row in cpl:
 		ref = row['Designator']
 		actual = positions[ref]
