@@ -430,6 +430,13 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 			target_link_libraries(keycore_sss44_ram_tests PRIVATE keycore::matrix keycore::split keycore::keyboard_hid
 				keycore::configuration keycore::layer keycore::tap_dance)
 			add_test(NAME sss44_ram COMMAND keycore_sss44_ram_tests)
+			if(TARGET keycore::storage_journal)
+				add_executable(keycore_sss44_history_tests tests/sss44_history.cpp)
+				target_include_directories(keycore_sss44_history_tests PRIVATE tests/fake keycore/auth)
+				target_link_libraries(keycore_sss44_history_tests PRIVATE keycore::matrix keycore::split keycore::keyboard_hid
+					keycore::configuration keycore::layer keycore::tap_dance keycore::storage_journal)
+				add_test(NAME sss44_history COMMAND keycore_sss44_history_tests)
+			endif()
 			find_program(KEYCORE_SSS44_NODE node)
 			if(KEYCORE_SSS44_NODE)
 				add_test(NAME sss44_online COMMAND "${KEYCORE_SSS44_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/sss44_online.js"

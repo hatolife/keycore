@@ -8,6 +8,7 @@ namespace sss44 {
 // 0127専用。マップと動的な割当表を同じ走査タスクと設定HIDで使う。
 constexpr std::size_t KeyCount=2*Count, Layers=5, DanceLimit=32;
 class RamMapping {
+	friend class HistoryMapping;
 	keycore::Action actions_[Layers*KeyCount]{};
 	keycore::DynamicKeymap dynamic_{actions_,KeyCount,Layers};
 	keycore::LayerMap layers_{actions_,KeyCount,Layers};
