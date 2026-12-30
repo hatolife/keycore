@@ -150,7 +150,7 @@ sh scripts/test-cmse.sh build/pico2-integrated.YYYYYY
 | --- | --- |
 | 実行主体 | Secure・特権のコア0スレッド、通常割込みをマスク。コア1を強制停止しバス属性もNSに固定、DMAをリセット保持。 |
 | ACCESSCTRL | ROM〜XIP_AUXの全54項目でSecure特権コア0のみを許す。例外はSRAM4〜7とUSBCTRLだけでNS特権コア0にも許可。全送信元の設定変更をロックし、GPIO_NSMASKの両ワードを0にする。 |
-| メモリ | 0x20000000〜0x2003ffffはSecureの256 KiB。0x20040000〜0x2005ffffをNSの読取り専用コード、0x20060000〜0x2007ffffをNSの実行不可データとする。先頭256 Bはメールボックス。0x20080000〜0x20081fffはSecureのまま。 |
+| メモリ | 0x20000000〜0x2003ffffはSecureの256 KiB。0x20040000〜0x2005ffffをNSの読取り専用コード、0x20060000〜0x2007ffffをNSの実行不可データとする。先頭256 Bは署名用のメールボックス。登録応答、保存先とHTTPSの区画を[0133](rp2350-stacks.md)で分離する。0x20080000〜0x20081fffはSecureのまま。 |
 | SAU・MPU | 1 MiBのSecure XIPの末尾32 BだけをNSCとし、ほかは上記のNS RAMだけをSAUで開く。起動ROMが残すSAU領域7も解除済みであること。両MPUの領域・属性は未使用分を含め完全一致を要求する。NSのUSB DPRAMとレジスタはDevice属性とし、ほかの周辺を許可しない。 |
 | 割込み | 外部IRQ14だけをNSに指定。引渡し前に有効・保留・処理中の外部割込みを残さない。AIRCRはSecure優先、システムリセット要求をSecureに限定し、NSのFPアクセスを許さない。 |
 | 入口 | 両VTORを照合して固定先頭ワードの初期MSPを読む。両CONTROLは0でMSPを使用。保護側は上端0x20040000、下限0x2003c000、検査中も8 B整列で14 KiB以上を残す。NSは上端0x20080000、下限0x2007e000で未使用。 |

@@ -134,5 +134,6 @@ run_suite() (
 		grep -E '^cmse_(trial|stack|heap|i2c)=[0-9]+$' trial.log
 		printf 'CMSE / SCP03 %s scenario %d PASS\n' "$suite" "$trial"
 	done
+	if [ "$suite" = credential ]; then python3 "$root/tests/arm_stack/placement.py" credential "$evaluation"; fi
 )
 for suite in secure authority credential; do run_suite "$@"; done

@@ -58,6 +58,7 @@ if grep -Eq 'mbedtls|Vault|DeviceKeys|Manager|__wrap|Secure|Identity' ordinary |
 	grep -Eq ' T (calloc|malloc|realloc|free|_sbrk|snprintf|_write|_read)$' symbols ordinary; then
 	printf 'Unexpected symbols in CMSE test\n' >&2; exit 1
 fi
+python3 "$root/tests/arm_stack/placement.py" "$mode" "$lib"
 if [ "$mode" = concurrent ]; then
 	grep -q ' T mbedtls_ssl_set_hostname$' symbols
 	python3 "$testdir/client.py" --arm --anchors ./peer
