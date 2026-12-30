@@ -7,6 +7,7 @@ namespace keycore {
 // ドライバ、登録台帳、承認元を同じ保護側の単一タスクが排他所有する。
 template<class Driver,class Registry> class RegisteredElement {
 	template<class,class> friend class FidoElement;
+	template<class,class,class,class> friend class ApprovedElement;
 	using Lock=typename Registry::Lock;
 	using Mode=ElementState;
 	Driver& driver_;

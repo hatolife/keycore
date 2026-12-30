@@ -14,14 +14,16 @@ using Byte=std::uint8_t;
 using Clock=std::chrono::steady_clock;
 using Step=AnchorStep;
 enum class Fault {
-	None, NoClient, OtherClient, ForeignClient, ServerPin, ServerName, WrongScope, WrongSession, RequestNumber,
+	None, NoClient, NoKey, OtherClient, ForeignClient, ServerPin, ServerName, WrongScope, WrongSession, RequestNumber,
 	WrongChallenge, WrongEcho, WrongPermit, Short, Extra, Random, ServerRevoked, Lost, ChangedReceipt, Expired, OwnDate, AuthorityDate
 };
 struct Lease {
+	const AnchorScope binding;
+	explicit Lease(const AnchorScope& s=scope):binding(s){}
 	Clock::time_point end=Clock::now()+std::chrono::seconds(6);
 	int* expiry=nullptr;
 	bool active=true;
-	bool operator()(const AnchorScope& s,const AnchorPeer&) const{ return active && s==scope && Clock::now()<end; }
+	bool operator()(const AnchorScope& s,const AnchorPeer&) const{ return active && s==binding && Clock::now()<end; }
 };
 AnchorPeer fingerprint(const char* path){
 	auto* in=std::fopen(path,"r");
@@ -39,9 +41,10 @@ struct Server {
 	SSL_CTX* config=nullptr;
 	SSL* ssl=nullptr;
 	const Fault fault;
+	const AnchorScope binding;
 	Clock::time_point end=Clock::now()+std::chrono::seconds(6);
 	bool ready=false;
-	explicit Server(int fd,Fault f):fault(f){
+	explicit Server(int fd,Fault f,const AnchorScope& s=scope):fault(f),binding(s){
 		config=SSL_CTX_new(TLS_server_method());
 		CHECK(config && SSL_CTX_set_min_proto_version(config,TLS1_2_VERSION) &&
 			SSL_CTX_set_max_proto_version(config,TLS1_2_VERSION) &&
@@ -62,7 +65,7 @@ struct Server {
 			n==hash.size() && hash==fingerprint("registered.crt");
 	}
 	~Server(){ SSL_free(ssl); SSL_CTX_free(config); }
-	bool current(const AnchorScope& s) const{ return ready && s==scope && Clock::now()<end; }
+	bool current(const AnchorScope& s) const{ return ready && s==binding && Clock::now()<end; }
 	bool send(AnchorFrame frame){
 		const auto code=static_cast<Step>(frame[5]);
 		if(code==Step::Challenge && fault==Fault::WrongEcho){ frame[108]^=1; }
@@ -104,6 +107,11 @@ struct Server {
 	}
 };
 
+struct FileIdentity {
+	bool operator()(const std::string& name,mbedtls_pk_context& key,mbedtls_ctr_drbg_context& rng) const{
+		return !mbedtls_pk_parse_keyfile(&key,(name+".key").c_str(),nullptr,mbedtls_ctr_drbg_random,&rng);
+	}
+};
 struct Client {
 	int fd;
 	mbedtls_entropy_context entropy;
@@ -119,7 +127,7 @@ struct Client {
 	static int receive(void* ctx,Byte* data,std::size_t n){
 		return static_cast<int>(::recv(*static_cast<int*>(ctx),data,std::min<std::size_t>(71,n),0));
 	}
-	Client(int socket,Fault fault):fd(socket){
+	template<class Loader> Client(int socket,Fault fault,Loader& select):fd(socket){
 		mbedtls_entropy_init(&entropy); mbedtls_ctr_drbg_init(&rng);
 		mbedtls_ssl_config_init(&config); mbedtls_ssl_init(&ssl);
 		mbedtls_x509_crt_init(&ca); mbedtls_x509_crt_init(&certificate); mbedtls_pk_init(&key);
@@ -137,7 +145,8 @@ struct Client {
 		if(fault!=Fault::NoClient){
 			const std::string name=fault==Fault::OtherClient?"unknown":fault==Fault::ForeignClient?"foreign":"registered";
 			CHECK(!mbedtls_x509_crt_parse_file(&certificate,(name+".crt").c_str()));
-			CHECK(!mbedtls_pk_parse_keyfile(&key,(name+".key").c_str(),nullptr,mbedtls_ctr_drbg_random,&rng));
+			if(!select(name,key,rng)){ return; }
+			CHECK(!mbedtls_pk_check_pair(&certificate.pk,&key,mbedtls_ctr_drbg_random,&rng));
 			CHECK(!mbedtls_ssl_conf_own_cert(&config,&certificate,&key));
 		}
 		CHECK(!mbedtls_ssl_setup(&ssl,&config));

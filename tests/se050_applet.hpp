@@ -52,6 +52,8 @@ struct Applet {
 	Bytes secret,sid=fresh(8),card=fresh(8),context,enc,mac,rmac,chain=Bytes(16);
 	Byte counter=1;
 	Wire wire;
+	// 新しいセッション間で、模擬チップ上のオブジェクトだけを引き継ぐ。
+	Wire* retained=nullptr;
 	unsigned transfers=0,closes=0,oldChecks=0;
 	std::uint32_t principal=profile().identity.principal;
 	bool oldVisible=true;
@@ -153,7 +155,7 @@ struct Applet {
 		}
 		Bytes result(80);
 		std::size_t n=0;
-		CHECK(wire.exchange(cmd.data(),cmd.size(),result.data(),result.size(),n) && n>=2);
+		CHECK((retained?*retained:wire).exchange(cmd.data(),cmd.size(),result.data(),result.size(),n) && n>=2);
 		CHECK(result[n-2]==0x90 && !result[n-1]);
 		result.resize(n-2);
 		return respond(result);

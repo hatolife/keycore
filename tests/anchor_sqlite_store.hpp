@@ -20,7 +20,7 @@ OwnerAnchor value(std::uint32_t r,unsigned tag){
 	OwnerAnchor result; result.revision=r; result.tag.fill(static_cast<std::uint8_t>(tag)); return result;
 }
 const OwnerAnchor first=value(1,1), second=value(2,2);
-bool permit(){ return true; }
+inline bool permit(){ return true; }
 
 struct Db {
 	sqlite3* db=nullptr;
@@ -48,14 +48,14 @@ struct Query {
 };
 
 // localは製造試験時にだけ作成する。未登録の個体・鍵・用途を通常の読取りで初期化しない。
-void manufacture(const std::string& path){
+void manufacture(const std::string& path,const AnchorScope& binding=scope){
 	CHECK(access(path.c_str(),F_OK)!=0);
 	Db db(path,true);
 	db.exec("PRAGMA journal_mode=DELETE");
 	db.exec("CREATE TABLE local(device BLOB,keyid BLOB,generation INTEGER,object INTEGER,purpose INTEGER,"
 		"virgin INTEGER,revision INTEGER,tag BLOB,remaining INTEGER,"
 		"PRIMARY KEY(device,keyid,generation,object,purpose)) STRICT, WITHOUT ROWID");
-	Query row(db,"INSERT INTO local VALUES(?,?,?,?,?,1,0,zeroblob(32),500)",scope);
+	Query row(db,"INSERT INTO local VALUES(?,?,?,?,?,1,0,zeroblob(32),500)",binding);
 	CHECK(sqlite3_step(row.stmt)==SQLITE_DONE);
 }
 

@@ -14,17 +14,7 @@ verify_upstream_checkout "$MBEDTLS_DIR" "$MBEDTLS_REV"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 cd "$work"
-python3 - "$root/tests/test_manager_paired_tls_candidate.py" <<'PY'
-import runpy
-from pathlib import Path
-import sys
-m = runpy.run_path(sys.argv[1])
-root = Path.cwd()
-for ca in ('ca','other-ca'):
-	m['generate_ca'](root,ca)
-for name in ('server','registered','unknown','foreign'):
-	m['generate_leaf'](root,name,'other-ca' if name=='foreign' else 'ca',name=='server')
-PY
+python3 "$root/tests/anchor_tls_credentials.py"
 for cxx in g++ clang++; do
 	"$cxx" -std=c++14 -O1 -Wall -Wextra -Werror -pedantic -fno-omit-frame-pointer -fno-pie -no-pie \
 		-fsanitize=address,undefined -fno-sanitize-recover=all "$root/tests/anchor_wire.cpp" -o wire
