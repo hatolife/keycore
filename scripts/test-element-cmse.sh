@@ -74,7 +74,7 @@ run_suite() (
 			${parser:+"$parser"} ${encoder:+"$encoder"} ${registration:+"$registration"} \
 			"$build/scp03/libnxp_scp03.a" "$build/nxp/libnxp_t1.a" "$evaluation/output/libmbedtls.a" \
 			-Wl,--start-group -lc -lgcc -Wl,--end-group -o secure.elf
-		arm-none-eabi-g++ "$@" "-Wl,--defsym=__trial=$trial,--defsym=__data_start=0x80020000" \
+		arm-none-eabi-g++ "$@" "-Wl,--defsym=__trial=$trial,--defsym=__data_start=0x80021000" \
 			"-T$root/tests/cmse/ns.ld" ns.o public.o secure-api.o -lgcc -o ns.elf
 		arm-none-eabi-nm --defined-only secure-api.o > exported
 		test "$(wc -l < exported)" = "$entries"

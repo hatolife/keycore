@@ -67,9 +67,6 @@ extern "C" void test(){
 	CHECK(trial()>=1 && trial()<=4);
 	CHECK(reinterpret_cast<Word>(_binary_protected_bin_end)-reinterpret_cast<Word>(input)==
 		Header+4+2*(GenerateBytes+SignBytes));
-	reg(0x50080014)=1;
-	installIsolation();
-	reg(0xe002ed08)=0x80000000;
 	auto& p=*new(area) Provision;
 	CHECK(p.start(input) && verifyRequest());
 	const auto* generation=input+Header;

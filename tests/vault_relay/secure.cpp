@@ -57,9 +57,6 @@ TlsProgress secureTlsStep(const TlsFrame& in,TlsFrame& out){
 
 extern "C" volatile Word stack_bottom[4096];
 extern "C" void test(){
-	reg(0x50080014)=1;
-	installIsolation();
-	reg(0xe002ed08)=0x80000000;
 	REQUIRE(!keycore_tls_step(0x80020800,0x80020c00,1024));
 	// この試験に限り、通常側の入口をベクタから選ぶ。試験条件は保護側が指定する。
 	typedef Word (*Entry)(Word) __attribute__((cmse_nonsecure_call));
@@ -68,7 +65,11 @@ extern "C" void test(){
 	REQUIRE(reg(0x80000000)==top);
 	auto* nsStack=reinterpret_cast<volatile Word*>(bottom);
 	for(unsigned i=0;i<2048;++i){ nsStack[i]=0x5566aabbu; }
-	asm volatile("dsb\nisb\nmsr msp_ns, %0\nmsr msplim_ns, %1"::"r"(top),"r"(bottom):"memory");
+	checkStacks(false);
+	// 認証・登録用の先頭1 KiBとアンカー領域直後に番兵を置く。
+	auto* auth=reinterpret_cast<volatile Byte*>(0x80020000);
+	for(unsigned i=0;i<1024;++i){ auth[i]=0x5a; }
+	reg(0x80020600)=0x5555aaaa;
 	// アドレスと長さが正しくても、MPUの許可不足なら保護側の処理まで届かない。
 	auto n=Policy::memory(false);
 	n.regions[0]=Policy::execute(0x80000000,0x80020000);
@@ -113,6 +114,8 @@ extern "C" void test(){
 	report("relay_anchor_calls",trips);
 	report("relay_nested_calls",inside);
 #endif
+	for(unsigned i=0;i<1024;++i){ REQUIRE(auth[i]==0x5a); }
+	REQUIRE(reg(0x80020600)==0x5555aaaa);
 	report("relay_owner",d.user.head.revision);
 	d.~Device();
 	mbedtls_platform_zeroize(state,sizeof state);

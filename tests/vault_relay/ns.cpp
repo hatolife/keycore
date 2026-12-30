@@ -38,7 +38,7 @@ Word anchor_io(Word slot,Word sending,Word count){
 		auto* p=reinterpret_cast<volatile Byte*>(output);
 		for(unsigned i=0;i<1024;++i){ CHECK(p[i]==0xff); }
 	}
-	return bridge(slot,sending,count,reinterpret_cast<Byte*>(0x80020000));
+	return bridge(slot,sending,count,reinterpret_cast<Byte*>(0x80020400));
 }
 }
 #endif

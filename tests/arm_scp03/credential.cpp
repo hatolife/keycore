@@ -109,9 +109,6 @@ alignas(FlowType) static Byte workspace[sizeof(FlowType)];
 extern "C" void test(){
 	const auto n=trial();
 	CHECK(n>=1 && n<=26 && reinterpret_cast<Word>(_binary_protected_bin_end)-reinterpret_cast<Word>(input)==Header+2*Total);
-	reg(0x50080014)=1;
-	installIsolation();
-	reg(0xe002ed08)=0x80000000;
 	auto& p=*new(area) Provision;
 	CHECK(p.start(input));
 	Ledger ledger(p,1);

@@ -28,11 +28,11 @@ for i in $(seq 0 15); do
 done
 for mode in normal deny split readonly layout; do
 	mailbox=0x80010000
-	data=0x80010000
+	data=0x80011000
 	gate_start=0x10010000
 	flags=
 	if [ "$mode" = layout ]; then
-		mailbox=0x80020000; data=0x80020000; gate_start=0x100fffe0; flags=-DKEYCORE_CMSE_LAYOUT=1
+		mailbox=0x80020000; data=0x80021000; gate_start=0x100fffe0; flags=-DKEYCORE_CMSE_LAYOUT=1
 	fi
 	if [ "$mode" = deny ]; then mailbox=0x30000000; flags=-DKEYCORE_CMSE_DENY=1; fi
 	if [ "$mode" = split ]; then flags="-DKEYCORE_CMSE_DENY=1 -DKEYCORE_CMSE_SPLIT=1"; fi
@@ -53,3 +53,31 @@ for mode in normal deny split readonly layout; do
 	printf 'Cortex-M33 CMSE %s PASS\n' "$mode"
 done
 arm-none-eabi-size rp2350.o credential.o gate.o
+split="$root/tests/arm_stack/split.cpp"
+compile_secure "$@" -c "$split" -o split-s.o
+arm-none-eabi-g++ "$@" -c "$split" -o split-ns.o
+for trial in 1 2 3 4 5 6; do
+	compile_secure "$@" "-Wl,--defsym=__trial=$trial,--defsym=__gateway_start=0x100fffe0" \
+		-Wl,--section-start=.gnu.sgstubs=0x100fffe0,--cmse-implib,--out-implib=split-api.o \
+		"-T$test/secure.ld" split-s.o -lc -lgcc -o split-s.elf
+	arm-none-eabi-g++ "$@" "-Wl,--defsym=__trial=$trial,--defsym=__data_start=0x80021000" \
+		"-T$test/ns.ld" split-ns.o split-api.o -lc -lgcc -o split-ns.elf
+	result=0
+	timeout 10 qemu-system-arm -M mps2-an505 -cpu cortex-m33 -display none -serial none -monitor none -nic none \
+		-semihosting-config enable=on,target=native -kernel split-s.elf -device loader,file=split-ns.elf > limits.log 2>&1 || result=$?
+	expected=0
+	case "$trial" in
+		4|6) expected=118 ;;
+		5) expected=117 ;;
+	esac
+	if [ "$result" -ne "$expected" ]; then
+		printf 'Unexpected CMSE stack trial %s result %s\n' "$trial" "$result" >&2; exit 1
+	fi
+	grep -qx "split_trial=$trial" limits.log
+	case "$trial" in
+		1) grep -qx 'split_overflow=0' limits.log ;;
+		2|3) grep -qx "split_overflow=$trial" limits.log ;;
+		*) if grep -q '^split_overflow' limits.log; then exit 1; fi ;;
+	esac
+	printf 'Cortex-M33 CMSE stack %d PASS\n' "$trial"
+done

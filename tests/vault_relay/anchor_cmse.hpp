@@ -5,7 +5,7 @@ namespace {
 Word trips,inside;
 bool inStep=false;
 Word transit(Word slot,bool sending,Word count,Byte* buffer){
-	constexpr Word address=0x80020000,size=512;
+	constexpr Word address=0x80020400,size=512;
 	REQUIRE((slot==1 || slot==2) && count && count<=(sending?size:126u));
 	typedef Word (*Callback)(Word,Word,Word) __attribute__((cmse_nonsecure_call));
 	const auto target=reg(0x80000034);

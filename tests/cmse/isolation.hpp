@@ -72,4 +72,42 @@ void installIsolation(){
 	p.regions[3]=Policy::data(code,top);
 	install(0xe000edd0,s,true); install(0xe002ed90,n,false); install(0xe000ed90,p,false);
 }
+// 試験器のRAM位置に合わせて、保護側16 KiB、通常側8 KiBの下限とMSPを照合する。
+void checkStacks(bool boot){
+#if defined(KEYCORE_CMSE_VAULT)
+	constexpr Word secure=0x100c0000;
+#elif defined(KEYCORE_CMSE_ELEMENT)
+	constexpr Word secure=0x10094000;
+#else
+	constexpr Word secure=0x30008000;
+#endif
+	constexpr Word top=0x80040000,limit=top-(Policy::Top-Policy::NsLimit);
+	constexpr Word bottom=secure-(Policy::Code-Policy::SecureLimit);
+	if(reg(Policy::Flash)!=secure || reg(0x80000000)!=top || reg(0xe002ed08)!=0x80000000){ finish(116); }
+	Word sp,low,control,nsSp,nsLow,nsControl;
+	asm volatile("mrs %0,msp":"=r"(sp));
+	asm volatile("mrs %0,msplim":"=r"(low));
+	asm volatile("mrs %0,control":"=r"(control));
+	asm volatile("mrs %0,msp_ns":"=r"(nsSp));
+	asm volatile("mrs %0,msplim_ns":"=r"(nsLow));
+	asm volatile("mrs %0,control_ns":"=r"(nsControl));
+	if(nsSp!=top || nsLow!=limit){ finish(117); }
+	if(sp>secure || (sp&7) || low!=bottom || sp<bottom+Policy::HandoffReserve){ finish(118); }
+	// 初回は両CONTROLが0。試験用の暗号処理後は浮動小数点の使用履歴を区別する。
+	if(boot?(control || nsControl):((control&~12u) || (nsControl&~4u))){ finish(119); }
 }
+void prepareStacks(){
+	constexpr Word top=0x80040000,limit=top-(Policy::Top-Policy::NsLimit);
+	asm volatile("dsb\n msr msp_ns,%0\n msr msplim_ns,%1\n isb"::"r"(top),"r"(limit):"memory");
+	checkStacks(true);
+}
+}
+#if defined(KEYCORE_CMSE_ELEMENT) || defined(KEYCORE_CMSE_VAULT)
+// 浮動小数点レジスタを使うテスト本体へ入る前に呼ぶ。
+extern "C" void setup_isolation(){
+	reg(0x50080014)=1;
+	installIsolation();
+	reg(0xe002ed08)=0x80000000;
+	prepareStacks();
+}
+#endif

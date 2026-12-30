@@ -35,7 +35,7 @@ void metrics(Word bytes){
 	report("cmse_i2c",bytes);
 }
 void enter(){
-	asm volatile("dsb\nisb\nmsr msp_ns, %0"::"r"(reg(0x80000000)):"memory");
+	checkStacks(false);
 	CHECK(!keycore_assertion_begin(0x80020000,104) && !keycore_assertion_poll(1,0x80020080,73));
 	const auto entry=reinterpret_cast<Entry>(reg(0x80000004)&~1u);
 	entry();

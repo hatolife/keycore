@@ -59,6 +59,9 @@ std::uint32_t securePoll(std::uint32_t ticket,AssertionReply& reply){ if(!callab
 } }
 #ifdef KEYCORE_CMSE_LAYOUT
 #include "isolation.hpp"
+extern "C" __attribute__((naked)) void reset_secure(){
+	asm volatile("ldr r0,=0x30004000\n msr msplim,r0\n isb\n b start_secure");
+}
 #endif
 extern "C" void start_secure(){
 	// 0120のMbed TLSはsoftfpで生成される。Secure側だけでFP命令を許可する。
@@ -99,7 +102,11 @@ extern "C" void start_secure(){
 	reg(0xe002eda0)=0x800100c1;
 	reg(0xe002ed94)=5;
 #endif
+#ifdef KEYCORE_CMSE_LAYOUT
+	prepareStacks();
+#else
 	asm volatile("dsb\nisb\nmsr msp_ns, %0"::"r"(reg(0x80000000)):"memory");
+#endif
 	if(keycore_assertion_begin(0x80010000,104) || keycore_assertion_poll(1,0x80010080,73)){ finish(101); }
 #ifndef KEYCORE_CMSE_DENY
 	callable=true;
@@ -109,5 +116,11 @@ extern "C" void start_secure(){
 	finish(102);
 }
 extern "C" __attribute__((section(".vectors"),used)) const std::uintptr_t vectors[]={
-	0x30008000,(std::uintptr_t)start_secure,(std::uintptr_t)error,(std::uintptr_t)error,
+	0x30008000,
+#ifdef KEYCORE_CMSE_LAYOUT
+	(std::uintptr_t)reset_secure,
+#else
+	(std::uintptr_t)start_secure,
+#endif
+	(std::uintptr_t)error,(std::uintptr_t)error,
 	(std::uintptr_t)error,(std::uintptr_t)error,(std::uintptr_t)error,(std::uintptr_t)error};

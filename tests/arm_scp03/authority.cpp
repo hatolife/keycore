@@ -74,9 +74,6 @@ alignas(FlowType) static Byte workspace[sizeof(FlowType)];
 extern "C" void test(){
 	CHECK(trial()>=1 && trial()<=18);
 	CHECK(reinterpret_cast<Word>(_binary_protected_bin_end)-reinterpret_cast<Word>(input)==Header+4+2*(GenerateBytes+SignBytes));
-	reg(0x50080014)=1;
-	installIsolation();
-	reg(0xe002ed08)=0x80000000;
 	const Requests req{input+SealedBytes};
 	auto& p=*new(area) Provision;
 	CHECK(p.start(input));
