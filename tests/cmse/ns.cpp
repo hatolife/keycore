@@ -1,6 +1,9 @@
 #include "../../keycore/platform/rp2350/cmse_assertion.h"
 #include "exit.hpp"
 
+#ifdef KEYCORE_CMSE_ELEMENT
+extern "C" const std::uint8_t _binary_public_bin_start[],__trial[];
+#endif
 namespace {
 #ifdef KEYCORE_CMSE_LAYOUT
 constexpr std::uint32_t input=0x80020000,top=0x80040000;
@@ -24,7 +27,12 @@ extern "C" void start_ns(){
 	finish(0);
 #endif
 	for(unsigned i=0;i<104;++i){ request[i]=0; }
+#ifdef KEYCORE_CMSE_ELEMENT
+	request[0]=1; request[1]=1; request[67]=1; request[71]=7;
+	for(unsigned i=0;i<32;++i){ request[3+i]=0x34; request[35+i]=0x12; request[72+i]=0x56; }
+#else
 	request[0]=1; request[1]=1; request[3]=4; request[35]=5; request[67]=1; request[72]=6;
+#endif
 	for(unsigned i=0;i<74;++i){ reply[i]=0xff; }
 	asm volatile("svc 0":::"memory");
 	const std::uint32_t bad[]={0,0x30000000,0x10010000,0x80000000,0xfffffffc,input+1,output+1};
@@ -62,9 +70,16 @@ extern "C" void start_ns(){
 		expect(keycore_assertion_poll(ticket,output,73)==1,13);
 		for(unsigned i=0;i<73;++i){ expect(reply[i]==0,14); }
 	}
+#ifdef KEYCORE_CMSE_ELEMENT
+	const bool success=reinterpret_cast<std::uintptr_t>(__trial)==1;
+	expect(keycore_assertion_poll(ticket,output,73)==(success?2u:0u),15);
+	for(unsigned i=0;i<73;++i){ expect(reply[i]==(success?_binary_public_bin_start[i]:0),16); }
+	expect(reply[73]==0xff,17);
+#else
 	expect(keycore_assertion_poll(ticket,output,73)==2,15);
 	expect(reply[0]==1 && reply[1]==0xa5 && reply[73]==0xff,16);
 	for(unsigned i=2;i<73;++i){ expect(reply[i]==0,17); }
+#endif
 	expect(!keycore_assertion_poll(ticket,output,73),18);
 	for(unsigned i=0;i<73;++i){ expect(reply[i]==0,19); }
 	expect(reply[73]==0xff && !keycore_assertion_begin(input,104),20);

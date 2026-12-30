@@ -90,4 +90,5 @@ if "$run_scp03"; then
 	timeout 120 qemu-system-arm -M mps2-an505 -cpu cortex-m33 -display none -serial none -monitor none -nic none \
 		-semihosting-config enable=on,target=native -kernel test.elf
 	printf 'AN505 NXP T=1 / AESKey / FIDO operation and key change PASS\n'
+	sh "$root/scripts/test-element-cmse.sh" "$root" "$evaluation"
 fi

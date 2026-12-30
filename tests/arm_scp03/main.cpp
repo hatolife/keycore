@@ -4,6 +4,7 @@
 #define REQUIRE CHECK
 #include "../arm_common/pool.hpp"
 #include "../element_change_steps.hpp"
+#include "trace_port.hpp"
 
 extern "C" const std::uint8_t _binary_fixture_bin_start[],_binary_fixture_bin_end[];
 extern "C" volatile std::uint32_t stack_bottom[4096];
@@ -27,44 +28,6 @@ ElementHash digest(Byte flags){
 	std::copy_n(fixture+SealedBytes+24,expected.size(),expected.begin());
 	return expected;
 }
-// ホストの一時鍵で生成した1回分の応答だけを返す。全出力バイトと転送方向を照合する。
-struct Port {
-	Word now=0xffff0000,offset=0,pulses=0,limit=ClockCount;
-	const Byte* trace=fixture+Header;
-	bool halted=true,poweredUp=false,ready=false,done=false,lose=false;
-	Byte value=0;
-	bool owner() const{ return true; }
-	Word us(){ return now+=10; }
-	void isolate(){ halted=true; done=false; ready=false; }
-	void powerDown(){ poweredUp=false; ++pulses; }
-	void releaseEnable(){ poweredUp=true; }
-	bool powered() const{ return poweredUp; }
-	bool linesHigh() const{ return true; }
-	void releaseReset(){ halted=false; }
-	bool resetDone() const{ return true; }
-	bool configure(){ return true; }
-	bool active() const{ return !halted; }
-	bool configured() const{ return !halted; }
-	bool fault() const{ return false; }
-	bool stopped() const{ return done; }
-	bool idle() const{ return true; }
-	bool available() const{ return ready; }
-	bool writable() const{ return !halted; }
-	Byte read(){ CHECK(ready); ready=false; return value; }
-	void acknowledgeStop(){ CHECK(done); done=false; }
-	void command(bool input,Byte data,bool last){
-		CHECK(!halted && !ready && !done && offset<limit);
-		const auto* next=trace+offset*2;
-		CHECK(next[0]==(input?1:0));
-		if(input){
-			value=next[1];
-			if(lose && offset==limit-1){ value^=1; }
-			ready=true;
-		}else{ CHECK(data==next[1]); }
-		++offset; done=last;
-	}
-};
-
 bool evaluate(bool lose,Word failAt,ElementChannel* saved=nullptr){
 	allocs=deny=0;
 	Control control; DeviceKeys keys;
@@ -79,7 +42,7 @@ bool evaluate(bool lose,Word failAt,ElementChannel* saved=nullptr){
 		return true;
 	};
 	Port port; Authority authority;
-	port.lose=lose;
+	port.lose=lose; port.trace=fixture+Header; port.limit=ClockCount;
 	Se050T1Element<Port> access(port);
 	const bool ok=useRegistered(keys,control,control.registration,fixture,access,authority,rng,saved);
 	CHECK(port.halted && !port.poweredUp && !pool.live);

@@ -55,7 +55,15 @@ void installIsolation(){
 	constexpr Word code=0x80000000,data=0x80020000,top=0x80040000;
 	s.regions[0]={code,(top-32u)|1u};
 	n.regions[0]=Policy::execute(code,data); n.regions[1]=Policy::data(data,top);
-	p.regions[2]=Policy::data(0x30000000,0x30008000); p.regions[3]=Policy::data(code,top);
+#ifdef KEYCORE_CMSE_ELEMENT
+	// AN505のSecureバンクに置く作業領域を実行不可とし、SG用の32 Bを別に区切る。
+	p.regions[1]=Policy::execute(Policy::Flash,0x10080000);
+	p.regions[2]=Policy::data(0x10080000,0x10094000);
+	p.regions[7]=Policy::execute(Policy::Gate,Policy::Gate+32);
+#else
+	p.regions[2]=Policy::data(0x30000000,0x30008000);
+#endif
+	p.regions[3]=Policy::data(code,top);
 	install(0xe000edd0,s,true); install(0xe002ed90,n,false); install(0xe000ed90,p,false);
 }
 }
