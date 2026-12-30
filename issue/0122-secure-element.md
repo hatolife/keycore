@@ -98,3 +98,7 @@ Pythonの独立実装、GCC/ClangのASan・UBSan、Mbed TLS、OpenSSL模擬チ�
 ## 2026-12-30 所有者記録と保管庫の相互TLS
 
 [端末の相互TLS用の試験鍵処理](../tests/anchor_tls_identity.hpp)を0096の保管庫と共通化。GCC・ClangでNXP SCP03、模擬チップ、相互TLSとSQLiteの再接続・失効・確定応答消失を再確認。M33の4構成とSecure Gateway全16試験も再実行し合格。実媒体の独立性、実機の同時接続は未確認。
+
+## 2026-12-30 署名要求の照合
+
+[0129](0129-assertion-authority.md)で保護側の要求判定を固定試験値から分離し、独立した署名カウンターの評価を進める。個体ごとの登録、S5、実際の保護通信・操作承認を省略しない。製品への接続は未承認。
