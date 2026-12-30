@@ -10,6 +10,7 @@ import struct
 import subprocess
 
 import check_rp2350_ram
+import rp2350_stack
 
 elf_size = importlib.import_module('elf-size')
 BASE = elf_size.FLASH_BASE
@@ -245,22 +246,26 @@ def verify(run, mode, board='pico2',*,ram=False):
 	lines = (run/'firmware.nm').read_text().splitlines()
 	if lines!=subprocess.check_output(['arm-none-eabi-nm','-n',elf_path],text=True).splitlines():
 		raise ValueError('Stale firmware symbol table')
-	sizes = check_rp2350_ram.check(lines, (32768,8192,16384))
+	sizes = check_rp2350_ram.check(lines, (32768,16384,16384))
 	if sizes['heap'] != report['linker_ram']['heap_address_span_bytes']:
 		raise ValueError('ELF and nm heap boundaries disagree')
 	verify_symbols(lines, mode,board,ram=ram)
-	verify_build(json.loads((build/'compile_commands.json').read_text()),board,ram=ram)
+	commands = json.loads((build/'compile_commands.json').read_text())
+	verify_build(commands,board,ram=ram)
+	rp2350_stack.check_options(commands)
 	verify_calls(elf_path,board,ram=ram)
 	symbols = subprocess.check_output(['arm-none-eabi-nm','-S',elf_path],text=True).splitlines()
 	verify_usb_defaults(symbols,elf,mode)
+	pages = b''.join(uf2[i+32:i+288] for i in range(512,len(uf2),512))
+	guards = rp2350_stack.inspect(elf_path,pages,symbols)
 	if board==FG16:
-		verify_xip_symbols(symbols,b''.join(uf2[i+32:i+288] for i in range(512,len(uf2),512)),FG16_USB)
+		verify_xip_symbols(symbols,pages,FG16_USB)
 	verify_info(subprocess.check_output(['picotool','info','-a',uf2_path], text=True),board,ram=ram,mode=mode)
 	frames = json.loads((run/'stack-usage.json').read_text())
 	if frames['unbounded_dynamic_frames'] or not frames['frames'] or max(f['bytes'] for f in frames['frames']) >= 8192:
 		raise ValueError('Review unbounded or oversized stack frames')
 	return {'board':board,'mode':'sss44-ram' if ram else mode,'evaluation_only':True,'secure_boot':False,
-		'firmware_page_bytes':used,'firmware_limit_bytes':BUDGET,'e10_absolute_page':hex(e10),
+		'stack_guards':guards,'firmware_page_bytes':used,'firmware_limit_bytes':BUDGET,'e10_absolute_page':hex(e10),
 		'uf2_sha256':hashlib.sha256(uf2).hexdigest(), 'elf_sha256':hashlib.sha256(elf).hexdigest(),
 		'largest_reported_frame_bytes':max(f['bytes'] for f in frames['frames']), 'elf':report}
 

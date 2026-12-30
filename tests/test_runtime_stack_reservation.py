@@ -35,9 +35,10 @@ class StackReservationTest(unittest.TestCase):
 	def test_pico2(self):
 		source=SOURCE.replace('256k','512k').replace('0x20040000','0x20080000').replace('0x20041000','0x20081000')
 		result=MODULE.reserve(source,pico2=True)
-		self.assertIn('LENGTH = 496k',result)
-		self.assertIn('ASSERT(__StackOneBottom == 0x2007c000',result)
-		self.assertIn('ASSERT(__StackBottom == 0x20080000 && __StackTop == 0x20082000',result)
+		self.assertIn('LENGTH = 488k',result)
+		self.assertIn('SCRATCH_Y(rwx) : ORIGIN = 0x2007e000, LENGTH = 16k',result)
+		self.assertIn('ASSERT(__StackOneBottom == 0x2007a000',result)
+		self.assertIn('ASSERT(__StackBottom == 0x2007e000 && __StackTop == 0x20082000',result)
 		with self.assertRaises(ValueError): MODULE.reserve(SOURCE,pico2=True)
 		with self.assertRaises(ValueError): MODULE.reserve(source)
 

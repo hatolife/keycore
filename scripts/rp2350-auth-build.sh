@@ -26,7 +26,7 @@ python3 scripts/stage-runtime-oom.py "$stage" --recoverable
 python3 scripts/stage-runtime-tinycbor.py "$stage"
 python3 scripts/stage_pico2.py "$stage" --board "$board" $ram
 python3 scripts/reserve-runtime-stack.py --pico2 "$PICO_SDK_PATH/src/rp2_common/pico_crt0/rp2350/memmap_default.ld" "$run/stack.ld"
-flags='-DPICO_STACK_SIZE=8192 -DPICO_CORE1_STACK_SIZE=16384'
+flags='-DPICO_STACK_SIZE=16384 -DPICO_CORE1_STACK_SIZE=16384 -DPICO_USE_STACK_GUARDS=1'
 # 作業コピーの名前と日時で同じUF2の内容が変わらないようにする。
 : "${SOURCE_DATE_EPOCH:=$(git log -1 --format=%ct -- keycore scripts)}"
 case "$SOURCE_DATE_EPOCH" in ''|*[!0-9]*) printf 'Invalid SOURCE_DATE_EPOCH\n' >&2; exit 2 ;; esac
@@ -40,7 +40,7 @@ cmake -S "$stage" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT
 	-DKEYCORE_ROOT="$root/keycore" -DKEYCORE_RUNTIME_LINKER="$run/stack.ld"
 cmake --build "$build"
 arm-none-eabi-nm -n "$build/pico_fido.elf" > "$run/firmware.nm"
-python3 scripts/check_rp2350_ram.py "$run/firmware.nm" --minimum 32768 8192 16384
+python3 scripts/check_rp2350_ram.py "$run/firmware.nm" --minimum 32768 16384 16384
 python3 scripts/stack-usage.py "$build" --output "$run/stack-usage.json"
 python3 scripts/check_pico2.py "$run" "$mode" --board "$board" $ram
 # 全検査に合格した組だけを一意の場所にまとめる。通常版にも他の試行にも上書きしない。

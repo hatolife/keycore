@@ -177,10 +177,11 @@ def require_runtime_stacks(report, *, pico2=False):
 	if layout['status'] != 'available' or report['other_allocated_sections']:
 		raise ValueError('Runtime stack evaluation requires a supported ELF layout')
 	top = PICO2_RAM_END if pico2 else RAM_END
-	expected = {'__HeapLimit': hex(top-24576), '__StackOneBottom': hex(top-24576), '__StackOneTop': hex(top-8192),
-		'__StackBottom': hex(top-8192), '__StackTop': hex(top)}
+	core0 = 16384 if pico2 else 8192
+	expected = {'__HeapLimit': hex(top-core0-16384), '__StackOneBottom': hex(top-core0-16384),
+		'__StackOneTop': hex(top-core0), '__StackBottom': hex(top-core0), '__StackTop': hex(top)}
 	if any(layout['symbols'].get(name) != value for name, value in expected.items()):
-		raise ValueError('Runtime stack evaluation requires core0=8KiB and core1=16KiB reservations')
+		raise ValueError(f'Runtime stack evaluation requires core0={core0//1024}KiB and core1=16KiB reservations')
 	if layout['heap_address_span_bytes'] <= 0:
 		raise ValueError('Runtime stack evaluation requires a nonempty heap address span')
 
