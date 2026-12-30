@@ -14,6 +14,7 @@ void error(){ finish(100); }
 }
 
 #if __ARM_FEATURE_CMSE & 2
+#include "../../keycore/platform/rp2350/cmse_access.hpp"
 #include "../../keycore/platform/rp2350/assertion_gateway.hpp"
 #include "../../keycore/auth/element/credential_reply.hpp"
 #include "../../keycore/platform/rp2350/tls_frame.hpp"
@@ -26,11 +27,16 @@ volatile Word& reg(Word addr){ return *reinterpret_cast<volatile Word*>(addr); }
 namespace {
 volatile Word visited;
 volatile bool active;
+using keycore::rp2350::cmse_access::Window;
+using keycore::rp2350::cmse_access::Service;
 typedef Word (*Entry)() __attribute__((cmse_nonsecure_call));
+typedef Word (*Operate)(Word) __attribute__((cmse_nonsecure_call));
 bool service(Word port){
 	if(active){ finish(110+port); }
 	if(trial()!=1 || visited>=12 || port!=visited%4){ finish(120+port); }
 	active=true;
+	Window other(port==3?Service::Fido:Service::Tls);
+	if(other){ finish(108); }
 	// 通常側へ通信を依頼している間に、同じ入口と他の全入口を呼ぶ。
 	const auto callback=reinterpret_cast<Entry>(reg(0x80000034)&~1u);
 	if(callback()!=Stamp){ finish(101); }
@@ -78,8 +84,14 @@ extern "C" void start_secure(){
 	prepareStacks();
 	visited=0; active=false;
 	for(Word p=0x8003e000;p<0x80040000;p+=4){ reg(p)=Stamp; }
-	const auto entry=reinterpret_cast<Entry>(reg(0x80000004)&~1u);
-	if(entry()!=Stamp || active || visited!=(trial()==1?12u:0u)){ finish(106); }
+	const auto entry=reinterpret_cast<Operate>(reg(0x80000004)&~1u);
+	if(Window(Service::Closed) || Window(static_cast<Service>(255)) || entry(12)!=Stamp){ finish(109); }
+	for(Word step=0;step<(trial()==1?12u:4u);++step){
+		const auto service=step%4==3?Service::Tls:Service::Fido;
+		Window grant(service);
+		if(!grant || Window(service) || entry(step)!=Stamp || active){ finish(106); }
+	}
+	if(entry(12)!=Stamp || visited!=(trial()==1?12u:0u)){ finish(106); }
 	checkStacks(false);
 	const Word s=used(0x30004000,0x30008000),n=used(0x8003e000,0x80040000);
 	if(!s || !n || s>14336 || n>6144){ finish(107); }
@@ -123,27 +135,28 @@ Word callback(){
 }
 }
 extern "C" void svc(){ reject(); }
-extern "C" Word start_ns(){
+extern "C" Word start_ns(Word step){
 	fill();
+	if(step==12){ reject(); return Stamp; }
+	const Word i=step%4;
+	// 通常側が入口を選び直しても、保護側が選択していない処理には進めない。
+	for(Word other=0;other<4;++other){
+		if((i==3)==(other==3)){ continue; }
+		if(invoke(other)){ finish(60+other); }
+		verify();
+	}
 	if(trial()==2){
 		// 両シンボルを通常側の書込み可能な別の区画へ移したリンクも拒否する。
-		for(unsigned i=0;i<4;++i){
-			if(invoke(i,i==3?Word(-2048):1024)){ finish(30+i); }
-			verify();
-		}
+		if(invoke(i,i==3?Word(-2048):1024)){ finish(30+i); }
+		verify();
 		return Stamp;
 	}
 	asm volatile("svc 0":::"memory");
-	for(unsigned phase=0;phase<3;++phase){
-		for(unsigned i=0;i<4;++i){
-			fill();
-			if(invoke(i,1)){ finish(40+i); }
-			verify();
-			const bool ok=phase!=1;
-			if(invoke(i)!=(ok?(i?2u:Token):0u)){ finish(50+i); }
-			verify(i,ok);
-		}
-	}
+	if(invoke(i,1)){ finish(40+i); }
+	verify();
+	const bool ok=step/4!=1;
+	if(invoke(i)!=(ok?(i?2u:Token):0u)){ finish(50+i); }
+	verify(i,ok);
 	return Stamp;
 }
 extern "C" __attribute__((section(".vectors"),used)) const std::uintptr_t vectors[]={

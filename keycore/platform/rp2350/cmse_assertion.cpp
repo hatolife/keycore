@@ -14,7 +14,7 @@ volatile std::uint8_t* checked(std::uint32_t address,std::uint32_t size,bool wri
 extern "C" __attribute__((cmse_nonsecure_entry)) std::uint32_t keycore_assertion_begin(
 		std::uint32_t address,std::uint32_t bytes){
 	if(!cmse_nonsecure_caller()){ return 0; }
-	cmse_access::Entry entry;
+	cmse_access::Entry entry(cmse_access::Service::Fido);
 	if(!entry){ return 0; }
 	const auto* input=checked(address,bytes,false);
 	if(!input){ return 0; }
@@ -27,7 +27,7 @@ extern "C" __attribute__((cmse_nonsecure_entry)) std::uint32_t keycore_assertion
 extern "C" __attribute__((cmse_nonsecure_entry)) std::uint32_t keycore_assertion_poll(
 		std::uint32_t ticket,std::uint32_t address,std::uint32_t bytes){
 	if(!cmse_nonsecure_caller()){ return 0; }
-	cmse_access::Entry entry;
+	cmse_access::Entry entry(cmse_access::Service::Fido);
 	if(!entry || !checked(address,bytes,true)){ return 0; }
 	AssertionReply reply{};
 	cmse_access::Clear<AssertionReply> wipe(reply);

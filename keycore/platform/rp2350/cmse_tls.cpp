@@ -26,7 +26,7 @@ volatile Byte* region(Word address,bool write){
 
 extern "C" __attribute__((cmse_nonsecure_entry)) std::uint32_t keycore_tls_step(Word in,Word out,Word size){
 	if(!cmse_nonsecure_caller()){ return 0; }
-	cmse_access::Entry entry;
+	cmse_access::Entry entry(cmse_access::Service::Tls);
 	if(!entry || size!=sizeof(TlsFrame)){ return 0; }
 	const auto* source=region(in,false);
 	if(!source || !region(out,true)){ return 0; }

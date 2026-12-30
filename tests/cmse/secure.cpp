@@ -1,5 +1,6 @@
 #include "../../keycore/platform/rp2350/assertion_gateway.hpp"
 #include "../../keycore/platform/rp2350/cmse_assertion.h"
+#include "../../keycore/platform/rp2350/cmse_access.hpp"
 #include "exit.hpp"
 
 namespace {
@@ -112,6 +113,8 @@ extern "C" void start_secure(){
 	callable=true;
 #endif
 	const auto entry=reinterpret_cast<Entry>(reg(0x80000004)&~1u);
+	cmse_access::Window grant(cmse_access::Service::Fido);
+	if(!grant){ finish(105); }
 	entry();
 	finish(102);
 }

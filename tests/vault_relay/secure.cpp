@@ -1,5 +1,6 @@
 #include "../arm_vault/fixture.hpp"
 #include "../../keycore/platform/rp2350/cmse_tls.h"
+#include "../../keycore/platform/rp2350/cmse_access.hpp"
 #include <mbedtls/platform_time.h>
 
 #undef REQUIRE
@@ -61,6 +62,11 @@ extern "C" void test(){
 	// この試験に限り、通常側の入口をベクタから選ぶ。試験条件は保護側が指定する。
 	typedef Word (*Entry)(Word) __attribute__((cmse_nonsecure_call));
 	auto entry=reinterpret_cast<Entry>(reg(0x80000004)&~1u);
+	auto relay=[&](Word trial){
+		cmse_access::Window grant(cmse_access::Service::Tls);
+		REQUIRE(grant);
+		return entry(trial);
+	};
 	constexpr Word bottom=0x8003e000,top=0x80040000;
 	REQUIRE(reg(0x80000000)==top);
 	auto* nsStack=reinterpret_cast<volatile Word*>(bottom);
@@ -78,12 +84,12 @@ extern "C" void test(){
 	n.regions[4].base|=4;
 	n.regions[5]=Policy::data(0x80021000,top);
 	install(0xe002ed90,n,false);
-	REQUIRE(!entry(0) && !idleCalls);
+	REQUIRE(!relay(0) && !idleCalls);
 	n.regions[1]=Policy::data(0x80020000,0x80020be0);
 	n.regions[4]=Policy::data(0x80020c00,top);
 	n.regions[5]={};
 	install(0xe002ed90,n,false);
-	REQUIRE(!entry(0) && !idleCalls);
+	REQUIRE(!relay(0) && !idleCalls);
 	n.regions[1]=Policy::data(0x80020000,top);
 	n.regions[4]={};
 	install(0xe002ed90,n,false);
@@ -104,13 +110,13 @@ extern "C" void test(){
 	for(Word n=d.first();n<=Trials;++n){
 		active=new(session) Session(d,n);
 		REQUIRE(active->start()==(n!=NoTime));
-		const auto done=entry(n);
+		const auto done=relay(n);
 		REQUIRE(done==active->complete);
 		active->verify();
 		closeSession(baseline);
 	}
 #ifdef KEYCORE_VAULT_RELAY_ANCHORS
-	REQUIRE(trips>inside && inside && idleCalls==1);
+	REQUIRE(trips>inside && inside && !idleCalls);
 	report("relay_anchor_calls",trips);
 	report("relay_nested_calls",inside);
 #endif

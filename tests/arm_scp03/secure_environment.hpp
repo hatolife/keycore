@@ -7,6 +7,7 @@
 #include "../element_cmse.hpp"
 #include "trace_port.hpp"
 #include "../../keycore/platform/rp2350/cmse_assertion.h"
+#include "../../keycore/platform/rp2350/cmse_access.hpp"
 
 extern "C" const std::uint8_t _binary_protected_bin_start[],_binary_protected_bin_end[],__trial[];
 extern "C" volatile std::uint32_t stack_bottom[4096];
@@ -38,6 +39,8 @@ void enter(){
 	checkStacks(false);
 	CHECK(!keycore_assertion_begin(0x80020000,104) && !keycore_assertion_poll(1,0x80020080,73));
 	const auto entry=reinterpret_cast<Entry>(reg(0x80000004)&~1u);
+	cmse_access::Window grant(cmse_access::Service::Fido);
+	CHECK(grant);
 	entry();
 	finish(104);
 }

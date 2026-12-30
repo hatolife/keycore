@@ -39,7 +39,7 @@ for mode in normal deny split readonly layout; do
 	if [ "$mode" = deny ]; then mailbox=0x30000000; flags=-DKEYCORE_CMSE_DENY=1; fi
 	if [ "$mode" = split ]; then flags="-DKEYCORE_CMSE_DENY=1 -DKEYCORE_CMSE_SPLIT=1"; fi
 	if [ "$mode" = readonly ]; then flags="-DKEYCORE_CMSE_DENY=1 -DKEYCORE_CMSE_READONLY=1"; fi
-	compile_secure "$@" $flags "-Wl,--defsym=__gateway_start=$gate_start" "-T$test/secure.ld" -Wl,--section-start=.gnu.sgstubs=$gate_start,--cmse-implib,--out-implib=secure-api.o \
+	compile_secure "$@" $flags -DKEYCORE_CMSE_AN505_TEST=1 "-Wl,--defsym=__gateway_start=$gate_start" "-T$test/secure.ld" -Wl,--section-start=.gnu.sgstubs=$gate_start,--cmse-implib,--out-implib=secure-api.o \
 		"-Wl,--defsym=__keycore_ns_mailbox=$mailbox" "$test/secure.cpp" "$object" "$run/output/libmbedtls.a" \
 		-Wl,--start-group -lc -lgcc -Wl,--end-group -o secure.elf
 	arm-none-eabi-g++ "$@" $flags "-Wl,--defsym=__data_start=$data" "-T$test/ns.ld" "$test/ns.cpp" secure-api.o -lgcc -o ns.elf

@@ -29,6 +29,28 @@ inline bool eligible(){
 	return ipsr==0 && !(control&3u);
 }
 
+// 1回のSG呼出しを終えても、保護側が選んだ処理を通常側から切り替えさせない。
+enum class Service : std::uint8_t { Closed, Fido, Tls };
+class Window {
+	static volatile Service& current(){
+		static volatile Service selected=Service::Closed;
+		return selected;
+	}
+	bool acquired_;
+public:
+	explicit Window(Service requested):acquired_((requested==Service::Fido || requested==Service::Tls) &&
+		eligible() && current()==Service::Closed){
+		if(acquired_){ current()=requested; asm volatile("":::"memory"); }
+	}
+	Window(const Window&)=delete;
+	Window& operator=(const Window&)=delete;
+	~Window(){ if(acquired_){ asm volatile("":::"memory"); current()=Service::Closed; } }
+	explicit operator bool() const{ return acquired_; }
+	static bool permits(Service requested){
+		return (requested==Service::Fido || requested==Service::Tls) && current()==requested;
+	}
+};
+
 class Entry {
 	static volatile bool& busy(){
 		// ヘッダーで定義した外部リンケージのinline関数なので全翻訳単位で1個を共有する。
@@ -37,7 +59,7 @@ class Entry {
 	}
 	bool acquired_;
 public:
-	Entry():acquired_(eligible() && !busy()){
+	explicit Entry(Service service):acquired_(eligible() && Window::permits(service) && !busy()){
 		if(acquired_){ busy()=true; asm volatile("":::"memory"); }
 	}
 	Entry(const Entry&)=delete;

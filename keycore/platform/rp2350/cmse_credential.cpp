@@ -17,7 +17,7 @@ volatile Byte* output(Word address,Word bytes){ return cmse_access::checked(addr
 
 extern "C" __attribute__((cmse_nonsecure_entry)) Word keycore_credential_poll(Word ticket,Word address,Word bytes){
 	if(!cmse_nonsecure_caller()){ return 0; }
-	cmse_access::Entry entry;
+	cmse_access::Entry entry(cmse_access::Service::Fido);
 	if(!entry || !output(address,bytes)){ return 0; }
 	keycore::CredentialReply reply{};
 	cmse_access::Clear<keycore::CredentialReply> wipe(reply);

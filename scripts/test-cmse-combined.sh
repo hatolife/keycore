@@ -30,7 +30,7 @@ for role in assertion credential tls; do
 	secure "$@" -DKEYCORE_CMSE_AN505_TEST=1 -c "$platform/cmse_$role.cpp" -o "$role.o"
 	secure "$@" -DPICO_RP2350=1 -c "$platform/cmse_$role.cpp" -o "rp2350-$role.o"
 done
-secure "$@" -c "$test/combined.cpp" -o service.o
+secure "$@" -DKEYCORE_CMSE_AN505_TEST=1 -c "$test/combined.cpp" -o service.o
 arm-none-eabi-g++ "$@" -c "$test/combined.cpp" -o ns.o
 for trial in 1 2; do
 	key=0x80020000
@@ -66,6 +66,7 @@ for trial in 1 2; do
 	test "$(grep -c '[[:space:]]sg$' veneers)" -eq 4
 	arm-none-eabi-nm --defined-only secure.elf > symbols
 	test "$(grep -c 'cmse_access5Entry4busyEvE4held$' symbols)" -eq 1
+	test "$(grep -c 'cmse_access6Window7currentEvE8selected$' symbols)" -eq 1
 	arm-none-eabi-size secure.elf ns.elf
 	result=0
 	timeout 15 qemu-system-arm -M mps2-an505 -cpu cortex-m33 -display none -serial none -monitor none -nic none \

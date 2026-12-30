@@ -30,7 +30,7 @@ Word anchor_io(Word slot,Word sending,Word count){
 		auto& reply=*reinterpret_cast<TlsFrame*>(output);
 		reply.fill(0xff);
 		CHECK(!keycore_tls_step(input,output,sizeof(TlsFrame)));
-		for(auto byte:reply){ CHECK(!byte); }
+		for(auto byte:reply){ CHECK(byte==0xff); }
 	}
 	if(relaying){
 		// HTTPSを処理中の通常側からの再入。処理中の出力には触れられない。
