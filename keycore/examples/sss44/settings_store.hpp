@@ -93,6 +93,11 @@ public:
 	bool ready() const{ return booted_ && source_!=Source::Invalid && !port_.faulted() && !service_.faulted(); }
 	bool pending() const{ return plan_!=Plan::None; }
 	Source source() const{ return ready()?source_:Source::Invalid; }
+	// ボードが停止区間の内側で最後に照合する。新しい予約や承認は生成しない。
+	bool finalCheck(Request request,const HistoryLayout& layout) const{
+		return busy_ && ready() && !canceled_ && request==request_ && service_.pending() &&
+			port_.finalLayout(layout) && map_.matches(captured_);
+	}
 	Word revision() const{ return ready()?revision_:0; }
 	Limits limits() const{ return ready()?limits_:Limits{0,0}; }
 	// 設定HIDからは確定済みのメタデータだけを返す。呼出し元でBasicと接続を再検査する。

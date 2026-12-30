@@ -23,12 +23,15 @@ async function run(){
 	const end=once(sim,'exit');
 	const out=sim.stdout[Symbol.asyncIterator]();
 	const seen=new Set();
+	const history=process.argv[3]==='--history';
 	let pending=false;
 	const c=api.connect({
 		opened:true,
 		async sendFeatureReport(id,packet){
 			assert.equal(id,0);assert.equal(packet.length,16);assert(!pending);
-			pending=true;seen.add(packet[1]);sim.stdin.write(packet);
+			pending=true;seen.add(packet[1]);
+			if(history)sim.stdin.write('H');
+			sim.stdin.write(packet);
 		},
 		async receiveFeatureReport(id){
 			assert.equal(id,0);assert(pending);
@@ -46,7 +49,8 @@ async function run(){
 		assert.deepEqual((await c.gesture(1)).keys,[12,17]);
 		const start=await c.read();
 		assert.equal(start.board,0x46473136);assert.equal(start.layers,5);assert.equal(start.keys,44);
-		assert.equal(await c.historyInfo(),null);
+		if(history)assert.equal((await c.historyInfo()).source,1);
+		else assert.equal(await c.historyInfo(),null);
 		await c.write(43,4,[87,0,0,0],start);
 		assert.deepEqual(await c.get(43,4,5),[87,0,0,0]);
 		const m=await c.read();
@@ -59,7 +63,49 @@ async function run(){
 		const image=api.encodeDance(records,actual);assert.equal(image.length,1040);
 		await c.applyDance(image,actual);
 		assert.deepEqual(await c.readDance(actual),image);
-		await assert.rejects(c.saveReceipt(9,start.board,1),e=>e.saveCode===3);
+		if(history){
+			const commit=async(token,expected,command=null)=>{
+				if(command){
+					await c.bulkRequest(27);
+					for(let off=0;off<48;off+=8)await c.bulkRequest(28,off,command.slice(off,off+8));
+				}
+				assert.equal(await c.saveReceipt(9,start.board,token,command?2:1),1);
+				assert.equal((await c.approval()).waiting,true);
+				assert.equal(await c.saveReceipt(10,start.board,token),1);
+				// 試験機の走査用入力。HIDパケットでは承認させない。
+				sim.stdin.write('P');
+				for(let i=0;i<110;i++){
+					const state=await c.saveReceipt(10,start.board,token);
+					if(state!==1){assert.equal(state,expected);return;}
+				}
+				assert.fail('save did not finish');
+			};
+			await commit(1,2);
+			sim.stdin.write('R');
+			assert.deepEqual((await c.read()).actions,updated);
+			assert.deepEqual(await c.readDance(actual),image);
+			await commit(2,3);
+			await c.write(43,4,[88,0,0,0],actual);
+			await commit(3,2);
+			const h=await c.historyInfo();
+			assert.deepEqual([h.source,h.revision,h.historyCount,h.profileCount],[3,2,1,1]);
+			const name=new TextEncoder().encode('評価プロファイル');
+			const cmd=new Uint8Array(48);
+			cmd.set([2,0,0,0,2,name.length,0,0,1]);cmd.set(name,16);
+			await commit(4,2,cmd);
+			const rows=await c.historyEntries(await c.historyInfo());
+			assert.equal(rows[2].name,'評価プロファイル');
+			cmd.fill(0);cmd.set([3,0,0,0,4,0,0,0,2]);
+			await commit(5,2,cmd);
+			assert.deepEqual((await c.read()).actions,updated);
+			cmd.fill(0);cmd.set([4,0,0,0,3,0,0,0,3]);
+			await commit(6,2,cmd);
+			sim.stdin.write('R');
+			assert.deepEqual(await c.get(43,4,5),[88,0,0,0]);
+			assert.deepEqual(await c.readDance(actual),image);
+			assert.equal((await c.historyInfo()).revision,5);
+			for(const op of [10,21,22,27,28])assert(seen.has(op));
+		}else await assert.rejects(c.saveReceipt(9,start.board,1),e=>e.saveCode===3);
 		await c.request(18);assert(!(await c.approval()).basic);
 		await assert.rejects(c.read(),e=>e.code===4);
 		for(const op of [1,2,3,4,5,6,7,9,11,12,13,14,15,17,18,19,20])assert(seen.has(op));
@@ -68,6 +114,6 @@ async function run(){
 		const [code,signal]=await end;
 		assert.equal(signal,null);assert.equal(code,0);
 	}
-	console.log('FG16 WebHID / C++ 220 actions, 32 dance entries, lock and readback PASS');
+	console.log(history?'FG16 WebHID / C++ history approval, save, restart, named profile and restore PASS':'FG16 WebHID / C++ 220 actions, 32 dance entries, lock and readback PASS');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

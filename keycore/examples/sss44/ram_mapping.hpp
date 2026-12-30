@@ -56,6 +56,7 @@ public:
 	bool idle() const{
 		return !inFlight_ && !queue_.front() && engine_.idle() && !layers_.activeLayer() && current()==keycore::Report{};
 	}
+	bool transferActive() const{ return feature_.active(); }
 	void reset(){ feature_.reset(); }
 	void usb(std::uint32_t now){
 		reset(); engine_.cancelAll(now);

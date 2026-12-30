@@ -5,6 +5,7 @@
 namespace sss44 {
 // USB、設定、認証承認、左右走査はコア0の同一タスクから直列に呼ぶ。
 template<class Port> class RamKeyboard {
+	template<class,class> friend class SettingsKeyboard;
 	using State=keycore::SplitReleaseState;
 	keycore::SplitBusMaster<Count,Port> bus_;
 	Scanner scan_;

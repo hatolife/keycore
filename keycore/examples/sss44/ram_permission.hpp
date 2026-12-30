@@ -32,6 +32,7 @@ public:
 };
 
 class RamPermission {
+	friend class SettingsAccess;
 	static constexpr std::uint32_t WaitMs=30000;
 	keycore::ManagerAccess access_{{true,false,false,keycore::ManagerTransport::ConfigHid}};
 	keycore::ConfigGesture entry_{Entry,LocalMask};
@@ -70,7 +71,13 @@ public:
 			if(local.keys()[i]){ stable|=1u<<i; }
 		}
 		const auto& spec=basic()?Edit:Entry;
+#if defined(KEYCORE_FG16_HISTORY_EVALUATION) && KEYCORE_FG16_HISTORY_EVALUATION
+		// 0128の模擬保存の待機中だけ、編集とは別に新しい物理操作を走査する。
+		const bool eligible=trusted && usb_ && quiet &&
+			(!editing_ || edit_.saveState()==keycore::ConfigSaveApproval::Waiting);
+#else
 		const bool eligible=trusted && usb_ && quiet && !editing_;
+#endif
 		const auto suppress=capture_.sample(now,spec,eligible,raw,stable,local.released());
 		// 出力済みの押下や操作中の設定変更から権限を発行しない。
 		if(!eligible || ((raw|stable)&~suppress)){ entry_.reset(); edit_.interruptGesture(); }

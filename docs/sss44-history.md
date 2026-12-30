@@ -49,3 +49,22 @@ Arm GNU ToolchainとQEMUの `mps2-an505` で起動、保存、改名を伴う複
 [共通形式](../keycore/modules/storage_journal/history_hid_protocol.hpp)をSS44とSSS44で使う。op20は確定状態、op21は指定版の項目、op22は名前の8 Bずつの断片を返す。応答に採用前の編集結果を含めない。[Pythonの履歴照会](../tools/history_diagnostic.py)の `HistoryDiagnosticClient` はSS44を既定に保つ。FG16評価では作成時にキーワード引数 `board=FG16` を指定する。接続先のBoard IDの照合とセッション検査は省略しない。0126・0127はop20〜22非対応。
 
 編集要求48 Bは履歴改訂番号、編集内容、対象ID、必要なら削除IDやUTF-8の名称を固定する。上限変更では削除する項目を最大10件まで指定する。受付時にRAMに複製してから、承認・通信完了後に確定内容を読み出し、現在の画像、保護状態、変更後の容量を再検証する。診断情報だけで設定の一致や物理的な永続化は証明できない。
+
+## 物理承認と通信完了
+
+[SettingsKeyboard](../keycore/examples/sss44/settings_keyboard.hpp)は試験用の左側で、0127の走査、分割通信、設定HID、物理承認と共通の保存処理を使う。右側は入力専用。以下の仕様は模擬機での試験に限る。
+
+1. 左の物理位置0と5でBasicを選び、30秒以内に12と17で編集を許可する。各操作は直前に全解放し、150 ms以内にそろえ、安定した状態で3秒保持し、離す。編集の有効期間は5分。
+2. RAM試験適用を読み戻し、採用する場合だけ[設定HID](configuration.md)のop9で新しい番号を指定する。通常のフラグは1。従来の0でも番号の再利用は不可。履歴操作はop27、op28を6回、op9のフラグ2の順に送る。op29は編集要求の組立てを中止する。保存予約後は別の要求に切り替えない。
+3. **予約後にもう一度、左の12と17を押して離す。** 予約前の操作、入れ替えた論理キーや子側の操作は使えない。編集許可も予約の30秒も延長しない。保存予約中は、新しい物理承認を待つ間のFIDO開始で予約を失効させる。承認を取得した保存の実行中はFIDO開始を拒否する。FIDO承認は左18で別に扱う。
+4. op10は同じ接続の同じ番号だけを照会する。設定インターフェースの16 B Featureについて、SETのOUTとINステータス、GETのINとOUTステータス、割込みで観測したSETUP番号と接続世代を照合する。新しいSETUPで直前の完了を失効させる。Pendingを返したop9またはop10の完了を消費してから、外側タスクで1段階だけ実行する。
+5. 変更ありなら準備1、消去5、本文79、コミット前の比較20、確定1の計106段階。通常の分割通信の応答待ちの間は保留する。生入力、入力処理や送信の残り、権限・接続・時計の異常があれば停止する。op18は明示ロック。結果が不明なときは自動再送せず再起動して確認する。
+
+[停止区間](../keycore/examples/sss44/settings_device.hpp)で共有mutex、認証側の停止、core 1、DMA、割込み、RAM上の処理、XIP、USB、入力の証拠を要求する。直前に配置、対象、承認、転送とRAM画像を再確認する。停止・再開の証拠は試験用であり、実際のFlash処理中のXIP停止や復帰、片側の走査停止時間、再開後のUSBと左右通信を検証していない。実機の走査が5 ms以上途切れ得るため、実Flashを接続する前に最長停止時間と期限を両立させる必要がある。
+
+```sh
+cmake --build build/sss44-history-release --target keycore_sss44_settings_tests keycore_sss44_ram_tests
+ctest --test-dir build/sss44-history-release --output-on-failure --no-tests=error -R '^sss44_(settings|history|history_client|history_web|ram|online)$'
+```
+
+6件すべてを実行するには構成時からNode.jsとPython 3が必要。WebHID試験は[オンライン設定画面](../configurator/online.html)のクライアントを直接呼び出す。画面ではFG16の保存を許可しない。試験専用の走査と再起動の指示はHIDパケットと分離している。Arm試験は実機用マクロ、0127のマクロ、履歴評価指定なしでの結合を拒否することも確認する。

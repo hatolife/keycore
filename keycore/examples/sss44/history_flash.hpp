@@ -77,6 +77,10 @@ public:
 		return !fault_;
 	}
 	bool faulted() const{ return fault_; }
+	bool finalLayout(const Layout& e) const{
+		return acquired_ && writing_ && used_ && !fault_ && e.valid() &&
+			e.firmwareEnd==firmwareEnd_ && e.stagingStart==stagingStart_;
+	}
 	void enableStep(bool write){ writing_=write; }
 	std::size_t capacity(){ Layout e; return observe(e)?e.capacity:0; }
 	bool layouts(keycore::FlashLayout& old,keycore::FlashLayout& next){

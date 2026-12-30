@@ -28,7 +28,7 @@ public:
 	explicit HistoryMapping(RamMapping& current):current_(current),runtime_(*this,current.dynamic_){}
 	HistoryMapping(const HistoryMapping&)=delete;
 	HistoryMapping& operator=(const HistoryMapping&)=delete;
-	bool idle() const{ return current_.idle() && !current_.feature_.active(); }
+	bool idle() const{ return current_.idle() && !current_.transferActive(); }
 	Codec codec() const{ return Codec(current_.dynamic_); }
 	bool capture(Legacy& scratch,Image& out) const{
 		return idle() && runtime_.capture(scratch,out);
