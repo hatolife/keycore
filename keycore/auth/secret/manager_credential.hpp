@@ -35,7 +35,13 @@ template<class Rng> bool createManagerCredential(ManagerCredential& out,std::uin
 	using namespace manager_credential_detail;
 	if(wrapping){ wrapping->clear(); }
 	if(!validPassword(password,size) || !generation || iterations<ManagerKdfMin || iterations>ManagerKdfMax){ return false; }
-	ManagerCredential candidate{}; candidate.version=1; candidate.generation=generation; candidate.iterations=iterations;
+	// 登録候補の照合値は検証済みの出力にだけ残す。KDFの途中失敗でも作業用コピーを消去する。
+	struct Draft {
+		ManagerCredential value{};
+		~Draft(){ mbedtls_platform_zeroize(&value,sizeof value); }
+	} scratch;
+	auto& candidate=scratch.value;
+	candidate.version=1; candidate.generation=generation; candidate.iterations=iterations;
 	if(!rng(candidate.salt.data(),candidate.salt.size()) || !valid(candidate)){ return false; }
 	SecretBuffer<32> material;
 	if(!root(candidate,password,size,material) || !expand(material,"KeyCore/Manager/v1/verify",candidate.verifier.data())){ return false; }

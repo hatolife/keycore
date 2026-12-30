@@ -10,7 +10,7 @@ verify_upstream_checkout "$MBEDTLS_DIR" "$MBEDTLS_REV"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 for cxx in g++ clang++; do
-	for test in vault_password large_vault; do
+	for test in vault_owner vault_password large_vault; do
 		"$cxx" -O1 -std=c++14 -Wall -Wextra -Werror -pedantic -fno-omit-frame-pointer -fno-pie -no-pie \
 			-fsanitize=address,undefined -fno-sanitize-recover=all -I"$MBEDTLS_DIR/include" -I"$root/keycore/include" \
 			"$root/tests/$test.cpp" "$MBEDCRYPTO_LIB" -o "$work/test"

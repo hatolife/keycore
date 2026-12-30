@@ -85,15 +85,17 @@ class DeviceKeys {
 		state_=State::Ready;
 		return ok;
 	}
+	bool matchesLog(const AnchorScope& scope) const{
+		return scope.valid() && scope.purpose!=AnchorPurpose::Firmware && scope.device==identity_.device &&
+			scope.key==identity_.key && scope.generation==identity_.generation;
+	}
 	bool mac(const AnchorScope& scope,const Byte* data,std::size_t size,Byte* out){
 		if(!out){ return false; }
 		std::fill_n(out,32,0);
 		if(!begin()){ return false; }
 		Key key,tag;
 		// 起動後の個体鍵で起動可否を決める記録には署名しない。
-		const bool ok=data && size && scope.valid() && scope.purpose!=AnchorPurpose::Firmware &&
-			scope.device==identity_.device && scope.key==identity_.key &&
-			scope.generation==identity_.generation &&
+		const bool ok=data && size && matchesLog(scope) &&
 			derive(key,master_,Use::Log,scope.device,scope.object,scope.generation,static_cast<Byte>(scope.purpose)) &&
 			!mbedtls_md_hmac(sha(),key.data(),key.size(),data,size,tag.data()) && present(tag);
 		if(!end(ok)){ return false; }
@@ -196,6 +198,9 @@ public:
 		const AnchorScope scope_;
 	public:
 		LogAuth(DeviceKeys& keys,const AnchorScope& scope):keys_(keys),scope_(scope){}
+		bool bound() const{
+			return keys_.state_==State::Ready && keys_.matchesLog(scope_);
+		}
 		bool mac(const Byte* data,std::size_t size,Byte* out){ return keys_.mac(scope_,data,size,out); }
 	};
 };
