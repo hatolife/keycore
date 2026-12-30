@@ -75,7 +75,7 @@ __attribute__((noinline)) bool exerciseRegistered(Se050P256<Se050AesSession>& ch
 // 製造登録時とは別の台帳インスタンスで開き、ローカルの転送用画像には依存しない。
 template<class Port,class Rng>
 bool useRegistered(DeviceKeys& keys,Control& control,const Se050Registration& record,const Byte* input,
-		Se050T1Element<Port>& access,Authority& policy,Rng& rng){
+		Se050T1Element<Port>& access,Authority& policy,Rng& rng,ElementChannel* saved=nullptr){
 	const auto scope=elementScope(input);
 	Nonces random;
 	Protection auth(keys,scope,random);
@@ -92,6 +92,8 @@ bool useRegistered(DeviceKeys& keys,Control& control,const Se050Registration& re
 	auto visit=[&](auto& channel){
 		return exerciseRegistered(channel,policy,reg,remote);
 	};
-	return reg.evaluate(access,control,rng,visit);
+	if(!reg.evaluate(access,control,rng,visit)){ return false; }
+	if(saved){ *saved=remote; }
+	return true;
 }
 }

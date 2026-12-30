@@ -330,6 +330,36 @@ void interruption(const Byte* input){
 	d.chip.after=[&](unsigned at){ if(at==9){ d.channel.current=false; } };
 	CHECK(a.sign(h)==R::Fault && d.chip.signCount==1 && a.absent());
 }
+// 未確定の生成・削除も1件として扱う。空になってからの交代でも次のオブジェクト番号を戻さない。
+void rotation(const Byte* input){
+	for(unsigned phase=0;phase<4;++phase){
+		Device d(input); d.enrolled();
+		Session a(d);
+		if(phase==0){ d.channel.after=2; }
+		if(phase==2){ d.channel.after=4; }
+		const auto generated=a.generate();
+		CHECK(generated==(phase==0?R::Fault:R::Created));
+		if(phase>=2){ CHECK(a.remove(a.active())==(phase==2?R::Fault:R::Deleted)); }
+		auto id=profile().identity;
+		++id.principal; ++id.epoch;
+		SecretBuffer<16> secret;
+		std::copy_n(input+SealedBytes,16,secret.data());
+		secret.data()[1]^=1;
+		Se050Registration next;
+		CHECK(Link::protect(d.keys,next,id,profile().version,secret,d.random));
+		Registry reg(d.flash,d.auth,d.channel,d.scope,d.fresh(),profile().identity);
+		CHECK(reg.open() && reg.phase()==ElementChange::Active);
+		const auto ops=d.flash.operations;
+		unsigned calls=0;
+		auto permit=[&](ElementStep step,const auto& from,const auto& to){
+			++calls;
+			return step==ElementStep::Prepare && from==d.control.registration && to==next;
+		};
+		CHECK(reg.prepareReplacement(next,permit)==(phase==3));
+		if(phase!=3){ CHECK(!calls && d.flash.operations==ops && reg.phase()==ElementChange::Active); }
+		else{ CHECK(calls && reg.phase()==ElementChange::Proving); }
+	}
+}
 void exhaustion(const Byte* input){
 	for(bool deletion:{false,true}){
 		Device d(input); d.enrolled(); Session a(d);
@@ -345,6 +375,6 @@ int main(){
 	SecretBuffer<SealedBytes+16> input;
 	CHECK(std::cin.read(reinterpret_cast<char*>(input.data()),input.size()) && std::cin.peek()==EOF);
 	bounds(input.data()); cuts(input.data()); loss(input.data()); exhaustion(input.data());
-	capacity(input.data()); interruption(input.data());
-	std::cout<<"Element registry: 1536 mutations, 28 flash cuts, 8 CAS losses, response loss, 8 slots, RNG failure and exhaustion PASS\n";
+	capacity(input.data()); interruption(input.data()); rotation(input.data());
+	std::cout<<"Element registry: 1536 mutations, 28 flash cuts, 8 CAS losses, response loss, 8 slots, rotation eligibility, RNG failure and exhaustion PASS\n";
 }

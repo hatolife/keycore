@@ -2,6 +2,7 @@
 #include "device_keys.hpp"
 #include "../../auth/element/element_registry.hpp"
 #include "se050_t1_element.hpp"
+#include <mbedtls/constant_time.h>
 
 namespace keycore { namespace rp2350 {
 // 0122。通信認証用の16 B、チップIDの18 B、アプレット版の7 Bを一緒に保護する。
@@ -38,12 +39,20 @@ template<class Rng> class DeviceKeys::ElementLog {
 	}
 	VaultDataBinding binding() const{ return {scope_.device,scope_.object,scope_.generation}; }
 	// 製造登録・交代時には封印を確認する。平文はこの処理から返さない。
-	bool authentic(const Registration& r){
-		SecretBuffer<41> record;
+	bool verify(const Registration& r,SecretBuffer<41>& record){
 		return r.stored() && bound(scope_) && r.identity.board==scope_.device &&
 			keys_.open(record,r.binding(),r.image,Use::Se050) && vault_data_detail::nonzero(record.data(),16) &&
 			std::equal(r.identity.chip.begin(),r.identity.chip.end(),record.data()+16) &&
 			std::equal(r.version.begin(),r.version.end(),record.data()+34);
+	}
+	bool authentic(const Registration& r){
+		SecretBuffer<41> record;
+		return verify(r,record);
+	}
+	bool distinct(const Registration& old,const Registration& next){
+		// 封印のnonceや世代だけを変更した同一鍵の再登録を拒否する。
+		SecretBuffer<41> a,b;
+		return verify(old,a) && verify(next,b) && mbedtls_ct_memcmp(a.data(),b.data(),16)!=0;
 	}
 	template<class Port,class Monitor,class Random,class Visit>
 	bool connect(Se050T1Element<Port>& bus,const Registration& r,Monitor& monitor,Random& rng,Visit visit){

@@ -1,11 +1,14 @@
 #pragma once
 #include "es256_verify.hpp"
+#include "se050.hpp"
 #include "../secret/independent_anchor.hpp"
 #include "../secret/manager_vault_data.hpp"
 
 namespace keycore {
 // 0122。未確認の生成・削除を登録済みと区別する。実際のチップ容量は別途確認する。
 enum class ElementState:std::uint8_t { Empty, Creating, Active, Deleting };
+enum class ElementChange:std::uint8_t { Active, Proving, Retiring, Blocked };
+enum class ElementStep { Prepare, Activate, Finish };
 enum class ElementRecovery { Blocked, Absent, Orphaned, NeedsApproval };
 template<class Backend,class Auth,class Channel> class ElementRegistry {
 	template<class,class> friend class RegisteredElement;
@@ -87,13 +90,31 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 		std::copy(h.key.credential.begin(),h.key.credential.end(),p+39);
 		std::copy(h.point.begin(),h.point.end(),p+71);
 	}
+	static bool successor(const Registration& old,const Registration& next){
+		const auto& a=old.identity;
+		const auto& b=next.identity;
+		return old.stored() && next.stored() && a.board==b.board && a.chip==b.chip && old.version==next.version &&
+			(a.principal&0xffffu)!=0xffffu && b.principal==a.principal+1 && a.epoch!=UINT32_MAX && b.epoch==a.epoch+1;
+	}
+	static bool vacant(const Payload& p){
+		return std::all_of(p.data()+Header,p.data()+Size,[](Byte b){ return !b; });
+	}
 	bool valid(const Payload& payload) const{
 		const auto expected=header();
 		if(!std::equal(expected.begin(),expected.begin()+6,payload.data()) ||
 			!std::equal(expected.begin()+8,expected.end(),payload.data()+8)){ return false; }
 		const auto active=registration(payload.data()+Primary);
-		if(!(active.identity==identity_) || !active.stored() ||
-			!std::all_of(payload.data()+Phase,payload.data()+Header,[](Byte b){ return !b; })){ return false; }
+		if(!(active.identity==identity_) || !active.stored()){ return false; }
+		const auto mode=static_cast<ElementChange>(payload.data()[Phase]);
+		const auto* end=payload.data()+Header;
+		if(!std::all_of(payload.data()+Alternate+RegistrationSize,end,[](Byte b){ return !b; })){ return false; }
+		if(mode!=ElementChange::Active){
+			if(!vacant(payload)){ return false; }
+			const auto other=registration(payload.data()+Alternate);
+			return (mode==ElementChange::Proving && successor(active,other)) ||
+				(mode==ElementChange::Retiring && successor(other,active));
+		}
+		if(!std::all_of(payload.data()+Alternate,end,[](Byte b){ return !b; })){ return false; }
 		const auto last=get(payload.data()+6,2);
 		for(unsigned i=0;i<Count;++i){
 			const auto* p=entry(payload,i);
@@ -213,6 +234,71 @@ public:
 		ready_=log_.load(sealed_.bytes)==OwnerLogState::Ready && auth_.recover(image_,sealed_) && valid(image_);
 		if(!ready_){ image_.clear(); }
 		return ready_;
+	}
+	// 準備中・旧主体の廃止待ちは通常の接続を認めない。状態問合せ自体も最新性を検査する。
+	ElementChange phase(){
+		if(busy_ || lease_){ return ElementChange::Blocked; }
+		Lock lock(busy_);
+		return current()?static_cast<ElementChange>(image_.data()[Phase]):ElementChange::Blocked;
+	}
+	// 新旧の通信主体、手順、現在の製造権限と独立した物理承認を、保護側の監視元で毎回照合する。
+	// 認証主体を参照するオブジェクトは移行できない。空き枠だけの台帳で採番を維持して進める。
+	template<class Guard> bool prepareReplacement(const Registration& proposal,Guard& guard){
+		if(busy_ || lease_ || !steady()){ return false; }
+		Lock lock(busy_);
+		const auto next=proposal;
+		if(!current() || !anchor_.hasCommitCapacity(3) || !vacant(image_)){ return false; }
+		const auto old=registration(image_.data()+Primary);
+		auto approved=[&](){ return guard(ElementStep::Prepare,old,next); };
+		if(!successor(old,next) || !approved() || !auth_.distinct(old,next) || !current() ||
+			!anchor_.hasCommitCapacity(3) || !approved()){ return false; }
+		image_.data()[Phase]=static_cast<Byte>(ElementChange::Proving);
+		encodeRegistration(image_.data()+Alternate,next);
+		return save(Check(approved));
+	}
+	// 新主体での相互認証、版と個体の再確認を毎段階で要求する。通信鍵の投入・削除は行わない。
+	// Finishでは監視元が廃止を別途確認する。存在照会だけでは読取り制限と実際の廃止を区別できない。
+	template<class Port,class Guard,class Random>
+	bool advance(ElementStep step,Port& bus,Guard& guard,Random& rng){
+		if(busy_ || lease_ || !ready_ || (step!=ElementStep::Activate && step!=ElementStep::Finish)){ return false; }
+		Lock lock(busy_);
+		const bool activate=step==ElementStep::Activate;
+		const auto required=activate?ElementChange::Proving:ElementChange::Retiring;
+		const unsigned budget=activate?2:1;
+		if(!current() || image_.data()[Phase]!=static_cast<Byte>(required) ||
+			!anchor_.hasCommitCapacity(budget) || !vacant(image_)){ return false; }
+		const auto old=registration(image_.data()+(activate?Primary:Alternate));
+		const auto next=registration(image_.data()+(activate?Alternate:Primary));
+		struct Permit {
+			Guard& guard;
+			const ElementStep step;
+			const Registration& old;
+			const Registration& next;
+			bool stopped=false;
+			bool operator()(){
+				if(!stopped && !guard(step,old,next)){ stopped=true; }
+				return !stopped;
+			}
+			bool current(const Registration& r){
+				if(!(r==next)){ stopped=true; }
+				return (*this)();
+			}
+		} approved{guard,step,old,next};
+		auto verify=[&](auto& driver){
+			Se050Capacity capacity;
+			return driver.probe(capacity) && approved() && (activate || driver.absent(old.identity.principal));
+		};
+		if(!successor(old,next) || !approved() || !auth_.connect(bus,next,approved,rng,verify) ||
+			!current() || !anchor_.hasCommitCapacity(budget) || !approved()){ return false; }
+		if(activate){
+			identity_=next.identity;
+			encodeRegistration(image_.data()+Primary,next);
+			encodeRegistration(image_.data()+Alternate,old);
+			image_.data()[Phase]=static_cast<Byte>(ElementChange::Retiring);
+		}else{
+			std::fill(image_.data()+Phase,image_.data()+Header,0);
+		}
+		return save(Check(approved));
 	}
 	// 署名用の接続に外部の登録画像を渡さない。通信中は世代・失効の監視を継続する。
 	// 監視元は独立した排他所有を保証し、権限喪失を再接続まで保持する。

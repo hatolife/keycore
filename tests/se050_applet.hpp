@@ -52,7 +52,9 @@ struct Applet {
 	Bytes secret,sid=fresh(8),card=fresh(8),context,enc,mac,rmac,chain=Bytes(16);
 	Byte counter=1;
 	Wire wire;
-	unsigned transfers=0,closes=0;
+	unsigned transfers=0,closes=0,oldChecks=0;
+	std::uint32_t principal=profile().identity.principal;
+	bool oldVisible=true;
 	bool online=true,wrongChip=false;
 	std::function<bool(unsigned,Bytes&)> filter;
 	explicit Applet(const Source& src):secret(src.secret){}
@@ -111,7 +113,7 @@ struct Applet {
 	}
 	Bytes evaluate(const Bytes& request){
 		if(transfers==1){
-			CHECK((request==Bytes{0x80,4,0,0x1b,6,0x41,4,0x4b,0x41,0,1,12}));
+			CHECK((request==Bytes{0x80,4,0,0x1b,6,0x41,4,0x4b,0x41,Byte(principal>>8),Byte(principal),12}));
 			Bytes out{0x41,8}; extend(out,sid); extend(out,{0x90,0}); return out;
 		}
 		CHECK(request.size()>=23 && request.size()==request[4]+6u && request.back()==0);
@@ -144,6 +146,10 @@ struct Applet {
 			out.insert(out.end(),uid.begin(),uid.end());
 			if(wrongChip){ out.back()^=1; }
 			return respond(out);
+		}
+		if(principal==0x4b410002 && cmd==Bytes{0x80,4,0,0x27,6,0x41,4,0x4b,0x41,0,1,0}){
+			++oldChecks;
+			return respond({0x41,1,static_cast<Byte>(oldVisible?1:2)});
 		}
 		Bytes result(80);
 		std::size_t n=0;

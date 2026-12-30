@@ -81,7 +81,7 @@ if "$run_scp03"; then
 		-Wl,--start-group -lc -lgcc -Wl,--end-group -o test.elf
 	arm-none-eabi-size -A test.elf | grep -E '^\.(text|bss|data|stack)'
 	arm-none-eabi-nm --defined-only test.elf > test.symbols
-	for symbol in __wrap_calloc __wrap_free mbedtls_ecdsa_read_signature mbedtls_ecp_check_pubkey mbedtls_hkdf_expand mbedtls_gcm_auth_decrypt nxScp03_AuthenticateChannel phNxpEseProto7816_Transceive; do
+	for symbol in __wrap_calloc __wrap_free mbedtls_ecdsa_read_signature mbedtls_ecp_check_pubkey mbedtls_ct_memcmp mbedtls_hkdf_expand mbedtls_gcm_auth_decrypt nxScp03_AuthenticateChannel phNxpEseProto7816_Transceive; do
 		grep -q " T $symbol$" test.symbols || { printf 'Missing %s\n' "$symbol" >&2; exit 1; }
 	done
 	if grep -Eq ' T (calloc|free|malloc|_sbrk|mbedtls_ecdsa_sign|mbedtls_ecp_gen_key|mbedtls_pk_parse_key)$' test.symbols; then
@@ -89,5 +89,5 @@ if "$run_scp03"; then
 	fi
 	timeout 120 qemu-system-arm -M mps2-an505 -cpu cortex-m33 -display none -serial none -monitor none -nic none \
 		-semihosting-config enable=on,target=native -kernel test.elf
-	printf 'AN505 NXP T=1 / AESKey / FIDO operation PASS\n'
+	printf 'AN505 NXP T=1 / AESKey / FIDO operation and key change PASS\n'
 fi

@@ -3,7 +3,7 @@
 #define CHECK(x) do { if(!(x)){ report("failed_check",__LINE__); finish(1); } }while(false)
 #define REQUIRE CHECK
 #include "../arm_common/pool.hpp"
-#include "../element_steps.hpp"
+#include "../element_change_steps.hpp"
 
 extern "C" const std::uint8_t _binary_fixture_bin_start[],_binary_fixture_bin_end[];
 extern "C" volatile std::uint32_t stack_bottom[4096];
@@ -16,8 +16,9 @@ extern "C" void* __wrap_calloc(std::size_t count,std::size_t n){
 }
 extern "C" void __wrap_free(void* p){ if(p){ pool.release(p); } }
 
-constexpr std::size_t ClockCount=1668;
+constexpr std::size_t ClockCount=1668,RotationCount=1532;
 constexpr std::size_t Header=SealedBytes+24+32;
+constexpr std::size_t FixtureBytes=Header+2*ClockCount+Se050Registration{}.image.bytes.size()+3*(24+2)+2*RotationCount;
 const auto* const fixture=_binary_fixture_bin_start;
 
 ElementHash digest(Byte flags){
@@ -28,7 +29,8 @@ ElementHash digest(Byte flags){
 }
 // ホストの一時鍵で生成した1回分の応答だけを返す。全出力バイトと転送方向を照合する。
 struct Port {
-	Word now=0xffff0000,offset=0,pulses=0;
+	Word now=0xffff0000,offset=0,pulses=0,limit=ClockCount;
+	const Byte* trace=fixture+Header;
 	bool halted=true,poweredUp=false,ready=false,done=false,lose=false;
 	Byte value=0;
 	bool owner() const{ return true; }
@@ -51,19 +53,19 @@ struct Port {
 	Byte read(){ CHECK(ready); ready=false; return value; }
 	void acknowledgeStop(){ CHECK(done); done=false; }
 	void command(bool input,Byte data,bool last){
-		CHECK(!halted && !ready && !done && offset<ClockCount);
-		const auto* next=fixture+Header+offset*2;
+		CHECK(!halted && !ready && !done && offset<limit);
+		const auto* next=trace+offset*2;
 		CHECK(next[0]==(input?1:0));
 		if(input){
 			value=next[1];
-			if(lose && offset==ClockCount-1){ value^=1; }
+			if(lose && offset==limit-1){ value^=1; }
 			ready=true;
 		}else{ CHECK(data==next[1]); }
 		++offset; done=last;
 	}
 };
 
-bool evaluate(bool lose,Word failAt){
+bool evaluate(bool lose,Word failAt,ElementChannel* saved=nullptr){
 	allocs=deny=0;
 	Control control; DeviceKeys keys;
 	CHECK(startDevice(fixture,keys,control) && !pool.live);
@@ -79,7 +81,7 @@ bool evaluate(bool lose,Word failAt){
 	Port port; Authority authority;
 	port.lose=lose;
 	Se050T1Element<Port> access(port);
-	const bool ok=useRegistered(keys,control,control.registration,fixture,access,authority,rng);
+	const bool ok=useRegistered(keys,control,control.registration,fixture,access,authority,rng,saved);
 	CHECK(port.halted && !port.poweredUp && !pool.live);
 	if(fresh){ CHECK(failAt && !port.pulses && !port.offset); }
 	else{ CHECK(port.pulses==2); }
@@ -87,10 +89,45 @@ bool evaluate(bool lose,Word failAt){
 	if(!failAt){ CHECK(port.offset==ClockCount); }
 	return ok;
 }
+[[gnu::noinline]] Word rotate(ElementChannel& remote){
+	Control control; DeviceKeys keys;
+	CHECK(startDevice(fixture,keys,control) && !pool.live);
+	auto next=successor();
+	const auto* cursor=fixture+Header+ClockCount*2;
+	const auto* const end=fixture+FixtureBytes;
+	CHECK(static_cast<std::size_t>(end-cursor)>=next.image.bytes.size());
+	std::copy_n(cursor,next.image.bytes.size(),next.image.bytes.begin());
+	cursor+=next.image.bytes.size();
+	Word total=0;
+	for(unsigned i=0;i<4;++i){
+		Port port;
+		port.limit=0;
+		const auto* random=cursor;
+		if(i){
+			CHECK(end-cursor>=26);
+			port.limit=cursor[24]+(Word(cursor[25])<<8);
+			cursor+=26;
+			CHECK(port.limit && port.limit<1000 && static_cast<Word>(end-cursor)>=2*port.limit);
+			port.trace=cursor;
+			cursor+=2*port.limit;
+		}
+		unsigned calls=0;
+		auto rng=[&](Byte* out,std::size_t n){
+			CHECK(i && !calls++ && n==24);
+			std::copy_n(random,n,out); return true;
+		};
+		CHECK(changeStep(i,keys,remote,fixture,control.registration,next,port,rng));
+		CHECK(port.offset==port.limit && port.halted && !port.poweredUp && !pool.live && calls==(i?1u:0u));
+		CHECK(std::all_of(pool.heap,pool.heap+sizeof(pool.heap),[](Byte b){ return !b; }));
+		total+=port.offset;
+	}
+	CHECK(end==cursor && total==RotationCount && remote.head.revision==8);
+	return total;
+}
 }
 
 extern "C" void test(){
-	CHECK(reinterpret_cast<std::uintptr_t>(_binary_fixture_bin_end)-reinterpret_cast<std::uintptr_t>(fixture)==Header+ClockCount*2);
+	CHECK(reinterpret_cast<std::uintptr_t>(_binary_fixture_bin_end)-reinterpret_cast<std::uintptr_t>(fixture)==FixtureBytes);
 	CHECK(evaluate(false,0));
 	const Word successCalls=allocs;
 	CHECK(successCalls>20 && pool.allocations==successCalls);
@@ -101,7 +138,12 @@ extern "C" void test(){
 		CHECK(!evaluate(false,i));
 		CHECK(!evaluate(false,beforeHandshake+i));
 	}
-	CHECK(evaluate(false,0));
+	ElementChannel remote;
+	CHECK(evaluate(false,0,&remote));
+	const auto prior=allocs;
+	const auto changeBytes=rotate(remote);
+	report("rotation_bytes",changeBytes);
+	report("rotation_calls",allocs-prior);
 	Word untouched=0;
 	while(untouched<4096 && stack_bottom[untouched]==0xaabbccdd){ ++untouched; }
 	const Word stack=(4096-untouched)*sizeof(Word);

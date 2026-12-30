@@ -19,6 +19,7 @@ struct Se050Capacity {
 template<class Wire> class Se050P256 {
 	template<class,class> friend class FidoElement;
 	template<class,class> friend class RegisteredElement;
+	template<class,class,class> friend class ElementRegistry;
 	Wire& wire_;
 	const Se050Profile profile_;
 	bool attempted_=false, ready_=false, failed_=false, full_=true;

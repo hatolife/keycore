@@ -1,6 +1,7 @@
 #include "se050_applet.hpp"
 #include "se050_t1_peer.hpp"
 #include "element_steps.hpp"
+#include "se050_rotation.hpp"
 #include <type_traits>
 
 namespace {
@@ -141,6 +142,7 @@ int main(){
 	CHECK(std::cin.read(reinterpret_cast<char*>(input.data()),input.size()));
 	CHECK(std::cin.read(reinterpret_cast<char*>(second.data()),second.size()) && std::cin.peek()==EOF);
 	for(unsigned i=2;i<=5;++i){ Test test(input.data()); test.revokeBeforeCommit(i); }
+	changeKeys(input.data()); changeInterrupted(input.data());
 	Test same(input.data());
 	same.replacement();
 	Test good(input.data());
