@@ -14,7 +14,7 @@ template<class Driver,class Registry> class RegisteredElement {
 
 	template<class Permission> bool generate(const ElementKey& key,Permission permit,ElementPoint& out){
 		out={};
-		if(registry_.busy_){ return false; }
+		if(registry_.busy_ || !registry_.steady()){ return false; }
 		Lock lock(registry_.busy_);
 		auto check=[&](){ return permit.valid(); };
 		if(!check() || driver_.full_ || !driver_.allowed(key) || !registry_.reserve(key,check)){ return false; }
@@ -28,7 +28,7 @@ template<class Driver,class Registry> class RegisteredElement {
 	template<class Permission> bool sign(const ElementHandle& h,const ElementHash& digest,
 			Permission permit,ElementSignature& out){
 		out={};
-		if(registry_.busy_){ return false; }
+		if(registry_.busy_ || !registry_.steady()){ return false; }
 		Lock lock(registry_.busy_);
 		ElementSignature candidate;
 		auto execute=[&](){ return registry_.current() && permit(); };
@@ -38,7 +38,7 @@ template<class Driver,class Registry> class RegisteredElement {
 		return true;
 	}
 	template<class Permission> bool erase(const ElementHandle& h,Permission permit){
-		if(registry_.busy_){ return false; }
+		if(registry_.busy_ || !registry_.steady()){ return false; }
 		Lock lock(registry_.busy_);
 		auto check=[&](){ return permit.valid(); };
 		if(!check() || !driver_.allowed(h.key) || !registry_.current()){ return false; }
@@ -54,7 +54,7 @@ public:
 	// 新規の認証済み接続から未確定の対象だけを照合する。ここでは鍵を生成・署名・削除しない。
 	template<class Guard> ElementRecovery reconcile(const ElementHandle& h,Guard check){
 		using Result=ElementRecovery;
-		if(registry_.busy_){ return Result::Blocked; }
+		if(registry_.busy_ || !registry_.steady()){ return Result::Blocked; }
 		Lock lock(registry_.busy_);
 		if(!check() || !registry_.current()){ return Result::Blocked; }
 		const bool creating=registry_.exact(h,Mode::Creating);

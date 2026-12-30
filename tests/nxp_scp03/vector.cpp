@@ -16,7 +16,6 @@ int main(){
 	auto rng=[&](Byte* out,std::size_t n){
 		CHECK(n==random.size()); std::copy(random.begin(),random.end(),out); return true;
 	};
-	Link link(keys,control,control.registration);
 	Applet device(source);
 	Peer peer;
 	peer.selected=profile().version;
@@ -25,7 +24,7 @@ int main(){
 	peer.observe=[&](bool input,Byte b){ trace.push_back(input?1:0); trace.push_back(b); };
 	Authority authority;
 	Se050T1Element<Peer> connection(peer);
-	CHECK(link.evaluate(connection,rng,[&](auto& d){ return exerciseRegistered(d,authority,keys,input.data()); }));
+	CHECK(useRegistered(keys,control,control.registration,input.data(),connection,authority,rng));
 	CHECK(trace.size()==2*1668 && peer.halted && peer.frames==20 && !peer.ena);
 	auto* out=std::fopen("fixture.bin","wbx");
 	CHECK(out);

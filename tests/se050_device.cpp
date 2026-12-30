@@ -1,8 +1,11 @@
 #include "se050_applet.hpp"
 #include "se050_t1_peer.hpp"
 #include "element_steps.hpp"
+#include <type_traits>
 
 namespace {
+static_assert(!std::is_constructible<Link,DeviceKeys&,Control&,const Se050Registration&>::value,
+	"authentication requires the protected registry");
 struct Test {
 	const Byte* fixture;
 	DeviceKeys keys;
@@ -29,11 +32,78 @@ struct Test {
 		CHECK(!Link::protect(keys,sealed,record.identity,record.version,clear,[](Byte*,std::size_t){ return false; }));
 		CHECK(sealed==Se050Registration{} && protect() && sealed==record && !protect());
 	}
+	// 同じ個体根・同じ公開識別子で別の通信鍵を封印しても、正本を上書きできない。
+	void replacement(){
+		const auto original=control.registration;
+		Se050Registration other;
+		SecretBuffer<16> secret;
+		const auto random=fresh(16);
+		std::copy_n(random.data(),16,secret.data());
+		const auto scope=elementScope(fixture);
+		Nonces nonces;
+		CHECK(Link::protect(keys,other,original.identity,original.version,secret,nonces) && !(other==original));
+		Protection auth(keys,scope,nonces);
+		ElementFlash flash;
+		ElementChannel remote;
+		Registry first(flash,auth,remote,scope,{{1}},original.identity);
+		CHECK(first.enroll(original,[&](const auto& r){ return control.current(r); }));
+		control.registration=other;
+		Registry swapped(flash,auth,remote,scope,{{2}},original.identity);
+		CHECK(!swapped.enroll(other,[&](const auto& r){ return control.current(r); }));
+		Registry active(flash,auth,remote,scope,{{3}},original.identity);
+		Registry stale(flash,auth,remote,scope,{{4}},original.identity);
+		CHECK(active.open() && stale.open());
+		Se050T1Element<Peer> access(port);
+		bool started=false;
+		auto rng=[&](Byte*,std::size_t){ started=true; return false; };
+		auto deny=[](auto&){ CHECK(false); return false; };
+		CHECK(!active.evaluate(access,control,rng,deny) && !started && !port.frames);
+		control.registration=original;
+		// 最新性を失ったインスタンスからは、通信の開始や乱数の取得を許さない。
+		const auto last=remote.head;
+		++remote.head.revision;
+		CHECK(!stale.evaluate(access,control,rng,deny) && !started && !port.frames);
+		remote.head=last;
+		CHECK(!stale.evaluate(access,control,rng,deny) && !started && !port.frames);
+		const auto entropy=fresh(24);
+		auto ok=[&](Byte* out,std::size_t n){
+			CHECK(n==entropy.size()); std::copy_n(entropy.begin(),n,out); return true;
+		};
+		Applet app(source);
+		port.session=[&](const Bytes& request){ ++app.transfers; return app.evaluate(request); };
+		CHECK(active.evaluate(access,control,ok,[&](auto& channel){
+			Se050Capacity capacity;
+			return !active.evaluate(access,control,rng,deny) && !started && channel.probe(capacity);
+		}));
+		CHECK(!started && port.frames && port.halted);
+	}
+	void revokeBeforeCommit(unsigned at){
+		const auto scope=elementScope(fixture);
+		Nonces nonces;
+		Protection auth(keys,scope,nonces);
+		ElementFlash flash;
+		ElementChannel remote;
+		remote.revoke=&control.enabled; remote.revokeAt=at;
+		Registry reg(flash,auth,remote,scope,{{1}},profile().identity);
+		CHECK(reg.enroll(control.registration,[&](const auto& r){ return control.current(r); }));
+		Applet app(source);
+		port.session=[&](const Bytes& request){ ++app.transfers; return app.evaluate(request); };
+		Se050T1Element<Peer> access(port);
+		Authority policy;
+		const auto random=fresh(24);
+		auto rng=[&](Byte* out,std::size_t n){
+			CHECK(n==random.size()); std::copy_n(random.begin(),n,out); return true;
+		};
+		CHECK(!reg.evaluate(access,control,rng,[&](auto& channel){
+			return exerciseRegistered(channel,policy,reg,remote);
+		}));
+		CHECK(!control.enabled && remote.head.revision==at-1 && port.halted &&
+			app.wire.generateCount==(at>2?1u:0u) && app.wire.deleteCount==(at>4?1u:0u));
+	}
 	bool run(Se050Registration record,unsigned revoke=0,unsigned fault=0){
 		Applet app(source);
 		Authority authority;
 		Se050T1Element<Peer> access(port);
-		Link link(keys,control,record);
 		unsigned calls=0;
 		const auto random=fresh(24);
 		auto rng=[&](Byte* data,std::size_t n){
@@ -53,9 +123,7 @@ struct Test {
 			}
 			return response;
 		};
-		auto visit=[&](auto& driver){ return exerciseRegistered(driver,authority,keys,fixture); };
-		const bool ok=link.evaluate(access,rng,visit);
-		CHECK(!link.evaluate(access,rng,visit));
+		const bool ok=useRegistered(keys,control,record,fixture,access,authority,rng);
 		if(ok){
 			CHECK(app.transfers==17 && calls==1 && app.context.size()==16 &&
 				std::equal(random.begin()+16,random.end(),app.context.begin()));
@@ -72,6 +140,9 @@ int main(){
 	SecretBuffer<SealedBytes+16> input,second;
 	CHECK(std::cin.read(reinterpret_cast<char*>(input.data()),input.size()));
 	CHECK(std::cin.read(reinterpret_cast<char*>(second.data()),second.size()) && std::cin.peek()==EOF);
+	for(unsigned i=2;i<=5;++i){ Test test(input.data()); test.revokeBeforeCommit(i); }
+	Test same(input.data());
+	same.replacement();
 	Test good(input.data());
 	good.registration();
 	CHECK(good.run(good.control.registration));
@@ -111,5 +182,5 @@ int main(){
 			CHECK(!test.run(test.control.registration,at,fault));
 		}
 	}
-	std::cout<<"Protected AESKey: swapped root, "<<n<<" byte changes, 12 identity/RNG failures, 34 live revocations PASS\n";
+	std::cout<<"Protected AESKey: reissue, stale head, reentry, swapped root, "<<n<<" byte changes, 12 identity/RNG failures, 34 communication and 4 commit revocations PASS\n";
 }

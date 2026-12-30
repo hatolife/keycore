@@ -11,7 +11,10 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 	template<class,class> friend class RegisteredElement;
 	using Byte=std::uint8_t;
 	using Anchor=IndependentAnchor<Channel>;
-	static constexpr unsigned Count=8, Header=50, Stride=136;
+	using Registration=typename Auth::Registration;
+	static constexpr unsigned Count=8, Header=280, Stride=136;
+	static constexpr unsigned Primary=42, RegistrationSize=117, Phase=159, Alternate=160;
+	static_assert(Primary+RegistrationSize==Phase && Alternate+RegistrationSize<=Header,"registration layout");
 	static constexpr unsigned Size=Header+Count*Stride;
 	using Sealed=VaultDataImage<Size>;
 	using Log=ManagerOwnerAnchoredLog<Sealed{}.bytes.size(),256,Backend,Auth,Anchor>;
@@ -24,17 +27,20 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 		bool operator()() const{ return invoke(context); }
 	};
 	static_assert(Log::recordBytes()<=4096,"registry sector");
-	const ElementIdentity identity_;
+	ElementIdentity identity_;
 	Anchor anchor_;
 	Auth& auth_;
 	Log log_;
 	Sealed sealed_{},candidate_{};
 	Payload image_{};
 	bool fresh_=true,ready_=false,busy_=false;
+	const Check* lease_=nullptr;
+	bool live() const{ return !lease_ || (*lease_)(); }
 	struct Lock {
 		bool& flag;
-		explicit Lock(bool& b):flag(b){ flag=true; }
-		~Lock(){ flag=false; }
+		const bool previous;
+		explicit Lock(bool& b):flag(b),previous(b){ flag=true; }
+		~Lock(){ flag=previous; }
 	};
 	static void put(Byte* p,std::uint32_t n,unsigned bytes){
 		for(unsigned i=0;i<bytes;++i){ p[i]=static_cast<Byte>(n>>(8*i)); }
@@ -44,14 +50,26 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 		for(unsigned i=0;i<bytes;++i){ value|=std::uint32_t(p[i])<<(8*i); }
 		return value;
 	}
-	std::array<Byte,Header> header() const{
-		std::array<Byte,Header> p{{'K','C','E','L',1,Count}};
+	std::array<Byte,Primary> header() const{
+		std::array<Byte,Primary> p{{'K','C','E','L',2,Count}};
 		std::copy(identity_.chip.begin(),identity_.chip.end(),p.begin()+8);
 		std::copy(identity_.board.begin(),identity_.board.end(),p.begin()+26);
-		put(p.data()+42,identity_.principal,4);
-		put(p.data()+46,identity_.epoch,4);
 		return p;
 	}
+	static void encodeRegistration(Byte* p,const Registration& r){
+		static_assert(8+Registration{}.version.size()+Registration{}.image.bytes.size()==RegistrationSize,"SE050 record size");
+		put(p,r.identity.principal,4); put(p+4,r.identity.epoch,4);
+		std::copy(r.version.begin(),r.version.end(),p+8);
+		std::copy(r.image.bytes.begin(),r.image.bytes.end(),p+15);
+	}
+	Registration registration(const Byte* p) const{
+		Registration r;
+		r.identity=identity_; r.identity.principal=get(p,4); r.identity.epoch=get(p+4,4);
+		std::copy_n(p+8,r.version.size(),r.version.begin());
+		std::copy_n(p+15,r.image.bytes.size(),r.image.bytes.begin());
+		return r;
+	}
+	bool steady() const{ return ready_ && !image_.data()[Phase]; }
 	static Byte* entry(Payload& p,unsigned index){ return p.data()+Header+index*Stride; }
 	static const Byte* entry(const Payload& p,unsigned index){ return p.data()+Header+index*Stride; }
 	static ElementState state(const Byte* p){ return static_cast<ElementState>(*p); }
@@ -72,7 +90,10 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 	bool valid(const Payload& payload) const{
 		const auto expected=header();
 		if(!std::equal(expected.begin(),expected.begin()+6,payload.data()) ||
-			!std::equal(expected.begin()+8,expected.begin()+Header,payload.data()+8)){ return false; }
+			!std::equal(expected.begin()+8,expected.end(),payload.data()+8)){ return false; }
+		const auto active=registration(payload.data()+Primary);
+		if(!(active.identity==identity_) || !active.stored() ||
+			!std::all_of(payload.data()+Phase,payload.data()+Header,[](Byte b){ return !b; })){ return false; }
 		const auto last=get(payload.data()+6,2);
 		for(unsigned i=0;i<Count;++i){
 			const auto* p=entry(payload,i);
@@ -102,20 +123,22 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 	}
 	bool current(){
 		bool same=false;
-		ready_=ready_ && log_.matches(&sealed_.bytes,same)==OwnerLogState::Ready && same;
+		ready_=ready_ && live() && log_.matches(&sealed_.bytes,same)==OwnerLogState::Ready && same && live();
 		if(!ready_){ image_.clear(); }
 		return ready_;
 	}
 	// 排他中の作業領域で変更し、失敗した場合はこのインスタンスからの再利用を許さない。
 	bool save(Check guard,bool initial=false){
+		// 確定待ちの間も通信主体の失効を検査し、物理承認だけで更新しない。
+		auto approved=[&](){ return live() && guard(); };
 		ready_=false;
-		if(!valid(image_) || !auth_.protect(candidate_,image_) ||
-			log_.append(initial?nullptr:&sealed_.bytes,candidate_.bytes,guard)!=OwnerLogWrite::Saved){
+		if(!approved() || !valid(image_) || !auth_.protect(candidate_,image_) ||
+			log_.append(initial?nullptr:&sealed_.bytes,candidate_.bytes,Check(approved))!=OwnerLogWrite::Saved){
 			image_.clear();
 			return false;
 		}
 		sealed_=candidate_; ready_=true;
-		if(current() && guard()){ return true; }
+		if(current() && approved()){ return true; }
 		ready_=false; image_.clear();
 		return false;
 	}
@@ -144,7 +167,7 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 	}
 	template<class Guard> bool reserve(const ElementKey& key,Guard check){
 		const auto i=available();
-		if(!current() || i==Count || !(key.identity==identity_) || !key.valid() ||
+		if(!steady() || !current() || i==Count || !(key.identity==identity_) || !key.valid() ||
 			key.object!=nextId() || locate(key.credential)!=Count || !anchor_.hasCommitCapacity(2)){ return false; }
 		put(image_.data()+6,key.object,2);
 		encode(entry(image_,i),ElementState::Creating,{key,{}});
@@ -152,7 +175,7 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 	}
 	template<class Guard> bool change(const ElementHandle& previous,ElementState state,
 			const ElementHandle& replacement,ElementState mode,Guard check){
-		if(!current() || !exact(previous,state) ||
+		if(!steady() || !current() || !exact(previous,state) ||
 			!anchor_.hasCommitCapacity(mode==ElementState::Deleting?2:1)){ return false; }
 		auto* p=entry(image_,locate(previous.key.credential));
 		if(mode==ElementState::Empty){ std::fill_n(p,Stride,0); }
@@ -172,12 +195,17 @@ public:
 	ElementRegistry(const ElementRegistry&)=delete;
 	ElementRegistry& operator=(const ElementRegistry&)=delete;
 	// 製造登録専用。自動で空の台帳を作らない。
-	template<class Guard> bool enroll(Guard check){
+	template<class Guard> bool enroll(const Registration& record,Guard check){
 		if(!fresh_ || busy_){ return false; }
 		Lock lock(busy_); fresh_=false;
+		const auto approved=record;
+		auto permitted=[&](){ return check(approved); };
+		if(!(approved.identity==identity_) || !permitted() || !auth_.authentic(approved) ||
+			log_.load(sealed_.bytes)!=OwnerLogState::Empty || !permitted()){ return false; }
 		const auto h=header();
 		std::copy(h.begin(),h.end(),image_.data());
-		return log_.load(sealed_.bytes)==OwnerLogState::Empty && check() && save(Check(check),true);
+		encodeRegistration(image_.data()+Primary,approved);
+		return save(Check(permitted),true);
 	}
 	bool open(){
 		if(!fresh_ || busy_){ return false; }
@@ -186,9 +214,42 @@ public:
 		if(!ready_){ image_.clear(); }
 		return ready_;
 	}
+	// 署名用の接続に外部の登録画像を渡さない。通信中は世代・失効の監視を継続する。
+	// 監視元は独立した排他所有を保証し、権限喪失を再接続まで保持する。
+	template<class Port,class Monitor,class Random,class Visit>
+	bool evaluate(Port& bus,Monitor& monitor,Random& rng,Visit visit){
+		if(busy_ || lease_ || !steady()){ return false; }
+		{
+			Lock lock(busy_);
+			if(!current()){ return false; }
+		}
+		const auto active=registration(image_.data()+Primary);
+		struct Gate {
+			ElementRegistry& registry;
+			Monitor& monitor;
+			const Registration& active;
+			bool stopped=false;
+			bool operator()(){
+				if(stopped){ return false; }
+				Lock lock(registry.busy_);
+				if(!monitor.current(active)){ stopped=true; }
+				return !stopped;
+			}
+			bool current(const Registration& requested){
+				if(!(requested==active) || !registry.steady() || !(*this)()){ stopped=true; }
+				return !stopped;
+			}
+		} gate{*this,monitor,active};
+		const Check session(gate);
+		struct Close { ElementRegistry& reg; ~Close(){ reg.lease_=nullptr; } } close{*this};
+		lease_=&session;
+		if(!auth_.connect(bus,active,gate,rng,visit)){ return false; }
+		Lock lock(busy_);
+		return current() && gate.current(active);
+	}
 	bool find(const ElementHash& credential,ElementHandle& handle){
 		handle={};
-		if(busy_){ return false; }
+		if(busy_ || !steady()){ return false; }
 		Lock lock(busy_);
 		if(!current()){ return false; }
 		const unsigned i=locate(credential);
@@ -200,14 +261,14 @@ public:
 		id=0;
 		if(busy_){ return false; }
 		Lock lock(busy_);
-		if(!current() || available()==Count || !anchor_.hasCommitCapacity(2)){ return false; }
+		if(!steady() || !current() || available()==Count || !anchor_.hasCommitCapacity(2)){ return false; }
 		id=nextId();
 		return id!=0;
 	}
 	// 保護側の復旧処理でのみ使用する。不明な生成結果に公開点を付け足さない。
 	bool pending(unsigned index,ElementState& mode,ElementHandle& handle){
 		mode=ElementState::Empty; handle={};
-		if(busy_ || index>=Count){ return false; }
+		if(busy_ || !steady() || index>=Count){ return false; }
 		Lock lock(busy_);
 		if(!current()){ return false; }
 		const auto* p=entry(image_,index);

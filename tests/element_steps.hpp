@@ -50,20 +50,10 @@ __attribute__((noinline)) bool create(Service& service,Authority& policy){
 	policy.registered=out.created;
 	return true;
 }
-__attribute__((noinline)) bool enroll(Registry& registry){
-	return registry.enroll([](){ return true; });
-}
 __attribute__((noinline)) bool exerciseRegistered(Se050P256<Se050AesSession>& channel,Authority& policy,
-		DeviceKeys& keys,const Byte* input){
+		Registry& reg,ElementChannel& remote){
 	Se050Capacity capacity;
 	if(!channel.probe(capacity)){ return false; }
-	const auto scope=elementScope(input);
-	Nonces random;
-	Protection auth(keys,scope,random);
-	ElementChannel remote;
-	auto& reg=*new(registryArea) Registry(registryFlash,auth,remote,scope,{{17}},profile().identity);
-	struct Cleanup { Registry& r; ~Cleanup(){ r.~Registry(); } } cleanup{reg};
-	if(!enroll(reg)){ return false; }
 	std::uint32_t id=0;
 	CHECK(reg.nextObject(id) && id==credential().object);
 	Guarded driver(channel,reg);
@@ -76,9 +66,32 @@ __attribute__((noinline)) bool exerciseRegistered(Se050P256<Se050AesSession>& ch
 	if(!assertion(gateway,policy,packet,remote)){ return false; }
 	policy.expected=ElementOperation::Delete;
 	CHECK(service.beginDelete(policy.registered,1000));
-	if(approve(service,policy,out)!=R::Deleted){ CHECK(clear(out) && remote.head.revision==4); return false; }
+	if(approve(service,policy,out)!=R::Deleted){ CHECK(clear(out) && (remote.head.revision==3 || remote.head.revision==4)); return false; }
 	CHECK(clear(out) && remote.head.revision==5 && !gateway.begin(packet));
 	CHECK(reg.nextObject(id) && id==credential().object+1);
 	return true;
+}
+
+// 製造登録時とは別の台帳インスタンスで開き、ローカルの転送用画像には依存しない。
+template<class Port,class Rng>
+bool useRegistered(DeviceKeys& keys,Control& control,const Se050Registration& record,const Byte* input,
+		Se050T1Element<Port>& access,Authority& policy,Rng& rng){
+	const auto scope=elementScope(input);
+	Nonces random;
+	Protection auth(keys,scope,random);
+	ElementChannel remote;
+	struct Cleanup { Registry& r; ~Cleanup(){ r.~Registry(); } };
+	{
+		auto& reg=*new(registryArea) Registry(registryFlash,auth,remote,scope,{{17}},profile().identity);
+		Cleanup cleanup{reg};
+		if(!reg.enroll(record,[&](const Se050Registration& approved){ return control.current(approved); })){ return false; }
+	}
+	auto& reg=*new(registryArea) Registry(registryFlash,auth,remote,scope,{{18}},profile().identity);
+	Cleanup cleanup{reg};
+	if(!reg.open()){ return false; }
+	auto visit=[&](auto& channel){
+		return exerciseRegistered(channel,policy,reg,remote);
+	};
+	return reg.evaluate(access,control,rng,visit);
 }
 }

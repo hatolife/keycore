@@ -9,7 +9,7 @@ extern "C" const std::uint8_t _binary_fixture_bin_start[],_binary_fixture_bin_en
 extern "C" volatile std::uint32_t stack_bottom[4096];
 namespace {
 Pool pool;
-Word deny=0,allocs=0;
+Word deny=0,allocs=0,beforeHandshake=0;
 extern "C" void* __wrap_calloc(std::size_t count,std::size_t n){
 	if(++allocs==deny){ return nullptr; }
 	return pool.alloc(count,n);
@@ -69,18 +69,20 @@ bool evaluate(bool lose,Word failAt){
 	CHECK(startDevice(fixture,keys,control) && !pool.live);
 	const auto bootCalls=allocs;
 	deny=failAt?bootCalls+failAt:0;
-	Link link(keys,control,control.registration);
 	bool fresh=true;
 	auto rng=[&](Byte* out,std::size_t n){
 		CHECK(fresh && n==24); fresh=false;
+		if(!failAt){ beforeHandshake=allocs-bootCalls; }
 		std::copy_n(fixture+SealedBytes,n,out);
 		return true;
 	};
 	Port port; Authority authority;
 	port.lose=lose;
 	Se050T1Element<Port> access(port);
-	const bool ok=link.evaluate(access,rng,[&](auto& driver){ return exerciseRegistered(driver,authority,keys,fixture); });
-	CHECK(port.halted && !port.poweredUp && port.pulses==2 && !fresh && !pool.live);
+	const bool ok=useRegistered(keys,control,control.registration,fixture,access,authority,rng);
+	CHECK(port.halted && !port.poweredUp && !pool.live);
+	if(fresh){ CHECK(failAt && !port.pulses && !port.offset); }
+	else{ CHECK(port.pulses==2); }
 	CHECK(std::all_of(pool.heap,pool.heap+sizeof(pool.heap),[](Byte b){ return !b; }));
 	if(!failAt){ CHECK(port.offset==ClockCount); }
 	return ok;
@@ -94,7 +96,11 @@ extern "C" void test(){
 	CHECK(successCalls>20 && pool.allocations==successCalls);
 	CHECK(!evaluate(true,0));
 	// 個体鍵の起動後、登録画像の復元・認証開始時の動的割当失敗後に解放を確認する。
-	for(unsigned i=1;i<=16;++i){ CHECK(!evaluate(false,i)); }
+	CHECK(beforeHandshake>16 && beforeHandshake+16<successCalls);
+	for(unsigned i=1;i<=16;++i){
+		CHECK(!evaluate(false,i));
+		CHECK(!evaluate(false,beforeHandshake+i));
+	}
 	CHECK(evaluate(false,0));
 	Word untouched=0;
 	while(untouched<4096 && stack_bottom[untouched]==0xaabbccdd){ ++untouched; }

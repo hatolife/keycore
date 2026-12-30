@@ -5,7 +5,7 @@
 
 namespace keycore { namespace rp2350 {
 // 0122。通信認証用の16 B、チップIDの18 B、アプレット版の7 Bを一緒に保護する。
-// 世代・失効・現在の登録画像の特定は別の保護された台帳の責任。
+// 通信セッションに渡す登録画像は暗号化したElementRegistryからだけ選ぶ。
 struct Se050Registration {
 	ElementIdentity identity{};
 	std::array<std::uint8_t,7> version{};
@@ -15,6 +15,11 @@ struct Se050Registration {
 			version[0]==3 && (version[4]&2);
 	}
 	VaultDataBinding binding() const{ return {identity.board,identity.principal,identity.epoch}; }
+	bool stored() const{
+		const auto expected=vault_data_detail::header(binding(),41);
+		return valid() && std::equal(expected.begin(),expected.end(),image.bytes.begin()) &&
+			vault_data_detail::nonzero(image.bytes.data()+expected.size(),vault_data_detail::NonceSize);
+	}
 };
 inline bool operator==(const Se050Registration& a,const Se050Registration& b){
 	return a.identity==b.identity && a.version==b.version && a.image.bytes==b.image.bytes;
@@ -23,6 +28,7 @@ inline bool operator==(const Se050Registration& a,const Se050Registration& b){
 // 暗号化とアンカー用MACの鍵を分け、RP・資格情報のハッシュもFlashには平文で保存しない。
 template<class Rng> class DeviceKeys::ElementLog {
 	template<class,class,class> friend class keycore::ElementRegistry;
+	using Registration=Se050Registration;
 	DeviceKeys& keys_;
 	const AnchorScope scope_;
 	Rng& rng_;
@@ -31,6 +37,20 @@ template<class Rng> class DeviceKeys::ElementLog {
 			s.device==keys_.identity_.device && s.key==keys_.identity_.key && s.generation==keys_.identity_.generation;
 	}
 	VaultDataBinding binding() const{ return {scope_.device,scope_.object,scope_.generation}; }
+	// 製造登録・交代時には封印を確認する。平文はこの処理から返さない。
+	bool authentic(const Registration& r){
+		SecretBuffer<41> record;
+		return r.stored() && bound(scope_) && r.identity.board==scope_.device &&
+			keys_.open(record,r.binding(),r.image,Use::Se050) && vault_data_detail::nonzero(record.data(),16) &&
+			std::equal(r.identity.chip.begin(),r.identity.chip.end(),record.data()+16) &&
+			std::equal(r.version.begin(),r.version.end(),record.data()+34);
+	}
+	template<class Port,class Monitor,class Random,class Visit>
+	bool connect(Se050T1Element<Port>& bus,const Registration& r,Monitor& monitor,Random& rng,Visit visit){
+		if(!bound(scope_) || !r.stored()){ return false; }
+		ElementLink<Monitor> connection(keys_,monitor,r);
+		return connection.evaluate(bus,rng,visit);
+	}
 	template<std::size_t N> bool protect(VaultDataImage<N>& out,const SecretBuffer<N>& plain){
 		if(!bound(scope_) || !keys_.begin()){ return false; }
 		Key key;
@@ -58,7 +78,7 @@ public:
 	}
 };
 
-// Secure側の1接続専用。暗号化した通信鍵を復元できるのは認証セッションだけ。
+// Secure側の1接続専用。通信鍵を受け取れるのは認証セッションだけ。
 // Controlは登録情報と鍵世代・失効、起動と分離の維持を毎回照合し、一度の失効も見逃さない。
 template<class Control> class DeviceKeys::ElementLink {
 	friend class keycore::Se050AesSession;
@@ -94,12 +114,13 @@ template<class Control> class DeviceKeys::ElementLink {
 		ElementLink& self;
 		~Close(){ self.live_=false; self.challenge_.clear(); self.profile_={}; }
 	};
-public:
+	template<class> friend class DeviceKeys::ElementLog;
 	ElementLink(DeviceKeys& keys,Control& control,const Se050Registration& registered)
 		:keys_(keys),control_(control),registered_(registered){}
 	ElementLink(const ElementLink&)=delete;
 	ElementLink& operator=(const ElementLink&)=delete;
 
+public:
 	// 試験用の製造登録。実チップへの投入や台帳の確定は行わない。空の出力だけを受け取る。
 	template<class Rng> static bool protect(DeviceKeys& keys,Se050Registration& out,const ElementIdentity& identity,
 			const std::array<Byte,7>& version,const SecretBuffer<16>& secret,Rng&& rng){

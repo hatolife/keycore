@@ -3,24 +3,29 @@
 
 namespace {
 bool allow(){ return true; }
+bool approved(const Se050Registration&){ return true; }
 struct Device {
 	DeviceKeys keys;
+	Control control;
 	const AnchorScope scope;
 	Nonces random;
 	Protection auth;
 	ElementFlash flash;
 	ElementChannel channel;
-	Byte ticket=0;
+	unsigned ticket=0;
 	Wire chip;
 	explicit Device(const Byte* input):scope(elementScope(input)),auth(keys,scope,random){
-		Control control;
 		CHECK(startDevice(input,keys,control));
 	}
-	AnchorId fresh(){ return {{++ticket}}; }
+	AnchorId fresh(){
+		AnchorId id{};
+		vault_data_detail::put32(id.data(),++ticket);
+		return id;
+	}
 	void enrolled(){
 		Registry reg(flash,auth,channel,scope,fresh(),profile().identity);
-		CHECK(reg.enroll(allow) && !reg.open() && !reg.enroll(allow));
-		CHECK(channel.head.revision==1 && flash.operations==6);
+		CHECK(reg.enroll(control.registration,approved) && !reg.open() && !reg.enroll(control.registration,approved));
+		CHECK(channel.head.revision==1 && flash.operations==7);
 	}
 };
 struct Session {
@@ -81,12 +86,16 @@ void bounds(const Byte* input){
 	Device d(input);
 	auto id=profile().identity;
 	Registry empty(d.flash,d.auth,d.channel,d.scope,d.fresh(),id);
-	CHECK(!empty.open() && !empty.enroll(allow));
+	CHECK(!empty.open() && !empty.enroll(d.control.registration,approved));
 	Registry denied(d.flash,d.auth,d.channel,d.scope,d.fresh(),id);
-	CHECK(!denied.enroll([](){ return false; }) && !d.flash.operations);
+	CHECK(!denied.enroll(d.control.registration,[](const auto&){ return false; }) && !d.flash.operations);
 	d.enrolled();
+	for(const auto& sector:d.flash.sectors){
+		const auto& r=d.control.registration.image.bytes;
+		CHECK(std::search(sector.begin(),sector.end(),r.begin(),r.end())==sector.end());
+	}
 	Registry existing(d.flash,d.auth,d.channel,d.scope,d.fresh(),id);
-	CHECK(!existing.enroll(allow));
+	CHECK(!existing.enroll(d.control.registration,approved));
 	for(unsigned i=0;i<8;++i){
 		auto who=id; auto scope=d.scope;
 		switch(i){
@@ -119,9 +128,9 @@ void bounds(const Byte* input){
 	CHECK(!broken.open());
 	d.flash.unreadable=false;
 	CHECK(!broken.open());
-	for(unsigned i=0;i<1280;++i){
+	for(unsigned i=0;i<1536;++i){
 		d.flash.sectors[0][i]^=1;
-		Registry altered(d.flash,d.auth,d.channel,d.scope,AnchorId{{1,Byte(i),Byte(i>>8)}},id);
+		Registry altered(d.flash,d.auth,d.channel,d.scope,d.fresh(),id);
 		CHECK(!altered.open());
 		d.flash.sectors[0][i]^=1;
 	}
@@ -137,17 +146,17 @@ void bounds(const Byte* input){
 	CHECK(!restored.open());
 }
 void cuts(const Byte* input){
-	for(unsigned step=0;step<24;++step){
-		Device d(input); d.enrolled(); d.flash.cut=7+step;
+	for(unsigned step=0;step<28;++step){
+		Device d(input); d.enrolled(); d.flash.cut=8+step;
 		Session a(d);
-		if(step<12){ CHECK(a.generate()==R::Fault); }
+		if(step<14){ CHECK(a.generate()==R::Fault); }
 		else{
 			CHECK(a.generate()==R::Created);
 			CHECK(a.remove(a.active())==R::Fault);
 		}
 		CHECK(d.flash.operations==d.flash.cut);
 		Session b(d);
-		switch(step/6){
+		switch(step/7){
 		case 0:b.next(0x4b430001); CHECK(b.absent() && !d.chip.generateCount); break;
 		case 1:CHECK(b.guarded.reconcile(b.pending(Mode::Creating),allow)==Resolve::Orphaned); break;
 		case 2:CHECK(b.sign(b.active())==R::Signed && !d.chip.deleteCount); break;
@@ -303,7 +312,7 @@ void interruption(const Byte* input){
 		Session a(d);
 		if(i<4){ CHECK(a.generate()==R::Fault); }
 		else{ CHECK(a.generate()==R::Created && a.remove(a.active())==R::Fault); }
-		CHECK(d.channel.head.revision==i-1 && d.flash.operations==6*(i-1));
+		CHECK(d.channel.head.revision==i-1 && d.flash.operations==7*(i-1));
 		Session b(d);
 		if(i==2){ b.next(0x4b430001); }
 		if(i==3){ CHECK(b.guarded.reconcile(b.pending(Mode::Creating),allow)==Resolve::Orphaned); }
@@ -337,5 +346,5 @@ int main(){
 	CHECK(std::cin.read(reinterpret_cast<char*>(input.data()),input.size()) && std::cin.peek()==EOF);
 	bounds(input.data()); cuts(input.data()); loss(input.data()); exhaustion(input.data());
 	capacity(input.data()); interruption(input.data());
-	std::cout<<"Element registry: 1280 mutations, 24 flash cuts, 8 CAS losses, response loss, 8 slots, RNG failure and exhaustion PASS\n";
+	std::cout<<"Element registry: 1536 mutations, 28 flash cuts, 8 CAS losses, response loss, 8 slots, RNG failure and exhaustion PASS\n";
 }

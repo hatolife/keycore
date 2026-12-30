@@ -36,6 +36,8 @@ struct ElementChannel {
 	std::uint32_t remaining=1000;
 	unsigned reads=0,before=0,after=0;
 	bool current=true;
+	bool* revoke=nullptr;
+	unsigned revokeAt=0;
 	bool read(const AnchorRequest& r,AnchorReceipt& out){
 		++reads;
 		if(!current){ return false; }
@@ -44,6 +46,7 @@ struct ElementChannel {
 	}
 	template<class Guard> bool replace(const AnchorRequest& r,Guard guard,AnchorReceipt& out){
 		CHECK(r.scope.purpose==AnchorPurpose::Element && r.scope.object==0x4b43454c);
+		if(revoke && r.after.revision==revokeAt){ *revoke=false; }
 		if(!current || !remaining || !(r.before==head) || r.after.revision==before || !guard()){ return false; }
 		head=r.after; --remaining;
 		out={r,AnchorState::Active,AnchorStatus::Saved,head,remaining};
