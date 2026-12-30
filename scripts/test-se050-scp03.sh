@@ -49,5 +49,6 @@ for cc in gcc clang; do
 	if [ "$anchor" = ON ]; then
 		(cd "$work/anchor" && python3 "$root/tests/se050_enrollment.py" | timeout 90 "$work/$cc/element_anchor_tls" "$cc")
 		(cd "$work/anchor" && python3 "$root/tests/assertion_tls.py" "$work/$cc/assertion_tls" "$cc")
+		(cd "$work/anchor" && timeout 180 python3 "$root/tests/credential_tls.py" "$work/$cc/credential_tls" "$cc")
 	fi
 done

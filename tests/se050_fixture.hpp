@@ -51,6 +51,8 @@ public:
 	Fault fault=None;
 	bool online=true;
 	ElementHash signingDigest{};
+	// 0132。生成後にしか判明しない公開点を含む自己署名を、別実装で照合する場合だけ記録する。
+	ElementHash* attestation=nullptr;
 	unsigned calls=0, generateCount=0, signCount=0, deleteCount=0, faultAt=0;
 	std::function<void(unsigned)> after;
 	bool authenticated(const ElementIdentity& identity,const std::array<Byte,16>& session) const{
@@ -84,7 +86,10 @@ public:
 				Bytes{0x80,3,0x0c,9,43,0x41,4,0x4b,0x43,0,1,0x42,1,0x21,0x43,32}){
 			++signCount; CHECK(command.back()==0);
 			const auto expected=digest(), verified=digest(5);
-			if(signingDigest!=ElementHash{}){ CHECK(std::equal(signingDigest.begin(),signingDigest.end(),tx+16)); }
+			if(attestation){
+				CHECK(*attestation==ElementHash{});
+				std::copy_n(tx+16,32,attestation->begin());
+			}else if(signingDigest!=ElementHash{}){ CHECK(std::equal(signingDigest.begin(),signingDigest.end(),tx+16)); }
 			else{ CHECK(std::equal(expected.begin(),expected.end(),tx+16) || std::equal(verified.begin(),verified.end(),tx+16)); }
 			ElementHash wrong{};
 			result=tlv(signature(mode==WrongDigest?wrong.data():tx+16));

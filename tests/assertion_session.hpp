@@ -45,8 +45,10 @@ struct Sensor {
 	AssertionOperation op{};
 	ElementInput state{};
 	bool available=true,live=true;
-	Sensor(const AnchorScope& ledger,Requests request,Word serial,bool proof){
-		op={ledger.device,ledger.key,ledger.generation,9,0x11223344,serial,1000,request.hash(proof?5:4),proof};
+	Sensor(const AnchorScope& ledger,Requests request,Word serial,bool proof)
+		:Sensor(ledger,request.hash(proof?5:4),serial,proof){}
+	Sensor(const AnchorScope& ledger,const ElementHash& digest,Word serial,bool proof){
+		op={ledger.device,ledger.key,ledger.generation,9,0x11223344,serial,1000,digest,proof};
 		state={op.start,op.usb,0,true,false};
 	}
 	bool claim(AssertionOperation& out){

@@ -3,10 +3,12 @@
 #include <type_traits>
 
 namespace keycore {
+namespace rp2350 { template<class,class,class,class,class> class CredentialAuthority; }
 // 0122。承認の待機中は認証セッションを保持せず、1操作だけを新しい接続に渡す。
 // 出力は通信終了・台帳の最終照合と権限の再確認まで呼出し側へ返さない。
 template<class Registry,class Bus,class Monitor,class Random> class ApprovedElement {
 	template<class,class> friend class FidoElement;
+	template<class,class,class,class,class> friend class rp2350::CredentialAuthority;
 	Registry& registry_;
 	Bus& bus_;
 	Monitor& monitor_;
