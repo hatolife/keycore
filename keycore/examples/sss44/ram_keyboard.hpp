@@ -102,9 +102,8 @@ public:
 		map_.poll(generation_,now,permission_.write(),quiet(now,keyboardReady,false));
 	}
 	// 正常なPoll待ちだけは未確定のバッファを維持する。実際の変更には直近の応答を要求する。
-	bool waiting(std::uint32_t now) const{
-		return permission_.write() && remote(now)==State::Waiting && scan_.released() && map_.idle();
-	}
+	bool mayApply() const{ return permission_.write() && scan_.released() && map_.idle(); }
+	bool waiting(std::uint32_t now) const{ return mayApply() && remote(now)==State::Waiting; }
 	void set(const std::uint8_t* data,std::size_t size,bool online,std::uint32_t generation,
 		std::uint32_t now,bool authIdle,bool ready){
 		if(!refresh(now,online,generation,authIdle)){ return; }

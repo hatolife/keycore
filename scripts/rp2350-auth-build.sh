@@ -1,7 +1,9 @@
-# 0120と0126の無署名・試験専用ビルド共通部。専用入口で対象を固定してから読む。
+# 0120・0126・0127の無署名・試験専用ビルド共通部。専用入口で対象を固定してから読む。
+ram=
 case "$profile/$board/$mode" in
 	pico2/pico2/minimal|pico2/pico2/integrated) label="Pico 2 4 MiB" ;;
 	sss44-auth/rp2350ss_fg16/integrated) label="SSS44 left FG16 16 MiB" ;;
+	sss44-ram/rp2350ss_fg16/integrated) label="SSS44 left FG16 16 MiB RAM editing"; ram=--ram ;;
 	*) exit 2 ;;
 esac
 if [ -n "${SECURE_BOOT_PKEY:-}" ] || [ -n "${KEYCORE_BOARD_DIR:-}" ] ||
@@ -22,7 +24,7 @@ python3 scripts/prepare-firmware.py "$PICO_FIDO_DIR" "$stage" "$mode"
 python3 scripts/stage-entropy.py "$stage"
 python3 scripts/stage-runtime-oom.py "$stage" --recoverable
 python3 scripts/stage-runtime-tinycbor.py "$stage"
-python3 scripts/stage_pico2.py "$stage" --board "$board"
+python3 scripts/stage_pico2.py "$stage" --board "$board" $ram
 python3 scripts/reserve-runtime-stack.py --pico2 "$PICO_SDK_PATH/src/rp2_common/pico_crt0/rp2350/memmap_default.ld" "$run/stack.ld"
 flags='-DPICO_STACK_SIZE=8192 -DPICO_CORE1_STACK_SIZE=16384'
 # 作業コピーの名前と日時で同じUF2の内容が変わらないようにする。
@@ -40,7 +42,7 @@ cmake --build "$build"
 arm-none-eabi-nm -n "$build/pico_fido.elf" > "$run/firmware.nm"
 python3 scripts/check_rp2350_ram.py "$run/firmware.nm" --minimum 32768 8192 16384
 python3 scripts/stack-usage.py "$build" --output "$run/stack-usage.json"
-python3 scripts/check_pico2.py "$run" "$mode" --board "$board"
+python3 scripts/check_pico2.py "$run" "$mode" --board "$board" $ram
 # 全検査に合格した組だけを一意の場所にまとめる。通常版にも他の試行にも上書きしない。
 out="$run/verified"
 mkdir "$out"

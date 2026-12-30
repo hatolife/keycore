@@ -25,3 +25,33 @@ void verify_button(int expected){
 	assert(button_wait()==expected && led==7 && !req_button_pending);
 	assert(terminal==(unsigned)expected+2);
 }
+
+#ifdef KEYCORE_FG16_RAM_EVALUATION
+#include <stddef.h>
+extern uint8_t ITF_HID_KB;
+typedef uint8_t hid_report_type_t;
+enum { ITF_HID_CONFIG=2, HID_REPORT_TYPE_FEATURE=3, HID_REPORT_TYPE_INPUT=1, WRITE_PENDING=1 };
+static uint8_t ITF_HID_CTAP;
+static struct { uint16_t len; } msg_packet;
+static struct { uint16_t r_ptr,w_ptr; } hid_tx[3];
+static uint16_t send_buffer_size[3],last_write_result[3];
+static bool busy,pending,keycore_hid_assembled,keycore_hid_borrowed;
+static bool is_busy(void){ return busy; }
+static bool is_req_button_pending(void){ return req_button_pending; }
+static bool keycore_apdu_response_pending(void){ return pending; }
+#include "hid.inc"
+
+void ctap_state(unsigned state){
+	ITF_HID_CTAP=state==1 ? 255 : 0;
+	busy=state==2;
+	req_button_pending=state==3;
+	msg_packet.len=state==4;
+	keycore_hid_assembled=state==5;
+	keycore_hid_borrowed=state==6;
+	pending=state==7;
+	send_buffer_size[0]=state==8;
+	last_write_result[0]=state==9 ? WRITE_PENDING : 0;
+	hid_tx[0].w_ptr=state==10;
+	assert(keycore_fg16_ctap_idle()==(state==0));
+}
+#endif

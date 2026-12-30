@@ -96,11 +96,13 @@ def verify_metadata(text,board,extra):
 			raise ValueError('Unexpected picotool metadata: '+key)
 
 
-def verify_info(text,board='pico2'):
+def verify_info(text,board='pico2',*,ram=False):
+	if ram and board!=FG16:
+		raise ValueError('RAM editing requires FG16')
 	extra = {}
 	if board==FG16:
-		extra = {'name':'sss44_auth_left', 'boot2_name':'boot2_w25q080',
-			'description':'KeyCore FG16 16MiB authentication evaluation only',
+		extra = {'name':'sss44_ram_left' if ram else 'sss44_auth_left', 'boot2_name':'boot2_w25q080',
+			'description':'KeyCore FG16 16MiB RAM editing evaluation only' if ram else 'KeyCore FG16 16MiB authentication evaluation only',
 			'un-partitioned space':'S(-) NSBOOT(w) NS(-), uf2 { absolute }'}
 	elif board!='pico2':
 		raise ValueError('Unexpected evaluation board')
@@ -116,7 +118,9 @@ def verify_info(text,board='pico2'):
 		raise ValueError('Unexpected RP2350 partitions or permissions')
 
 
-def verify_build(commands,board='pico2'):
+def verify_build(commands,board='pico2',*,ram=False):
+	if ram and board!=FG16:
+		raise ValueError('RAM editing requires FG16')
 	files = [Path(row['file']).name for row in commands]
 	for name in ('otp_disabled.c','rng_service.cpp','runtime_newlib_lock.c','sha256.c','ecdsa.c','ecp.c'):
 		if files.count(name) != 1:
@@ -127,12 +131,16 @@ def verify_build(commands,board='pico2'):
 		'-DKEYCORE_ENTROPY_EXPERIMENTAL_TRNG=1','-DPICO_RAND_ENTROPY_SRC_TRNG=0',
 		'-DPICO_RAND_SEED_ENTROPY_SRC_TRNG=0','-DFORCE_BUTTON_WAIT=1','-DDEBUG_APDU=0'}
 	if board==FG16:
-		for name in ('auth_keyboard.cpp','physical_presence_bridge.cpp','usb_generation.cpp','pio.c'):
+		for name in ('auth_keyboard.cpp','physical_presence_bridge.cpp','usb_generation.cpp','pio.c','hid.c'):
 			if files.count(name)!=1:
 				raise ValueError('Missing FG16 input source: '+name)
 		if set(files) & {'keyboard.cpp','led_pico.c','led_cyw43.c','led_ws2812.c','led_pimoroni.c'}:
 			raise ValueError('Unexpected FG16 peripheral')
 	for row,name in zip(commands,files):
+		options = [f for f in row['command'].split() if f.startswith(('-DKEYCORE_FG16_RAM_EVALUATION','-UKEYCORE_FG16_RAM_EVALUATION'))]
+		if options or (ram and name in ('auth_keyboard.cpp','physical_presence_bridge.cpp','hid.c')):
+			if not ram or options!=['-DKEYCORE_FG16_RAM_EVALUATION=1']:
+				raise ValueError('Unexpected FG16 RAM editing options: '+name)
 		if board==FG16 and any(flag in row['command'] for flag in (
 				'-DKEYCORE_PICO2_EVALUATION','-DKEYCORE_PICO_FIDO_LOCAL_PRESENCE','-DSS44_FIDO_LOCAL_PRESENCE',
 				'-DKEYCORE_USB_SAVE','-DKEYCORE_MANAGER_NCM','-DPICO_DEFAULT_LED_PIN','-DPICO_DEFAULT_UART')):
@@ -145,7 +153,9 @@ def verify_build(commands,board='pico2'):
 			raise ValueError('Missing evaluation options: '+name)
 
 
-def verify_symbols(lines, mode, board='pico2'):
+def verify_symbols(lines, mode, board='pico2',*,ram=False):
+	if ram and board!=FG16:
+		raise ValueError('RAM editing requires FG16')
 	names = {parts[-1] for line in lines if len(parts := line.split()) == 3 and parts[1] not in ('U','u')}
 	keyboard = {'keycore_keyboard_task','keycore_presence_begin','keycore_presence_poll','keycore_presence_end_at' if board==FG16 else 'keycore_presence_end'}
 	required = {'keycore_rng_initialize','keycore_rng_available','keycore_rng_reseed','keycore_rng_fill',
@@ -170,12 +180,23 @@ def verify_symbols(lines, mode, board='pico2'):
 			'keycore_presence_end.','uart_','stdio_uart_','i2c_','tud_cdc_','tud_msc_','keycore_save_')
 		if 'keycore_presence_end' in names:
 			raise ValueError('Unexpected physical approval callback')
+	editing = {'keycore_fg16_ctap_idle','keycore_fg16_ctap_received','keycore_fg16_complete'}
+	if board==FG16:
+		for part in ('5sss4411RamKeyboard','5sss4410RamMapping','7keycore12DanceFeature','7keycore8TapDance'):
+			if ram!=any(part in name for name in names):
+				raise ValueError('Unexpected FG16 module linkage: '+part)
+	if ram:
+		required.update(editing)
+	elif editing & names:
+		raise ValueError('Unexpected FG16 RAM callbacks')
 	bad = {name for name in names if name.startswith(prohibited)}
 	if required-names or bad:
 		raise ValueError(f'Unexpected RP2350 linkage, missing {sorted(required-names)}, prohibited {sorted(bad)}')
 
 
-def verify_calls(elf,board='pico2'):
+def verify_calls(elf,board='pico2',*,ram=False):
+	if ram and board!=FG16:
+		raise ValueError('RAM editing requires FG16')
 	calls = {'_malloc_r':('__wrap___malloc_lock','__wrap___malloc_unlock'),
 		'random_init':('keycore_rng_initialize',), 'random_fill_iterator':('keycore_rng_fill',)}
 	for function in ('cbor_make_credential','cbor_get_assertion','credential_load','cmd_authenticate',
@@ -188,6 +209,11 @@ def verify_calls(elf,board='pico2'):
 			'keycore_keyboard_task':('tud_hid_n_keyboard_report','tud_disconnect','keycore_usb_generation'),
 			'tud_hid_set_report_cb':('keycore_config_set',),
 			'tud_hid_get_report_cb':('keycore_config_get','keycore_keyboard_get')})
+	if ram:
+		calls['tud_hid_set_report_cb'] += ('keycore_fg16_ctap_received',)
+		calls['tud_hid_report_complete_cb'] = ('keycore_fg16_complete',)
+		calls['keycore_keyboard_task'] += ('keycore_fg16_ctap_idle',)
+		calls['keycore_config_set'] = ('keycore_fg16_ctap_idle',)
 	for function,targets in calls.items():
 		assembly = subprocess.check_output(['arm-none-eabi-objdump','-d','--disassemble='+function,elf], text=True)
 		if any('<'+name+'>' not in assembly for name in targets):
@@ -198,7 +224,9 @@ def verify_calls(elf,board='pico2'):
 				raise ValueError('Unexpected initialization or task order in '+function)
 
 
-def verify(run, mode, board='pico2'):
+def verify(run, mode, board='pico2',*,ram=False):
+	if ram and board!=FG16:
+		raise ValueError('RAM editing requires FG16')
 	build = run/'output'
 	elf_path,uf2_path = build/'pico_fido.elf',build/'pico_fido.uf2'
 	elf,uf2 = elf_path.read_bytes(),uf2_path.read_bytes()
@@ -215,18 +243,18 @@ def verify(run, mode, board='pico2'):
 	sizes = check_rp2350_ram.check(lines, (32768,8192,16384))
 	if sizes['heap'] != report['linker_ram']['heap_address_span_bytes']:
 		raise ValueError('ELF and nm heap boundaries disagree')
-	verify_symbols(lines, mode,board)
-	verify_build(json.loads((build/'compile_commands.json').read_text()),board)
-	verify_calls(elf_path,board)
+	verify_symbols(lines, mode,board,ram=ram)
+	verify_build(json.loads((build/'compile_commands.json').read_text()),board,ram=ram)
+	verify_calls(elf_path,board,ram=ram)
 	symbols = subprocess.check_output(['arm-none-eabi-nm','-S',elf_path],text=True).splitlines()
 	verify_usb_defaults(symbols,elf,mode)
 	if board==FG16:
 		verify_xip_symbols(symbols,b''.join(uf2[i+32:i+288] for i in range(512,len(uf2),512)),FG16_USB)
-	verify_info(subprocess.check_output(['picotool','info','-a',uf2_path], text=True),board)
+	verify_info(subprocess.check_output(['picotool','info','-a',uf2_path], text=True),board,ram=ram)
 	frames = json.loads((run/'stack-usage.json').read_text())
 	if frames['unbounded_dynamic_frames'] or not frames['frames'] or max(f['bytes'] for f in frames['frames']) >= 8192:
 		raise ValueError('Review unbounded or oversized stack frames')
-	return {'board':board,'mode':mode,'evaluation_only':True,'secure_boot':False,
+	return {'board':board,'mode':'sss44-ram' if ram else mode,'evaluation_only':True,'secure_boot':False,
 		'firmware_page_bytes':used,'firmware_limit_bytes':BUDGET,'e10_absolute_page':hex(e10),
 		'uf2_sha256':hashlib.sha256(uf2).hexdigest(), 'elf_sha256':hashlib.sha256(elf).hexdigest(),
 		'largest_reported_frame_bytes':max(f['bytes'] for f in frames['frames']), 'elf':report}
@@ -237,10 +265,11 @@ if __name__ == '__main__':
 	parser.add_argument('run', type=Path)
 	parser.add_argument('mode', choices=('minimal','integrated'))
 	parser.add_argument('--board',choices=('pico2',FG16),default='pico2')
+	parser.add_argument('--ram',action='store_true')
 	args = parser.parse_args()
 	try:
-		result = verify(args.run, args.mode,args.board)
+		result = verify(args.run, args.mode,args.board,ram=args.ram)
 		(args.run/'report.json').write_text(json.dumps(result,indent=2)+'\n')
-		print(f"PASS: {args.board} {args.mode}, {result['firmware_page_bytes']} bytes, SHA256 {result['uf2_sha256']}")
+		print(f"PASS: {args.board} {result['mode']}, {result['firmware_page_bytes']} bytes, SHA256 {result['uf2_sha256']}")
 	except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
 		parser.error(str(error))

@@ -21,7 +21,9 @@ target_compile_definitions(pico_fido PRIVATE KEYCORE_PICO2_EVALUATION=1 KEYCORE_
     PICO_RAND_ENTROPY_SRC_TRNG=0 PICO_RAND_SEED_ENTROPY_SRC_TRNG=0)'''
 
 
-def stage(root, *, board="pico2"):
+def stage(root, *, board="pico2",ram=False):
+	if ram and board!="rp2350ss_fg16":
+		raise ValueError("RAM editing requires the FG16 left board")
 	if board not in ("pico2","rp2350ss_fg16"):
 		raise ValueError("Unknown RP2350 evaluation board")
 	sdk = root / 'pico-keys-sdk'
@@ -125,7 +127,7 @@ def stage(root, *, board="pico2"):
 	patch(sdk/'src/usb/hid/hid.c','        tud_remote_wakeup();','        return;')
 	if board=="rp2350ss_fg16":
 		from stage_fg16 import select_fg16
-		select_fg16(root,patch,changes)
+		select_fg16(root,patch,changes,ram=ram)
 	for path,text in changes.items():
 		path.write_text(text, encoding='utf-8')
 
@@ -134,5 +136,6 @@ if __name__ == '__main__':
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument('root', type=Path)
 	parser.add_argument('--board',choices=('pico2','rp2350ss_fg16'),default='pico2')
+	parser.add_argument('--ram',action='store_true')
 	args=parser.parse_args()
-	stage(args.root,board=args.board)
+	stage(args.root,board=args.board,ram=args.ram)

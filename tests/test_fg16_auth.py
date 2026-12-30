@@ -1,4 +1,4 @@
-"""0126。固定ステージと実際の左側コードを模擬GPIO・PIO・USBで検査する。"""
+"""0126・0127。固定ステージと実際の左側コードを模擬GPIO・PIO・USBで検査する。"""
 import os
 import struct
 from pathlib import Path
@@ -15,7 +15,10 @@ from stage_pico2 import stage
 
 class Fg16Test(unittest.TestCase):
 	def test_entry(self):
-		entry = str(ROOT/'scripts/build-sss44-auth.sh')
+		for name in ('auth','ram'):
+			self.check_entry(str(ROOT/f'scripts/build-sss44-{name}.sh'))
+
+	def check_entry(self,entry):
 		for args,env in [(['minimal'],{}),([],{'PICO_BOARD':'pico2'}),([],{'PICO_PLATFORM':'rp2350-riscv'}),
 				([],{'KEYCORE_BOARD_DIR':'/'}),([],{'PICO_FLASH_SIZE_BYTES':'4194304'}),
 				([],{'PICO_BOARD_HEADER_DIRS':'/'}),([],{'PICO_CONFIG_HEADER_FILES':'X'}),([],{'KEYCORE_PICO_FIDO_LOCAL_PRESENCE':'1'}),
@@ -26,6 +29,7 @@ class Fg16Test(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as temp:
 			root = Path(temp)
 			with self.assertRaises(ValueError): stage(root,board='other')
+			with self.assertRaises(ValueError): stage(root,ram=True)
 			(root/'.git').mkdir()
 			with self.assertRaises(ValueError): stage(root,board=check.FG16)
 
@@ -46,6 +50,11 @@ class Fg16Test(unittest.TestCase):
  partition 3 (A): 003fe000->00ffe000 S(-) NSBOOT(-) NS(-),
 """
 		check.verify_info(text,check.FG16)
+		editable = text.replace('sss44_auth_left','sss44_ram_left').replace('authentication evaluation','RAM editing evaluation')
+		check.verify_info(editable,check.FG16,ram=True)
+		with self.assertRaises(ValueError): check.verify_info(text,check.FG16,ram=True)
+		with self.assertRaises(ValueError): check.verify_info(editable,check.FG16)
+		with self.assertRaises(ValueError): check.verify_info(editable,ram=True)
 		with self.assertRaises(ValueError): check.verify_info(text)
 		for old,new in [('left','right'),('00ffe000','01000000'),('003fe000','00400000'),('NSBOOT(-)','NSBOOT(r)'),
 				('S(-)','S(w)'),('rp2350ss_fg16','pico2'),('absolute','data'),('16MiB','4MiB')]:
@@ -88,9 +97,15 @@ class Fg16Test(unittest.TestCase):
 			keycore_fg16_setup keycore_keyboard_get keycore_config_set keycore_config_get keycore_usb_generation
 			pio_sm_init tud_hid_n_keyboard_report tud_disconnect tud_hid_set_idle_cb tud_hid_report_failed_cb
 			cbor_make_credential cbor_get_assertion cbor_client_pin cmd_authenticate rescue_migrate_keydev led_driver_dummy""".split()
-		def verify(symbols):
-			check.verify_symbols(['10000000 T '+name for name in symbols],'integrated',check.FG16)
+		def verify(symbols,ram=False):
+			check.verify_symbols(['10000000 T '+name for name in symbols],'integrated',check.FG16,ram=ram)
 		verify(names)
+		edit = ['keycore_fg16_ctap_idle','keycore_fg16_ctap_received','keycore_fg16_complete',
+			'_ZN5sss4411RamKeyboard','_ZN5sss4410RamMapping','_ZN7keycore12DanceFeature','_ZN7keycore8TapDance']
+		verify(names+edit,True)
+		for name in edit:
+			with self.subTest(name=name),self.assertRaises(ValueError): verify(names+[name])
+			with self.subTest(name=name),self.assertRaises(ValueError): verify(set(names+edit)-{name},True)
 		for name in names:
 			with self.subTest(name=name),self.assertRaises(ValueError): verify(set(names)-{name})
 		for name in ('get_bootsel_button','button_task','board_init','led_driver_init_ws2812','phy_save',
@@ -99,6 +114,10 @@ class Fg16Test(unittest.TestCase):
 
 	@unittest.skipUnless(os.environ.get('PICO_FIDO_DIR'),'pinned Pico Fido source required')
 	def test_staged_approval(self):
+		for ram in (False,True):
+			with self.subTest(ram=ram): self.staged_approval(ram)
+
+	def staged_approval(self,ram):
 		with tempfile.TemporaryDirectory() as temp:
 			work = Path(temp)
 			target = work/'product'
@@ -106,10 +125,23 @@ class Fg16Test(unittest.TestCase):
 				subprocess.run(args,check=True,timeout=60)
 			run(sys.executable,ROOT/'scripts/prepare-firmware.py',os.environ['PICO_FIDO_DIR'],target,'integrated')
 			for script,options in [('stage-entropy.py',[]),('stage-runtime-oom.py',['--recoverable']),
-					('stage-runtime-tinycbor.py',[]),('stage_pico2.py',['--board',check.FG16])]:
+					('stage-runtime-tinycbor.py',[]),('stage_pico2.py',['--board',check.FG16]+(['--ram'] if ram else []))]:
 				run(sys.executable,ROOT/'scripts'/script,target,*options)
 			sdk = target/'pico-keys-sdk/src'
 			button = (sdk/'button.c').read_text()
+			hid = (sdk/'usb/hid/hid.c').read_text()
+			self.assertEqual('KEYCORE_FG16_RAM_EVALUATION' in (target/'CMakeLists.txt').read_text(),ram)
+			self.assertEqual('keycore_fg16_ctap_received' in hid,ram)
+			if ram:
+				# 実際に生成したコールバックの振分け処理を借り、後続の上流処理は模擬する。
+				def extract(first,last):
+					i = hid.index(first)
+					return hid[i:hid.index(last,i)]
+				(work/'hid.inc').write_text(
+					extract('extern uint16_t keycore_keyboard_get','    // TODO not Implemented')+'    return 0;\n}\n'+
+					extract('extern void keycore_fg16_complete','    //printf("report_complete')+'}\n'+
+					extract('extern void keycore_fg16_ctap_received','    // This example')+'}\n')
+
 			for forbidden in ('picok_get_bootsel_button','picok_board_button_read','multicore_lockout','button_task('):
 				self.assertNotIn(forbidden,button)
 			self.assertIn('keycore_presence_poll(false, now)',button)
@@ -132,9 +164,11 @@ class Fg16Test(unittest.TestCase):
 			include = ['-I'+str(path) for path in [work,ROOT/'tests/fake',ROOT/'tests/fake_pio',
 				keycore/'include',keycore/'auth',keycore/'platform/rp2040']]
 			include += ['-I'+str(keycore/'modules'/module) for module in
-				('matrix','debounce','split','keyboard_hid','configuration','dynamic_keymap')]
+				('matrix','debounce','split','keyboard_hid','configuration','dynamic_keymap','layer','tap_hold','tap_dance')]
 			flags = ['-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-pie',
 				'-fno-omit-frame-pointer','-DKEYCORE_FG16_EVALUATION=1']
+			if ram:
+				flags.append('-DKEYCORE_FG16_RAM_EVALUATION=1')
 			for cc,cxx in [('gcc','g++'),('clang','clang++')]:
 				with self.subTest(cxx=cxx):
 					obj = work/(cc+'.o')

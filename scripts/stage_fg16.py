@@ -2,7 +2,7 @@
 import json
 
 
-def select_fg16(root,patch,changes):
+def select_fg16(root,patch,changes,*,ram=False):
 	# 既に共通処理で読込み・実体パス確認済みのファイルだけ区間置換を許す。
 	def section(path,start,stop,new):
 		text = changes[path]
@@ -102,3 +102,28 @@ pico_set_program_description(pico_fido "KeyCore FG16 16MiB authentication evalua
 		'TUD_HID_REPORT_DESC_KEYBOARD()')
 	patch(desc,'ITF_KEYBOARD + 6, HID_ITF_PROTOCOL_NONE','ITF_KEYBOARD + 6, HID_ITF_PROTOCOL_KEYBOARD')
 	patch(desc,'EPNUM_HID_KB, 16, 5','EPNUM_HID_KB, 8, 5')
+
+	if ram:
+		# 読取り専用の0126とはリンク対象もpicotoolの識別名も分ける。
+		patch(cmake,'KEYCORE_FG16_EVALUATION=1','KEYCORE_FG16_EVALUATION=1 KEYCORE_FG16_RAM_EVALUATION=1')
+		patch(cmake,'split;keyboard_hid;dynamic_keymap;configuration" CACHE',
+			'split;keyboard_hid;dynamic_keymap;configuration;layer;tap_hold;tap_dance" CACHE')
+		patch(cmake,'hardware_pio keycore::matrix','hardware_pio keycore::layer keycore::tap_dance keycore::matrix')
+		patch(cmake,'"sss44_auth_left"','"sss44_ram_left"')
+		patch(cmake,'16MiB authentication evaluation only','16MiB RAM editing evaluation only')
+		# 同じコアの受信処理で、パケットを解釈する前に許可と未確定の取引を破棄する。
+		patch(hid,'extern void keycore_config_set(','''extern void keycore_fg16_ctap_received(void);
+extern void keycore_config_set(''')
+		patch(hid,'    if (itf == ITF_HID_KB) { return; }','''    if (itf == ITF_HID_KB) { return; }
+    if (itf == ITF_HID_CTAP) { keycore_fg16_ctap_received(); }''')
+		cb = 'void tud_hid_report_complete_cb(uint8_t instance, uint8_t const *report, uint16_t len) {'
+		patch(hid,cb,'''extern void keycore_fg16_complete(const uint8_t *, uint16_t);
+bool keycore_fg16_ctap_idle(void);
+bool keycore_fg16_ctap_idle(void) {
+    return ITF_HID_CTAP < 3 && !is_busy() && !is_req_button_pending() && !msg_packet.len &&
+        !keycore_hid_assembled && !keycore_hid_borrowed && !keycore_apdu_response_pending() &&
+        !send_buffer_size[ITF_HID_CTAP] && last_write_result[ITF_HID_CTAP] != WRITE_PENDING &&
+        hid_tx[ITF_HID_CTAP].r_ptr == hid_tx[ITF_HID_CTAP].w_ptr;
+}
+'''+cb+'''
+    if (instance == ITF_HID_KB) { keycore_fg16_complete(report, len); return; }''')
