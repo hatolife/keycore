@@ -21,6 +21,7 @@ compile_secure(){
 compile_secure "$@" -DPICO_RP2350=1 -c "$gate" -o rp2350.o
 compile_secure "$@" -DPICO_RP2350=1 -c "$root/keycore/platform/rp2350/cmse_credential.cpp" -o credential.o
 compile_secure "$@" -DKEYCORE_CMSE_AN505_TEST=1 -c "$gate" -o gate.o
+compile_secure "$@" -DKEYCORE_CMSE_AN505_TEST=1 -DKEYCORE_CMSE_LAYOUT=1 -c "$gate" -o layout.o
 arm-none-eabi-objdump -d rp2350.o credential.o > rp2350.dis
 test "$(grep -c '[[:space:]]bxns[[:space:]]' rp2350.dis)" -eq 3
 for i in $(seq 0 15); do
@@ -31,14 +32,15 @@ for mode in normal deny split readonly layout; do
 	data=0x80011000
 	gate_start=0x10010000
 	flags=
+	object=gate.o
 	if [ "$mode" = layout ]; then
-		mailbox=0x80020000; data=0x80021000; gate_start=0x100fffe0; flags=-DKEYCORE_CMSE_LAYOUT=1
+		mailbox=0x80020000; data=0x80021000; gate_start=0x100fffe0; flags=-DKEYCORE_CMSE_LAYOUT=1; object=layout.o
 	fi
 	if [ "$mode" = deny ]; then mailbox=0x30000000; flags=-DKEYCORE_CMSE_DENY=1; fi
 	if [ "$mode" = split ]; then flags="-DKEYCORE_CMSE_DENY=1 -DKEYCORE_CMSE_SPLIT=1"; fi
 	if [ "$mode" = readonly ]; then flags="-DKEYCORE_CMSE_DENY=1 -DKEYCORE_CMSE_READONLY=1"; fi
 	compile_secure "$@" $flags "-Wl,--defsym=__gateway_start=$gate_start" "-T$test/secure.ld" -Wl,--section-start=.gnu.sgstubs=$gate_start,--cmse-implib,--out-implib=secure-api.o \
-		"-Wl,--defsym=__keycore_ns_mailbox=$mailbox" "$test/secure.cpp" gate.o "$run/output/libmbedtls.a" \
+		"-Wl,--defsym=__keycore_ns_mailbox=$mailbox" "$test/secure.cpp" "$object" "$run/output/libmbedtls.a" \
 		-Wl,--start-group -lc -lgcc -Wl,--end-group -o secure.elf
 	arm-none-eabi-g++ "$@" $flags "-Wl,--defsym=__data_start=$data" "-T$test/ns.ld" "$test/ns.cpp" secure-api.o -lgcc -o ns.elf
 	arm-none-eabi-objdump -d -j .gnu.sgstubs secure.elf > veneers
