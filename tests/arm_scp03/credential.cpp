@@ -1,4 +1,8 @@
+#ifdef KEYCORE_CMSE_SERVICES
+#include "../arm_services/credential.hpp"
+#else
 #include "secure_environment.hpp"
+#endif
 #include "../element_credential_cmse.hpp"
 #include "../../keycore/platform/rp2350/cmse_credential.h"
 
@@ -106,10 +110,9 @@ Word securePoll(Word id,AssertionReply& reply){
 }}
 
 alignas(FlowType) static Byte workspace[sizeof(FlowType)];
-extern "C" void test(){
+static void exercise(Provision& p){
 	const auto n=trial();
 	CHECK(n>=1 && n<=26 && reinterpret_cast<Word>(_binary_protected_bin_end)-reinterpret_cast<Word>(input)==Header+2*Total);
-	auto& p=*new(area) Provision;
 	CHECK(p.start(input));
 	Ledger ledger(p,1);
 	CHECK(ledger.reg.enroll(p.control.registration,[&](const auto& r){ return p.control.current(r); }));
@@ -132,4 +135,21 @@ extern "C" void test(){
 	active=&instance;
 	CHECK(!keycore_credential_poll(1,0x80020100,418) && !instance.step);
 	enter();
+	CHECK(instance.done);
+	active=nullptr;
+	flow.~FlowType();
+	mbedtls_platform_zeroize(workspace,sizeof workspace);
+}
+#ifdef KEYCORE_CMSE_SERVICES
+extern "C" void run_fido(Word selected){
+	CHECK(!scenario && !active);
+	scenario=selected;
+#else
+extern "C" void test(){
+#endif
+	auto& p=*new(area) Provision;
+	exercise(p);
+	p.keys.stop();
+	p.~Provision();
+	mbedtls_platform_zeroize(area,sizeof area);
 }

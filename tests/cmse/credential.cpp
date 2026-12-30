@@ -7,14 +7,17 @@ namespace {
 using Word=std::uint32_t;
 using Byte=std::uint8_t;
 constexpr Word base=0x80020000,output=base+256,size=418,top=0x80040000;
+#ifndef KEYCORE_CMSE_SERVICES
 void error(){ finish(99); }
+#endif
 void expect(bool pass,Word code){ if(!pass){ finish(code); } }
 }
+#ifndef KEYCORE_CMSE_SERVICES
 extern "C" void svc(){
 	expect(!keycore_credential_poll(1,output,size),21);
 }
-extern "C" void start_ns(){
-	const Word trial=reinterpret_cast<Word>(__trial);
+#endif
+extern "C" void credential_ns(Word trial){
 	auto* request=reinterpret_cast<volatile Byte*>(base);
 	auto* signature=reinterpret_cast<volatile Byte*>(base+128);
 	auto* reply=reinterpret_cast<volatile Byte*>(output);
@@ -62,7 +65,12 @@ extern "C" void start_ns(){
 		for(unsigned j=0;j<73;++j){ expect(!signature[j],13); }
 	}
 	expect(reply[-1]==0xee && reply[size]==0xff,14);
+}
+#ifndef KEYCORE_CMSE_SERVICES
+extern "C" void start_ns(){
+	credential_ns(reinterpret_cast<Word>(__trial));
 	finish(0);
 }
 extern "C" __attribute__((section(".vectors"),used)) const std::uintptr_t vectors[]={
 	top,(std::uintptr_t)start_ns,(std::uintptr_t)error,(std::uintptr_t)error,0,0,0,0,0,0,0,(std::uintptr_t)svc};
+#endif

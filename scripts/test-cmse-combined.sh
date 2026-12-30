@@ -15,9 +15,6 @@ test="$root/tests/cmse"
 platform="$root/keycore/platform/rp2350"
 crypto="$work/crypto"
 sh "$root/scripts/cmse-crypto.sh" "$run" "$crypto"
-if arm-none-eabi-objdump -d "$crypto/libmbedtls.a" | grep -Eq "[[:space:]](vldr|vstr|vpush|vpop|vmov|vadd|vsub|vmul|vdiv)[[:space:].]"; then
-	printf "Unexpected FP instruction in protected crypto\n" >&2; exit 1
-fi
 set -- -mcpu=cortex-m33 -mthumb -mfloat-abi=soft -mfix-cmse-cve-2021-35465 -Os \
 	-std=c++14 -Wall -Wextra -Werror -fno-rtti -fno-exceptions -ffreestanding -fno-unwind-tables \
 	-fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -nostdlib -fstack-usage -Wstack-usage=2048 \
@@ -40,23 +37,9 @@ for trial in 1 2; do
 		"-Wl,--defsym=__keycore_ns_mailbox=$key,--defsym=__keycore_tls_mailbox=$tls" \
 		"-T$test/secure.ld" -Wl,--section-start=.gnu.sgstubs=0x100fffe0,--cmse-implib,--out-implib=api.o \
 		service.o assertion.o credential.o tls.o "$crypto/libmbedtls.a" -lc -lgcc -o secure.elf
-	# 最終リンク結果を検査する。libgccのNS呼出し補助にはFP状態の保存・復元命令が含まれる。
-	arm-none-eabi-objdump -d secure.elf > secure.dis
-	if ! awk '
-		/^[[:xdigit:]]+ <[^>]+>:/ { function_name=$0 }
-		/^[[:xdigit:]]+:[[:space:]]+[[:xdigit:] ]+[[:space:]]+v[a-z]/ {
-			if (function_name !~ / <__gnu_cmse_nonsecure_call>:/) { print function_name; print; bad=1 }
-			else if ($0 ~ /[[:space:]]vlstm[[:space:]]/) { save++ }
-			else if ($0 ~ /[[:space:]]vlldm[[:space:]]/) { load++ }
-			else if ($0 ~ /[[:space:]]vmovne[.]f32[[:space:]]/) { move++ }
-			else { print function_name; print; bad=1 }
-		}
-		END { if (save!=1 || load!=1 || move!=1) { print "Unexpected NS call FP state sequence"; bad=1 }; exit bad }
-	' secure.dis; then
-		printf 'Unexpected FP instruction in protected image\n' >&2; exit 1
-	fi
 	arm-none-eabi-g++ "$@" "-Wl,--defsym=__trial=$trial,--defsym=__data_start=0x80021100" \
 		"-T$test/ns.ld" ns.o api.o -lgcc -o ns.elf
+	python3 "$root/scripts/check_cmse_fp.py" --secure secure.elf ns.elf "$crypto/libmbedtls.a"
 	arm-none-eabi-nm --defined-only api.o > exports
 	test "$(wc -l < exports)" -eq 4
 	for name in keycore_assertion_begin keycore_assertion_poll keycore_credential_poll keycore_tls_step; do

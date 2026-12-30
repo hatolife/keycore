@@ -127,7 +127,7 @@ class Client:
 			check(not self.reply, 'denied response')
 
 
-def inspect(proc, contexts, tokens, secret, arm, peers):
+def inspect(proc, contexts, tokens, secret, arm, peers, services=False):
 	late = peers and peers.fault != 'lost'
 	order = [29] if late else list(range(1,30 if peers else 29))
 	known = [tokens[i:i+32] for i in range(0,len(tokens),32)]
@@ -137,6 +137,9 @@ def inspect(proc, contexts, tokens, secret, arm, peers):
 	names = (b'relay_ns_stack', b'relay_stack', b'relay_heap', b'relay_extent', b'relay_session', b'relay_owner')
 	if peers:
 		names += (b'relay_anchor_calls',b'relay_nested_calls')
+	if services:
+		names += (b'cmse_trial', b'cmse_i2c', b'counter_revision', b'ledger_revision',
+			b'live_before_fido', b'fido_allocations')
 	received = 0
 	client = None
 	total, largest = 0, 0
@@ -194,13 +197,19 @@ def inspect(proc, contexts, tokens, secret, arm, peers):
 		check(0 < metrics[b'relay_ns_stack'] <= 6144, 'unprotected stack')
 		check(0 < metrics[b'relay_stack'] <= 14336 and 0 < metrics[b'relay_session'] <= 8192, 'protected RAM')
 		check(0 < metrics[b'relay_heap'] <= metrics[b'relay_extent'] <= (61440 if peers else 20480), 'protected allocator')
+		if services:
+			expected = {'lost': (1, 2663, 2), 'revoke': (19, 1771, 1), 'delay': (26, 2663, 2)}
+			check((metrics[b'cmse_trial'], metrics[b'cmse_i2c'], metrics[b'counter_revision']) ==
+				expected[peers.fault] and metrics[b'ledger_revision'] == 3, 'FIDO result')
+			check(0 < metrics[b'live_before_fido'] < metrics[b'relay_heap'] and metrics[b'fido_allocations'] > 0,
+				'no shared pool use')
 	if peers:
 		peers.verify()
 	good = len(set(order).intersection(SUCCESS))
 	print(f'Paired HTTPS / OpenSSL: reads {good}, denials {received-good}, output {total} bytes, largest {largest} PASS')
 
 
-def run(executable, arm, anchors, fault):
+def run(executable, arm, anchors, fault, services=False):
 	blob = identities(extra=True)
 	ca = certificate(blob[132:904])
 	regular = blob[1708:2512]
@@ -228,7 +237,7 @@ def run(executable, arm, anchors, fault):
 				if not arm:
 					proc.stdin.write(test)
 					proc.stdin.flush()
-				inspect(proc,contexts,tokens,secret,arm,peers)
+				inspect(proc,contexts,tokens,secret,arm,peers,services)
 			finally:
 				proc.kill()
 		print(f'Elapsed for the complete process {time.monotonic()-before:.2f} s')
@@ -240,8 +249,11 @@ if __name__ == '__main__':
 	parser.add_argument('executable', nargs='?')
 	parser.add_argument('--arm', action='store_true')
 	parser.add_argument('--anchors')
+	parser.add_argument('--services', action='store_true')
 	args = parser.parse_args()
+	if args.services and not (args.arm and args.anchors):
+		parser.error('--services requires --arm and --anchors')
 	if bool(args.executable) == args.arm:
 		parser.error('supply either a host executable or --arm')
 	for fault in (('lost','revoke','delay') if args.anchors else (None,)):
-		run(args.executable, args.arm, args.anchors, fault)
+		run(args.executable, args.arm, args.anchors, fault, args.services)

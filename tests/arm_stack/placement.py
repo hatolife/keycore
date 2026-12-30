@@ -86,23 +86,43 @@ def link(args, image, secure, vault, directory):
 
 
 def build(mode, lib, directory):
-	vault = mode in ('relay','concurrent')
+	services = mode=='services'
+	vault = mode in ('relay','concurrent','services')
 	need(vault or mode=='credential', 'unknown suite')
 	keys = ROOT/'tests/arm_vault_tls/config.h' if vault else lib/'source/pico-keys-sdk/config/mbedtls_config.h'
 	includes = Path(os.environ['MBEDTLS_DIR']) if vault else lib/'source/pico-keys-sdk/third-party/mbedtls'
 	gates = ['tls'] if vault else ['assertion','credential']
-	objects = []
-	for role in gates:
-		out = directory/(role+'.o')
-		subprocess.run([*TARGET, '-mcmse','-DPICO_RP2350=1',f'-DMBEDTLS_CONFIG_FILE="{keys}"',
-			'-I'+str(includes/'include'), '-I'+str(includes), '-c',PLATFORM/f'cmse_{role}.cpp','-o',out],check=True)
-		objects.append(out)
+	target = TARGET
+	if services:
+		keys = ROOT/'tests/arm_services/config.h'
+		gates += ['assertion','credential']
+		target = [opt for opt in TARGET if not opt.startswith(('-mfloat-abi=', '-mfpu='))] + ['-mfloat-abi=soft']
+	options = [*target, '-mcmse','-DPICO_RP2350=1',f'-DMBEDTLS_CONFIG_FILE="{keys}"',
+		'-I'+str(includes/'include'), '-I'+str(includes), '-I'+str(ROOT/'keycore/include')]
+	# Windowを使う側にも同じコア検査を適用し、AN505用のinline定義と混ぜない。
+	if services:
+		options.append('-DKEYCORE_CMSE_SERVICES=1')
+	if mode in ('concurrent','services'):
+		options.append('-DKEYCORE_VAULT_RELAY_ANCHORS=1')
+	def compile_object(source, *flags):
+		out = directory/(source.stem+'.o')
+		subprocess.run([*options,*flags,'-c',source,'-o',out],check=True)
+		return out
+	objects = [compile_object(PLATFORM/f'cmse_{role}.cpp') for role in gates]
+	if vault:
+		objects.append(compile_object(ROOT/'tests/vault_relay/secure.cpp','-DKEYCORE_CMSE_VAULT=1'))
+	if not vault or services:
+		objects.append(compile_object(ROOT/'tests/arm_scp03/credential.cpp','-DNDEBUG',
+			'-DKEYCORE_CMSE_ELEMENT=1','-isystem',Path(os.environ['TINYCBOR_DIR'])/'src'))
 	api = directory/'secure-api.o'
-	s = [*TARGET,'-mcmse','-T',TEST/'secure.ld','-Wl,-u,test,--wrap=calloc,--wrap=free',
+	s = [*target,'-mcmse','-T',TEST/'secure.ld','-Wl,-u,test,--wrap=calloc,--wrap=free',
 		'-Wl,--defsym=__keycore_tls_mailbox=0x20060800,--defsym=__keycore_ns_mailbox=0x20060000',
 		f'-Wl,--section-start=.gnu.sgstubs=0x100fffe0,--cmse-implib,--out-implib={api}',
-		'service.o','startup.o',*objects,'-Wl,--start-group']
-	n = [*TARGET,'-T',TEST/'ordinary.ld','ns.o',api]
+		'startup.o',*objects,'-Wl,--start-group']
+	n = [*target,'-T',TEST/'ordinary.ld','ns.o',api]
+	if services:
+		s.extend(['protected.o','deps/libcbor.a','deps/scp03/libnxp_scp03.a','deps/nxp/libnxp_t1.a'])
+		n.extend(['ns-fido.o','public.o'])
 	if vault:
 		s.extend(['-L'+str(lib),'-lmbedtls','-lmbedx509','-lmbedcrypto','-lm'])
 		n.append('-lc')
@@ -114,10 +134,15 @@ def build(mode, lib, directory):
 	n.append('-lgcc')
 	link(s, directory/'s.elf',True,vault,directory)
 	exports = subprocess.check_output(['arm-none-eabi-nm','--defined-only',api],text=True).splitlines()
-	expect = {'tls_step'} if vault else {'assertion_begin','assertion_poll','credential_poll'}
+	expect = {'tls_step'} if vault else set()
+	if not vault or services:
+		expect.update({'assertion_begin','assertion_poll','credential_poll'})
 	need(len(exports)==len(expect) and {line[11:] for line in exports}=={'keycore_'+k for k in expect} and
 		all(re.fullmatch(r'100fff(e[08]|f[08]) A keycore_\w+', line) for line in exports), 'gateway exports')
 	link(n, directory/'ns.elf',False,vault,directory)
+	if services:
+		subprocess.run([sys.executable,ROOT/'scripts/check_cmse_fp.py','--secure',
+			directory/'s.elf',directory/'ns.elf'],check=True)
 
 
 if __name__=='__main__':

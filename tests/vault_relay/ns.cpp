@@ -1,4 +1,10 @@
 #include "../../keycore/platform/rp2350/cmse_tls.h"
+#ifdef KEYCORE_CMSE_SERVICES
+#include <cstdint>
+#include "../../keycore/platform/rp2350/cmse_assertion.h"
+#include "../../keycore/platform/rp2350/cmse_credential.h"
+extern "C" void credential_ns(std::uint32_t trial);
+#endif
 #include "../cmse/exit.hpp"
 #include <initializer_list>
 
@@ -18,11 +24,35 @@ constexpr Word input=0x80020800,output=input+1024,top=0x80040000;
 void error(){ finish(99); }
 }
 #include "wire.hpp"
+#ifdef KEYCORE_CMSE_SERVICES
+namespace {
+constexpr Word mailbox=0x80020000;
+void reject_fido(){
+	CHECK(!keycore_assertion_begin(mailbox,104));
+	CHECK(!keycore_assertion_poll(2,mailbox+128,73));
+	CHECK(!keycore_credential_poll(1,mailbox+256,418));
+}
+Word fido(Word trial){
+	auto* auth=reinterpret_cast<volatile Byte*>(mailbox);
+	auto* tls=reinterpret_cast<volatile Byte*>(input);
+	for(unsigned i=0;i<2048;++i){ tls[i]=0xb1; }
+	CHECK(!keycore_tls_step(input,output,1024));
+	credential_ns(trial);
+	CHECK(!keycore_tls_step(input,output,1024));
+	for(unsigned i=0;i<2048;++i){ CHECK(tls[i]==0xb1); }
+	for(unsigned i=0;i<1024;++i){ auth[i]=0x5a; }
+	return 0x135;
+}
+}
+#endif
 #ifdef KEYCORE_VAULT_RELAY_ANCHORS
 #include "anchor_wire.hpp"
 namespace {
 volatile bool relaying=false,early=false;
 Word anchor_io(Word slot,Word sending,Word count){
+#ifdef KEYCORE_CMSE_SERVICES
+	reject_fido();
+#endif
 	if(!early){
 		// 保存先の接続準備中に通常側が取得処理を始めても、まだ有効な要求は存在しない。
 		CHECK(!relaying);
@@ -44,9 +74,16 @@ Word anchor_io(Word slot,Word sending,Word count){
 #endif
 
 extern "C" void svc(){
+#ifdef KEYCORE_CMSE_SERVICES
+	reject_fido();
+#endif
 	CHECK(!keycore_tls_step(input,output,1024));
 }
 extern "C" Word start_ns(Word trial){
+#ifdef KEYCORE_CMSE_SERVICES
+	if(trial>=0x100){ return fido(trial-0x100); }
+	reject_fido();
+#endif
 	// 正しい番地でも、読取り専用の出力、入力途中での領域終了なら呼び出せない。
 	if(!trial){ return keycore_tls_step(input,output,1024); }
 	auto& incoming=*reinterpret_cast<TlsFrame*>(input);
@@ -65,6 +102,9 @@ extern "C" Word start_ns(Word trial){
 	for(Word bad:std::initializer_list<Word>{0u,1023u,1025u,0xffffffffu}){ CHECK(!keycore_tls_step(input,output,bad)); }
 	for(auto byte:outgoing){ CHECK(byte==0xa5); }
 	const auto ok=transfer(trial,incoming,outgoing,[](){
+#ifdef KEYCORE_CMSE_SERVICES
+		reject_fido();
+#endif
 #ifdef KEYCORE_VAULT_RELAY_ANCHORS
 		relaying=true;
 #endif

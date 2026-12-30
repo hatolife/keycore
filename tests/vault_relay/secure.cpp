@@ -57,6 +57,9 @@ TlsProgress secureTlsStep(const TlsFrame& in,TlsFrame& out){
 }}
 
 extern "C" volatile Word stack_bottom[4096];
+#ifdef KEYCORE_CMSE_SERVICES
+extern "C" void run_fido(Word selected);
+#endif
 extern "C" void test(){
 	REQUIRE(!keycore_tls_step(0x80020800,0x80020c00,1024));
 	// この試験に限り、通常側の入口をベクタから選ぶ。試験条件は保護側が指定する。
@@ -110,6 +113,21 @@ extern "C" void test(){
 	for(Word n=d.first();n<=Trials;++n){
 		active=new(session) Session(d,n);
 		REQUIRE(active->start()==(n!=NoTime));
+#ifdef KEYCORE_CMSE_SERVICES
+		if(n==d.first()){
+			// 3接続の作業領域を保持したまま、通常側をFIDO処理にだけ入れる。
+			const Word live=pool.live,allocated=pool.allocations;
+			const auto owner=d.user.head,body=d.remote.head;
+			REQUIRE(live>baseline && active->monitor.held && d.live() && !reg(0xe000ed88));
+			run_fido(d.lose?1u:d.delay?26u:19u);
+			REQUIRE(pool.live==live && pool.allocations>allocated && active->monitor.held && d.live());
+			REQUIRE(d.user.head==owner && d.remote.head==body && !active->policy.used && !active->policy.authorized);
+			REQUIRE(!cmse_access::Window::permits(cmse_access::Service::Fido));
+			checkStacks(false);
+			report("live_before_fido",live*Pool::Unit);
+			report("fido_allocations",pool.allocations-allocated);
+		}
+#endif
 		const auto done=relay(n);
 		REQUIRE(done==active->complete);
 		active->verify();
@@ -126,6 +144,10 @@ extern "C" void test(){
 	d.~Device();
 	mbedtls_platform_zeroize(state,sizeof state);
 	REQUIRE(!pool.live && vault_directory::zero(pool.heap,sizeof pool.heap));
+#ifdef KEYCORE_CMSE_SERVICES
+	REQUIRE(!reg(0xe000ed88) && !cmse_access::Window::permits(cmse_access::Service::Tls));
+	checkStacks(false);
+#endif
 	Word freeNs=0;
 	while(freeNs<2048 && nsStack[freeNs]==0x5566aabbu){ ++freeNs; }
 	report("relay_ns_stack",sizeof(Word)*(2048-freeNs));
