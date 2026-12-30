@@ -120,7 +120,8 @@ def check_parts(parts,positions,bom,cpl,led):
 	expected = set(positions)-{'C20','C21'}-(set() if led else {'D2'})
 	require(set(ordered)==expected=={r['Designator'] for r in cpl} and len(cpl)==len(expected)==50+led,
 		'Placement, BOM or DNP mismatch')
-	for ref,value,part in [('U1','RP2350A-A4','C9900206085'),('U2','W25Q128JVPIQ','C190862'),
+	for ref,value,part in [('J1','FG-C51911911','C51911911'),('R1','5.1k','C25905'),
+			('R2','5.1k','C25905'),('R3','27R','C100353'),('R4','27R','C100353'),('U1','RP2350A-A4','C9900206085'),('U2','W25Q128JVPIQ','C190862'),
 			('U3','SE050C1HQ1/Z01SCZ','C2650415'),('R12','3.3k','C25890'),('R13','3.3k','C25890'),
 			('R17','10k','C25744'),('C19','100n','C1525'),('C2','10u / 6.3V','C19702'),('C25','100n / 10V','C1525')]:
 		require(parts[ref]==positions[ref]['Val']==value and ordered[ref]==part, 'Review part '+ref)
@@ -193,7 +194,9 @@ def main():
 		manufacturing(work,module[0])
 		run(work,sys.executable,CARRIER/'verify_pair.py','--carrier',work/'carrier/sss44.kicad_pcb',
 			'--module',work/(BASE+'.kicad_pcb'))
-		print('PASS: KiCad',version,'full-length FG16 / SSS44, interface, CAM source and both BOM/CPL sets')
+		print('KiCad',version,'full-length FG16 / SSS44, interface, CAM source and both BOM/CPL sets agree')
+		run(work,sys.executable,ROOT/'scripts/check_fg16_pins.py',BASE+'.kicad_pcb',
+			'--annotated','annotated/nets.xml','--known-j1-conflict')
 		run(work,sys.executable,ROOT/'scripts/check_fg16_cut.py')
 
 

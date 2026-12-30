@@ -66,6 +66,7 @@ def inspect(board,parts,nets,*,regulator=False):
 def check(work,python,regulator):
 	path = generate(work,regulator=regulator)
 	parts,nets = audit(work,path.stem,SHORT_NETS,(54,74,236))
+	run(work,sys.executable,ROOT/'scripts/check_fg16_pins.py',path,'--short','--known-j1-conflict')
 	board = k.LoadBoard(str(path))
 	inspect(board,parts,nets,regulator=regulator)
 	if regulator:
@@ -117,7 +118,7 @@ def main():
 				elif p.name.endswith('-lib-table') or p.suffix in ('.kicad_sch','.kicad_sym','.kicad_pcb',
 						'.kicad_pro','.kicad_dru','.svg','.json','.xml','.csv'):
 					shutil.copyfile(p,args.out/p.name)
-	print('PASS: FG16 33.13 mm evaluation only. Do not cut the 40.78 mm board.')
+	print('Design checks complete. STOP: J1 conflict. Do not fabricate or cut the 40.78 mm board.')
 
 
 if __name__=='__main__':
