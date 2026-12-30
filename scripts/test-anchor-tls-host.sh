@@ -19,9 +19,15 @@ for cxx in g++ clang++; do
 	"$cxx" -std=c++14 -O1 -Wall -Wextra -Werror -pedantic -fno-omit-frame-pointer -fno-pie -no-pie \
 		-fsanitize=address,undefined -fno-sanitize-recover=all "$root/tests/anchor_wire.cpp" -o wire
 	python3 "$root/tests/anchor_wire.py" | ./wire
-	"$cxx" -std=c++14 -O1 -Wall -Wextra -Werror -pedantic -fno-omit-frame-pointer -fno-pie -no-pie \
-		-fsanitize=address,undefined -fno-sanitize-recover=all -I"$MBEDTLS_DIR/include" \
-		"$root/tests/anchor_tls.cpp" "$lib/libmbedtls.a" "$lib/libmbedx509.a" "$lib/libmbedcrypto.a" \
-		-lssl -lcrypto -lsqlite3 -o anchor
-	timeout 90 ./anchor "$cxx"
+	for test in anchor_tls vault_anchor_tls; do
+		"$cxx" -std=c++14 -O1 -Wall -Wextra -Werror -pedantic -fno-omit-frame-pointer -fno-pie -no-pie \
+			-fsanitize=address,undefined -fno-sanitize-recover=all -I"$MBEDTLS_DIR/include" -I"$root/keycore/include" \
+			"$root/tests/$test.cpp" "$lib/libmbedtls.a" "$lib/libmbedx509.a" "$lib/libmbedcrypto.a" \
+			-lssl -lcrypto -lsqlite3 -o anchor
+		if [ "$test" = vault_anchor_tls ]; then
+			python3 "$root/tests/device_keys_vectors.py" | timeout 150 ./anchor "$cxx"
+		else
+			timeout 90 ./anchor "$cxx"
+		fi
+	done
 done
