@@ -45,7 +45,9 @@ struct BootInspection {
 	bool read(const BootProfile& profile,unsigned slot,RollbackFloor floor,BootReceipt& out) const{
 		out={};
 		if(result==Result::Rejected){ return true; }
-		if(result!=Result::Verified || board!=profile.board || role!=profile.role || layout!=profile.layout ||
+		if(result!=Result::Verified || !profile.valid() || !floor.valid() ||
+			floor.bits!=profile.bits || release.firmware.rollbackBits!=profile.bits ||
+			board!=profile.board || role!=profile.role || layout!=profile.layout ||
 			rom.slot!=slot || rom.hash!=release.firmware.image || rom.version!=release.firmware.version ||
 			rom.rollback!=release.firmware.rollback || romKey!=release.firmware.keyMask){ return false; }
 		BootReceipt candidate{rom,release.statement,release.generation,release.sequence,romKey};

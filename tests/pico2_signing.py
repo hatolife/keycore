@@ -12,11 +12,15 @@ import sys
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
+import rollback_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT/'build/picotool-install/bin/picotool'
 sys.path.insert(0,str(ROOT/'scripts'))
 import check_pico2 as inspector
+
+TARGETS = {'minimal': (0x50494332, 1), 'integrated': (0x50494332, 2),
+	'sss44-left': (0x46473136, 3), 'sss44-ram': (0x46473136, 4)}
 
 
 def require(ok, reason):
@@ -30,8 +34,7 @@ def fingerprint(data):
 
 def manifests(work, mode):
 	"""配布目録用の鍵はROM署名用と分離し、秘密鍵をファイルに保存しない。"""
-	board, role = {'minimal': (0x50494332, 1), 'integrated': (0x50494332, 2),
-		'sss44-left': (0x46473136, 3), 'sss44-ram': (0x46473136, 4)}[mode]
+	board, role = TARGETS[mode]
 	issuer = ec.generate_private_key(ec.SECP256R1())
 	alternate = ec.generate_private_key(ec.SECP256R1())
 	for label, authority in [('issuer', issuer), ('replacement', alternate)]:
@@ -147,10 +150,13 @@ def test(directory, compilers, work, arm):
 	require(re.search(r'^ +signature: +incorrect$',info,re.M) and re.search(r'^ +hash: +incorrect$',info,re.M),
 		'Changed payload accepted')
 	manifests(work, mode)
+	templates = subprocess.check_output([compilers[0].parent/'metadata'], cwd=work, timeout=10)
+	rollback_fixture.generate(work, TARGETS[mode], original[-table-20:], templates)
 	if arm:
 		subprocess.run(['sh',ROOT/'tests/arm_update/run.sh',directory.parent,mode],cwd=work,timeout=180,check=True)
 	for compiler in compilers:
 		print(compiler.name,run(compiler,mode).strip())
+		print(compiler.name,run(str(compiler)+'-rollback',str(TARGETS[mode][1])).strip())
 
 
 if __name__ == '__main__':

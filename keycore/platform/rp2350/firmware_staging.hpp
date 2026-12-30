@@ -59,7 +59,9 @@ public:
 		Pico2Target current;
 		ReleaseAuthority issuer;
 		if(!guard.valid() || !source.done(size) || !guard.observe(current,issuer) ||
-			!scratch.isolated(Capacity)){ return false; }
+			!scratch.isolated(Capacity) || current.installedVersion!=target.installedVersion ||
+			current.floor.minimum!=target.floor.minimum || current.floor.bits!=target.floor.bits ||
+			issuer.acceptedSequence!=authority.acceptedSequence){ return false; }
 		const auto* image=scratch.view();
 		if(!image || !blank(image+size,Capacity-size) ||
 			!Manifest::recheck(image,size,packet.data(),packet.size(),current,issuer,expected) ||

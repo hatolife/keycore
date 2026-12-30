@@ -10,7 +10,7 @@ case "$2" in
 		check='mbedtls_ecp_check_pubkey mbedtls_ecdsa_read_signature mbedtls_sha256' ;;
 	update)
 		source=pico2_update
-		symbols='keycore_check_update keycore_check_manifest'
+		symbols='keycore_check_update keycore_check_manifest keycore_check_installed'
 		check='mbedtls_ecp_check_pubkey mbedtls_ecdsa_verify mbedtls_sha256' ;;
 	keys)
 		source=device_keys
@@ -29,6 +29,14 @@ test -r "$run/verified/SHA256SUMS" && test -r "$run/output/libmbedtls.a" || {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 set -- -mcpu=cortex-m33 -mthumb -march=armv8-m.main+fp+dsp -mfloat-abi=softfp -mcmse
+if [ "$source" = pico2_update ]; then
+	if arm-none-eabi-g++ "$@" -std=c++14 -fsyntax-only -DPICO_RP2350=1 -DKEYCORE_TEST_ROLLBACK=1 \
+		-DKEYCORE_ARM_LINK_PROBE=1 "-DMBEDTLS_CONFIG_FILE=\"$sdk/config/mbedtls_config.h\"" \
+		-I"$sdk/third-party/mbedtls/include" "$root/tests/$source.cpp" 2>"$work/mock.log"; then
+		printf 'Test rows enabled on RP2350\n' >&2; exit 1
+	fi
+	grep -q 'Test-only format must not be used on a device' "$work/mock.log"
+fi
 arm-none-eabi-g++ "$@" -std=c++14 -Os -Wall -Wextra -Werror -fno-exceptions -fno-rtti -ffreestanding \
 	-fstack-usage -Wstack-usage=2048 -ffunction-sections -fdata-sections -DPICO_RP2350=1 -DKEYCORE_ARM_LINK_PROBE=1 \
 	"-DMBEDTLS_CONFIG_FILE=\"$sdk/config/mbedtls_config.h\"" -I"$sdk/third-party/mbedtls/include" \

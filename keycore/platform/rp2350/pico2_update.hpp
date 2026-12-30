@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <mbedtls/ecdsa.h>
 #include <mbedtls/sha256.h>
+#include "firmware_recovery.hpp"
 
 namespace keycore { namespace rp2350 {
 using FirmwareDigest=std::array<std::uint8_t,32>;
@@ -20,6 +21,7 @@ struct Pico2Release {
 	std::uint32_t version=0;
 	FirmwareDigest unsignedImage{};
 	FirmwareDigest signingKey{};
+	std::uint16_t rollback=0;
 };
 struct Pico2Target {
 	std::uint32_t board=0;
@@ -28,13 +30,15 @@ struct Pico2Target {
 	// 各スロットの公開鍵のSHA-256。全0は未登録。無効化が有効化に優先する。
 	std::array<FirmwareDigest,4> keys{};
 	std::uint8_t enabled=0, revoked=0;
+	// 保護側で読み戻した版下限。空のままなら従来の版なし評価形式だけを検証する。
+	RollbackFloor floor{};
 };
 struct Pico2Verified {
 	FirmwareDigest image{};
 	std::uint32_t version=0;
 	std::uint8_t keyMask=0;
-	// 署名対象に含まれるROMの巻戻し防止版。現在の評価用画像には存在せず、常に0。
-	std::uint16_t rollback=0;
+	// 署名対象に含まれるROMの巻戻し防止版と対応する総ビット数。版なし画像はともに0。
+	std::uint16_t rollback=0,rollbackBits=0;
 };
 
 // 0093。0120・0126・0127の固定版ELFをpicotool 2.1.1で署名し、BINに変換した隔離試験用の形式に限定。
@@ -44,6 +48,18 @@ class Pico2Update {
 	using Byte=std::uint8_t;
 	static constexpr std::uint32_t base=0x10000000, ram=0x20000000, top=0x20082000;
 	static constexpr std::uint32_t first=0x138, marker=0xffffded3, end=0xab123579;
+#ifdef KEYCORE_TEST_ROLLBACK
+#if defined(PICO_RP2350) || defined(PICO_ON_DEVICE)
+#error Test-only format must not be used on a device
+#endif
+	// 合成した非実行データ。ブートROMの開始印も有効なOTP行も使わない。
+	static constexpr std::uint32_t imageMarker=0x5453434b,row0=0xf100,row1=0xf103;
+#else
+	// SDK 2.1.1 の DEFAULT_BOOT_VERSION0/1。入力から参照先を選ばせない。
+	static constexpr std::uint32_t imageMarker=marker,row0=0x4e,row1=0x51;
+#endif
+	static constexpr std::uint16_t rollbackBits=48;
+	static constexpr unsigned extension=8;
 	static constexpr std::uint32_t envelope=280, picoTable=180, fg16Table=216, ignored=20;
 	static std::uint32_t word(const Byte* p){
 		return p[0] | (std::uint32_t(p[1])<<8) | (std::uint32_t(p[2])<<16) | (std::uint32_t(p[3])<<24);
@@ -62,11 +78,22 @@ class Pico2Update {
 	static bool isFg16(Pico2Role role){
 		return role==Pico2Role::Sss44Left || role==Pico2Role::Sss44RamLeft;
 	}
-	static std::uint8_t slot(const Pico2Target& t,const Pico2Release& release){
+	enum class Use { Update, Installed };
+	static std::uint8_t slot(const Pico2Target& t,const Pico2Release& release,Use use){
 		if(!firmwareTarget(t.board,t.role) || release.board!=t.board || t.role!=release.role ||
-			!t.installedVersion || release.version<=t.installedVersion || !t.enabled ||
+			!t.installedVersion || !t.enabled ||
 			((t.enabled|t.revoked)&0xf0) || release.unsignedImage==FirmwareDigest{} ||
 			release.signingKey==FirmwareDigest{}){ return 0; }
+		if(t.floor.bits || t.floor.minimum){
+			if(!t.floor.valid() || t.floor.bits!=rollbackBits || !release.rollback || release.rollback>=rollbackBits){
+				return 0;
+			}
+		}else if(release.rollback || use==Use::Installed){ return 0; }
+		if(use==Use::Installed){
+			if(release.version!=t.installedVersion || release.rollback!=t.floor.minimum){ return 0; }
+		}else if(release.version<=t.installedVersion || (release.rollback && release.rollback<=t.floor.minimum)){
+			return 0;
+		}
 		std::uint8_t mask=0;
 		for(unsigned i=0;i<t.keys.size();++i){
 			if((t.enabled&(1u<<i)) && t.keys[i]==FirmwareDigest{}){ return 0; }
@@ -134,13 +161,16 @@ class Pico2Update {
 		}
 		return name && board;
 	}
-	static bool layout(const Byte* image,std::uint32_t n,std::uint32_t version,std::uint32_t partition,Pico2Role role){
+	static bool layout(const Byte* image,std::uint32_t n,const Pico2Release& release,std::uint32_t partition){
 		// nは署名ブロック先頭。ロードマップはSRAM消去と4つの連続したロード範囲のみ。
 		const Byte* f=image+first;
 		const Byte* block=image+n;
+		const auto extra=release.rollback?extension:0u;
+		const auto start=release.rollback?imageMarker:marker;
+		const auto* shifted=block+extra;
 		const Byte* last=block-partition-ignored;
 		const std::uint32_t entry=word(image+4);
-		if(word(image)!=top || entry!=base+0x165 || word(f)!=marker || word(f+4)!=0x10210142 ||
+		if(word(image)!=top || entry!=base+0x165 || word(f)!=start || word(f+4)!=0x10210142 ||
 			word(f+8)!=0x248 || word(f+12)!=0x80000 || word(f+16)!=0x3ff ||
 			word(f+20)!=n-partition-ignored-first || word(f+24)!=end ||
 			word(last)!=marker || word(last+4)!=0x1fe || word(last+8)!=0x1ff ||
@@ -154,43 +184,56 @@ class Pico2Update {
 		const auto& table=partition==fg16Table?fg16:pico;
 		FirmwareDigest actual{};
 		if(mbedtls_sha256(block-partition,partition-8,actual.data(),0) || actual!=table){ return false; }
-		const auto copy=word(block+52), bytes=word(block+64);
+		if(word(block)!=start || word(block+4)!=0x10210142 || word(block+12)!=release.version){ return false; }
+		if(release.rollback){
+			// VERSIONは4語。2組の先頭行、順序、末尾の予約16ビットまで固定する。
+			if(word(block+8)!=0x02000448 || word(block+16)!=((row0<<16)|release.rollback) ||
+				word(block+20)!=row1){ return false; }
+		}else if(word(block+8)!=0x248){ return false; }
+		const auto copy=word(shifted+52), bytes=word(shifted+64);
 		if(copy<4096 || copy>n-partition-ignored || !bytes || (copy|bytes)&3u ||
-			bytes!=n-partition-ignored-copy || bytes>0x2007c000-0x20000110 || !purpose(image,copy,bytes,role)){ return false; }
-		const std::uint32_t expected[]={marker,0x10210142,0x248,version,0x344,entry,top,0x05001006,
-			0,ram,top-ram,0u-n-28,base,copy,copy-n-28,ram+0x110,bytes,
-			0u-partition-ignored-28,base+n-partition-ignored,ignored,0u-partition-28,base+n-partition,partition,
-			0x01000247,25,0x01002109};
+			bytes!=n-partition-ignored-copy || bytes>0x2007c000-0x20000110 || !purpose(image,copy,bytes,release.role)){ return false; }
+		const auto map=28u+extra;
+		const std::uint32_t expected[]={0x344,entry,top,0x05001006,
+			0,ram,top-ram,0u-n-map,base,copy,copy-n-map,ram+0x110,bytes,
+			0u-partition-ignored-map,base+n-partition-ignored,ignored,0u-partition-map,base+n-partition,partition,
+			0x01000247,25+extra/4,0x01002109};
 		for(std::size_t i=0;i<sizeof(expected)/sizeof(*expected);++i){
-			if(word(block+4*i)!=expected[i]){ return false; }
+			if(word(shifted+16+4*i)!=expected[i]){ return false; }
 		}
-		return word(block+232)==0x94b && word(block+268)==0x42ff && word(block+272)==first-n &&
-			word(block+276)==end;
+		return word(shifted+232)==0x94b && word(shifted+268)==0x42ff+((extra/4)<<8) &&
+			word(shifted+272)==first-n && word(shifted+276)==end;
 	}
-public:
-	static bool verify(const Byte* image,std::size_t size,const Pico2Target& target,
-			const Pico2Release& release,Pico2Verified& out){
+	static bool validate(const Byte* image,std::size_t size,const Pico2Target& target,
+			const Pico2Release& release,Use use,Pico2Verified& out){
 		out={};
-		const auto mask=slot(target,release);
+		const auto mask=slot(target,release,use);
 		const auto partition=isFg16(target.role)?fg16Table:picoTable;
-		if(!mask || !image || size<4096+partition+ignored+envelope || size>1024*1024 || (size&3u)){ return false; }
-		const auto n=static_cast<std::uint32_t>(size-envelope);
-		if(!layout(image,n,release.version,partition,target.role)){ return false; }
+		const auto extra=release.rollback?extension:0u;
+		if(!mask || !image || size<4096+partition+ignored+envelope+extra || size>1024*1024 || (size&3u)){ return false; }
+		const auto n=static_cast<std::uint32_t>(size-envelope-extra);
+		if(!layout(image,n,release,partition)){ return false; }
 		const Byte* block=image+n;
+		const Byte* proof=block+extra;
 		// sealが差し替えた区画末尾のリンクだけを元に戻し、承認済み無署名BIN全体と照合する。
 		const auto link=le(first-(n-partition));
 		Byte tail[8]; std::copy(link.begin(),link.end(),tail); std::copy_n(block-4,4,tail+4);
 		FirmwareDigest digest{};
 		if(!sha(image,n-8,tail,8,digest) || digest!=release.unsignedImage ||
-			mbedtls_sha256(block+104,64,digest.data(),0) || digest!=release.signingKey){ return false; }
+			mbedtls_sha256(proof+104,64,digest.data(),0) || digest!=release.signingKey){ return false; }
 		// 消去エントリは4バイトの長さ、続いて全ロード内容とHASH_DEFまでを署名する。
 		const auto clear=le(top-ram);
-		if(!sha(clear.data(),clear.size(),image,n+100,digest) ||
-			!std::equal(digest.begin(),digest.end(),block+236) ||
-			!signature(MBEDTLS_ECP_DP_SECP256K1,block+104,block+168,digest) ||
+		if(!sha(clear.data(),clear.size(),image,n+100+extra,digest) ||
+			!std::equal(digest.begin(),digest.end(),proof+236) ||
+			!signature(MBEDTLS_ECP_DP_SECP256K1,proof+104,proof+168,digest) ||
 			mbedtls_sha256(image,size,digest.data(),0)){ return false; }
-		out={digest,release.version,mask};
+		out={digest,release.version,mask,release.rollback,target.floor.bits};
 		return true;
+	}
+public:
+	static bool verify(const Byte* image,std::size_t size,const Pico2Target& target,
+			const Pico2Release& release,Pico2Verified& out){
+		return validate(image,size,target,release,Use::Update,out);
 	}
 };
 } }

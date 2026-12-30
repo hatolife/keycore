@@ -16,18 +16,24 @@ run=$(CDPATH= cd -- "$1" && pwd)
 . "$root/scripts/upstream-lock.sh"
 . "$root/scripts/verify-upstream.sh"
 verify_upstream_checkout "$root/third_party/local/picotool" "$PICOTOOL_REV"
+sdk="${PICO_SDK_PATH:-$root/third_party/local/pico-sdk}"
+verify_upstream_checkout "$sdk" "$PICO_SDK_REV"
 verify_upstream_checkout "$MBEDTLS_DIR" "$MBEDTLS_REV"
 sh "$root/scripts/check-pico2-verifier.sh" "$run" update
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
+g++ -std=c++14 -O1 -Wall -Wextra -Werror -DNO_PICO_PLATFORM \
+	-isystem "$sdk/src/common/boot_picobin_headers/include" -isystem "$root/third_party/local/picotool/bintool" \
+	-isystem "$root/third_party/local/picotool/elf" "$root/tests/rollback_metadata.cpp" -o "$work/metadata"
 compile(){
 	"$cxx" -std=c++14 -O1 -Wall -Wextra -Werror -pedantic -fno-omit-frame-pointer -fno-pie -no-pie \
 		-fsanitize=address,undefined -fno-sanitize-recover=all -I"$MBEDTLS_DIR/include" \
-		"$root/tests/$1.cpp" "$MBEDCRYPTO_LIB" -o "$work/$2"
+		${3:+"$3"} "$root/tests/$1.cpp" "$MBEDCRYPTO_LIB" -o "$work/$2"
 }
 for cxx in g++ clang++; do
 	compile boot_journal journal
 	head -c 32 /dev/urandom | "$work/journal"
 	compile pico2_update "$cxx"
+	compile signed_rollback "$cxx-rollback" -DKEYCORE_TEST_ROLLBACK=1
 done
 TMPDIR="$work" python3 "$root/tests/pico2_signing.py" $arm "$run/verified" "$work/g++" "$work/clang++"

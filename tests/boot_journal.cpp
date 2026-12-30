@@ -146,7 +146,7 @@ void tamper(const TestKey& key){
 }
 void evidence(const TestKey& key){
 	Rig initial(key); initial.start();
-	for(unsigned i=0;i<24;++i){
+	for(unsigned i=0;i<25;++i){
 		auto x=initial;
 		auto& n=x.next(); auto& manifest=n.release;
 		switch(i){
@@ -174,6 +174,7 @@ void evidence(const TestKey& key){
 		case 21:x.monitor.evidence.selfTest=false; break;
 		case 22:x.monitor.evidence.launched[2]=1; break;
 		case 23:x.monitor.evidence.running=n.rom; break;
+		case 24:manifest.firmware.rollbackBits=48; break;
 		}
 		CHECK(!x.act(Check::Prepare) && x.flash.operations==initial.flash.operations);
 	}
@@ -219,7 +220,7 @@ void evidence(const TestKey& key){
 	++cancelled.next().release.sequence;
 	const auto previous=cancelled.select();
 	CHECK(previous.action==Action::Current && previous.bank==cancelled.old().rom);
-	std::cout<<"Boot evidence: 24 bad proposals, 10 failed confirmations, 9 post-confirmation faults and revocation PASS\n";
+	std::cout<<"Boot evidence: 25 bad proposals, 10 failed confirmations, 9 post-confirmation faults and revocation PASS\n";
 }
 void boundaries(const TestKey& key){
 	for(auto t:{Transition::Register,Transition::Prepare,Transition::Select,Transition::Confirm,

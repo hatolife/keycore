@@ -116,7 +116,7 @@ inline BootProfile profile(){
 inline BootInspection image(const BootProfile& p,Byte slot,Byte generation){
 	BankImage rom{{{generation}},Word(90)+generation,static_cast<std::uint16_t>(21+2*generation),slot};
 	const Byte bit=generation==1?1:4;
-	VerifiedRelease release{{rom.hash,rom.version,bit,rom.rollback},{{Byte(generation+7)}},Word(3)+generation,Word(50)+generation};
+	VerifiedRelease release{{rom.hash,rom.version,bit,rom.rollback,p.bits},{{Byte(generation+7)}},Word(3)+generation,Word(50)+generation};
 	return {Result::Verified,p.board,p.role,p.layout,rom,bit,release};
 }
 struct Rig {

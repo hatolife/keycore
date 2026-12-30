@@ -4,6 +4,10 @@
 #define REQUIRE CHECK
 #include "../arm_common/pool.hpp"
 #include "../firmware_staging.hpp"
+#ifdef KEYCORE_TEST_ROLLBACK
+#include "../signed_rollback.hpp"
+extern "C" const std::uint8_t _binary_boot_bin_start[],_binary_boot_bin_end[];
+#endif
 
 extern "C" const std::uint8_t _binary_fixture_bin_start[],_binary_fixture_bin_end[];
 extern "C" volatile std::uint32_t stack_bottom[4096];
@@ -25,6 +29,17 @@ void testBoot(const keycore::rp2350::VerifiedRelease&);
 extern "C" void test(){
 	const auto* fixture=_binary_fixture_bin_start;
 	const auto length=reinterpret_cast<std::uintptr_t>(_binary_fixture_bin_end)-reinterpret_cast<std::uintptr_t>(fixture);
+#ifdef KEYCORE_TEST_ROLLBACK
+	const rollback_test::Bundle test(fixture,length,static_cast<Pico2Role>(KEYCORE_UPDATE_ROLE));
+	CHECK(test.device.board==KEYCORE_UPDATE_BOARD);
+	CHECK(reinterpret_cast<Word>(_binary_boot_bin_end)-reinterpret_cast<Word>(_binary_boot_bin_start)==32);
+	boot_test::TestKey key;
+	std::copy_n(_binary_boot_bin_start,key.size(),key.begin());
+	rollback_test::exercise(test,key,bytes);
+	mbedtls_platform_zeroize(key.data(),key.size());
+	released();
+	report("rollback_mock_bytes",test.next.size);
+#else
 	constexpr Word Prefix=192+2*ReleaseManifest::Size;
 	CHECK(length>Prefix+4096 && length<=Prefix+Staging::Capacity);
 	ReleaseAuthority issuer;
@@ -69,15 +84,16 @@ extern "C" void test(){
 	released();
 	testBoot(approved);
 	released();
+	report("signed_image_bytes",tx.size);
+	report("operations",tx.operations);
+	report("allocation_calls",successCalls);
+#endif
 	Word untouched=0;
 	while(untouched<4096 && stack_bottom[untouched]==0xaabbccdd){ ++untouched; }
 	const Word stack=(4096-untouched)*sizeof(Word);
-	report("signed_image_bytes",tx.size);
-	report("operations",tx.operations);
 	report("stack_bytes",stack);
 	report("pool_peak_bytes",pool.peak*Pool::Unit);
 	report("pool_extent_bytes",pool.extent*Pool::Unit);
-	report("allocation_calls",successCalls);
 	CHECK(stack>0 && stack<=14*1024 && pool.peak);
 	finish(0);
 }

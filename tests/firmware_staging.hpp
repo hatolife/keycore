@@ -7,7 +7,7 @@ using Staging=FirmwareStaging;
 using Octet=std::uint8_t;
 enum class Failure {
 	None,Lease,Isolation,Initial,Read,Extra,NoView,Erase,Write,Flip,Tail,
-	Disable,Revoke,Renumber,ChangedTarget,Final,Reenter
+	Disable,Revoke,Renumber,ChangedTarget,ChangeFloor,ChangeVersion,EarlierSequence,Final,Reenter
 };
 
 Pico2Role otherRole(Pico2Role role){
@@ -49,6 +49,9 @@ struct Transfer {
 			if(fail==Failure::Revoke){ device.revoked=2; }
 			if(fail==Failure::Renumber){ ++authority.acceptedSequence; }
 			if(fail==Failure::ChangedTarget){ ++device.board; }
+			if(fail==Failure::ChangeFloor){ ++device.floor.minimum; }
+			if(fail==Failure::ChangeVersion){ --device.installedVersion; }
+			if(fail==Failure::EarlierSequence){ --authority.acceptedSequence; }
 		}
 		return fail!=Failure::Initial;
 	}

@@ -11,6 +11,11 @@ extern "C" bool keycore_check_manifest(const std::uint8_t* data,std::size_t size
 		const keycore::rp2350::ReleaseAuthority& key,keycore::rp2350::VerifiedRelease& out){
 	return keycore::rp2350::ReleaseManifest::verify(data,size,manifest,length,target,key,out);
 }
+extern "C" bool keycore_check_installed(const std::uint8_t* data,std::size_t size,
+		const std::uint8_t* manifest,std::size_t length,const keycore::rp2350::Pico2Target& target,
+		const keycore::rp2350::ReleaseAuthority& key,const keycore::rp2350::VerifiedRelease& approved){
+	return keycore::rp2350::ReleaseManifest::recheckInstalled(data,size,manifest,length,target,key,approved);
+}
 #else
 #include <cstdlib>
 #include <fstream>
@@ -20,8 +25,7 @@ extern "C" bool keycore_check_manifest(const std::uint8_t* data,std::size_t size
 #include <vector>
 
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
-#include "firmware_staging.hpp"
-#include "../keycore/platform/rp2350/firmware_journal.hpp"
+#include "signed_rollback.hpp"
 namespace {
 using namespace keycore::rp2350;
 using Bytes=std::vector<std::uint8_t>;
@@ -73,7 +77,14 @@ struct Case {
 			result.firmware.keyMask==2 && result.firmware.version==release.version && result.firmware.image==hash("next.sha"));
 		const auto approved=result;
 		// 評価画像はROM用の巻戻し防止版を持たない。外側への版の書足しも受理しない。
-		CHECK(!approved.firmware.rollback);
+		CHECK(!approved.firmware.rollback && !approved.firmware.rollbackBits);
+		target.floor={23,48};
+		CHECK(!valid());
+		target=initial;
+		target.installedVersion=approved.firmware.version;
+		a.acceptedSequence=approved.sequence;
+		CHECK(!M::recheckInstalled(data.data(),data.size(),packet.data(),packet.size(),target,a,approved));
+		target=initial; a=registered;
 		BootProfile policy{{{{1}},{{2}},1,0x4b43424a,keycore::AnchorPurpose::Firmware},{{3}},target.board,target.role,72};
 		BootInspection proof{BootInspection::Result::Verified,target.board,target.role,policy.layout,
 			{approved.firmware.image,approved.firmware.version,0,1},approved.firmware.keyMask,approved};
@@ -165,7 +176,8 @@ struct Case {
 		}
 		for(auto fail:{Failure::Initial,Failure::Lease,Failure::Isolation,Failure::Erase,Failure::Write,
 				Failure::NoView,Failure::Read,Failure::Extra,Failure::Flip,Failure::Tail,Failure::Disable,
-				Failure::Revoke,Failure::Renumber,Failure::ChangedTarget,Failure::Final}){
+				Failure::Revoke,Failure::Renumber,Failure::ChangedTarget,Failure::ChangeFloor,
+				Failure::ChangeVersion,Failure::EarlierSequence,Failure::Final}){
 			tx.reset(); tx.fail=fail;
 			CHECK(!tx.receive(packet.data(),approved));
 		}
@@ -303,6 +315,11 @@ int main(int argc,char** argv){
 		test.target.role=test.release.role=Pico2Role::Integrated;
 	}else{ CHECK(std::string(argv[1])=="minimal"); }
 	test.trust(); test.binaryInfo(); test.mutations(); test.manifests();
+	// 通常のビルドでは有効な模擬署名・登録情報を揃えても試験形式を受理しない。
+	const auto raw=read("rollback.mock");
+	const rollback_test::Bundle trial(raw.data(),raw.size(),test.target.role);
+	VerifiedRelease out;
+	CHECK(!trial.next.verify(trial.device,trial.issuer,out));
 	std::cout<<"RP2350 signed update "<<argv[1]<<" PASS\n";
 }
 #endif
