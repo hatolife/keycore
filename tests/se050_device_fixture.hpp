@@ -37,6 +37,7 @@ bool startDevice(const Byte* input,DeviceKeys& keys,Control& control){
 	control.registration.identity=profile().identity;
 	control.registration.version=profile().version;
 	std::copy_n(input+80,102,control.registration.image.bytes.begin());
+	boot.device=e.device;
 	Root source{input};
 	return keys.start(boot,e,source) && source.denied;
 }

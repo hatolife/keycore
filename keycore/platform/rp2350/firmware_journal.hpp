@@ -265,7 +265,7 @@ public:
 	bool authorize(DeviceBoot& out){
 		out={};
 		if(!start(BootCheck::Authorize) || !running() || !current(previous_)){ return false; }
-		DeviceBoot result{observed_.isolation,observed_.floor,entry_.record(),checked(),observed_.running};
+		DeviceBoot result{observed_.isolation,observed_.floor,entry_.record(),checked(),observed_.running,profile_.scope.device};
 		if(!result.ready() || !valid()){ return false; }
 		out=result;
 		return true;

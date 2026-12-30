@@ -10,8 +10,9 @@ using namespace keycore::rp2350;
 using Key=SecretBuffer<32>;
 using Byte=std::uint8_t;
 using Tag=std::array<Byte,32>;
-inline DeviceBoot boot(){
+inline DeviceBoot boot(const AnchorId& device){
 	DeviceBoot b;
+	b.device=device;
 	b.isolation=Isolation::Result::Match;
 	b.floor={23,72};
 	b.running={{{2}},106,23,1};

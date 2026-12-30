@@ -239,7 +239,7 @@ void output(Fixture& f,DeviceKeys& keys){
 int main(){
 	large_fixture::Fixture f;
 	large_fixture::DeviceKeys keys;
-	REQUIRE(keys.start(large_fixture::boot(),f.enrollment,f.page));
+	REQUIRE(keys.start(large_fixture::boot(f.enrollment.device),f.enrollment,f.page));
 	exhaustion(f,keys);
 	functional(f,keys);
 	output(f,keys);

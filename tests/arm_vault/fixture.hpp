@@ -75,6 +75,7 @@ void startKeys(DeviceKeys& d){
 	boot.running={{{1}},108,23,0};
 	boot.record.current=boot.verified[0]=boot.running;
 	DeviceEnrollment e{{{1}},{{2}},1,{{10,0,200,138,70,56,202,152,70,206,75,222,58,145,98,96,51,73,197,10,116,202,252,25,86,58,247,185,178,241,33,29}}};
+	boot.device=e.device;
 	REQUIRE(d.start(boot,e,source) && source.denied);
 }
 }

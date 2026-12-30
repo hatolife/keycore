@@ -15,8 +15,9 @@ struct DeviceBoot {
 	BootRecord record{};
 	std::array<BankImage,2> verified{};
 	BankImage running{};
+	AnchorId device{};
 	bool ready() const{
-		return isolation==Isolation::Result::Match && record.phase==BootPhase::Stable &&
+		return device!=AnchorId{} && isolation==Isolation::Result::Match && record.phase==BootPhase::Stable &&
 			FirmwareRecovery::boot(record,floor,verified).action==BootAction::Current && running==record.current;
 	}
 };
@@ -132,7 +133,7 @@ public:
 	// Sourceは固定ページのガード付き対読取りと、リセットまでのアクセス禁止・読戻しを担う。
 	// 失敗・再入時も一度読取りを試みたページは必ず閉じ、起動からやり直す。
 	template<class Source> bool start(const DeviceBoot& boot,DeviceEnrollment enrollment,Source& source){
-		if(state_!=State::Fresh || !boot.ready() || !enrollment.valid()){ stop(); return false; }
+		if(state_!=State::Fresh || !boot.ready() || !enrollment.valid() || boot.device!=enrollment.device){ stop(); return false; }
 		state_=State::Starting;
 		RootPage before{},after{};
 		Key raw,prk,confirmation;

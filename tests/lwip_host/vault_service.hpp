@@ -45,7 +45,7 @@ struct PasswordPort {
 	unsigned opens=0,issued=0;
 	std::uint64_t kdfMicros=0;
 	explicit PasswordPort(ManagerAccess& access):port(access,trial.vault){
-		REQUIRE(keys.start(boot(),input.enrollment,input.page));
+		REQUIRE(keys.start(boot(input.enrollment.device),input.enrollment,input.page));
 		REQUIRE(VaultOwner::create(owner,keys,input.binding(),ManagerKdfMin,input.factor.data(),32,input.dek,trial.rng));
 		REQUIRE(trial.vault.initialize(input.dek,trial.guard)==S::Ok);
 		REQUIRE(trial.put(1,7,input.other)==S::Ok);

@@ -7,7 +7,7 @@ int main(){
 	using Duration=std::chrono::microseconds;
 	Fixture f;
 	DeviceKeys keys;
-	REQUIRE(keys.start(boot(),f.enrollment,f.page));
+	REQUIRE(keys.start(boot(f.enrollment.device),f.enrollment,f.page));
 	Storage data;
 	Service remote(f);
 	std::array<bool,192> actual{};

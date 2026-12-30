@@ -29,15 +29,45 @@ extern "C" bool keycore_key_mac(DeviceKeys& keys,const AnchorScope& scope,const 
 #include <random>
 
 #define CHECK(x) do { if(!(x)){ std::cerr<<__LINE__<<": "<<#x<<'\n'; std::exit(1); } }while(false)
+#include "boot_medium.hpp"
 namespace {
 using namespace device_fixture;
 bool cleared(const Key& k){ return !vault_data_detail::nonzero(k.data(),k.size()); }
 bool equal(const Key& a,const Key& b){ return !mbedtls_ct_memcmp(a.data(),b.data(),a.size()); }
+// 別個体でも真正な起動記録を用意する。個体が異なれば保護ページを読み始めない。
+void journal(const Fixture& f){
+	std::random_device random;
+	boot_test::TestKey key;
+	for(auto& b:key){ b=static_cast<Byte>(random()); }
+	for(unsigned trial=0;trial<3;++trial){
+		boot_test::Rig rig(key);
+		auto device=f.enrollment.device;
+		if(trial==2){ device[3]^=1; }
+		rig.policy.scope.device=device;
+		rig.auth.scope=rig.channel.scope=rig.policy.scope;
+		rig.monitor.policy=rig.policy;
+		if(!trial){ rig.start(); }
+		else{
+			boot_test::advance(rig);
+			CHECK(rig.channel.head.revision==5);
+		}
+		rig.monitor.operation=BootCheck::Authorize;
+		boot_test::Journal log(rig.flash,rig.auth,rig.channel,rig.monitor,rig.policy,boot_test::session());
+		DeviceBoot b;
+		CHECK(log.authorize(b) && b.ready() && b.device==device);
+		Page p;
+		std::copy_n(f.page.raw.data(),32,p.raw.data());
+		DeviceKeys d;
+		CHECK(d.start(b,f.enrollment,p)==(trial!=2));
+		CHECK(p.calls==(trial==2?0u:11u) && p.closed==(trial!=2));
+	}
+	mbedtls_platform_zeroize(key.data(),key.size());
+}
 void admission(const Fixture& f){
-	for(unsigned change=0;change<13;++change){
+	for(unsigned change=0;change<15;++change){
 		DeviceKeys d;
 		Page p;
-		auto b=boot();
+		auto b=boot(f.enrollment.device);
 		auto e=f.enrollment;
 		switch(change){
 		case 0: b.isolation=Isolation::Result::Boot; break;
@@ -53,8 +83,10 @@ void admission(const Fixture& f){
 		case 10: e.key=e.device; break;
 		case 11: e.generation=0; break;
 		case 12: e.confirmation={}; break;
+		case 13: b.device={}; break;
+		case 14: b.device[4]^=1; break;
 		}
-		CHECK(!d.start(b,e,p) && !p.calls && !d.start(boot(),f.enrollment,p) && !p.calls);
+		CHECK(!d.start(b,e,p) && !p.calls && !d.start(boot(f.enrollment.device),f.enrollment,p) && !p.calls);
 	}
 	for(unsigned change=0;change<18;++change){
 		DeviceKeys d;
@@ -81,7 +113,7 @@ void admission(const Fixture& f){
 		case 16: p.onCall=[&](unsigned n){ if(n==5){ d.stop(); } }; break;
 		case 17: p.view.lock1=0x3c3c3c; break;
 		}
-		CHECK(!d.start(boot(),e,p) && p.closed);
+		CHECK(!d.start(boot(e.device),e,p) && p.closed);
 		if(change<7 || change==17){ CHECK(p.calls==3); }
 		Key k; k.data()[2]=42;
 		CHECK(!d.recover(k,f.target(),f.tls) && cleared(k));
@@ -92,10 +124,10 @@ void admission(const Fixture& f){
 			Page p;
 			std::copy_n(f.page.raw.data(),32,p.raw.data());
 			if(reenter){
-				p.onCall=[&](unsigned at){ if(n==at){ CHECK(!d.start(boot(),f.enrollment,p)); } };
+				p.onCall=[&](unsigned at){ if(n==at){ CHECK(!d.start(boot(f.enrollment.device),f.enrollment,p)); } };
 			}else{ p.failAt=n; }
-			CHECK(!d.start(boot(),f.enrollment,p) && p.closed && p.calls<=11);
-			CHECK(!d.start(boot(),f.enrollment,p));
+			CHECK(!d.start(boot(f.enrollment.device),f.enrollment,p) && p.closed && p.calls<=11);
+			CHECK(!d.start(boot(f.enrollment.device),f.enrollment,p));
 		}
 	}
 }
@@ -151,9 +183,9 @@ void bindings(Fixture& f,DeviceKeys& d){
 	Page p;
 	std::copy_n(f.other.data(),32,p.raw.data());
 	auto e=f.enrollment; e.confirmation=f.otherConfirmation;
-	CHECK(second.start(boot(),e,p));
+	CHECK(second.start(boot(f.enrollment.device),e,p));
 	CHECK(!second.recover(out,f.target(),tls) && !second.unwrap(out,wrap,f.binding(),f.factor));
-	CHECK(!second.start(boot(),e,p));
+	CHECK(!second.start(boot(f.enrollment.device),e,p));
 	CHECK(!second.recover(out,f.target(),verifier));
 }
 void credentials(const Fixture& f,DeviceKeys& d){
@@ -198,11 +230,11 @@ void credentials(const Fixture& f,DeviceKeys& d){
 }
 int main(){
 	Fixture f;
-	admission(f);
+	journal(f); admission(f);
 	DeviceKeys d;
-	CHECK(d.start(boot(),f.enrollment,f.page) && f.page.closed && f.page.calls==11);
+	CHECK(d.start(boot(f.enrollment.device),f.enrollment,f.page) && f.page.closed && f.page.calls==11);
 	bindings(f,d);
 	credentials(f,d);
-	std::cout<<"Device keys, page interruptions, independent vectors, PIN change and recovery PASS\n";
+	std::cout<<"Bound boot journal, device keys, page interruptions, independent vectors, PIN change and recovery PASS\n";
 }
 #endif
