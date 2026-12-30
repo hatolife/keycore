@@ -84,6 +84,15 @@ public:
 		phase_=Phase::Active;
 		return true;
 	}
+	// 登録時は現在値を返す。認証の予約・消費や記録の更新を行わない。
+	bool snapshot(Word& count){
+		count=0;
+		if(busy_ || phase_!=Phase::Active){ return stop(); }
+		Lock lock(*this);
+		if(proposed_ || consumed_ || !read() || !anchor_.hasCommitCapacity()){ return stop(); }
+		count=current_.revision-1;
+		return true;
+	}
 	bool next(Word& count){
 		count=0;
 		if(busy_ || phase_!=Phase::Active){ return stop(); }

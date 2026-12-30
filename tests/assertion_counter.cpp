@@ -78,6 +78,31 @@ void issuance(Environment& e){
 	CHECK(remote.commits==3);
 	std::cout<<"KCSC: registration, 2 commits, unused, consumed and cancelled counts PASS\n";
 }
+void snapshots(Environment& e){
+	for(unsigned i=0;i<7;++i){
+		auto remote=e.enrolled;
+		Counter counter(e.keys,remote,e.scope,e.session());
+		Word n=1;
+		if(i){
+			CHECK(counter.open() && counter.snapshot(n) && !n && counter.snapshot(n) && !n && remote.commits==1);
+		}
+		switch(i){
+		case 0: break;
+		case 1: remote.head.tag[3]^=1; break;
+		case 2: remote.offline=true; break;
+		case 3: remote.remaining=1; break;
+		case 4: CHECK(counter.next(n)); break;
+		case 5: CHECK(counter.next(n) && counter.consume(n,allow)); break;
+		case 6:
+			CHECK(counter.next(n) && counter.consume(n,allow) && counter.confirmed(n));
+			CHECK(counter.snapshot(n) && n==1 && remote.commits==2);
+			remote.head=e.enrolled.head; break;
+		}
+		n=9;
+		CHECK(!counter.snapshot(n) && !n && counter.stopped() && !counter.next(n));
+	}
+	std::cout<<"KCSC: read-only creation count, 7 snapshot faults PASS\n";
+}
 void failures(Environment& e){
 	for(unsigned i=0;i<44;++i){
 		auto remote=e.enrolled;
@@ -185,5 +210,5 @@ void load(Environment& e){
 }
 int main(){
 	Environment e;
-	issuance(e); failures(e); interrupted(e); load(e);
+	issuance(e); snapshots(e); failures(e); interrupted(e); load(e);
 }

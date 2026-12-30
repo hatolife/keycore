@@ -82,7 +82,8 @@ template<class Driver,class Registry,class Counter,class Monitor> class Assertio
 		wanted.operation=ElementOperation::Assert;
 		wanted.usbGeneration=op.usb;
 		if(!policy_.input().trusted || !registry_.find(command.credential(),wanted.handle) ||
-			!wanted.handle.key.valid() || wanted.handle.point[0]!=4 || wanted.handle.key.identity.board!=op.device ||
+			(wanted.handle.key.requireUv && !proof) || !wanted.handle.key.valid() ||
+			wanted.handle.point[0]!=4 || wanted.handle.key.identity.board!=op.device ||
 			wanted.handle.key.rp!=command.rp() || wanted.handle.key.credential!=command.credential() ||
 			!policy_.input().trusted || !policy_.counter.next(policy_.count) || !policy_.count){ return false; }
 		packet={{1,1,0}};

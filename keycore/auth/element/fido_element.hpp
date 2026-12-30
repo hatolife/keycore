@@ -23,6 +23,7 @@ struct ElementKey {
 	ElementPurpose purpose{};
 	std::uint32_t object=0, generation=0;
 	ElementHash rp{}, credential{};
+	bool requireUv=false;
 	bool valid() const{
 		return identity.valid() && purpose==ElementPurpose::FidoEs256 && object && object!=identity.principal &&
 			generation && rp!=ElementHash{} && credential!=ElementHash{};
@@ -30,7 +31,7 @@ struct ElementKey {
 };
 inline bool operator==(const ElementKey& a,const ElementKey& b){
 	return a.identity==b.identity && a.purpose==b.purpose && a.object==b.object &&
-		a.generation==b.generation && a.rp==b.rp && a.credential==b.credential;
+		a.generation==b.generation && a.rp==b.rp && a.credential==b.credential && a.requireUv==b.requireUv;
 }
 struct ElementHandle {
 	ElementKey key{};
@@ -119,7 +120,7 @@ public:
 	bool beginAssertion(const ElementHandle& handle,const std::array<std::uint8_t,37>& data,
 			const ElementHash& clientDataHash,std::uint32_t timeout){
 		if(state_!=State::Idle || handle.point[0]!=4 || !std::equal(handle.key.rp.begin(),handle.key.rp.end(),data.begin()) ||
-			(data[32]!=1 && data[32]!=5)){ return false; }
+			(data[32]!=5 && (data[32]!=1 || handle.key.requireUv))){ return false; }
 		ElementRequest req{ElementOperation::Assert,handle};
 		req.userVerified=data[32]==5;
 		std::array<std::uint8_t,69> message{};

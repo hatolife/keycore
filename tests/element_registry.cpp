@@ -246,7 +246,7 @@ struct Permissions {
 	ElementInput input() const{ return sample; }
 	bool allows(const ElementRequest& r) const{
 		return r.operation==action && r.handle==wanted && r.usbGeneration==sample.usbGeneration &&
-			(action!=ElementOperation::Assert || (!r.userVerified && r.digest==digest()));
+			(action!=ElementOperation::Assert || (r.userVerified==wanted.key.requireUv && r.digest==digest(r.userVerified?5:1)));
 	}
 };
 void capacity(const Byte* input){
@@ -270,25 +270,43 @@ void capacity(const Byte* input){
 		}
 		return R::Waiting;
 	};
+	auto plan=[&](const ElementHash& rp,const ElementHash* excluded,std::size_t n,ElementPlan status,
+			std::uint32_t target=0){
+		ElementIdentity identity=profile().identity;
+		std::uint32_t object=1;
+		CHECK(registry.plan(rp,excluded,n,identity,object)==status);
+		CHECK(object==target && identity==(target?profile().identity:ElementIdentity{}));
+	};
 	auto create=[&](unsigned i){
 		std::uint32_t object=0;
 		CHECK(registry.nextObject(object) && object==0x4b430000u+i);
 		policy.action=ElementOperation::Generate;
 		auto key=credential();
-		key.object=object; key.credential[0]=i;
+		key.object=object; key.credential[0]=i; key.requireUv=i%2;
+		plan(key.rp,&key.credential,1,ElementPlan::Available,object);
 		policy.wanted={key,{}};
 		CHECK(service.beginGenerate(key,1000) && approve()==R::Created && out.created.key==key);
 		return out.created;
 	};
 	std::array<ElementHandle,8> handles;
-	for(unsigned i=0;i<Registry::capacity();++i){ handles[i]=create(i+1); }
+	const auto rp=credential().rp;
+	plan(rp,nullptr,1,ElementPlan::Blocked);
+	plan({},nullptr,0,ElementPlan::Blocked);
+	for(unsigned i=0;i<Registry::capacity();++i){
+		handles[i]=create(i+1);
+		const auto& id=handles[i].key.credential;
+		plan(rp,&id,1,ElementPlan::Excluded);
+		if(i==0){ plan(client(),&id,1,ElementPlan::Available,0x4b430002); }
+	}
+	plan(rp,nullptr,0,ElementPlan::Blocked);
 	std::uint32_t noRoom=1;
 	CHECK(!registry.nextObject(noRoom) && !noRoom);
 	for(const auto& h:handles){
 		ElementHandle found;
 		CHECK(registry.find(h.key.credential,found) && found==h);
 		policy.wanted=h; policy.action=ElementOperation::Assert;
-		CHECK(service.beginAssertion(h,data(),client(),1000) && approve()==R::Signed);
+		if(h.key.requireUv){ CHECK(!service.beginAssertion(h,data(),client(),1000)); }
+		CHECK(service.beginAssertion(h,data(h.key.requireUv?5:1),client(),1000) && approve()==R::Signed);
 		CHECK(inventory.objects[h.key.object&0xffffu].signCount==1);
 		for(const auto& sector:d.flash.sectors){
 			auto hidden=[&](const auto& bytes){
@@ -300,6 +318,7 @@ void capacity(const Byte* input){
 	const auto prior=handles[2];
 	policy.wanted=prior; policy.action=ElementOperation::Delete;
 	CHECK(service.beginDelete(prior,1000) && approve()==R::Deleted);
+	plan(rp,&prior.key.credential,1,ElementPlan::Available,0x4b430009);
 	handles[2]=create(9);
 	Registry reopened(d.flash,d.auth,d.channel,d.scope,d.fresh(),profile().identity);
 	ElementHandle found;

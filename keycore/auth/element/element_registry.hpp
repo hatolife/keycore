@@ -9,6 +9,7 @@ namespace keycore {
 enum class ElementState:std::uint8_t { Empty, Creating, Active, Deleting };
 enum class ElementChange:std::uint8_t { Active, Proving, Retiring, Blocked };
 enum class ElementStep { Prepare, Activate, Finish };
+enum class ElementPlan { Blocked, Excluded, Available };
 enum class ElementRecovery { Blocked, Absent, Orphaned, NeedsApproval };
 template<class Backend,class Auth,class Channel> class ElementRegistry {
 	template<class,class> friend class RegisteredElement;
@@ -75,16 +76,19 @@ template<class Backend,class Auth,class Channel> class ElementRegistry {
 	bool steady() const{ return ready_ && !image_.data()[Phase]; }
 	static Byte* entry(Payload& p,unsigned index){ return p.data()+Header+index*Stride; }
 	static const Byte* entry(const Payload& p,unsigned index){ return p.data()+Header+index*Stride; }
-	static ElementState state(const Byte* p){ return static_cast<ElementState>(*p); }
+	// 0132。状態の最上位ビットを本人確認の必須指定に使う。旧形式の0〜3はそのまま読む。
+	static constexpr Byte VerifiedOnly=0x80;
+	static ElementState state(const Byte* p){ return static_cast<ElementState>(*p&0x7f); }
 	ElementHandle decode(const Byte* p) const{
 		ElementHandle h{{identity_,ElementPurpose::FidoEs256,0x4b430000u|get(p+1,2),get(p+3,4)},{}};
+		h.key.requireUv=(*p&VerifiedOnly)!=0;
 		std::copy_n(p+7,32,h.key.rp.begin());
 		std::copy_n(p+39,32,h.key.credential.begin());
 		std::copy_n(p+71,65,h.point.begin());
 		return h;
 	}
 	static void encode(Byte* p,ElementState mode,const ElementHandle& h){
-		*p=static_cast<Byte>(mode);
+		*p=static_cast<Byte>(mode)|(h.key.requireUv?VerifiedOnly:0);
 		put(p+1,h.key.object,2); put(p+3,h.key.generation,4);
 		std::copy(h.key.rp.begin(),h.key.rp.end(),p+7);
 		std::copy(h.key.credential.begin(),h.key.credential.end(),p+39);
@@ -345,6 +349,29 @@ public:
 		if(i==Count || state(entry(image_,i))!=ElementState::Active){ return false; }
 		handle=decode(entry(image_,i));
 		return true;
+	}
+	// 保護側が本人確認と新しい物理承認を得た後だけ呼ぶ。照合不能を除外なしと扱わない。
+	ElementPlan plan(const ElementHash& rp,const ElementHash* excludes,std::size_t count,
+			ElementIdentity& identity,std::uint32_t& object){
+		identity={}; object=0;
+		using Result=ElementPlan;
+		if(busy_ || lease_ || !steady() || rp==ElementHash{} || count>4 || (count && !excludes)){ return Result::Blocked; }
+		Lock lock(busy_);
+		if(!current()){ return Result::Blocked; }
+		bool denied=false;
+		for(std::size_t i=0;i<count;++i){
+			if(excludes[i]==ElementHash{}){ return Result::Blocked; }
+			const auto index=locate(excludes[i]);
+			if(index==Count){ continue; }
+			const auto* p=entry(image_,index);
+			if(decode(p).key.rp!=rp){ continue; }
+			if(state(p)!=ElementState::Active){ return Result::Blocked; }
+			denied=true;
+		}
+		if(denied){ return Result::Excluded; }
+		if(available()==Count || !anchor_.hasCommitCapacity(2) || !nextId()){ return Result::Blocked; }
+		identity=identity_; object=nextId();
+		return Result::Available;
 	}
 	bool nextObject(std::uint32_t& id){
 		id=0;
