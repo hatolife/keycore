@@ -1,36 +1,14 @@
 // 0093。Secure側だけにリンクする。設定・登録・削除・署名原文・チップ制御はNSへ公開しない。
 #include "cmse_assertion.h"
 #include "assertion_gateway.hpp"
-#include <arm_cmse.h>
-#if !defined(__ARM_FEATURE_CMSE) || (__ARM_FEATURE_CMSE & 2)==0
-#error Secure Armv8-M CMSE build required
-#endif
-#if (defined(KEYCORE_CMSE_AN505_TEST) + defined(PICO_RP2350)) != 1
-#error Select exactly one secure platform
-#endif
+#include "cmse_access.hpp"
 
-extern "C" std::uint8_t __keycore_ns_mailbox[];
 namespace {
 using namespace keycore::rp2350;
+using cmse_access::thread;
 static_assert(sizeof(AssertionPacket)==104 && sizeof(AssertionReply)==73,"unexpected wire ABI");
-bool thread(){
-	std::uint32_t ipsr;
-	asm volatile("mrs %0, ipsr":"=r"(ipsr));
-#ifdef PICO_RP2350
-	// RP2350 SIO CPUID。Secure側の所有コアをcore0に限定する。
-	if(*reinterpret_cast<volatile const std::uint32_t*>(0xd0000000u)!=0){ return false; }
-#endif
-	return ipsr==0;
-}
 volatile std::uint8_t* checked(std::uint32_t address,std::uint32_t size,bool write){
-	const auto base=reinterpret_cast<std::uintptr_t>(__keycore_ns_mailbox);
-	if(base%256 || base>UINT32_MAX-255 || address!=base+(write?128u:0u) ||
-		size!=(write?sizeof(AssertionReply):sizeof(AssertionPacket))){ return nullptr; }
-	std::uint32_t control;
-	asm volatile("mrs %0, control_ns":"=r"(control));
-	const auto flags=CMSE_NONSECURE | (write?CMSE_MPU_READWRITE:CMSE_MPU_READ) |
-		((control&1u)?CMSE_MPU_UNPRIV:0);
-	return static_cast<volatile std::uint8_t*>(cmse_check_address_range(reinterpret_cast<void*>(address),size,flags));
+	return cmse_access::checked(address,size,write,write?128u:0u,write?sizeof(AssertionReply):sizeof(AssertionPacket));
 }
 }
 

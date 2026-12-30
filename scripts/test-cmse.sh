@@ -19,11 +19,12 @@ compile_secure(){
 		-I"$sdk/third-party/mbedtls/include" "$@"
 }
 compile_secure "$@" -DPICO_RP2350=1 -c "$gate" -o rp2350.o
+compile_secure "$@" -DPICO_RP2350=1 -c "$root/keycore/platform/rp2350/cmse_credential.cpp" -o credential.o
 compile_secure "$@" -DKEYCORE_CMSE_AN505_TEST=1 -c "$gate" -o gate.o
-arm-none-eabi-objdump -d rp2350.o > rp2350.dis
-test "$(grep -c '[[:space:]]bxns[[:space:]]' rp2350.dis)" -eq 2
+arm-none-eabi-objdump -d rp2350.o credential.o > rp2350.dis
+test "$(grep -c '[[:space:]]bxns[[:space:]]' rp2350.dis)" -eq 3
 for i in $(seq 0 15); do
-	test "$(grep -c "vmov.f32[[:space:]]*s$i," rp2350.dis)" -eq 2
+	test "$(grep -c "vmov.f32[[:space:]]*s$i," rp2350.dis)" -eq 3
 done
 for mode in normal deny split readonly layout; do
 	mailbox=0x80010000
@@ -51,4 +52,4 @@ for mode in normal deny split readonly layout; do
 		-semihosting-config enable=on,target=native -kernel secure.elf -device loader,file=ns.elf
 	printf 'Cortex-M33 CMSE %s PASS\n' "$mode"
 done
-arm-none-eabi-size rp2350.o gate.o
+arm-none-eabi-size rp2350.o credential.o gate.o

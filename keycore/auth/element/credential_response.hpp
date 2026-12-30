@@ -1,11 +1,8 @@
 #pragma once
 #include "credential_command.hpp"
+#include "credential_reply.hpp"
 
 namespace keycore {
-struct CredentialReply {
-	std::array<std::uint8_t,416> bytes{};
-	std::uint16_t size=0;
-};
 
 // 0132。登録対象の公開鍵と資格情報IDを含む認証器データだけを自己署名する。
 // AAGUIDは評価用の全0。証明書・個体識別子・秘密鍵を応答に含めない。

@@ -117,7 +117,7 @@ sh scripts/test-pico2-update.sh build/sss44-ram-integrated.WWWWWW
 
 ## TrustZoneのアサーション境界
 
-[Secure Gateway](../keycore/platform/rp2350/cmse_assertion.cpp)はCortex-M33のSecure側でのみコンパイルする。NSC領域に出す入口は2個。Non-secureのスレッドモードに限定し、RP2350ではSIO CPUIDでcore0を要求する。Secure側が所有する単一タスクで直列化し、他コアや割込みから状態を更新しない。呼出し元のNS特権、CMSEでの領域全体の権限、リンカ指定の固定256 B内のオフセットと正確な長さを検査する。
+[Secure Gateway](../keycore/platform/rp2350/cmse_assertion.cpp)はCortex-M33のSecure側でのみコンパイルする。署名だけの構成でNSC領域に出す入口は2個。[0132](credential-creation.md) の登録を組み合わせる試験では登録結果の照会を加えて3個。Non-secureのスレッドモードに限定し、RP2350ではSIO CPUIDでcore0を要求する。Secure側が所有する単一タスクで直列化し、他コアや割込みから状態を更新しない。呼出し元のNS特権、CMSEでの領域全体の権限、リンカ指定の固定256 B内のオフセットと正確な長さを検査する。
 
 | 入口 | データ | 戻り値 |
 |---|---|---|
@@ -174,7 +174,7 @@ sh scripts/test-cmse.sh build/pico2-integrated.YYYYYY
 
 ### 保護範囲
 
-HKDF-SHA-256で個体・鍵識別子と鍵世代を結合し、鍵確認、所有者、TLS、ログ、Manager照合値、SE050の通信認証と鍵台帳に分離する。用途、対象、世代を固定長で符号化する。鍵確認値は製造登録との照合専用。元の秘密は初期化中に消去し、導出元をSecure RAMで保持する。異常停止時に導出元を消去する。これだけで全セッションの鍵やスタック、割当済みヒープの消去を保証できない。
+HKDF-SHA-256で個体・鍵識別子と鍵世代を結合し、鍵確認、所有者、TLS、ログ、Manager照合値、SE050の通信認証、鍵台帳、[資格情報ID](credential-creation.md)に分離する。用途、対象、世代を固定長で符号化する。鍵確認値は製造登録との照合専用。元の秘密は初期化中に消去し、導出元をSecure RAMで保持する。異常停止時に導出元を消去する。これだけで全セッションの鍵やスタック、割当済みヒープの消去を保証できない。
 
 - 所有者は既存のManager用KDFが出すラッピング用の値と個体鍵の両方を要求する。認証成否は鍵の代わりにならない。照合値は別にAES-256-GCMで保護する。識別子、世代、KDF設定や資格情報の最新性、試行制限・所有者認証は呼出し側で検証する。
 - ランダムなDEKを保ったままPIN変更で再ラッピングできる。0056の独立復旧キーによる経路を維持する。DEKの漏洩に対しては全データの再暗号化が必要。
