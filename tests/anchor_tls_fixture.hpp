@@ -15,8 +15,8 @@ void server(int fd,const std::string& path,Fault fault,const AnchorScope& bindin
 	AnchorEndpoint<Server,Storage,decltype(challenge)> endpoint(peer,database,challenge,binding);
 	while(peer.ready && endpoint.once()){}
 }
-template<class Task,class Loader=FileIdentity>
-void connectAnchor(const std::string& path,Fault fault,const AnchorScope& binding,Task task,Loader select={}){
+template<class Task>
+void withAnchorServer(const std::string& path,Fault fault,const AnchorScope& binding,Task task){
 	int fd[2];
 	CHECK(socketpair(AF_UNIX,SOCK_STREAM,0,fd)==0);
 	timeval limit{3,0};
@@ -34,8 +34,15 @@ void connectAnchor(const std::string& path,Fault fault,const AnchorScope& bindin
 		_exit(0);
 	}
 	close(fd[1]);
-	{
-		Client client(fd[0],fault,select);
+	task(fd[0]);
+	close(fd[0]);
+	int status=0;
+	CHECK(waitpid(pid,&status,0)==pid && WIFEXITED(status) && !WEXITSTATUS(status));
+}
+template<class Task,class Loader=FileIdentity>
+void connectAnchor(const std::string& path,Fault fault,const AnchorScope& binding,Task task,Loader select={}){
+	withAnchorServer(path,fault,binding,[&](int socket){
+		Client client(socket,fault,select);
 		if(fault==Fault::NoKey){ CHECK(!client.ready); }
 		else if(fault!=Fault::NoClient && fault!=Fault::ForeignClient && fault!=Fault::ServerName){ CHECK(client.ready); }
 		Lease lease(binding);
@@ -47,9 +54,6 @@ void connectAnchor(const std::string& path,Fault fault,const AnchorScope& bindin
 		AnchorId nonce{};
 		CHECK(!mbedtls_ctr_drbg_random(&client.rng,nonce.data(),nonce.size()));
 		task(channel,lease,nonce);
-	}
-	close(fd[0]);
-	int status=0;
-	CHECK(waitpid(pid,&status,0)==pid && WIFEXITED(status) && !WEXITSTATUS(status));
+	});
 }
 }
