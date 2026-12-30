@@ -40,5 +40,36 @@ void testExchange(){
 	CHECK(exchange.execute(now,live,load,lease,[](O,std::uint64_t,std::uint8_t* out,std::size_t capacity,std::size_t& n,auto guard){ CHECK(capacity>=8 && guard()); std::memcpy(out,"01234567",8); n=8; return true; }));
 	output.clear(); while(!exchange.awaitingDelivery()){ CHECK(exchange.step(now,live,load,lease,send)==S::Written); }
 	CHECK(output.substr(output.size()-8)=="01234567" && exchange.complete(true,now,live,load,lease));
+	// 保存先の照合中に起きた失効は、照合の開始時刻だけでは検出できない。
+	for(unsigned trial=0;trial<8;++trial){
+		t=0xfffffff0u;
+		const auto original=image;
+		ManagerClientScope registration;
+		CHECK(R::find(image,a,registration));
+		CHECK(begin() && append(valid)==H::Ok && execute());
+		unsigned deliveries=0;
+		auto all=[&](const std::uint8_t*,std::size_t n,std::size_t& count){ ++deliveries; count=n; return S::Written; };
+		auto changed=[&](const ManagerClientPeer&,K,std::uint64_t){
+			switch(trial%4){
+			case 0: t+=5000; break;
+			case 1: linked=false; break;
+			case 2: CHECK(R::revoke(image,registration.client,next)); image=next; break;
+			case 3: --t; break;
+			}
+			return leaseId;
+		};
+		if(trial<4){
+			CHECK(exchange.step(now,live,load,changed,all)==S::Failed && !deliveries);
+		}else{
+			CHECK(exchange.step(now,live,load,lease,all)==S::Written && deliveries==1);
+			CHECK(!exchange.complete(true,now,live,load,changed));
+		}
+		linked=true; image=original;
+		CHECK(!exchange.awaitingDelivery() && !exchange.permitDelivery(now,live,load,lease));
+	}
+	t=0xfffffff0u;
+	CHECK(begin() && append(valid)==H::Ok && execute());
+	while(!exchange.awaitingDelivery()){ CHECK(exchange.step(now,live,load,lease,send)==S::Written); }
+	CHECK(exchange.complete(true,now,live,load,[&](const ManagerClientPeer&,K,std::uint64_t){ t+=4999; return leaseId; }));
 }
 int main(){ testExchange(); std::cout<<"manager client exchange PASS\n"; }
